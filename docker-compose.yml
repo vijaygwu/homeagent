@@ -1,0 +1,93 @@
+# Every Python and Node command runs in one of these services. Values come
+# from .env (copied from .env.example); a missing value stops Compose.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${HA_DB_SUPERUSER_PASSWORD:?copy .env.example to .env}
+      HA_DB_OWNER_PASSWORD: ${HA_DB_OWNER_PASSWORD:?copy .env.example to .env}
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${HA_DB_PORT:?copy .env.example to .env}:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql
+      - .:/repo:ro
+      - ./db/init/00-roles.sh:/docker-entrypoint-initdb.d/00-roles.sh:ro
+      - ./db/privileges.sql:/db/privileges.sql:ro
+    healthcheck:
+      # The TCP host matters: the image's init-time server listens on a socket
+      # only, so this keeps failing until 00-roles.sh has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "homeagent_owner", "-d", "homeagent"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  server:
+    build:
+      context: ./server
+    working_dir: /repo/server
+    command: uv run gunicorn homeagent.wsgi -b 0.0.0.0:8000 --reload
+    environment:
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD}
+      HA_SECRET_KEY: ${HA_SECRET_KEY:?copy .env.example to .env}
+      HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD:?copy .env.example to .env}
+      HA_WEB_PORT: ${HA_WEB_PORT:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${HA_API_PORT:?copy .env.example to .env}:8000"
+    volumes:
+      - .:/repo
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/auth/csrf', timeout=3).status == 204 else 1)"
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  tools:
+    build:
+      context: ./server
+    profiles: ["tools"]
+    working_dir: /repo/server
+    environment:
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD}
+      HA_DB_OWNER_PASSWORD: ${HA_DB_OWNER_PASSWORD}
+      HA_SECRET_KEY: ${HA_SECRET_KEY}
+      HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD}
+      HA_WEB_PORT: ${HA_WEB_PORT}
+    volumes:
+      - .:/repo
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+    working_dir: /repo/web
+    command: sh -c "./ensure-deps.sh && npm run dev"
+    ports:
+      - "127.0.0.1:${HA_WEB_PORT}:5173"
+    volumes:
+      - .:/repo
+      - web_node_modules:/repo/web/node_modules
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+volumes:
+  dbdata: {}
+  web_node_modules: {}

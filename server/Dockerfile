@@ -1,0 +1,22 @@
+FROM python:3.13-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:0.9.30 /uv /uvx /usr/local/bin/
+
+# The environment lives outside /repo, so the mounted source cannot hide it.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /repo/server
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen
+
+# From here on `uv run` uses the environment as built: no re-lock, no re-install.
+ENV UV_FROZEN=1 \
+    UV_NO_SYNC=1
