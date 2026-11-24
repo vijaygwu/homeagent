@@ -74,6 +74,8 @@ The audit migration also runs `REVOKE UPDATE, DELETE, TRUNCATE ON audit_entry FR
 
 `actions.execute(name, payload, idempotency_key, actor) -> CommandOutcome` is the only way to change a fenced table. The exceptions are the bootstrap commands and Django's own update of `last_login` at sign-in.
 
+The function is `execute` in `server/actions/execute.py`, imported with `from actions.execute import execute`. `actions.execute(...)` in these specs is shorthand for it, not a spelling that runs (decision log 0007, item 1).
+
 - It must be called inside a transaction.
 - `payload` is a dict or an instance of the command's `Payload`. A dict is validated in step 2; an instance is taken as valid.
 - `idempotency_key` is a required string of 1 to 200 characters. Anything else raises `ValueError` before step 1; over HTTP the body model has already rejected it.

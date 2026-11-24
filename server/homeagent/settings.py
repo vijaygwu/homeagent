@@ -31,6 +31,8 @@ INSTALLED_APPS = [
     "axes",
     "accounts",
     "tenancy",
+    "actions",
+    "audit",
     "world",
 ]
 

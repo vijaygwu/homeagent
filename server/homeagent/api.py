@@ -1,12 +1,24 @@
 """The one NinjaAPI instance. The schema is exported by a management command
 only; nothing serves it or a docs page over HTTP."""
 
+from functools import partial
+
 from ninja import NinjaAPI
+from ninja.errors import ValidationError
 
 from accounts.api import router as accounts_router
+from actions.api import add_command_operations, on_validation_error
+from actions.api import router as actions_router
+from audit.api import router as audit_router
 from tenancy.api import router as tenancy_router
 
 api = NinjaAPI(title="homeagent", version="0.1.0", docs_url=None, openapi_url=None)
 
 api.add_router("", accounts_router)
 api.add_router("", tenancy_router)
+api.add_router("", actions_router)
+api.add_router("", audit_router)
+# One POST /commands/<name> per registered command.
+add_command_operations(api.default_router)
+# A command request with a bad body is audited before it is answered.
+api.add_exception_handler(ValidationError, partial(on_validation_error, api))
