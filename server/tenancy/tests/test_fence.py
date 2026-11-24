@@ -1,0 +1,286 @@
+"""The company fence, checked in the database itself."""
+
+from typing import Any
+from uuid import UUID
+
+import pytest
+from django.db import (
+    IntegrityError,
+    ProgrammingError,
+    connection,
+    connections,
+    transaction,
+)
+
+from accounts.models import StaffUser
+from conftest import TwoCompanies
+from tenancy.context import set_company
+from tenancy.models import Association, Unit
+from tenancy.rls import RLS_NOT_FORCED
+
+# Every table listed under "Tables" in the child 1 spec, with the column its
+# policy compares and the rows two_companies gives each company.
+FENCED_TABLES = {
+    "company": ("id", 1),
+    "staff_user": ("company_id", 1),
+    "association": ("company_id", 2),
+    "unit": ("company_id", 2),
+    "person": ("company_id", 2),
+    "ownership": ("company_id", 2),
+    "residency": ("company_id", 2),
+    "board_seat": ("company_id", 2),
+    "vendor": ("company_id", 1),
+    "staff_assignment": ("company_id", 2),
+}
+
+# The references between fenced tables that child 1 creates.
+SAME_COMPANY_REFERENCES = {
+    ("unit", "association_id", "association"),
+    ("ownership", "unit_id", "unit"),
+    ("ownership", "person_id", "person"),
+    ("residency", "unit_id", "unit"),
+    ("residency", "person_id", "person"),
+    ("board_seat", "association_id", "association"),
+    ("board_seat", "person_id", "person"),
+    ("staff_assignment", "association_id", "association"),
+    ("staff_assignment", "staff_user_id", "staff_user"),
+}
+
+
+def _rows(
+    sql: str, params: list[Any] | None = None, using: str = "default"
+) -> list[tuple[Any, ...]]:
+    with connections[using].cursor() as cursor:
+        cursor.execute(sql, params or [])
+        return list(cursor.fetchall())
+
+
+def _tables_with_company_id() -> set[str]:
+    return {
+        str(table)
+        for (table,) in _rows(
+            "SELECT table_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND column_name = 'company_id'"
+        )
+    }
+
+
+@pytest.mark.django_db
+def test_rls_every_fenced_table() -> None:
+    """protects=every company table is fenced in the database;
+    fails_when=a fenced table lacks RLS, the policy, or FORCE where required;
+    no_claim=does not prove the policy expression is right;
+    `test_cross_company_raw_sql` covers that.
+    """
+    fenced = _tables_with_company_id() | {"company"}
+    # The listing must not be empty by accident: child 1's tables are in it.
+    assert set(FENCED_TABLES) <= fenced
+
+    flags = {
+        str(name): (bool(enabled), bool(forced))
+        for name, enabled, forced in _rows(
+            "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity "
+            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind = 'r'"
+        )
+    }
+    policies = {
+        str(table)
+        for (table,) in _rows(
+            "SELECT tablename FROM pg_policies "
+            "WHERE schemaname = 'public' AND policyname = 'tenant_isolation'"
+        )
+    }
+    problems = []
+    for table in sorted(fenced):
+        enabled, forced = flags[table]
+        if not enabled:
+            problems.append(f"{table}: row-level security is not enabled")
+        if table not in policies:
+            problems.append(f"{table}: no policy named tenant_isolation")
+        if table not in RLS_NOT_FORCED and not forced:
+            problems.append(f"{table}: row-level security is not forced")
+    assert problems == []
+    assert RLS_NOT_FORCED == {"staff_user"}
+
+
+@pytest.mark.django_db(databases=["default", "owner"])
+def test_same_company_fk_everywhere(two_companies: TwoCompanies) -> None:
+    """protects=no row can reference another company's row;
+    fails_when=a qualifying foreign key has no composite constraint, or a
+    cross-company insert succeeds;
+    no_claim=covers foreign keys present in the schema at test time.
+    """
+    foreign_keys = _foreign_keys()
+    with_company_id = _tables_with_company_id()
+    qualifying = {
+        (child, columns[0], parent)
+        for child, columns, parent, _ in foreign_keys
+        if len(columns) == 1 and child in with_company_id and parent in with_company_id
+    }
+    # The listing must not be empty by accident: child 1's references are in it.
+    assert SAME_COMPANY_REFERENCES <= qualifying
+    missing = [
+        (child, column, parent)
+        for child, column, parent in sorted(qualifying)
+        if (child, ("company_id", column), parent, ("company_id", "id"))
+        not in foreign_keys
+    ]
+    assert missing == []
+
+    # As the app role: a unit of company A pointing at an association of B.
+    a, b = two_companies.a, two_companies.b
+    set_company(a.id)
+    with pytest.raises(IntegrityError) as app_error, transaction.atomic():
+        Unit.objects.create(
+            company_id=a.id,
+            association_id=b.association_ids[0],
+            label="cross",
+            street="1 Cross Way",
+            city="Springfield",
+            postal_code="00000",
+        )
+    assert _constraint(app_error.value) == "unit_association_id_same_company"
+
+    # As the owner role, which the fixture's uncommitted rows are invisible to:
+    # make two companies and one association through the owner alias.
+    owner_a = UUID("01960000-0000-7000-8000-00000000000a")
+    owner_b = UUID("01960000-0000-7000-8000-00000000000b")
+    association_ids = {}
+    for company_id, name in ((owner_a, "Owner A"), (owner_b, "Owner B")):
+        set_company(company_id, using="owner")
+        _rows(
+            "INSERT INTO company (id, name) VALUES (%s, %s) RETURNING id",
+            [company_id, name],
+            using="owner",
+        )
+        association_ids[company_id] = _rows(
+            "INSERT INTO association (company_id, name, kind, state) "
+            "VALUES (%s, %s, 'hoa', 'TX') RETURNING id",
+            [company_id, f"{name} Association"],
+            using="owner",
+        )[0][0]
+    assert _rows("SELECT current_user", using="owner") == [("homeagent_owner",)]
+    set_company(owner_a, using="owner")
+    insert_unit = (
+        "INSERT INTO unit (company_id, association_id, label, street, city, postal_code) "
+        "VALUES (%s, %s, 'cross', '1 Cross Way', 'Springfield', '00000') RETURNING id"
+    )
+    with (
+        pytest.raises(IntegrityError) as owner_error,
+        transaction.atomic(using="owner"),
+    ):
+        _rows(insert_unit, [owner_a, association_ids[owner_b]], using="owner")
+    assert _constraint(owner_error.value) == "unit_association_id_same_company"
+    # The same insert with the company's own association is accepted, so the
+    # rejection above is the cross-company reference and nothing else.
+    assert (
+        len(_rows(insert_unit, [owner_a, association_ids[owner_a]], using="owner")) == 1
+    )
+
+
+def _foreign_keys() -> set[tuple[str, tuple[str, ...], str, tuple[str, ...]]]:
+    """Every foreign key in the schema: (child, columns, parent, parent columns)."""
+    columns_sql = (
+        "(SELECT array_agg(a.attname::text ORDER BY k.ord) "
+        "FROM unnest({key}) WITH ORDINALITY AS k(attnum, ord) "
+        "JOIN pg_attribute a ON a.attrelid = {rel} AND a.attnum = k.attnum)"
+    )
+    rows = _rows(
+        "SELECT c.conrelid::regclass::text, "
+        + columns_sql.format(key="c.conkey", rel="c.conrelid")
+        + ", c.confrelid::regclass::text, "
+        + columns_sql.format(key="c.confkey", rel="c.confrelid")
+        + " FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace "
+        "WHERE c.contype = 'f' AND n.nspname = 'public'"
+    )
+    return {
+        (str(child), tuple(columns), str(parent), tuple(parent_columns))
+        for child, columns, parent, parent_columns in rows
+    }
+
+
+def _constraint(error: BaseException) -> str | None:
+    diag = getattr(error.__cause__, "diag", None)
+    name = getattr(diag, "constraint_name", None)
+    return None if name is None else str(name)
+
+
+@pytest.mark.django_db
+def test_cross_company_raw_sql(two_companies: TwoCompanies) -> None:
+    """protects=company A's connection reads none of B's rows;
+    fails_when=any fenced table returns a row of B, or any row with the
+    setting empty;
+    no_claim=two small companies from a fixture.
+    """
+    assert _rows("SELECT current_user") == [("homeagent_app",)]
+    for company, other in (
+        (two_companies.a, two_companies.b),
+        (two_companies.b, two_companies.a),
+    ):
+        set_company(company.id)
+        for table, (column, expected_rows) in FENCED_TABLES.items():
+            seen = [row[0] for row in _rows(f"SELECT {column} FROM {table}")]
+            assert seen == [company.id] * expected_rows, table
+            # Asking for the other company's rows by id finds nothing either.
+            assert (
+                _rows(f"SELECT 1 FROM {table} WHERE {column} = %s", [other.id]) == []
+            ), table
+
+    set_company(None)
+    for table in FENCED_TABLES:
+        assert _rows(f"SELECT 1 FROM {table}") == [], table
+
+
+@pytest.mark.django_db
+def test_app_role_cannot_write_another_companys_rows(
+    two_companies: TwoCompanies,
+) -> None:
+    """With A set, B's rows cannot be inserted, updated, moved into or deleted."""
+    a, b = two_companies.a, two_companies.b
+    set_company(a.id)
+
+    with (
+        pytest.raises(ProgrammingError, match="row-level security"),
+        transaction.atomic(),
+    ):
+        Association.objects.create(
+            company_id=b.id, name="Planted", kind="hoa", state="TX"
+        )
+    with (
+        pytest.raises(ProgrammingError, match="row-level security"),
+        transaction.atomic(),
+    ):
+        Association.objects.filter(pk=a.association_ids[0]).update(company_id=b.id)
+
+    assert (
+        Association.objects.filter(pk__in=b.association_ids).update(name="Renamed") == 0
+    )
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM vendor WHERE id = %s", [b.vendor_id])
+        assert cursor.rowcount == 0
+
+    set_company(b.id)
+    names = set(Association.objects.values_list("name", flat=True))
+    assert names == {"Birch Association 1", "Birch Association 2"}
+    assert _rows("SELECT count(*) FROM vendor") == [(1,)]
+
+
+@pytest.mark.django_db
+def test_staff_lookup_is_the_only_way_past_the_fence(
+    two_companies: TwoCompanies,
+) -> None:
+    """With no company set the app role sees no staff, yet staff_lookup finds
+    an active user by email in any capitalization, and only id and company."""
+    a = two_companies.a
+    set_company(None)
+    assert _rows("SELECT 1 FROM staff_user") == []
+    expected = [(a.admin_id, a.id)]
+    assert _rows("SELECT * FROM staff_lookup(%s)", [a.admin_email]) == expected
+    assert _rows("SELECT * FROM staff_lookup(%s)", [a.admin_email.upper()]) == expected
+    assert _rows("SELECT * FROM staff_lookup(%s)", ["nobody@example.com"]) == []
+
+    set_company(a.id)
+    StaffUser.objects.filter(pk=a.admin_id).update(is_active=False)
+    set_company(None)
+    assert _rows("SELECT * FROM staff_lookup(%s)", [a.admin_email]) == []

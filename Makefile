@@ -1,0 +1,37 @@
+# Every Python and Node command runs in a Compose service, never on the host.
+.PHONY: build up down reset types test check
+
+COMPOSE := docker compose
+# Every command in the web container starts with ensure-deps.sh, so the
+# node_modules volume can never be older than package-lock.json.
+WEB_RUN := $(COMPOSE) run --rm web sh -c
+
+build:
+	$(COMPOSE) --profile tools build
+
+up: build
+	$(COMPOSE) up -d --build --wait db
+	$(COMPOSE) run --rm tools uv run manage.py migrate --database owner
+	$(COMPOSE) up -d --build --wait server web
+
+down:
+	$(COMPOSE) down
+
+reset:
+	$(COMPOSE) down -v
+
+types: build
+	$(COMPOSE) run --rm server uv run manage.py export_openapi_schema --api homeagent.api.api --sorted --indent 2 --output /repo/web/openapi.json
+	$(WEB_RUN) "./ensure-deps.sh && npx openapi-typescript openapi.json -o src/api/schema.d.ts"
+
+test: build
+	$(COMPOSE) up -d --wait db
+	$(COMPOSE) run --rm tools /repo/scripts/test_db.sh
+	$(COMPOSE) run --rm -e HA_DB_NAME=homeagent_test -e HA_TESTING=1 tools sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest"
+	$(WEB_RUN) "./ensure-deps.sh && npx biome check . && npx tsc --noEmit && npx vitest run"
+
+check:
+	$(MAKE) types
+	git ls-files --error-unmatch web/openapi.json web/src/api/schema.d.ts
+	git diff --exit-code -- web/openapi.json web/src/api/schema.d.ts
+	$(MAKE) test

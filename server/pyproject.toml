@@ -1,0 +1,40 @@
+[project]
+name = "homeagent-server"
+version = "0.1.0"
+description = "homeagent server: Django and Django Ninja"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "django>=6.1,<6.2",
+    "django-ninja>=1.8,<1.9",
+    "psycopg[binary]>=3.3,<4",
+    "django-axes>=9.1,<9.2",
+    "argon2-cffi",
+    "gunicorn",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-django",
+    "hypothesis",
+    "ruff",
+    "mypy",
+    "django-stubs",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "homeagent.settings"
+python_files = ["test_*.py"]
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.mypy]
+strict = true
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "homeagent.settings"

@@ -12,7 +12,19 @@ The approved plan is `docs/plans/2026-11-23-agent-first-hoa-platform.md`. Read i
 
 There is no job queue and no hosting yet. Do not add either inside a task. See `docs/decision-logs/0003` through `0005` for the reasons behind these choices.
 
-The current spec is `docs/specs/m0-foundations.md`. Build, test and run commands are the Makefile targets it defines. They get listed here when child 1 of that spec creates the Makefile; until then there are none, so do not invent them.
+The current spec is `docs/specs/m0-foundations.md`. Build, test and run commands are the Makefile targets it defines. Every Python and Node command runs in a Compose service, never on the host. Copy `.env.example` to `.env` first, and have Docker running.
+
+| Target | What it does |
+|---|---|
+| `make build` | Builds the `server`, `tools` and `web` images. |
+| `make up` | Starts `db`, applies migrations as the owner role, then starts `server` and `web` and waits until all three are healthy. |
+| `make down` | Stops the containers and keeps the database volume. |
+| `make reset` | Stops the containers and discards the database and `node_modules` volumes. |
+| `make types` | Exports the OpenAPI schema to `web/openapi.json` and regenerates `web/src/api/schema.d.ts`. Both files are committed. |
+| `make test` | Rebuilds the `homeagent_test` database, then runs ruff, mypy and pytest in `tools`, and Biome, `tsc --noEmit` and Vitest in `web`. |
+| `make check` | The merge gate: `make types`, fails if either generated file is untracked or differs from its committed copy, then `make test`. |
+
+`make up`, `make types` and `make test` run `make build` first. For a one-off command use `docker compose run --rm tools uv run manage.py <command>`; `tools` is the only service that holds the owner role's password.
 
 ## Design rules
 
