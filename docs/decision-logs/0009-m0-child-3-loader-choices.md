@@ -39,8 +39,17 @@ Each item is a place where the spec is silent and the intent was clear enough to
 20. **"Changes no row" in C3-8 is checked by recording the SQL.** As the app role, a test cannot see the rows of a company it does not know the id of. The test records every statement the refused run sends and asserts that none is an `INSERT`, `UPDATE` or `DELETE`, and that the other company's rows and the folder's files are unchanged.
 21. **Tests beyond the spec's list:** every staff email is checked and not only the admin's; `staff_emails_taken` counts across companies and has the same owner, `SECURITY DEFINER`, `search_path` and grants as `staff_lookup`; a missing password, a missing `world.json`, a file that does not parse and a bad batch size each exit 1 with nothing written; a `BootstrapError` exits 1 and rolls the company back; a file is moved into place whole; the order, keys and payloads of the commands; each batch sets the company first; `elapsed_seconds` covers step 4 only; and each check of `verify_world` fails on its own.
 
+### The browser test
+
+22. **`@playwright/test` is pinned to exactly 1.65.1,** with no caret. The `e2e` image holds the browsers of that one version, so the package must not move without the image tag.
+23. **The lockfile was updated in the `web` Compose service:** `docker compose run --rm --no-deps web npm install --package-lock-only --save-dev --save-exact @playwright/test@1.65.1`. It added three packages (`@playwright/test`, `playwright`, `playwright-core`) and changed no other.
+24. **`tsc --noEmit` does not check the two Playwright files.** `tsconfig.json` includes `src` and `vite.config.ts`. The config reads `process.env`, which needs Node's type package, and the spec names no such package. Biome checks both files, and Playwright compiles them when it runs.
+25. **Two assertions beyond C3-11's wording.** On the associations page there is no "Load more" button, so 50 is the total and not the page size. On the audit page the "Command" column heading is visible before the rows are counted, so the 50 rows are audit rows and not the associations table still on screen.
+26. **No timeout is set.** Playwright's defaults apply: 30 seconds for the test and 5 for each expectation.
+
 ## Alternatives considered
 
+- Adding `e2e` and `playwright.config.ts` to `tsconfig.json`. Rejected: it fails without Node's types, which would be a second new dependency.
 - Rewriting `id-map.json` after every batch, so a crashed run leaves a partial map. Rejected: the spec writes it at steps 2 and 5, and a partial map would be read by nobody.
 - Reading ids back from `id-map.json` on a rerun and skipping the commands already recorded. Rejected: it would trust a file over the database. Replaying costs under half a millisecond a command.
 - A `world/verify.py` module for the checks. Rejected to keep to the spec's file list.
