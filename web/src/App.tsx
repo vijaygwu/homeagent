@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { api, getStartupMe, type StaffUser } from "./api/client";
 import { Associations } from "./pages/Associations";
+import { AuditLog } from "./pages/AuditLog";
 import { SignIn } from "./pages/SignIn";
 
 const SESSION_KEY = ["session"];
@@ -80,6 +81,7 @@ export function App() {
     <Routes>
       <Route path="/signin" element={<SignIn onSignedIn={signedIn} />} />
       <Route path="/associations" element={signedInPage(<Associations />)} />
+      <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />
     </Routes>
   );

@@ -47,11 +47,18 @@ Each item is a place where `docs/specs/m0-2-actions-audit.md` is silent and the 
 27. **`[timestamp, id]` cursors** and newest-first paging live in `audit/api.py` (`page_newest_first`), used by both lists. `tenancy/api.py` holds child 1's `[name, id]` cursor and was not changed.
 28. **`actor_label` for an actor whose row is gone** is the actor type. M0 has no command that removes a staff user or an agent.
 
+### Screens
+
+29. **The audit page shows times in UTC** as `2026-12-01 17:03:11 UTC`, not in the browser's time zone, so the page and its tests do not depend on where they run.
+30. **The page links back to the associations page.** The spec asks only for the link to it.
+31. **`fiscal_year_start_month` must be sent by the screens.** `openapi-typescript` types a body field that has a default as required. The server still accepts `create_association` without it. `commands.typecheck.ts` sends it.
+
 ## Alternatives considered
 
 - Leaving `actions.execute` as the module and asking every caller to write `from actions.execute import execute`. Rejected because child 3's spec calls `actions.execute()`, and a call that works in one spelling and raises "module is not callable" in another is a trap.
 - Defining `execute` in `actions/__init__.py`. Rejected because the spec's file list puts it in `actions/execute.py`, and the package cannot import the models while apps are loading.
 - A `# type: ignore` on the dynamic body annotation, or a `# noqa` on the blind `except` in step 9. Rejected: the first has a typed alternative, and the second is satisfied by logging the exception, which the code should do anyway. No suppression was added anywhere.
+- Passing `--default-non-nullable=false` to `openapi-typescript`, so a defaulted field is optional on the screens. Rejected because the Makefile's `make types` command is fixed by child 1's spec.
 
 ## Tradeoffs accepted
 
@@ -61,4 +68,4 @@ Each item is a place where `docs/specs/m0-2-actions-audit.md` is silent and the 
 
 ## Revisit
 
-When the founder reviews child 2.
+When the founder reviews child 2. Item 31 when the first screen that creates an association is built.
