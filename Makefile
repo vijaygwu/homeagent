@@ -35,3 +35,7 @@ check:
 	git ls-files --error-unmatch web/openapi.json web/src/api/schema.d.ts
 	git diff --exit-code -- web/openapi.json web/src/api/schema.d.ts
 	$(MAKE) test
+
+.PHONY: world
+world: build
+	$(COMPOSE) run --rm server uv run manage.py generate_world --seed $(SEED) --scale $(SCALE) --out /repo/var/world/seed-$(SEED)-$(SCALE)

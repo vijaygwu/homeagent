@@ -23,6 +23,7 @@ The current spec is `docs/specs/m0-foundations.md`. Build, test and run commands
 | `make types` | Exports the OpenAPI schema to `web/openapi.json` and regenerates `web/src/api/schema.d.ts`. Both files are committed. |
 | `make test` | Rebuilds the `homeagent_test` database, then runs ruff, mypy and pytest in `tools`, and Biome, `tsc --noEmit` and Vitest in `web`. |
 | `make check` | The merge gate: `make types`, fails if either generated file is untracked or differs from its committed copy, then `make test`. |
+| `make world SEED=1 SCALE=full` | Runs `make build`, then writes the synthetic company and its events for that seed and scale (`full` or `small`) to `var/world/seed-1-full/`, which git ignores. |
 
 `make up`, `make types` and `make test` run `make build` first. For a one-off command use `docker compose run --rm tools uv run manage.py <command>`; `tools` is the only service that holds the owner role's password.
 
