@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "axes",
     "accounts",
     "tenancy",
+    "world",
 ]
 
 # No axes middleware: with it installed, lockout is answered before the view.
