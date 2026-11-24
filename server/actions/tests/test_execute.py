@@ -14,12 +14,13 @@ from actions.commands.create_vendor import (
     CreateVendorPayload,
     CreateVendorResult,
 )
-from actions.execute import execute
+from actions.execute import execute, record_rejected
 from actions.models import CommandResult
 from actions.registry import CommandDenied, CommandError, UnknownCommand
 from actions.tests.world import World, audit_entry_of, table_counts
 from audit.models import AuditEntry
-from conftest import run_command
+from conftest import TwoCompanies, run_command
+from tenancy.context import set_company
 from tenancy.models import Person, Vendor
 
 COMPANY = UUID("01960000-0000-7000-8000-00000000000a")
@@ -61,6 +62,68 @@ def test_unknown_command_raises_and_writes_nothing(world: World) -> None:
     with pytest.raises(UnknownCommand):
         actions.execute("no_such_command", {}, "key", world.admin)
     assert table_counts() == before
+
+
+def _company_setting() -> str:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('app.company_id', true)")
+        return str(cursor.fetchone()[0])
+
+
+@pytest.mark.django_db
+def test_execute_fences_to_the_actors_company_itself(
+    world: World, two_companies: TwoCompanies
+) -> None:
+    """Step 1: execute() sets the company from the actor, whatever was set
+    before. A caller that set none, or another company's, still acts in the
+    actor's company and nowhere else."""
+    a, b = two_companies.a, two_companies.b
+
+    set_company(None)
+    outcome = run_command(
+        "create_vendor", {"name": "Fenced Pools", "trade": "pool"}, world.admin
+    )
+    assert outcome.outcome == "executed"
+    assert _company_setting() == str(a.id)
+
+    set_company(b.id)
+    outcome = run_command(
+        "create_vendor", {"name": "Fenced Paving", "trade": "paving"}, world.admin
+    )
+    assert outcome.outcome == "executed"
+    assert _company_setting() == str(a.id)
+    assert Vendor.objects.filter(name__startswith="Fenced").count() == 2
+    assert all(
+        vendor.company_id == a.id
+        for vendor in Vendor.objects.filter(name__startswith="Fenced")
+    )
+    set_company(b.id)
+    assert not Vendor.objects.filter(name__startswith="Fenced").exists()
+
+    # record_rejected sets the company as well.
+    set_company(None)
+    rejected = record_rejected(
+        "create_vendor",
+        {"name": ""},
+        None,
+        world.admin,
+        [{"type": "string_too_short", "loc": ["body", "body", "payload", "name"]}],
+    )
+    assert _company_setting() == str(a.id)
+    entry = audit_entry_of(rejected)
+    assert (entry.company_id, entry.outcome, entry.error_detail) == (
+        a.id,
+        "rejected_invalid",
+        "payload.name: string_too_short",
+    )
+    assert (entry.idempotency_key, entry.payload) == (None, {"name": ""})
+    assert (rejected.error_code, rejected.detail, rejected.replayed) == (
+        "validation_error",
+        "payload.name: string_too_short",
+        False,
+    )
+    with pytest.raises(UnknownCommand):
+        record_rejected("no_such_command", {}, None, world.admin, [])
 
 
 @pytest.mark.django_db
