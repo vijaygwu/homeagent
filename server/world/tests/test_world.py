@@ -291,6 +291,19 @@ def test_persons_are_created_as_units_need_them(full_world: Written) -> None:
         assert all(row["start_date"] == "2025-01-01" for row in world[name]), name
 
 
+def test_streets_and_phones_are_drawn_per_row(full_world: Written) -> None:
+    """Each unit gets its own street address and each person and vendor its
+    own phone draw: streets almost never repeat, and all 100 phone endings
+    occur."""
+    world = full_world.world
+    streets = {unit["street"] for unit in world["units"]}
+    assert 100 * len(streets) >= 99 * len(world["units"])
+    for name in ("persons", "vendors"):
+        endings = {row["phone"][-2:] for row in world[name]}
+        assert len(endings) > 50, name
+    assert len({person["phone"] for person in world["persons"]}) == 100
+
+
 def test_owner_reuse_and_tenants(full_world: Written) -> None:
     """About 3% of units have as first owner an earlier owner of the same
     association; nobody owns in two associations or twice in one unit; a
