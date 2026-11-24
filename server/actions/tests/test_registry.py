@@ -10,10 +10,9 @@ from uuid import UUID
 
 import pytest
 
-import actions
 from accounts.models import StaffUser
 from actions.actor import Actor, CommandContext
-from actions.execute import execute, payload_sha256, record_rejected
+from actions.execute import payload_sha256
 from actions.models import Agent
 from actions.registry import (
     CONTROL_COMMANDS,
@@ -101,17 +100,6 @@ def test_unknown_command_and_double_registration() -> None:
     with pytest.raises(RuntimeError, match="registered twice"):
         register(Twice)
     assert get_command("create_vendor") is not Twice
-
-
-def test_actions_execute_is_the_function_however_it_is_imported() -> None:
-    """`actions.execute` and `from actions.execute import execute` are one
-    function, and so are the two spellings of record_rejected."""
-    from actions import execute as from_package
-    from actions import record_rejected as rejected_from_package
-
-    assert actions.execute is execute is from_package
-    assert actions.record_rejected is record_rejected is rejected_from_package
-    assert callable(actions.execute)
 
 
 def test_actor_constructors() -> None:

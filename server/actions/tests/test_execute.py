@@ -7,7 +7,6 @@ from uuid import UUID
 import pytest
 from django.db import connection, transaction
 
-import actions
 from actions.actor import Actor, CommandContext
 from actions.commands.create_vendor import (
     CreateVendor,
@@ -60,7 +59,7 @@ def test_unknown_command_raises_and_writes_nothing(world: World) -> None:
     """A name that is not registered raises UnknownCommand and writes nothing."""
     before = table_counts()
     with pytest.raises(UnknownCommand):
-        actions.execute("no_such_command", {}, "key", world.admin)
+        execute("no_such_command", {}, "key", world.admin)
     assert table_counts() == before
 
 

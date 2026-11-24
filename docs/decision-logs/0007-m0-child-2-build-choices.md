@@ -1,7 +1,7 @@
 # 0007: Choices made while building M0 child 2
 
 Date: 2026-11-24
-Decided by: the implementing agent, inside the room the child 2 spec leaves. The founder has not reviewed these yet.
+Decided by: the implementing agent, inside the room the child 2 spec leaves. Item 1 was changed in the founder's review on 2026-11-24; the founder has not gone through the other items one by one.
 
 ## Decision
 
@@ -9,8 +9,8 @@ Each item is a place where `docs/specs/m0-2-actions-audit.md` is silent and the 
 
 ### The action layer
 
-1. **`actions.execute` is one function, however it is imported.** The spec names the function `actions.execute` and the file `actions/execute.py`. Python binds the module to that name on the package when it is first imported, which would hide the function. `ActionsConfig.ready()` in `actions/apps.py` imports the module and then rebinds `actions.execute` and `actions.record_rejected` to the functions. `actions.execute(...)`, `from actions import execute` and `from actions.execute import execute` are then the same object; a test asserts it. The module cannot be imported in `actions/__init__.py` itself, because it needs the models and Django is still loading apps at that point.
-2. **`ready()` also registers the commands**, by importing `actions.commands`. `test_spend` is imported there only when `settings.TESTING` is true.
+1. **`execute` is imported from its module: `from actions.execute import execute`.** The spec names the function `actions.execute` and the file `actions/execute.py`, and one name on the package cannot be both. `actions.execute` is the module; `execute()` and `record_rejected()` are functions inside it. Where a spec writes `actions.execute(...)`, it means that function. (The implementing agent first made both spellings work by rebinding the package attribute in `ActionsConfig.ready()`. The founder had that removed in review on 2026-11-24, before the merge: no code needed it, and an attribute that is a module until the apps load and a function afterwards is harder to reason about than one import line.)
+2. **`ActionsConfig.ready()` registers the commands**, by importing `actions.commands`. `test_spend` is imported there only when `settings.TESTING` is true.
 3. **`blocked_off` carries the error code `blocked_off`.** The spec gives a code to every outcome that is not a success except this one. Its `detail` is the code itself, by the "any other code" rule.
 4. **`proposal_of(payload)`** is a hook on the command class beside `association_of`. `execute()` needs to know which proposal an approval or rejection concerns to fill the audit entry's `proposal_id`. Like `association_id`, it is set only once the references have passed, so a `not_found` entry names no proposal.
 5. **`CommandError(code, detail=None)`.** A failed approval must end with the stored command's code and detail, and a stored payload that no longer validates has a detail of its own. Without a detail the text is the code, or `not found` for `not_found`.
@@ -55,14 +55,14 @@ Each item is a place where `docs/specs/m0-2-actions-audit.md` is silent and the 
 
 ## Alternatives considered
 
-- Leaving `actions.execute` as the module and asking every caller to write `from actions.execute import execute`. Rejected because child 3's spec calls `actions.execute()`, and a call that works in one spelling and raises "module is not callable" in another is a trap.
+- Rebinding `actions.execute` to the function once the apps have loaded, so `actions.execute(...)` also works. Built first, then removed in review (item 1). A call written as `actions.execute(...)` now fails at once with "module is not callable", which names the mistake.
 - Defining `execute` in `actions/__init__.py`. Rejected because the spec's file list puts it in `actions/execute.py`, and the package cannot import the models while apps are loading.
 - A `# type: ignore` on the dynamic body annotation, or a `# noqa` on the blind `except` in step 9. Rejected: the first has a typed alternative, and the second is satisfied by logging the exception, which the code should do anyway. No suppression was added anywhere.
 - Passing `--default-non-nullable=false` to `openapi-typescript`, so a defaulted field is optional on the screens. Rejected because the Makefile's `make types` command is fixed by child 1's spec.
 
 ## Tradeoffs accepted
 
-- Item 1 depends on `ready()` having run. Code that imports `from actions import execute` before Django has finished loading apps gets the module. Nothing in M0 does.
+- Item 1: the specs' shorthand `actions.execute(...)` is not a spelling that runs. Child 3's loader imports the function.
 - Item 12 means a client that sends `"100"` for cents is refused where it might have been understood.
 - Item 18: with random examples a failure may not repeat on the next run. Hypothesis prints the failing example, and keeps it in `server/.hypothesis/`, which is git-ignored by the file Hypothesis writes there.
 
