@@ -2,6 +2,9 @@
 
 import dataclasses
 import hashlib
+import os
+import subprocess
+import sys
 from typing import Any
 from uuid import UUID
 
@@ -41,6 +44,37 @@ def test_registry_holds_the_14_commands_and_test_spend() -> None:
         n: c.permission_roles for n, c in commands.items() if n != "test_spend"
     } == (ROLE_TABLE)
     assert commands["test_spend"].permission_roles == {"admin"}
+
+
+def _registered_in_a_fresh_process(testing: bool) -> list[str]:
+    """The command names a new Python process registers at Django start-up."""
+    env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
+    env["DJANGO_SETTINGS_MODULE"] = "homeagent.settings"
+    if testing:
+        env["HA_TESTING"] = "1"
+    script = (
+        "import django; django.setup(); "
+        "from actions.registry import registered_commands; "
+        "print(' '.join(registered_commands()))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout.split()
+
+
+def test_test_spend_is_registered_only_under_testing() -> None:
+    """Outside TESTING the server knows the 14 commands and no test_spend;
+    under TESTING it knows test_spend too. Checked in fresh processes,
+    because this one has already imported the module."""
+    assert _registered_in_a_fresh_process(testing=False) == sorted(COMMAND_NAMES)
+    assert _registered_in_a_fresh_process(testing=True) == sorted(
+        [*COMMAND_NAMES, "test_spend"]
+    )
 
 
 def test_control_commands_are_the_five_named() -> None:
