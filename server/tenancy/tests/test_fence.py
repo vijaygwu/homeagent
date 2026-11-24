@@ -70,7 +70,7 @@ def test_rls_every_fenced_table() -> None:
     """protects=every company table is fenced in the database;
     fails_when=a fenced table lacks RLS, the policy, or FORCE where required;
     no_claim=does not prove the policy expression is right;
-    test_cross_company_raw_sql covers that.
+    `test_cross_company_raw_sql` covers that.
     """
     fenced = _tables_with_company_id() | {"company"}
     # The listing must not be empty by accident: child 1's tables are in it.
