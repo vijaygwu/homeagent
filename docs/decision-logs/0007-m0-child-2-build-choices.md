@@ -36,10 +36,22 @@ Each item is a place where `docs/specs/m0-2-actions-audit.md` is silent and the 
 19. **`test_spend`'s classes set `__test__ = False`.** The spec's naming rule gives them names starting with `Test` in a file named `test_spend.py`, which pytest would try to collect.
 20. **The spend-cap test deletes the fixture's cap through the ORM** to reach "no cap row". No command removes a cap.
 
+### HTTP
+
+21. **Commands are added to `api.default_router`**, as the spec says to do when `api.add_api_operation` does not exist, which is the case in Ninja 1.8.0. The proposals list and the audit list use a router per app, as child 1's endpoints do.
+22. **The body type is set through `__annotations__`.** `def view(request, body: Body)` with `Body` a variable fails `mypy --strict`. The view is declared with `body: Any` and its annotation is replaced by the model, which is what Ninja reads.
+23. **The 200 body** is a model per command built on a shared base `{outcome, audit_id}` plus `result` typed as the command's `Result`. The error body's `outcome` is typed as the three outcomes a staff call can end with.
+24. **Any other `rejected_invalid` code is 409.** The spec lists four codes for 409. A code a later handler raises through `CommandError` gets the same status instead of an exception.
+25. **A body that is not an object** leaves an empty `loc` once every leading `body` is dropped. The detail reads `body: model_type` rather than `: model_type`.
+26. **Timestamps are strings in the response schemas**, written by `audit.api.iso_utc`. Typing them as datetimes would hand the formatting to Pydantic, which drops zero microseconds, and a cursor built from such a value would point beside its row.
+27. **`[timestamp, id]` cursors** and newest-first paging live in `audit/api.py` (`page_newest_first`), used by both lists. `tenancy/api.py` holds child 1's `[name, id]` cursor and was not changed.
+28. **`actor_label` for an actor whose row is gone** is the actor type. M0 has no command that removes a staff user or an agent.
+
 ## Alternatives considered
 
 - Leaving `actions.execute` as the module and asking every caller to write `from actions.execute import execute`. Rejected because child 3's spec calls `actions.execute()`, and a call that works in one spelling and raises "module is not callable" in another is a trap.
 - Defining `execute` in `actions/__init__.py`. Rejected because the spec's file list puts it in `actions/execute.py`, and the package cannot import the models while apps are loading.
+- A `# type: ignore` on the dynamic body annotation, or a `# noqa` on the blind `except` in step 9. Rejected: the first has a typed alternative, and the second is satisfied by logging the exception, which the code should do anyway. No suppression was added anywhere.
 
 ## Tradeoffs accepted
 
