@@ -1,0 +1,52 @@
+# 0007: Choices made while building M0 child 2
+
+Date: 2026-11-24
+Decided by: the implementing agent, inside the room the child 2 spec leaves. The founder has not reviewed these yet.
+
+## Decision
+
+Each item is a place where `docs/specs/m0-2-actions-audit.md` is silent and the intent was clear enough to choose.
+
+### The action layer
+
+1. **`actions.execute` is one function, however it is imported.** The spec names the function `actions.execute` and the file `actions/execute.py`. Python binds the module to that name on the package when it is first imported, which would hide the function. `ActionsConfig.ready()` in `actions/apps.py` imports the module and then rebinds `actions.execute` and `actions.record_rejected` to the functions. `actions.execute(...)`, `from actions import execute` and `from actions.execute import execute` are then the same object; a test asserts it. The module cannot be imported in `actions/__init__.py` itself, because it needs the models and Django is still loading apps at that point.
+2. **`ready()` also registers the commands**, by importing `actions.commands`. `test_spend` is imported there only when `settings.TESTING` is true.
+3. **`blocked_off` carries the error code `blocked_off`.** The spec gives a code to every outcome that is not a success except this one. Its `detail` is the code itself, by the "any other code" rule.
+4. **`proposal_of(payload)`** is a hook on the command class beside `association_of`. `execute()` needs to know which proposal an approval or rejection concerns to fill the audit entry's `proposal_id`. Like `association_id`, it is set only once the references have passed, so a `not_found` entry names no proposal.
+5. **`CommandError(code, detail=None)`.** A failed approval must end with the stored command's code and detail, and a stored payload that no longer validates has a detail of its own. Without a detail the text is the code, or `not found` for `not_found`.
+6. **A stored command that is no longer registered** makes its approval end `failed / internal_error` (`UnknownCommand`). This can happen only to a `test_spend` proposal outside `TESTING`.
+7. **A payload that is not JSON-ready is made so before it is audited.** In process a caller may pass a dict holding `UUID` or `date` objects. A rejected payload is stored with those written as strings, and a payload of `None` is stored as JSON `null`.
+8. **A failed command is logged** with its traceback through the `actions.execute` logger. The audit entry keeps only the exception's class name, as the spec says.
+9. **`command_result` has `created_at`**, by the "unless stated" rule. No index was added beyond the constraints the spec lists.
+
+### Payload rules
+
+10. **Custom error types.** Rules that Pydantic has no built-in type for report their own: `email_invalid`, `date_format`, `repeated_id`, `end_not_after_start`, `no_changes`, `command_unknown`, `command_is_control`, `command_moves_no_money`. The spec's detail format is `<loc>: <type>`, and `value_error` for all eight would tell a caller nothing. They come from `pydantic_core.PydanticCustomError`; `pydantic-core` is already installed as part of Pydantic, so no package was added.
+11. **Optional text, when given, is 1 to 200 characters** like required text. An empty string is a validation error, not "absent". An email is also capped at 200.
+12. **Integers and booleans are strict.** `cap_cents`, `amount_cents`, `fiscal_year_start_month`, `assigned` and `is_active` refuse strings, floats and, for the integers, booleans. Pydantic's default would accept `"100"` and `100.0` as cents.
+13. **Dates.** A date is a `YYYY-MM-DD` string, or a `date` object in process. A timestamp string or a number is refused, where Pydantic's default would accept both.
+14. **`test_spend` returns `{amount_cents}`.** The spec gives it no result.
+15. **`update_vendor`'s empty-change error has the `loc` `payload`**, since it belongs to no single field.
+
+### Tests
+
+16. **What `two_companies` adds per company:** an agent, a company-level autonomy setting of `auto` for `test_spend`, a company-level cap of 10,000 cents on `test_spend`, and a pending proposal made by the agent calling `create_vendor`. `conftest.build_company` is public so a test can build a company without the fixture.
+17. **Test support that is not in the spec's file list:** `actions/tests/world.py` (a company with every role, a valid payload for every command, row counts for every fenced table), `actions/tests/conftest.py` and `audit/tests/conftest.py` (the `world` fixture), and `actions/apps.py`.
+18. **The property tests build their world once per test**, outside the Hypothesis examples, and run each example in a nested transaction that is rolled back. Each has one explicit example that reaches every outcome, so the property is never checked only on refusals. They have no deadline, because an example is up to 30 commands against a real database.
+19. **`test_spend`'s classes set `__test__ = False`.** The spec's naming rule gives them names starting with `Test` in a file named `test_spend.py`, which pytest would try to collect.
+20. **The spend-cap test deletes the fixture's cap through the ORM** to reach "no cap row". No command removes a cap.
+
+## Alternatives considered
+
+- Leaving `actions.execute` as the module and asking every caller to write `from actions.execute import execute`. Rejected because child 3's spec calls `actions.execute()`, and a call that works in one spelling and raises "module is not callable" in another is a trap.
+- Defining `execute` in `actions/__init__.py`. Rejected because the spec's file list puts it in `actions/execute.py`, and the package cannot import the models while apps are loading.
+
+## Tradeoffs accepted
+
+- Item 1 depends on `ready()` having run. Code that imports `from actions import execute` before Django has finished loading apps gets the module. Nothing in M0 does.
+- Item 12 means a client that sends `"100"` for cents is refused where it might have been understood.
+- Item 18: with random examples a failure may not repeat on the next run. Hypothesis prints the failing example, and keeps it in `server/.hypothesis/`, which is git-ignored by the file Hypothesis writes there.
+
+## Revisit
+
+When the founder reviews child 2.

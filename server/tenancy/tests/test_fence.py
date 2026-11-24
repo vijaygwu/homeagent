@@ -18,8 +18,8 @@ from tenancy.context import set_company
 from tenancy.models import Association, Unit
 from tenancy.rls import RLS_NOT_FORCED
 
-# Every table listed under "Tables" in the child 1 spec, with the column its
-# policy compares and the rows two_companies gives each company.
+# Every table listed under "Tables" in the child 1 and child 2 specs, with
+# the column its policy compares and the rows two_companies gives each company.
 FENCED_TABLES = {
     "company": ("id", 1),
     "staff_user": ("company_id", 1),
@@ -31,6 +31,14 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
+    # Child 2. The fixture runs 19 commands per company: each leaves a stored
+    # result and an audit entry, and the bootstrap call adds one more entry.
+    "agent": ("company_id", 1),
+    "autonomy_setting": ("company_id", 1),
+    "spend_cap": ("company_id", 1),
+    "proposal": ("company_id", 1),
+    "command_result": ("company_id", 19),
+    "audit_entry": ("company_id", 20),
 }
 
 # The references between fenced tables that child 1 creates.
@@ -214,6 +222,9 @@ def test_cross_company_raw_sql(two_companies: TwoCompanies) -> None:
     no_claim=two small companies from a fixture.
     """
     assert _rows("SELECT current_user") == [("homeagent_app",)]
+    # The check is over every fenced table there is, not a list that could
+    # fall behind the schema.
+    assert set(FENCED_TABLES) == _tables_with_company_id() | {"company"}
     for company, other in (
         (two_companies.a, two_companies.b),
         (two_companies.b, two_companies.a),

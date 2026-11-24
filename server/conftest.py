@@ -2,30 +2,28 @@
 
 Tests run as the app role against homeagent_test, which scripts/test_db.sh
 rebuilds as the owner role before every run. Each test runs in a transaction
-that is rolled back, except test_real_commit_flow.
+that is rolled back, except the three that commit: test_real_commit_flow,
+test_real_commit_command and test_concurrent_same_key.
+
+From child 2 on, fixtures create data through commands. Companies and staff
+users still come from the two bootstrap functions, which are the only code
+that creates them.
 """
 
-import datetime
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from django.conf import settings
 from django.test import Client
 
-from accounts.bootstrap import create_company
+from accounts.bootstrap import create_company, create_staff
+from accounts.models import StaffUser
+from actions.actor import Actor
+from actions.execute import CommandOutcome, execute
+from actions.models import Agent
 from tenancy.context import set_company
-from tenancy.models import (
-    Association,
-    BoardSeat,
-    Ownership,
-    Person,
-    Residency,
-    StaffAssignment,
-    Unit,
-    Vendor,
-)
 
 # Synthetic. Long enough and unusual enough to pass the password validators.
 PASSWORD = "synthetic-staff-pass-2026"
@@ -76,6 +74,38 @@ def api_client() -> ApiClient:
     return ApiClient()
 
 
+def run_command(
+    name: str, payload: Any, actor: Actor, key: str | None = None
+) -> CommandOutcome:
+    """Call a command through the action layer, with a fresh idempotency key
+    unless the test names one."""
+    return execute(name, payload, key or uuid4().hex, actor)
+
+
+def executed(name: str, payload: Any, actor: Actor) -> dict[str, Any]:
+    """Run a command that the test needs to succeed, and return its result."""
+    outcome = run_command(name, payload, actor)
+    assert outcome.outcome == "executed", (name, outcome)
+    assert outcome.result is not None
+    return outcome.result
+
+
+def staff_actor(user_id: UUID) -> Actor:
+    """The actor for a staff user. The company must be set."""
+    return Actor.for_staff(StaffUser.objects.get(pk=user_id))
+
+
+def agent_actor(agent_id: UUID) -> Actor:
+    """The actor for an agent. The company must be set."""
+    return Actor.for_agent(Agent.objects.get(pk=agent_id))
+
+
+def add_staff(company_id: UUID, role: str) -> tuple[UUID, str]:
+    """Add a staff user with `role` to a company. Returns (id, email)."""
+    email = f"{role}-{uuid4().hex[:12]}@example.com"
+    return create_staff(company_id, email, role, PASSWORD), email
+
+
 @dataclass(frozen=True)
 class CompanyData:
     """What the two_companies fixture made for one company."""
@@ -88,6 +118,8 @@ class CompanyData:
     unit_ids: tuple[UUID, UUID]
     person_ids: tuple[UUID, UUID]
     vendor_id: UUID
+    agent_id: UUID
+    proposal_id: UUID
 
 
 @dataclass(frozen=True)
@@ -96,53 +128,88 @@ class TwoCompanies:
     b: CompanyData
 
 
-def _build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
+def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
+    """A company with rows in every fenced table, named after `prefix`.
+
+    Everything after the company and its admin is created through commands,
+    with the admin as actor. Must be called inside a transaction; the company
+    is left set.
+    """
     company_id, admin_id = create_company(name, admin_email, PASSWORD)
-    set_company(company_id)
+    admin = staff_actor(admin_id)
     association_ids: list[UUID] = []
     unit_ids: list[UUID] = []
     person_ids: list[UUID] = []
-    start = datetime.date(2024, 1, 1)
+    start = "2024-01-01"
     for number, (kind, state) in enumerate([("hoa", "TX"), ("condo", "FL")], start=1):
-        association = Association.objects.create(
-            company_id=company_id,
-            name=f"{prefix} Association {number}",
-            kind=kind,
-            state=state,
+        association_id = executed(
+            "create_association",
+            {"name": f"{prefix} Association {number}", "kind": kind, "state": state},
+            admin,
+        )["association_id"]
+        unit_id = executed(
+            "create_unit",
+            {
+                "association_id": association_id,
+                "label": f"{number}01",
+                "street": f"{number}01 {prefix} Way",
+                "city": "Springfield",
+                "postal_code": "00000",
+            },
+            admin,
+        )["unit_id"]
+        person_id = executed(
+            "create_person", {"full_name": f"{prefix} Resident {number}"}, admin
+        )["person_id"]
+        occupants = {"unit_id": unit_id, "person_ids": [person_id], "start_date": start}
+        executed("set_ownership", occupants, admin)
+        executed("set_residency", occupants, admin)
+        executed(
+            "set_board_seat",
+            {
+                "association_id": association_id,
+                "person_id": person_id,
+                "title": "president",
+                "start_date": start,
+            },
+            admin,
         )
-        unit = Unit.objects.create(
-            company_id=company_id,
-            association=association,
-            label=f"{number}01",
-            street=f"{number}01 {prefix} Way",
-            city="Springfield",
-            postal_code="00000",
+        executed(
+            "assign_staff",
+            {
+                "association_id": association_id,
+                "staff_user_id": str(admin_id),
+                "assigned": True,
+            },
+            admin,
         )
-        person = Person.objects.create(
-            company_id=company_id, full_name=f"{prefix} Resident {number}"
-        )
-        Ownership.objects.create(
-            company_id=company_id, unit=unit, person=person, start_date=start
-        )
-        Residency.objects.create(
-            company_id=company_id, unit=unit, person=person, start_date=start
-        )
-        BoardSeat.objects.create(
-            company_id=company_id,
-            association=association,
-            person=person,
-            title="president",
-            start_date=start,
-        )
-        StaffAssignment.objects.create(
-            company_id=company_id, association=association, staff_user_id=admin_id
-        )
-        association_ids.append(association.id)
-        unit_ids.append(unit.id)
-        person_ids.append(person.id)
-    vendor = Vendor.objects.create(
-        company_id=company_id, name=f"{prefix} Landscaping", trade="landscaping"
+        association_ids.append(UUID(association_id))
+        unit_ids.append(UUID(unit_id))
+        person_ids.append(UUID(person_id))
+    vendor_id = executed(
+        "create_vendor",
+        {"name": f"{prefix} Landscaping", "trade": "landscaping"},
+        admin,
+    )["vendor_id"]
+
+    # One row in each action-layer table: an agent, a company-level autonomy
+    # setting, a spend cap, and a proposal waiting for a decision.
+    agent_id = UUID(
+        executed("create_agent", {"name": f"{prefix} Agent"}, admin)["agent_id"]
     )
+    executed(
+        "set_autonomy_level", {"command_name": "test_spend", "level": "auto"}, admin
+    )
+    executed(
+        "set_spend_cap", {"command_name": "test_spend", "cap_cents": 10_000}, admin
+    )
+    # create_vendor has no autonomy setting, so the agent's call is proposed.
+    proposed = run_command(
+        "create_vendor",
+        {"name": f"{prefix} Roofing", "trade": "roofing"},
+        agent_actor(agent_id),
+    )
+    assert proposed.outcome == "proposed" and proposed.result is not None
     return CompanyData(
         id=company_id,
         name=name,
@@ -151,7 +218,9 @@ def _build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         association_ids=(association_ids[0], association_ids[1]),
         unit_ids=(unit_ids[0], unit_ids[1]),
         person_ids=(person_ids[0], person_ids[1]),
-        vendor_id=vendor.id,
+        vendor_id=UUID(vendor_id),
+        agent_id=agent_id,
+        proposal_id=UUID(proposed.result["proposal_id"]),
     )
 
 
@@ -160,11 +229,14 @@ def two_companies(db: None) -> TwoCompanies:
     """Two companies, each with rows in every fenced table.
 
     Per company: 2 associations, 2 units, 2 persons, 1 vendor, and one
-    ownership, residency, board seat and staff assignment per association.
-    Child 1 has no action layer, so this writes through the ORM. The company
-    setting is left empty, as it is at the start of a request.
+    ownership, residency, board seat and staff assignment per association;
+    and 1 agent, 1 company-level autonomy setting (test_spend at auto), 1
+    spend cap (test_spend at 10,000 cents) and 1 pending proposal. Everything
+    after the company and its admin is created through commands, with the
+    admin as actor. The company setting is left empty, as it is at the start
+    of a request.
     """
-    a = _build_company("Alder Management", "admin@alder.example.com", "Alder")
-    b = _build_company("Birch Management", "admin@birch.example.com", "Birch")
+    a = build_company("Alder Management", "admin@alder.example.com", "Alder")
+    b = build_company("Birch Management", "admin@birch.example.com", "Birch")
     set_company(None)
     return TwoCompanies(a=a, b=b)
