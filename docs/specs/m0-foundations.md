@@ -14,7 +14,7 @@ M0 is three child specs, built in order by one agent. Each child is self-contain
 | 2 | `docs/specs/m0-2-actions-audit.md` | `m0-2-actions-audit` | child 1 merged |
 | 3 | `docs/specs/m0-3-synthetic-world.md` | `m0-3-synthetic-world` | child 2 merged |
 
-Child 2 needs the company, association and staff records from child 1. Child 3 loads its data through child 2's commands. Each child merges into `main` with `git merge --no-ff` only after its own `make check` exits 0, and the next child starts from that merge. There are no pull requests until a git remote exists.
+Child 2 needs the company, association and staff records from child 1. Child 3 loads its data through child 2's commands. Each child merges into `main` with `git merge --no-ff` only after its own `make check` exits 0, and the next child starts from that merge. A private remote, `vijaygwu/homeagent`, exists since 2026-11-23. M0 still merges locally and pushes afterward, without pull requests.
 
 A child's acceptance criteria are numbered `C1-n`, `C2-n`, `C3-n`. A child is done when every one of its criteria passes. No criterion of one child depends on code from a later child.
 
@@ -33,7 +33,7 @@ How this fits `CLAUDE.md`:
 Verified 2026-11-23 at the repository root:
 
 - Files: `CLAUDE.md`, `.gitignore`, `docs/plans/2026-11-23-agent-first-hoa-platform.md`, `docs/decision-logs/0001` through `0005`, and this spec's four files.
-- No code, no commits, no git remote. Branch `main`.
+- No code, no commits, no git remote. Branch `main`. (Since then: the first commit and the private remote `origin` were made later on 2026-11-23, and child 1 merged on 2026-11-24.)
 - Installed on the host: Docker 29.9.3 with Compose 5.7.1, GNU Make 3.81, Node 24.13.0, uv 0.13.0. Nothing else is needed on the host, because every Python and Node command runs in a container.
 - Docker Desktop must be running before `make up`.
 
