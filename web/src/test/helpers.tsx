@@ -1,0 +1,78 @@
+// Shared by the test files: a stubbed fetch and a render wrapper.
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
+import { vi } from "vitest";
+import { queryClient, type StaffUser } from "../api/client";
+
+export const ADMIN: StaffUser = {
+  id: "01960000-0000-7000-8000-000000000001",
+  email: "admin@alder.example.com",
+  role: "admin",
+  company: {
+    id: "01960000-0000-7000-8000-00000000000a",
+    name: "Alder Management",
+  },
+};
+
+export function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function noContent(): Response {
+  return new Response(null, { status: 204 });
+}
+
+type Answer = Response | Promise<Response>;
+
+/**
+ * Replaces the global fetch with a vi.fn that answers by "METHOD /path".
+ * A request with no route fails the test, so nothing is answered by accident.
+ */
+export function stubFetch(
+  routes: Record<string, (request: Request) => Answer>,
+) {
+  const calls: Request[] = [];
+  const fetchMock = vi.fn(async (request: Request) => {
+    calls.push(request.clone());
+    const key = `${request.method} ${new URL(request.url).pathname}`;
+    const route = routes[key];
+    if (!route) {
+      throw new Error(`unexpected request: ${key}`);
+    }
+    return route(request);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return {
+    fetchMock,
+    calls,
+    /** Requests made so far, as "METHOD /path?query". */
+    seen: () =>
+      calls.map((request) => {
+        const url = new URL(request.url);
+        return `${request.method} ${url.pathname}${url.search}`;
+      }),
+  };
+}
+
+/**
+ * Replaces window.location, whose real methods jsdom does not let a test
+ * observe. Returns the spy that stands in for window.location.assign.
+ */
+export function stubLocation(pathname: string) {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { pathname, assign });
+  return assign;
+}
+
+export function renderAt(path: string, ui: ReactNode) {
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
