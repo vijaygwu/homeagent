@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { api } from "../api/client";
 
 const PAGE_SIZE = 50;
@@ -22,6 +23,9 @@ export function Associations() {
   return (
     <section>
       <h1>Associations</h1>
+      <p className="page-links">
+        <Link to="/audit">Audit log</Link>
+      </p>
       {content()}
     </section>
   );

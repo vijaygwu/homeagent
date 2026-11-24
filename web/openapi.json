@@ -1,6 +1,86 @@
 {
   "components": {
     "schemas": {
+      "ApproveProposalPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id"
+        ],
+        "title": "ApproveProposalPayload",
+        "type": "object"
+      },
+      "ApproveProposalResult": {
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          },
+          "status": {
+            "const": "approved",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "status",
+          "result"
+        ],
+        "title": "ApproveProposalResult",
+        "type": "object"
+      },
+      "AssignStaffPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned": {
+            "title": "Assigned",
+            "type": "boolean"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "staff_user_id",
+          "assigned"
+        ],
+        "title": "AssignStaffPayload",
+        "type": "object"
+      },
+      "AssignStaffResult": {
+        "properties": {
+          "assigned": {
+            "title": "Assigned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assigned"
+        ],
+        "title": "AssignStaffResult",
+        "type": "object"
+      },
       "AssociationOut": {
         "properties": {
           "id": {
@@ -68,6 +148,870 @@
         "title": "AssociationPage",
         "type": "object"
       },
+      "AuditEntryOut": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_label": {
+            "title": "Actor Label",
+            "type": "string"
+          },
+          "actor_type": {
+            "enum": [
+              "staff",
+              "agent",
+              "system"
+            ],
+            "title": "Actor Type",
+            "type": "string"
+          },
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "association_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Name"
+          },
+          "command_name": {
+            "title": "Command Name",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "executed",
+              "proposed",
+              "held_over_cap",
+              "blocked_off",
+              "denied_permission",
+              "rejected_invalid",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "payload": {
+            "title": "Payload"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "association_id",
+          "association_name",
+          "actor_type",
+          "actor_id",
+          "actor_label",
+          "command_name",
+          "payload",
+          "outcome",
+          "proposal_id",
+          "error_code",
+          "error_detail"
+        ],
+        "title": "AuditEntryOut",
+        "type": "object"
+      },
+      "AuditListParams": {
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "command_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Name"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "executed",
+                  "proposed",
+                  "held_over_cap",
+                  "blocked_off",
+                  "denied_permission",
+                  "rejected_invalid",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          }
+        },
+        "title": "AuditListParams",
+        "type": "object"
+      },
+      "AuditPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AuditPage",
+        "type": "object"
+      },
+      "CommandErrorOut": {
+        "description": "The body of every command response that is not a success.",
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "rejected_invalid",
+              "denied_permission",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "error_code",
+          "detail",
+          "audit_id"
+        ],
+        "title": "CommandErrorOut",
+        "type": "object"
+      },
+      "Command_approve_proposal_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ApproveProposalPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_approve_proposal_Body",
+        "type": "object"
+      },
+      "Command_approve_proposal_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ApproveProposalResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_approve_proposal_Response",
+        "type": "object"
+      },
+      "Command_assign_staff_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AssignStaffPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_assign_staff_Body",
+        "type": "object"
+      },
+      "Command_assign_staff_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AssignStaffResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_assign_staff_Response",
+        "type": "object"
+      },
+      "Command_create_agent_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CreateAgentPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_create_agent_Body",
+        "type": "object"
+      },
+      "Command_create_agent_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CreateAgentResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_create_agent_Response",
+        "type": "object"
+      },
+      "Command_create_association_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CreateAssociationPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_create_association_Body",
+        "type": "object"
+      },
+      "Command_create_association_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CreateAssociationResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_create_association_Response",
+        "type": "object"
+      },
+      "Command_create_person_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CreatePersonPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_create_person_Body",
+        "type": "object"
+      },
+      "Command_create_person_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CreatePersonResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_create_person_Response",
+        "type": "object"
+      },
+      "Command_create_unit_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CreateUnitPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_create_unit_Body",
+        "type": "object"
+      },
+      "Command_create_unit_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CreateUnitResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_create_unit_Response",
+        "type": "object"
+      },
+      "Command_create_vendor_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CreateVendorPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_create_vendor_Body",
+        "type": "object"
+      },
+      "Command_create_vendor_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CreateVendorResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_create_vendor_Response",
+        "type": "object"
+      },
+      "Command_reject_proposal_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RejectProposalPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_reject_proposal_Body",
+        "type": "object"
+      },
+      "Command_reject_proposal_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RejectProposalResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_reject_proposal_Response",
+        "type": "object"
+      },
+      "Command_set_autonomy_level_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetAutonomyLevelPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_autonomy_level_Body",
+        "type": "object"
+      },
+      "Command_set_autonomy_level_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetAutonomyLevelResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_autonomy_level_Response",
+        "type": "object"
+      },
+      "Command_set_board_seat_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetBoardSeatPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_board_seat_Body",
+        "type": "object"
+      },
+      "Command_set_board_seat_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetBoardSeatResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_board_seat_Response",
+        "type": "object"
+      },
+      "Command_set_ownership_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetOwnershipPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_ownership_Body",
+        "type": "object"
+      },
+      "Command_set_ownership_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetOwnershipResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_ownership_Response",
+        "type": "object"
+      },
+      "Command_set_residency_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetResidencyPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_residency_Body",
+        "type": "object"
+      },
+      "Command_set_residency_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetResidencyResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_residency_Response",
+        "type": "object"
+      },
+      "Command_set_spend_cap_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetSpendCapPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_spend_cap_Body",
+        "type": "object"
+      },
+      "Command_set_spend_cap_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetSpendCapResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_spend_cap_Response",
+        "type": "object"
+      },
+      "Command_update_vendor_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/UpdateVendorPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_update_vendor_Body",
+        "type": "object"
+      },
+      "Command_update_vendor_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/UpdateVendorResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_update_vendor_Response",
+        "type": "object"
+      },
       "CompanyOut": {
         "properties": {
           "id": {
@@ -85,6 +1029,277 @@
           "name"
         ],
         "title": "CompanyOut",
+        "type": "object"
+      },
+      "CreateAgentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateAgentPayload",
+        "type": "object"
+      },
+      "CreateAgentResult": {
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent_id"
+        ],
+        "title": "CreateAgentResult",
+        "type": "object"
+      },
+      "CreateAssociationPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "fiscal_year_start_month": {
+            "default": 1,
+            "maximum": 12,
+            "minimum": 1,
+            "title": "Fiscal Year Start Month",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "hoa",
+              "condo",
+              "townhome"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "pattern": "^[A-Z]{2}$",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "state"
+        ],
+        "title": "CreateAssociationPayload",
+        "type": "object"
+      },
+      "CreateAssociationResult": {
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id"
+        ],
+        "title": "CreateAssociationResult",
+        "type": "object"
+      },
+      "CreatePersonPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "CreatePersonPayload",
+        "type": "object"
+      },
+      "CreatePersonResult": {
+        "properties": {
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "title": "CreatePersonResult",
+        "type": "object"
+      },
+      "CreateUnitPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "city": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "postal_code": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Postal Code",
+            "type": "string"
+          },
+          "street": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "label",
+          "street",
+          "city",
+          "postal_code"
+        ],
+        "title": "CreateUnitPayload",
+        "type": "object"
+      },
+      "CreateUnitResult": {
+        "properties": {
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id"
+        ],
+        "title": "CreateUnitResult",
+        "type": "object"
+      },
+      "CreateVendorPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "trade": {
+            "enum": [
+              "landscaping",
+              "pool",
+              "roofing",
+              "plumbing",
+              "electrical",
+              "hvac",
+              "painting",
+              "paving",
+              "pest_control",
+              "janitorial",
+              "tree_service",
+              "general_handyman"
+            ],
+            "title": "Trade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "trade"
+        ],
+        "title": "CreateVendorPayload",
+        "type": "object"
+      },
+      "CreateVendorResult": {
+        "properties": {
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id"
+        ],
+        "title": "CreateVendorResult",
         "type": "object"
       },
       "ErrorOut": {
@@ -142,6 +1357,470 @@
         "title": "PageParams",
         "type": "object"
       },
+      "ProposalListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "approved",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "ProposalListParams",
+        "type": "object"
+      },
+      "ProposalOut": {
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "command_name": {
+            "title": "Command Name",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "payload": {
+            "title": "Payload"
+          },
+          "proposed_by": {
+            "$ref": "#/components/schemas/ProposedByOut"
+          },
+          "reason": {
+            "enum": [
+              "suggest",
+              "over_cap"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "command_name",
+          "association_id",
+          "payload",
+          "reason",
+          "proposed_by",
+          "status",
+          "created_at"
+        ],
+        "title": "ProposalOut",
+        "type": "object"
+      },
+      "ProposalPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ProposalPage",
+        "type": "object"
+      },
+      "ProposedByOut": {
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent_id",
+          "name"
+        ],
+        "title": "ProposedByOut",
+        "type": "object"
+      },
+      "RejectProposalPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "proposal_id"
+        ],
+        "title": "RejectProposalPayload",
+        "type": "object"
+      },
+      "RejectProposalResult": {
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "rejected",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "status"
+        ],
+        "title": "RejectProposalResult",
+        "type": "object"
+      },
+      "SetAutonomyLevelPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "command_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Command Name",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "off",
+              "suggest",
+              "auto"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_name",
+          "level"
+        ],
+        "title": "SetAutonomyLevelPayload",
+        "type": "object"
+      },
+      "SetAutonomyLevelResult": {
+        "properties": {
+          "level": {
+            "enum": [
+              "off",
+              "suggest",
+              "auto"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "title": "SetAutonomyLevelResult",
+        "type": "object"
+      },
+      "SetBoardSeatPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "title": {
+            "enum": [
+              "president",
+              "vice_president",
+              "treasurer",
+              "secretary",
+              "director"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "person_id",
+          "title",
+          "start_date"
+        ],
+        "title": "SetBoardSeatPayload",
+        "type": "object"
+      },
+      "SetBoardSeatResult": {
+        "properties": {
+          "board_seat_id": {
+            "format": "uuid",
+            "title": "Board Seat Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board_seat_id"
+        ],
+        "title": "SetBoardSeatResult",
+        "type": "object"
+      },
+      "SetOwnershipPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "person_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Person Ids",
+            "type": "array"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "person_ids",
+          "start_date"
+        ],
+        "title": "SetOwnershipPayload",
+        "type": "object"
+      },
+      "SetOwnershipResult": {
+        "properties": {
+          "ownership_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Ownership Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ownership_ids"
+        ],
+        "title": "SetOwnershipResult",
+        "type": "object"
+      },
+      "SetResidencyPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "person_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Person Ids",
+            "type": "array"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "person_ids",
+          "start_date"
+        ],
+        "title": "SetResidencyPayload",
+        "type": "object"
+      },
+      "SetResidencyResult": {
+        "properties": {
+          "residency_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Residency Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "residency_ids"
+        ],
+        "title": "SetResidencyResult",
+        "type": "object"
+      },
+      "SetSpendCapPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "cap_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cap Cents",
+            "type": "integer"
+          },
+          "command_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Command Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_name",
+          "cap_cents"
+        ],
+        "title": "SetSpendCapPayload",
+        "type": "object"
+      },
+      "SetSpendCapResult": {
+        "properties": {
+          "cap_cents": {
+            "title": "Cap Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cap_cents"
+        ],
+        "title": "SetSpendCapResult",
+        "type": "object"
+      },
       "StaffUserOut": {
         "properties": {
           "company": {
@@ -174,6 +1853,110 @@
           "company"
         ],
         "title": "StaffUserOut",
+        "type": "object"
+      },
+      "UpdateVendorPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "landscaping",
+                  "pool",
+                  "roofing",
+                  "plumbing",
+                  "electrical",
+                  "hvac",
+                  "painting",
+                  "paving",
+                  "pest_control",
+                  "janitorial",
+                  "tree_service",
+                  "general_handyman"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id"
+        ],
+        "title": "UpdateVendorPayload",
+        "type": "object"
+      },
+      "UpdateVendorResult": {
+        "properties": {
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id"
+        ],
+        "title": "UpdateVendorResult",
         "type": "object"
       }
     },
@@ -244,6 +2027,118 @@
           }
         ],
         "summary": "List Associations"
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "description": "The company's audit entries, newest first, one page at a time.",
+        "operationId": "audit_api_list_audit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "association_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Association Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "command_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Command Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "executed",
+                    "proposed",
+                    "held_over_cap",
+                    "blocked_off",
+                    "denied_permission",
+                    "rejected_invalid",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Audit"
       }
     },
     "/api/auth/csrf": {
@@ -327,6 +2222,1196 @@
         "summary": "Logout View"
       }
     },
+    "/api/commands/approve_proposal": {
+      "post": {
+        "description": "Run the approve_proposal command as the signed-in staff user.",
+        "operationId": "command_approve_proposal",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_approve_proposal_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_approve_proposal_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Approve Proposal"
+      }
+    },
+    "/api/commands/assign_staff": {
+      "post": {
+        "description": "Run the assign_staff command as the signed-in staff user.",
+        "operationId": "command_assign_staff",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_assign_staff_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_assign_staff_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Assign Staff"
+      }
+    },
+    "/api/commands/create_agent": {
+      "post": {
+        "description": "Run the create_agent command as the signed-in staff user.",
+        "operationId": "command_create_agent",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_create_agent_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_create_agent_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Create Agent"
+      }
+    },
+    "/api/commands/create_association": {
+      "post": {
+        "description": "Run the create_association command as the signed-in staff user.",
+        "operationId": "command_create_association",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_create_association_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_create_association_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Create Association"
+      }
+    },
+    "/api/commands/create_person": {
+      "post": {
+        "description": "Run the create_person command as the signed-in staff user.",
+        "operationId": "command_create_person",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_create_person_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_create_person_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Create Person"
+      }
+    },
+    "/api/commands/create_unit": {
+      "post": {
+        "description": "Run the create_unit command as the signed-in staff user.",
+        "operationId": "command_create_unit",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_create_unit_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_create_unit_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Create Unit"
+      }
+    },
+    "/api/commands/create_vendor": {
+      "post": {
+        "description": "Run the create_vendor command as the signed-in staff user.",
+        "operationId": "command_create_vendor",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_create_vendor_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_create_vendor_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Create Vendor"
+      }
+    },
+    "/api/commands/reject_proposal": {
+      "post": {
+        "description": "Run the reject_proposal command as the signed-in staff user.",
+        "operationId": "command_reject_proposal",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_reject_proposal_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_reject_proposal_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Reject Proposal"
+      }
+    },
+    "/api/commands/set_autonomy_level": {
+      "post": {
+        "description": "Run the set_autonomy_level command as the signed-in staff user.",
+        "operationId": "command_set_autonomy_level",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_autonomy_level_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_autonomy_level_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Autonomy Level"
+      }
+    },
+    "/api/commands/set_board_seat": {
+      "post": {
+        "description": "Run the set_board_seat command as the signed-in staff user.",
+        "operationId": "command_set_board_seat",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_board_seat_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_board_seat_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Board Seat"
+      }
+    },
+    "/api/commands/set_ownership": {
+      "post": {
+        "description": "Run the set_ownership command as the signed-in staff user.",
+        "operationId": "command_set_ownership",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_ownership_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_ownership_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Ownership"
+      }
+    },
+    "/api/commands/set_residency": {
+      "post": {
+        "description": "Run the set_residency command as the signed-in staff user.",
+        "operationId": "command_set_residency",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_residency_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_residency_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Residency"
+      }
+    },
+    "/api/commands/set_spend_cap": {
+      "post": {
+        "description": "Run the set_spend_cap command as the signed-in staff user.",
+        "operationId": "command_set_spend_cap",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_spend_cap_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_spend_cap_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Spend Cap"
+      }
+    },
+    "/api/commands/update_vendor": {
+      "post": {
+        "description": "Run the update_vendor command as the signed-in staff user.",
+        "operationId": "command_update_vendor",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_update_vendor_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_update_vendor_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Update Vendor"
+      }
+    },
     "/api/me": {
       "get": {
         "description": "The signed-in staff user and their company.",
@@ -350,6 +3435,81 @@
           }
         ],
         "summary": "Me"
+      }
+    },
+    "/api/proposals": {
+      "get": {
+        "description": "The company's proposals, newest first, one page at a time.",
+        "operationId": "actions_api_list_proposals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Proposals"
       }
     }
   },

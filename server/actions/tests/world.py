@@ -1,0 +1,236 @@
+"""Test support: one company with every staff role and an agent, a valid
+payload for every command, and row counts for every fenced table.
+
+Not a test module. Everything here is built through the two bootstrap
+functions and through commands, as the fixtures are.
+"""
+
+import itertools
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID, uuid4
+
+from django.db import connection
+
+from actions.actor import Actor
+from actions.execute import CommandOutcome
+from audit.models import AuditEntry
+from conftest import (
+    ApiClient,
+    CompanyData,
+    add_staff,
+    agent_actor,
+    executed,
+    run_command,
+    staff_actor,
+)
+from tenancy.context import set_company
+
+ROLES = ("admin", "manager", "accountant", "read_only")
+
+# The staff roles allowed to call each command: the roles column of the
+# command table in docs/specs/m0-2-actions-audit.md, copied by hand so that a
+# change to a command's permission_roles has to be made in two places.
+ROLE_TABLE: dict[str, frozenset[str]] = {
+    "create_association": frozenset({"admin"}),
+    "create_unit": frozenset({"admin", "manager"}),
+    "create_person": frozenset({"admin", "manager"}),
+    "set_ownership": frozenset({"admin", "manager"}),
+    "set_residency": frozenset({"admin", "manager"}),
+    "set_board_seat": frozenset({"admin", "manager"}),
+    "create_vendor": frozenset({"admin", "manager", "accountant"}),
+    "update_vendor": frozenset({"admin", "manager", "accountant"}),
+    "assign_staff": frozenset({"admin"}),
+    "create_agent": frozenset({"admin"}),
+    "set_autonomy_level": frozenset({"admin"}),
+    "set_spend_cap": frozenset({"admin"}),
+    "approve_proposal": frozenset({"admin", "manager", "accountant"}),
+    "reject_proposal": frozenset({"admin", "manager", "accountant"}),
+}
+COMMAND_NAMES = tuple(ROLE_TABLE)
+
+
+def fenced_tables() -> list[str]:
+    """Every table with a company_id column, plus company itself."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT table_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND column_name = 'company_id' "
+            "ORDER BY table_name"
+        )
+        return ["company", *(str(name) for (name,) in cursor.fetchall())]
+
+
+def table_counts() -> dict[str, int]:
+    """Rows of each fenced table visible to the company that is set."""
+    counts = {}
+    with connection.cursor() as cursor:
+        for table in fenced_tables():
+            cursor.execute(f"SELECT count(*) FROM {table}")
+            counts[table] = int(cursor.fetchone()[0])
+    return counts
+
+
+def table_rows() -> dict[str, list[tuple[Any, ...]]]:
+    """Every row of each fenced table visible to the company that is set."""
+    rows = {}
+    with connection.cursor() as cursor:
+        for table in fenced_tables():
+            cursor.execute(f"SELECT * FROM {table} ORDER BY id")
+            rows[table] = list(cursor.fetchall())
+    return rows
+
+
+def audit_entry_of(outcome: CommandOutcome) -> AuditEntry:
+    """The audit entry a fresh call wrote."""
+    assert outcome.audit_id is not None
+    return AuditEntry.objects.get(pk=outcome.audit_id)
+
+
+def post_command(
+    client: ApiClient, name: str, payload: Any, key: str | None = None
+) -> Any:
+    """POST /api/commands/<name> with a fresh idempotency key unless one is
+    given."""
+    body = {"idempotency_key": key or uuid4().hex, "payload": payload}
+    return client.post(f"/api/commands/{name}", body)
+
+
+@dataclass
+class World:
+    """One of the two_companies companies, with a staff user in every role."""
+
+    company: CompanyData
+    # By role: the actor, the staff user's id, and the email they sign in with.
+    actors: dict[str, Actor]
+    staff_ids: dict[str, UUID]
+    emails: dict[str, str]
+    agent: Actor
+    _numbers: Iterator[int] = field(default_factory=lambda: itertools.count(1))
+
+    @property
+    def admin(self) -> Actor:
+        return self.actors["admin"]
+
+    @property
+    def association_id(self) -> UUID:
+        return self.company.association_ids[0]
+
+    def client(self, role: str = "admin") -> ApiClient:
+        """A client signed in as the staff user with `role`."""
+        client = ApiClient()
+        assert client.login(self.emails[role]).status_code == 200
+        return client
+
+    def number(self) -> int:
+        """A number no earlier call returned, for names that must be unique."""
+        return next(self._numbers)
+
+    def fresh_unit(self, association_id: UUID | None = None) -> UUID:
+        """A new unit with no owner and no resident."""
+        number = self.number()
+        result = executed(
+            "create_unit",
+            {
+                "association_id": str(association_id or self.association_id),
+                "label": f"W{number}",
+                "street": f"{number} World Way",
+                "city": "Springfield",
+                "postal_code": "00000",
+            },
+            self.admin,
+        )
+        return UUID(result["unit_id"])
+
+    def fresh_person(self) -> UUID:
+        result = executed(
+            "create_person", {"full_name": f"World Person {self.number()}"}, self.admin
+        )
+        return UUID(result["person_id"])
+
+    def propose(self, name: str, payload: dict[str, Any]) -> UUID:
+        """A pending proposal: the agent's call of a command left at suggest."""
+        outcome = run_command(name, payload, self.agent)
+        assert outcome.outcome == "proposed", outcome
+        assert outcome.result is not None
+        return UUID(outcome.result["proposal_id"])
+
+    def pending_proposal(self) -> UUID:
+        """A pending proposal that stores create_vendor, which every
+        approving role may run."""
+        return self.propose("create_vendor", self.valid_payload("create_vendor"))
+
+    def valid_payload(self, name: str) -> dict[str, Any]:
+        """A payload the command accepts and can execute right now. Every
+        call returns a new one, so two calls never collide on a name."""
+        number = self.number()
+        company = self.company
+        if name == "create_association":
+            return {"name": f"World Association {number}", "kind": "hoa", "state": "TX"}
+        if name == "create_unit":
+            return {
+                "association_id": str(self.association_id),
+                "label": f"V{number}",
+                "street": f"{number} Valid Way",
+                "city": "Springfield",
+                "postal_code": "00000",
+            }
+        if name == "create_person":
+            return {"full_name": f"Valid Person {number}"}
+        if name in ("set_ownership", "set_residency"):
+            return {
+                "unit_id": str(self.fresh_unit()),
+                "person_ids": [str(company.person_ids[0])],
+                "start_date": "2025-01-01",
+            }
+        if name == "set_board_seat":
+            return {
+                "association_id": str(self.association_id),
+                "person_id": str(self.fresh_person()),
+                "title": "director",
+                "start_date": "2025-01-01",
+            }
+        if name == "create_vendor":
+            return {"name": f"Valid Vendor {number}", "trade": "plumbing"}
+        if name == "update_vendor":
+            return {"vendor_id": str(company.vendor_id), "phone": f"555-01{number:02d}"}
+        if name == "assign_staff":
+            # The manager, whom the fixture has not assigned to anything.
+            return {
+                "association_id": str(self.association_id),
+                "staff_user_id": str(self.staff_ids["manager"]),
+                "assigned": True,
+            }
+        if name == "create_agent":
+            return {"name": f"Valid Agent {number}"}
+        if name == "set_autonomy_level":
+            return {
+                "association_id": str(self.association_id),
+                "command_name": "create_person",
+                "level": "suggest",
+            }
+        if name == "set_spend_cap":
+            return {"command_name": "test_spend", "cap_cents": 10_000 + number}
+        if name in ("approve_proposal", "reject_proposal"):
+            return {"proposal_id": str(self.pending_proposal())}
+        if name == "test_spend":
+            return {"association_id": str(self.association_id), "amount_cents": number}
+        raise KeyError(name)
+
+
+def build_world(company: CompanyData) -> World:
+    """Add a manager, an accountant and a read-only user to `company`, and
+    leave the company set."""
+    staff_ids = {"admin": company.admin_id}
+    emails = {"admin": company.admin_email}
+    for role in ROLES[1:]:
+        staff_ids[role], emails[role] = add_staff(company.id, role)
+    set_company(company.id)
+    return World(
+        company=company,
+        actors={role: staff_actor(user_id) for role, user_id in staff_ids.items()},
+        staff_ids=staff_ids,
+        emails=emails,
+        agent=agent_actor(company.agent_id),
+    )

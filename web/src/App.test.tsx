@@ -103,3 +103,43 @@ test("Sign out calls the logout endpoint and goes to /signin", async () => {
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   expect(assign).not.toHaveBeenCalled();
 });
+
+// The associations page links to the audit log, and /audit is a signed-in page.
+test("the associations page links to the audit log at /audit", async () => {
+  const { seen } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    "GET /api/associations": NO_ASSOCIATIONS,
+    "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
+  });
+  renderAt("/associations", <App />);
+
+  await userEvent.click(await screen.findByRole("link", { name: "Audit log" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "Audit log" }),
+  ).toBeTruthy();
+  expect(await screen.findByText("No activity yet")).toBeTruthy();
+  expect(screen.getByText(ADMIN.email)).toBeTruthy();
+  expect(seen()).toContain("GET /api/audit?limit=50");
+
+  // And the audit log links back.
+  await userEvent.click(screen.getByRole("link", { name: "Associations" }));
+  expect(
+    await screen.findByRole("heading", { name: "Associations" }),
+  ).toBeTruthy();
+});
+
+// Without a session, /audit leads to sign-in like every signed-in page.
+test("/audit without a session renders sign-in", async () => {
+  const assign = stubLocation("/audit");
+  const { seen } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(401, { detail: "Unauthorized" }),
+  });
+  renderAt("/audit", <App />);
+
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(assign).not.toHaveBeenCalled();
+  expect(seen()).toEqual(["GET /api/auth/csrf", "GET /api/me"]);
+});

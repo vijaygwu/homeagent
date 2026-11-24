@@ -6,13 +6,15 @@ loader all call these functions.
 
 import getpass
 import os
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid4
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 
 from accounts.models import Company, StaffUser
+from audit.models import AuditEntry
 from tenancy.context import set_company
 
 
@@ -45,6 +47,7 @@ def create_company(
     with transaction.atomic():
         Company.objects.create(id=company_id, name=name)
         admin_id = _insert_staff(company_id, email, "admin", password)
+    _audit(company_id, "bootstrap_company", {"name": name, "admin_email": email})
     return company_id, admin_id
 
 
@@ -54,7 +57,26 @@ def create_staff(company_id: UUID, email: str, role: str, password: str) -> UUID
     email = _normalize_email(email)
     _check_password(password, email)
     set_company(company_id)
-    return _insert_staff(company_id, email, role, password)
+    staff_id = _insert_staff(company_id, email, role, password)
+    _audit(company_id, "create_staff", {"email": email, "role": role})
+    return staff_id
+
+
+def _audit(company_id: UUID, command_name: str, payload: dict[str, Any]) -> None:
+    """Record a bootstrap call in the audit log, in the caller's transaction.
+
+    These two functions write outside the action layer by design, so they
+    write their own entry. The payload never holds the password.
+    """
+    AuditEntry.objects.create(
+        company_id=company_id,
+        actor_type="system",
+        actor_id=None,
+        command_name=command_name,
+        payload=payload,
+        outcome="executed",
+        request_id=uuid4(),
+    )
 
 
 def _require_transaction() -> None:
