@@ -1,0 +1,200 @@
+"""Every number and list the synthetic-world generator uses.
+
+`generator.py` holds the rules; this file holds what they are applied to.
+The lists the database constrains (kinds, board titles, trades, staff roles)
+are repeated here so that the generator needs nothing from `django.db`; a
+test compares them with the models.
+
+A pair named `..._RANGE` is the two arguments of `randrange`, so the upper
+bound is excluded. A table of `(below, value)` rows is read with a draw from
+`randrange(100)`: the first row whose bound is above the draw wins.
+"""
+
+from dataclasses import dataclass
+
+# The calendar. Dates are day offsets from the first day of FIRST_YEAR, and
+# the events cover MONTHS months, which is DAYS days: 2025-01-01 to 2026-12-31.
+FIRST_YEAR = 2025
+MONTHS = 24
+DAYS = 730
+
+EMAIL_DOMAIN = "example.com"
+PHONE_PREFIX = "555-01"
+PHONE_SUFFIX_RANGE = (0, 100)
+
+
+@dataclass(frozen=True)
+class Scale:
+    """What differs between the full world and the small one."""
+
+    # (key, email, role) in creation order.
+    staff: tuple[tuple[str, str, str], ...]
+    # (value, how many associations get it), laid out in this order and shuffled.
+    states: tuple[tuple[str, int], ...]
+    kinds: tuple[tuple[str, int], ...]
+    frequencies: tuple[tuple[str, int], ...]
+    # Association i (from 0) goes to staff-manager-<(i mod managers) + 1>.
+    managers: int
+    # The first vendors are this many per trade, in trade-list order.
+    vendors_per_trade: int
+    # The total number of vendors is drawn from this range; None means the
+    # per-trade vendors are all there are.
+    vendor_total_range: tuple[int, int] | None
+
+
+FULL = Scale(
+    staff=(
+        ("staff-admin", "admin@example.com", "admin"),
+        ("staff-manager-1", "manager1@example.com", "manager"),
+        ("staff-manager-2", "manager2@example.com", "manager"),
+        ("staff-manager-3", "manager3@example.com", "manager"),
+        ("staff-manager-4", "manager4@example.com", "manager"),
+        ("staff-manager-5", "manager5@example.com", "manager"),
+        ("staff-manager-6", "manager6@example.com", "manager"),
+        ("staff-accountant-1", "accountant1@example.com", "accountant"),
+        ("staff-accountant-2", "accountant2@example.com", "accountant"),
+        ("staff-readonly", "readonly@example.com", "read_only"),
+    ),
+    states=(("FL", 20), ("TX", 15), ("CA", 15)),
+    kinds=(("hoa", 25), ("condo", 15), ("townhome", 10)),
+    frequencies=(("monthly", 35), ("quarterly", 10), ("annual", 5)),
+    managers=6,
+    vendors_per_trade=5,
+    vendor_total_range=(100, 141),
+)
+
+SMALL = Scale(
+    staff=(
+        ("staff-admin", "admin@example.com", "admin"),
+        ("staff-manager-1", "manager1@example.com", "manager"),
+    ),
+    states=(("FL", 1), ("TX", 1), ("CA", 1)),
+    kinds=(("hoa", 1), ("condo", 1), ("townhome", 1)),
+    frequencies=(("monthly", 1), ("quarterly", 1), ("annual", 1)),
+    managers=1,
+    vendors_per_trade=2,
+    vendor_total_range=None,
+)
+
+SCALES = {"full": FULL, "small": SMALL}
+
+# Company and associations.
+COMPANY_KEY = "company"
+COMPANY_NAME = "Synthetic Management Co. (seed {seed}, {scale})"
+KIND_SUFFIX = {
+    "hoa": "Homeowners Association",
+    "condo": "Condominiums",
+    "townhome": "Townhomes",
+}
+FISCAL_YEAR_START_MONTH = 1
+
+# Units per association at full scale: BASE + (SPREAD * r**4) // DRAW**4 with
+# r = randrange(DRAW). All sizes are redrawn together until their total is
+# within UNITS_TOTAL_FULL, both ends included.
+UNIT_SIZE_DRAW_FULL = 1_000_000
+UNIT_SIZE_BASE_FULL = 20
+UNIT_SIZE_SPREAD_FULL = 380
+UNITS_TOTAL_FULL = (4_800, 5_200)
+# Units per association at small scale: BASE + randrange(DRAW).
+UNIT_SIZE_BASE_SMALL = 50
+UNIT_SIZE_DRAW_SMALL = 101
+
+# Owners and residents, each read with a draw from randrange(100).
+ONE_OWNER_BELOW = 80
+REUSE_OWNER_BELOW = 3
+OWNER_OCCUPIED_BELOW = 85
+TENANTS_RANGE = (1, 4)
+
+# The board: this many distinct owners, seated in this order, then directors.
+BOARD_SIZE_RANGE = (3, 8)
+BOARD_TITLES = ("president", "treasurer", "secretary", "vice_president")
+BOARD_TITLE_AFTER = "director"
+
+# Vendor trades, in the order the database's check constraint lists them.
+TRADES = (
+    "landscaping",
+    "pool",
+    "roofing",
+    "plumbing",
+    "electrical",
+    "hvac",
+    "painting",
+    "paving",
+    "pest_control",
+    "janitorial",
+    "tree_service",
+    "general_handyman",
+)
+
+# Assessments. Amounts are monthly; an event carries one period's worth.
+PERIOD_MONTHS = {"monthly": 1, "quarterly": 3, "annual": 12}
+ASSESSMENT_2025_UNIT_CENTS = 100
+ASSESSMENT_2025_RANGE = (150, 651)
+# 2026 is the 2025 amount raised by this many percent, rounded half up.
+ASSESSMENT_RAISE_PERCENT_RANGE = (0, 9)
+
+# Payments, per assessment, read with p = randrange(100). From the last bound
+# up there is no payment. A payment dated after the last day is dropped.
+PAID_EARLY_BELOW = 88
+EARLY_DAYS_RANGE = (0, 11)
+PAID_LATE_BELOW = 95
+LATE_DAYS_RANGE = (1, 31)
+PAID_VERY_LATE_BELOW = 98
+VERY_LATE_DAYS_RANGE = (31, 121)
+PAYMENT_METHODS = ((55, "ach"), (85, "check"), (100, "card"))
+
+# Vendor invoices per association per month:
+# min(MAX, max(MIN, BASE + (units + UNITS_ADDED) // UNITS_PER)).
+INVOICE_COUNT_BASE = 8
+INVOICE_COUNT_UNITS_ADDED = 4
+INVOICE_COUNT_UNITS_PER = 8
+INVOICE_COUNT_MIN = 10
+INVOICE_COUNT_MAX = 60
+# One invoice in this many is for a major trade; the rest are for the others.
+MAJOR_TRADE_ONE_IN = 40
+MAJOR_TRADES = ("roofing", "painting", "paving")
+# Lowest and highest invoice amount in cents, both included.
+INVOICE_CENTS = {
+    "landscaping": (30_000, 600_000),
+    "pool": (30_000, 600_000),
+    "janitorial": (30_000, 600_000),
+    "pest_control": (30_000, 600_000),
+    "plumbing": (15_000, 450_000),
+    "electrical": (15_000, 450_000),
+    "hvac": (15_000, 450_000),
+    "general_handyman": (15_000, 450_000),
+    "tree_service": (15_000, 450_000),
+    "roofing": (200_000, 9_000_000),
+    "painting": (200_000, 9_000_000),
+    "paving": (200_000, 9_000_000),
+}
+
+# Service requests.
+SERVICE_REQUESTS_PER_MONTH = 6
+# One request in this many names no unit.
+NO_UNIT_ONE_IN = 5
+CHANNELS = ((50, "email"), (80, "portal"), (100, "phone"))
+SERVICE_CATEGORIES = (
+    (40, "maintenance"),
+    (65, "billing"),
+    (80, "rules"),
+    (90, "amenity"),
+    (100, "other"),
+)
+
+# Violations and architectural requests, per association over all the months.
+VIOLATIONS_PER_ASSOCIATION = 13
+VIOLATION_CATEGORIES = (
+    "landscaping",
+    "trash",
+    "parking",
+    "exterior",
+    "pets",
+    "noise",
+)
+ARC_REQUESTS_PER_ASSOCIATION = 10
+ARC_PROJECT_TYPES = ("paint", "fence", "roof", "solar", "landscaping", "addition")
+
+# Template files hold at least this many texts each.
+SERVICE_REQUEST_TEMPLATE_MIN = 8
+OTHER_TEMPLATE_MIN = 3

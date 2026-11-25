@@ -88,6 +88,25 @@ services:
       retries: 30
       start_period: 120s
 
+  # The browser test. The image tag and the @playwright/test version in
+  # web/package.json must be the same: the image holds that version's browsers.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: ["e2e"]
+    working_dir: /repo/web
+    command: npx playwright test
+    environment:
+      E2E_BASE_URL: http://web:5173
+      HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD}
+    volumes:
+      - .:/repo
+      - web_node_modules:/repo/web/node_modules
+    depends_on:
+      server:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
 volumes:
   dbdata: {}
   web_node_modules: {}

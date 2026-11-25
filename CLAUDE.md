@@ -22,7 +22,9 @@ The current spec is `docs/specs/m0-foundations.md`. Build, test and run commands
 | `make reset` | Stops the containers and discards the database and `node_modules` volumes. |
 | `make types` | Exports the OpenAPI schema to `web/openapi.json` and regenerates `web/src/api/schema.d.ts`. Both files are committed. |
 | `make test` | Rebuilds the `homeagent_test` database, then runs ruff, mypy and pytest in `tools`, and Biome, `tsc --noEmit` and Vitest in `web`. |
-| `make check` | The merge gate: `make types`, fails if either generated file is untracked or differs from its committed copy, then `make test`. |
+| `make check` | The merge gate: `make types`, fails if either generated file is untracked or differs from its committed copy, then `make test`, then `scripts/check_full_world.sh`, then the Playwright test in the `e2e` service. The script wipes the development database, generates and loads the full world for seed 1, and verifies it after a first and a second load. The stack is left running with that world loaded. |
+| `make world SEED=1 SCALE=full` | Runs `make build`, then writes the synthetic company and its events for that seed and scale (`full` or `small`) to `var/world/seed-1-full/`, which git ignores. |
+| `make load-world SEED=1 SCALE=full` | Runs `make build`, then creates the company written by `make world` in the development database, through the action layer, and writes `id-map.json` and `load-report.json` beside `world.json`. Running it again finishes a crashed load, or changes nothing. |
 
 `make up`, `make types` and `make test` run `make build` first. For a one-off command use `docker compose run --rm tools uv run manage.py <command>`; `tools` is the only service that holds the owner role's password.
 

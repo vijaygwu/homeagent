@@ -1,0 +1,4 @@
+Repaint the exterior in a light gray with white trim.
+Change the front door color to dark blue.
+Repaint the garage door to match the trim.
+Repaint the shutters black.
