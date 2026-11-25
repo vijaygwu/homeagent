@@ -71,15 +71,21 @@ def test_permission_is_read_from_the_row_at_call_time(world: World) -> None:
 # --- C2-11: where a system actor may be built ------------------------------
 
 
+# The two files outside tests/ folders that may build a system actor: the
+# loader, and the replay of M1 child 4, which `manage.py close_month` gets
+# its actor from as well.
+SYSTEM_ACTOR_FILES = {"world/loader.py", "world/replay.py"}
+
+
 def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     """`Actor.system(` appears in no file under server/ outside
-    world/loader.py and tests/ folders."""
+    world/loader.py, world/replay.py and tests/ folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0
     for path in sorted(SERVER_ROOT.rglob("*.py")):
         relative = path.relative_to(SERVER_ROOT)
-        if "tests" in relative.parts or relative.as_posix() == "world/loader.py":
+        if "tests" in relative.parts or relative.as_posix() in SYSTEM_ACTOR_FILES:
             continue
         scanned += 1
         if call.search(path.read_text()):

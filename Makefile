@@ -36,6 +36,7 @@ check:
 	git diff --exit-code -- web/openapi.json web/src/api/schema.d.ts
 	$(MAKE) test
 	scripts/check_full_world.sh
+	scripts/check_month_close.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 
 .PHONY: world
@@ -45,3 +46,7 @@ world: build
 .PHONY: load-world
 load-world: build
 	$(COMPOSE) run --rm server uv run manage.py load_world --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: replay
+replay: build
+	$(COMPOSE) run --rm server uv run manage.py replay_events --dir /repo/var/world/seed-$(SEED)-$(SCALE) --association $(ASSOC) --through $(THROUGH)

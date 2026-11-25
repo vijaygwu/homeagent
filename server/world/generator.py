@@ -37,6 +37,9 @@ WORLD_FILE = "world.json"
 EVENTS_FILE = "events.jsonl"
 # Written by the loader. A new world makes them stale, so they are deleted.
 LOADER_FILES = ("id-map.json", "load-report.json")
+# Everything written beside a world once it is loaded: the loader's two
+# files and the report of the event replay. A new world deletes them all.
+SIDE_FILES = (*LOADER_FILES, "replay-report.json")
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 # The two funds an invoice can be paid from.
@@ -880,10 +883,11 @@ def generate(seed: int, scale: str) -> tuple[Json, list[Json]]:
 
 def write_world(out_dir: Path, seed: int, scale: str) -> tuple[Json, list[Json]]:
     """Write world.json and events.jsonl into `out_dir`, creating it if needed,
-    and delete the loader's files there. Returns what was written."""
+    and delete the loader's files and the replay's report there. Returns
+    what was written."""
     world, events = generate(seed, scale)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name in LOADER_FILES:
+    for name in SIDE_FILES:
         (out_dir / name).unlink(missing_ok=True)
     (out_dir / WORLD_FILE).write_text(dump_line(world), encoding="ascii", newline="\n")
     with (out_dir / EVENTS_FILE).open("w", encoding="ascii", newline="\n") as file:

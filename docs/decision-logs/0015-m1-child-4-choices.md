@@ -39,6 +39,27 @@ Each item is a place where the spec is silent, or where the spec and the existin
 19. **`trial_balance_rows` is a function of its own in `server/ledger/api.py`,** so that the test of L4-7b can wrap it and have another connection close the month just before the statement runs.
 20. **The second test of L4-7b also posts.** The other connection posts an entry into the month and closes it in one transaction, so the response must show the month closed and the entry in its figures, both or neither.
 
+### Replay, oracle and `verify_ledger`
+
+21. **The replay reads its files with the loader's own readers** (`read_world`, `read_id_map`, `write_json` of `server/world/loader.py`, which is not changed), so a missing or unparseable file is reported in the loader's words. `events.jsonl` is looked for in step 1 as well, before the set-up, so that a folder without it changes nothing.
+22. **A line of `events.jsonl` is parsed only if it holds the association's key as text.** At full scale that is a few thousand lines of 209,245. Every line is still read, to the end of the file: the replay does not rely on the file's date order to stop early. A line that names the association and does not parse stops the replay where it is met, naming the file and the line.
+23. **`events_skipped` counts the association's events dated on or before `--through` that are not one of the three money types.** They take no place in a batch.
+24. **The accounts are read once,** in the set-up's transaction, straight after `set_up_ledger`. The account of an invoice is the one with the role `expense_<trade>`, and its fund's code is what the event's `fund` is compared with.
+25. **`through` is written to the report as `YYYY-MM-DD`,** and the two flags of `verify_ledger` look only at the runs of that association whose `through` is the last day of the month being verified.
+26. **`close_month` leaves the period to the command.** A `--period` that is not a `Month` ends `rejected_invalid (validation_error)` and exits 1, like any other refusal, with the outcome, the code and the detail printed.
+27. **The oracle is given the parsed world, the events and a date,** and has its own reader of `events.jsonl`, which parses every line. It writes out the twelve trades itself. It is not asked about an association that is not in the world: `verify_ledger` has refused that before it calls the oracle.
+28. **`verify_ledger` lives in its management command's file,** as `verify_world` does, and prints its checks in `verify_world`'s form by using its `Check`. For the books' side it calls `ledger.balances` and `ledger.checks`; the expected side is the oracle's alone. The stored balances are compared with figures it works out itself, line by line.
+29. **A list or a set of amounts is one check, not one per row.** The 24 accounts are 24 lines of output, because those are the figures a person reads. The charges, the payments, the bills, the receivable and the prepaid balance by unit and the payable by vendor are one line each, and a failure shows the first row that differs. Without a flag `verify_ledger` prints 40 checks, one of which requires the association's account roles to be the oracle's 24.
+30. **`SIDE_FILES` holds the report's name, and `world/replay.py` takes it from there.** The help text of `manage.py generate_world` still names the loader's two files only: that file is not in the spec's list.
+31. **`make replay` gives `ASSOC` and `THROUGH` no default,** as `make world` gives `SEED` and `SCALE` none.
+
+### Tests of the replay
+
+32. **Test support that is not in the spec's file list:** `server/world/tests/replaying.py` (the three commands as `manage.py` runs them, a folder with a loaded small world and its events, and the event file read and rewritten).
+33. **`test_small_world_months_close_and_agree` loads the small world once and closes the three associations in turn.** It also requires that a month that is still open does not verify.
+34. **The repeated invoice of L4-12** is the association's last invoice of January given the vendor, number, trade and fund of its first.
+35. **`test_verify_ledger_can_fail` runs three times,** once per kind of difference. For the exchanged units it requires every one of the 24 account checks to pass and nothing to fail but the comparisons by unit. Two more tests show each list and each comparison failing on its own, and the stored balances failing when the close stored a figure the lines do not give.
+
 ## Alternatives considered
 
 - Item 1: making the edit and reporting it. The brief for this child says that any change to an existing test outside the two allowances stops the agent, and the count of funds is outside both.
