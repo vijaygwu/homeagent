@@ -5,7 +5,7 @@ Decided by: the implementing agent, inside the room `docs/specs/m1-4-replay-clos
 
 ## Decision
 
-Each item is a place where the spec is silent, or where the spec and the existing code did not fit, and the intent was clear enough to choose. Items 1 to 4 are the ones a reviewer should look at first. Item 1 is not a choice: it is a point the agent stopped on.
+Each item is a place where the spec is silent, or where the spec and the existing code did not fit, and the intent was clear enough to choose. Items 1 to 4 and item 36 are the ones a reviewer should look at first. Items 1 and 36 are not choices: they are the two points the agent stopped on.
 
 ### Where the spec and the existing code did not fit
 
@@ -60,6 +60,15 @@ Each item is a place where the spec is silent, or where the spec and the existin
 34. **The repeated invoice of L4-12** is the association's last invoice of January given the vendor, number, trade and fund of its first.
 35. **`test_verify_ledger_can_fail` runs three times,** once per kind of difference. For the exchanged units it requires every one of the 24 account checks to pass and nothing to fail but the comparisons by unit. Two more tests show each list and each comparison failing on its own, and the stored balances failing when the close stored a figure the lines do not give.
 
+### The page
+
+36. **One test of the associations page fails with the link the spec asks for, and no allowance covers the edit it needs. It is left as it is.** The spec gives each row of the associations page a link "Trial balance". `renders the loaded rows and appends the next page on Load more` in `web/src/pages/Associations.test.tsx` lists the text of every cell of every row, four to a row, so a link in a cell of its own, or inside one of the four, changes what it sees. The edit that would fix it adds `"Trial balance"` as a fifth text to the three rows it expects, in two assertions, and takes nothing away. It was not made, for the reason given in item 1. The only ways to add the link without touching that test hide the link's cell from the accessibility tree or make it a row header, and both are worse for a person using a screen reader than a failing test is for a day. The link is built as the spec says, in a fifth column headed "Ledger", and has a test of its own in `TrialBalance.test.tsx`.
+37. **What the page shows beyond the spec's list:** a heading "Trial balance", the association's name under it, a link back to the associations page, and, when a request fails with anything but the 404 the spec names, "Could not load the trial balance." with a "Try again" button, as the other two pages do. An option of the "Month" select reads as the period's label, `2025-01`.
+38. **Choosing a month puts it in `?period=`,** so the address of the page is the month on screen, and the back button returns to the month before.
+39. **`formatCents` takes the digits from the integer's own decimal form** and inserts the commas and the point by slicing the string. It divides nothing. Zero is the empty string. A number that is not a whole number of cents, or is above 2^53 - 1, raises `RangeError`: it would not be shown exactly. A negative amount keeps its sign, though the page never has one to show: the amount by which the books are out of balance is shown without a sign.
+40. **Files not in the spec's list:** `web/src/money.test.ts`, the unit tests of `formatCents`, kept beside it.
+41. **The browser test also requires the month shown first to be `2025-01`,** which is the latest closed month, and that the two closing totals of the operating fund are the same formatted amount. It does not pin the amount: the oracle and `verify_ledger` have done that in the step before.
+
 ## Alternatives considered
 
 - Item 1: making the edit and reporting it. The brief for this child says that any change to an existing test outside the two allowances stops the agent, and the count of funds is outside both.
@@ -70,11 +79,11 @@ Each item is a place where the spec is silent, or where the spec and the existin
 
 ## Tradeoffs accepted
 
-- Item 1: `make test` is red on one test until the founder's session allows the count to change.
+- Items 1 and 36: `make test` is red on two tests, one of pytest and one of Vitest, until the founder's session allows the two edits.
 - Item 2: the fixture's stored balances are all zero.
 - Item 6: a stored balance written around the command would not be caught by the database.
 - Item 18: a legitimate ledger whose totals pass 90 trillion dollars cannot be shown. No balance in the synthetic world comes within a factor of a million of it.
 
 ## Revisit
 
-When the founder reviews child 4. Item 1 at once.
+When the founder reviews child 4. Items 1 and 36 at once.

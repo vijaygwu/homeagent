@@ -174,3 +174,38 @@ th {
 .load-more {
   margin-top: 1rem;
 }
+
+.row-link {
+  color: var(--accent);
+}
+
+.association-name {
+  font-size: 1.15rem;
+  margin: 0 0 1rem;
+}
+
+.filters .period-status {
+  align-self: end;
+  padding: 0.4rem 0;
+  font-weight: 600;
+}
+
+.trial-balance {
+  margin-bottom: 1.5rem;
+}
+
+.trial-balance caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.trial-balance tfoot td {
+  font-weight: 600;
+  border-top: 2px solid var(--line);
+}
+
+.in-balance {
+  font-weight: 600;
+  margin: 0;
+}

@@ -24,6 +24,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Periods
+         * @description The periods of an association's ledger, in date order.
+         */
+        get: operations["ledger_api_list_periods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial Balance
+         * @description The trial balance by fund of one association for one month, computed
+         *     from the journal lines for open and closed months alike.
+         */
+        get: operations["ledger_api_trial_balance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -158,6 +199,26 @@ export interface paths {
          * @description Run the bill_assessment command as the signed-in staff user.
          */
         post: operations["command_bill_assessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/close_period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Close Period
+         * @description Run the close_period command as the signed-in staff user.
+         */
+        post: operations["command_close_period"];
         delete?: never;
         options?: never;
         head?: never;
@@ -619,6 +680,16 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** AssociationRef */
+        AssociationRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** AuditEntryOut */
         AuditEntryOut: {
             /** Actor Id */
@@ -714,6 +785,30 @@ export interface components {
              */
             entry_id: string;
         };
+        /** ClosePeriodPayload */
+        ClosePeriodPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Period */
+            period: string;
+        };
+        /** ClosePeriodResult */
+        ClosePeriodResult: {
+            /** Accounts */
+            accounts: number;
+            /** Closing Credit Cents */
+            closing_credit_cents: number;
+            /** Closing Debit Cents */
+            closing_debit_cents: number;
+            /**
+             * Period Id
+             * Format: uuid
+             */
+            period_id: string;
+        };
         /**
          * CommandErrorOut
          * @description The body of every command response that is not a success.
@@ -793,6 +888,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["BillAssessmentResult"];
+        };
+        /** Command_close_period_Body */
+        Command_close_period_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ClosePeriodPayload"];
+        };
+        /** Command_close_period_Response */
+        Command_close_period_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ClosePeriodResult"];
         };
         /** Command_create_agent_Body */
         Command_create_agent_Body: {
@@ -1245,6 +1360,11 @@ export interface components {
              */
             vendor_id: string;
         };
+        /** DetailOut */
+        DetailOut: {
+            /** Detail */
+            detail: string;
+        };
         /** ErrorOut */
         ErrorOut: {
             /** Error */
@@ -1266,6 +1386,33 @@ export interface components {
              * @default 50
              */
             limit: number;
+        };
+        /** PeriodList */
+        PeriodList: {
+            /** Items */
+            items: components["schemas"]["PeriodOut"][];
+        };
+        /** PeriodOut */
+        PeriodOut: {
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /** Label */
+            label: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
         };
         /**
          * PostJournalEntryLinePayload
@@ -1651,6 +1798,63 @@ export interface components {
              */
             role: "admin" | "manager" | "accountant" | "read_only";
         };
+        /** TrialBalanceAccountOut */
+        TrialBalanceAccountOut: {
+            /** Closing Credit Cents */
+            closing_credit_cents: number;
+            /** Closing Debit Cents */
+            closing_debit_cents: number;
+            /** Code */
+            code: string;
+            /** Credit Cents */
+            credit_cents: number;
+            /** Debit Cents */
+            debit_cents: number;
+            /** Name */
+            name: string;
+            /** Opening Credit Cents */
+            opening_credit_cents: number;
+            /** Opening Debit Cents */
+            opening_debit_cents: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "asset" | "liability" | "equity" | "revenue" | "expense";
+        };
+        /** TrialBalanceFundOut */
+        TrialBalanceFundOut: {
+            /** Accounts */
+            accounts: components["schemas"]["TrialBalanceAccountOut"][];
+            /** Closing Credit Cents */
+            closing_credit_cents: number;
+            /** Closing Debit Cents */
+            closing_debit_cents: number;
+            /** Code */
+            code: string;
+            /** Credit Cents */
+            credit_cents: number;
+            /** Debit Cents */
+            debit_cents: number;
+            /** Name */
+            name: string;
+        };
+        /** TrialBalanceOut */
+        TrialBalanceOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Closing Credit Cents */
+            closing_credit_cents: number;
+            /** Closing Debit Cents */
+            closing_debit_cents: number;
+            /** Funds */
+            funds: components["schemas"]["TrialBalanceFundOut"][];
+            period: components["schemas"]["PeriodOut"];
+        };
+        /** TrialBalanceParams */
+        TrialBalanceParams: {
+            /** Period */
+            period: string;
+        };
         /** UpdateVendorPayload */
         UpdateVendorPayload: {
             /** Email */
@@ -1705,6 +1909,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssociationPage"];
+                };
+            };
+        };
+    };
+    ledger_api_list_periods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_api_trial_balance: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalanceOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };
@@ -1971,6 +2248,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_bill_assessment_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_close_period: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_close_period_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_close_period_Response"];
                 };
             };
             /** @description Forbidden */
