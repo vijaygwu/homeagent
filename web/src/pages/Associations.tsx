@@ -59,6 +59,7 @@ export function Associations() {
               <th scope="col" className="number">
                 Units
               </th>
+              <th scope="col">Ledger</th>
             </tr>
           </thead>
           <tbody>
@@ -68,6 +69,14 @@ export function Associations() {
                 <td>{association.kind}</td>
                 <td>{association.state}</td>
                 <td className="number">{association.unit_count}</td>
+                <td>
+                  <Link
+                    className="row-link"
+                    to={`/associations/${association.id}/trial-balance`}
+                  >
+                    Trial balance
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

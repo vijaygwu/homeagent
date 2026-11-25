@@ -5,6 +5,7 @@ import { api, getStartupMe, type StaffUser } from "./api/client";
 import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
 import { SignIn } from "./pages/SignIn";
+import { TrialBalance } from "./pages/TrialBalance";
 
 const SESSION_KEY = ["session"];
 
@@ -81,6 +82,10 @@ export function App() {
     <Routes>
       <Route path="/signin" element={<SignIn onSignedIn={signedIn} />} />
       <Route path="/associations" element={signedInPage(<Associations />)} />
+      <Route
+        path="/associations/:associationId/trial-balance"
+        element={signedInPage(<TrialBalance />)}
+      />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />
     </Routes>

@@ -148,6 +148,25 @@
         "title": "AssociationPage",
         "type": "object"
       },
+      "AssociationRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AssociationRef",
+        "type": "object"
+      },
       "AuditEntryOut": {
         "properties": {
           "actor_id": {
@@ -441,6 +460,56 @@
         "title": "BillAssessmentResult",
         "type": "object"
       },
+      "ClosePeriodPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "period"
+        ],
+        "title": "ClosePeriodPayload",
+        "type": "object"
+      },
+      "ClosePeriodResult": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "closing_credit_cents": {
+            "title": "Closing Credit Cents",
+            "type": "integer"
+          },
+          "closing_debit_cents": {
+            "title": "Closing Debit Cents",
+            "type": "integer"
+          },
+          "period_id": {
+            "format": "uuid",
+            "title": "Period Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_id",
+          "accounts",
+          "closing_debit_cents",
+          "closing_credit_cents"
+        ],
+        "title": "ClosePeriodResult",
+        "type": "object"
+      },
       "CommandErrorOut": {
         "description": "The body of every command response that is not a success.",
         "properties": {
@@ -603,6 +672,49 @@
           "result"
         ],
         "title": "Command_bill_assessment_Response",
+        "type": "object"
+      },
+      "Command_close_period_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ClosePeriodPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_close_period_Body",
+        "type": "object"
+      },
+      "Command_close_period_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ClosePeriodResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_close_period_Response",
         "type": "object"
       },
       "Command_create_agent_Body": {
@@ -1626,6 +1738,19 @@
         "title": "CreateVendorResult",
         "type": "object"
       },
+      "DetailOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "DetailOut",
+        "type": "object"
+      },
       "ErrorOut": {
         "properties": {
           "error": {
@@ -1679,6 +1804,68 @@
           }
         },
         "title": "PageParams",
+        "type": "object"
+      },
+      "PeriodList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PeriodList",
+        "type": "object"
+      },
+      "PeriodOut": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "first_day",
+          "last_day",
+          "status",
+          "closed_at"
+        ],
+        "title": "PeriodOut",
         "type": "object"
       },
       "PostJournalEntryLinePayload": {
@@ -2534,6 +2721,160 @@
         "title": "StaffUserOut",
         "type": "object"
       },
+      "TrialBalanceAccountOut": {
+        "properties": {
+          "closing_credit_cents": {
+            "title": "Closing Credit Cents",
+            "type": "integer"
+          },
+          "closing_debit_cents": {
+            "title": "Closing Debit Cents",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "credit_cents": {
+            "title": "Credit Cents",
+            "type": "integer"
+          },
+          "debit_cents": {
+            "title": "Debit Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opening_credit_cents": {
+            "title": "Opening Credit Cents",
+            "type": "integer"
+          },
+          "opening_debit_cents": {
+            "title": "Opening Debit Cents",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "asset",
+              "liability",
+              "equity",
+              "revenue",
+              "expense"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "opening_debit_cents",
+          "opening_credit_cents",
+          "debit_cents",
+          "credit_cents",
+          "closing_debit_cents",
+          "closing_credit_cents"
+        ],
+        "title": "TrialBalanceAccountOut",
+        "type": "object"
+      },
+      "TrialBalanceFundOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "closing_credit_cents": {
+            "title": "Closing Credit Cents",
+            "type": "integer"
+          },
+          "closing_debit_cents": {
+            "title": "Closing Debit Cents",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "credit_cents": {
+            "title": "Credit Cents",
+            "type": "integer"
+          },
+          "debit_cents": {
+            "title": "Debit Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "accounts",
+          "debit_cents",
+          "credit_cents",
+          "closing_debit_cents",
+          "closing_credit_cents"
+        ],
+        "title": "TrialBalanceFundOut",
+        "type": "object"
+      },
+      "TrialBalanceOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "closing_credit_cents": {
+            "title": "Closing Credit Cents",
+            "type": "integer"
+          },
+          "closing_debit_cents": {
+            "title": "Closing Debit Cents",
+            "type": "integer"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/TrialBalanceFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "funds",
+          "closing_debit_cents",
+          "closing_credit_cents"
+        ],
+        "title": "TrialBalanceOut",
+        "type": "object"
+      },
+      "TrialBalanceParams": {
+        "properties": {
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "TrialBalanceParams",
+        "type": "object"
+      },
       "UpdateVendorPayload": {
         "additionalProperties": false,
         "properties": {
@@ -2706,6 +3047,118 @@
           }
         ],
         "summary": "List Associations"
+      }
+    },
+    "/api/associations/{association_id}/periods": {
+      "get": {
+        "description": "The periods of an association's ledger, in date order.",
+        "operationId": "ledger_api_list_periods",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Periods"
+      }
+    },
+    "/api/associations/{association_id}/trial-balance": {
+      "get": {
+        "description": "The trial balance by fund of one association for one month, computed\nfrom the journal lines for open and closed months alike.",
+        "operationId": "ledger_api_trial_balance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalanceOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Trial Balance"
       }
     },
     "/api/audit": {
@@ -3154,6 +3607,91 @@
           }
         ],
         "summary": "Command Bill Assessment"
+      }
+    },
+    "/api/commands/close_period": {
+      "post": {
+        "description": "Run the close_period command as the signed-in staff user.",
+        "operationId": "command_close_period",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_close_period_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_close_period_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Close Period"
       }
     },
     "/api/commands/create_agent": {

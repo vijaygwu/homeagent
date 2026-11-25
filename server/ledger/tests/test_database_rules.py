@@ -385,7 +385,8 @@ def test_funds_and_accounts_do_not_change_under_posted_lines(books: Books) -> No
         ):
             run_sql(sql, params)
     assert Account.objects.get(pk=account.id).name == "Operating cash"
-    assert Fund.objects.count() == 2
+    # The company's funds: two on each of the fixture's two ledgers.
+    assert Fund.objects.count() == 4
 
 
 @pytest.mark.django_db

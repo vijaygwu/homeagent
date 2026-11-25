@@ -127,7 +127,8 @@ def test_the_fixtures_books_tie(two_companies: TwoCompanies) -> None:
         balances = account_balances(association_id, day("2025-01-31"))
         assert balances[books.accounts["operating_payable"].id] == -12_500
         assert balances[books.accounts["operating_cash"].id] == 145_000
-        # The association with no ledger has nothing to report.
+        # The second association, whose ledger has no entry and no
+        # document, has nothing to report.
         assert problems(company.association_ids[1], YEAR_END) == no_problems()
 
 

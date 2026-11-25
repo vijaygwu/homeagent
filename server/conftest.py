@@ -299,6 +299,27 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )
+
+    # A closed month, on the second association: a ledger with no opening
+    # cash and no entry, whose January is closed, so that it holds one
+    # stored balance per account. The first association's months stay open
+    # for the other tests.
+    closed_association_id = str(association_ids[1])
+    executed(
+        "set_up_ledger",
+        {
+            "association_id": closed_association_id,
+            "first_period": "2025-01",
+            "opening_operating_cash_cents": 0,
+            "opening_reserve_cash_cents": 0,
+        },
+        admin,
+    )
+    executed(
+        "close_period",
+        {"association_id": closed_association_id, "period": "2025-01"},
+        admin,
+    )
     return CompanyData(
         id=company_id,
         name=name,
@@ -328,9 +349,11 @@ def two_companies(db: None) -> TwoCompanies:
     to the first unit and due 2025-01-01; a payment of 45,000
     cents from that unit received 2025-01-10, of which 30,000 is applied to
     the assessment and 15,000 stays prepaid; and a vendor invoice of 12,500
-    cents dated 2025-01-20, coded to tree service. Everything after the
-    company and its admin is created through commands, with the admin as
-    actor. The company setting is left empty, as it is at the start of a
+    cents dated 2025-01-20, coded to tree service; and, on the second
+    association, a ledger with no opening cash and no entry (2 funds, 24
+    accounts, the 12 periods of 2025) whose January is closed, with its 24
+    stored balances, all zero. Everything after the company and its admin is
+    created through commands, with the admin as actor. The company setting is left empty, as it is at the start of a
     request.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")

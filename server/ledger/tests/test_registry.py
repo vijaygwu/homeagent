@@ -5,24 +5,32 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
+from uuid import UUID
 
 import pytest
 
 from actions.registry import CONTROL_COMMANDS, registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
 from audit.models import AuditEntry
-from conftest import CompanyData, TwoCompanies
+from conftest import CompanyData, TwoCompanies, executed, staff_actor
 from ledger.commands import ADMIN_ACCOUNTANT
-from ledger.models import JournalEntry
-from ledger.tests.books import OPERATING_PAIR, Books, books_of, set_up_payload
+from ledger.models import Fund, JournalEntry
+from ledger.tests.books import (
+    OPERATING_PAIR,
+    Books,
+    books_of,
+    new_association,
+    set_up_payload,
+)
 from ledger.tests.documents import bill_payload, invoice_payload, payment_payload
 from tenancy.context import set_company
 
 # The staff roles allowed to call each ledger command, copied by hand from
-# docs/specs/m1-2-ledger-core.md and docs/specs/m1-3-owner-vendor-ledgers.md
-# so that a change to a command's permission_roles has to be made in two
-# places.
+# docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md and
+# docs/specs/m1-4-replay-close.md so that a change to a command's
+# permission_roles has to be made in two places.
 LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "set_up_ledger": frozenset({"admin", "accountant"}),
     "post_journal_entry": frozenset({"admin", "accountant"}),
@@ -30,6 +38,7 @@ LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "bill_assessment": frozenset({"admin", "accountant"}),
     "record_owner_payment": frozenset({"admin", "accountant"}),
     "record_vendor_invoice": frozenset({"admin", "manager", "accountant"}),
+    "close_period": frozenset({"admin", "accountant"}),
 }
 
 
@@ -42,7 +51,7 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its six commands and no other, each under its
+    """The ledger registers its seven commands and no other, each under its
     own name, for the roles its spec gives it, and none of them moves money."""
     commands = _ledger_commands()
     assert set(commands) == set(LEDGER_ROLE_TABLE)
@@ -61,7 +70,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the six ledger commands when Django
+    """A new Python process registers the seven ledger commands when Django
     starts, with and without TESTING. Checked in fresh processes, because
     this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
@@ -122,6 +131,18 @@ CROSS_COMPANY: dict[str, list[Build]] = {
             "entry_id": b_entry,
             "entry_date": "2025-03-10",
             "memo": "Not mine to reverse",
+        },
+    ],
+    "close_period": [
+        # B's association that has a ledger with January open, and the one
+        # that has none.
+        lambda a, b, theirs, b_entry: {
+            "association_id": str(b.association_ids[0]),
+            "period": "2025-01",
+        },
+        lambda a, b, theirs, b_entry: {
+            "association_id": str(b.association_ids[1]),
+            "period": "2025-01",
         },
     ],
 }
@@ -199,6 +220,31 @@ def test_cross_company_ledger_commands(
     b = two_companies.b
     set_company(b.id)
     theirs = books_of(b.association_ids[0])
+    # The builders take B's second association and its unit as the ones
+    # with no ledger. The fixture's second association has had a ledger
+    # since M1 child 4, so B is given an association without one here, with
+    # one unit, and the builders are handed those.
+    b_admin = staff_actor(b.admin_id)
+    b_no_ledger = new_association(b_admin)
+    b_no_ledger_unit = UUID(
+        executed(
+            "create_unit",
+            {
+                "association_id": str(b_no_ledger),
+                "label": "N01",
+                "street": "1 No Ledger Way",
+                "city": "Springfield",
+                "postal_code": "00000",
+            },
+            b_admin,
+        )["unit_id"]
+    )
+    assert not Fund.objects.filter(association_id=b_no_ledger).exists()
+    b = replace(
+        b,
+        association_ids=(b.association_ids[0], b_no_ledger),
+        unit_ids=(b.unit_ids[0], b_no_ledger_unit),
+    )
     # B's general entry is already reversed. A's call must not get far
     # enough to find that out; an opening entry is tried as well below.
     b_general = str(JournalEntry.objects.get(kind="general").id)
@@ -237,7 +283,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 16
+    assert calls == 18
 
     set_company(b.id)
     assert table_rows() == b_before

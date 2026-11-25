@@ -1,6 +1,6 @@
 // Type-checked by `tsc --noEmit` and never run or imported. It calls each of
-// the 14 command operations of M0, the 3 ledger commands of M1 child 2 and
-// the 3 document commands of M1 child 3
+// the 14 command operations of M0, the 3 ledger commands of M1 child 2,
+// the 3 document commands of M1 child 3 and close_period of M1 child 4
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -457,6 +457,28 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // close_period. The period is a month written YYYY-MM.
+  const closed = await api.POST("/api/commands/close_period", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        period: "2025-01",
+      },
+    },
+  });
+  const closingDebitCents: number | undefined =
+    closed.data?.result.closing_debit_cents;
+  await api.POST("/api/commands/close_period", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error period is required
+      payload: {
+        association_id: id,
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -467,5 +489,6 @@ export async function commandBodiesTypeCheck() {
     appliedCents,
     prepaidCents,
     billId,
+    closingDebitCents,
   };
 }
