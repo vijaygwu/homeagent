@@ -76,7 +76,8 @@ test("shows the error state when the request fails", async () => {
   expect(screen.queryByRole("table")).toBeNull();
 });
 
-// Rows show name, kind, state and units; Load more appends the next page.
+// Rows show name, kind, state, units and the link to the trial balance; Load
+// more appends the next page.
 test("renders the loaded rows and appends the next page on Load more", async () => {
   const { seen } = stubFetch({
     "GET /api/associations": (request) =>
@@ -87,14 +88,16 @@ test("renders the loaded rows and appends the next page on Load more", async () 
   renderAt("/associations", <Associations />);
 
   expect(await screen.findByText("Abbott Townhomes")).toBeTruthy();
-  expect(rowTexts()).toEqual([["Abbott Townhomes", "townhome", "TX", "84"]]);
+  expect(rowTexts()).toEqual([
+    ["Abbott Townhomes", "townhome", "TX", "84", "Trial balance"],
+  ]);
 
   await userEvent.click(screen.getByRole("button", { name: "Load more" }));
 
   expect(await screen.findByText("Baker Condominiums")).toBeTruthy();
   expect(rowTexts()).toEqual([
-    ["Abbott Townhomes", "townhome", "TX", "84"],
-    ["Baker Condominiums", "condo", "FL", "212"],
+    ["Abbott Townhomes", "townhome", "TX", "84", "Trial balance"],
+    ["Baker Condominiums", "condo", "FL", "212", "Trial balance"],
   ]);
   // The last page has no cursor, so there is nothing more to load.
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
