@@ -102,7 +102,7 @@ A throwaway prototype ran these on 2026-11-24 against PostgreSQL 18.7 with two r
 12. With a `line_count` column on the entry and both constraint triggers requiring the entry's number of lines to equal it, a balanced pair of lines added to an entry that was already committed is refused at `COMMIT`, before and after its month is closed, and an entry given fewer lines than it declares is refused.
 13. That comparison must be `IS DISTINCT FROM`. With `<>`, lines added under one company and followed by a change of `app.company_id` before `COMMIT` were committed, because the trigger could see neither the entry nor the lines and compared a count with null. With `IS DISTINCT FROM` the same attempts are refused, and so is an entry off by one cent followed by the same change.
 
-Fact 15 of the M0 parent still matters here: a pytest-django test runs inside a transaction that is rolled back, so a deferred trigger never fires in it unless the test runs `SET CONSTRAINTS ALL IMMEDIATE` or really commits.
+Fact 15 of the M0 parent still matters here: a pytest-django test runs inside a transaction that is rolled back, so a deferred trigger does not fire while the test's body runs unless the test runs `SET CONSTRAINTS ALL IMMEDIATE` or really commits. It does fire once at the end: Django's test teardown runs the deferred constraints before its rollback (`TestCase._fixture_teardown` calls `check_constraints()`), so a test that ends with an invalid entry still pending, outside a rolled-back savepoint, errors in teardown. An earlier version of this paragraph said the trigger never fires; child 2's build found otherwise (decision log 0013, item 2).
 
 ## Conventions shared by all four children
 
@@ -161,6 +161,7 @@ The twelve `expense_<trade>` roles are the twelve vendor trades. Roofing, painti
 | `server/ledger/migrations/0002_owner_vendor.py` | 3 | Created. |
 | `server/ledger/migrations/0003_period_balance.py` | 4 | Created. |
 | `server/tenancy/migrations/0002_unit_association_key.py` | 2 | Created: `UNIQUE (company_id, association_id, id)` on `unit`, so a line's unit can be required to belong to the line's association. |
+| The `vendor` table | 2 | `UNIQUE (company_id, id)` added to it from inside `server/ledger/migrations/0001_initial.py`. This table missed the key in M0 and a journal line's vendor needs it. The spec did not foresee it; the implementing agent added it and the founder accepted it where it is on 2026-11-24 (decision log 0013, item 1). |
 | `server/homeagent/settings.py` | 2 | `"ledger"` added to `INSTALLED_APPS` after `"audit"`. |
 | `server/homeagent/api.py` | 4 | The ledger's read router added. |
 | `server/conftest.py` | 2, 3, 4 | `build_company` extended so that both test companies hold at least one row in every new table. |
