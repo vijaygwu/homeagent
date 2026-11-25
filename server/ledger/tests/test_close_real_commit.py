@@ -28,6 +28,7 @@ from ledger.tests.books import (
     CommittedBooks,
     commit_books,
     committed_journal_counts,
+    run_sql,
 )
 from ledger.tests.closing import (
     DONE_WITHIN,
@@ -203,10 +204,20 @@ def test_reversal_and_close_do_not_deadlock(django_db_blocker: Any, first: str) 
                 "reverse_journal_entry", reversal_payload, uuid4().hex, committed.admin
             )
 
+        def reference_the_period() -> list[tuple[Any, ...]]:
+            # What the foreign-key check of an insert that references the
+            # period does to its row.
+            set_company(committed.company_id)
+            return run_sql(
+                "SELECT status FROM ledger_period WHERE id = %s FOR KEY SHARE",
+                [books.periods["2025-01"].id],
+            )
+
         reached, release = threading.Event(), threading.Event()
-        outs: dict[str, dict[str, Any]] = {"reversal": {}, "close": {}}
+        outs: dict[str, dict[str, Any]] = {"reversal": {}, "close": {}, "bystander": {}}
         reversal = thread_for("reversal", reverse, outs["reversal"])
         closing = thread_for("close", _close(committed, "2025-01"), outs["close"])
+        bystander = thread_for("bystander", reference_the_period, outs["bystander"])
         with pytest.MonkeyPatch.context() as patch:
             try:
                 if first == "the reversal":
@@ -241,6 +252,14 @@ def test_reversal_and_close_do_not_deadlock(django_db_blocker: Any, first: str) 
                     )
                     closing.start()
                     assert reached.wait(GIVE_UP_AFTER), "the close never got there"
+                    # The close's lock is the no-key kind: a row that
+                    # references the period can still be inserted, which
+                    # asks for the period FOR KEY SHARE. A plain FOR UPDATE
+                    # would make this wait.
+                    bystander.start()
+                    bystander.join(DONE_WITHIN)
+                    assert not bystander.is_alive(), "blocked by the close's lock"
+                    assert outs["bystander"].get("result") == [("open",)]
                     # The reversal locks the association, then waits for the
                     # period.
                     reversal.start()
@@ -252,13 +271,14 @@ def test_reversal_and_close_do_not_deadlock(django_db_blocker: Any, first: str) 
             finally:
                 # Always let the held thread go.
                 release.set()
-                for thread in (reversal, closing):
+                for thread in (reversal, closing, bystander):
                     if thread.ident is not None:
                         thread.join(GIVE_UP_AFTER)
         assert not reversal.is_alive() and not closing.is_alive()
+        assert not bystander.is_alive()
         # Neither thread raised, and neither call ended `failed`, which is
         # how a deadlock error inside a handler would end it.
-        for name in ("reversal", "close"):
+        for name in ("reversal", "close", "bystander"):
             assert "error" not in outs[name], (name, outs[name])
         closed: CommandOutcome = outs["close"]["result"]
         reversed_: CommandOutcome = outs["reversal"]["result"]

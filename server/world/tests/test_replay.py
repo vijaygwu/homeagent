@@ -752,15 +752,15 @@ def _units_exchanged(
             payments.setdefault(event["unit"], []).append(
                 (event["date"], event["amount_cents"], event["method"])
             )
-    units = sorted(payments)
-    # Two units whose payments through the month end differ in date, amount
-    # or method.
-    first, second = next(
-        (one, other)
-        for one in units
-        for other in units
-        if one < other and payments[one] != payments[other]
+    want = oracle.expected(
+        small_world.world, small_world.events, MONTHLY, datetime.date(2025, 1, 31)
     )
+    # Two units whose payments through the month end differ in date, amount
+    # or method: one that ends the month owing and one that ends it in
+    # credit, so that what each owes and what each has in credit differ too.
+    first = next(unit for unit, b in want.unit_balances.items() if b > 0)
+    second = next(unit for unit, b in want.unit_balances.items() if b < 0)
+    assert payments.get(first, []) != payments[second]
     exchanged = copy_dir(folder, tmp_path / "exchanged")
     ids = read_id_map(exchanged)
     ids["units"][first], ids["units"][second] = (
@@ -773,7 +773,7 @@ def _units_exchanged(
     assert closed.exit_code == 0, closed.output
     # With the map the replay used, everything agrees.
     assert verify_ledger(exchanged, MONTHLY).exit_code == 0
-    return folder, {"payments"}
+    return folder, {"payments", "receivable by unit", "prepaid by unit"}
 
 
 @pytest.mark.django_db
@@ -802,8 +802,9 @@ def test_verify_ledger_can_fail(
     by_unit = {"payments", "receivable by unit", "prepaid by unit"}
     if difference is _units_exchanged:
         # Every account total is right, the month is closed and the
-        # ledger's own checks pass: only the comparison unit by unit fails.
-        assert failed <= by_unit
+        # ledger's own checks pass: the comparisons unit by unit fail, all
+        # three of them, and nothing else does.
+        assert failed == by_unit == must_fail
         ok = [line for line in checked.output.splitlines() if line.startswith("ok ")]
         assert len(ok) == CHECKS_PRINTED - len(failed)
         assert sum(1 for line in ok if line[8:12].isdigit()) == 24

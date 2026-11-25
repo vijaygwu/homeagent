@@ -28,7 +28,7 @@ Each item is a place where the spec is silent, or where the spec and the existin
 
 12. **Test support that is not in the spec's file list:** `server/ledger/tests/closing.py` (the command as a test calls it, what a close stored, stored balances written by raw SQL, the January books several tests share, and threads held at a chosen point).
 13. **`test_close_refuses_an_untied_ledger` runs once per kind of damage,** nine times, with the builders of child 3's `DAMAGE`. All nine are dated in March, so each run first closes January and February, which is L4-4a for nine more cases, and then requires March to be refused with the first problem the four checks report, cut to 200 characters.
-14. **The pauses of L4-5b.** The reversal is held just before `post_entry`, which is the first thing it does after locking the association. The close is held just before `first_problem`, which is the first thing it runs after locking the period and looking at the earlier months.
+14. **The pauses of L4-5b.** The reversal is held just before `post_entry`, which is the first thing it does after locking the association. The close is held just before `first_problem`, which is the first thing it runs after locking the period and looking at the earlier months. While the close is held, a third connection asks for the period row `FOR KEY SHARE`, as the foreign-key check of an insert that references the period would, and must not be made to wait: that is what tells `select_for_update(no_key=True)` from a plain `select_for_update()`, which the two racing calls alone cannot. It was added after a deliberate break of that lock passed every test.
 
 ### Reading
 
@@ -58,7 +58,7 @@ Each item is a place where the spec is silent, or where the spec and the existin
 32. **Test support that is not in the spec's file list:** `server/world/tests/replaying.py` (the three commands as `manage.py` runs them, a folder with a loaded small world and its events, and the event file read and rewritten).
 33. **`test_small_world_months_close_and_agree` loads the small world once and closes the three associations in turn.** It also requires that a month that is still open does not verify.
 34. **The repeated invoice of L4-12** is the association's last invoice of January given the vendor, number, trade and fund of its first.
-35. **`test_verify_ledger_can_fail` runs three times,** once per kind of difference. For the exchanged units it requires every one of the 24 account checks to pass and nothing to fail but the comparisons by unit. Two more tests show each list and each comparison failing on its own, and the stored balances failing when the close stored a figure the lines do not give.
+35. **`test_verify_ledger_can_fail` runs three times,** once per kind of difference. For the exchanged units it takes one unit that ends the month owing and one that ends it in credit, and requires every one of the 24 account checks to pass and exactly three checks to fail: the payments, the receivable by unit and the prepaid balance by unit. The choice of units was tightened after a deliberate break, the prepaid comparison left out, passed every test. Two more tests show each list and each comparison failing on its own, and the stored balances failing when the close stored a figure the lines do not give.
 
 ### The page
 
