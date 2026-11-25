@@ -16,15 +16,20 @@ from conftest import CompanyData, TwoCompanies
 from ledger.commands import ADMIN_ACCOUNTANT
 from ledger.models import JournalEntry
 from ledger.tests.books import OPERATING_PAIR, Books, books_of, set_up_payload
+from ledger.tests.documents import bill_payload, invoice_payload, payment_payload
 from tenancy.context import set_company
 
 # The staff roles allowed to call each ledger command, copied by hand from
-# docs/specs/m1-2-ledger-core.md so that a change to a command's
-# permission_roles has to be made in two places.
+# docs/specs/m1-2-ledger-core.md and docs/specs/m1-3-owner-vendor-ledgers.md
+# so that a change to a command's permission_roles has to be made in two
+# places.
 LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "set_up_ledger": frozenset({"admin", "accountant"}),
     "post_journal_entry": frozenset({"admin", "accountant"}),
     "reverse_journal_entry": frozenset({"admin", "accountant"}),
+    "bill_assessment": frozenset({"admin", "accountant"}),
+    "record_owner_payment": frozenset({"admin", "accountant"}),
+    "record_vendor_invoice": frozenset({"admin", "manager", "accountant"}),
 }
 
 
@@ -37,8 +42,8 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its three commands and no other, each under its
-    own name, for admin and accountant, and none of them moves money."""
+    """The ledger registers its six commands and no other, each under its
+    own name, for the roles its spec gives it, and none of them moves money."""
     commands = _ledger_commands()
     assert set(commands) == set(LEDGER_ROLE_TABLE)
     for name, command in commands.items():
@@ -56,7 +61,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the three ledger commands when Django
+    """A new Python process registers the six ledger commands when Django
     starts, with and without TESTING. Checked in fresh processes, because
     this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
@@ -122,6 +127,45 @@ CROSS_COMPANY: dict[str, list[Build]] = {
 }
 
 
+# The same for the commands of child 3, which also name a unit or a vendor.
+# `mine` is the caller's company.
+DocumentBuild = Callable[[CompanyData, Books, CompanyData, Books], dict[str, Any]]
+CROSS_COMPANY_DOCUMENTS: dict[str, list[DocumentBuild]] = {
+    "bill_assessment": [
+        # B's unit whose association has a ledger, and the one whose has none.
+        lambda mine, a, b, theirs: bill_payload(b.unit_ids[0], "2025-03"),
+        lambda mine, a, b, theirs: bill_payload(b.unit_ids[1], "2025-03"),
+    ],
+    "record_owner_payment": [
+        lambda mine, a, b, theirs: payment_payload(b.unit_ids[0]),
+        lambda mine, a, b, theirs: payment_payload(b.unit_ids[1]),
+    ],
+    "record_vendor_invoice": [
+        # Each of the three ids on its own is B's, among A's own.
+        lambda mine, a, b, theirs: invoice_payload(
+            a, mine.vendor_id, association_id=b.association_ids[0]
+        ),
+        lambda mine, a, b, theirs: invoice_payload(a, b.vendor_id),
+        lambda mine, a, b, theirs: invoice_payload(
+            a,
+            mine.vendor_id,
+            expense_account_id=theirs.account_id("expense_landscaping"),
+        ),
+        # Everything B's: a valid call, had B made it.
+        lambda mine, a, b, theirs: invoice_payload(theirs, b.vendor_id),
+    ],
+}
+
+
+def _as_build(build: DocumentBuild, mine: CompanyData) -> Build:
+    """A builder of child 3 in the shape of the others."""
+
+    def built(a: Books, b: CompanyData, theirs: Books, b_entry: str) -> dict[str, Any]:
+        return build(mine, a, b, theirs)
+
+    return built
+
+
 def _ledger_commands_that_take_an_id() -> set[str]:
     """Ledger commands whose payload has a field naming another row."""
     return {
@@ -142,8 +186,16 @@ def test_cross_company_ledger_commands(
     `not_found`, or a row of B changes;
     no_claim=covers the ledger commands that take an id.
     """
-    assert set(CROSS_COMPANY) == _ledger_commands_that_take_an_id()
-    assert set(CROSS_COMPANY) == set(LEDGER_ROLE_TABLE)
+    # The builders of child 3, given the caller's company, in the shape of
+    # the others.
+    document_builders: dict[str, list[Build]] = {
+        name: [_as_build(build, world.company) for build in builders]
+        for name, builders in CROSS_COMPANY_DOCUMENTS.items()
+    }
+    assert not set(CROSS_COMPANY) & set(document_builders)
+    every_builder = {**CROSS_COMPANY, **document_builders}
+    assert set(every_builder) == _ledger_commands_that_take_an_id()
+    assert set(every_builder) == set(LEDGER_ROLE_TABLE)
     b = two_companies.b
     set_company(b.id)
     theirs = books_of(b.association_ids[0])
@@ -156,7 +208,7 @@ def test_cross_company_ledger_commands(
 
     client = world.client("admin")
     calls = 0
-    for name, builders in CROSS_COMPANY.items():
+    for name, builders in every_builder.items():
         for build in builders:
             for b_entry in (b_general, b_opening)[: 2 if "reverse" in name else 1]:
                 payload = build(books, b, theirs, b_entry)
@@ -185,7 +237,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 8
+    assert calls == 16
 
     set_company(b.id)
     assert table_rows() == b_before

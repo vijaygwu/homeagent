@@ -6,5 +6,12 @@ from importlib import import_module
 ADMIN_ACCOUNTANT = frozenset({"admin", "accountant"})
 
 # Imported after the role set, which the command modules take from here.
-for _module in ("set_up_ledger", "post_journal_entry", "reverse_journal_entry"):
+for _module in (
+    "set_up_ledger",
+    "post_journal_entry",
+    "reverse_journal_entry",
+    "bill_assessment",
+    "record_owner_payment",
+    "record_vendor_invoice",
+):
     import_module(f"{__name__}.{_module}")
