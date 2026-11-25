@@ -13,5 +13,6 @@ for _module in (
     "bill_assessment",
     "record_owner_payment",
     "record_vendor_invoice",
+    "close_period",
 ):
     import_module(f"{__name__}.{_module}")

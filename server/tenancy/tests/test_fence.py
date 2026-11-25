@@ -31,21 +31,23 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 25 commands per company: each leaves a stored
+    # Child 2. The fixture runs 27 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 25),
-    "audit_entry": ("company_id", 26),
+    "command_result": ("company_id", 27),
+    "audit_entry": ("company_id", 28),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 24 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
-    # M1 child 3 adds three entries to the journal, counted below.
-    "ledger_fund": ("company_id", 2),
-    "ledger_account": ("company_id", 24),
-    "ledger_period": ("company_id", 12),
+    # M1 child 3 adds three entries to the journal, counted below. M1 child 4
+    # sets up a second ledger, on the second association, with no opening
+    # entry: 2 more funds, 24 more accounts and 12 more periods.
+    "ledger_fund": ("company_id", 4),
+    "ledger_account": ("company_id", 48),
+    "ledger_period": ("company_id", 24),
     "journal_entry": ("company_id", 6),
     "journal_line": ("company_id", 15),
     # M1 child 3. Three more commands on the first association: an
@@ -56,6 +58,10 @@ FENCED_TABLES = {
     "owner_payment": ("company_id", 1),
     "owner_application": ("company_id", 1),
     "vendor_bill": ("company_id", 1),
+    # M1 child 4. Two more commands, on the second association: set_up_ledger
+    # with no opening cash, and close_period for its January, which stores
+    # one balance per account.
+    "period_balance": ("company_id", 24),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -99,6 +105,10 @@ SAME_COMPANY_REFERENCES = {
     ("vendor_bill", "vendor_id", "vendor"),
     ("vendor_bill", "expense_account_id", "ledger_account"),
     ("vendor_bill", "entry_id", "journal_entry"),
+    # M1 child 4: every reference the stored balances make.
+    ("period_balance", "association_id", "association"),
+    ("period_balance", "period_id", "ledger_period"),
+    ("period_balance", "account_id", "ledger_account"),
 }
 
 

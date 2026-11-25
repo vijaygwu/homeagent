@@ -1,6 +1,6 @@
 """The general ledger: funds, a chart of accounts, monthly periods and the
-journal, and beside the journal the owner and vendor documents: charges,
-payments, applications and bills.
+journal, beside the journal the owner and vendor documents: charges,
+payments, applications and bills, and the balances a closed month stores.
 
 Every table here carries company_id and is fenced by row-level security in
 the migration that creates it. The same migration holds the ledger rules the
@@ -364,5 +364,51 @@ class VendorBill(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(amount_cents__gt=0), name="vendor_bill_amount_cents_check"
+            ),
+        )
+
+
+class PeriodBalance(models.Model):
+    """One account's figures for one closed month, written by the close.
+
+    Nothing posts into a closed month and months close in order, so the
+    lines these were computed from can never change. Amounts are signed
+    cents where a sign has a meaning: `opening_cents` and `closing_cents`
+    are positive for a debit balance. Never edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    period = models.ForeignKey(Period, on_delete=models.PROTECT)
+    account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    # The signed sum of the account's lines dated before the period.
+    opening_cents = models.BigIntegerField()
+    # Its debits and its credits dated in the period, each zero or more.
+    debit_cents = models.BigIntegerField()
+    credit_cents = models.BigIntegerField()
+    # opening_cents + debit_cents - credit_cents.
+    closing_cents = models.BigIntegerField()
+
+    class Meta:
+        db_table = "period_balance"
+        constraints = (
+            # A closed month holds one row per account.
+            models.UniqueConstraint(
+                fields=["company", "period", "account"],
+                name="period_balance_period_account_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(debit_cents__gte=0) & Q(credit_cents__gte=0),
+                name="period_balance_debit_credit_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    closing_cents=F("opening_cents")
+                    + F("debit_cents")
+                    - F("credit_cents")
+                ),
+                name="period_balance_closing_cents_check",
             ),
         )

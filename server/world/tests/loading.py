@@ -146,6 +146,7 @@ def expected_counts(world: Json) -> dict[str, int]:
         "owner_payment": 0,
         "owner_application": 0,
         "vendor_bill": 0,
+        "period_balance": 0,
     }
 
 

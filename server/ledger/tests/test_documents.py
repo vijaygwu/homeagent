@@ -448,12 +448,13 @@ def test_owner_commands_need_a_ledger_and_a_unit_of_the_company(
     HTTP. A unit of another company and a unit that does not exist end
     `not_found`, 404. Nothing is written but the audit entries."""
     no_ledger = world.fresh_unit(new_association(world.admin))
-    # The fixture's second association has no ledger either.
-    assert not Fund.objects.filter(
-        association_id=world.company.association_ids[1]
-    ).exists()
+    # A second association with no ledger, made here: the fixture's second
+    # association has had a ledger since M1 child 4.
+    second_association = new_association(world.admin)
+    second_no_ledger = world.fresh_unit(second_association)
+    assert not Fund.objects.filter(association_id=second_association).exists()
     before = _state(world.association_id)
-    for unit in (no_ledger, world.company.unit_ids[1]):
+    for unit in (no_ledger, second_no_ledger):
         _refused(world, "bill_assessment", bill_payload(unit), "not_set_up", 409)
         _refused(
             world, "record_owner_payment", payment_payload(unit), "not_set_up", 409
