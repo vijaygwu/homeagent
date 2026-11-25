@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/bill_assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Bill Assessment
+         * @description Run the bill_assessment command as the signed-in staff user.
+         */
+        post: operations["command_bill_assessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/create_agent": {
         parameters: {
             query?: never;
@@ -258,6 +278,46 @@ export interface paths {
          * @description Run the post_journal_entry command as the signed-in staff user.
          */
         post: operations["command_post_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_owner_payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Owner Payment
+         * @description Run the record_owner_payment command as the signed-in staff user.
+         */
+        post: operations["command_record_owner_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_vendor_invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Vendor Invoice
+         * @description Run the record_vendor_invoice command as the signed-in staff user.
+         */
+        post: operations["command_record_vendor_invoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -620,6 +680,40 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** BillAssessmentPayload */
+        BillAssessmentPayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Period Label */
+            period_label: string;
+            /** Reserve Cents */
+            reserve_cents: number;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** BillAssessmentResult */
+        BillAssessmentResult: {
+            /** Applied Cents */
+            applied_cents: number;
+            /**
+             * Charge Id
+             * Format: uuid
+             */
+            charge_id: string;
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+        };
         /**
          * CommandErrorOut
          * @description The body of every command response that is not a success.
@@ -679,6 +773,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["AssignStaffResult"];
+        };
+        /** Command_bill_assessment_Body */
+        Command_bill_assessment_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["BillAssessmentPayload"];
+        };
+        /** Command_bill_assessment_Response */
+        Command_bill_assessment_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["BillAssessmentResult"];
         };
         /** Command_create_agent_Body */
         Command_create_agent_Body: {
@@ -799,6 +913,46 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["PostJournalEntryResult"];
+        };
+        /** Command_record_owner_payment_Body */
+        Command_record_owner_payment_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordOwnerPaymentPayload"];
+        };
+        /** Command_record_owner_payment_Response */
+        Command_record_owner_payment_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordOwnerPaymentResult"];
+        };
+        /** Command_record_vendor_invoice_Body */
+        Command_record_vendor_invoice_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordVendorInvoicePayload"];
+        };
+        /** Command_record_vendor_invoice_Response */
+        Command_record_vendor_invoice_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordVendorInvoiceResult"];
         };
         /** Command_reject_proposal_Body */
         Command_reject_proposal_Body: {
@@ -1212,6 +1366,87 @@ export interface components {
             agent_id: string;
             /** Name */
             name: string;
+        };
+        /** RecordOwnerPaymentPayload */
+        RecordOwnerPaymentPayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "ach" | "check" | "card";
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** RecordOwnerPaymentResult */
+        RecordOwnerPaymentResult: {
+            /** Applied Cents */
+            applied_cents: number;
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+            /**
+             * Payment Id
+             * Format: uuid
+             */
+            payment_id: string;
+            /** Prepaid Cents */
+            prepaid_cents: number;
+        };
+        /** RecordVendorInvoicePayload */
+        RecordVendorInvoicePayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Description */
+            description: string;
+            /**
+             * Expense Account Id
+             * Format: uuid
+             */
+            expense_account_id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** RecordVendorInvoiceResult */
+        RecordVendorInvoiceResult: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
         };
         /** RejectProposalPayload */
         RejectProposalPayload: {
@@ -1716,6 +1951,75 @@ export interface operations {
             };
         };
     };
+    command_bill_assessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_bill_assessment_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_bill_assessment_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_create_agent: {
         parameters: {
             query?: never;
@@ -2081,6 +2385,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_post_journal_entry_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_owner_payment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_owner_payment_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_owner_payment_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_vendor_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_vendor_invoice_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_vendor_invoice_Response"];
                 };
             };
             /** @description Forbidden */

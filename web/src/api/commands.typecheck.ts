@@ -1,5 +1,6 @@
 // Type-checked by `tsc --noEmit` and never run or imported. It calls each of
-// the 14 command operations of M0 and the 3 ledger commands of M1 child 2
+// the 14 command operations of M0, the 3 ledger commands of M1 child 2 and
+// the 3 document commands of M1 child 3
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -368,6 +369,94 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // bill_assessment. The period label is a year, a year and a month, or a
+  // year and a quarter; both amounts are integer cents.
+  const billed = await api.POST("/api/commands/bill_assessment", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        unit_id: id,
+        period_label: "2025-01",
+        due_date: "2025-01-01",
+        amount_cents: 34700,
+        reserve_cents: 8675,
+      },
+    },
+  });
+  const appliedCents: number | undefined = billed.data?.result.applied_cents;
+  await api.POST("/api/commands/bill_assessment", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        unit_id: id,
+        period_label: "2025-01",
+        due_date: "2025-01-01",
+        // @ts-expect-error amount_cents is integer cents
+        amount_cents: "347.00",
+        reserve_cents: 8675,
+      },
+    },
+  });
+
+  // record_owner_payment. The reference may be null.
+  const paid = await api.POST("/api/commands/record_owner_payment", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        unit_id: id,
+        received_date: "2025-01-10",
+        amount_cents: 45000,
+        method: "check",
+        reference: null,
+      },
+    },
+  });
+  const prepaidCents: number | undefined = paid.data?.result.prepaid_cents;
+  await api.POST("/api/commands/record_owner_payment", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        unit_id: id,
+        received_date: "2025-01-10",
+        amount_cents: 45000,
+        // @ts-expect-error method is ach, check or card
+        method: "cash",
+        reference: null,
+      },
+    },
+  });
+
+  // record_vendor_invoice
+  const invoiced = await api.POST("/api/commands/record_vendor_invoice", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        vendor_id: id,
+        invoice_number: "LS-2025-001",
+        invoice_date: "2025-01-20",
+        amount_cents: 12500,
+        expense_account_id: id,
+        description: "January mowing",
+      },
+    },
+  });
+  const billId: string | undefined = invoiced.data?.result.bill_id;
+  await api.POST("/api/commands/record_vendor_invoice", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error expense_account_id is required
+      payload: {
+        association_id: id,
+        vendor_id: id,
+        invoice_number: "LS-2025-001",
+        invoice_date: "2025-01-20",
+        amount_cents: 12500,
+        description: "January mowing",
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -375,5 +464,8 @@ export async function commandBodiesTypeCheck() {
     approved,
     openingEntryId,
     entryId,
+    appliedCents,
+    prepaidCents,
+    billId,
   };
 }

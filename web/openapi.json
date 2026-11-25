@@ -375,6 +375,72 @@
         "title": "AuditPage",
         "type": "object"
       },
+      "BillAssessmentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "period_label": {
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$",
+            "title": "Period Label",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "period_label",
+          "due_date",
+          "amount_cents",
+          "reserve_cents"
+        ],
+        "title": "BillAssessmentPayload",
+        "type": "object"
+      },
+      "BillAssessmentResult": {
+        "properties": {
+          "applied_cents": {
+            "title": "Applied Cents",
+            "type": "integer"
+          },
+          "charge_id": {
+            "format": "uuid",
+            "title": "Charge Id",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "charge_id",
+          "entry_id",
+          "applied_cents"
+        ],
+        "title": "BillAssessmentResult",
+        "type": "object"
+      },
       "CommandErrorOut": {
         "description": "The body of every command response that is not a success.",
         "properties": {
@@ -494,6 +560,49 @@
           "result"
         ],
         "title": "Command_assign_staff_Response",
+        "type": "object"
+      },
+      "Command_bill_assessment_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/BillAssessmentPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_bill_assessment_Body",
+        "type": "object"
+      },
+      "Command_bill_assessment_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/BillAssessmentResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_bill_assessment_Response",
         "type": "object"
       },
       "Command_create_agent_Body": {
@@ -752,6 +861,92 @@
           "result"
         ],
         "title": "Command_post_journal_entry_Response",
+        "type": "object"
+      },
+      "Command_record_owner_payment_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordOwnerPaymentPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_owner_payment_Body",
+        "type": "object"
+      },
+      "Command_record_owner_payment_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordOwnerPaymentResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_owner_payment_Response",
+        "type": "object"
+      },
+      "Command_record_vendor_invoice_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordVendorInvoicePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_vendor_invoice_Body",
+        "type": "object"
+      },
+      "Command_record_vendor_invoice_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordVendorInvoiceResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_vendor_invoice_Response",
         "type": "object"
       },
       "Command_reject_proposal_Body": {
@@ -1719,6 +1914,161 @@
           "name"
         ],
         "title": "ProposedByOut",
+        "type": "object"
+      },
+      "RecordOwnerPaymentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "ach",
+              "check",
+              "card"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "received_date",
+          "amount_cents",
+          "method"
+        ],
+        "title": "RecordOwnerPaymentPayload",
+        "type": "object"
+      },
+      "RecordOwnerPaymentResult": {
+        "properties": {
+          "applied_cents": {
+            "title": "Applied Cents",
+            "type": "integer"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "payment_id": {
+            "format": "uuid",
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "prepaid_cents": {
+            "title": "Prepaid Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_id",
+          "entry_id",
+          "applied_cents",
+          "prepaid_cents"
+        ],
+        "title": "RecordOwnerPaymentResult",
+        "type": "object"
+      },
+      "RecordVendorInvoicePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "expense_account_id": {
+            "format": "uuid",
+            "title": "Expense Account Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "vendor_id",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "expense_account_id",
+          "description"
+        ],
+        "title": "RecordVendorInvoicePayload",
+        "type": "object"
+      },
+      "RecordVendorInvoiceResult": {
+        "properties": {
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bill_id",
+          "entry_id"
+        ],
+        "title": "RecordVendorInvoiceResult",
         "type": "object"
       },
       "RejectProposalPayload": {
@@ -2721,6 +3071,91 @@
         "summary": "Command Assign Staff"
       }
     },
+    "/api/commands/bill_assessment": {
+      "post": {
+        "description": "Run the bill_assessment command as the signed-in staff user.",
+        "operationId": "command_bill_assessment",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_bill_assessment_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_bill_assessment_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Bill Assessment"
+      }
+    },
     "/api/commands/create_agent": {
       "post": {
         "description": "Run the create_agent command as the signed-in staff user.",
@@ -3229,6 +3664,176 @@
           }
         ],
         "summary": "Command Post Journal Entry"
+      }
+    },
+    "/api/commands/record_owner_payment": {
+      "post": {
+        "description": "Run the record_owner_payment command as the signed-in staff user.",
+        "operationId": "command_record_owner_payment",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_owner_payment_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_owner_payment_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Owner Payment"
+      }
+    },
+    "/api/commands/record_vendor_invoice": {
+      "post": {
+        "description": "Run the record_vendor_invoice command as the signed-in staff user.",
+        "operationId": "command_record_vendor_invoice",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_vendor_invoice_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_vendor_invoice_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Vendor Invoice"
       }
     },
     "/api/commands/reject_proposal": {
