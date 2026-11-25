@@ -31,22 +31,31 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 22 commands per company: each leaves a stored
+    # Child 2. The fixture runs 25 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 22),
-    "audit_entry": ("company_id", 23),
+    "command_result": ("company_id", 25),
+    "audit_entry": ("company_id", 26),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 24 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
+    # M1 child 3 adds three entries to the journal, counted below.
     "ledger_fund": ("company_id", 2),
     "ledger_account": ("company_id", 24),
     "ledger_period": ("company_id", 12),
-    "journal_entry": ("company_id", 3),
-    "journal_line": ("company_id", 8),
+    "journal_entry": ("company_id", 6),
+    "journal_line": ("company_id", 15),
+    # M1 child 3. Three more commands on the first association: an
+    # assessment billed with no reserve share (an entry of 2 lines), a
+    # payment larger than it (an entry of 3 lines, and one application), and
+    # a vendor invoice (an entry of 2 lines).
+    "owner_charge": ("company_id", 1),
+    "owner_payment": ("company_id", 1),
+    "owner_application": ("company_id", 1),
+    "vendor_bill": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -74,6 +83,22 @@ SAME_COMPANY_REFERENCES = {
     ("journal_line", "fund_id", "ledger_fund"),
     ("journal_line", "unit_id", "unit"),
     ("journal_line", "vendor_id", "vendor"),
+    # M1 child 3: every reference the four document tables make.
+    ("owner_charge", "association_id", "association"),
+    ("owner_charge", "unit_id", "unit"),
+    ("owner_charge", "entry_id", "journal_entry"),
+    ("owner_payment", "association_id", "association"),
+    ("owner_payment", "unit_id", "unit"),
+    ("owner_payment", "entry_id", "journal_entry"),
+    ("owner_application", "association_id", "association"),
+    ("owner_application", "unit_id", "unit"),
+    ("owner_application", "charge_id", "owner_charge"),
+    ("owner_application", "payment_id", "owner_payment"),
+    ("owner_application", "entry_id", "journal_entry"),
+    ("vendor_bill", "association_id", "association"),
+    ("vendor_bill", "vendor_id", "vendor"),
+    ("vendor_bill", "expense_account_id", "ledger_account"),
+    ("vendor_bill", "entry_id", "journal_entry"),
 }
 
 

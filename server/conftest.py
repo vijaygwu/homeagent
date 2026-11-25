@@ -256,6 +256,49 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         {"entry_id": entry_id, "entry_date": "2025-01-16", "memo": "Posted in error"},
         admin,
     )
+
+    # The owner and vendor ledgers, on the same association: its first unit
+    # is billed one assessment and pays more than it owes, so there are an
+    # application and a prepaid balance; and its vendor sends one invoice.
+    # The assessment has no reserve share and the invoice is coded to tree
+    # service, so the interfund accounts and the accounts the other ledger
+    # tests post to stay at zero.
+    ledger_unit_id = str(unit_ids[0])
+    executed(
+        "bill_assessment",
+        {
+            "unit_id": ledger_unit_id,
+            "period_label": "2025-01",
+            "due_date": "2025-01-01",
+            "amount_cents": 30_000,
+            "reserve_cents": 0,
+        },
+        admin,
+    )
+    executed(
+        "record_owner_payment",
+        {
+            "unit_id": ledger_unit_id,
+            "received_date": "2025-01-10",
+            "amount_cents": 45_000,
+            "method": "check",
+            "reference": f"{prefix} check 1001",
+        },
+        admin,
+    )
+    executed(
+        "record_vendor_invoice",
+        {
+            "association_id": ledger_association_id,
+            "vendor_id": vendor_id,
+            "invoice_number": f"{prefix}-0001",
+            "invoice_date": "2025-01-20",
+            "amount_cents": 12_500,
+            "expense_account_id": str(account_ids["expense_tree_service"]),
+            "description": f"{prefix} tree trimming, January",
+        },
+        admin,
+    )
     return CompanyData(
         id=company_id,
         name=name,
@@ -281,9 +324,14 @@ def two_companies(db: None) -> TwoCompanies:
     the first association, a ledger: 2 funds, 24 accounts, the 12 periods of
     2025, an opening entry of 100,000 cents of operating cash and 200,000 of
     reserve cash, one general entry dated 2025-01-15 and its reversal dated
-    2025-01-16. Everything after the company and its admin is created through
-    commands, with the admin as actor. The company setting is left empty, as
-    it is at the start of a request.
+    2025-01-16; an assessment of 30,000 cents with no reserve share, billed
+    to the first unit and due 2025-01-01; a payment of 45,000
+    cents from that unit received 2025-01-10, of which 30,000 is applied to
+    the assessment and 15,000 stays prepaid; and a vendor invoice of 12,500
+    cents dated 2025-01-20, coded to tree service. Everything after the
+    company and its admin is created through commands, with the admin as
+    actor. The company setting is left empty, as it is at the start of a
+    request.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

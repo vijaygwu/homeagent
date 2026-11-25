@@ -1,5 +1,6 @@
 """The general ledger: funds, a chart of accounts, monthly periods and the
-journal.
+journal, and beside the journal the owner and vendor documents: charges,
+payments, applications and bills.
 
 Every table here carries company_id and is fenced by row-level security in
 the migration that creates it. The same migration holds the ledger rules the
@@ -10,7 +11,7 @@ rows permanent.
 """
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import UUID7, Now
 
 from accounts.models import Company
@@ -30,6 +31,10 @@ ENTRY_KINDS = [
     "prepaid_application",
     "vendor_invoice",
 ]
+CHARGE_KINDS = ["assessment"]
+PAYMENT_METHODS = ["ach", "check", "card"]
+# What a charge is for: a year, optionally followed by a month or a quarter.
+PERIOD_LABEL_PATTERN = r"^[0-9]{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$"
 
 
 class Fund(models.Model):
@@ -224,5 +229,140 @@ class JournalLine(models.Model):
             models.Index(
                 fields=["association", "account"],
                 name="journal_line_assoc_account_idx",
+            ),
+        )
+
+
+class OwnerCharge(models.Model):
+    """What a unit was billed. `entry` is the entry that billed it. Never
+    edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT)
+    kind = models.TextField()
+    period_label = models.TextField()
+    due_date = models.DateField()
+    amount_cents = models.BigIntegerField()
+    # The part of the amount that is revenue of the reserve fund.
+    reserve_cents = models.BigIntegerField()
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "owner_charge"
+        constraints = (
+            # A unit is billed once for a period.
+            models.UniqueConstraint(
+                fields=["company", "unit", "kind", "period_label"],
+                name="owner_charge_unit_kind_period_label_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=CHARGE_KINDS), name="owner_charge_kind_check"
+            ),
+            models.CheckConstraint(
+                condition=Q(period_label__regex=PERIOD_LABEL_PATTERN),
+                name="owner_charge_period_label_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_cents__gt=0), name="owner_charge_amount_cents_check"
+            ),
+            models.CheckConstraint(
+                condition=Q(reserve_cents__gte=0)
+                & Q(reserve_cents__lte=F("amount_cents")),
+                name="owner_charge_reserve_cents_check",
+            ),
+        )
+
+
+class OwnerPayment(models.Model):
+    """Money received from a unit's owner. `entry` is the receipt entry.
+    Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT)
+    received_date = models.DateField()
+    amount_cents = models.BigIntegerField()
+    method = models.TextField()
+    # The payer's own reference, such as a check number. 1 to 200 characters.
+    reference = models.TextField(null=True)
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "owner_payment"
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(amount_cents__gt=0),
+                name="owner_payment_amount_cents_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(method__in=PAYMENT_METHODS),
+                name="owner_payment_method_check",
+            ),
+        )
+
+
+class OwnerApplication(models.Model):
+    """Part of one payment used against one charge of the same unit.
+
+    It takes effect on `effective_date`, the later of the charge's due date
+    and the payment's received date; until then the money is a prepaid
+    liability. `entry` is the entry whose lines record it. Never edited,
+    moved or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT)
+    charge = models.ForeignKey(OwnerCharge, on_delete=models.PROTECT)
+    payment = models.ForeignKey(OwnerPayment, on_delete=models.PROTECT)
+    amount_cents = models.BigIntegerField()
+    effective_date = models.DateField()
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "owner_application"
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(amount_cents__gt=0),
+                name="owner_application_amount_cents_check",
+            ),
+        )
+
+
+class VendorBill(models.Model):
+    """An invoice from a vendor, coded to one expense account. `entry` is
+    the entry that recorded it. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
+    # 1 to 100 characters.
+    invoice_number = models.TextField()
+    invoice_date = models.DateField()
+    amount_cents = models.BigIntegerField()
+    expense_account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    # 1 to 200 characters.
+    description = models.TextField()
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "vendor_bill"
+        constraints = (
+            # A vendor uses an invoice number once.
+            models.UniqueConstraint(
+                fields=["company", "vendor", "invoice_number"],
+                name="vendor_bill_vendor_invoice_number_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_cents__gt=0), name="vendor_bill_amount_cents_check"
             ),
         )
