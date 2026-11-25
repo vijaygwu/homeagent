@@ -12,7 +12,7 @@ The approved plan is `docs/plans/2026-11-23-agent-first-hoa-platform.md`. Read i
 
 There is no job queue and no hosting yet. Do not add either inside a task. See `docs/decision-logs/0003` through `0005` for the reasons behind these choices.
 
-The current spec is `docs/specs/m0-foundations.md`. Build, test and run commands are the Makefile targets it defines. Every Python and Node command runs in a Compose service, never on the host. Copy `.env.example` to `.env` first, and have Docker running.
+The current spec is `docs/specs/m1-ledger.md`, with four child specs beside it. The one before it, `docs/specs/m0-foundations.md`, is built, and its conventions still apply. Build, test and run commands are the Makefile targets below. Every Python and Node command runs in a Compose service, never on the host. Copy `.env.example` to `.env` first, and have Docker running.
 
 | Target | What it does |
 |---|---|
@@ -38,17 +38,17 @@ The current spec is `docs/specs/m0-foundations.md`. Build, test and run commands
 
 ## Ledger rules
 
-These are the starting list. They get checked against a real association's published statements during `/spec`, and any change is recorded in a decision log.
+These were checked against published statements of real associations on 2026-11-24, during `/spec` for M1. All nine held, and rules 2, 3 and 9 were reworded (`docs/decision-logs/0010`). Any later change is recorded in a decision log.
 
 1. Every journal entry balances: total debits equal total credits.
-2. Each fund (operating, reserve) balances on its own. Transfers between funds go through due-to and due-from accounts.
-3. Owner balances sum to the receivables control account. Vendor balances sum to the payables control account.
+2. Each fund balances on its own. An amount one fund owes another and has not yet settled in cash sits in due-to and due-from accounts, and those accounts net to zero across the association. The number of funds is not fixed at two.
+3. For every unit, the amount owed sums to the receivables control account and any credit sums to the prepaid-assessments account. Vendor balances sum to the payables control accounts.
 4. Posted entries are never edited or deleted. A correction is a reversing entry.
 5. Nothing posts into a closed period.
 6. Money is stored as integer cents. No floating point.
 7. Every entry records who or what posted it, through which command, and when.
 8. An entry never touches another association's accounts, and no query crosses management companies.
-9. A reconciled bank balance equals the ledger's cash balance after outstanding items.
+9. Each reconciled bank account's balance equals that account's ledger cash balance after outstanding items.
 
 A test that fails on any of these blocks the merge. Do not weaken or skip such a test to get a change through.
 
