@@ -30,18 +30,29 @@ Each item is a place where the spec is silent, or where the spec and the existin
 13. **`test_close_refuses_an_untied_ledger` runs once per kind of damage,** nine times, with the builders of child 3's `DAMAGE`. All nine are dated in March, so each run first closes January and February, which is L4-4a for nine more cases, and then requires March to be refused with the first problem the four checks report, cut to 200 characters.
 14. **The pauses of L4-5b.** The reversal is held just before `post_entry`, which is the first thing it does after locking the association. The close is held just before `first_problem`, which is the first thing it runs after locking the period and looking at the earlier months.
 
+### Reading
+
+15. **One statement answers the whole trial balance,** the association's name included. No row then means one of three things, which the spec answers alike with 404: the association is not the company's, it has no ledger, or its ledger has no period for that month. The periods endpoint answers 404 when the association has no period, which covers the first two.
+16. **A `period` that is not a `Month` is refused by Ninja before the view runs,** with its default 422 body. So is a request with no `period`, and an association id that is not a UUID.
+17. **`closed_at` is written as the audit log writes a time:** ISO 8601 in UTC with six microsecond digits. `first_day` and `last_day` are `YYYY-MM-DD`.
+18. **The limit of 9,007,199,254,740,991 applies to every integer of the response,** the fund totals and the grand totals included, so a response whose rows are all within it can still be refused for a total.
+19. **`trial_balance_rows` is a function of its own in `server/ledger/api.py`,** so that the test of L4-7b can wrap it and have another connection close the month just before the statement runs.
+20. **The second test of L4-7b also posts.** The other connection posts an entry into the month and closes it in one transaction, so the response must show the month closed and the entry in its figures, both or neither.
+
 ## Alternatives considered
 
 - Item 1: making the edit and reporting it. The brief for this child says that any change to an existing test outside the two allowances stops the agent, and the count of funds is outside both.
 - Item 2: opening cash in the fixture's second ledger, and changing `test_cross_company_ledger_commands` to pick the opening entry of the first association. That is a change to an assertion's subject that no allowance covers.
 - Item 4: raw SQL with `now()` for the closing update. It would be the one time column of the project written differently from the rest, for a difference no reader of the books can see.
 - Item 9: a function added to `balances.py`. The brief keeps child 2's modules as they are.
+- Item 15: looking the association up first, to tell "no such association" from "no ledger". The spec answers both alike, and a second statement is one more thing that could read a different moment.
 
 ## Tradeoffs accepted
 
 - Item 1: `make test` is red on one test until the founder's session allows the count to change.
 - Item 2: the fixture's stored balances are all zero.
 - Item 6: a stored balance written around the command would not be caught by the database.
+- Item 18: a legitimate ledger whose totals pass 90 trillion dollars cannot be shown. No balance in the synthetic world comes within a factor of a million of it.
 
 ## Revisit
 
