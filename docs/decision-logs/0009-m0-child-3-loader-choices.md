@@ -47,6 +47,13 @@ Each item is a place where the spec is silent and the intent was clear enough to
 25. **Two assertions beyond C3-11's wording.** On the associations page there is no "Load more" button, so 50 is the total and not the page size. On the audit page the "Command" column heading is visible before the rows are counted, so the 50 rows are audit rows and not the associations table still on screen.
 26. **No timeout is set.** Playwright's defaults apply: 30 seconds for the test and 5 for each expectation.
 
+### The full-scale check
+
+27. **`make reset` and `make up` are two lines in the script,** where the spec writes `make reset && make up`. Under `set -e` a shell does not stop when the first command of an `&&` list fails, and the script must stop at the first failing command.
+28. **The script changes to the repository root first,** so it runs the same from any folder. Its card is the comment at its top.
+29. **`make load-world` has no default `SEED` or `SCALE`,** like `make world` (decision log 0008, item 21).
+30. **`make check` leaves the stack running with the full world loaded.** The browser test needs both. `make down` stops it.
+
 ## Alternatives considered
 
 - Adding `e2e` and `playwright.config.ts` to `tsconfig.json`. Rejected: it fails without Node's types, which would be a second new dependency.

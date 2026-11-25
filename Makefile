@@ -35,7 +35,13 @@ check:
 	git ls-files --error-unmatch web/openapi.json web/src/api/schema.d.ts
 	git diff --exit-code -- web/openapi.json web/src/api/schema.d.ts
 	$(MAKE) test
+	scripts/check_full_world.sh
+	$(COMPOSE) --profile e2e run --rm e2e
 
 .PHONY: world
 world: build
 	$(COMPOSE) run --rm server uv run manage.py generate_world --seed $(SEED) --scale $(SCALE) --out /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: load-world
+load-world: build
+	$(COMPOSE) run --rm server uv run manage.py load_world --dir /repo/var/world/seed-$(SEED)-$(SCALE)
