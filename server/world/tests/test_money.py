@@ -8,18 +8,20 @@ the generator's formulas, and the numbers they use are the spec's, written
 out here and not read from params.py.
 """
 
+import ast
 import hashlib
 import json
 import random
 from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from world import params
+from world import generator, params
 from world.generator import (
     EVENTS_FILE,
     WORLD_FILE,
@@ -480,6 +482,78 @@ def test_money_parameters_are_the_specified_ones() -> None:
     )
     assert params.MAJOR_TRADES == RESERVE_TRADES
     assert params.INVOICE_CENTS == WEIGHT_RANGE
+
+
+# Integer arithmetic only
+
+# What a `/` in generator.py may have on its left: the three places a path
+# is joined. Any other `/` is a division that gives a float.
+PATH_JOINS = ("Path(__file__).parent", "TEMPLATE_DIR", "out_dir")
+
+
+def float_faults(source: str) -> list[str]:
+    """Each place `source` leaves whole numbers: a `/` that is not one of
+    the path joins, a `/=`, a float literal, a call to float or round, or
+    an import of math."""
+    faults = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            if ast.unparse(node.left) not in PATH_JOINS:
+                faults.append(f"divides: {ast.unparse(node)}")
+        elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Div):
+            faults.append(f"divides: {ast.unparse(node)}")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, float):
+            faults.append(f"float literal: {node.value}")
+        elif isinstance(node, ast.Call) and ast.unparse(node.func) in (
+            "float",
+            "round",
+        ):
+            faults.append(f"calls {ast.unparse(node.func)}")
+        elif isinstance(node, ast.Import):
+            faults += [f"imports {a.name}" for a in node.names if a.name == "math"]
+        elif isinstance(node, ast.ImportFrom) and node.module == "math":
+            faults.append("imports math")
+    return faults
+
+
+@pytest.mark.parametrize("module", [generator, params])
+def test_generator_arithmetic_is_whole_numbers(module: Any) -> None:
+    """Neither generator.py nor params.py divides with `/`, writes a float
+    literal, calls float or round, or imports math, so every amount is
+    worked out in whole numbers on every machine."""
+    assert float_faults(Path(module.__file__).read_text()) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cents = weight * target / total",
+        "cents = int(weight * target / total)",
+        "cents /= 2",
+        "share = 0.25",
+        "share = 1e-2",
+        "cents = float(weight)",
+        "cents = round(weight * share)",
+        "import math",
+        "from math import floor",
+    ],
+)
+def test_float_check_sees_each_form(line: str) -> None:
+    """The check behind test_generator_arithmetic_is_whole_numbers reports
+    every way of leaving whole numbers that it names."""
+    assert float_faults(f"import json\n{line}\n") != []
+
+
+def test_float_check_passes_what_the_generator_needs() -> None:
+    """Floor division, whole-number literals and the path joins are not
+    reported."""
+    source = (
+        "from pathlib import Path\n"
+        'TEMPLATE_DIR = Path(__file__).parent / "templates"\n'
+        'path = TEMPLATE_DIR / f"{name}.txt"\n'
+        "cents = (weight * 9_000_000 + 50) // 100\n"
+    )
+    assert float_faults(source) == []
 
 
 # The formulas, one at a time

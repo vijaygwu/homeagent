@@ -32,6 +32,8 @@ Scope: the generator's money rules and their tests. The spec fixes every number 
 18. **The any-seed test checks L1-3 and L1-5 as well** as the five criteria the Testing Plan lists for it. They cost nothing more.
 19. **Tests beyond the Testing Plan:** the draw order and bounds of the four draws with scripted numbers (an off-by-one bound changes few draws, so the stream comparison alone could miss it at small scale); `month_budget`; the fund of each trade; the six parameters; and a check that seed 1 at full scale has months on both sides of the reserve divisor and reserve invoices under each billing frequency, so that the seed 1 tests really meet both branches.
 
+20. **A static test keeps the arithmetic in whole numbers.** Breaking the generator on purpose showed that `int(weight * target / total)` gives the same bytes as `weight * target // total` for every amount the world can reach (the products stay below 2^53), so no test of the output can tell them apart. The spec's rule is "integer arithmetic only", so `test_generator_arithmetic_is_whole_numbers` parses `generator.py` and `params.py` and refuses a `/` that is not one of the three path joins, a `/=`, a float literal, a call to `float` or `round`, and an import of `math`. Two more tests show the check sees each form and passes what the generator needs, as the purity check's tests do.
+
 ## Alternatives considered
 
 - For item 4, a new `RESERVE_TRADES` parameter. Rejected: it would be a seventh parameter holding the same three names, and two lists that must agree.
