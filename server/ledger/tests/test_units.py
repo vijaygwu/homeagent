@@ -140,6 +140,8 @@ def test_check_lines_requires_two_lines_and_a_balance_inside_every_fund() -> Non
 
     assert refused([]) == "unbalanced"
     assert refused([Line(expense, 100)]) == "unbalanced"
+    # One line is too few whatever it sums to: the count is a rule of its own.
+    assert refused([Line(expense, 0)]) == "unbalanced"
     assert refused([Line(expense, 100), Line(cash, -99)]) == "unbalanced"
     # Zero in total, and out of balance by 100 in each fund.
     assert refused([Line(cash, 100), Line(reserve_balance, -100)]) == "unbalanced"
