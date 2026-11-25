@@ -133,6 +133,20 @@ ASSESSMENT_2025_RANGE = (150, 651)
 # 2026 is the 2025 amount raised by this many percent, rounded half up.
 ASSESSMENT_RAISE_PERCENT_RANGE = (0, 9)
 
+# Each association's money. Every draw here comes from a second stream,
+# random.Random(seed + MONEY_SEED_OFFSET), so that no draw of the first
+# stream moves. Four draws per association, in this order.
+MONEY_SEED_OFFSET = 1_000_003
+# The share of the monthly assessment that goes to the reserve fund, in
+# percent, rounded half up to a cent.
+RESERVE_PERCENT_RANGE = (10, 31)
+# A month's operating invoices add up to this percent of the month's
+# operating income, rounded down.
+OPERATING_SPEND_PERCENT_RANGE = (82, 98)
+# Opening cash, in months of the fund's 2025 income from every unit.
+OPENING_OPERATING_MONTHS_RANGE = (2, 4)
+OPENING_RESERVE_MONTHS_RANGE = (12, 61)
+
 # Payments, per assessment, read with p = randrange(100). From the last bound
 # up there is no payment. A payment dated after the last day is dropped.
 PAID_EARLY_BELOW = 88
@@ -151,9 +165,13 @@ INVOICE_COUNT_UNITS_PER = 8
 INVOICE_COUNT_MIN = 10
 INVOICE_COUNT_MAX = 60
 # One invoice in this many is for a major trade; the rest are for the others.
+# The major trades are paid from the reserve fund, the others from the
+# operating fund.
 MAJOR_TRADE_ONE_IN = 40
 MAJOR_TRADES = ("roofing", "painting", "paving")
-# Lowest and highest invoice amount in cents, both included.
+# Lowest and highest invoice weight, both included. The weight is the draw
+# that used to be the amount in cents; the amount is now the weight's share
+# of what the association may spend that month.
 INVOICE_CENTS = {
     "landscaping": (30_000, 600_000),
     "pool": (30_000, 600_000),
@@ -168,6 +186,11 @@ INVOICE_CENTS = {
     "painting": (200_000, 9_000_000),
     "paving": (200_000, 9_000_000),
 }
+# A reserve invoice is weight * (the month's reserve income) // the larger of
+# this and the month's total reserve weight. It is the highest reserve
+# weight, so one invoice is at most one month of reserve income, and so are
+# all of a month's reserve invoices together.
+RESERVE_INVOICE_DIVISOR = 9_000_000
 
 # Service requests.
 SERVICE_REQUESTS_PER_MONTH = 6

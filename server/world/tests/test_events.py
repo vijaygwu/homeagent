@@ -14,7 +14,14 @@ from world.generator import load_templates
 from world.tests.conftest import Written
 
 EVENT_KEYS = {
-    "assessment_due": {"association", "unit", "due_date", "period", "amount_cents"},
+    "assessment_due": {
+        "association",
+        "unit",
+        "due_date",
+        "period",
+        "amount_cents",
+        "reserve_cents",
+    },
     "payment_received": {
         "association",
         "unit",
@@ -27,6 +34,8 @@ EVENT_KEYS = {
         "vendor",
         "invoice_number",
         "trade",
+        "fund",
+        "weight",
         "amount_cents",
         "description",
     },
@@ -314,9 +323,10 @@ def test_invoices_per_association_and_month(full_world: Written) -> None:
 
 
 def test_invoices_follow_the_vendor_and_trade_rules(full_world: Written) -> None:
-    """An invoice's vendor does the invoice's trade, the amount is inside the
-    trade's range, the description is one of the trade's texts, and each
-    vendor's invoice numbers count from 00001 in the order they were made."""
+    """An invoice's vendor does the invoice's trade, the weight is inside the
+    trade's range and the amount is above zero, the description is one of
+    the trade's texts, and each vendor's invoice numbers count from 00001 in
+    the order they were made."""
     trade_of = {v["key"]: v["trade"] for v in full_world.world["vendors"]}
     texts = load_templates()
     numbered: dict[str, int] = {}
@@ -325,7 +335,8 @@ def test_invoices_follow_the_vendor_and_trade_rules(full_world: Written) -> None
         trade = event["trade"]
         assert trade_of[event["vendor"]] == trade
         lowest, highest = INVOICE_CENTS[trade]
-        assert lowest <= event["amount_cents"] <= highest
+        assert lowest <= event["weight"] <= highest
+        assert event["amount_cents"] > 0
         assert event["description"] in texts[f"invoice_{trade}"]
         numbered[event["vendor"]] = numbered.get(event["vendor"], 0) + 1
         assert event["invoice_number"] == (
