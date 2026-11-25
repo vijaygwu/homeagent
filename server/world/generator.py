@@ -3,15 +3,21 @@
 The output is byte-identical for a given seed, scale, uv.lock and Python
 3.13. That rests on rules this file keeps:
 
-- one random.Random and one Faker, both seeded with the seed;
+- one random.Random and one Faker, both seeded with the seed, and a second
+  random.Random for money, seeded with the seed plus a fixed offset;
 - integer arithmetic only, and no random call but randrange, choice, shuffle
-  and sample, always on lists;
+  and sample, always on lists; the money stream uses only randrange;
 - no set is ever built, so nothing depends on the hash seed;
 - dates are integer day offsets from 2025-01-01, and no clock is read;
 - nothing here touches the database or the network.
 
 The order of the draws is part of the output: moving one draw changes every
 world. Each function below states the order it draws in.
+
+Money (each association's reserve share, spend percent and opening cash) is
+drawn from the second stream so that nothing drawn from the first one moves:
+people, units, vendors, dates and payments are what they were before money
+was added, and an invoice's old amount is kept as its `weight`.
 """
 
 import json
@@ -32,6 +38,10 @@ EVENTS_FILE = "events.jsonl"
 # Written by the loader. A new world makes them stale, so they are deleted.
 LOADER_FILES = ("id-map.json", "load-report.json")
 TEMPLATE_DIR = Path(__file__).parent / "templates"
+
+# The two funds an invoice can be paid from.
+OPERATING_FUND = "operating"
+RESERVE_FUND = "reserve"
 
 _FIRST_DAY = date(params.FIRST_YEAR, 1, 1)
 
@@ -157,7 +167,71 @@ def assessment_2026(cents_2025: int, raise_percent: int) -> int:
     return (cents_2025 * (100 + raise_percent) + 50) // 100
 
 
-# Draws: each takes the one rng and states the order it draws in
+def reserve_share(assessment_cents: int, reserve_percent: int) -> int:
+    """The part of a monthly assessment that goes to the reserve fund:
+    `reserve_percent` of it, rounded half up to a cent."""
+    return (assessment_cents * reserve_percent + 50) // 100
+
+
+def opening_operating_cash(
+    units: int, cents_2025: int, reserve_2025: int, months: int
+) -> int:
+    """Operating cash on 2025-01-01: `months` months of the operating share
+    of every unit's 2025 assessment."""
+    return units * (cents_2025 - reserve_2025) * months
+
+
+def opening_reserve_cash(units: int, reserve_2025: int, months: int) -> int:
+    """Reserve cash on 2025-01-01: `months` months of every unit's 2025
+    reserve share."""
+    return units * reserve_2025 * months
+
+
+def invoice_fund(trade: str) -> str:
+    """The fund that pays an invoice of `trade`: the reserve fund for the
+    major trades, the operating fund for the rest."""
+    return RESERVE_FUND if trade in params.MAJOR_TRADES else OPERATING_FUND
+
+
+def month_budget(association: Json, units: int, year: int) -> tuple[int, int]:
+    """What an association of `units` units may be invoiced in one month of
+    `year`, as (operating target, reserve income).
+
+    The operating target is its spend percent of the month's operating
+    income, rounded down. The reserve income is every unit's reserve share.
+    """
+    reserve = association[f"reserve_cents_{year}"]
+    operating_income = units * (association[f"assessment_cents_{year}"] - reserve)
+    target = operating_income * association["operating_spend_percent"] // 100
+    return target, units * reserve
+
+
+def invoice_amounts(
+    invoices: list[tuple[str, int]], target: int, reserve_income: int
+) -> list[int]:
+    """The cents of one association's invoices for one month, each given as
+    (fund, weight), in the order given.
+
+    An operating invoice is its weight's share of `target`. A reserve
+    invoice is its weight's share of `reserve_income`, where the whole is
+    the month's reserve weight or RESERVE_INVOICE_DIVISOR, whichever is
+    larger. Both round down, so neither fund is invoiced more than its
+    figure. A month with no invoice of a fund divides nothing for it.
+    """
+    operating_weight = sum(w for fund, w in invoices if fund == OPERATING_FUND)
+    reserve_weight = sum(w for fund, w in invoices if fund == RESERVE_FUND)
+    reserve_divisor = max(reserve_weight, params.RESERVE_INVOICE_DIVISOR)
+    amounts = []
+    for fund, weight in invoices:
+        if fund == RESERVE_FUND:
+            amounts.append(weight * reserve_income // reserve_divisor)
+        else:
+            amounts.append(weight * target // operating_weight)
+    return amounts
+
+
+# Draws: each takes the stream it draws from, which is the one rng for all
+# but the money plan, and states the order it draws in
 
 
 def draw_sizes(rng: random.Random, scale: str, count: int) -> list[int]:
@@ -209,6 +283,31 @@ def draw_unit_plan(rng: random.Random, association_owners: list[str]) -> UnitPla
     return UnitPlan(owners=owners, reused_owner=reused_owner, tenants=tenants)
 
 
+@dataclass(frozen=True)
+class MoneyPlan:
+    """The four numbers drawn for one association's money."""
+
+    reserve_percent: int
+    operating_spend_percent: int
+    opening_operating_months: int
+    opening_reserve_months: int
+
+
+def draw_money_plan(money: random.Random) -> MoneyPlan:
+    """Draws from the money stream, in order: reserve percent; operating
+    spend percent; opening operating months; opening reserve months."""
+    reserve_percent = money.randrange(*params.RESERVE_PERCENT_RANGE)
+    operating_spend_percent = money.randrange(*params.OPERATING_SPEND_PERCENT_RANGE)
+    opening_operating_months = money.randrange(*params.OPENING_OPERATING_MONTHS_RANGE)
+    opening_reserve_months = money.randrange(*params.OPENING_RESERVE_MONTHS_RANGE)
+    return MoneyPlan(
+        reserve_percent=reserve_percent,
+        operating_spend_percent=operating_spend_percent,
+        opening_operating_months=opening_operating_months,
+        opening_reserve_months=opening_reserve_months,
+    )
+
+
 def draw_payment(rng: random.Random, due: int) -> tuple[int, str] | None:
     """The (day offset, method) of the payment for an assessment due on day
     `due`, or None when there is none.
@@ -240,10 +339,12 @@ def draw_invoice(
     vendors_by_trade: dict[str, list[str]],
     texts: dict[str, list[str]],
 ) -> tuple[int, str, int, str, str]:
-    """One invoice as (day offset, trade, cents, vendor key, description).
+    """One invoice as (day offset, trade, weight, vendor key, description).
 
-    Draws, in order: day; the major-trade draw; trade; amount; vendor;
-    description.
+    Draws, in order: day; the major-trade draw; trade; weight; vendor;
+    description. The weight is drawn from the trade's range in
+    INVOICE_CENTS; the invoice's amount is worked out from it once the
+    month's other invoices are known.
     """
     day = month_start(month) + rng.randrange(days_in_month(month))
     if rng.randrange(params.MAJOR_TRADE_ONE_IN) == 0:
@@ -251,10 +352,10 @@ def draw_invoice(
     else:
         trade = rng.choice(routine_trades)
     lowest, highest = params.INVOICE_CENTS[trade]
-    cents = rng.randrange(lowest, highest + 1)
+    weight = rng.randrange(lowest, highest + 1)
     vendor = rng.choice(vendors_by_trade[trade])
     description = rng.choice(texts[f"invoice_{trade}"])
-    return day, trade, cents, vendor, description
+    return day, trade, weight, vendor, description
 
 
 def draw_service_request(
@@ -303,12 +404,13 @@ def _spread(counts: tuple[tuple[str, int], ...]) -> list[str]:
 
 
 def _associations(
-    rng: random.Random, fake: Faker, scale: str
+    rng: random.Random, money: random.Random, fake: Faker, scale: str
 ) -> tuple[list[Json], list[int]]:
     """The associations and their unit counts, both in key order.
 
     One column at a time: states, kinds, frequencies, sizes, names, city and
-    postal code, amounts.
+    postal code, amounts. Then, from the money stream, each association's
+    money plan in key order.
     """
     rules = params.SCALES[scale]
     states = _spread(rules.states)
@@ -352,6 +454,24 @@ def _associations(
                 "assessment_cents_2026": cents_2026,
             }
         )
+
+    # Money comes last and from its own stream, so no draw above moves. The
+    # reserve share is part of the assessment, not added to it.
+    for association, units in zip(associations, sizes, strict=True):
+        plan = draw_money_plan(money)
+        cents_2025 = association["assessment_cents_2025"]
+        reserve_2025 = reserve_share(cents_2025, plan.reserve_percent)
+        association["reserve_cents_2025"] = reserve_2025
+        association["reserve_cents_2026"] = reserve_share(
+            association["assessment_cents_2026"], plan.reserve_percent
+        )
+        association["operating_spend_percent"] = plan.operating_spend_percent
+        association["opening_operating_cash_cents"] = opening_operating_cash(
+            units, cents_2025, reserve_2025, plan.opening_operating_months
+        )
+        association["opening_reserve_cash_cents"] = opening_reserve_cash(
+            units, reserve_2025, plan.opening_reserve_months
+        )
     return associations, sizes
 
 
@@ -387,18 +507,22 @@ def _vendors(rng: random.Random, fake: Faker, scale: str) -> list[Json]:
     return vendors
 
 
-def build_world(rng: random.Random, fake: Faker, seed: int, scale: str) -> Json:
+def build_world(
+    rng: random.Random, money: random.Random, fake: Faker, seed: int, scale: str
+) -> Json:
     """The company as the object written to world.json.
 
     Order: staff; associations; then per association its units, per unit its
     owners and residents, and its board; then vendors; then staff assignments.
+    `money` is the second stream, and only the associations' money draws
+    from it.
     """
     rules = params.SCALES[scale]
     start_date = day_string(0)
     staff = [
         {"key": key, "email": email, "role": role} for key, email, role in rules.staff
     ]
-    associations, sizes = _associations(rng, fake, scale)
+    associations, sizes = _associations(rng, money, fake, scale)
 
     units: list[Json] = []
     persons: list[Json] = []
@@ -520,7 +644,9 @@ def _assessments(
     """One assessment per unit per period, and the day offset each is due on.
 
     Associations in key order, then periods ascending, then units in key
-    order. Nothing is drawn.
+    order. Nothing is drawn. `reserve_cents` is the part of `amount_cents`
+    billed for the reserve fund: the monthly reserve share times the months
+    in the period.
     """
     events: list[Json] = []
     due_days: list[int] = []
@@ -530,6 +656,7 @@ def _assessments(
             due_day = month_start(month)
             due_date = day_string(due_day)
             cents = association[f"assessment_cents_{year}"] * months
+            reserve_cents = association[f"reserve_cents_{year}"] * months
             for unit in units[association["key"]]:
                 due_days.append(due_day)
                 events.append(
@@ -542,6 +669,7 @@ def _assessments(
                         "due_date": due_date,
                         "period": label,
                         "amount_cents": cents,
+                        "reserve_cents": reserve_cents,
                     }
                 )
     return events, due_days
@@ -578,7 +706,12 @@ def _invoices(
     units: dict[str, list[str]],
     texts: dict[str, list[str]],
 ) -> list[Json]:
-    """Vendor invoices: associations in key order, then months ascending."""
+    """Vendor invoices: associations in key order, then months ascending.
+
+    Only the first stream draws here, exactly as before money was added.
+    Once all of an association's invoices for a month are drawn, their
+    weights are turned into amounts that fit the month's budget.
+    """
     major_trades = list(params.MAJOR_TRADES)
     routine_trades = [t for t in params.TRADES if t not in params.MAJOR_TRADES]
     vendors_by_trade: dict[str, list[str]] = {trade: [] for trade in params.TRADES}
@@ -587,26 +720,40 @@ def _invoices(
     invoices_of: dict[str, int] = {}
     events: list[Json] = []
     for association in world["associations"]:
-        count = invoice_count(len(units[association["key"]]))
+        unit_count = len(units[association["key"]])
+        count = invoice_count(unit_count)
         for month in range(params.MONTHS):
+            in_month: list[Json] = []
             for _ in range(count):
-                day, trade, cents, vendor, description = draw_invoice(
+                day, trade, weight, vendor, description = draw_invoice(
                     rng, month, major_trades, routine_trades, vendors_by_trade, texts
                 )
                 invoices_of[vendor] = invoices_of.get(vendor, 0) + 1
-                events.append(
+                in_month.append(
                     {
                         "type": "vendor_invoice_received",
-                        "seq": len(events) + 1,
+                        "seq": len(events) + len(in_month) + 1,
                         "date": day_string(day),
                         "association": association["key"],
                         "vendor": vendor,
                         "invoice_number": invoice_number(vendor, invoices_of[vendor]),
                         "trade": trade,
-                        "amount_cents": cents,
+                        "fund": invoice_fund(trade),
+                        "weight": weight,
                         "description": description,
                     }
                 )
+            target, reserve_income = month_budget(
+                association, unit_count, params.FIRST_YEAR + month // 12
+            )
+            amounts = invoice_amounts(
+                [(event["fund"], event["weight"]) for event in in_month],
+                target,
+                reserve_income,
+            )
+            for event, cents in zip(in_month, amounts, strict=True):
+                event["amount_cents"] = cents
+            events += in_month
     return events
 
 
@@ -724,9 +871,10 @@ def generate(seed: int, scale: str) -> tuple[Json, list[Json]]:
     if scale not in params.SCALES:
         raise ValueError(f"unknown scale {scale!r}")
     rng = random.Random(seed)
+    money = random.Random(seed + params.MONEY_SEED_OFFSET)
     fake = Faker("en_US")
     fake.seed_instance(seed)
-    world = build_world(rng, fake, seed, scale)
+    world = build_world(rng, money, fake, seed, scale)
     return world, build_events(rng, world)
 
 
