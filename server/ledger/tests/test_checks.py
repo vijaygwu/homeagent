@@ -501,7 +501,7 @@ def test_each_rule_of_the_link_check_reports_on_its_own(world: World) -> None:
         payment_id, _ = raw_payment(books, unit_id, "2025-03-05", 100)
         return charge_id, payment_id
 
-    units = [world.fresh_unit(association_id) for _ in range(8)]
+    units = [world.fresh_unit(association_id) for _ in range(10)]
     seen: list[str] = []
 
     def new_problems() -> list[str]:
@@ -580,6 +580,23 @@ def test_each_rule_of_the_link_check_reports_on_its_own(world: World) -> None:
         "which is neither its charge's entry, its payment's entry nor a "
         "prepaid_application entry"
     ) in found
+    # The receipt it points at reports it too, as not from its own payment.
+    assert (
+        f"owner_payment entry {unrelated} dated 2025-03-10: an application "
+        "that points at it is from another payment"
+    ) in found
+
+    # The same with another unit's assessment entry, which reports it as not
+    # for its own charge.
+    charge_id, payment_id = a_charge_and_a_payment(units[8])
+    _, other_assessment = raw_charge(books, units[9], "2025-03-10", 100)
+    insert_application(
+        books, units[8], charge_id, payment_id, other_assessment, "2025-03-10", 100
+    )
+    assert (
+        f"assessment entry {other_assessment} dated 2025-03-10: an application "
+        "that points at it is for another charge"
+    ) in new_problems()
 
     # An application that takes effect on the right day and points at a
     # prepaid_application entry of a later day, which is out of scope.
