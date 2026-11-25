@@ -13,6 +13,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from accounts.bootstrap import create_company, create_staff
+from accounts.models import StaffUser
 from actions.execute import execute
 from actions.models import CommandResult
 from actions.tests.world import table_counts, table_rows
@@ -745,6 +746,38 @@ def test_each_batch_sets_the_company_first(
 
 
 @pytest.mark.django_db
+def test_files_are_written_in_step_order(
+    tmp_path: Path, staff_password: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The company id is written before the first insert; the full id map is
+    written after the last command and before the report, so a report never
+    exists beside a partial map."""
+    folder = tiny_dir(tmp_path)
+    written: list[tuple[str, list[str], int]] = []
+
+    def record(path: Path, value: Any) -> None:
+        keys = []
+        if isinstance(value, dict):
+            keys = sorted(value)
+            # Look at the company being written, whatever is set by now.
+            set_company(value["company"])
+        written.append((path.name, keys, AuditEntry.objects.count()))
+        write_json(path, value)
+
+    monkeypatch.setattr(loader, "write_json", record)
+    ran = load(folder)
+    assert ran.exit_code == 0, ran.output
+    ids = read_id_map(folder)
+    assert written == [
+        # The company has no row yet, not even its bootstrap audit entry.
+        (ID_MAP_FILE, ["company"], 0),
+        # 13 commands and 2 staff users have been audited.
+        (ID_MAP_FILE, sorted(ids), 15),
+        (LOAD_REPORT_FILE, [], 15),
+    ]
+
+
+@pytest.mark.django_db
 def test_elapsed_seconds_is_the_wall_time_of_the_entity_commands(
     tmp_path: Path, staff_password: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -752,12 +785,15 @@ def test_elapsed_seconds_is_the_wall_time_of_the_entity_commands(
     clock is read after the staff exist and again before the files are
     written."""
     folder = tiny_dir(tmp_path)
-    seen: list[tuple[int, bool]] = []
+    seen: list[tuple[int, int, bool]] = []
     readings = iter([1000.0, 1007.25])
 
     def clock() -> float:
+        # Look at the company being loaded, whatever is set by now.
+        set_company(read_id_map(folder)["company"])
+        staff = StaffUser.objects.count()
         results = CommandResult.objects.count()
-        seen.append((results, (folder / LOAD_REPORT_FILE).exists()))
+        seen.append((staff, results, (folder / LOAD_REPORT_FILE).exists()))
         return next(readings)
 
     monkeypatch.setattr(loader, "monotonic", clock)
@@ -765,8 +801,9 @@ def test_elapsed_seconds_is_the_wall_time_of_the_entity_commands(
     assert ran.exit_code == 0, ran.output
     (run_1,) = read_report(folder)
     assert run_1["elapsed_seconds"] == 7.25
-    # First read: no command yet. Second: all 13 done, report not written.
-    assert seen == [(0, False), (13, False)]
+    # First read: both staff exist and no command has run. Second: all 13
+    # have, and the report is not written yet.
+    assert seen == [(2, 0, False), (2, 13, False)]
 
 
 @pytest.mark.django_db

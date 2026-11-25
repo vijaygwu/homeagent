@@ -275,7 +275,7 @@ def load(folder: Path, password: str, batch_size: int = DEFAULT_BATCH_SIZE) -> J
         if staff_emails_taken(emails) > 0:
             raise LoadError(
                 "a staff email of this world is already in use, so it is "
-                f"loaded already or its emails belong to another company; "
+                "loaded already or its emails belong to another company; "
                 f"there is no {folder / ID_MAP_FILE} to continue from",
                 exit_code=2,
             )
@@ -325,6 +325,7 @@ def staff_emails_taken(emails: list[str]) -> int:
 
 
 def mint_company_id() -> UUID:
+    """A new company id, minted by the database as it mints every other id."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT uuidv7()")
         (company_id,) = cursor.fetchone()
