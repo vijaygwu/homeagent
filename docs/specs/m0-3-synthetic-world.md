@@ -1,5 +1,7 @@
 # M0 child 3: synthetic world, version 1
 
+Amended by `docs/specs/m1-1-world-money.md`: association money fields, invoice amounts and three event fields.
+
 Parent: `docs/specs/m0-foundations.md`. Read it first for the decisions, the verified facts (cited here as "fact n"), the shared conventions and the rules for the implementing agent.
 
 ## Context

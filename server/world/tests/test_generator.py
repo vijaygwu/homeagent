@@ -40,8 +40,8 @@ PARAMS_SOURCE = Path(params.__file__).read_text()
 # SHA-256 of world.json and events.jsonl for seed 1 at small scale, recorded
 # from the generator when its rules were last changed on purpose.
 SMALL_SEED_1_HASHES = (
-    "f7d4289624791edda39d4ce9ee3832c1f7f8e3296a52dfcc802f125cd845f80c",
-    "07e0f454aa1fc07e2d5aca9c3ebd541b2b91cdd66f67af5bfad6b6b96f70cca3",
+    "253e3c4018587b87b71e6edb6d0dcfb581b9143335d4f328abddcae8b4fe315b",
+    "e5fdb951faabe5a7d068e6f8140b8dcef1b6fbb82eba2b6468cb580b005bccd1",
 )
 
 
@@ -231,9 +231,10 @@ def test_purity_check_passes_what_the_generator_needs() -> None:
 
 
 def test_generator_draws_only_with_the_allowed_calls() -> None:
-    """generator.py seeds one Random and one Faker, calls nothing else in
+    """generator.py seeds two Randoms and one Faker, calls nothing else in
     the random module, and uses only randrange, choice, shuffle and sample
-    on `rng` and only the six named providers on `fake`."""
+    on `rng`, only randrange on `money`, and only the six named providers on
+    `fake`."""
     calls = called_names(GENERATOR_SOURCE)
 
     def methods_on(receiver: str) -> set[str]:
@@ -245,6 +246,7 @@ def test_generator_draws_only_with_the_allowed_calls() -> None:
         return found
 
     assert methods_on("rng") == {"randrange", "choice", "shuffle", "sample"}
+    assert methods_on("money") == {"randrange"}
     assert methods_on("fake") == {
         "name",
         "last_name",
@@ -254,7 +256,10 @@ def test_generator_draws_only_with_the_allowed_calls() -> None:
         "postcode_in_state",
         "seed_instance",
     }
-    assert [name for name in calls if name.startswith("random.")] == ["random.Random"]
+    assert [name for name in calls if name.startswith("random.")] == [
+        "random.Random",
+        "random.Random",
+    ]
     assert calls.count("Faker") == 1
     assert 'Faker("en_US")' in GENERATOR_SOURCE
     assert "fake.seed_instance(seed)" in GENERATOR_SOURCE
@@ -316,9 +321,12 @@ class Recorded:
 @pytest.fixture(scope="module")
 def recorded() -> Recorded:
     rng = Recorder(1)
+    # The second stream, seeded as generate() seeds it. Its draws are not
+    # recorded: the order tests below are about the first stream.
+    money = random.Random(1 + params.MONEY_SEED_OFFSET)
     fake = Faker("en_US")
     fake.seed_instance(1)
-    world = build_world(rng, fake, 1, "small")
+    world = build_world(rng, money, fake, 1, "small")
     world_calls = list(rng.calls)
     events = build_events(rng, world)
     return Recorded(world, events, world_calls, rng.calls[len(world_calls) :])
