@@ -1,6 +1,6 @@
 // Type-checked by `tsc --noEmit` and never run or imported. It calls each of
-// the 14 command operations once with a valid body and once with a wrong
-// payload. If the server's payload types and the generated schema drift
+// the 14 command operations of M0 and the 3 ledger commands of M1 child 2
+// once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
 import { api } from "./client";
@@ -287,5 +287,93 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
-  return { associationId, errorCode, vendorId, approved };
+  // set_up_ledger. A period is a string written YYYY-MM, and the opening
+  // amounts are integer cents.
+  const ledger = await api.POST("/api/commands/set_up_ledger", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        first_period: "2025-01",
+        opening_operating_cash_cents: 100000,
+        opening_reserve_cash_cents: 200000,
+      },
+    },
+  });
+  // With both opening amounts zero there is no opening entry.
+  const openingEntryId: string | null | undefined =
+    ledger.data?.result.opening_entry_id;
+  await api.POST("/api/commands/set_up_ledger", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        // @ts-expect-error first_period is a string written YYYY-MM
+        first_period: 202501,
+        opening_operating_cash_cents: 100000,
+        opening_reserve_cash_cents: 200000,
+      },
+    },
+  });
+
+  // post_journal_entry. A line carries a side and a positive amount, never
+  // a sign.
+  const posted = await api.POST("/api/commands/post_journal_entry", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        entry_date: "2025-01-15",
+        memo: "Landscaping, paid from operating cash",
+        lines: [
+          { account_id: id, side: "debit", amount_cents: 5000 },
+          { account_id: id, side: "credit", amount_cents: 5000 },
+        ],
+      },
+    },
+  });
+  const entryId: string | undefined = posted.data?.result.entry_id;
+  await api.POST("/api/commands/post_journal_entry", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        entry_date: "2025-01-15",
+        memo: "Landscaping, paid from operating cash",
+        lines: [
+          { account_id: id, side: "debit", amount_cents: 5000 },
+          // @ts-expect-error side is debit or credit
+          { account_id: id, side: "left", amount_cents: 5000 },
+        ],
+      },
+    },
+  });
+
+  // reverse_journal_entry
+  await api.POST("/api/commands/reverse_journal_entry", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        entry_id: id,
+        entry_date: "2025-01-16",
+        memo: "Posted in error",
+      },
+    },
+  });
+  await api.POST("/api/commands/reverse_journal_entry", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error memo is required
+      payload: { entry_id: id, entry_date: "2025-01-16" },
+    },
+  });
+
+  return {
+    associationId,
+    errorCode,
+    vendorId,
+    approved,
+    openingEntryId,
+    entryId,
+  };
 }

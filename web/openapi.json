@@ -711,6 +711,49 @@
         "title": "Command_create_vendor_Response",
         "type": "object"
       },
+      "Command_post_journal_entry_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PostJournalEntryPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_post_journal_entry_Body",
+        "type": "object"
+      },
+      "Command_post_journal_entry_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PostJournalEntryResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_post_journal_entry_Response",
+        "type": "object"
+      },
       "Command_reject_proposal_Body": {
         "properties": {
           "idempotency_key": {
@@ -752,6 +795,49 @@
           "result"
         ],
         "title": "Command_reject_proposal_Response",
+        "type": "object"
+      },
+      "Command_reverse_journal_entry_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReverseJournalEntryPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_reverse_journal_entry_Body",
+        "type": "object"
+      },
+      "Command_reverse_journal_entry_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReverseJournalEntryResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_reverse_journal_entry_Response",
         "type": "object"
       },
       "Command_set_autonomy_level_Body": {
@@ -967,6 +1053,49 @@
           "result"
         ],
         "title": "Command_set_spend_cap_Response",
+        "type": "object"
+      },
+      "Command_set_up_ledger_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetUpLedgerPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_up_ledger_Body",
+        "type": "object"
+      },
+      "Command_set_up_ledger_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetUpLedgerResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_up_ledger_Response",
         "type": "object"
       },
       "Command_update_vendor_Body": {
@@ -1357,6 +1486,90 @@
         "title": "PageParams",
         "type": "object"
       },
+      "PostJournalEntryLinePayload": {
+        "additionalProperties": false,
+        "description": "One line as a caller writes it: a side and a positive amount. The\nsign is never shown outside the database.",
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "debit",
+              "credit"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "side",
+          "amount_cents"
+        ],
+        "title": "PostJournalEntryLinePayload",
+        "type": "object"
+      },
+      "PostJournalEntryPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "entry_date": {
+            "format": "date",
+            "title": "Entry Date",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PostJournalEntryLinePayload"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Lines",
+            "type": "array"
+          },
+          "memo": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Memo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "entry_date",
+          "memo",
+          "lines"
+        ],
+        "title": "PostJournalEntryPayload",
+        "type": "object"
+      },
+      "PostJournalEntryResult": {
+        "properties": {
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "title": "PostJournalEntryResult",
+        "type": "object"
+      },
       "ProposalListParams": {
         "properties": {
           "cursor": {
@@ -1553,6 +1766,48 @@
           "status"
         ],
         "title": "RejectProposalResult",
+        "type": "object"
+      },
+      "ReverseJournalEntryPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "entry_date": {
+            "format": "date",
+            "title": "Entry Date",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "memo": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Memo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "entry_date",
+          "memo"
+        ],
+        "title": "ReverseJournalEntryPayload",
+        "type": "object"
+      },
+      "ReverseJournalEntryResult": {
+        "properties": {
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "title": "ReverseJournalEntryResult",
         "type": "object"
       },
       "SetAutonomyLevelPayload": {
@@ -1819,6 +2074,80 @@
           "cap_cents"
         ],
         "title": "SetSpendCapResult",
+        "type": "object"
+      },
+      "SetUpLedgerPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "first_period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "First Period",
+            "type": "string"
+          },
+          "opening_operating_cash_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Opening Operating Cash Cents",
+            "type": "integer"
+          },
+          "opening_reserve_cash_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Opening Reserve Cash Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "association_id",
+          "first_period",
+          "opening_operating_cash_cents",
+          "opening_reserve_cash_cents"
+        ],
+        "title": "SetUpLedgerPayload",
+        "type": "object"
+      },
+      "SetUpLedgerResult": {
+        "properties": {
+          "first_period_id": {
+            "format": "uuid",
+            "title": "First Period Id",
+            "type": "string"
+          },
+          "opening_entry_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Entry Id"
+          },
+          "operating_fund_id": {
+            "format": "uuid",
+            "title": "Operating Fund Id",
+            "type": "string"
+          },
+          "reserve_fund_id": {
+            "format": "uuid",
+            "title": "Reserve Fund Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operating_fund_id",
+          "reserve_fund_id",
+          "first_period_id",
+          "opening_entry_id"
+        ],
+        "title": "SetUpLedgerResult",
         "type": "object"
       },
       "StaffUserOut": {
@@ -2817,6 +3146,91 @@
         "summary": "Command Create Vendor"
       }
     },
+    "/api/commands/post_journal_entry": {
+      "post": {
+        "description": "Run the post_journal_entry command as the signed-in staff user.",
+        "operationId": "command_post_journal_entry",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_post_journal_entry_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_post_journal_entry_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Post Journal Entry"
+      }
+    },
     "/api/commands/reject_proposal": {
       "post": {
         "description": "Run the reject_proposal command as the signed-in staff user.",
@@ -2900,6 +3314,91 @@
           }
         ],
         "summary": "Command Reject Proposal"
+      }
+    },
+    "/api/commands/reverse_journal_entry": {
+      "post": {
+        "description": "Run the reverse_journal_entry command as the signed-in staff user.",
+        "operationId": "command_reverse_journal_entry",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_reverse_journal_entry_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_reverse_journal_entry_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Reverse Journal Entry"
       }
     },
     "/api/commands/set_autonomy_level": {
@@ -3325,6 +3824,91 @@
           }
         ],
         "summary": "Command Set Spend Cap"
+      }
+    },
+    "/api/commands/set_up_ledger": {
+      "post": {
+        "description": "Run the set_up_ledger command as the signed-in staff user.",
+        "operationId": "command_set_up_ledger",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_up_ledger_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_up_ledger_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Up Ledger"
       }
     },
     "/api/commands/update_vendor": {

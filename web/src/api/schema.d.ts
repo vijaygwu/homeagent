@@ -244,6 +244,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/post_journal_entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Post Journal Entry
+         * @description Run the post_journal_entry command as the signed-in staff user.
+         */
+        post: operations["command_post_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/reject_proposal": {
         parameters: {
             query?: never;
@@ -258,6 +278,26 @@ export interface paths {
          * @description Run the reject_proposal command as the signed-in staff user.
          */
         post: operations["command_reject_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/reverse_journal_entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Reverse Journal Entry
+         * @description Run the reverse_journal_entry command as the signed-in staff user.
+         */
+        post: operations["command_reverse_journal_entry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -358,6 +398,26 @@ export interface paths {
          * @description Run the set_spend_cap command as the signed-in staff user.
          */
         post: operations["command_set_spend_cap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/set_up_ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Up Ledger
+         * @description Run the set_up_ledger command as the signed-in staff user.
+         */
+        post: operations["command_set_up_ledger"];
         delete?: never;
         options?: never;
         head?: never;
@@ -720,6 +780,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["CreateVendorResult"];
         };
+        /** Command_post_journal_entry_Body */
+        Command_post_journal_entry_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["PostJournalEntryPayload"];
+        };
+        /** Command_post_journal_entry_Response */
+        Command_post_journal_entry_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["PostJournalEntryResult"];
+        };
         /** Command_reject_proposal_Body */
         Command_reject_proposal_Body: {
             /** Idempotency Key */
@@ -739,6 +819,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["RejectProposalResult"];
+        };
+        /** Command_reverse_journal_entry_Body */
+        Command_reverse_journal_entry_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReverseJournalEntryPayload"];
+        };
+        /** Command_reverse_journal_entry_Response */
+        Command_reverse_journal_entry_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReverseJournalEntryResult"];
         };
         /** Command_set_autonomy_level_Body */
         Command_set_autonomy_level_Body: {
@@ -839,6 +939,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["SetSpendCapResult"];
+        };
+        /** Command_set_up_ledger_Body */
+        Command_set_up_ledger_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetUpLedgerPayload"];
+        };
+        /** Command_set_up_ledger_Response */
+        Command_set_up_ledger_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetUpLedgerResult"];
         };
         /** Command_update_vendor_Body */
         Command_update_vendor_Body: {
@@ -993,6 +1113,50 @@ export interface components {
              */
             limit: number;
         };
+        /**
+         * PostJournalEntryLinePayload
+         * @description One line as a caller writes it: a side and a positive amount. The
+         *     sign is never shown outside the database.
+         */
+        PostJournalEntryLinePayload: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "debit" | "credit";
+        };
+        /** PostJournalEntryPayload */
+        PostJournalEntryPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /** Lines */
+            lines: components["schemas"]["PostJournalEntryLinePayload"][];
+            /** Memo */
+            memo: string;
+        };
+        /** PostJournalEntryResult */
+        PostJournalEntryResult: {
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+        };
         /** ProposalListParams */
         ProposalListParams: {
             /** Cursor */
@@ -1071,6 +1235,29 @@ export interface components {
              * @constant
              */
             status: "rejected";
+        };
+        /** ReverseJournalEntryPayload */
+        ReverseJournalEntryPayload: {
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+            /** Memo */
+            memo: string;
+        };
+        /** ReverseJournalEntryResult */
+        ReverseJournalEntryResult: {
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
         };
         /** SetAutonomyLevelPayload */
         SetAutonomyLevelPayload: {
@@ -1178,6 +1365,40 @@ export interface components {
         SetSpendCapResult: {
             /** Cap Cents */
             cap_cents: number;
+        };
+        /** SetUpLedgerPayload */
+        SetUpLedgerPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** First Period */
+            first_period: string;
+            /** Opening Operating Cash Cents */
+            opening_operating_cash_cents: number;
+            /** Opening Reserve Cash Cents */
+            opening_reserve_cash_cents: number;
+        };
+        /** SetUpLedgerResult */
+        SetUpLedgerResult: {
+            /**
+             * First Period Id
+             * Format: uuid
+             */
+            first_period_id: string;
+            /** Opening Entry Id */
+            opening_entry_id: string | null;
+            /**
+             * Operating Fund Id
+             * Format: uuid
+             */
+            operating_fund_id: string;
+            /**
+             * Reserve Fund Id
+             * Format: uuid
+             */
+            reserve_fund_id: string;
         };
         /** StaffUserOut */
         StaffUserOut: {
@@ -1840,6 +2061,75 @@ export interface operations {
             };
         };
     };
+    command_post_journal_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_post_journal_entry_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_post_journal_entry_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_reject_proposal: {
         parameters: {
             query?: never;
@@ -1860,6 +2150,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_reject_proposal_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_reverse_journal_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_reverse_journal_entry_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_reverse_journal_entry_Response"];
                 };
             };
             /** @description Forbidden */
@@ -2205,6 +2564,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_set_spend_cap_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_set_up_ledger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_up_ledger_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_up_ledger_Response"];
                 };
             };
             /** @description Forbidden */

@@ -1,0 +1,191 @@
+"""The ledger's commands in the registry, and the company fence as they
+see it."""
+
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from actions.registry import CONTROL_COMMANDS, registered_commands
+from actions.tests.world import World, post_command, table_counts, table_rows
+from audit.models import AuditEntry
+from conftest import CompanyData, TwoCompanies
+from ledger.commands import ADMIN_ACCOUNTANT
+from ledger.models import JournalEntry
+from ledger.tests.books import OPERATING_PAIR, Books, books_of, set_up_payload
+from tenancy.context import set_company
+
+# The staff roles allowed to call each ledger command, copied by hand from
+# docs/specs/m1-2-ledger-core.md so that a change to a command's
+# permission_roles has to be made in two places.
+LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
+    "set_up_ledger": frozenset({"admin", "accountant"}),
+    "post_journal_entry": frozenset({"admin", "accountant"}),
+    "reverse_journal_entry": frozenset({"admin", "accountant"}),
+}
+
+
+def _ledger_commands() -> dict[str, Any]:
+    return {
+        name: command
+        for name, command in registered_commands().items()
+        if command.__module__.startswith("ledger.commands.")
+    }
+
+
+def test_registry_holds_exactly_the_ledger_commands() -> None:
+    """The ledger registers its three commands and no other, each under its
+    own name, for admin and accountant, and none of them moves money."""
+    commands = _ledger_commands()
+    assert set(commands) == set(LEDGER_ROLE_TABLE)
+    for name, command in commands.items():
+        assert command.name == name
+        assert command.moves_money is False
+        assert name not in CONTROL_COMMANDS
+    assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
+    assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
+    # Nothing outside the two command packages is registered.
+    assert all(
+        command.__module__.startswith(("actions.commands.", "ledger.commands."))
+        for command in registered_commands().values()
+    )
+
+
+@pytest.mark.parametrize("testing", [False, True])
+def test_ledger_commands_register_at_start_up(testing: bool) -> None:
+    """A new Python process registers the three ledger commands when Django
+    starts, with and without TESTING. Checked in fresh processes, because
+    this one has already imported the modules."""
+    env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
+    env["DJANGO_SETTINGS_MODULE"] = "homeagent.settings"
+    if testing:
+        env["HA_TESTING"] = "1"
+    script = (
+        "import django; django.setup(); "
+        "from actions.registry import registered_commands; "
+        "print(' '.join(name for name, command in registered_commands().items() "
+        "if command.__module__.startswith('ledger.commands.')))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout.split() == sorted(LEDGER_ROLE_TABLE)
+
+
+# For every ledger command that takes an id: each way of putting one of
+# company B's ids into an otherwise valid payload. `a` is the caller's books,
+# `b` is company B and `theirs` its books.
+Build = Callable[[Books, CompanyData, Books, str], dict[str, Any]]
+CROSS_COMPANY: dict[str, list[Build]] = {
+    "set_up_ledger": [
+        # B's association that has a ledger, and the one that has none.
+        lambda a, b, theirs, b_entry: set_up_payload(b.association_ids[0]),
+        lambda a, b, theirs, b_entry: set_up_payload(
+            b.association_ids[1], operating=100
+        ),
+    ],
+    "post_journal_entry": [
+        # B's association with A's accounts.
+        lambda a, b, theirs, b_entry: {
+            **a.entry(*OPERATING_PAIR),
+            "association_id": str(b.association_ids[0]),
+        },
+        # A's association with one of B's accounts, and with both.
+        lambda a, b, theirs, b_entry: {
+            **a.entry(*OPERATING_PAIR),
+            "lines": [
+                a.lines(OPERATING_PAIR[0])[0],
+                theirs.lines(OPERATING_PAIR[1])[0],
+            ],
+        },
+        lambda a, b, theirs, b_entry: {
+            **a.entry(*OPERATING_PAIR),
+            "lines": theirs.lines(*OPERATING_PAIR),
+        },
+        # Everything B's: a valid call, had B made it.
+        lambda a, b, theirs, b_entry: theirs.entry(*OPERATING_PAIR),
+    ],
+    "reverse_journal_entry": [
+        lambda a, b, theirs, b_entry: {
+            "entry_id": b_entry,
+            "entry_date": "2025-03-10",
+            "memo": "Not mine to reverse",
+        },
+    ],
+}
+
+
+def _ledger_commands_that_take_an_id() -> set[str]:
+    """Ledger commands whose payload has a field naming another row."""
+    return {
+        name
+        for name, command in _ledger_commands().items()
+        if any(
+            field.endswith(("_id", "_ids")) for field in command.Payload.model_fields
+        )
+    }
+
+
+@pytest.mark.django_db
+def test_cross_company_ledger_commands(
+    world: World, books: Books, two_companies: TwoCompanies
+) -> None:
+    """protects=no ledger command changes or reveals another company's rows;
+    fails_when=a command with company B's ids returns anything but
+    `not_found`, or a row of B changes;
+    no_claim=covers the ledger commands that take an id.
+    """
+    assert set(CROSS_COMPANY) == _ledger_commands_that_take_an_id()
+    assert set(CROSS_COMPANY) == set(LEDGER_ROLE_TABLE)
+    b = two_companies.b
+    set_company(b.id)
+    theirs = books_of(b.association_ids[0])
+    # B's general entry is already reversed. A's call must not get far
+    # enough to find that out; an opening entry is tried as well below.
+    b_general = str(JournalEntry.objects.get(kind="general").id)
+    b_opening = str(JournalEntry.objects.get(kind="opening").id)
+    b_before = table_rows()
+    assert all(b_before.values())
+
+    client = world.client("admin")
+    calls = 0
+    for name, builders in CROSS_COMPANY.items():
+        for build in builders:
+            for b_entry in (b_general, b_opening)[: 2 if "reverse" in name else 1]:
+                payload = build(books, b, theirs, b_entry)
+                set_company(world.company.id)
+                a_before = table_counts()
+                response = post_command(client, name, payload)
+                calls += 1
+                assert response.status_code == 404, (name, payload, response.content)
+                body = response.json()
+                # The same body whatever B's row is: nothing about it leaks.
+                assert set(body) == {"outcome", "error_code", "detail", "audit_id"}
+                assert (body["outcome"], body["error_code"], body["detail"]) == (
+                    "rejected_invalid",
+                    "not_found",
+                    "not found",
+                ), (name, payload)
+                set_company(world.company.id)
+                # Nothing of A's changed either, beyond the audit entry.
+                assert table_counts() == {
+                    **a_before,
+                    "audit_entry": a_before["audit_entry"] + 1,
+                }, name
+                entry = AuditEntry.objects.get(pk=body["audit_id"])
+                # The refused reference is not recorded as the association.
+                assert (entry.outcome, entry.association_id) == (
+                    "rejected_invalid",
+                    None,
+                )
+    assert calls == 8
+
+    set_company(b.id)
+    assert table_rows() == b_before

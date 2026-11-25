@@ -34,7 +34,13 @@ COMPANY = UUID("01960000-0000-7000-8000-00000000000a")
 def test_registry_holds_the_14_commands_and_test_spend() -> None:
     """The 14 commands are registered, plus test_spend under TESTING, each
     under its own name and with the roles of the command table."""
-    commands = registered_commands()
+    # The commands of server/actions/commands/. Other apps register their
+    # own, and their own tests list them.
+    commands = {
+        name: command
+        for name, command in registered_commands().items()
+        if command.__module__.startswith("actions.commands.")
+    }
     assert set(commands) == {*COMMAND_NAMES, "test_spend"}
     assert len(COMMAND_NAMES) == 14
     for name, command in commands.items():
@@ -46,7 +52,8 @@ def test_registry_holds_the_14_commands_and_test_spend() -> None:
 
 
 def _registered_in_a_fresh_process(testing: bool) -> list[str]:
-    """The command names a new Python process registers at Django start-up."""
+    """The names of the commands of server/actions/commands/ that a new
+    Python process registers at Django start-up."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
     env["DJANGO_SETTINGS_MODULE"] = "homeagent.settings"
     if testing:
@@ -54,7 +61,8 @@ def _registered_in_a_fresh_process(testing: bool) -> list[str]:
     script = (
         "import django; django.setup(); "
         "from actions.registry import registered_commands; "
-        "print(' '.join(registered_commands()))"
+        "print(' '.join(name for name, command in registered_commands().items() "
+        "if command.__module__.startswith('actions.commands.')))"
     )
     done = subprocess.run(
         [sys.executable, "-c", script],
