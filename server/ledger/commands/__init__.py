@@ -1,0 +1,10 @@
+"""The ledger's commands. Importing this package registers every one of them."""
+
+from importlib import import_module
+
+# The staff roles that may call every ledger command.
+ADMIN_ACCOUNTANT = frozenset({"admin", "accountant"})
+
+# Imported after the role set, which the command modules take from here.
+for _module in ("set_up_ledger", "post_journal_entry", "reverse_journal_entry"):
+    import_module(f"{__name__}.{_module}")

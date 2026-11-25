@@ -23,6 +23,7 @@ from accounts.models import StaffUser
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent
+from ledger.models import Account
 from tenancy.context import set_company
 
 # Synthetic. Long enough and unusual enough to pass the password validators.
@@ -210,6 +211,51 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         agent_actor(agent_id),
     )
     assert proposed.outcome == "proposed" and proposed.result is not None
+
+    # The ledger, on the first association: its funds, chart and periods with
+    # an opening entry, one general entry, and that entry's reversal.
+    ledger_association_id = str(association_ids[0])
+    executed(
+        "set_up_ledger",
+        {
+            "association_id": ledger_association_id,
+            "first_period": "2025-01",
+            "opening_operating_cash_cents": 100_000,
+            "opening_reserve_cash_cents": 200_000,
+        },
+        admin,
+    )
+    account_ids = dict(
+        Account.objects.filter(association_id=association_ids[0]).values_list(
+            "role", "id"
+        )
+    )
+    entry_id = executed(
+        "post_journal_entry",
+        {
+            "association_id": ledger_association_id,
+            "entry_date": "2025-01-15",
+            "memo": f"{prefix} landscaping, paid from operating cash",
+            "lines": [
+                {
+                    "account_id": str(account_ids["expense_landscaping"]),
+                    "side": "debit",
+                    "amount_cents": 5_000,
+                },
+                {
+                    "account_id": str(account_ids["operating_cash"]),
+                    "side": "credit",
+                    "amount_cents": 5_000,
+                },
+            ],
+        },
+        admin,
+    )["entry_id"]
+    executed(
+        "reverse_journal_entry",
+        {"entry_id": entry_id, "entry_date": "2025-01-16", "memo": "Posted in error"},
+        admin,
+    )
     return CompanyData(
         id=company_id,
         name=name,
@@ -231,10 +277,13 @@ def two_companies(db: None) -> TwoCompanies:
     Per company: 2 associations, 2 units, 2 persons, 1 vendor, and one
     ownership, residency, board seat and staff assignment per association;
     and 1 agent, 1 company-level autonomy setting (test_spend at auto), 1
-    spend cap (test_spend at 10,000 cents) and 1 pending proposal. Everything
-    after the company and its admin is created through commands, with the
-    admin as actor. The company setting is left empty, as it is at the start
-    of a request.
+    spend cap (test_spend at 10,000 cents) and 1 pending proposal; and, on
+    the first association, a ledger: 2 funds, 24 accounts, the 12 periods of
+    2025, an opening entry of 100,000 cents of operating cash and 200,000 of
+    reserve cash, one general entry dated 2025-01-15 and its reversal dated
+    2025-01-16. Everything after the company and its admin is created through
+    commands, with the admin as actor. The company setting is left empty, as
+    it is at the start of a request.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

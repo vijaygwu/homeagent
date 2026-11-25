@@ -143,11 +143,14 @@ CROSS_COMPANY: dict[str, list[Callable[[World, Any], dict[str, Any]]]] = {
 
 
 def _commands_that_take_an_id() -> set[str]:
-    """Registered commands whose payload has a field naming another row."""
+    """Commands of server/actions/commands/ whose payload has a field naming
+    another row. The ledger's commands get the same check from
+    `test_cross_company_ledger_commands`."""
     return {
         name
         for name, command in registered_commands().items()
-        if any(
+        if command.__module__.startswith("actions.commands.")
+        and any(
             field.endswith(("_id", "_ids")) for field in command.Payload.model_fields
         )
     }

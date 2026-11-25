@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "tenancy",
     "actions",
     "audit",
+    "ledger",
     "world",
 ]
 

@@ -31,17 +31,25 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 19 commands per company: each leaves a stored
+    # Child 2. The fixture runs 22 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 19),
-    "audit_entry": ("company_id", 20),
+    "command_result": ("company_id", 22),
+    "audit_entry": ("company_id", 23),
+    # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
+    # the first association (2 funds, 24 accounts, 12 periods and an opening
+    # entry of 4 lines), one general entry of 2 lines, and its reversal.
+    "ledger_fund": ("company_id", 2),
+    "ledger_account": ("company_id", 24),
+    "ledger_period": ("company_id", 12),
+    "journal_entry": ("company_id", 3),
+    "journal_line": ("company_id", 8),
 }
 
-# The references between fenced tables that child 1 creates.
+# The references between fenced tables that child 1 and the ledger create.
 SAME_COMPANY_REFERENCES = {
     ("unit", "association_id", "association"),
     ("ownership", "unit_id", "unit"),
@@ -52,6 +60,20 @@ SAME_COMPANY_REFERENCES = {
     ("board_seat", "person_id", "person"),
     ("staff_assignment", "association_id", "association"),
     ("staff_assignment", "staff_user_id", "staff_user"),
+    # M1 child 2: every reference the ledger's five tables make.
+    ("ledger_fund", "association_id", "association"),
+    ("ledger_account", "association_id", "association"),
+    ("ledger_account", "fund_id", "ledger_fund"),
+    ("ledger_period", "association_id", "association"),
+    ("journal_entry", "association_id", "association"),
+    ("journal_entry", "period_id", "ledger_period"),
+    ("journal_entry", "reverses_entry_id", "journal_entry"),
+    ("journal_line", "association_id", "association"),
+    ("journal_line", "entry_id", "journal_entry"),
+    ("journal_line", "account_id", "ledger_account"),
+    ("journal_line", "fund_id", "ledger_fund"),
+    ("journal_line", "unit_id", "unit"),
+    ("journal_line", "vendor_id", "vendor"),
 }
 
 
