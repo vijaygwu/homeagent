@@ -147,10 +147,31 @@ Otherwise answer with the outcome "coded" and all seven fields. Do not \
 guess: a wrong coding is worse than handing the invoice to a person, and \
 handing over an invoice that could be coded is worse than coding it."""
 
+# The second version says more about ids. On the first run of `dev` one
+# answer of a hundred held an association id that was in no list: a long id
+# miscopied. Such an answer cannot be used, and five in five hundred are
+# all the bar allows.
+_IDS_V1 = "An id is never invented and comes only from these lists, copied exactly."
+_IDS_V2 = (
+    "An id is never invented and comes only from these lists, copied exactly. "
+    "Every id is 36 characters long and many ids begin with the same "
+    "characters, so an id is easily miscopied, and an answer with an id that "
+    "is not in the lists, character for character, cannot be used at all."
+)
+_CHECK_V2 = """
+
+Before you answer, check the two ids. For each, find again the one line of \
+the list it came from, the association's by its name and the vendor's by \
+its email address, and compare the id you are about to give with the id on \
+that line, one group of characters at a time. If they differ anywhere, take \
+the id from the line."""
+INSTRUCTIONS_V2 = INSTRUCTIONS_V1.replace(_IDS_V1, _IDS_V2) + _CHECK_V2
+
 PROMPTS: dict[str, Prompt] = {
     "v1": Prompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
+    "v2": Prompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
 }
-CURRENT_PROMPT = PROMPTS["v1"]
+CURRENT_PROMPT = PROMPTS["v2"]
 
 
 # --- The request ---------------------------------------------------------------

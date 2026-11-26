@@ -189,7 +189,7 @@ def test_sets_are_spent_in_order(
         "run": first_run,
         "set": "test",
         "model": MODEL,
-        "prompt_version": "v1",
+        "prompt_version": CURRENT_PROMPT.version,
         "instructions_sha256": opening["instructions_sha256"],
         "golden_sha256": opening["golden_sha256"],
     }
@@ -695,7 +695,7 @@ def test_a_tuning_run_says_so_before_its_first_request(
         "run": run_id_of(ran),
         "set": "dev",
         "model": MODEL,
-        "prompt_version": "v1",
+        "prompt_version": CURRENT_PROMPT.version,
     }
     assert record_at_request == [[tuning]] * 4
     assert Fund.objects.filter(association_id=inbox.bare_association_id).count() == 2
@@ -708,7 +708,8 @@ def test_a_tuning_run_says_so_before_its_first_request(
     ) == ["world:1:fixture:set_up_ledger:assoc-b"]
     report = ran.output.splitlines()
     assert report[0] == (
-        f"run {tuning['run']}: 4 cases of dev, model {MODEL}, instructions v1"
+        f"run {tuning['run']}: 4 cases of dev, model {MODEL}, "
+        f"instructions {CURRENT_PROMPT.version}"
     )
     assert report[2] == (
         "right 2 (50.0%), wrong 1 (25.0%), handed over 0 (0.0%), unusable 1 (25.0%), "
