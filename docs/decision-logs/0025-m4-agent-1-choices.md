@@ -11,6 +11,15 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 1. **The SDK is `anthropic` 2.14.0, pinned as `anthropic>=2,<3`.** On 2026-11-26 the package index named 2.14.0 as the newest release, uploaded 2026-11-24. It sends API version `2026-10-21` and is built on `httpx2`. The lock file gained twelve packages, all its own dependencies, and changed no existing one. Every SDK call was written from the installed package's source: `messages.parse` with a Pydantic model as `output_format`, `output_config` for the effort, the client's `timeout`, `max_retries` and `http_client`, the typed errors, and the event hooks of the `httpx2` client.
 
+### The eval
+
+44. **`build_invoice_golden_set` always holds the file to the pinned hashes,** so it exits 1 for every world but seed 1 at full scale. It prints both hashes and the counts first.
+45. **A date in words has no leading zero on the day:** `March 8, 2026` and `8 Mar 2026`. The spec's examples do not show a one-digit day. The hashes settled it.
+
+### Tests
+
+54. **The lines of three of the four sets are never shown by a test.** Where a check on them could fail, the test collects case ids and asserts on those. Only `dev` lines are compared whole, the spec's eleven among them.
+
 ## Alternatives considered
 
 ## Tradeoffs accepted
