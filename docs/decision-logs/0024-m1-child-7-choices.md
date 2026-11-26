@@ -1,7 +1,7 @@
 # 0024: Choices made while building M1 child 7, bank accounts and reconciliation
 
 Date: 2026-11-26
-Decided by: the implementing agent, inside the room `docs/specs/m1-7-bank-reconciliation.md` leaves. The founder has not reviewed any of it yet. Items 1 to 4 and item 51 are the ones to look at first: each changes an existing test in a way the spec's tables do not name, or names a place where the spec and the merged code did not fit.
+Decided by: the implementing agent, inside the room `docs/specs/m1-7-bank-reconciliation.md` leaves. The founder's session checked every test edit of items 1, 2 and 51 against the code before the merge, and the founder accepted those edits on 2026-11-26, together with the merge of this child, on the session's summary. The other items have not been reviewed by the founder one by one. Items 1 to 4 and item 51 were the ones to look at first: each changes an existing test in a way the spec's tables do not name, or names a place where the spec and the merged code did not fit.
 
 ## Decision
 
@@ -104,4 +104,4 @@ Each item is a place where the spec is silent, or where the spec and the code as
 
 ## Revisit
 
-When the founder reviews child 7. Item 7 in the corrections child, with undoing a match. Items 16 and 17 when real bank formats arrive with bank feeds, in M5.
+Item 7 in the corrections child, with undoing a match. With it, a guard the founder's session's probes showed the need for on 2026-11-26: `match_bank_line` accepts the opening entry's cash line for a bank line of that amount, the bank account's opening balance already accounts for that line, so the statement then ends `out_of_balance` for good, because a match cannot be undone. Items 16 and 17 when real bank formats arrive with bank feeds, in M5.
