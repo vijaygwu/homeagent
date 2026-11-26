@@ -24,6 +24,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Balance Sheet
+         * @description The balance sheet by fund of one association as of the last day of
+         *     one month.
+         */
+        get: operations["ledger_statements_api_balance_sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/bank-accounts": {
         parameters: {
             query?: never;
@@ -66,6 +87,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/income-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Income Statement
+         * @description The income statement by fund of one association for one month and
+         *     its fiscal year so far, against the budget adopted for that year.
+         */
+        get: operations["ledger_statements_api_income_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/payables-aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payables Aging
+         * @description What one association owes each vendor, by fund and by age, as of the
+         *     last day of one month.
+         */
+        get: operations["ledger_statements_api_payables_aging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/periods": {
         parameters: {
             query?: never;
@@ -78,6 +141,27 @@ export interface paths {
          * @description The periods of an association's ledger, in date order.
          */
         get: operations["ledger_api_list_periods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/receivables-aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receivables Aging
+         * @description What each unit of one association owes, by age, and what it has paid
+         *     ahead, as of the last day of one month.
+         */
+        get: operations["ledger_statements_api_receivables_aging"];
         put?: never;
         post?: never;
         delete?: never;
@@ -204,6 +288,26 @@ export interface paths {
         get: operations["ledger_api_reconciliation"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/adopt_budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Adopt Budget
+         * @description Run the adopt_budget command as the signed-in staff user.
+         */
+        post: operations["command_adopt_budget"];
         delete?: never;
         options?: never;
         head?: never;
@@ -854,6 +958,68 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdoptBudgetLinePayload
+         * @description One account's amounts for the year: the first is for the fiscal
+         *     year's first month and the twelfth for the eleventh month after it.
+         */
+        AdoptBudgetLinePayload: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Monthly Cents */
+            monthly_cents: number[];
+        };
+        /** AdoptBudgetPayload */
+        AdoptBudgetPayload: {
+            /**
+             * Adopted On
+             * Format: date
+             */
+            adopted_on: string;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** First Month */
+            first_month: string;
+            /** Lines */
+            lines: components["schemas"]["AdoptBudgetLinePayload"][];
+        };
+        /** AdoptBudgetResult */
+        AdoptBudgetResult: {
+            /**
+             * Budget Id
+             * Format: uuid
+             */
+            budget_id: string;
+        };
+        /** AdoptedBudgetOut */
+        AdoptedBudgetOut: {
+            /**
+             * Adopted On
+             * Format: date
+             */
+            adopted_on: string;
+            /** First Month */
+            first_month: string;
+        };
+        /** AgedOut */
+        AgedOut: {
+            /** Days 0 30 Cents */
+            days_0_30_cents: number;
+            /** Days 31 60 Cents */
+            days_31_60_cents: number;
+            /** Days 61 90 Cents */
+            days_61_90_cents: number;
+            /** Days Over 90 Cents */
+            days_over_90_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+        };
         /** ApproveProposalPayload */
         ApproveProposalPayload: {
             /**
@@ -1018,6 +1184,41 @@ export interface components {
             items: components["schemas"]["AuditEntryOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** BalanceSheetAccountOut */
+        BalanceSheetAccountOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** BalanceSheetFundOut */
+        BalanceSheetFundOut: {
+            /** Assets */
+            assets: components["schemas"]["BalanceSheetAccountOut"][];
+            /** Code */
+            code: string;
+            fund_balance: components["schemas"]["FundBalanceOut"];
+            /** Liabilities */
+            liabilities: components["schemas"]["BalanceSheetAccountOut"][];
+            /** Name */
+            name: string;
+            /** Total Assets Cents */
+            total_assets_cents: number;
+            /** Total Liabilities And Fund Balance Cents */
+            total_liabilities_and_fund_balance_cents: number;
+            /** Total Liabilities Cents */
+            total_liabilities_cents: number;
+        };
+        /** BalanceSheetOut */
+        BalanceSheetOut: {
+            association: components["schemas"]["AssociationRef"];
+            fiscal_year: components["schemas"]["FiscalYearOut"];
+            /** Funds */
+            funds: components["schemas"]["BalanceSheetFundOut"][];
+            period: components["schemas"]["PeriodOut"];
         };
         /** BankAccountList */
         BankAccountList: {
@@ -1272,6 +1473,26 @@ export interface components {
              * @enum {string}
              */
             outcome: "rejected_invalid" | "denied_permission" | "failed";
+        };
+        /** Command_adopt_budget_Body */
+        Command_adopt_budget_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["AdoptBudgetPayload"];
+        };
+        /** Command_adopt_budget_Response */
+        Command_adopt_budget_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["AdoptBudgetResult"];
         };
         /** Command_approve_proposal_Body */
         Command_approve_proposal_Body: {
@@ -1994,6 +2215,24 @@ export interface components {
             /** Error */
             error: string;
         };
+        /** FiscalYearOut */
+        FiscalYearOut: {
+            /** First Month */
+            first_month: string;
+            /** Last Month */
+            last_month: string;
+        };
+        /** FundBalanceOut */
+        FundBalanceOut: {
+            /** Accounts */
+            accounts: components["schemas"]["BalanceSheetAccountOut"][];
+            /** End Cents */
+            end_cents: number;
+            /** Net Income Ytd Cents */
+            net_income_ytd_cents: number;
+            /** Prior Years Net Cents */
+            prior_years_net_cents: number;
+        };
         /**
          * ImportBankStatementLinePayload
          * @description One line of the statement, as the bank lists it.
@@ -2046,6 +2285,59 @@ export interface components {
              * Format: uuid
              */
             statement_id: string;
+        };
+        /** IncomeAccountOut */
+        IncomeAccountOut: {
+            /** Annual Budget Cents */
+            annual_budget_cents: number;
+            /** Code */
+            code: string;
+            /** Month Actual Cents */
+            month_actual_cents: number;
+            /** Month Budget Cents */
+            month_budget_cents: number;
+            /** Name */
+            name: string;
+            /** Ytd Actual Cents */
+            ytd_actual_cents: number;
+            /** Ytd Budget Cents */
+            ytd_budget_cents: number;
+        };
+        /** IncomeFiguresOut */
+        IncomeFiguresOut: {
+            /** Annual Budget Cents */
+            annual_budget_cents: number;
+            /** Month Actual Cents */
+            month_actual_cents: number;
+            /** Month Budget Cents */
+            month_budget_cents: number;
+            /** Ytd Actual Cents */
+            ytd_actual_cents: number;
+            /** Ytd Budget Cents */
+            ytd_budget_cents: number;
+        };
+        /** IncomeFundOut */
+        IncomeFundOut: {
+            /** Code */
+            code: string;
+            /** Expense Accounts */
+            expense_accounts: components["schemas"]["IncomeAccountOut"][];
+            expenses: components["schemas"]["IncomeFiguresOut"];
+            /** Name */
+            name: string;
+            net: components["schemas"]["IncomeFiguresOut"];
+            revenue: components["schemas"]["IncomeFiguresOut"];
+            /** Revenue Accounts */
+            revenue_accounts: components["schemas"]["IncomeAccountOut"][];
+        };
+        /** IncomeStatementOut */
+        IncomeStatementOut: {
+            association: components["schemas"]["AssociationRef"];
+            budget: components["schemas"]["AdoptedBudgetOut"] | null;
+            fiscal_year: components["schemas"]["FiscalYearOut"];
+            /** Funds */
+            funds: components["schemas"]["IncomeFundOut"][];
+            period: components["schemas"]["PeriodOut"];
         };
         /** LoginIn */
         LoginIn: {
@@ -2160,6 +2452,39 @@ export interface components {
              * Format: uuid
              */
             payment_id: string;
+        };
+        /** PayablesAgingOut */
+        PayablesAgingOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Funds */
+            funds: components["schemas"]["PayablesFundOut"][];
+            period: components["schemas"]["PeriodOut"];
+        };
+        /** PayablesFundOut */
+        PayablesFundOut: {
+            /** Code */
+            code: string;
+            /** Items */
+            items: components["schemas"]["PayablesItemOut"][];
+            /** Name */
+            name: string;
+            /** Payable Account Cents */
+            payable_account_cents: number;
+            totals: components["schemas"]["AgedOut"];
+        };
+        /** PayablesItemOut */
+        PayablesItemOut: {
+            /** Days 0 30 Cents */
+            days_0_30_cents: number;
+            /** Days 31 60 Cents */
+            days_31_60_cents: number;
+            /** Days 61 90 Cents */
+            days_61_90_cents: number;
+            /** Days Over 90 Cents */
+            days_over_90_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            vendor: components["schemas"]["StatementVendorOut"];
         };
         /** PeriodList */
         PeriodList: {
@@ -2287,6 +2612,53 @@ export interface components {
             agent_id: string;
             /** Name */
             name: string;
+        };
+        /** ReceivablesAgingOut */
+        ReceivablesAgingOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Items */
+            items: components["schemas"]["ReceivablesItemOut"][];
+            period: components["schemas"]["PeriodOut"];
+            /** Prepaid Account Cents */
+            prepaid_account_cents: number;
+            /** Receivable Account Cents */
+            receivable_account_cents: number;
+            totals: components["schemas"]["ReceivablesFiguresOut"];
+            /** Units In Credit */
+            units_in_credit: number;
+            /** Units Owing */
+            units_owing: number;
+        };
+        /** ReceivablesFiguresOut */
+        ReceivablesFiguresOut: {
+            /** Days 0 30 Cents */
+            days_0_30_cents: number;
+            /** Days 31 60 Cents */
+            days_31_60_cents: number;
+            /** Days 61 90 Cents */
+            days_61_90_cents: number;
+            /** Days Over 90 Cents */
+            days_over_90_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            /** Prepaid Cents */
+            prepaid_cents: number;
+        };
+        /** ReceivablesItemOut */
+        ReceivablesItemOut: {
+            /** Days 0 30 Cents */
+            days_0_30_cents: number;
+            /** Days 31 60 Cents */
+            days_31_60_cents: number;
+            /** Days 61 90 Cents */
+            days_61_90_cents: number;
+            /** Days Over 90 Cents */
+            days_over_90_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            /** Prepaid Cents */
+            prepaid_cents: number;
+            unit: components["schemas"]["StatementUnitOut"];
         };
         /** ReconcileBankAccountPayload */
         ReconcileBankAccountPayload: {
@@ -2639,6 +3011,31 @@ export interface components {
              */
             role: "admin" | "manager" | "accountant" | "read_only";
         };
+        /** StatementParams */
+        StatementParams: {
+            /** Period */
+            period: string;
+        };
+        /** StatementUnitOut */
+        StatementUnitOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** StatementVendorOut */
+        StatementVendorOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** TransferBetweenFundsPayload */
         TransferBetweenFundsPayload: {
             /** Amount Cents */
@@ -2796,6 +3193,48 @@ export interface operations {
             };
         };
     };
+    ledger_statements_api_balance_sheet: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalanceSheetOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     ledger_api_list_bank_accounts: {
         parameters: {
             query?: never;
@@ -2862,6 +3301,90 @@ export interface operations {
             };
         };
     };
+    ledger_statements_api_income_statement: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomeStatementOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_statements_api_payables_aging: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayablesAgingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     ledger_api_list_periods: {
         parameters: {
             query?: never;
@@ -2884,6 +3407,48 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_statements_api_receivables_aging: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesAgingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3077,6 +3642,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    command_adopt_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_adopt_budget_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_adopt_budget_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
                 };
             };
         };

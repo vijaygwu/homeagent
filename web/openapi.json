@@ -1,6 +1,137 @@
 {
   "components": {
     "schemas": {
+      "AdoptBudgetLinePayload": {
+        "additionalProperties": false,
+        "description": "One account's amounts for the year: the first is for the fiscal\nyear's first month and the twelfth for the eleventh month after it.",
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "monthly_cents": {
+            "items": {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Monthly Cents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id",
+          "monthly_cents"
+        ],
+        "title": "AdoptBudgetLinePayload",
+        "type": "object"
+      },
+      "AdoptBudgetPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "adopted_on": {
+            "format": "date",
+            "title": "Adopted On",
+            "type": "string"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "first_month": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "First Month",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AdoptBudgetLinePayload"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association_id",
+          "first_month",
+          "adopted_on",
+          "lines"
+        ],
+        "title": "AdoptBudgetPayload",
+        "type": "object"
+      },
+      "AdoptBudgetResult": {
+        "properties": {
+          "budget_id": {
+            "format": "uuid",
+            "title": "Budget Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "budget_id"
+        ],
+        "title": "AdoptBudgetResult",
+        "type": "object"
+      },
+      "AdoptedBudgetOut": {
+        "properties": {
+          "adopted_on": {
+            "format": "date",
+            "title": "Adopted On",
+            "type": "string"
+          },
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_month",
+          "adopted_on"
+        ],
+        "title": "AdoptedBudgetOut",
+        "type": "object"
+      },
+      "AgedOut": {
+        "properties": {
+          "days_0_30_cents": {
+            "title": "Days 0 30 Cents",
+            "type": "integer"
+          },
+          "days_31_60_cents": {
+            "title": "Days 31 60 Cents",
+            "type": "integer"
+          },
+          "days_61_90_cents": {
+            "title": "Days 61 90 Cents",
+            "type": "integer"
+          },
+          "days_over_90_cents": {
+            "title": "Days Over 90 Cents",
+            "type": "integer"
+          },
+          "owed_cents": {
+            "title": "Owed Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days_0_30_cents",
+          "days_31_60_cents",
+          "days_61_90_cents",
+          "days_over_90_cents",
+          "owed_cents"
+        ],
+        "title": "AgedOut",
+        "type": "object"
+      },
       "ApproveProposalPayload": {
         "additionalProperties": false,
         "properties": {
@@ -439,6 +570,110 @@
           "next_cursor"
         ],
         "title": "AuditPage",
+        "type": "object"
+      },
+      "BalanceSheetAccountOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "amount_cents"
+        ],
+        "title": "BalanceSheetAccountOut",
+        "type": "object"
+      },
+      "BalanceSheetFundOut": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceSheetAccountOut"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "fund_balance": {
+            "$ref": "#/components/schemas/FundBalanceOut"
+          },
+          "liabilities": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceSheetAccountOut"
+            },
+            "title": "Liabilities",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total_assets_cents": {
+            "title": "Total Assets Cents",
+            "type": "integer"
+          },
+          "total_liabilities_and_fund_balance_cents": {
+            "title": "Total Liabilities And Fund Balance Cents",
+            "type": "integer"
+          },
+          "total_liabilities_cents": {
+            "title": "Total Liabilities Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "assets",
+          "total_assets_cents",
+          "liabilities",
+          "total_liabilities_cents",
+          "fund_balance",
+          "total_liabilities_and_fund_balance_cents"
+        ],
+        "title": "BalanceSheetFundOut",
+        "type": "object"
+      },
+      "BalanceSheetOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "fiscal_year": {
+            "$ref": "#/components/schemas/FiscalYearOut"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceSheetFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "fiscal_year",
+          "funds"
+        ],
+        "title": "BalanceSheetOut",
         "type": "object"
       },
       "BankAccountList": {
@@ -1042,6 +1277,49 @@
           "audit_id"
         ],
         "title": "CommandErrorOut",
+        "type": "object"
+      },
+      "Command_adopt_budget_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AdoptBudgetPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_adopt_budget_Body",
+        "type": "object"
+      },
+      "Command_adopt_budget_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AdoptBudgetResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_adopt_budget_Response",
         "type": "object"
       },
       "Command_approve_proposal_Body": {
@@ -2650,6 +2928,55 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "FiscalYearOut": {
+        "properties": {
+          "first_month": {
+            "title": "First Month",
+            "type": "string"
+          },
+          "last_month": {
+            "title": "Last Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_month",
+          "last_month"
+        ],
+        "title": "FiscalYearOut",
+        "type": "object"
+      },
+      "FundBalanceOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceSheetAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "end_cents": {
+            "title": "End Cents",
+            "type": "integer"
+          },
+          "net_income_ytd_cents": {
+            "title": "Net Income Ytd Cents",
+            "type": "integer"
+          },
+          "prior_years_net_cents": {
+            "title": "Prior Years Net Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accounts",
+          "prior_years_net_cents",
+          "net_income_ytd_cents",
+          "end_cents"
+        ],
+        "title": "FundBalanceOut",
+        "type": "object"
+      },
       "ImportBankStatementLinePayload": {
         "additionalProperties": false,
         "description": "One line of the statement, as the bank lists it.",
@@ -2770,6 +3097,167 @@
           "line_count"
         ],
         "title": "ImportBankStatementResult",
+        "type": "object"
+      },
+      "IncomeAccountOut": {
+        "properties": {
+          "annual_budget_cents": {
+            "title": "Annual Budget Cents",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "month_actual_cents": {
+            "title": "Month Actual Cents",
+            "type": "integer"
+          },
+          "month_budget_cents": {
+            "title": "Month Budget Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ytd_actual_cents": {
+            "title": "Ytd Actual Cents",
+            "type": "integer"
+          },
+          "ytd_budget_cents": {
+            "title": "Ytd Budget Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month_actual_cents",
+          "month_budget_cents",
+          "ytd_actual_cents",
+          "ytd_budget_cents",
+          "annual_budget_cents",
+          "code",
+          "name"
+        ],
+        "title": "IncomeAccountOut",
+        "type": "object"
+      },
+      "IncomeFiguresOut": {
+        "properties": {
+          "annual_budget_cents": {
+            "title": "Annual Budget Cents",
+            "type": "integer"
+          },
+          "month_actual_cents": {
+            "title": "Month Actual Cents",
+            "type": "integer"
+          },
+          "month_budget_cents": {
+            "title": "Month Budget Cents",
+            "type": "integer"
+          },
+          "ytd_actual_cents": {
+            "title": "Ytd Actual Cents",
+            "type": "integer"
+          },
+          "ytd_budget_cents": {
+            "title": "Ytd Budget Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month_actual_cents",
+          "month_budget_cents",
+          "ytd_actual_cents",
+          "ytd_budget_cents",
+          "annual_budget_cents"
+        ],
+        "title": "IncomeFiguresOut",
+        "type": "object"
+      },
+      "IncomeFundOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expense_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/IncomeAccountOut"
+            },
+            "title": "Expense Accounts",
+            "type": "array"
+          },
+          "expenses": {
+            "$ref": "#/components/schemas/IncomeFiguresOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "$ref": "#/components/schemas/IncomeFiguresOut"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/IncomeFiguresOut"
+          },
+          "revenue_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/IncomeAccountOut"
+            },
+            "title": "Revenue Accounts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "revenue_accounts",
+          "expense_accounts",
+          "revenue",
+          "expenses",
+          "net"
+        ],
+        "title": "IncomeFundOut",
+        "type": "object"
+      },
+      "IncomeStatementOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdoptedBudgetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fiscal_year": {
+            "$ref": "#/components/schemas/FiscalYearOut"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/IncomeFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "fiscal_year",
+          "budget",
+          "funds"
+        ],
+        "title": "IncomeStatementOut",
         "type": "object"
       },
       "LoginIn": {
@@ -3025,6 +3513,102 @@
           "entry_id"
         ],
         "title": "PayVendorBillResult",
+        "type": "object"
+      },
+      "PayablesAgingOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/PayablesFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "funds"
+        ],
+        "title": "PayablesAgingOut",
+        "type": "object"
+      },
+      "PayablesFundOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayablesItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payable_account_cents": {
+            "title": "Payable Account Cents",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AgedOut"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "items",
+          "totals",
+          "payable_account_cents"
+        ],
+        "title": "PayablesFundOut",
+        "type": "object"
+      },
+      "PayablesItemOut": {
+        "properties": {
+          "days_0_30_cents": {
+            "title": "Days 0 30 Cents",
+            "type": "integer"
+          },
+          "days_31_60_cents": {
+            "title": "Days 31 60 Cents",
+            "type": "integer"
+          },
+          "days_61_90_cents": {
+            "title": "Days 61 90 Cents",
+            "type": "integer"
+          },
+          "days_over_90_cents": {
+            "title": "Days Over 90 Cents",
+            "type": "integer"
+          },
+          "owed_cents": {
+            "title": "Owed Cents",
+            "type": "integer"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/StatementVendorOut"
+          }
+        },
+        "required": [
+          "days_0_30_cents",
+          "days_31_60_cents",
+          "days_61_90_cents",
+          "days_over_90_cents",
+          "owed_cents",
+          "vendor"
+        ],
+        "title": "PayablesItemOut",
         "type": "object"
       },
       "PeriodList": {
@@ -3322,6 +3906,134 @@
           "name"
         ],
         "title": "ProposedByOut",
+        "type": "object"
+      },
+      "ReceivablesAgingOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReceivablesItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          },
+          "prepaid_account_cents": {
+            "title": "Prepaid Account Cents",
+            "type": "integer"
+          },
+          "receivable_account_cents": {
+            "title": "Receivable Account Cents",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReceivablesFiguresOut"
+          },
+          "units_in_credit": {
+            "title": "Units In Credit",
+            "type": "integer"
+          },
+          "units_owing": {
+            "title": "Units Owing",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "items",
+          "totals",
+          "units_owing",
+          "units_in_credit",
+          "receivable_account_cents",
+          "prepaid_account_cents"
+        ],
+        "title": "ReceivablesAgingOut",
+        "type": "object"
+      },
+      "ReceivablesFiguresOut": {
+        "properties": {
+          "days_0_30_cents": {
+            "title": "Days 0 30 Cents",
+            "type": "integer"
+          },
+          "days_31_60_cents": {
+            "title": "Days 31 60 Cents",
+            "type": "integer"
+          },
+          "days_61_90_cents": {
+            "title": "Days 61 90 Cents",
+            "type": "integer"
+          },
+          "days_over_90_cents": {
+            "title": "Days Over 90 Cents",
+            "type": "integer"
+          },
+          "owed_cents": {
+            "title": "Owed Cents",
+            "type": "integer"
+          },
+          "prepaid_cents": {
+            "title": "Prepaid Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days_0_30_cents",
+          "days_31_60_cents",
+          "days_61_90_cents",
+          "days_over_90_cents",
+          "owed_cents",
+          "prepaid_cents"
+        ],
+        "title": "ReceivablesFiguresOut",
+        "type": "object"
+      },
+      "ReceivablesItemOut": {
+        "properties": {
+          "days_0_30_cents": {
+            "title": "Days 0 30 Cents",
+            "type": "integer"
+          },
+          "days_31_60_cents": {
+            "title": "Days 31 60 Cents",
+            "type": "integer"
+          },
+          "days_61_90_cents": {
+            "title": "Days 61 90 Cents",
+            "type": "integer"
+          },
+          "days_over_90_cents": {
+            "title": "Days Over 90 Cents",
+            "type": "integer"
+          },
+          "owed_cents": {
+            "title": "Owed Cents",
+            "type": "integer"
+          },
+          "prepaid_cents": {
+            "title": "Prepaid Cents",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/StatementUnitOut"
+          }
+        },
+        "required": [
+          "days_0_30_cents",
+          "days_31_60_cents",
+          "days_61_90_cents",
+          "days_over_90_cents",
+          "owed_cents",
+          "prepaid_cents",
+          "unit"
+        ],
+        "title": "ReceivablesItemOut",
         "type": "object"
       },
       "ReconcileBankAccountPayload": {
@@ -4123,6 +4835,58 @@
         "title": "StaffUserOut",
         "type": "object"
       },
+      "StatementParams": {
+        "properties": {
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "StatementParams",
+        "type": "object"
+      },
+      "StatementUnitOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "StatementUnitOut",
+        "type": "object"
+      },
+      "StatementVendorOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "StatementVendorOut",
+        "type": "object"
+      },
       "TransferBetweenFundsPayload": {
         "additionalProperties": false,
         "properties": {
@@ -4538,6 +5302,72 @@
         "summary": "List Associations"
       }
     },
+    "/api/associations/{association_id}/balance-sheet": {
+      "get": {
+        "description": "The balance sheet by fund of one association as of the last day of\none month.",
+        "operationId": "ledger_statements_api_balance_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceSheetOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Balance Sheet"
+      }
+    },
     "/api/associations/{association_id}/bank-accounts": {
       "get": {
         "description": "An association's bank accounts, in the order of their cash accounts'\ncodes.",
@@ -4679,6 +5509,138 @@
         "summary": "List Bills"
       }
     },
+    "/api/associations/{association_id}/income-statement": {
+      "get": {
+        "description": "The income statement by fund of one association for one month and\nits fiscal year so far, against the budget adopted for that year.",
+        "operationId": "ledger_statements_api_income_statement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomeStatementOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Income Statement"
+      }
+    },
+    "/api/associations/{association_id}/payables-aging": {
+      "get": {
+        "description": "What one association owes each vendor, by fund and by age, as of the\nlast day of one month.",
+        "operationId": "ledger_statements_api_payables_aging",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayablesAgingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Payables Aging"
+      }
+    },
     "/api/associations/{association_id}/periods": {
       "get": {
         "description": "The periods of an association's ledger, in date order.",
@@ -4723,6 +5685,72 @@
           }
         ],
         "summary": "List Periods"
+      }
+    },
+    "/api/associations/{association_id}/receivables-aging": {
+      "get": {
+        "description": "What each unit of one association owes, by age, and what it has paid\nahead, as of the last day of one month.",
+        "operationId": "ledger_statements_api_receivables_aging",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivablesAgingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Receivables Aging"
       }
     },
     "/api/associations/{association_id}/trial-balance": {
@@ -5048,6 +6076,91 @@
           }
         ],
         "summary": "Reconciliation"
+      }
+    },
+    "/api/commands/adopt_budget": {
+      "post": {
+        "description": "Run the adopt_budget command as the signed-in staff user.",
+        "operationId": "command_adopt_budget",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_adopt_budget_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_adopt_budget_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Adopt Budget"
       }
     },
     "/api/commands/approve_proposal": {
