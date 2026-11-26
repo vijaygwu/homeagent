@@ -210,6 +210,62 @@ th {
   margin: 0;
 }
 
+.reconciliation-summary {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.reconciliation-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.reconciliation-summary dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.reconciliation-summary dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.reconciliation-state {
+  margin: 0;
+  font-weight: 600;
+}
+
+.reconciliation-state .reconciled-on {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.bank-table {
+  margin-bottom: 1.5rem;
+}
+
+.bank-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.bank-table tfoot td {
+  font-weight: 600;
+  border-top: 2px solid var(--line);
+}
+
+.bank-heading {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
 .bills tbody td {
   vertical-align: top;
 }

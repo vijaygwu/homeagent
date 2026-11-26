@@ -24,6 +24,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bank Accounts
+         * @description An association's bank accounts, in the order of their cash accounts'
+         *     codes.
+         */
+        get: operations["ledger_api_list_bank_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/bills": {
         parameters: {
             query?: never;
@@ -160,6 +181,29 @@ export interface paths {
          * @description End the session.
          */
         post: operations["accounts_api_logout_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-accounts/{bank_account_id}/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reconciliation
+         * @description One bank account against the books for one month: the statement and
+         *     whether each of its lines is matched, the books' balance, what has not
+         *     reached the bank and what has not left it, the difference, and the
+         *     latest reconciliation.
+         */
+        get: operations["ledger_api_reconciliation"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -366,6 +410,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/import_bank_statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Import Bank Statement
+         * @description Run the import_bank_statement command as the signed-in staff user.
+         */
+        post: operations["command_import_bank_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/match_bank_line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Match Bank Line
+         * @description Run the match_bank_line command as the signed-in staff user.
+         */
+        post: operations["command_match_bank_line"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/match_bank_statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Match Bank Statement
+         * @description Run the match_bank_statement command as the signed-in staff user.
+         */
+        post: operations["command_match_bank_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/open_bank_account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Open Bank Account
+         * @description Run the open_bank_account command as the signed-in staff user.
+         */
+        post: operations["command_open_bank_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/pay_vendor_bill": {
         parameters: {
             query?: never;
@@ -400,6 +524,46 @@ export interface paths {
          * @description Run the post_journal_entry command as the signed-in staff user.
          */
         post: operations["command_post_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/reconcile_bank_account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Reconcile Bank Account
+         * @description Run the reconcile_bank_account command as the signed-in staff user.
+         */
+        post: operations["command_reconcile_bank_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_bank_item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Bank Item
+         * @description Run the record_bank_item command as the signed-in staff user.
+         */
+        post: operations["command_record_bank_item"];
         delete?: never;
         options?: never;
         head?: never;
@@ -600,6 +764,26 @@ export interface paths {
          * @description Run the set_up_ledger command as the signed-in staff user.
          */
         post: operations["command_set_up_ledger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/transfer_between_funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Transfer Between Funds
+         * @description Run the transfer_between_funds command as the signed-in staff user.
+         */
+        post: operations["command_transfer_between_funds"];
         delete?: never;
         options?: never;
         head?: never;
@@ -835,6 +1019,75 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** BankAccountList */
+        BankAccountList: {
+            /** Items */
+            items: components["schemas"]["BankAccountOut"][];
+        };
+        /** BankAccountOut */
+        BankAccountOut: {
+            account: components["schemas"]["CodeAndNameOut"];
+            fund: components["schemas"]["CodeAndNameOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Opened On
+             * Format: date
+             */
+            opened_on: string;
+        };
+        /** BankAccountRef */
+        BankAccountRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** BankLineOut */
+        BankLineOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Description */
+            description: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deposit" | "check" | "ach" | "transfer" | "fee" | "interest";
+            /** Line No */
+            line_no: number;
+            /** Matched */
+            matched: boolean;
+            /**
+             * Posted Date
+             * Format: date
+             */
+            posted_date: string;
+            /** Reference */
+            reference: string;
+        };
+        /** BankStatementOut */
+        BankStatementOut: {
+            /** Closing Balance Cents */
+            closing_balance_cents: number;
+            /** Lines */
+            lines: components["schemas"]["BankLineOut"][];
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+        };
         /** BillActorOut */
         BillActorOut: {
             /** Email */
@@ -992,6 +1245,13 @@ export interface components {
              * Format: uuid
              */
             period_id: string;
+        };
+        /** CodeAndNameOut */
+        CodeAndNameOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
         };
         /**
          * CommandErrorOut
@@ -1213,6 +1473,86 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["CreateVendorResult"];
         };
+        /** Command_import_bank_statement_Body */
+        Command_import_bank_statement_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ImportBankStatementPayload"];
+        };
+        /** Command_import_bank_statement_Response */
+        Command_import_bank_statement_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ImportBankStatementResult"];
+        };
+        /** Command_match_bank_line_Body */
+        Command_match_bank_line_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MatchBankLinePayload"];
+        };
+        /** Command_match_bank_line_Response */
+        Command_match_bank_line_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MatchBankLineResult"];
+        };
+        /** Command_match_bank_statement_Body */
+        Command_match_bank_statement_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MatchBankStatementPayload"];
+        };
+        /** Command_match_bank_statement_Response */
+        Command_match_bank_statement_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MatchBankStatementResult"];
+        };
+        /** Command_open_bank_account_Body */
+        Command_open_bank_account_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["OpenBankAccountPayload"];
+        };
+        /** Command_open_bank_account_Response */
+        Command_open_bank_account_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["OpenBankAccountResult"];
+        };
         /** Command_pay_vendor_bill_Body */
         Command_pay_vendor_bill_Body: {
             /** Idempotency Key */
@@ -1252,6 +1592,46 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["PostJournalEntryResult"];
+        };
+        /** Command_reconcile_bank_account_Body */
+        Command_reconcile_bank_account_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReconcileBankAccountPayload"];
+        };
+        /** Command_reconcile_bank_account_Response */
+        Command_reconcile_bank_account_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReconcileBankAccountResult"];
+        };
+        /** Command_record_bank_item_Body */
+        Command_record_bank_item_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordBankItemPayload"];
+        };
+        /** Command_record_bank_item_Response */
+        Command_record_bank_item_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordBankItemResult"];
         };
         /** Command_record_owner_payment_Body */
         Command_record_owner_payment_Body: {
@@ -1453,6 +1833,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["SetUpLedgerResult"];
         };
+        /** Command_transfer_between_funds_Body */
+        Command_transfer_between_funds_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["TransferBetweenFundsPayload"];
+        };
+        /** Command_transfer_between_funds_Response */
+        Command_transfer_between_funds_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["TransferBetweenFundsResult"];
+        };
         /** Command_update_vendor_Body */
         Command_update_vendor_Body: {
             /** Idempotency Key */
@@ -1594,12 +1994,125 @@ export interface components {
             /** Error */
             error: string;
         };
+        /**
+         * ImportBankStatementLinePayload
+         * @description One line of the statement, as the bank lists it.
+         */
+        ImportBankStatementLinePayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Description */
+            description: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deposit" | "check" | "ach" | "transfer" | "fee" | "interest";
+            /**
+             * Posted Date
+             * Format: date
+             */
+            posted_date: string;
+            /** Reference */
+            reference: string;
+        };
+        /** ImportBankStatementPayload */
+        ImportBankStatementPayload: {
+            /**
+             * Bank Account Id
+             * Format: uuid
+             */
+            bank_account_id: string;
+            /** Closing Balance Cents */
+            closing_balance_cents: number;
+            /** Lines */
+            lines: components["schemas"]["ImportBankStatementLinePayload"][];
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+            /** Period */
+            period: string;
+        };
+        /** ImportBankStatementResult */
+        ImportBankStatementResult: {
+            /** Line Count */
+            line_count: number;
+            /**
+             * Statement Id
+             * Format: uuid
+             */
+            statement_id: string;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
             email: string;
             /** Password */
             password: string;
+        };
+        /** MatchBankLinePayload */
+        MatchBankLinePayload: {
+            /**
+             * Bank Line Id
+             * Format: uuid
+             */
+            bank_line_id: string;
+            /** Journal Line Ids */
+            journal_line_ids: string[];
+        };
+        /** MatchBankLineResult */
+        MatchBankLineResult: {
+            /** Matched */
+            matched: number;
+        };
+        /** MatchBankStatementPayload */
+        MatchBankStatementPayload: {
+            /**
+             * Statement Id
+             * Format: uuid
+             */
+            statement_id: string;
+        };
+        /** MatchBankStatementResult */
+        MatchBankStatementResult: {
+            /** Matched */
+            matched: number;
+            /** Unmatched */
+            unmatched: number;
+        };
+        /** OpenBankAccountPayload */
+        OpenBankAccountPayload: {
+            /**
+             * Account Role
+             * @enum {string}
+             */
+            account_role: "operating_cash" | "reserve_cash";
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Opened On
+             * Format: date
+             */
+            opened_on: string;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+        };
+        /** OpenBankAccountResult */
+        OpenBankAccountResult: {
+            /**
+             * Bank Account Id
+             * Format: uuid
+             */
+            bank_account_id: string;
         };
         /** PageParams */
         PageParams: {
@@ -1774,6 +2287,73 @@ export interface components {
             agent_id: string;
             /** Name */
             name: string;
+        };
+        /** ReconcileBankAccountPayload */
+        ReconcileBankAccountPayload: {
+            /**
+             * Statement Id
+             * Format: uuid
+             */
+            statement_id: string;
+        };
+        /** ReconcileBankAccountResult */
+        ReconcileBankAccountResult: {
+            /** Deposits In Transit Cents */
+            deposits_in_transit_cents: number;
+            /** Ledger Balance Cents */
+            ledger_balance_cents: number;
+            /** Outstanding Payments Cents */
+            outstanding_payments_cents: number;
+            /**
+             * Reconciliation Id
+             * Format: uuid
+             */
+            reconciliation_id: string;
+            /** Statement Closing Cents */
+            statement_closing_cents: number;
+        };
+        /** ReconciliationOut */
+        ReconciliationOut: {
+            association: components["schemas"]["AssociationRef"];
+            bank_account: components["schemas"]["BankAccountRef"];
+            deposits_in_transit: components["schemas"]["UnaccountedOut"];
+            /** Difference Cents */
+            difference_cents: number | null;
+            /** Ledger Balance Cents */
+            ledger_balance_cents: number;
+            outstanding_payments: components["schemas"]["UnaccountedOut"];
+            period: components["schemas"]["PeriodOut"];
+            reconciliation: components["schemas"]["ReconciliationStateOut"] | null;
+            statement: components["schemas"]["BankStatementOut"] | null;
+        };
+        /** ReconciliationParams */
+        ReconciliationParams: {
+            /** Period */
+            period: string;
+        };
+        /** ReconciliationStateOut */
+        ReconciliationStateOut: {
+            by: components["schemas"]["BillActorOut"];
+            /** Current */
+            current: boolean;
+            /** Reconciled At */
+            reconciled_at: string;
+        };
+        /** RecordBankItemPayload */
+        RecordBankItemPayload: {
+            /**
+             * Bank Line Id
+             * Format: uuid
+             */
+            bank_line_id: string;
+        };
+        /** RecordBankItemResult */
+        RecordBankItemResult: {
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
         };
         /** RecordOwnerPaymentPayload */
         RecordOwnerPaymentPayload: {
@@ -2059,6 +2639,29 @@ export interface components {
              */
             role: "admin" | "manager" | "accountant" | "read_only";
         };
+        /** TransferBetweenFundsPayload */
+        TransferBetweenFundsPayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Transfer Date
+             * Format: date
+             */
+            transfer_date: string;
+        };
+        /** TransferBetweenFundsResult */
+        TransferBetweenFundsResult: {
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+        };
         /** TrialBalanceAccountOut */
         TrialBalanceAccountOut: {
             /** Closing Credit Cents */
@@ -2116,6 +2719,25 @@ export interface components {
             /** Period */
             period: string;
         };
+        /** UnaccountedItemOut */
+        UnaccountedItemOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /** Memo */
+            memo: string;
+        };
+        /** UnaccountedOut */
+        UnaccountedOut: {
+            /** Items */
+            items: components["schemas"]["UnaccountedItemOut"][];
+            /** Total Cents */
+            total_cents: number;
+        };
         /** UpdateVendorPayload */
         UpdateVendorPayload: {
             /** Email */
@@ -2170,6 +2792,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssociationPage"];
+                };
+            };
+        };
+    };
+    ledger_api_list_bank_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };
@@ -2383,6 +3036,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ledger_api_reconciliation: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                bank_account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
             };
         };
     };
@@ -3076,6 +3771,282 @@ export interface operations {
             };
         };
     };
+    command_import_bank_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_import_bank_statement_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_import_bank_statement_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_match_bank_line: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_match_bank_line_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_match_bank_line_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_match_bank_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_match_bank_statement_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_match_bank_statement_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_open_bank_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_open_bank_account_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_open_bank_account_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_pay_vendor_bill: {
         parameters: {
             query?: never;
@@ -3165,6 +4136,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_post_journal_entry_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_reconcile_bank_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_reconcile_bank_account_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_reconcile_bank_account_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_bank_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_bank_item_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_bank_item_Response"];
                 };
             };
             /** @description Forbidden */
@@ -3855,6 +4964,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_set_up_ledger_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_transfer_between_funds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_transfer_between_funds_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_transfer_between_funds_Response"];
                 };
             };
             /** @description Forbidden */

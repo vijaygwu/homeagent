@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { api, type StaffUser } from "./api/client";
 import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
+import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
 import { SignIn } from "./pages/SignIn";
 import { TrialBalance } from "./pages/TrialBalance";
@@ -71,6 +72,10 @@ export function App() {
       <Route
         path="/associations/:associationId/bills"
         element={signedInPage(<Bills />)}
+      />
+      <Route
+        path="/associations/:associationId/bank"
+        element={signedInPage(<Bank />)}
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />

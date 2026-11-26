@@ -60,6 +60,15 @@ Each item is a place where the spec is silent, or where the spec and the code as
 34. **`--max-seconds` when the first run through the month went further than the month's last day:** the count it must have issued is the oracle's through the day that run went through, which is computed then. `--expect-replay` prints `latest replay through` in place of `latest replay commands_issued`, so each flag still adds three checks.
 35. **The replay's set-up is one transaction of three commands,** and a bank account that does not open stops the replay as the ledger does: `open_bank_account: <association> <role> ended <outcome>`.
 
+### The page
+
+36. **What the page shows beyond the spec's list:** a heading "Bank reconciliation", links to the associations page, the association's trial balance and its bills, the association's name, the word Closed or Open for the month, "This association has no ledger yet." on a 404, "Loading the reconciliation…", and "Could not load the reconciliation." with "Try again" when a request fails.
+37. **The account and the month are in the address,** as `?account=<id>&period=YYYY-MM`. With no `account` the page shows the first one in the order of the cash accounts' codes, which is the operating account. An `account` or a `period` that the association does not have is ignored, as the trial balance ignores such a `period`.
+38. **With no statement the page shows the two selects, the month's state and "No statement for this month.", and no figure.** The endpoint still returns the books' balance and what is in transit and outstanding; the page waits for a statement to hold them against.
+39. **In the summary a zero is written `0.00`,** where the tables leave a zero cell empty, and a difference is shown as a positive amount. "Reconciled" is followed by "on" and the date of the latest reconciliation in UTC.
+40. **The two tables.** The statement: Date, Kind, Reference, Description, Money in, Money out, Matched. The kind `ach` reads "Bank transfer", as on the bills page. What is in transit and what is outstanding are each under a third-level heading, as a table of Date, Entry and Amount with a total, or the word "None." when there is nothing.
+41. **`choosePeriod` is exported from `TrialBalance.tsx`,** so the two pages choose their month by one rule. A row of the two lists has no id of its own, so its key is what it says followed by how many rows before it said the same.
+
 ## Alternatives considered
 
 - Item 4: a second table of five checks in `test_checks.py`, with the four left in `documents.py`. Every test that calls `problems()` would then still run four, which is not "wherever a test runs every check".
