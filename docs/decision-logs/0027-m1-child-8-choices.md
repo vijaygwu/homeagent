@@ -35,6 +35,20 @@ Each item is a place where the spec is silent, or where the spec and the code as
 15. **`CompanyData` did not grow.** The cross-company builders for `adopt_budget` need an association and accounts, which `Books` already gives them.
 16. **The five builders** put company B's association with a ledger, B's association with none, one of B's accounts among the caller's own, B's accounts alone, and a payload that is all B's and would be valid had B made it. They ask for the fiscal year from 2026-01, which neither company has adopted, so `not_found` is not `already_adopted` in disguise.
 
+### The check
+
+17. **`budget_problems` reports a line on an account a budget may not name once for each such line,** which is the spec's wording, and an account that does not have twelve lines once. An asset account with one line is therefore two lines of text. The order is by the budget's first month, then the wrong first month, then the accounts in code order.
+18. **The types a budget may name are written twice,** once in the command and once in `checks.py`, which shares no code with the commands that write.
+19. **Twelve lines are the twelve months.** The check counts an account's lines and does not look at their months: the database keeps a line's month inside the budget's twelve and allows one line for an account and a month.
+
+### Tests of the budget
+
+20. **Where the tests are.** Test support in `server/ledger/tests/budgeting.py`. `test_budget_commands.py` (L8-1 to L8-4 and L8-6), `test_budget_real_commit.py` (L8-5), `test_budget_tables.py` (L8-7) and `test_budget_checks.py` (L8-8), all under `server/ledger/tests/`. The damage of L8-8 is in a file of its own and not a fourth table of `test_checks.py`, so that an existing test file is not edited where the spec does not ask for it.
+21. **Every test of `test_budget_commands.py` begins and ends with `budget_problems` reporting nothing for every association of the company,** by an autouse fixture; the test of two adoptions at once asks it at its end.
+22. **The card `test_budget_tables_refuse_changes` is one test for the app role and for the rows outside the rules.** The owner role's `UPDATE` and `DELETE`, and its `TRUNCATE`, are two more tests beside it: a `TRUNCATE` must run in a test with no fixture and no insert, for the reason `test_owner_role_cannot_truncate_the_journal` gives. That test asks for the message `ledger_budget is append-only` for the two tables truncated together, with and without `CASCADE`, which only the trigger on `ledger_budget` writes.
+23. **A list of 100 lines cannot be adopted,** because the chart has 16 accounts a budget may name. The test of "101 lines" shows that 100 lines pass the payload's rules by their ending `not_found`, which is the next step.
+24. **Tests beyond the plan.** The plan estimates 27 for the budget (14, 1, 9, 3); there are 27, counting each parametrized case: 14, 1, 8 and 4.
+
 ## Alternatives considered
 
 - Item 5: leaving the upper bound of an amount to the payload. A row written around the command could then hold an amount no payload could, and the endpoint's check for a figure too large would be the only thing between it and the page.
