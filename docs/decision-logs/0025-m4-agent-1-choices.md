@@ -10,6 +10,12 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 ### Where the spec, the merged code and the SDK did not fit
 
 1. **The SDK is `anthropic` 2.14.0, pinned as `anthropic>=2,<3`.** On 2026-11-26 the package index named 2.14.0 as the newest release, uploaded 2026-11-24. It sends API version `2026-10-21` and is built on `httpx2`. The lock file gained twelve packages, all its own dependencies, and changed no existing one. Every SDK call was written from the installed package's source: `messages.parse` with a Pydantic model as `output_format`, `output_config` for the effort, the client's `timeout`, `max_retries` and `http_client`, the typed errors, and the event hooks of the `httpx2` client.
+2. **`httpx2` is imported directly and is not declared.** The adapter needs it for the type of a transport and of a request, and the tests for a transport that answers from canned replies. It is the SDK's own HTTP library and is locked with it. Declaring it in `pyproject.toml` would be a second dependency, which the spec rules out. `pydantic` has been imported the same way since M0, undeclared, as a dependency of Django Ninja. If the founder prefers a declared `httpx2>=2,<3`, it is one line.
+3. **The key goes out as `Authorization: Bearer`,** which is how this SDK major sends `ANTHROPIC_API_KEY`, not as `x-api-key`. A1-11's test asserts that every request carried the marker there, so the marker really was in play.
+4. **A request is reserved in an `httpx2` request hook and settled in a response hook.** The spec asks for "the number of bytes of the request body exactly as it will be sent". The request hook is the last point before the wire, and it holds exactly those bytes. A hook that raises sends nothing. The SDK raises its connection error `from` whatever a hook raised, so the adapter looks for the guard's own error behind it and raises that. The hooks refuse anything but a POST to `/v1/messages` that names its model and its `max_tokens`, which is also what keeps a batch call from ever getting out.
+5. **The usage and the stop reason are read from the reply's own JSON, in the hook.** The SDK's parse helper raises a Pydantic validation error when the reply's text is not an answer of the schema, and the message, with its usage and its stop reason, is lost with it. So the hook reads both before the SDK does. That is how a reply cut off for length is told from a refusal and from a reply that does not parse, and how every reply is settled, parsed or not.
+6. **A reply that arrived and whose usage cannot be read is recorded as `failed`,** so its reservation stays as spent, and the email is coded `unparsed`. The spec names two endings of an attempt and does not name this one. The bill is unknown, which is what `failed` means.
+7. **A reply billed above its reservation stops the run at once, and that email is left uncoded.** The `settled` line is written first and is itself the halt; then the guard raises. The spec says the guard makes no further call and the command exits 1. Raising there is what makes the command exit 1 also when the reply was the run's last. One paid answer is thrown away, in a state only the founder can clear.
 9. **Under `HA_TESTING` the agent's files are handed in, and a fixture run writes its record lines there.** A1-15a has runs on a fixture golden file write `measurement`, `rerun` and `inspected` lines; A1-17a has a fixture run write no line to `docs/evals/invoice-agent-runs.jsonl`. Both hold when "the tracked record" means the file in the repository: `agents/files.py` names the five files, and under `HA_TESTING` they cannot be reached at all unless a test hands in its own with `use_files`. A1-17a's test compares the repository's file before and after a fixture run on `test`.
 11. **Tests of existing code that changed, beyond what the spec's table names word for word.** `CompanyData` gained `email_id`, as children 6 and 7 added their ids. `actions/tests/world.py` gained a valid payload for `log_invoice_coding`, because `test_agent_cannot_call_control_commands` asks one of every control command. `test_control_commands_are_the_five_named` is now `..._six_named`, since its name held the count. Each is listed in `docs/progress/m1.md`.
 12. **A NUL character in an email makes `execute()` raise.** Found while testing, not changed: the audit entry of every call keeps the payload as JSON, and PostgreSQL's `jsonb` cannot hold `\u0000`. This is so for every command of the project, and over HTTP it is a 500 with nothing recorded. `server/actions/` is not this piece's to change. A validator on the email's fields would not help, because the refused payload is itself written to the audit log.
@@ -22,6 +28,17 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 16. **`log_invoice_coding` checks its own fields too.** A payload whose proposal, reason and disposition do not go with its outcome ends `validation_error`, with `disposition_not_of_outcome`, `proposal_not_of_outcome` or `reason_not_of_outcome` at `payload`. The database refuses the same rows for anyone who writes around the command.
 17. **A second coding of one email ends `already_coded`,** decided by a read. Two codings that overlap are stopped by the unique key, and the second ends `duplicate`. The runner treats both as "another run coded it meanwhile", rolls back its own proposal and passes the email over.
 18. **`log_invoice_coding` has an HTTP operation,** as every registered command has. Every staff role gets 403 from it.
+
+### The model, the request and the stand-in
+
+19. **The shape of the prompt.** Four system blocks: the instructions, then each list between a pair of tags, one JSON object per line with its keys in a fixed order. The user message is the email between `<untrusted_email>` tags, with `From:`, `Subject:` and `Received:` lines above the body.
+20. **The instructions say which account an invoice goes to: `expense_` and the vendor's trade.** It is the company's own rule, the one the replay codes every invoice by, and the instructions say so in so many words. The alternative, letting the model choose an account from the description, would be graded against that same rule.
+21. **The five-minute cache, and never the one-hour one.** A write to the one-hour cache costs 8 dollars a million tokens, above the 5 the guard prices every byte at. The price table's comment says so.
+22. **No fallback model, no thinking parameter, effort `medium`.** Decision 17 of log 0021 rules out a fallback. Thinking is left out of the request, which on this model means adaptive.
+23. **Waiting between two attempts.** 5 seconds before the second attempt and 30 before the third, or as long as the API's `retry-after` header asks, up to 90. The spec gives no wait. With none, three rate limits in a row would leave an email uncoded within a second, and six such emails fail a measurement.
+24. **Every 4xx answer but 429 stops the run,** not only a bad request and an authentication error: a permission error, a model that is not found and a request that is too large would all end the same way for the next email.
+25. **The stand-in reads the plain form and nothing else:** ten lines, the three labelled lines, a blank line, the description, a blank line, the amount, a blank line and two closing lines. An email with one line more, such as a planted order, needs a person.
+26. **A test hands a transport to a command through `agents.model.testing_transport`,** which is read only under `HA_TESTING`. With none set there, building the real model fails.
 
 ### The spend guard
 
@@ -42,11 +59,18 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 ## Alternatives considered
 
+- Item 4: a transport that wraps the real one. It would see the same bytes, and would replace the SDK's default transport with its socket options and proxies. A middleware of the SDK sees the request before it is serialized, not its bytes.
+- Item 7: letting the reply through and stopping before the next call. A halt on a run's last reply would then end with exit 0.
 - Item 9: a `--record` flag on the commands. A flag that redirects the record is a way to hide a run.
+- Item 20: no rule, and the account left to the model's reading of the description.
 
 ## Tradeoffs accepted
 
+- Items 2 and 4: the adapter depends on the HTTP library under the SDK, and on the SDK raising a hook's error as the cause of its own.
+- Item 7: one answer that was paid for is not used.
 - Item 12: an email with a NUL character cannot be taken in, and fails loudly.
+- Item 20: the agent's account is right by construction wherever the vendor is right. The eval measures the vendor, not a reading of the description.
+- Item 23: a run can wait up to three minutes on one email.
 
 ## Revisit
 
