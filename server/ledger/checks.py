@@ -1,8 +1,9 @@
-"""Checks that the owner and vendor documents agree with the journal.
+"""Checks that the owner and vendor documents agree with the journal, and
+the bank's statements, matches and reconciliations with the books.
 
 Each function takes one association and a date, and returns a list of
 problems as plain strings, empty when all is well. The close of a month runs
-all four.
+all five.
 
 What a check reads is fixed by the date, the same way for all four. An entry
 is in scope if it is dated on or before `as_of`, and a line if its entry is;
@@ -18,7 +19,17 @@ the approval and the payment of a bill with that bill, and the payment with
 the bill's approval, whatever their dates.
 
 Nothing here shares code with the commands that post: the lines an entry
-should have are written out again below, from the documents alone.
+should have are written out again below, from the documents alone. The bank
+check is the one exception, and only for two things: whether a match is
+sound and the figures of ledger rule 9 come from `ledger/bank.py`, which the
+commands that match and reconcile and the reconciliation endpoint read as
+well, so that a statement is reconciled, checked and shown by one rule. What
+a statement must add up to is written out again here.
+
+The bank check examines what exists: a statement dated by `as_of`, the
+matches of its lines, and its reconciliation if it has one. A month with no
+statement, or a statement with no reconciliation, is not its business: that
+is the close's own rule.
 """
 
 from collections import Counter, defaultdict
@@ -28,9 +39,15 @@ from uuid import UUID
 
 from django.db.models import Sum
 
+from ledger import bank
 from ledger.balances import account_balances
 from ledger.models import (
     Account,
+    BankAccount,
+    BankLine,
+    BankMatch,
+    BankReconciliation,
+    BankStatement,
     JournalEntry,
     JournalLine,
     OwnerApplication,
@@ -49,8 +66,19 @@ DOCUMENT_KINDS = (
     "vendor_invoice",
     "vendor_payment",
 )
+# The kinds of entry that only a bank command posts: a transfer between the
+# funds, and a fee or interest the bank's statement showed.
+BANK_KINDS = ("interfund_transfer", "bank_item")
 PAYABLE_ROLES = ("operating_payable", "reserve_payable")
 CASH_ROLES = ("operating_cash", "reserve_cash")
+
+# What is wrong with a match, in words.
+_MATCH_FLAWS = {
+    bank.WRONG_ACCOUNT: "is matched to a journal line that is not on its cash account",
+    bank.WRONG_SIDE: "is matched to a journal line of the other side",
+    bank.DATED_AFTER_BANK: "is matched to a journal line dated after it",
+    bank.DOES_NOT_ADD_UP: "is matched to journal lines that do not sum to its amount",
+}
 
 # One line as the checks compare it: (account, unit, vendor, signed cents).
 LineKey = tuple[UUID, UUID | None, UUID | None, int]
@@ -234,7 +262,9 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
     """Totals can agree while lines or links are wrong, so every entry of a
     document kind is rebuilt from its documents and compared line by line,
     and every document, application, approval and payment of a bill is
-    compared with what it points at."""
+    compared with what it points at. A transfer between the funds and a
+    bank item have no document: each is compared with the lines its kind
+    allows, and a bank item with the bank line it records."""
     accounts = _accounts(association_id)
     if not accounts:
         return []
@@ -640,6 +670,10 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
                 f"dated {entry.entry_date}"
             )
 
+    # Every transfer between the funds and every bank item has exactly the
+    # lines of its kind, and no document points at a transfer.
+    problems += _bank_entry_problems(association_id, as_of, accounts, pointed_at)
+
     # Every line on a sub-ledger account is in an entry of a document kind.
     strays = (
         JournalLine.objects.filter(**in_scope, entry__entry_date__lte=as_of)
@@ -653,4 +687,248 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
             f"line {line_number} of the {kind} entry {entry_id} is on the "
             f"sub-ledger account {role}"
         )
+    return problems
+
+
+def _bank_entry_problems(
+    association_id: UUID,
+    as_of: date,
+    accounts: dict[str, Account],
+    pointed_at: set[UUID],
+) -> list[str]:
+    """The two kinds of entry the bank commands post, dated by `as_of`.
+
+    An `interfund_transfer` entry has exactly four lines of one amount: a
+    debit on `due_to_reserve`, a credit on `operating_cash`, a debit on
+    `reserve_cash` and a credit on `due_from_operating`; and no document
+    points at it. A `bank_item` entry has exactly two lines of one amount,
+    a debit on `expense_bank_fees` and a credit on `operating_cash`, or a
+    debit on `reserve_cash` and a credit on `reserve_interest_income`; and
+    exactly one bank line is matched to its cash line, a `fee` for the
+    first and `interest` for the second, posted on the entry's date, of
+    that amount. `pointed_at` is every entry a document in scope points at.
+    """
+    entries = {
+        entry.id: entry
+        for entry in JournalEntry.objects.filter(
+            association_id=association_id, entry_date__lte=as_of, kind__in=BANK_KINDS
+        )
+    }
+    if not entries:
+        return []
+    # Per entry: (line id, account id, signed cents).
+    lines: defaultdict[UUID, list[tuple[UUID, UUID, int]]] = defaultdict(list)
+    for entry_id, line_id, account_id, amount_cents in (
+        JournalLine.objects.filter(entry_id__in=list(entries))
+        .order_by("entry_id", "line_number")
+        .values_list("entry_id", "id", "account_id", "amount_cents")
+    ):
+        lines[entry_id].append((line_id, account_id, amount_cents))
+
+    def id_of(role: str) -> UUID | None:
+        # A ledger set up before the chart had the account has none.
+        return accounts[role].id if role in accounts else None
+
+    # The lines each kind allows, for an amount: (account, signed cents).
+    def transfer_lines(cents: int) -> Counter[tuple[UUID | None, int]]:
+        return Counter(
+            [
+                (id_of("due_to_reserve"), cents),
+                (id_of("operating_cash"), -cents),
+                (id_of("reserve_cash"), cents),
+                (id_of("due_from_operating"), -cents),
+            ]
+        )
+
+    def fee_lines(cents: int) -> Counter[tuple[UUID | None, int]]:
+        return Counter(
+            [(id_of("expense_bank_fees"), cents), (id_of("operating_cash"), -cents)]
+        )
+
+    def interest_lines(cents: int) -> Counter[tuple[UUID | None, int]]:
+        return Counter(
+            [(id_of("reserve_cash"), cents), (id_of("reserve_interest_income"), -cents)]
+        )
+
+    cash_ids = {id_of(role) for role in CASH_ROLES}
+    # The bank lines matched to a line of one of these entries.
+    matched: defaultdict[UUID, list[tuple[str, date, int]]] = defaultdict(list)
+    for journal_line_id, kind, posted_date, amount_cents in BankMatch.objects.filter(
+        journal_line__entry_id__in=list(entries)
+    ).values_list(
+        "journal_line_id",
+        "bank_line__kind",
+        "bank_line__posted_date",
+        "bank_line__amount_cents",
+    ):
+        matched[journal_line_id].append((kind, posted_date, amount_cents))
+
+    problems = []
+    for entry in sorted(entries.values(), key=lambda row: (row.entry_date, row.id)):
+        name = f"{entry.kind} entry {entry.id} dated {entry.entry_date}"
+        its_lines = lines[entry.id]
+        found: Counter[tuple[UUID | None, int]] = Counter(
+            (account, cents) for _, account, cents in its_lines
+        )
+        cents = abs(its_lines[0][2]) if its_lines else 0
+        if entry.kind == "interfund_transfer":
+            if found != transfer_lines(cents):
+                problems.append(
+                    f"{name}: its lines are not the four lines of a transfer "
+                    "between the funds"
+                )
+            if entry.id in pointed_at:
+                problems.append(f"{name}: a document points at it")
+            continue
+        # A bank item.
+        if found == fee_lines(cents):
+            item = "fee"
+        elif found == interest_lines(cents):
+            item = "interest"
+        else:
+            problems.append(
+                f"{name}: its lines are not the two lines of a bank fee or of interest"
+            )
+            continue
+        (cash_line_id,) = (
+            line_id for line_id, account, _ in its_lines if account in cash_ids
+        )
+        if matched[cash_line_id] != [(item, entry.entry_date, cents)]:
+            problems.append(
+                f"{name}: it is not matched to exactly one {item} line of the "
+                f"bank posted that day for {cents} cents"
+            )
+    return problems
+
+
+def _opening_cash_cents(association_id: UUID, cash_account_id: UUID) -> int:
+    """The cash account's line in the `opening` entry, or zero if it has
+    none."""
+    total = JournalLine.objects.filter(
+        association_id=association_id,
+        account_id=cash_account_id,
+        entry__kind="opening",
+    ).aggregate(total=Sum("amount_cents"))["total"]
+    return int(total or 0)
+
+
+def bank_problems(association_id: UUID, as_of: date) -> list[str]:
+    """Ledger rule 9, and what it rests on, for every bank account of the
+    association.
+
+    Each bank account opened with what the opening entry gave its cash
+    account. Each statement whose month ends on or before `as_of` continues
+    from the statement before it, or from the account's opening balance;
+    its lines are dated in its month; it adds up; and it has the number of
+    lines it says. Every match of its lines is sound. And if it has a
+    reconciliation: every line has a match, the four figures of the latest
+    reconciliation are the figures the books give now, and those figures
+    agree with each other. The last is checked on its own: figures can be
+    stored truthfully and still not agree.
+
+    A month with no statement and a statement with no reconciliation are
+    not reported here, and an association with no bank account has nothing
+    to report.
+    """
+    problems: list[str] = []
+    accounts = BankAccount.objects.filter(association_id=association_id).order_by(
+        "cash_account__code", "id"
+    )
+    for account in accounts:
+        opening = _opening_cash_cents(association_id, account.cash_account_id)
+        if account.opening_balance_cents != opening:
+            problems.append(
+                f"bank account {account.name}: it opened with "
+                f"{account.opening_balance_cents} cents and the opening entry "
+                f"gives its cash account {opening}"
+            )
+        # What each statement must open with: the balance the one before it
+        # closed with.
+        carried = account.opening_balance_cents
+        for statement in (
+            BankStatement.objects.filter(
+                bank_account_id=account.id, period__last_day__lte=as_of
+            )
+            .select_related("period")
+            .order_by("period__first_day", "id")
+        ):
+            period = statement.period
+            name = f"bank account {account.name}, {period.first_day.isoformat()[:7]}"
+            lines = list(
+                BankLine.objects.filter(statement_id=statement.id).values_list(
+                    "posted_date", "direction", "amount_cents"
+                )
+            )
+            if statement.opening_balance_cents != carried:
+                problems.append(
+                    f"{name}: the statement opens with "
+                    f"{statement.opening_balance_cents} cents and the balance "
+                    f"before it is {carried}"
+                )
+            if any(
+                not period.first_day <= posted_date <= period.last_day
+                for posted_date, _, _ in lines
+            ):
+                problems.append(f"{name}: a line of the statement is dated outside it")
+            closing = statement.opening_balance_cents + sum(
+                cents if direction == "in" else -cents for _, direction, cents in lines
+            )
+            if statement.closing_balance_cents != closing:
+                problems.append(
+                    f"{name}: the statement closes with "
+                    f"{statement.closing_balance_cents} cents and its lines give "
+                    f"{closing}"
+                )
+            if statement.line_count != len(lines):
+                problems.append(
+                    f"{name}: the statement says it has {statement.line_count} "
+                    f"lines and has {len(lines)}"
+                )
+            carried = statement.closing_balance_cents
+
+            # Every match is sound. A line with no match at all is not a
+            # problem here.
+            for line_no, wrong in bank.unsound_lines(
+                statement.id, account.cash_account_id
+            ):
+                problems.append(f"{name}: line {line_no} {_MATCH_FLAWS[wrong]}")
+
+            reconciliation = (
+                BankReconciliation.objects.filter(statement_id=statement.id)
+                .order_by("-id")
+                .first()
+            )
+            if reconciliation is None:
+                continue
+            unmatched = bank.unmatched_line_count(statement.id)
+            if unmatched:
+                problems.append(
+                    f"{name}: it is reconciled and {unmatched} of its lines "
+                    "have no match"
+                )
+            now = bank.figures(association_id, account.cash_account_id, period.last_day)
+            stored = (
+                reconciliation.statement_closing_cents,
+                reconciliation.ledger_balance_cents,
+                reconciliation.deposits_in_transit_cents,
+                reconciliation.outstanding_payments_cents,
+            )
+            current = (
+                statement.closing_balance_cents,
+                now.ledger_balance_cents,
+                now.deposits_in_transit_cents,
+                now.outstanding_payments_cents,
+            )
+            if stored != current:
+                problems.append(
+                    f"{name}: its reconciliation no longer agrees with the "
+                    f"books: it holds {stored} and the books now give {current}"
+                )
+            if statement.closing_balance_cents != now.bank_balance_cents:
+                problems.append(
+                    f"{name}: the statement closes with "
+                    f"{statement.closing_balance_cents} cents and the books give "
+                    f"{now.bank_balance_cents} after deposits in transit and "
+                    "outstanding payments"
+                )
     return problems

@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 // The synthetic company at full scale for seed 1, after
-// scripts/check_month_close.sh has replayed January 2025 for `assoc-001`
-// and closed it. The association's name is read from the world file the
-// loader loaded, which the `e2e` service sees at /repo.
+// scripts/check_month_close.sh has replayed January and February 2025 for
+// `assoc-001` and closed both. The association's name is read from the
+// world file the loader loaded, which the `e2e` service sees at /repo.
 const ADMIN_EMAIL = "admin@example.com";
 const WORLD_FILE = "/repo/var/world/seed-1-full/world.json";
 const ASSOCIATION_KEY = "assoc-001";
@@ -44,16 +44,16 @@ test("an admin opens the trial balance of the closed month", async ({
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/trial-balance$/);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
-  // The latest closed month is shown: January 2025, closed and in balance.
-  await expect(page.getByLabel("Month")).toHaveValue("2025-01");
+  // The latest closed month is shown: February 2025, closed and in balance.
+  await expect(page.getByLabel("Month")).toHaveValue("2025-02");
   await expect(page.getByText("Closed", { exact: true })).toBeVisible();
   await expect(page.getByText("In balance", { exact: true })).toBeVisible();
 
-  // Every account of the chart: 16 in the operating fund, 8 in the reserve.
+  // Every account of the chart: 17 in the operating fund, 9 in the reserve.
   const operating = page.getByRole("table", { name: "Operating fund" });
   const reserve = page.getByRole("table", { name: "Reserve fund" });
-  await expect(operating.locator("tbody tr")).toHaveCount(16);
-  await expect(reserve.locator("tbody tr")).toHaveCount(8);
+  await expect(operating.locator("tbody tr")).toHaveCount(17);
+  await expect(reserve.locator("tbody tr")).toHaveCount(9);
 
   // The operating totals row: Code, Account, Opening, Debits, Credits,
   // Closing debit, Closing credit. The two closing totals are equal.
@@ -66,8 +66,8 @@ test("an admin opens the trial balance of the closed month", async ({
   expect(closingCredit).toBe(closingDebit);
 
   // The next month is still open.
-  await page.getByLabel("Month").selectOption("2025-02");
-  await expect(page).toHaveURL(/\?period=2025-02$/);
+  await page.getByLabel("Month").selectOption("2025-03");
+  await expect(page).toHaveURL(/\?period=2025-03$/);
   await expect(page.getByText("Open", { exact: true })).toBeVisible();
   await expect(page.getByText("Closed", { exact: true })).toHaveCount(0);
 });

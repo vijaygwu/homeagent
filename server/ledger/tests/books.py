@@ -79,7 +79,7 @@ def books_of(association_id: UUID) -> Books:
         period.first_day.isoformat()[:7]: period
         for period in Period.objects.filter(association_id=association_id)
     }
-    assert len(accounts) == 24 and periods, "the association has no ledger"
+    assert len(accounts) == 26 and periods, "the association has no ledger"
     company_id = next(iter(accounts.values())).company_id
     return Books(company_id, association_id, accounts, periods)
 

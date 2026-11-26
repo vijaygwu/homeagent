@@ -1,7 +1,9 @@
 """The general ledger: funds, a chart of accounts, monthly periods and the
 journal, beside the journal the owner and vendor documents: charges,
-payments, applications and bills, the balances a closed month stores, and
-the approval and the payment of a vendor's bill.
+payments, applications and bills, the balances a closed month stores, the
+approval and the payment of a vendor's bill, and the bank's side: a bank
+account behind each cash account, its monthly statements and their lines,
+the journal lines each bank line accounts for, and the reconciliations.
 
 Every table here carries company_id and is fenced by row-level security in
 the migration that creates it. The same migration holds the ledger rules the
@@ -32,6 +34,8 @@ ENTRY_KINDS = [
     "prepaid_application",
     "vendor_invoice",
     "vendor_payment",
+    "interfund_transfer",
+    "bank_item",
 ]
 CHARGE_KINDS = ["assessment"]
 PAYMENT_METHODS = ["ach", "check", "card"]
@@ -43,6 +47,14 @@ MAX_CHECK_NUMBER = 999_999_999
 MAX_PAYMENT_REFERENCE_LENGTH = 100
 # What a charge is for: a year, optionally followed by a month or a quarter.
 PERIOD_LABEL_PATTERN = r"^[0-9]{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$"
+# What a line of a bank statement is, and which way the money went.
+BANK_LINE_KINDS = ["deposit", "check", "ach", "transfer", "fee", "interest"]
+BANK_LINE_DIRECTIONS = ["in", "out"]
+# A bank account's name and a bank line's reference are 1 to this many
+# characters; a bank line's description is 1 to 200.
+MAX_BANK_NAME_LENGTH = 100
+MAX_BANK_REFERENCE_LENGTH = 100
+MAX_BANK_DESCRIPTION_LENGTH = 200
 
 
 class Fund(models.Model):
@@ -515,5 +527,169 @@ class VendorPayment(models.Model):
             models.CheckConstraint(
                 condition=Q(paid_by_type__in=ACTOR_TYPES),
                 name="vendor_payment_paid_by_type_check",
+            ),
+        )
+
+
+class BankAccount(models.Model):
+    """One bank account, standing behind one cash account of the ledger.
+
+    It opens on the ledger's first day with the cash the opening entry gave
+    that account. Never edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    cash_account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    # 1 to 100 characters.
+    name = models.TextField()
+    opened_on = models.DateField()
+    opening_balance_cents = models.BigIntegerField()
+
+    class Meta:
+        db_table = "bank_account"
+        constraints = (
+            # One bank account stands behind a cash account.
+            models.UniqueConstraint(
+                fields=["company", "cash_account"],
+                name="bank_account_cash_account_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(opening_balance_cents__gte=0),
+                name="bank_account_opening_balance_cents_check",
+            ),
+        )
+
+
+class BankStatement(models.Model):
+    """One month of one bank account, as the bank reports it: the balance
+    it opened and closed with, and how many lines it has. Never edited or
+    deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT)
+    period = models.ForeignKey(Period, on_delete=models.PROTECT)
+    opening_balance_cents = models.BigIntegerField()
+    closing_balance_cents = models.BigIntegerField()
+    line_count = models.IntegerField()
+
+    class Meta:
+        db_table = "bank_statement"
+        constraints = (
+            # An account has one statement for a month.
+            models.UniqueConstraint(
+                fields=["company", "bank_account", "period"],
+                name="bank_statement_bank_account_period_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(opening_balance_cents__gte=0)
+                & Q(closing_balance_cents__gte=0),
+                name="bank_statement_balances_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(line_count__gte=0), name="bank_statement_line_count_check"
+            ),
+        )
+
+
+class BankLine(models.Model):
+    """One line of a bank statement: money that went into the account or out
+    of it on a day, as the bank describes it. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    statement = models.ForeignKey(BankStatement, on_delete=models.PROTECT)
+    # From 1, in the order the statement lists its lines.
+    line_no = models.IntegerField()
+    posted_date = models.DateField()
+    kind = models.TextField()
+    direction = models.TextField()
+    amount_cents = models.BigIntegerField()
+    # 1 to 100 characters.
+    reference = models.TextField()
+    # 1 to 200 characters.
+    description = models.TextField()
+
+    class Meta:
+        db_table = "bank_line"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["statement", "line_no"], name="bank_line_statement_line_no_uniq"
+            ),
+            models.CheckConstraint(
+                condition=Q(line_no__gte=1), name="bank_line_line_no_check"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=BANK_LINE_KINDS), name="bank_line_kind_check"
+            ),
+            models.CheckConstraint(
+                condition=Q(direction__in=BANK_LINE_DIRECTIONS),
+                name="bank_line_direction_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_cents__gt=0), name="bank_line_amount_cents_check"
+            ),
+        )
+
+
+class BankMatch(models.Model):
+    """One journal line that a bank line accounts for. A bank line may
+    account for many journal lines; a journal line is matched once. Never
+    edited or deleted: a match cannot be undone."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    bank_line = models.ForeignKey(BankLine, on_delete=models.PROTECT)
+    journal_line = models.ForeignKey(JournalLine, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "bank_match"
+        constraints = (
+            # A journal line is matched once.
+            models.UniqueConstraint(
+                fields=["company", "journal_line"], name="bank_match_journal_line_uniq"
+            ),
+        )
+
+
+class BankReconciliation(models.Model):
+    """Someone found that a statement agrees with the books: the four
+    figures of ledger rule 9 as they stood then, and who found it.
+
+    A statement may be reconciled more than once; the latest row, by `id`,
+    is the one that counts. Never edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    statement = models.ForeignKey(BankStatement, on_delete=models.PROTECT)
+    # statement closing = ledger balance - deposits in transit
+    #                     + outstanding payments
+    statement_closing_cents = models.BigIntegerField()
+    ledger_balance_cents = models.BigIntegerField()
+    deposits_in_transit_cents = models.BigIntegerField()
+    outstanding_payments_cents = models.BigIntegerField()
+    # The actor that reconciled it. `reconciled_by_id` is null exactly when
+    # the type is `system`.
+    reconciled_by_type = models.TextField()
+    reconciled_by_id = models.UUIDField(null=True)
+
+    class Meta:
+        db_table = "bank_reconciliation"
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(reconciled_by_type__in=ACTOR_TYPES),
+                name="bank_reconciliation_reconciled_by_type_check",
             ),
         )

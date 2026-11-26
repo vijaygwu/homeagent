@@ -441,6 +441,161 @@
         "title": "AuditPage",
         "type": "object"
       },
+      "BankAccountList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BankAccountList",
+        "type": "object"
+      },
+      "BankAccountOut": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CodeAndNameOut"
+          },
+          "fund": {
+            "$ref": "#/components/schemas/CodeAndNameOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opened_on": {
+            "format": "date",
+            "title": "Opened On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "opened_on",
+          "account",
+          "fund"
+        ],
+        "title": "BankAccountOut",
+        "type": "object"
+      },
+      "BankAccountRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BankAccountRef",
+        "type": "object"
+      },
+      "BankLineOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "deposit",
+              "check",
+              "ach",
+              "transfer",
+              "fee",
+              "interest"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "posted_date": {
+            "format": "date",
+            "title": "Posted Date",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_no",
+          "posted_date",
+          "kind",
+          "direction",
+          "amount_cents",
+          "reference",
+          "description",
+          "matched"
+        ],
+        "title": "BankLineOut",
+        "type": "object"
+      },
+      "BankStatementOut": {
+        "properties": {
+          "closing_balance_cents": {
+            "title": "Closing Balance Cents",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BankLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "opening_balance_cents": {
+            "title": "Opening Balance Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opening_balance_cents",
+          "closing_balance_cents",
+          "lines"
+        ],
+        "title": "BankStatementOut",
+        "type": "object"
+      },
       "BillActorOut": {
         "properties": {
           "email": {
@@ -834,6 +989,24 @@
           "closing_credit_cents"
         ],
         "title": "ClosePeriodResult",
+        "type": "object"
+      },
+      "CodeAndNameOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "CodeAndNameOut",
         "type": "object"
       },
       "CommandErrorOut": {
@@ -1301,6 +1474,178 @@
         "title": "Command_create_vendor_Response",
         "type": "object"
       },
+      "Command_import_bank_statement_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ImportBankStatementPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_import_bank_statement_Body",
+        "type": "object"
+      },
+      "Command_import_bank_statement_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ImportBankStatementResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_import_bank_statement_Response",
+        "type": "object"
+      },
+      "Command_match_bank_line_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MatchBankLinePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_match_bank_line_Body",
+        "type": "object"
+      },
+      "Command_match_bank_line_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MatchBankLineResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_match_bank_line_Response",
+        "type": "object"
+      },
+      "Command_match_bank_statement_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MatchBankStatementPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_match_bank_statement_Body",
+        "type": "object"
+      },
+      "Command_match_bank_statement_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MatchBankStatementResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_match_bank_statement_Response",
+        "type": "object"
+      },
+      "Command_open_bank_account_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/OpenBankAccountPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_open_bank_account_Body",
+        "type": "object"
+      },
+      "Command_open_bank_account_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/OpenBankAccountResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_open_bank_account_Response",
+        "type": "object"
+      },
       "Command_pay_vendor_bill_Body": {
         "properties": {
           "idempotency_key": {
@@ -1385,6 +1730,92 @@
           "result"
         ],
         "title": "Command_post_journal_entry_Response",
+        "type": "object"
+      },
+      "Command_reconcile_bank_account_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReconcileBankAccountPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_reconcile_bank_account_Body",
+        "type": "object"
+      },
+      "Command_reconcile_bank_account_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReconcileBankAccountResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_reconcile_bank_account_Response",
+        "type": "object"
+      },
+      "Command_record_bank_item_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordBankItemPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_bank_item_Body",
+        "type": "object"
+      },
+      "Command_record_bank_item_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordBankItemResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_bank_item_Response",
         "type": "object"
       },
       "Command_record_owner_payment_Body": {
@@ -1817,6 +2248,49 @@
         "title": "Command_set_up_ledger_Response",
         "type": "object"
       },
+      "Command_transfer_between_funds_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TransferBetweenFundsPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_transfer_between_funds_Body",
+        "type": "object"
+      },
+      "Command_transfer_between_funds_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/TransferBetweenFundsResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_transfer_between_funds_Response",
+        "type": "object"
+      },
       "Command_update_vendor_Body": {
         "properties": {
           "idempotency_key": {
@@ -2176,6 +2650,128 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "ImportBankStatementLinePayload": {
+        "additionalProperties": false,
+        "description": "One line of the statement, as the bank lists it.",
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "deposit",
+              "check",
+              "ach",
+              "transfer",
+              "fee",
+              "interest"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "posted_date": {
+            "format": "date",
+            "title": "Posted Date",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "posted_date",
+          "kind",
+          "direction",
+          "amount_cents",
+          "reference",
+          "description"
+        ],
+        "title": "ImportBankStatementLinePayload",
+        "type": "object"
+      },
+      "ImportBankStatementPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "bank_account_id": {
+            "format": "uuid",
+            "title": "Bank Account Id",
+            "type": "string"
+          },
+          "closing_balance_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Closing Balance Cents",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ImportBankStatementLinePayload"
+            },
+            "maxItems": 500,
+            "title": "Lines",
+            "type": "array"
+          },
+          "opening_balance_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Opening Balance Cents",
+            "type": "integer"
+          },
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank_account_id",
+          "period",
+          "opening_balance_cents",
+          "closing_balance_cents",
+          "lines"
+        ],
+        "title": "ImportBankStatementPayload",
+        "type": "object"
+      },
+      "ImportBankStatementResult": {
+        "properties": {
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "statement_id": {
+            "format": "uuid",
+            "title": "Statement Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_id",
+          "line_count"
+        ],
+        "title": "ImportBankStatementResult",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -2192,6 +2788,136 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "MatchBankLinePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "bank_line_id": {
+            "format": "uuid",
+            "title": "Bank Line Id",
+            "type": "string"
+          },
+          "journal_line_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Journal Line Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bank_line_id",
+          "journal_line_ids"
+        ],
+        "title": "MatchBankLinePayload",
+        "type": "object"
+      },
+      "MatchBankLineResult": {
+        "properties": {
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matched"
+        ],
+        "title": "MatchBankLineResult",
+        "type": "object"
+      },
+      "MatchBankStatementPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "statement_id": {
+            "format": "uuid",
+            "title": "Statement Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_id"
+        ],
+        "title": "MatchBankStatementPayload",
+        "type": "object"
+      },
+      "MatchBankStatementResult": {
+        "properties": {
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matched",
+          "unmatched"
+        ],
+        "title": "MatchBankStatementResult",
+        "type": "object"
+      },
+      "OpenBankAccountPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "account_role": {
+            "enum": [
+              "operating_cash",
+              "reserve_cash"
+            ],
+            "title": "Account Role",
+            "type": "string"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "opened_on": {
+            "format": "date",
+            "title": "Opened On",
+            "type": "string"
+          },
+          "opening_balance_cents": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Opening Balance Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "association_id",
+          "account_role",
+          "name",
+          "opened_on",
+          "opening_balance_cents"
+        ],
+        "title": "OpenBankAccountPayload",
+        "type": "object"
+      },
+      "OpenBankAccountResult": {
+        "properties": {
+          "bank_account_id": {
+            "format": "uuid",
+            "title": "Bank Account Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank_account_id"
+        ],
+        "title": "OpenBankAccountResult",
         "type": "object"
       },
       "PageParams": {
@@ -2596,6 +3322,187 @@
           "name"
         ],
         "title": "ProposedByOut",
+        "type": "object"
+      },
+      "ReconcileBankAccountPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "statement_id": {
+            "format": "uuid",
+            "title": "Statement Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_id"
+        ],
+        "title": "ReconcileBankAccountPayload",
+        "type": "object"
+      },
+      "ReconcileBankAccountResult": {
+        "properties": {
+          "deposits_in_transit_cents": {
+            "title": "Deposits In Transit Cents",
+            "type": "integer"
+          },
+          "ledger_balance_cents": {
+            "title": "Ledger Balance Cents",
+            "type": "integer"
+          },
+          "outstanding_payments_cents": {
+            "title": "Outstanding Payments Cents",
+            "type": "integer"
+          },
+          "reconciliation_id": {
+            "format": "uuid",
+            "title": "Reconciliation Id",
+            "type": "string"
+          },
+          "statement_closing_cents": {
+            "title": "Statement Closing Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reconciliation_id",
+          "statement_closing_cents",
+          "ledger_balance_cents",
+          "deposits_in_transit_cents",
+          "outstanding_payments_cents"
+        ],
+        "title": "ReconcileBankAccountResult",
+        "type": "object"
+      },
+      "ReconciliationOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "bank_account": {
+            "$ref": "#/components/schemas/BankAccountRef"
+          },
+          "deposits_in_transit": {
+            "$ref": "#/components/schemas/UnaccountedOut"
+          },
+          "difference_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference Cents"
+          },
+          "ledger_balance_cents": {
+            "title": "Ledger Balance Cents",
+            "type": "integer"
+          },
+          "outstanding_payments": {
+            "$ref": "#/components/schemas/UnaccountedOut"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReconciliationStateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankStatementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bank_account",
+          "association",
+          "period",
+          "statement",
+          "ledger_balance_cents",
+          "deposits_in_transit",
+          "outstanding_payments",
+          "difference_cents",
+          "reconciliation"
+        ],
+        "title": "ReconciliationOut",
+        "type": "object"
+      },
+      "ReconciliationParams": {
+        "properties": {
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "ReconciliationParams",
+        "type": "object"
+      },
+      "ReconciliationStateOut": {
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/BillActorOut"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "reconciled_at": {
+            "title": "Reconciled At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reconciled_at",
+          "by",
+          "current"
+        ],
+        "title": "ReconciliationStateOut",
+        "type": "object"
+      },
+      "RecordBankItemPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "bank_line_id": {
+            "format": "uuid",
+            "title": "Bank Line Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank_line_id"
+        ],
+        "title": "RecordBankItemPayload",
+        "type": "object"
+      },
+      "RecordBankItemResult": {
+        "properties": {
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "title": "RecordBankItemResult",
         "type": "object"
       },
       "RecordOwnerPaymentPayload": {
@@ -3216,6 +4123,48 @@
         "title": "StaffUserOut",
         "type": "object"
       },
+      "TransferBetweenFundsPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "transfer_date": {
+            "format": "date",
+            "title": "Transfer Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "transfer_date",
+          "amount_cents"
+        ],
+        "title": "TransferBetweenFundsPayload",
+        "type": "object"
+      },
+      "TransferBetweenFundsResult": {
+        "properties": {
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "title": "TransferBetweenFundsResult",
+        "type": "object"
+      },
       "TrialBalanceAccountOut": {
         "properties": {
           "closing_credit_cents": {
@@ -3368,6 +4317,51 @@
           "period"
         ],
         "title": "TrialBalanceParams",
+        "type": "object"
+      },
+      "UnaccountedItemOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "entry_date": {
+            "format": "date",
+            "title": "Entry Date",
+            "type": "string"
+          },
+          "memo": {
+            "title": "Memo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_date",
+          "memo",
+          "amount_cents"
+        ],
+        "title": "UnaccountedItemOut",
+        "type": "object"
+      },
+      "UnaccountedOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnaccountedItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cents",
+          "items"
+        ],
+        "title": "UnaccountedOut",
         "type": "object"
       },
       "UpdateVendorPayload": {
@@ -3542,6 +4536,52 @@
           }
         ],
         "summary": "List Associations"
+      }
+    },
+    "/api/associations/{association_id}/bank-accounts": {
+      "get": {
+        "description": "An association's bank accounts, in the order of their cash accounts'\ncodes.",
+        "operationId": "ledger_api_list_bank_accounts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Bank Accounts"
       }
     },
     "/api/associations/{association_id}/bills": {
@@ -3942,6 +4982,72 @@
           }
         ],
         "summary": "Logout View"
+      }
+    },
+    "/api/bank-accounts/{bank_account_id}/reconciliation": {
+      "get": {
+        "description": "One bank account against the books for one month: the statement and\nwhether each of its lines is matched, the books' balance, what has not\nreached the bank and what has not left it, the difference, and the\nlatest reconciliation.",
+        "operationId": "ledger_api_reconciliation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bank_account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bank Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Reconciliation"
       }
     },
     "/api/commands/approve_proposal": {
@@ -4794,6 +5900,346 @@
         "summary": "Command Create Vendor"
       }
     },
+    "/api/commands/import_bank_statement": {
+      "post": {
+        "description": "Run the import_bank_statement command as the signed-in staff user.",
+        "operationId": "command_import_bank_statement",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_import_bank_statement_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_import_bank_statement_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Import Bank Statement"
+      }
+    },
+    "/api/commands/match_bank_line": {
+      "post": {
+        "description": "Run the match_bank_line command as the signed-in staff user.",
+        "operationId": "command_match_bank_line",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_match_bank_line_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_match_bank_line_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Match Bank Line"
+      }
+    },
+    "/api/commands/match_bank_statement": {
+      "post": {
+        "description": "Run the match_bank_statement command as the signed-in staff user.",
+        "operationId": "command_match_bank_statement",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_match_bank_statement_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_match_bank_statement_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Match Bank Statement"
+      }
+    },
+    "/api/commands/open_bank_account": {
+      "post": {
+        "description": "Run the open_bank_account command as the signed-in staff user.",
+        "operationId": "command_open_bank_account",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_open_bank_account_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_open_bank_account_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Open Bank Account"
+      }
+    },
     "/api/commands/pay_vendor_bill": {
       "post": {
         "description": "Run the pay_vendor_bill command as the signed-in staff user.",
@@ -4962,6 +6408,176 @@
           }
         ],
         "summary": "Command Post Journal Entry"
+      }
+    },
+    "/api/commands/reconcile_bank_account": {
+      "post": {
+        "description": "Run the reconcile_bank_account command as the signed-in staff user.",
+        "operationId": "command_reconcile_bank_account",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_reconcile_bank_account_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_reconcile_bank_account_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Reconcile Bank Account"
+      }
+    },
+    "/api/commands/record_bank_item": {
+      "post": {
+        "description": "Run the record_bank_item command as the signed-in staff user.",
+        "operationId": "command_record_bank_item",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_bank_item_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_bank_item_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Bank Item"
       }
     },
     "/api/commands/record_owner_payment": {
@@ -5812,6 +7428,91 @@
           }
         ],
         "summary": "Command Set Up Ledger"
+      }
+    },
+    "/api/commands/transfer_between_funds": {
+      "post": {
+        "description": "Run the transfer_between_funds command as the signed-in staff user.",
+        "operationId": "command_transfer_between_funds",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_transfer_between_funds_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_transfer_between_funds_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Transfer Between Funds"
       }
     },
     "/api/commands/update_vendor": {

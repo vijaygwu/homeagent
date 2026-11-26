@@ -13,25 +13,35 @@ from actions.actor import CommandContext
 from actions.registry import Command, CommandError, CommandPayload, register
 from ledger.balances import fund_totals
 from ledger.checks import (
+    bank_problems,
     document_link_problems,
     interfund_problems,
     owner_ledger_problems,
     vendor_ledger_problems,
 )
 from ledger.commands import ADMIN_ACCOUNTANT
-from ledger.models import Account, Fund, JournalLine, Period, PeriodBalance
+from ledger.models import (
+    Account,
+    BankAccount,
+    BankReconciliation,
+    Fund,
+    JournalLine,
+    Period,
+    PeriodBalance,
+)
 from ledger.types import Month
 from tenancy.models import Association
 
 # The longest `detail` a refused close carries: the first problem, cut here.
 DETAIL_LENGTH = 200
 
-# The four checks of ledger/checks.py, in the order the close runs them.
+# The five checks of ledger/checks.py, in the order the close runs them.
 CHECKS = (
     owner_ledger_problems,
     vendor_ledger_problems,
     interfund_problems,
     document_link_problems,
+    bank_problems,
 )
 
 
@@ -56,7 +66,7 @@ def first_day_of(period: str) -> datetime.date:
 
 def first_problem(association_id: UUID, as_of: datetime.date) -> str | None:
     """The first reason the books do not tie as of a date, or None if they
-    do: a fund whose lines do not sum to zero, then whatever the four checks
+    do: a fund whose lines do not sum to zero, then whatever the five checks
     report, in their order."""
     totals = fund_totals(association_id, as_of)
     codes = dict(
@@ -150,10 +160,26 @@ class ClosePeriod(Command):
         ).exists():
             raise CommandError("earlier_period_open")
 
-        # 3. The books tie as of the month's last day.
+        # 3. The books tie as of the month's last day. The bank check is the
+        # last of the five, so a reconciliation the books have moved away
+        # from ends here.
         problem = first_problem(association_id, period.last_day)
         if problem is not None:
             raise CommandError("not_tied", detail=problem[:DETAIL_LENGTH])
+
+        # 3a. Ledger rule 9: every bank account opened by the month's last
+        # day has a statement for the month, and the statement has a
+        # reconciliation. The bank check above has found the latest one
+        # sound. An association with no bank account closes without one.
+        for account in BankAccount.objects.filter(
+            association_id=association_id, opened_on__lte=period.last_day
+        ).order_by("cash_account__code", "id"):
+            if not BankReconciliation.objects.filter(
+                statement__bank_account_id=account.id, statement__period_id=period.id
+            ).exists():
+                raise CommandError(
+                    "not_reconciled", detail=account.name[:DETAIL_LENGTH]
+                )
 
         # 4. One balance per account, with zeros for an account with no line.
         balances = PeriodBalance.objects.bulk_create(

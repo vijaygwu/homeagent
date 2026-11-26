@@ -10,9 +10,10 @@ type Fund = components["schemas"]["TrialBalanceFundOut"];
 
 /**
  * The period to show: the one asked for if the ledger has it, else the
- * latest closed period, else the first period.
+ * latest closed period, else the first period. The bank page chooses its
+ * month the same way.
  */
-function choosePeriod(periods: Period[], asked: string | null): string {
+export function choosePeriod(periods: Period[], asked: string | null): string {
   if (asked !== null && periods.some((period) => period.label === asked)) {
     return asked;
   }

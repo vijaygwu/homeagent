@@ -395,9 +395,9 @@ def test_unaudited_paths(world: World, two_companies: TwoCompanies) -> None:
     ).status_code
     # 4. A body that is not JSON.
     statuses["not json"] = client.post(path, "{not json").status_code
-    # 5. A body over 64 kB.
-    oversized = {**valid, "payload": {"name": "x" * 70_000, "trade": "pool"}}
-    statuses["over 64 kB"] = client.post(path, oversized).status_code
+    # 5. A body over 2 MiB, which is the limit since M1 child 7.
+    oversized = {**valid, "payload": {"name": "x" * 2_100_000, "trade": "pool"}}
+    statuses["over 2 MiB"] = client.post(path, oversized).status_code
     # 6. A list request that fails validation.
     statuses["limit=0"] = client.client.get("/api/audit?limit=0").status_code
 
@@ -406,7 +406,7 @@ def test_unaudited_paths(world: World, two_companies: TwoCompanies) -> None:
         "no csrf token": 403,
         "no such command": 404,
         "not json": 400,
-        "over 64 kB": 400,
+        "over 2 MiB": 400,
         "limit=0": 422,
     }
     assert _audit_counts(two_companies) == before

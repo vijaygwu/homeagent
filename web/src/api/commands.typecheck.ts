@@ -1,7 +1,8 @@
 // Type-checked by `tsc --noEmit` and never run or imported. It calls each of
 // the 14 command operations of M0, the 3 ledger commands of M1 child 2,
-// the 3 document commands of M1 child 3, close_period of M1 child 4 and the
-// 2 vendor payment commands of M1 child 6
+// the 3 document commands of M1 child 3, close_period of M1 child 4, the
+// 2 vendor payment commands of M1 child 6 and the 7 bank commands of M1
+// child 7
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -530,6 +531,188 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // open_bank_account. The account is one of the two cash accounts.
+  const opened = await api.POST("/api/commands/open_bank_account", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        account_role: "operating_cash",
+        name: "Operating account",
+        opened_on: "2025-01-01",
+        opening_balance_cents: 14157600,
+      },
+    },
+  });
+  const bankAccountId: string | undefined = opened.data?.result.bank_account_id;
+  await api.POST("/api/commands/open_bank_account", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        // @ts-expect-error account_role is operating_cash or reserve_cash
+        account_role: "expense_bank_fees",
+        name: "Operating account",
+        opened_on: "2025-01-01",
+        opening_balance_cents: 14157600,
+      },
+    },
+  });
+
+  // import_bank_statement. A line has a kind, a direction and an amount.
+  const imported = await api.POST("/api/commands/import_bank_statement", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bank_account_id: id,
+        period: "2025-01",
+        opening_balance_cents: 10000000,
+        closing_balance_cents: 10030000,
+        lines: [
+          {
+            posted_date: "2025-01-11",
+            kind: "deposit",
+            direction: "in",
+            amount_cents: 30000,
+            reference: "DEP-check-2025-01-10",
+            description: "Deposit of check payments received 2025-01-10",
+          },
+        ],
+      },
+    },
+  });
+  const lineCount: number | undefined = imported.data?.result.line_count;
+  await api.POST("/api/commands/import_bank_statement", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bank_account_id: id,
+        period: "2025-01",
+        opening_balance_cents: 10000000,
+        closing_balance_cents: 10030000,
+        lines: [
+          {
+            posted_date: "2025-01-11",
+            // @ts-expect-error kind is one of the six kinds of bank line
+            kind: "wire",
+            direction: "in",
+            amount_cents: 30000,
+            reference: "DEP-check-2025-01-10",
+            description: "Deposit of check payments received 2025-01-10",
+          },
+        ],
+      },
+    },
+  });
+
+  // match_bank_statement
+  const matchedStatement = await api.POST(
+    "/api/commands/match_bank_statement",
+    {
+      body: {
+        idempotency_key: key,
+        payload: {
+          statement_id: id,
+        },
+      },
+    },
+  );
+  const unmatched: number | undefined = matchedStatement.data?.result.unmatched;
+  await api.POST("/api/commands/match_bank_statement", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error statement_id is required
+      payload: {},
+    },
+  });
+
+  // match_bank_line. The journal lines are a list of ids.
+  const matchedLine = await api.POST("/api/commands/match_bank_line", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bank_line_id: id,
+        journal_line_ids: [id],
+      },
+    },
+  });
+  const matched: number | undefined = matchedLine.data?.result.matched;
+  await api.POST("/api/commands/match_bank_line", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bank_line_id: id,
+        // @ts-expect-error journal_line_ids is a list of ids
+        journal_line_ids: id,
+      },
+    },
+  });
+
+  // record_bank_item
+  const recorded = await api.POST("/api/commands/record_bank_item", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bank_line_id: id,
+      },
+    },
+  });
+  const bankItemEntryId: string | undefined = recorded.data?.result.entry_id;
+  await api.POST("/api/commands/record_bank_item", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        // @ts-expect-error bank_line_id is an id written as a string
+        bank_line_id: 56,
+      },
+    },
+  });
+
+  // transfer_between_funds. The amount is cents, above zero.
+  const transferred = await api.POST("/api/commands/transfer_between_funds", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        transfer_date: "2025-01-25",
+        amount_cents: 2359600,
+      },
+    },
+  });
+  const transferEntryId: string | undefined = transferred.data?.result.entry_id;
+  await api.POST("/api/commands/transfer_between_funds", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        transfer_date: "2025-01-25",
+        // @ts-expect-error amount_cents is a number of cents
+        amount_cents: "23596.00",
+      },
+    },
+  });
+
+  // reconcile_bank_account. The result holds the four figures of rule 9.
+  const reconciled = await api.POST("/api/commands/reconcile_bank_account", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        statement_id: id,
+      },
+    },
+  });
+  const inTransitCents: number | undefined =
+    reconciled.data?.result.deposits_in_transit_cents;
+  await api.POST("/api/commands/reconcile_bank_account", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        // @ts-expect-error the payload names a statement, not a bank account
+        bank_account_id: id,
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -543,5 +726,12 @@ export async function commandBodiesTypeCheck() {
     closingDebitCents,
     approvedOn,
     paymentId,
+    bankAccountId,
+    lineCount,
+    unmatched,
+    matched,
+    bankItemEntryId,
+    transferEntryId,
+    inTransitCents,
   };
 }

@@ -16,5 +16,12 @@ for _module in (
     "close_period",
     "approve_vendor_bill",
     "pay_vendor_bill",
+    "open_bank_account",
+    "import_bank_statement",
+    "match_bank_statement",
+    "match_bank_line",
+    "record_bank_item",
+    "transfer_between_funds",
+    "reconcile_bank_account",
 ):
     import_module(f"{__name__}.{_module}")

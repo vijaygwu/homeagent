@@ -5,9 +5,10 @@ This is the independent half of the month-close proof. It imports nothing
 from the ledger, the action layer or the database, and shares no code with
 the replay: a mistake in the commands and the same mistake here would cancel
 out. Every figure below is written from the table "The balances" in
-docs/specs/m1-4-replay-close.md and from "Replay, oracle and
-`verify_ledger`" in docs/specs/m1-6-vendor-payments.md, not from the
-commands.
+docs/specs/m1-4-replay-close.md, from "Replay, oracle and `verify_ledger`"
+in docs/specs/m1-6-vendor-payments.md and from "Replay, `reconcile_month`,
+oracle and `verify_ledger`" in docs/specs/m1-7-bank-reconciliation.md, not
+from the commands.
 
 It relies on one property of the event file: it is sorted by date, then
 type, so on any day a unit's assessment is billed before its payment is
@@ -16,9 +17,19 @@ or has in credit is its assessments less its payments.
 
 A vendor's bill is approved by one staff member and paid by another. A
 payment takes its amount out of the cash of the account the event names and
-off what the vendor is owed in that fund. The reserve transfer, the bank's
-lines and its statements are passed over: nothing here moves cash between
-the funds.
+off what the vendor is owed in that fund.
+
+A reserve transfer moves its amount from the operating account to the
+reserve account and off what the operating fund owes the reserve fund. A
+fee the bank took lowers operating cash and is an expense; interest the
+bank paid raises reserve cash and is income.
+
+The bank's side is computed here as well, for each of the two accounts: the
+month's statement as the file gives it, the books' balance, the owners'
+payments that have not reached the bank, and the vendors' payments that
+have not left it. What has reached the bank is decided by an identifier
+built here from the payment, and looked for among the bank's lines: never
+by a field that says so.
 """
 
 import json
@@ -49,13 +60,42 @@ TRADES = (
 # One approval and one payment of a bill, as `Expected` lists them.
 Approval = tuple[str, str, str, str]
 VendorPayment = tuple[str, str, str, int, str, int | None, str | None, str, str]
+# One reserve transfer: (date, amount_cents, made_by).
+Transfer = tuple[str, int, str]
+# One payment to a vendor that has not reached the bank: (kind, identifier,
+# amount_cents). The kind is `check` or `ach`; the identifier is the check
+# number in decimal or the bank transfer's reference. Both are strings.
+Outstanding = tuple[str, str, int]
+
+# The two bank accounts, and the cash account each stands behind.
+BANK_ACCOUNTS = {"operating": "operating_cash", "reserve": "reserve_cash"}
+
+
+@dataclass(frozen=True)
+class BankExpected:
+    """What one bank account should show for the month that ends on the
+    day the books are computed for."""
+
+    # The statement of that month, as its `bank_statement` event gives it.
+    # None, all three, when the day is not the last of its month: the
+    # statement is dated the month's last day.
+    opening_balance_cents: int | None
+    closing_balance_cents: int | None
+    line_count: int | None
+    # The books' balance of the account's cash account.
+    ledger_balance_cents: int
+    # The owners' payments that no deposit line dated by the day holds.
+    deposits_in_transit_cents: int
+    # The vendors' payments from this account that no check or ACH line
+    # dated by the day holds, sorted by kind and then identifier.
+    outstanding_payments: list[Outstanding]
 
 
 @dataclass(frozen=True)
 class Expected:
     """What the books of one association should show as of a date."""
 
-    # Signed cents for each of the 24 account roles: positive is a debit.
+    # Signed cents for each of the 26 account roles: positive is a debit.
     balances: dict[str, int]
     # (unit key, period, due_date, amount_cents, reserve_cents), sorted.
     charges: list[tuple[str, str, str, int, int]]
@@ -79,6 +119,12 @@ class Expected:
     # For each vendor with an invoice: its invoices less the payments made
     # to it, which is what it is still owed.
     vendor_payables: dict[str, int]
+    # (date, amount_cents, made_by), sorted: the transfers from the
+    # operating account to the reserve account, each with the staff key
+    # that made it.
+    transfers: list[Transfer]
+    # The bank's side, for `operating` and for `reserve`.
+    bank: dict[str, BankExpected]
 
 
 def read_events(path: Path) -> Iterator[Json]:
@@ -92,9 +138,10 @@ def expected(
     world: Json, events: Iterable[Json], association_key: str, through: date
 ) -> Expected:
     """What the association's books should show once every one of its events
-    dated on or before `through` has been recorded. Events of other
-    associations, later events, events that are not about money, and the
-    reserve transfer and the bank's own events are passed over."""
+    dated on or before `through` has been recorded, its bank statements
+    taken in and the fees and interest on them recorded. Events of other
+    associations, later events and events that are not about money are
+    passed over."""
     association = next(
         entry for entry in world["associations"] if entry["key"] == association_key
     )
@@ -118,6 +165,13 @@ def expected(
     invoiced_by_fund = {"operating": 0, "reserve": 0}
     # What was paid to vendors out of each of the two cash accounts.
     paid_out = {"operating": 0, "reserve": 0}
+    transfers: list[Transfer] = []
+    transferred = fees = interest = 0
+    # The bank's lines dated by the day, as (account, kind, reference), and
+    # the month's statement of each account.
+    at_bank: set[tuple[str, str, str]] = set()
+    statements: dict[str, Json] = {}
+    month = last_day[:7]
 
     for event in events:
         # Dates are written YYYY-MM-DD, so they compare as text.
@@ -171,16 +225,36 @@ def expected(
             )
             vendor_payables[vendor] = vendor_payables.get(vendor, 0) - amount
             paid_out[event["account"]] += amount
+        elif kind == "reserve_transfer":
+            amount = event["amount_cents"]
+            transfers.append((event["date"], amount, event["made_by"]))
+            transferred += amount
+        elif kind == "bank_transaction":
+            at_bank.add((event["account"], event["kind"], event["reference"]))
+            if event["kind"] == "fee":
+                fees += event["amount_cents"]
+            elif event["kind"] == "interest":
+                interest += event["amount_cents"]
+        elif kind == "bank_statement" and event["period"] == month:
+            statements[event["account"]] = event
 
     balances = {
         # Each cash account is lowered, and what that fund owes its vendors
-        # with it, by the payments made from the account.
-        "operating_cash": opening_operating + paid - paid_out["operating"],
-        "reserve_cash": opening_reserve - paid_out["reserve"],
+        # with it, by the payments made from the account. A transfer moves
+        # cash from the operating account to the reserve account; a fee
+        # comes out of the first and interest goes into the second.
+        "operating_cash": (
+            opening_operating + paid - paid_out["operating"] - transferred - fees
+        ),
+        "reserve_cash": opening_reserve - paid_out["reserve"] + transferred + interest,
         "assessments_receivable": sum(max(b, 0) for b in unit_balances.values()),
         "prepaid_assessments": -sum(max(-b, 0) for b in unit_balances.values()),
-        "due_to_reserve": -billed_to_reserve,
-        "due_from_operating": billed_to_reserve,
+        # What the operating fund owes the reserve fund: the reserve share
+        # billed, less what has been transferred.
+        "due_to_reserve": transferred - billed_to_reserve,
+        "due_from_operating": billed_to_reserve - transferred,
+        "expense_bank_fees": fees,
+        "reserve_interest_income": -interest,
         "operating_assessment_revenue": -billed_to_operations,
         "reserve_assessment_revenue": -billed_to_reserve,
         "operating_payable": paid_out["operating"] - invoiced_by_fund["operating"],
@@ -189,6 +263,32 @@ def expected(
         "reserve_fund_balance": -opening_reserve,
         **{f"expense_{trade}": cents for trade, cents in invoiced_by_trade.items()},
     }
+
+    # The bank's side. An owner's payment has reached the bank when the
+    # operating account has a deposit line for its day and method; a
+    # vendor's payment when its own account has a line for its check
+    # number or its reference. Only lines dated by the day count.
+    in_transit = sum(
+        amount
+        for _, received, amount, method in payments
+        if ("operating", "deposit", f"DEP-{method}-{received}") not in at_bank
+    )
+    outstanding: dict[str, list[Outstanding]] = {"operating": [], "reserve": []}
+    for _, _, _, amount, method, check_number, reference, account, _ in vendor_payments:
+        identifier = str(check_number) if method == "check" else str(reference)
+        if (account, method, identifier) not in at_bank:
+            outstanding[account].append((method, identifier, amount))
+    bank = {}
+    for account, cash_role in BANK_ACCOUNTS.items():
+        statement = statements.get(account, {})
+        bank[account] = BankExpected(
+            opening_balance_cents=statement.get("opening_balance_cents"),
+            closing_balance_cents=statement.get("closing_balance_cents"),
+            line_count=statement.get("line_count"),
+            ledger_balance_cents=balances[cash_role],
+            deposits_in_transit_cents=in_transit if account == "operating" else 0,
+            outstanding_payments=sorted(outstanding[account]),
+        )
     return Expected(
         balances=balances,
         charges=sorted(charges),
@@ -198,4 +298,6 @@ def expected(
         vendor_payments=sorted(vendor_payments),
         unit_balances=unit_balances,
         vendor_payables=vendor_payables,
+        transfers=sorted(transfers),
+        bank=bank,
     )

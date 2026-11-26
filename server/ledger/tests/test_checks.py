@@ -1,6 +1,8 @@
 """The four checks that tie the owner and vendor documents to the journal
 (L3-12, L3-14, L3-14a): they pass on sound books, and each reports a problem
 when the thing it guards is broken on purpose by rows the database accepts.
+Since M1 child 7 the bank check runs beside them wherever these tests run
+every check, and has its own kinds of damage (L7-13).
 """
 
 import datetime
@@ -11,8 +13,8 @@ from uuid import UUID
 import pytest
 from django.db import IntegrityError, transaction
 
-from actions.tests.world import World
-from conftest import TwoCompanies, executed
+from actions.tests.world import World, table_counts
+from conftest import TwoCompanies, executed, run_command
 from ledger.balances import account_balances, fund_totals
 from ledger.checks import (
     document_link_problems,
@@ -21,6 +23,19 @@ from ledger.checks import (
     vendor_ledger_problems,
 )
 from ledger.models import JournalEntry, OwnerPayment
+from ledger.tests.banking import (
+    FEBRUARY_LINES,
+    TwoMonths,
+    cash_line,
+    import_statement,
+    insert_bank_account,
+    insert_match,
+    insert_reconciliation,
+    insert_statement,
+    line_ids,
+    reconcile_january,
+    two_months,
+)
 from ledger.tests.books import (
     OPERATING_PAIR,
     Books,
@@ -1181,3 +1196,312 @@ def test_each_rule_about_payments_reports_on_its_own(world: World) -> None:
     )
     check_constraints_now()
     assert problems(association_id, as_of) == before
+
+
+# --- L7-13: the bank check can fail -------------------------------------------
+
+
+@dataclass(frozen=True)
+class BankDamage:
+    """One kind of damage to the bank's side, done: the association it was
+    done to, the check that guards against it, the date from which it is
+    reported, and the one problem that check must report from then on.
+    `always` is a problem it reports as well, whatever the date, and
+    before the other."""
+
+    association_id: UUID
+    check: str
+    dated: str
+    reported: str
+    always: str | None = None
+
+
+# A builder is handed the books of L7-9 with January reconciled. It adds
+# what the damage needs through commands, calls `sound()` to prove the books
+# are sound, then does the damage by raw SQL.
+BankBuilder = Callable[[World, TwoMonths, Callable[[], None]], BankDamage]
+
+# The name of the bank account of the books of L7-9, as a problem names it.
+_OPERATING = "bank account Bank account behind operating_cash"
+
+
+def _statement_that_does_not_add_up(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """A statement inserted with a closing balance that its lines do not
+    give: February continues from January's 116,000, has no line, and
+    closes with 116,001."""
+    sound()
+    insert_statement(months.books, months.bank_account_id, "2025-02", 116_000, 116_001)
+    return BankDamage(
+        months.books.association_id,
+        "bank_problems",
+        "2025-02-28",
+        f"{_OPERATING}, 2025-02: the statement closes with 116001 cents and its "
+        "lines give 116000",
+    )
+
+
+def _february_statement(world: World, months: TwoMonths) -> UUID:
+    """February's statement of the books of L7-9, taken in through the
+    command, with nothing matched: a deposit of 20,000 on the 2nd and a
+    check of 7,000 on the 5th."""
+    return import_statement(
+        world.admin, months.bank_account_id, "2025-02", 116_000, FEBRUARY_LINES
+    )
+
+
+def _match_to_another_cash_account(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """A `bank_match` to a journal line of another cash account: the
+    deposit of the operating account joined to a debit of the same amount
+    on reserve cash."""
+    entry_id = executed(
+        "post_journal_entry",
+        months.books.entry(
+            ("reserve_cash", "debit", 20_000),
+            ("reserve_fund_balance", "credit", 20_000),
+            entry_date="2025-02-01",
+        ),
+        world.admin,
+    )["entry_id"]
+    statement = _february_statement(world, months)
+    sound()
+    insert_match(
+        months.books, line_ids(statement)[0], cash_line(entry_id, "reserve_cash")
+    )
+    return BankDamage(
+        months.books.association_id,
+        "bank_problems",
+        "2025-02-28",
+        f"{_OPERATING}, 2025-02: line 1 is matched to a journal line that is not "
+        "on its cash account",
+    )
+
+
+def _match_dated_after_the_bank_line(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """A `bank_match` to a journal line dated after the bank line: the
+    deposit posted February 2 joined to a payment received February 3."""
+    late = pay(world.admin, months.unit_id, "2025-02-03", 20_000)
+    statement = _february_statement(world, months)
+    sound()
+    insert_match(months.books, line_ids(statement)[0], cash_line(late["entry_id"]))
+    return BankDamage(
+        months.books.association_id,
+        "bank_problems",
+        "2025-02-28",
+        f"{_OPERATING}, 2025-02: line 1 is matched to a journal line dated after it",
+    )
+
+
+def _deposit_joined_to_both_sides(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """Two `bank_match` rows that join a deposit of 100 to a debit of 150
+    and a credit of 50: the two net to the deposit, and a credit does not
+    account for money that came in."""
+    books = months.books
+    debit = pay(world.admin, months.unit_id, "2025-02-01", 150)
+    bill_id = new_bill(world.admin, books, world.company.vendor_id, 50, "2025-02-01")
+    approve(world.actors["manager"], bill_id, "2025-02-01")
+    credit = executed(
+        "pay_vendor_bill",
+        {
+            "bill_id": str(bill_id),
+            "paid_date": "2025-02-01",
+            "amount_cents": 50,
+            "method": "check",
+            "check_number": 2001,
+        },
+        world.admin,
+    )
+    statement = import_statement(
+        world.admin,
+        months.bank_account_id,
+        "2025-02",
+        116_000,
+        [("2025-02-02", "deposit", 100, "Counter deposit")],
+    )
+    sound()
+    (line_id,) = line_ids(statement)
+    insert_match(books, line_id, cash_line(debit["entry_id"]))
+    insert_match(books, line_id, cash_line(credit["entry_id"]))
+    return BankDamage(
+        books.association_id,
+        "bank_problems",
+        "2025-02-28",
+        f"{_OPERATING}, 2025-02: line 1 is matched to a journal line of the other side",
+    )
+
+
+def _reconciliation_a_cent_off(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """A reconciliation inserted with a ledger balance one cent off. It is
+    the latest of January's statement, so it is the one that counts."""
+    sound()
+    insert_reconciliation(
+        months.books, months.january, (116_000, 129_001, 20_000, 7_000)
+    )
+    return BankDamage(
+        months.books.association_id,
+        "bank_problems",
+        "2025-01-31",
+        f"{_OPERATING}, 2025-01: its reconciliation no longer agrees with the "
+        "books: it holds (116000, 129001, 20000, 7000) and the books now give "
+        "(116000, 129000, 20000, 7000)",
+    )
+
+
+def _true_figures_that_do_not_agree(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """A bank account inserted with an opening balance of 90 against 100 in
+    the opening entry, with an empty statement closing at 90 and a
+    reconciliation whose four figures, 90, 100, 0 and 0, are the true ones
+    and do not satisfy rule 9."""
+    sound()
+    books = new_books(world.admin, operating=100)
+    assert problems(books.association_id, YEAR_END) == no_problems()
+    account = insert_bank_account(books, "operating_cash", 90)
+    statement = insert_statement(books, account, "2025-01", 90, 90)
+    insert_reconciliation(books, statement, (90, 100, 0, 0))
+    name = "bank account Raw account behind operating_cash"
+    return BankDamage(
+        books.association_id,
+        "bank_problems",
+        "2025-01-31",
+        f"{name}, 2025-01: the statement closes with 90 cents and the books give "
+        "100 after deposits in transit and outstanding payments",
+        always=f"{name}: it opened with 90 cents and the opening entry gives its "
+        "cash account 100",
+    )
+
+
+def _transfer_with_three_lines(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """An `interfund_transfer` entry with three lines. It balances inside
+    the operating fund and moves neither interfund account, so no total
+    shows it."""
+    sound()
+    books = months.books
+    entry_id = insert_entry(books, "2025-03-10", 3, kind="interfund_transfer")
+    insert_line(books, entry_id, 1, "expense_bank_fees", 100)
+    insert_line(books, entry_id, 2, "operating_cash", -60)
+    insert_line(books, entry_id, 3, "operating_cash", -40)
+    return BankDamage(
+        books.association_id,
+        "document_link_problems",
+        "2025-03-10",
+        f"interfund_transfer entry {entry_id} dated 2025-03-10: its lines are not "
+        "the four lines of a transfer between the funds",
+    )
+
+
+def _bank_item_with_no_bank_line(
+    world: World, months: TwoMonths, sound: Callable[[], None]
+) -> BankDamage:
+    """A `bank_item` entry with no bank line matched to it: the two lines
+    of a fee, and no statement that shows the fee."""
+    sound()
+    books = months.books
+    entry_id = insert_entry(books, "2025-03-10", 2, kind="bank_item")
+    insert_line(books, entry_id, 1, "expense_bank_fees", 25)
+    insert_line(books, entry_id, 2, "operating_cash", -25)
+    return BankDamage(
+        books.association_id,
+        "document_link_problems",
+        "2025-03-10",
+        f"bank_item entry {entry_id} dated 2025-03-10: it is not matched to "
+        "exactly one fee line of the bank posted that day for 25 cents",
+    )
+
+
+# The eight kinds of damage of L7-13, by the check that guards against each.
+# They are kept apart from the nine and the seven above, whose tests say
+# nine and seven.
+BANK_DAMAGE: dict[str, BankBuilder] = {
+    "a statement that does not add up": _statement_that_does_not_add_up,
+    "a match to another cash account": _match_to_another_cash_account,
+    "a match dated after the bank line": _match_dated_after_the_bank_line,
+    "a deposit joined to a debit and a credit": _deposit_joined_to_both_sides,
+    "a reconciliation a cent off": _reconciliation_a_cent_off,
+    "true figures that do not agree": _true_figures_that_do_not_agree,
+    "a transfer with three lines": _transfer_with_three_lines,
+    "a bank item with no bank line": _bank_item_with_no_bank_line,
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", BANK_DAMAGE)
+def test_bank_checks_catch_a_broken_reconciliation(world: World, kind: str) -> None:
+    """protects=the bank check is able to fail, including when the stored
+    figures are true and still do not agree;
+    fails_when=a deliberately broken statement, match, opening balance or
+    reconciliation passes;
+    no_claim=eight kinds of damage only.
+    """
+    assert len(BANK_DAMAGE) == 8
+    months = two_months(world)
+    assert reconcile_january(world.admin, months)["ledger_balance_cents"] == 129_000
+    was_sound: list[bool] = []
+
+    def sound() -> None:
+        # Straight before the damage, with everything the damage will be
+        # done to already in place, the books are sound on every date.
+        check_constraints_now()
+        assert_ties(months.books.association_id)
+        assert problems(months.books.association_id, YEAR_END) == no_problems()
+        was_sound.append(True)
+
+    damage = BANK_DAMAGE[kind](world, months, sound)
+
+    assert was_sound == [True]
+    # The rows are ones the database accepts: every entry balances and has
+    # the lines it declares.
+    check_constraints_now()
+    association_id = damage.association_id
+    assert set(fund_totals(association_id, day(YEAR_END)).values()) == {0}
+    # The check that guards against this damage reports it, from the date
+    # the damage is dated and not before, and no other check sees anything.
+    always = [] if damage.always is None else [damage.always]
+    assert problems(association_id, _day_before(damage.dated)) == {
+        **no_problems(),
+        damage.check: always,
+    }, kind
+    for as_of in (damage.dated, YEAR_END):
+        assert problems(association_id, as_of) == {
+            **no_problems(),
+            damage.check: [*always, damage.reported],
+        }, (kind, as_of)
+
+    if kind == "true figures that do not agree":
+        # With that last one in place the month does not close: the detail
+        # is the first problem of the bank check.
+        counts = table_counts()
+        outcome = run_command(
+            "close_period",
+            {"association_id": str(association_id), "period": "2025-01"},
+            world.admin,
+        )
+        assert damage.always is not None
+        assert (outcome.outcome, outcome.error_code, outcome.detail) == (
+            "rejected_invalid",
+            "not_tied",
+            damage.always,
+        )
+        assert table_counts() == {**counts, "audit_entry": counts["audit_entry"] + 1}
+
+
+def test_the_eight_kinds_of_bank_damage_cover_both_checks() -> None:
+    """The third damage table names eight kinds, its builders are documented
+    with the words of L7-13, it shares no name with the first two, and its
+    kinds are the bank check's and the link check's."""
+    assert len(BANK_DAMAGE) == 8
+    assert all(builder.__doc__ for builder in BANK_DAMAGE.values())
+    assert not set(BANK_DAMAGE) & (set(DAMAGE) | set(PAYMENT_DAMAGE))
+    assert len(set(BANK_DAMAGE.values())) == 8

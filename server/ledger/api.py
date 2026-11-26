@@ -1,6 +1,7 @@
 """Read endpoints for the ledger: an association's periods, its trial
-balance by fund for one month, and its vendor bills with the approval and
-the payment of each. Nothing here changes a row."""
+balance by fund for one month, its vendor bills with the approval and the
+payment of each, its bank accounts, and the reconciliation of one bank
+account for one month. Nothing here changes a row."""
 
 import datetime
 from collections.abc import Sequence
@@ -13,8 +14,17 @@ from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import ValidationError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
+from accounts.models import StaffUser
 from audit.api import iso_utc
-from ledger.models import Fund, Period
+from ledger.bank import Figures, Unaccounted, figures
+from ledger.models import (
+    BankAccount,
+    BankLine,
+    BankReconciliation,
+    BankStatement,
+    Fund,
+    Period,
+)
 from ledger.types import Month
 from tenancy.api import decode_cursor, encode_cursor
 
@@ -479,3 +489,345 @@ def list_bills(
         else None
     )
     return Status(200, {"items": page, "next_cursor": next_cursor})
+
+
+# --- The bank --------------------------------------------------------------------
+
+
+class CodeAndNameOut(Schema):
+    code: str
+    name: str
+
+
+class BankAccountOut(Schema):
+    id: UUID
+    name: str
+    opened_on: datetime.date
+    # The cash account the bank account stands behind, and that account's fund.
+    account: CodeAndNameOut
+    fund: CodeAndNameOut
+
+
+class BankAccountList(Schema):
+    items: list[BankAccountOut]
+
+
+@router.get(
+    "/associations/{association_id}/bank-accounts",
+    auth=StaffSessionAuth(),
+    response={200: BankAccountList, 404: DetailOut},
+)
+def list_bank_accounts(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """An association's bank accounts, in the order of their cash accounts'
+    codes."""
+    # No fund: the association is not this company's, or has no ledger.
+    if not Fund.objects.filter(association_id=association_id).exists():
+        return Status(404, _NOT_FOUND)
+    accounts = (
+        BankAccount.objects.filter(association_id=association_id)
+        .select_related("cash_account__fund")
+        .order_by("cash_account__code", "id")
+    )
+    items = [
+        {
+            "id": account.id,
+            "name": account.name,
+            "opened_on": account.opened_on,
+            "account": {
+                "code": account.cash_account.code,
+                "name": account.cash_account.name,
+            },
+            "fund": {
+                "code": account.cash_account.fund.code,
+                "name": account.cash_account.fund.name,
+            },
+        }
+        for account in accounts
+    ]
+    return Status(200, {"items": items})
+
+
+class ReconciliationParams(Schema):
+    period: Month
+
+
+class BankAccountRef(Schema):
+    id: UUID
+    name: str
+
+
+class BankLineOut(Schema):
+    line_no: int
+    posted_date: datetime.date
+    kind: Literal["deposit", "check", "ach", "transfer", "fee", "interest"]
+    direction: Literal["in", "out"]
+    amount_cents: int
+    reference: str
+    description: str
+    # Whether a journal line is matched to it.
+    matched: bool
+
+
+class BankStatementOut(Schema):
+    opening_balance_cents: int
+    closing_balance_cents: int
+    lines: list[BankLineOut]
+
+
+class UnaccountedItemOut(Schema):
+    entry_date: datetime.date
+    memo: str
+    # Positive, whichever side the journal line is on.
+    amount_cents: int
+
+
+class UnaccountedOut(Schema):
+    total_cents: int
+    items: list[UnaccountedItemOut]
+
+
+class ReconciliationStateOut(Schema):
+    # ISO 8601 in UTC with six microsecond digits.
+    reconciled_at: str
+    by: BillActorOut
+    # Whether the four figures stored with it are the four figures now.
+    current: bool
+
+
+class ReconciliationOut(Schema):
+    bank_account: BankAccountRef
+    association: AssociationRef
+    period: PeriodOut
+    # Null when the account has no statement for the month.
+    statement: BankStatementOut | None
+    ledger_balance_cents: int
+    deposits_in_transit: UnaccountedOut
+    outstanding_payments: UnaccountedOut
+    # The statement's closing balance less what rule 9 gives, signed; null
+    # when there is no statement.
+    difference_cents: int | None
+    # The latest reconciliation of the statement, or null.
+    reconciliation: ReconciliationStateOut | None
+
+
+@dataclass(frozen=True)
+class StoredReconciliation:
+    """The latest reconciliation of a statement, as the response needs it."""
+
+    reconciled_at: datetime.datetime
+    by_type: str
+    by_id: UUID | None
+    by_email: str | None
+    # (statement closing, ledger balance, deposits in transit, outstanding
+    # payments), as stored.
+    figures: tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class ReconciliationView:
+    """Everything the reconciliation response is built from."""
+
+    bank_account_id: UUID
+    bank_account_name: str
+    association_id: UUID
+    association_name: str
+    first_day: datetime.date
+    last_day: datetime.date
+    status: str
+    closed_at: datetime.datetime | None
+    # (opening balance, closing balance) of the month's statement, or None.
+    statement: tuple[int, int] | None
+    # The statement's lines, each as a BankLineOut.
+    lines: Sequence[dict[str, Any]]
+    books: Figures
+    reconciliation: StoredReconciliation | None
+
+
+def _unaccounted_out(items: Sequence[Unaccounted]) -> dict[str, Any]:
+    return {
+        "total_cents": sum(item.amount_cents for item in items),
+        "items": [
+            {
+                "entry_date": item.entry_date,
+                "memo": item.memo,
+                "amount_cents": item.amount_cents,
+            }
+            for item in items
+        ],
+    }
+
+
+def build_reconciliation(view: ReconciliationView) -> dict[str, Any]:
+    """The response for one bank account and one month.
+
+    Raises FigureTooLarge if the absolute value of any amount, a total or
+    the signed difference included, is above MAX_SAFE_CENTS.
+    """
+    books = view.books
+    statement = None
+    difference = None
+    reconciliation = None
+    if view.statement is not None:
+        opening, closing = view.statement
+        statement = {
+            "opening_balance_cents": opening,
+            "closing_balance_cents": closing,
+            "lines": list(view.lines),
+        }
+        difference = closing - books.bank_balance_cents
+        stored = view.reconciliation
+        if stored is not None:
+            reconciliation = {
+                "reconciled_at": iso_utc(stored.reconciled_at),
+                "by": {
+                    "type": stored.by_type,
+                    "id": stored.by_id,
+                    "email": stored.by_email,
+                },
+                # A late entry can leave the difference at zero and still
+                # make this false: it raises the books' balance and what is
+                # in transit by the same amount.
+                "current": stored.figures
+                == (
+                    closing,
+                    books.ledger_balance_cents,
+                    books.deposits_in_transit_cents,
+                    books.outstanding_payments_cents,
+                ),
+            }
+    body = {
+        "bank_account": {"id": view.bank_account_id, "name": view.bank_account_name},
+        "association": {"id": view.association_id, "name": view.association_name},
+        "period": _period_out(
+            view.first_day, view.last_day, view.status, view.closed_at
+        ),
+        "statement": statement,
+        "ledger_balance_cents": books.ledger_balance_cents,
+        "deposits_in_transit": _unaccounted_out(books.in_transit),
+        "outstanding_payments": _unaccounted_out(books.outstanding),
+        "difference_cents": difference,
+        "reconciliation": reconciliation,
+    }
+    if _largest_magnitude(body) > MAX_SAFE_CENTS:
+        raise FigureTooLarge
+    return body
+
+
+def _largest_magnitude(value: Any) -> int:
+    """The largest absolute value of an integer anywhere in a response body;
+    zero if it has none. The difference is signed, so the sign is dropped."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return abs(value)
+    if isinstance(value, dict):
+        return max((_largest_magnitude(item) for item in value.values()), default=0)
+    if isinstance(value, list):
+        return max((_largest_magnitude(item) for item in value), default=0)
+    return 0
+
+
+@router.get(
+    "/bank-accounts/{bank_account_id}/reconciliation",
+    auth=StaffSessionAuth(),
+    response={200: ReconciliationOut, 404: DetailOut, 500: DetailOut},
+)
+def reconciliation(
+    request: StaffRequest, bank_account_id: UUID, params: Query[ReconciliationParams]
+) -> Status[dict[str, Any]]:
+    """One bank account against the books for one month: the statement and
+    whether each of its lines is matched, the books' balance, what has not
+    reached the bank and what has not left it, the difference, and the
+    latest reconciliation."""
+    account = (
+        BankAccount.objects.select_related("association")
+        .filter(pk=bank_account_id)
+        .first()
+    )
+    # No account: it is not this company's, or does not exist.
+    if account is None:
+        return Status(404, _NOT_FOUND)
+    year, month = (int(part) for part in params.period.split("-"))
+    period = Period.objects.filter(
+        association_id=account.association_id,
+        first_day=datetime.date(year, month, 1),
+    ).first()
+    if period is None:
+        return Status(404, _NOT_FOUND)
+
+    statement = BankStatement.objects.filter(
+        bank_account_id=account.id, period_id=period.id
+    ).first()
+    lines: list[dict[str, Any]] = []
+    stored = None
+    if statement is not None:
+        matched = set(
+            BankLine.objects.filter(
+                statement_id=statement.id, bankmatch__isnull=False
+            ).values_list("id", flat=True)
+        )
+        lines = [
+            {
+                "line_no": line.line_no,
+                "posted_date": line.posted_date,
+                "kind": line.kind,
+                "direction": line.direction,
+                "amount_cents": line.amount_cents,
+                "reference": line.reference,
+                "description": line.description,
+                "matched": line.id in matched,
+            }
+            for line in BankLine.objects.filter(statement_id=statement.id).order_by(
+                "line_no"
+            )
+        ]
+        latest = (
+            BankReconciliation.objects.filter(statement_id=statement.id)
+            .order_by("-id")
+            .first()
+        )
+        if latest is not None:
+            email = None
+            if (
+                latest.reconciled_by_type == "staff"
+                and latest.reconciled_by_id is not None
+            ):
+                email = (
+                    StaffUser.objects.filter(pk=latest.reconciled_by_id)
+                    .values_list("email", flat=True)
+                    .first()
+                )
+            stored = StoredReconciliation(
+                reconciled_at=latest.created_at,
+                by_type=latest.reconciled_by_type,
+                by_id=latest.reconciled_by_id,
+                by_email=email,
+                figures=(
+                    latest.statement_closing_cents,
+                    latest.ledger_balance_cents,
+                    latest.deposits_in_transit_cents,
+                    latest.outstanding_payments_cents,
+                ),
+            )
+    view = ReconciliationView(
+        bank_account_id=account.id,
+        bank_account_name=account.name,
+        association_id=account.association_id,
+        association_name=account.association.name,
+        first_day=period.first_day,
+        last_day=period.last_day,
+        status=period.status,
+        closed_at=period.closed_at,
+        statement=(
+            None
+            if statement is None
+            else (statement.opening_balance_cents, statement.closing_balance_cents)
+        ),
+        lines=lines,
+        books=figures(account.association_id, account.cash_account_id, period.last_day),
+        reconciliation=stored,
+    )
+    try:
+        return Status(200, build_reconciliation(view))
+    except FigureTooLarge:
+        return Status(500, {"detail": "figure too large"})

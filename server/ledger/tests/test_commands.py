@@ -33,7 +33,8 @@ from ledger.tests.books import (
 )
 from tenancy.context import set_company
 
-# The parent spec's chart, copied by hand so that a change to the chart has
+# The parent spec's chart, with the two accounts M1 child 7 adds for bank
+# fees and interest income, copied by hand so that a change to the chart has
 # to be made in two places: fund | code | role | name | type | sub-ledger.
 STANDARD_CHART = """
 operating | 1000 | operating_cash | Operating cash | asset | none
@@ -52,11 +53,13 @@ operating | 6210 | expense_electrical | Electrical | expense | none
 operating | 6220 | expense_hvac | Heating and cooling | expense | none
 operating | 6230 | expense_general_handyman | General repairs | expense | none
 operating | 6240 | expense_tree_service | Tree service | expense | none
+operating | 6300 | expense_bank_fees | Bank fees | expense | none
 reserve | 1500 | reserve_cash | Reserve cash | asset | none
 reserve | 1900 | due_from_operating | Due from (to) operating fund | asset | none
 reserve | 2500 | reserve_payable | Accounts payable, reserve | liability | vendor
 reserve | 3500 | reserve_fund_balance | Replacement fund balance | equity | none
 reserve | 4500 | reserve_assessment_revenue | Reserve assessments | revenue | none
+reserve | 4600 | reserve_interest_income | Interest income | revenue | none
 reserve | 7100 | expense_roofing | Roofing | expense | none
 reserve | 7200 | expense_painting | Painting | expense | none
 reserve | 7300 | expense_paving | Paving | expense | none
@@ -188,7 +191,7 @@ def test_first_period_outside_the_bounds_is_a_validation_error(
 def test_set_up_ledger_creates_the_standard_chart_periods_and_opening_entry(
     world: World,
 ) -> None:
-    """On a fresh association: 2 funds, the 24 accounts of the parent's
+    """On a fresh association: 2 funds, the 26 accounts of the parent's
     chart exactly, 12 open periods, and one opening entry of four lines."""
     association_id = new_association(world.admin)
     client = world.client("accountant")
@@ -219,7 +222,7 @@ def test_set_up_ledger_creates_the_standard_chart_periods_and_opening_entry(
     ) == [("operating", "Operating fund"), ("reserve", "Reserve fund")]
 
     chart = _chart_of(association_id)
-    assert len(chart) == 24
+    assert len(chart) == 26
     assert chart == _standard_chart()
 
     periods = _periods_of(association_id)
@@ -258,7 +261,7 @@ def test_set_up_ledger_creates_the_standard_chart_periods_and_opening_entry(
         (4, "reserve_fund_balance", "reserve", -789_000),
     ]
     assert set(fund_totals(association_id, datetime.date(2025, 7, 1)).values()) == {0}
-    assert _ledger_counts(association_id) == (2, 24, 12, 1, 4)
+    assert _ledger_counts(association_id) == (2, 26, 12, 1, 4)
 
 
 @pytest.mark.django_db
@@ -288,7 +291,7 @@ def test_set_up_ledger_twice_is_refused_and_changes_nothing(world: World) -> Non
 
     set_company(world.company.id)
     assert table_counts() == {**before, "audit_entry": before["audit_entry"] + 2}
-    assert _ledger_counts(association_id) == (2, 24, 12, 1, 4)
+    assert _ledger_counts(association_id) == (2, 26, 12, 1, 4)
     assert journal(association_id) == stored
     # The association the fixture set up is refused as well.
     fixture = run_command(
@@ -306,7 +309,7 @@ def test_set_up_ledger_posts_an_opening_entry_only_for_amounts_above_zero(
     empty = new_association(world.admin)
     result = executed("set_up_ledger", set_up_payload(empty), world.admin)
     assert result["opening_entry_id"] is None
-    assert _ledger_counts(empty) == (2, 24, 12, 0, 0)
+    assert _ledger_counts(empty) == (2, 26, 12, 0, 0)
 
     reserve_only = new_association(world.admin)
     result = executed(

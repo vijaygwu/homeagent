@@ -353,7 +353,7 @@ def test_concurrent_set_up_ledger_calls(django_db_blocker: Any) -> None:
     """Two set_up_ledger calls for one association with different keys, in
     two real connections at the same time: one ends `executed`, the other
     `rejected_invalid / already_set_up`, and the association has 2 funds and
-    24 accounts. A create_unit for that association is not held up."""
+    26 accounts. A create_unit for that association is not held up."""
     with django_db_blocker.unblock():
         assert not connection.in_atomic_block
         committed = commit_books("Concurrent Set Up")
@@ -390,7 +390,7 @@ def test_concurrent_set_up_ledger_calls(django_db_blocker: Any) -> None:
             set_company(company_id)
             scope = {"association_id": association_id}
             assert Fund.objects.filter(**scope).count() == 2
-            assert Account.objects.filter(**scope).count() == 24
+            assert Account.objects.filter(**scope).count() == 26
             assert Period.objects.filter(**scope).count() == 12
             # The opening entry is the first call's.
             entry = JournalEntry.objects.get(**scope)

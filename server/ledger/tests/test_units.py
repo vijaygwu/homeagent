@@ -42,29 +42,32 @@ def account(role: str, fund_id: UUID = OPERATING) -> Account:
 # --- The chart ---------------------------------------------------------------
 
 
-def test_chart_has_two_funds_and_24_accounts_with_unique_codes_and_roles() -> None:
-    """The chart is 2 funds and 24 accounts; no code and no role repeats, and
+def test_chart_has_two_funds_and_26_accounts_with_unique_codes_and_roles() -> None:
+    """The chart is 2 funds and 26 accounts; no code and no role repeats, and
     every value is one the database's checks accept."""
     assert [fund.code for fund in FUNDS] == FUND_CODES
-    assert len(ACCOUNTS) == 24
-    assert len({row.code for row in ACCOUNTS}) == 24
-    assert len({row.role for row in ACCOUNTS}) == 24
-    assert len({row.name for row in ACCOUNTS}) == 24
+    assert len(ACCOUNTS) == 26
+    assert len({row.code for row in ACCOUNTS}) == 26
+    assert len({row.role for row in ACCOUNTS}) == 26
+    assert len({row.name for row in ACCOUNTS}) == 26
     for row in ACCOUNTS:
         assert row.fund in FUND_CODES, row
         assert len(row.code) == 4 and row.code.isdecimal(), row
         assert row.type in ACCOUNT_TYPES, row
         assert row.subledger in SUBLEDGERS, row
-    assert [row.fund for row in ACCOUNTS].count("operating") == 16
-    assert [row.fund for row in ACCOUNTS].count("reserve") == 8
+    assert [row.fund for row in ACCOUNTS].count("operating") == 17
+    assert [row.fund for row in ACCOUNTS].count("reserve") == 9
 
 
 def test_every_expense_role_names_a_vendor_trade() -> None:
-    """The expense accounts are one per vendor trade and no other: roofing,
-    painting and paving in the reserve fund, the other nine in operating."""
+    """The expense accounts are one per vendor trade and, since M1 child 7,
+    bank fees, and no other: roofing, painting and paving in the reserve
+    fund, the other nine trades and bank fees in operating."""
     expenses = {row.role: row for row in ACCOUNTS if row.type == "expense"}
-    assert set(expenses) == {f"expense_{trade}" for trade in VENDOR_TRADES}
-    assert len(expenses) == 12
+    assert set(expenses) == {f"expense_{trade}" for trade in VENDOR_TRADES} | {
+        "expense_bank_fees"
+    }
+    assert len(expenses) == 13
     assert {role for role, row in expenses.items() if row.fund == "reserve"} == {
         "expense_roofing",
         "expense_painting",

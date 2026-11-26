@@ -31,7 +31,8 @@ from ledger.tests.documents import bill, invoice, pay
 from tenancy.models import Association
 
 # The chart in the order the trial balance lists it: (fund, code, name,
-# type), written out by hand from the table in docs/specs/m1-ledger.md.
+# type), written out by hand from the table in docs/specs/m1-ledger.md and
+# the two accounts of docs/specs/m1-7-bank-reconciliation.md.
 CHART = [
     ("operating", "1000", "Operating cash", "asset"),
     ("operating", "1200", "Assessments receivable", "asset"),
@@ -49,11 +50,13 @@ CHART = [
     ("operating", "6220", "Heating and cooling", "expense"),
     ("operating", "6230", "General repairs", "expense"),
     ("operating", "6240", "Tree service", "expense"),
+    ("operating", "6300", "Bank fees", "expense"),
     ("reserve", "1500", "Reserve cash", "asset"),
     ("reserve", "1900", "Due from (to) operating fund", "asset"),
     ("reserve", "2500", "Accounts payable, reserve", "liability"),
     ("reserve", "3500", "Replacement fund balance", "equity"),
     ("reserve", "4500", "Reserve assessments", "revenue"),
+    ("reserve", "4600", "Interest income", "revenue"),
     ("reserve", "7100", "Roofing", "expense"),
     ("reserve", "7200", "Painting", "expense"),
     ("reserve", "7300", "Paving", "expense"),
@@ -131,7 +134,7 @@ def _stored(period_id: UUID) -> dict[str, Figures]:
 
 
 def _assert_well_formed(body: dict[str, Any]) -> None:
-    """What L4-7 asks of every trial balance: both funds and all 24 accounts
+    """What L4-7 asks of every trial balance: both funds and all 26 accounts
     in code order, each balance in exactly one of its debit and credit
     fields, and fund totals and grand totals that are the sums of the rows."""
     assert set(body) == {
@@ -151,7 +154,7 @@ def _assert_well_formed(body: dict[str, Any]) -> None:
         for account in fund["accounts"]
     ]
     assert listed == CHART
-    assert [len(fund["accounts"]) for fund in body["funds"]] == [16, 8]
+    assert [len(fund["accounts"]) for fund in body["funds"]] == [17, 9]
     for fund in body["funds"]:
         assert set(fund) == {"code", "name", "accounts", *TOTAL_FIELDS}
         for account in fund["accounts"]:
@@ -191,7 +194,7 @@ def _assert_well_formed(body: dict[str, Any]) -> None:
 
 @pytest.mark.django_db
 def test_trial_balance_lists_both_funds_and_every_account(world: World) -> None:
-    """The trial balance lists both funds and all 24 accounts in code order,
+    """The trial balance lists both funds and all 26 accounts in code order,
     each balance in exactly one of its debit and credit fields, with fund
     totals and grand totals that are the sums of the rows. For a closed
     period every account's figures equal its `period_balance` row."""
@@ -265,7 +268,7 @@ def test_trial_balance_lists_both_funds_and_every_account(world: World) -> None:
     assert ISO_UTC.fullmatch(closed["period"]["closed_at"])
     assert {**closed, "period": body["period"]} == body
     stored = _stored(period.id)
-    assert len(stored) == 24
+    assert len(stored) == 26
     assert _signed(closed) == stored
 
     # February, still open, opens with January's closing figures.
@@ -349,10 +352,10 @@ def test_trial_balance_carries_opening_balances(world: World) -> None:
         376_000,
     )
 
-    # After the close of February, its 24 stored balances hold the same
+    # After the close of February, its 26 stored balances hold the same
     # figures: (opening, debits, credits, closing), a credit balance negative.
     result = close(world.admin, association_id, "2025-02")
-    assert result["accounts"] == 24
+    assert result["accounts"] == 26
     stored = _stored(books.periods["2025-02"].id)
     signed = {
         "1000": (130_000, 10_000, 0, 140_000),

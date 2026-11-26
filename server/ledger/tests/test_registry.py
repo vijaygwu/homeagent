@@ -29,8 +29,9 @@ from tenancy.context import set_company
 
 # The staff roles allowed to call each ledger command, copied by hand from
 # docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md,
-# docs/specs/m1-4-replay-close.md and docs/specs/m1-6-vendor-payments.md so
-# that a change to a command's permission_roles has to be made in two places.
+# docs/specs/m1-4-replay-close.md, docs/specs/m1-6-vendor-payments.md and
+# docs/specs/m1-7-bank-reconciliation.md so that a change to a command's
+# permission_roles has to be made in two places.
 LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "set_up_ledger": frozenset({"admin", "accountant"}),
     "post_journal_entry": frozenset({"admin", "accountant"}),
@@ -41,10 +42,17 @@ LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "close_period": frozenset({"admin", "accountant"}),
     "approve_vendor_bill": frozenset({"admin", "manager", "accountant"}),
     "pay_vendor_bill": frozenset({"admin", "accountant"}),
+    "open_bank_account": frozenset({"admin", "accountant"}),
+    "import_bank_statement": frozenset({"admin", "accountant"}),
+    "match_bank_statement": frozenset({"admin", "accountant"}),
+    "match_bank_line": frozenset({"admin", "accountant"}),
+    "record_bank_item": frozenset({"admin", "accountant"}),
+    "transfer_between_funds": frozenset({"admin", "accountant"}),
+    "reconcile_bank_account": frozenset({"admin", "accountant"}),
 }
 
 # Which ledger commands move money, and so are held to the spend cap, copied
-# by hand from the same specs: `pay_vendor_bill` alone.
+# by hand from the same specs: `pay_vendor_bill` and `transfer_between_funds`.
 LEDGER_MOVES_MONEY: dict[str, bool] = {
     "set_up_ledger": False,
     "post_journal_entry": False,
@@ -55,14 +63,22 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
     "close_period": False,
     "approve_vendor_bill": False,
     "pay_vendor_bill": True,
+    "open_bank_account": False,
+    "import_bank_statement": False,
+    "match_bank_statement": False,
+    "match_bank_line": False,
+    "record_bank_item": False,
+    "transfer_between_funds": True,
+    "reconcile_bank_account": False,
 }
 
 # Which ledger commands an agent may propose and never carry out, whatever
-# level is set, copied by hand from docs/specs/m1-6-vendor-payments.md: the
-# two that can take cash out with no cash check and no spend cap. An agent
-# may carry out every other ledger command at the level `auto`.
+# level is set, copied by hand from docs/specs/m1-6-vendor-payments.md and
+# docs/specs/m1-7-bank-reconciliation.md: the three that can take cash out
+# with no cash check and no spend cap. An agent may carry out every other
+# ledger command at the level `auto`.
 LEDGER_AGENT_MAY_NOT_EXECUTE = frozenset(
-    {"post_journal_entry", "reverse_journal_entry"}
+    {"post_journal_entry", "reverse_journal_entry", "record_bank_item"}
 )
 
 
@@ -75,9 +91,10 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its nine commands and no other, each under its
-    own name, for the roles its spec gives it; exactly those its specs name
-    move money, and exactly those its specs name are closed to agents."""
+    """The ledger registers its sixteen commands and no other, each under
+    its own name, for the roles its spec gives it; exactly those its specs
+    name move money, and exactly those its specs name are closed to
+    agents."""
     commands = _ledger_commands()
     assert set(commands) == set(LEDGER_ROLE_TABLE)
     assert set(LEDGER_MOVES_MONEY) == set(LEDGER_ROLE_TABLE)
@@ -98,9 +115,9 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the nine ledger commands when Django
-    starts, with and without TESTING. Checked in fresh processes, because
-    this one has already imported the modules."""
+    """A new Python process registers the sixteen ledger commands when
+    Django starts, with and without TESTING. Checked in fresh processes,
+    because this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
     env["DJANGO_SETTINGS_MODULE"] = "homeagent.settings"
     if testing:
@@ -228,6 +245,74 @@ CROSS_COMPANY_DOCUMENTS: dict[str, list[DocumentBuild]] = {
         # Everything B's: a valid call, had B made it.
         lambda mine, a, b, theirs: invoice_payload(theirs, b.vendor_id),
     ],
+    # The seven bank commands of child 7. B's second association has a bank
+    # account behind its reserve cash, with one statement of one line that
+    # is matched and reconciled; so has the caller's.
+    "open_bank_account": [
+        # B's association that has a ledger and no bank account, and the
+        # one that has no ledger.
+        lambda mine, a, b, theirs: {
+            "association_id": str(b.association_ids[0]),
+            "account_role": "operating_cash",
+            "name": "Not mine to open",
+            "opened_on": "2025-01-01",
+            "opening_balance_cents": 100_000,
+        },
+        lambda mine, a, b, theirs: {
+            "association_id": str(b.association_ids[1]),
+            "account_role": "reserve_cash",
+            "name": "Not mine to open",
+            "opened_on": "2025-01-01",
+            "opening_balance_cents": 0,
+        },
+    ],
+    "import_bank_statement": [
+        # February of B's bank account: a valid call, had B made it.
+        lambda mine, a, b, theirs: {
+            "bank_account_id": str(b.bank_account_id),
+            "period": "2025-02",
+            "opening_balance_cents": 300,
+            "closing_balance_cents": 300,
+            "lines": [],
+        },
+    ],
+    "match_bank_statement": [
+        lambda mine, a, b, theirs: {"statement_id": str(b.bank_statement_id)},
+    ],
+    "match_bank_line": [
+        # Each of the two ids on its own is B's, and both are.
+        lambda mine, a, b, theirs: {
+            "bank_line_id": str(b.bank_line_id),
+            "journal_line_ids": [str(mine.bank_journal_line_id)],
+        },
+        lambda mine, a, b, theirs: {
+            "bank_line_id": str(mine.bank_line_id),
+            "journal_line_ids": [str(b.bank_journal_line_id)],
+        },
+        lambda mine, a, b, theirs: {
+            "bank_line_id": str(b.bank_line_id),
+            "journal_line_ids": [str(b.bank_journal_line_id)],
+        },
+    ],
+    "record_bank_item": [
+        lambda mine, a, b, theirs: {"bank_line_id": str(b.bank_line_id)},
+    ],
+    "transfer_between_funds": [
+        # B's association that has a ledger, and the one that has none.
+        lambda mine, a, b, theirs: {
+            "association_id": str(b.association_ids[0]),
+            "transfer_date": "2025-03-10",
+            "amount_cents": 100,
+        },
+        lambda mine, a, b, theirs: {
+            "association_id": str(b.association_ids[1]),
+            "transfer_date": "2025-03-10",
+            "amount_cents": 100,
+        },
+    ],
+    "reconcile_bank_account": [
+        lambda mine, a, b, theirs: {"statement_id": str(b.bank_statement_id)},
+    ],
 }
 
 
@@ -336,7 +421,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 22
+    assert calls == 33
 
     set_company(b.id)
     assert table_rows() == b_before

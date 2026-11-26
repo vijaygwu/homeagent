@@ -387,7 +387,7 @@ def test_trial_balance_is_one_moment_of_the_database(django_db_blocker: Any) -> 
             for fund in body["funds"]
             for account in fund["accounts"]
         }
-        assert len(stored) == 24
+        assert len(stored) == 26
         assert figures == stored
         # The post that committed with the close is in both.
         assert figures["6200"] == (0, 1_250, 0, 1_250)

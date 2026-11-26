@@ -23,7 +23,7 @@ from accounts.models import StaffUser
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent
-from ledger.models import Account
+from ledger.models import Account, BankLine, BankMatch
 from ledger.tests.actors import system_actor
 from tenancy.context import set_company
 
@@ -124,6 +124,13 @@ class CompanyData:
     proposal_id: UUID
     # The first association's one vendor bill, which is approved and paid.
     bill_id: UUID
+    # The second association's bank account, that account's one statement,
+    # the statement's one line, and the journal line the bank line is
+    # matched to.
+    bank_account_id: UUID
+    bank_statement_id: UUID
+    bank_line_id: UUID
+    bank_journal_line_id: UUID
 
 
 @dataclass(frozen=True)
@@ -324,9 +331,12 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
     )
 
     # A closed month, on the second association: a ledger with no opening
-    # cash and no entry, whose January is closed, so that it holds one
-    # stored balance per account. The first association's months stay open
-    # for the other tests.
+    # cash whose January is closed, so that it holds one stored balance per
+    # account. Before the close its reserve cash account gets a bank
+    # account, whose January statement shows 300 cents of interest; the
+    # interest is recorded, which is the ledger's one entry, and the
+    # statement is reconciled. The first association gets no bank account
+    # and its months stay open for the other tests.
     closed_association_id = str(association_ids[1])
     executed(
         "set_up_ledger",
@@ -337,6 +347,45 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
             "opening_reserve_cash_cents": 0,
         },
         admin,
+    )
+    bank_account_id = executed(
+        "open_bank_account",
+        {
+            "association_id": closed_association_id,
+            "account_role": "reserve_cash",
+            "name": f"{prefix} reserve account",
+            "opened_on": "2025-01-01",
+            "opening_balance_cents": 0,
+        },
+        admin,
+    )["bank_account_id"]
+    statement_id = executed(
+        "import_bank_statement",
+        {
+            "bank_account_id": bank_account_id,
+            "period": "2025-01",
+            "opening_balance_cents": 0,
+            "closing_balance_cents": 300,
+            "lines": [
+                {
+                    "posted_date": "2025-01-31",
+                    "kind": "interest",
+                    "direction": "in",
+                    "amount_cents": 300,
+                    "reference": "INT-2025-01",
+                    "description": "Interest",
+                }
+            ],
+        },
+        admin,
+    )["statement_id"]
+    interest_line_id = BankLine.objects.values_list("id", flat=True).get(
+        statement_id=statement_id
+    )
+    executed("record_bank_item", {"bank_line_id": str(interest_line_id)}, admin)
+    executed("reconcile_bank_account", {"statement_id": statement_id}, admin)
+    matched_line_id = BankMatch.objects.values_list("journal_line_id", flat=True).get(
+        bank_line_id=interest_line_id
     )
     executed(
         "close_period",
@@ -355,6 +404,10 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         agent_id=agent_id,
         proposal_id=UUID(proposed.result["proposal_id"]),
         bill_id=UUID(bill_id),
+        bank_account_id=UUID(bank_account_id),
+        bank_statement_id=UUID(statement_id),
+        bank_line_id=interest_line_id,
+        bank_journal_line_id=matched_line_id,
     )
 
 
@@ -366,7 +419,7 @@ def two_companies(db: None) -> TwoCompanies:
     ownership, residency, board seat and staff assignment per association;
     and 1 agent, 1 company-level autonomy setting (test_spend at auto), 1
     spend cap (test_spend at 10,000 cents) and 1 pending proposal; and, on
-    the first association, a ledger: 2 funds, 24 accounts, the 12 periods of
+    the first association, a ledger: 2 funds, 26 accounts, the 12 periods of
     2025, an opening entry of 100,000 cents of operating cash and 200,000 of
     reserve cash, one general entry dated 2025-01-15 and its reversal dated
     2025-01-16; an assessment of 30,000 cents with no reserve share, billed
@@ -376,9 +429,13 @@ def two_companies(db: None) -> TwoCompanies:
     cents dated 2025-01-20, coded to tree service, approved by the system
     actor with the date 2025-02-01 and paid by the admin on 2025-02-05 with
     check 1001; and, on the second
-    association, a ledger with no opening cash and no entry (2 funds, 24
-    accounts, the 12 periods of 2025) whose January is closed, with its 24
-    stored balances, all zero. Everything after the company and its admin is
+    association, a ledger with no opening cash (2 funds, 26
+    accounts, the 12 periods of 2025) whose January is closed, with its 26
+    stored balances; its reserve cash account has a bank account, whose
+    January statement has one line, 300 cents of interest posted 2025-01-31,
+    which is recorded by the ledger's one entry, matched to it and
+    reconciled, so two of the stored balances are 300 and the rest zero.
+    Everything after the company and its admin is
     created through commands, with the admin as actor. The company setting is left empty, as it is at the start of a
     request.
     """

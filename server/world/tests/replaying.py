@@ -1,4 +1,4 @@
-"""Test support for the replay tests: running the three management commands
+"""Test support for the replay tests: running the four management commands
 the way `manage.py` does, a folder that holds a loaded small world with its
 events, and the event file read and rewritten.
 
@@ -24,7 +24,14 @@ MONEY_TYPES = (
     "vendor_invoice_received",
     "vendor_bill_approved",
     "vendor_payment_issued",
+    "reserve_transfer",
 )
+# The commands of a replay's set-up: the ledger, and a bank account behind
+# each of its two cash accounts.
+SET_UP_COMMANDS = 3
+# The bank's two accounts as its events name them, in the order
+# `reconcile_month` takes them.
+BANK_ACCOUNTS = ("operating", "reserve")
 REPLAY_REPORT_FILE = "replay-report.json"
 
 
@@ -39,6 +46,12 @@ def replay(
         "--through",
         through,
         *flags,
+    )
+
+
+def reconcile_month(folder: Path, association: str, period: str = PERIOD) -> Ran:
+    return run(
+        "reconcile_month", folder, "--association", association, "--period", period
     )
 
 
@@ -103,6 +116,38 @@ def money_events(
         and event["date"] <= through
         and event["type"] in MONEY_TYPES
     ]
+
+
+def bank_lines(
+    events: list[Json], association: str, account: str, period: str = PERIOD
+) -> list[Json]:
+    """The `bank_transaction` events of one account of an association dated
+    in a month, in file order: the lines of that month's statement."""
+    return [
+        event
+        for event in events
+        if event["type"] == "bank_transaction"
+        and event["association"] == association
+        and event["account"] == account
+        and event["date"][:7] == period
+    ]
+
+
+def reconcile_commands(
+    events: list[Json], association: str, period: str = PERIOD
+) -> int:
+    """How many commands a first `reconcile_month` issues for a month: for
+    each of the two accounts an import, a matching and a reconciliation,
+    and one `record_bank_item` for each fee and each interest line."""
+    return sum(
+        3
+        + sum(
+            1
+            for line in bank_lines(events, association, account, period)
+            if line["kind"] in ("fee", "interest")
+        )
+        for account in BANK_ACCOUNTS
+    )
 
 
 def failed_checks(output: str) -> list[str]:
