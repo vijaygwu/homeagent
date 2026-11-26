@@ -24,6 +24,7 @@ from ledger.models import (
     Period,
     PeriodBalance,
     VendorBill,
+    VendorPayment,
 )
 from ledger.tests.books import (
     books_of,
@@ -67,9 +68,9 @@ REPORT_KEYS = {
     "elapsed_seconds",
 }
 # Every check verify_ledger prints without a flag: the period, the roles,
-# 24 accounts, 2 funds, 4 checks, 2 on the stored balances, 3 lists of
+# 24 accounts, 2 funds, 4 checks, 2 on the stored balances, 5 lists of
 # documents and 3 comparisons by unit and vendor.
-CHECKS_PRINTED = 1 + 1 + 24 + 2 + 4 + 2 + 3 + 3
+CHECKS_PRINTED = 1 + 1 + 24 + 2 + 4 + 2 + 5 + 3
 
 
 class Crash(Exception):
@@ -214,13 +215,58 @@ def test_small_world_months_close_and_agree(folder: Path, small_world: Written) 
     assert after["command_result"] == loaded["command_result"] + commands + 3
     assert after["audit_entry"] == loaded["audit_entry"] + commands + 3
     assert Period.objects.filter(status="closed").count() == 3
-    # Every entry was posted by the system actor through its command.
-    assert set(JournalEntry.objects.values_list("actor_type", flat=True)) == {"system"}
+    # Every entry of the kinds a replay posted before vendor payments was
+    # posted by the system actor through its command, kind by kind.
+    assert set(
+        JournalEntry.objects.exclude(kind="vendor_payment").values_list(
+            "kind", "actor_type", "actor_id", "command_name"
+        )
+    ) == {
+        ("opening", "system", None, "set_up_ledger"),
+        ("assessment", "system", None, "bill_assessment"),
+        ("owner_payment", "system", None, "record_owner_payment"),
+        ("vendor_invoice", "system", None, "record_vendor_invoice"),
+    }
+    # Each payment of a bill was posted by the staff member its event names
+    # as `paid_by`, through its command, in an entry of its own.
+    ids = read_id_map(folder)
+    paid = [
+        event
+        for key in (MONTHLY, QUARTERLY, ANNUAL)
+        for event in money_events(events, key)
+        if event["type"] == "vendor_payment_issued"
+    ]
+    assert len(paid) > 20
+    assert sorted(
+        VendorPayment.objects.values_list(
+            "vendor_id",
+            "bill__invoice_number",
+            "entry__kind",
+            "entry__actor_type",
+            "entry__actor_id",
+            "entry__command_name",
+        )
+    ) == sorted(
+        (
+            UUID(ids["vendors"][event["vendor"]]),
+            event["invoice_number"],
+            "vendor_payment",
+            "staff",
+            UUID(ids["staff"][event["paid_by"]]),
+            "pay_vendor_bill",
+        )
+        for event in paid
+    )
+    assert set(VendorPayment.objects.values_list("entry_id", flat=True)) == set(
+        JournalEntry.objects.filter(kind="vendor_payment").values_list("id", flat=True)
+    )
+    assert JournalEntry.objects.filter(kind="vendor_payment").count() == len(paid)
     assert set(JournalEntry.objects.values_list("command_name", flat=True)) == {
         "set_up_ledger",
         "bill_assessment",
         "record_owner_payment",
         "record_vendor_invoice",
+        "pay_vendor_bill",
     }
 
 
@@ -243,6 +289,8 @@ def test_replay_keys_and_payloads_follow_the_events(
         "assessment_due": "bill_assessment",
         "payment_received": "record_owner_payment",
         "vendor_invoice_received": "record_vendor_invoice",
+        "vendor_bill_approved": "approve_vendor_bill",
+        "vendor_payment_issued": "pay_vendor_bill",
     }
     keys = set(CommandResult.objects.values_list("idempotency_key", flat=True)) - before
     assert keys == {"world:1:small:set_up_ledger:assoc-001"} | {
@@ -1030,13 +1078,15 @@ def test_a_new_world_deletes_the_replay_report(tmp_path: Path) -> None:
     ]
 
 
-def test_the_replay_records_exactly_the_three_money_events() -> None:
-    """The replay has a command for the three money events and no other."""
+def test_the_replay_records_exactly_the_five_money_events() -> None:
+    """The replay has a command for the five money events and no other."""
     assert set(replay_module.EVENT_COMMANDS) == set(MONEY_TYPES)
     assert replay_module.EVENT_COMMANDS == {
         "assessment_due": "bill_assessment",
         "payment_received": "record_owner_payment",
         "vendor_invoice_received": "record_vendor_invoice",
+        "vendor_bill_approved": "approve_vendor_bill",
+        "vendor_payment_issued": "pay_vendor_bill",
     }
     assert replay_module.DEFAULT_BATCH_SIZE == 500
     assert replay_module.FIRST_PERIOD == "2025-01"

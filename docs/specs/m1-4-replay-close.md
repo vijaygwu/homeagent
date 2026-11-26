@@ -1,5 +1,7 @@
 # M1 child 4: replay and close, version 1
 
+Amended by `docs/specs/m1-6-vendor-payments.md`: the replay, the oracle and the January figures now include approvals and vendor payments.
+
 Parent: `docs/specs/m1-ledger.md`. Branch: `m1-4-replay-close`. Depends on children 1 and 3 merged.
 
 ## Context
