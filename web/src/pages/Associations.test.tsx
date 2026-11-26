@@ -94,7 +94,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "townhome",
       "TX",
       "84",
-      "Trial balance · Bills · Bank",
+      "Trial balance · Bills · Bank · Statements",
     ],
   ]);
 
@@ -107,14 +107,14 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "townhome",
       "TX",
       "84",
-      "Trial balance · Bills · Bank",
+      "Trial balance · Bills · Bank · Statements",
     ],
     [
       "Baker Condominiums",
       "condo",
       "FL",
       "212",
-      "Trial balance · Bills · Bank",
+      "Trial balance · Bills · Bank · Statements",
     ],
   ]);
   // The last page has no cursor, so there is nothing more to load.

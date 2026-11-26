@@ -96,6 +96,25 @@ The spec was amended on `main` at `ad9c645` while this child was being built, af
 53. **That the generator, its parameters and the first oracle are unchanged is shown by `git diff` against `0b4862e`** and by the tests that pin the world's hashes, which pass as they are. No new pin of those three files was added: it would fail on the next child's first legitimate change to them.
 54. **Tests beyond the plan.** The plan estimates 8 unit tests of the world and 7 of the replay; there are 16 and 7, counting each parametrized case. Eight of the 16 are the eight ages of `age_column`.
 
+### The page
+
+55. **Which rows are in a table's `<tfoot>`.** The spec says "every totals row of every table is in its `<tfoot>`", and it also gives the rows of the balance sheet and of the income statement in an order in which "Total assets", "Total liabilities", "Total revenue" and "Total expenses" come before later rows. A table has one foot, and it comes last. So the foot holds the row that closes each table: "Total liabilities and fund balance", "Net income", and the totals row of each of the two tables by age, which are the two rows the spec itself calls "a totals row". The four totals inside a table stay in the body, where the spec's order puts them, with the class the foot's rows are styled by. The body of the owners' table therefore holds the units and nothing else, which is what L8-20 counts.
+56. **A fund is a `<section>` named by its `<h3>`,** through `aria-labelledby`, and its table carries the fund's name as `aria-label`, as the spec asks. A test finds the fund as a region and the table inside it.
+57. **What the page shows beyond the spec's list:** the heading "Statements"; links to the associations page, the trial balance, the bills and the bank page of the association; the association's name; the word Closed or Open for the month; "As of" and the month's last day above the balance sheet and the two statements by age; and "Fiscal year" with its first and last month above the income statement.
+58. **The two selects stay while a statement loads, fails or has no books,** so that a person can choose another month or statement from there. The association's name and the month's state come with the statement, so they are shown under the selects, once it has arrived.
+59. **An account is shown by its name, without its code.** The trial balance, one link away, shows the codes.
+60. **"No budget has been adopted for this year." is said once,** above the funds' tables. With no budget the three budget cells and the two difference cells of every row are empty, the totals' among them.
+61. **The owners' table is shown also when no unit owes or is in credit,** with its headings and an empty totals row. "Nothing is owed." is the vendors' text, as the spec gives it.
+62. **`chooseView` is exported from `Statements.tsx`,** as `choosePeriod` is from the trial balance page, and a view that is none of the four is not written back into the address: the page shows the balance sheet and leaves the address as it was typed until a select is used.
+63. **The styles** are one block appended to `web/src/styles.css`: `.statement`, `.statement-fund`, `.statement-scope` and `.statement-note`, with the heading rows of the balance sheet, the two column groups of the income statement, and the weight of a totals row.
+
+### Tests of the page and the browser
+
+64. **The card `test_statements_page_views` is one Vitest test of that name,** as child 6 named `test_bills_page_actions`. It holds what the card's `fails_when` names in all four views: a fund out of balance by a cent beside one in balance, a difference with its sign and a difference of zero, a statement by age a cent away from its control account, and a fund that lists nothing while its payable account is not zero. Thirteen more tests hold the rest of L8-16, one behaviour each.
+65. **`web/src/pages/Bank.test.tsx` changed one expectation, outside the spec's table.** Its last test requires the links of a row of the associations page to be exactly a list, which held three. The list gained the fourth, `Statements`. The spec's row for the associations page names `Associations.test.tsx`; this is the same fact asserted in a second file, and the test fails without the edit.
+66. **The browser test holds more than L8-20 names:** the Ledger cell's text, each fund's total assets and its total liabilities and fund balance from the spec's balance sheet table for February, "Units that owe: 5. Units in credit: 193.", one row in the foot of the owners' table, and that a reload keeps the month and the statement. It asserts that the number of rows it works out from `events.jsonl` is 198.
+67. **The four views were looked at once in Chromium,** by screenshots of the page against the full world with two months closed, which were not kept. The figures on them were the spec's.
+
 ## Alternatives considered
 
 - Item 5: leaving the upper bound of an amount to the payload. A row written around the command could then hold an amount no payload could, and the endpoint's check for a figure too large would be the only thing between it and the page.
