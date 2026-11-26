@@ -19,10 +19,11 @@ def _day(text: str) -> date:
 class Command(BaseCommand):
     help = (
         "Set up the ledger of one association of the world in a folder and "
-        "record its assessments, payments and vendor invoices dated on or "
-        "before a day, in file order, or finish recording them after a "
-        "crash. Adds one run to replay-report.json there. Exits 1 on any "
-        "failure, with nothing of the batch that failed kept."
+        "record its assessments, owner payments and vendor invoices, and the "
+        "approvals and payments of its vendor bills, dated on or before a "
+        "day, in file order, or finish recording them after a crash. Adds "
+        "one run to replay-report.json there. Exits 1 on any failure, with "
+        "nothing of the batch that failed kept."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
