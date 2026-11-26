@@ -37,13 +37,14 @@ class Command(BaseCommand):
             outcome = adopt_world_budget(options["dir"], association, year)
         except ReplayError as exc:
             raise CommandError(exc.reason) from exc
-        # Worded the way reconcile_month words its steps.
+        # One line, worded the way reconcile_month words its steps and built
+        # here from the outcome: `ended executed`, the same with
+        # ` (replayed)`, or for a refusal the outcome and then its code, as
+        # in `ended rejected_invalid (already_adopted)`.
         code = f" ({outcome.error_code})" if outcome.error_code else ""
         replayed = " (replayed)" if outcome.replayed else ""
-        detail = f": {outcome.detail}" if outcome.detail else ""
         self.stdout.write(
-            f"{association} {year}: adopt_budget ended "
-            f"{outcome.outcome}{code}{replayed}{detail}"
+            f"{association} {year}: adopt_budget ended {outcome.outcome}{code}{replayed}"
         )
         if outcome.outcome != "executed":
             raise CommandError(

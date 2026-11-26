@@ -16,6 +16,8 @@ from ledger import statements
 from ledger.models import Account, Budget, BudgetLine
 from tenancy.context import set_company
 from world.budget import world_budget
+from world.loader import ID_MAP_FILE, write_json
+from world.oracle_statements import expected_statements
 from world.tests.conftest import Written
 from world.tests.loading import (
     Json,
@@ -146,17 +148,13 @@ def test_small_world_statements_agree(folder: Path, small_world: Written) -> Non
         association_id = _association_id(folder, key)
         _month_replayed(folder, key)
         # The budget is adopted once, and a second call is a replay that
-        # changes nothing. With --expect-replay the first call adopts the
-        # budget and exits 1, and the second exits 0.
-        flags = ("--expect-replay",) if key == MONTHLY else ()
-        first = adopt_world_budget(folder, key, *flags)
-        assert first.exit_code == (1 if key == MONTHLY else 0), first.output
-        assert f"{key} 2025: adopt_budget ended executed\n" in first.output + "\n"
-        assert "(replayed)" not in first.output
+        # changes nothing.
+        first = _ok(adopt_world_budget(folder, key))
+        assert first.strip() == f"{key} 2025: adopt_budget ended executed"
         set_company(_company(folder))
         rows, counts = table_rows(), table_counts()
         assert Budget.objects.filter(association_id=association_id).count() == 1
-        second = _ok(adopt_world_budget(folder, key, *flags))
+        second = _ok(adopt_world_budget(folder, key))
         assert second.strip() == f"{key} 2025: adopt_budget ended executed (replayed)"
         set_company(_company(folder))
         assert (table_rows(), table_counts()) == (rows, counts)
@@ -461,15 +459,112 @@ def test_adopt_world_budget_adopts_the_worlds_budget_once(
 
 
 @pytest.mark.django_db
+def test_adopt_world_budget_expecting_a_replay(folder: Path) -> None:
+    """On a folder loaded afresh, the first run with --expect-replay adopts
+    the budget and exits 1, and the second exits 0 and changes nothing
+    (L8-17)."""
+    _ok(replay(folder, MONTHLY))
+    set_company(_company(folder))
+    assert not Budget.objects.exists()
+
+    first = adopt_world_budget(folder, MONTHLY, "--expect-replay")
+    assert first.exit_code == 1
+    # The line the command prints, and then why it exits 1.
+    assert first.output == (
+        f"{MONTHLY} 2025: adopt_budget ended executed\n"
+        f"adopt_world_budget: {MONTHLY} 2025: the call was expected to be a "
+        "replay and was carried out"
+    )
+    set_company(_company(folder))
+    budget = Budget.objects.get()
+    assert budget.association_id == _association_id(folder, MONTHLY)
+    assert BudgetLine.objects.filter(budget_id=budget.id).count() == 16 * 12
+    rows, counts = table_rows(), table_counts()
+
+    second = adopt_world_budget(folder, MONTHLY, "--expect-replay")
+    assert second.exit_code == 0, second.output
+    assert second.output == f"{MONTHLY} 2025: adopt_budget ended executed (replayed)\n"
+    set_company(_company(folder))
+    assert (table_rows(), table_counts()) == (rows, counts)
+
+
+@pytest.mark.django_db
+def test_adopt_world_budget_says_how_a_refused_call_ended(folder: Path) -> None:
+    """A call that is refused prints its outcome and then its code, and
+    exits 1, with the flag and without it: here the year's budget was
+    adopted under another key, that of a copy of the folder whose
+    world.json names another seed."""
+    _ok(replay(folder, MONTHLY))
+    assert _ok(adopt_world_budget(folder, MONTHLY)) == (
+        f"{MONTHLY} 2025: adopt_budget ended executed\n"
+    )
+    other_seed = copy_dir(folder, folder.parent / "other-seed")
+    world: Json = read_world(other_seed)
+    world["seed"] += 1
+    write_world_file(other_seed, world)
+    set_company(_company(folder))
+    rows, counts = table_rows(), table_counts()
+
+    for calls, flags in enumerate(((), ("--expect-replay",)), start=1):
+        refused = adopt_world_budget(other_seed, MONTHLY, *flags)
+        assert refused.exit_code == 1
+        assert refused.output == (
+            f"{MONTHLY} 2025: adopt_budget ended rejected_invalid (already_adopted)\n"
+            f"adopt_world_budget: {MONTHLY} 2025: the call did not end executed"
+        )
+        # A refused call leaves its audit entry, and nothing else.
+        set_company(_company(folder))
+        assert table_counts() == {
+            **counts,
+            "audit_entry": counts["audit_entry"] + calls,
+        }
+    for table in ("ledger_budget", "ledger_budget_line", "command_result"):
+        assert table_rows()[table] == rows[table], table
+    # Under its own key the call is still a replay.
+    assert _ok(adopt_world_budget(folder, MONTHLY, "--expect-replay")) == (
+        f"{MONTHLY} 2025: adopt_budget ended executed (replayed)\n"
+    )
+
+
+@pytest.mark.django_db
+def test_verify_statements_names_a_key_the_id_map_does_not_hold(
+    folder: Path, small_world: Written
+) -> None:
+    """A unit that owes or is in credit, or a vendor that is owed, and that
+    id-map.json does not hold, ends `verify_statements` with an error that
+    names it, and no check is printed."""
+    _month_replayed(folder, MONTHLY)
+    _ok(adopt_world_budget(folder, MONTHLY))
+    want = expected_statements(
+        small_world.world, small_world.events, MONTHLY, "2025-01"
+    )
+    unit = min(want.receivables)
+    vendor = min(vendor for fund in want.payables.values() for vendor in fund)
+    for number, (kind, key) in enumerate((("units", unit), ("vendors", vendor))):
+        damaged = copy_dir(folder, folder.parent / f"damaged-{number}")
+        ids = read_id_map(damaged)
+        del ids[kind][key]
+        write_json(damaged / ID_MAP_FILE, ids)
+        ended = verify_statements(damaged, MONTHLY)
+        assert ended.exit_code == 1
+        assert ended.output == (
+            f"{key} is not in {damaged / ID_MAP_FILE}; run load_world"
+        )
+    # The folder itself still verifies.
+    assert f"all {CHECKS_PRINTED} checks hold" in _ok(
+        verify_statements(folder, MONTHLY)
+    )
+
+
+@pytest.mark.django_db
 def test_adopt_world_budget_and_verify_statements_say_what_is_missing(
     folder: Path,
 ) -> None:
     """`adopt_world_budget` exits 1 for an association that is not in the
     world, for one whose ledger is not set up, and for a year the world
-    holds no assessment figures for; with --expect-replay a first call
-    adopts the budget and still exits 1. `verify_statements` exits 1 for a
+    holds no assessment figures for. `verify_statements` exits 1 for a
     month that is not written YYYY-MM, and for a month the ledger has no
-    period for."""
+    period for, which it reports as four failed checks."""
     unknown = adopt_world_budget(folder, "assoc-999")
     assert unknown.exit_code == 1
     assert "assoc-999 is not an association of this world" in unknown.output
@@ -489,18 +584,8 @@ def test_adopt_world_budget_and_verify_statements_say_what_is_missing(
     set_company(_company(folder))
     assert table_counts() == counts
 
-    # The first call with the flag: the budget is adopted, and the exit
-    # code says it was not a replay.
-    first = adopt_world_budget(folder, MONTHLY, "--expect-replay")
-    assert first.exit_code == 1
-    assert f"{MONTHLY} 2025: adopt_budget ended executed" in first.output
-    assert "was expected to be a replay and was carried out" in first.output
-    set_company(_company(folder))
-    assert Budget.objects.count() == 1
-    assert (
-        _ok(adopt_world_budget(folder, MONTHLY, "--expect-replay"))
-        .strip()
-        .endswith("(replayed)")
+    assert _ok(adopt_world_budget(folder, MONTHLY)).strip() == (
+        f"{MONTHLY} 2025: adopt_budget ended executed"
     )
     # The world also holds the figures of 2026, whose budget is another
     # year's: adopted beside the first, under a key of its own.
@@ -525,6 +610,8 @@ def test_adopt_world_budget_and_verify_statements_say_what_is_missing(
         "vendors' bills by age of 2026-01",
     ]
     assert f"{MONTHLY} 2026-01: 4 of 4 checks failed" in no_period.output
+    # Each of the four says that the books have no such month.
+    assert no_period.output.count("found no period for that month") == 4
     # A statement that takes longer than it may fails that check alone.
     slow = verify_statements(folder, MONTHLY, "--max-seconds", "0")
     assert slow.exit_code == 1
