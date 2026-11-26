@@ -891,6 +891,7 @@ def test_labels_and_names_are_ordered_by_code_point_in_the_sql(
         "owners' balances by age": ['ORDER BY u.label COLLATE "C", u.id'],
         "vendors' bills by age": ['ORDER BY f.code, v.name COLLATE "C", v.id'],
     }
+    assert_statements_tie(books.association_id)
 
 
 @pytest.mark.django_db
