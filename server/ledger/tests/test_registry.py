@@ -57,6 +57,14 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
     "pay_vendor_bill": True,
 }
 
+# Which ledger commands an agent may propose and never carry out, whatever
+# level is set, copied by hand from docs/specs/m1-6-vendor-payments.md: the
+# two that can take cash out with no cash check and no spend cap. An agent
+# may carry out every other ledger command at the level `auto`.
+LEDGER_AGENT_MAY_NOT_EXECUTE = frozenset(
+    {"post_journal_entry", "reverse_journal_entry"}
+)
+
 
 def _ledger_commands() -> dict[str, Any]:
     return {
@@ -68,14 +76,16 @@ def _ledger_commands() -> dict[str, Any]:
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
     """The ledger registers its nine commands and no other, each under its
-    own name, for the roles its spec gives it, and exactly those its specs
-    name move money."""
+    own name, for the roles its spec gives it; exactly those its specs name
+    move money, and exactly those its specs name are closed to agents."""
     commands = _ledger_commands()
     assert set(commands) == set(LEDGER_ROLE_TABLE)
     assert set(LEDGER_MOVES_MONEY) == set(LEDGER_ROLE_TABLE)
+    assert LEDGER_AGENT_MAY_NOT_EXECUTE <= set(LEDGER_ROLE_TABLE)
     for name, command in commands.items():
         assert command.name == name
         assert command.moves_money is LEDGER_MOVES_MONEY[name]
+        assert command.agent_may_execute is (name not in LEDGER_AGENT_MAY_NOT_EXECUTE)
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}

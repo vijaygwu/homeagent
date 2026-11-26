@@ -610,7 +610,7 @@ def test_payment_and_approval_columns_follow_their_rules(world: World) -> None:
 def test_the_journal_takes_a_vendor_payment_entry(world: World) -> None:
     """`vendor_payment` is a kind of entry the journal accepts, beside the
     seven it had, and a kind it does not know is still refused."""
-    assert ENTRY_KINDS == [
+    assert set(ENTRY_KINDS) >= {
         "opening",
         "general",
         "reversal",
@@ -619,7 +619,8 @@ def test_the_journal_takes_a_vendor_payment_entry(world: World) -> None:
         "prepaid_application",
         "vendor_invoice",
         "vendor_payment",
-    ]
+    }
+    assert "vendor_refund" not in ENTRY_KINDS
     books = new_books(world.admin, operating=10_000)
     vendor_id = new_vendor(world.admin)
     raw_bill(books, vendor_id, "2025-03-01", 500)

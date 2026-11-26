@@ -469,26 +469,39 @@ def test_pay_vendor_bill_entry(
 def test_each_expense_account_is_paid_from_its_own_funds_cash(
     world: World, fresh: Books
 ) -> None:
-    """A bill coded to any of the twelve expense accounts is paid by a
-    debit to its own fund's payable and a credit to its own fund's cash."""
+    """A bill coded to the expense account of any of the twelve vendor
+    trades is paid by a debit to its own fund's payable and a credit to its
+    own fund's cash."""
     vendor_id = world.company.vendor_id
-    expenses = [
-        role for role, account in fresh.accounts.items() if account.type == "expense"
-    ]
-    assert len(expenses) == 12
-    for role in expenses:
-        bill_id = _approved_bill(world, fresh, 100, "2025-04-01", "2025-04-01", role)
-        paid = pay_bill(world.admin, bill_id, "2025-04-02", 100)
-        debit, credit = document_lines(UUID(paid["entry_id"]))
-        fund = debit[2]
-        assert fund == ("reserve" if role[8:] in RESERVE_TRADES else "operating")
-        assert debit == (1, f"{fund}_payable", fund, 100, None, vendor_id)
-        assert credit == (2, f"{fund}_cash", fund, -100, None, None)
+    assert len(OPERATING_TRADES) + len(RESERVE_TRADES) == 12
+    for fund, trades in (("operating", OPERATING_TRADES), ("reserve", RESERVE_TRADES)):
+        for trade in trades:
+            role = f"expense_{trade}"
+            assert fresh.accounts[role].type == "expense"
+            bill_id = _approved_bill(
+                world, fresh, 100, "2025-04-01", "2025-04-01", role
+            )
+            paid = pay_bill(world.admin, bill_id, "2025-04-02", 100)
+            debit, credit = document_lines(UUID(paid["entry_id"]))
+            assert debit == (1, f"{fund}_payable", fund, 100, None, vendor_id)
+            assert credit == (2, f"{fund}_cash", fund, -100, None, None)
     assert balance(fresh, "operating_cash", "2025-04-30") == 1_000_000 - 900
     assert balance(fresh, "reserve_cash", "2025-04-30") == 2_000_000 - 300
 
 
-# The three trades paid from the reserve fund, by the parent spec's chart.
+# The twelve vendor trades by the fund that pays them, written out by hand
+# from the chart in the parent spec.
+OPERATING_TRADES = (
+    "landscaping",
+    "pool",
+    "janitorial",
+    "pest_control",
+    "plumbing",
+    "electrical",
+    "hvac",
+    "general_handyman",
+    "tree_service",
+)
 RESERVE_TRADES = ("roofing", "painting", "paving")
 
 
@@ -1185,10 +1198,11 @@ def test_set_spend_cap_accepts_pay_vendor_bill(world: World, fresh: Books) -> No
             "payload.command_name: command_moves_no_money",
         ), name
     assert SpendCap.objects.count() == caps
-    movers = [
-        name for name, command in registered_commands().items() if command.moves_money
-    ]
-    assert movers == ["pay_vendor_bill", "test_spend"]
+    # Which commands move money is listed in full in the action layer's own
+    # test of the cap; this one is among them.
+    commands = registered_commands()
+    assert commands["pay_vendor_bill"].moves_money is True
+    assert commands["approve_vendor_bill"].moves_money is False
 
 
 # --- L6-9: replays -------------------------------------------------------------

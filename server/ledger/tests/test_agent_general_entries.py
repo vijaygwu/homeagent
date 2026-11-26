@@ -41,16 +41,21 @@ def _cash(books: Books, role: str) -> int:
     return balances[books.accounts[role].id]
 
 
-def test_only_the_two_general_commands_are_closed_to_agents() -> None:
-    """A command may be carried out by an agent unless it says otherwise,
-    and the two commands that post and reverse general entries, and no
-    other, say otherwise."""
+def test_the_two_general_commands_are_closed_to_agents() -> None:
+    """A command may be carried out by an agent unless it says otherwise.
+    The two commands that post and reverse general entries say otherwise,
+    and no command of the action layer itself does. Which other ledger
+    commands do is listed in test_registry.py, command by command."""
     assert Command.agent_may_execute is True
-    assert {
-        name
-        for name, command in registered_commands().items()
-        if not command.agent_may_execute
-    } == set(GENERAL_COMMANDS)
+    commands = registered_commands()
+    assert all(commands[name].agent_may_execute is False for name in GENERAL_COMMANDS)
+    of_the_action_layer = [
+        command
+        for command in commands.values()
+        if command.__module__.startswith("actions.commands.")
+    ]
+    assert len(of_the_action_layer) >= 14
+    assert all(command.agent_may_execute is True for command in of_the_action_layer)
 
 
 @pytest.mark.django_db
