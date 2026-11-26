@@ -209,3 +209,40 @@ th {
   font-weight: 600;
   margin: 0;
 }
+
+.bills tbody td {
+  vertical-align: top;
+}
+
+.row-form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 12rem;
+}
+
+.row-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.row-form input,
+.row-form select {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+button.quiet {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.row-form + .error,
+.bills button + .error {
+  margin-top: 0.5rem;
+}
