@@ -671,6 +671,81 @@ test("a person with two units has the link and the message in the row that was p
   ]);
 });
 
+// A link that is shown goes away when that person's access is changed: a
+// change of access spends every link made before it.
+test("a shown link goes away when the person's access is changed", async () => {
+  const address = `${window.location.origin}${LINK_PATH}`;
+  const guidance = /Give this link to the owner/;
+
+  // From the row itself.
+  let list = page([owner(1, "none"), owner(2, "active")]);
+  stubFetch({
+    [LIST]: () => json(200, list),
+    [INVITE]: () => {
+      list = page([owner(1, "invited"), owner(2, "active")]);
+      return invited(1);
+    },
+    [linkOf(1)]: () => json(200, { path: LINK_PATH }),
+    [ACCESS]: () => {
+      list = page([owner(1, "disabled"), owner(2, "active")]);
+      return accessSet(false);
+    },
+  });
+  const view = renderPage();
+  const row = await rowOf(owner(1, "none"));
+  await press(row, "Invite");
+  await vi.waitFor(() => expect(linkField(row).value).toBe(address));
+  expect(within(row).getByText(guidance)).toBeTruthy();
+  await press(row, "Disable");
+  await vi.waitFor(() => expect(buttonsIn(row)).toEqual(["Enable"]));
+  expect(cellTexts(row)[3]).toBe("Disabled");
+  expect(within(row).queryByLabelText("Sign-up link")).toBeNull();
+  expect(within(row).queryByText(guidance)).toBeNull();
+  expect(within(row).queryByRole("button", { name: "Copy" })).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  // From another row of the same person, who owns two units.
+  const person = owner(1, "none").person;
+  const twice = (state: State): Owner[] =>
+    [1, 2].map((number) => ({
+      ...owner(1, state),
+      unit: owner(number, state).unit,
+      person,
+    }));
+  list = page(twice("none"));
+  stubFetch({
+    [LIST]: () => json(200, list),
+    [INVITE]: () => {
+      list = page(twice("invited"));
+      return invited(1);
+    },
+    [linkOf(1)]: () => json(200, { path: LINK_PATH }),
+    [ACCESS]: () => {
+      list = page(twice("disabled"));
+      return accessSet(false);
+    },
+  });
+  renderPage();
+  const cells = await screen.findAllByText(person.full_name);
+  const [upper, lower] = cells.map((cell) => cell.closest("tr"));
+  if (!upper || !lower || cells.length !== 2) {
+    throw new Error(`${cells.length} rows for ${person.full_name}`);
+  }
+  await press(lower, "Invite");
+  await vi.waitFor(() => expect(linkField(lower).value).toBe(address));
+  await vi.waitFor(() =>
+    expect(buttonsIn(upper)).toEqual(["New link", "Disable"]),
+  );
+  // The other row is pressed: the link in this one is gone.
+  await press(upper, "Disable");
+  await vi.waitFor(() => expect(buttonsIn(lower)).toEqual(["Enable"]));
+  expect(buttonsIn(upper)).toEqual(["Enable"]);
+  expect(within(lower).queryByLabelText("Sign-up link")).toBeNull();
+  expect(within(lower).queryByText(guidance)).toBeNull();
+  expect(screen.queryByLabelText("Sign-up link")).toBeNull();
+});
+
 // The page says what it is doing, what went wrong, and when there is
 // nobody to show; and Load more appends the next page.
 test("shows its loading, failure and empty texts, and loads more", async () => {

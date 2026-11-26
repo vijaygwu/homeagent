@@ -2,7 +2,7 @@
 // protects=an owner can set a password, sign in and read a balance, is told plainly when a link is dead, and never sees the homes of whoever used the browser before;
 // fails_when=a page shows the wrong sentence, sends mismatched passwords, leaves the token in the address, draws another person's cached homes, or asks the staff endpoint who is signed in;
 // no_claim=requests are stubbed.
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { useLocation } from "react-router";
@@ -1065,9 +1065,14 @@ test("the home page shows its loading and failure texts", async () => {
     [UNITS]: () => json(500, { detail: "figure too large" }),
   });
   view = renderRoot("/portal");
+  // The failure text stands in place of the units: the header is there,
+  // and no unit, no table and nothing else under it.
   expect((await screen.findByRole("alert")).textContent).toBe(NOT_LOADED);
   expect(screen.getByText("Casey Morgan")).toBeTruthy();
   expect(screen.queryByText("No home is linked to this login.")).toBeNull();
+  expect(screen.queryAllByRole("heading")).toHaveLength(0);
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.getByRole("main").textContent).toBe(NOT_LOADED);
   view.unmount();
   queryClient.clear();
 
@@ -1094,6 +1099,39 @@ test("the home page shows its loading and failure texts", async () => {
     NOT_LOADED,
   );
   expect(within(section).queryByRole("table")).toBeNull();
+  cleanup();
+  queryClient.clear();
+
+  // The failure text stands in place of that unit's table only: the unit
+  // itself, the other units and their tables are all there.
+  const failing = unit(1, { balance_cents: 100 });
+  const sound = unit(2, { balance_cents: 30000 });
+  stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: () => json(200, OWNER),
+    [UNITS]: () => json(200, units([failing, sound])),
+    [activityOf(1)]: () => json(500, { detail: "Server error" }),
+    [activityOf(2)]: () => json(200, activity([charge("2025-01-01", 30000)])),
+  });
+  renderRoot("/portal");
+  const broken = await sectionOf(failing);
+  const whole = await sectionOf(sound);
+  expect((await within(broken).findByRole("alert")).textContent).toBe(
+    NOT_LOADED,
+  );
+  expect(within(broken).queryByRole("table")).toBeNull();
+  expect(
+    within(broken).getByText("You owe $1.00 as of 2025-02-28."),
+  ).toBeTruthy();
+  await vi.waitFor(() =>
+    expect(activityRows(whole)).toEqual([
+      ["2025-01-01", "Assessment 2025-01", "300.00", ""],
+    ]),
+  );
+  expect(within(whole).queryByRole("alert")).toBeNull();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getAllByRole("heading")).toHaveLength(2);
+  expect(screen.getByText(/To sign in again, use this address:/)).toBeTruthy();
 });
 
 // Anyone not signed in is sent to the sign-in address of the company the

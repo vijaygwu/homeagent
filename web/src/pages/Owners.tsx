@@ -136,7 +136,12 @@ async function takeLink(inviteId: string): Promise<Answer<string>> {
 }
 
 /** A link a staff member has just taken, to hand to the owner. */
-type ShownLink = { address: string; expiresOn: string };
+type ShownLink = {
+  address: string;
+  expiresOn: string;
+  /** When the person's access had last been changed, as the link was made. */
+  accessChangedAt: string | null;
+};
 
 type RowProps = {
   owner: Owner;
@@ -149,7 +154,14 @@ function OwnerRow({ owner, user, onRefresh }: RowProps) {
   // Kept in the row for as long as the page is open: fetching the list
   // again does not take a shown link away. Another link made for the row
   // replaces it.
-  const [link, setLink] = useState<ShownLink | null>(null);
+  const [made, setLink] = useState<ShownLink | null>(null);
+  // And it goes away when the person's access is changed, from this row,
+  // from another row of theirs or by somebody else: a change of access
+  // spends every link made before it.
+  const link =
+    made !== null && made.accessChangedAt === owner.access_changed_at
+      ? made
+      : null;
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -204,6 +216,8 @@ function OwnerRow({ owner, user, onRefresh }: RowProps) {
         setLink({
           address: `${window.location.origin}${taken.result}`,
           expiresOn: dayOf(invited.result.expiresAt),
+          // An invite does not change it: this is what the list says now.
+          accessChangedAt: owner.access_changed_at,
         });
       } else if (taken.kind === "refused" && taken.status === 404) {
         setMessage(CHANGED);
