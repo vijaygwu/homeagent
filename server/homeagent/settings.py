@@ -80,7 +80,9 @@ CSRF_COOKIE_SECURE = False
 CSRF_COOKIE_HTTPONLY = False
 CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
+# 2 MiB. A bank statement of 500 lines must fit, and the same text is up to
+# three times as large when a client writes its characters as JSON escapes.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2_097_152
 
 # Sign-in
 AUTH_USER_MODEL = "accounts.StaffUser"
