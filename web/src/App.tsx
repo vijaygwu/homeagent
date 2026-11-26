@@ -1,36 +1,18 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
-import { api, getStartupMe, type StaffUser } from "./api/client";
+import { api, type StaffUser } from "./api/client";
 import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
+import { Bills } from "./pages/Bills";
 import { SignIn } from "./pages/SignIn";
 import { TrialBalance } from "./pages/TrialBalance";
-
-const SESSION_KEY = ["session"];
-
-/** Runs once on start: get a CSRF cookie, then ask who is signed in. */
-async function startSession(): Promise<StaffUser | null> {
-  await api.GET("/api/auth/csrf");
-  const { data, response } = await getStartupMe();
-  if (data) {
-    return data;
-  }
-  if (response.status === 401) {
-    return null;
-  }
-  throw new Error(`GET /api/me answered ${response.status}`);
-}
+import { SESSION_KEY, useSession } from "./session";
 
 export function App() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const session = useQuery({
-    queryKey: SESSION_KEY,
-    queryFn: startSession,
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-  });
+  const session = useSession();
 
   if (session.isPending) {
     return <p className="status">Loading…</p>;
@@ -85,6 +67,10 @@ export function App() {
       <Route
         path="/associations/:associationId/trial-balance"
         element={signedInPage(<TrialBalance />)}
+      />
+      <Route
+        path="/associations/:associationId/bills"
+        element={signedInPage(<Bills />)}
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />

@@ -1,10 +1,10 @@
 """set_autonomy_level: how far agents may go with a command. A control command."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from django.db import models
-from pydantic import AfterValidator, BaseModel
+from pydantic import AfterValidator, BaseModel, model_validator
 from pydantic_core import PydanticCustomError
 
 from actions.actor import CommandContext
@@ -54,6 +54,19 @@ class SetAutonomyLevelPayload(CommandPayload):
     association_id: UUID | None = None
     command_name: Annotated[Text, AfterValidator(agent_command_name)]
     level: AutonomyLevel
+
+    @model_validator(mode="after")
+    def _level_the_command_allows(self) -> Self:
+        """A command an agent may only propose is never set to `auto`. It
+        may still be set to `suggest` or `off`."""
+        if (
+            self.level == "auto"
+            and not get_command(self.command_name).agent_may_execute
+        ):
+            raise PydanticCustomError(
+                "level_not_allowed", "an agent may only propose this command"
+            )
+        return self
 
 
 class SetAutonomyLevelResult(BaseModel):

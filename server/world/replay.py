@@ -3,9 +3,13 @@ closes a month for it.
 
 `replay()` reads world.json, id-map.json and events.jsonl from a folder,
 sets up the association's ledger, and issues one command per assessment,
-payment and vendor invoice dated on or before a day, in file order, as the
+owner payment, vendor invoice, approval of a bill and payment of a bill
+dated on or before a day, in file order. An approval and a payment of a
+bill run as the staff member the event names; everything else runs as the
 system actor. The numbered comments are the steps of "Replay" in
-docs/specs/m1-4-replay-close.md. It follows the loader's conventions:
+docs/specs/m1-4-replay-close.md, as amended by "Replay, oracle and
+`verify_ledger`" in docs/specs/m1-6-vendor-payments.md. It follows the
+loader's conventions:
 
 - every command carries an idempotency key built from the world's seed and
   scale, the command, the event's type and its `seq`, so a command that has
@@ -31,9 +35,10 @@ from uuid import UUID
 
 from django.db import transaction
 
+from accounts.models import StaffUser
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
-from ledger.models import Account
+from ledger.models import Account, VendorBill
 from tenancy.context import set_company
 from world.generator import EVENTS_FILE, SIDE_FILES
 from world.loader import (
@@ -56,6 +61,17 @@ EVENT_COMMANDS = {
     "assessment_due": "bill_assessment",
     "payment_received": "record_owner_payment",
     "vendor_invoice_received": "record_vendor_invoice",
+    "vendor_bill_approved": "approve_vendor_bill",
+    "vendor_payment_issued": "pay_vendor_bill",
+}
+
+# The events a staff member acts in, and the field that holds that member's
+# key. Their commands run as that member, never as the system actor: who
+# approved a bill and who paid it are part of what is recorded, and the two
+# must differ.
+EVENT_STAFF = {
+    "vendor_bill_approved": "approved_by",
+    "vendor_payment_issued": "paid_by",
 }
 
 
@@ -218,7 +234,73 @@ def event_payload(event: Json, target: Target, accounts: dict[str, Account]) -> 
             "expense_account_id": str(expense.id),
             "description": event["description"],
         }
+    if kind == "vendor_bill_approved":
+        return {"bill_id": _bill_id(event, target), "approved_on": event["date"]}
+    if kind == "vendor_payment_issued":
+        # The event's `account` stays behind: the bill's own fund decides
+        # which cash account pays. `verify_ledger` compares the two.
+        return {
+            "bill_id": _bill_id(event, target),
+            "paid_date": event["date"],
+            "amount_cents": event["amount_cents"],
+            "method": event["method"],
+            "check_number": event["check_number"],
+            "reference": event["reference"],
+        }
     raise ValueError(f"the replay issues no command for a {kind!r} event")
+
+
+def _bill_id(event: Json, target: Target) -> str:
+    """The id of the bill an approval or a payment is about: the one this
+    association holds from the event's vendor under its invoice number.
+    Raises ReplayError naming the event when there is none."""
+    vendor_id = target.id_map.get("vendors", {}).get(event["vendor"])
+    bill_id = (
+        None
+        if vendor_id is None
+        else VendorBill.objects.filter(
+            association_id=target.association_id,
+            vendor_id=vendor_id,
+            invoice_number=event["invoice_number"],
+        )
+        .values_list("id", flat=True)
+        .first()
+    )
+    if bill_id is None:
+        raise ReplayError(
+            f"{event['type']} {event['seq']}: {target.association_key} has no bill "
+            f"{event['invoice_number']} from {event['vendor']}"
+        )
+    return str(bill_id)
+
+
+def event_actor(
+    event: Json, target: Target, system: Actor, staff: dict[str, Actor]
+) -> Actor:
+    """Who the command that records `event` runs as: the staff member the
+    event names for an approval or a payment of a bill, and `system` for
+    everything else. `staff` keeps the actors already built, by staff key.
+    Raises ReplayError naming the event when its staff key is not in
+    id-map.json, or names no staff member."""
+    field = EVENT_STAFF.get(event["type"])
+    if field is None:
+        return system
+    key = event[field]
+    if key not in staff:
+        staff_id = target.id_map.get("staff", {}).get(key)
+        if staff_id is None:
+            raise ReplayError(
+                f"{event['type']} {event['seq']}: the staff key {key} is not in "
+                f"{ID_MAP_FILE}"
+            )
+        user = StaffUser.objects.filter(pk=staff_id).first()
+        if user is None:
+            raise ReplayError(
+                f"{event['type']} {event['seq']}: {ID_MAP_FILE} gives {key} an id "
+                "that is no staff member's"
+            )
+        staff[key] = Actor.for_staff(user)
+    return staff[key]
 
 
 def _ended(outcome: CommandOutcome) -> str:
@@ -268,8 +350,10 @@ def replay(
     `through`, or finish recording them. Returns the entry this run added
     to replay-report.json.
 
-    Raises ReplayError when the replay cannot go on; nothing of the batch
-    that failed is kept.
+    Raises ReplayError when the replay cannot go on: a command that ends
+    in anything but `executed`, an approval or a payment of a bill that is
+    not recorded, or one by a staff key that is not in id-map.json. Nothing
+    of the batch that failed is kept.
     """
     if batch_size < 1:
         raise ReplayError("the batch size must be at least 1")
@@ -281,6 +365,7 @@ def replay(
     if not events_path.exists():
         raise ReplayError(f"{events_path} does not exist; run generate_world first")
     actor = system_actor(target.company_id)
+    staff: dict[str, Actor] = {}
 
     started = monotonic()
     # 2. The ledger. It counts as one command, outside the batches.
@@ -311,7 +396,7 @@ def replay(
                     idempotency_key(
                         target.world, command, f"{event['type']}:{event['seq']}"
                     ),
-                    actor,
+                    event_actor(event, target, actor, staff),
                 )
                 issued += 1
                 # 5. Anything but `executed` stops the replay and rolls back

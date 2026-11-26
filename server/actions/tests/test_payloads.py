@@ -292,7 +292,7 @@ def test_spend_cap_refuses_commands_that_move_no_money() -> None:
     assert cap("no_such_command") == ["command_name: command_unknown"]
     assert cap("set_spend_cap") == ["command_name: command_is_control"]
     money_movers = [n for n, c in registered_commands().items() if c.moves_money]
-    assert money_movers == ["test_spend"]
+    assert money_movers == ["pay_vendor_bill", "test_spend"]
 
 
 def test_reject_reason_is_optional_and_up_to_2000_characters() -> None:

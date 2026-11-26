@@ -31,6 +31,8 @@ from ledger.models import (
     Period,
     PeriodBalance,
     VendorBill,
+    VendorBillApproval,
+    VendorPayment,
 )
 from tenancy.context import set_company
 from world.generator import EVENTS_FILE
@@ -55,6 +57,8 @@ CHECKS = (
     document_link_problems,
 )
 PAYABLE_ROLES = ("operating_payable", "reserve_payable")
+# The role of the cash account a payment's event names as `account`.
+CASH_ROLE_OF = {"operating": "operating_cash", "reserve": "reserve_cash"}
 
 
 def month_span(period: str) -> tuple[date, date]:
@@ -90,6 +94,12 @@ def _same_list(name: str, wanted: Sequence[Any], found: Sequence[Any]) -> Check:
         f"{len(found)} rows, row {at + 1} being "
         f"{found[at] if at < len(found) else 'absent'}",
     )
+
+
+def _actor(actor_type: str, actor_id: object) -> str:
+    """Who approved or paid, as one text: `staff:<id>`. The system actor has
+    no id and reads `system:None`, which no staff member's text equals."""
+    return f"{actor_type}:{actor_id}"
 
 
 def _same_amounts(
@@ -257,6 +267,108 @@ def ledger_checks(target: Target, period: str, want: Expected) -> list[Check]:
             ),
         )
     )
+    # An approval counts from the day it was given and a payment from the
+    # day it was made, whenever the bill was invoiced, so a month that was
+    # verified still verifies after later months are replayed. Each row
+    # carries the staff member who acted, and a payment the cash account it
+    # came out of. A bill is approved once and paid once, so two rows of a
+    # list differ in their first two places and sorting never compares a
+    # check number or a reference with a null.
+    checks.append(
+        _same_list(
+            "approvals",
+            sorted(
+                (
+                    ids["vendors"][vendor],
+                    number,
+                    dated,
+                    _actor("staff", ids["staff"][approved_by]),
+                )
+                for vendor, number, dated, approved_by in want.approvals
+            ),
+            sorted(
+                (str(vendor_id), number, dated.isoformat(), _actor(by_type, by_id))
+                for vendor_id, number, dated, by_type, by_id in (
+                    VendorBillApproval.objects.filter(
+                        association_id=association_id, approved_on__lte=last_day
+                    ).values_list(
+                        "bill__vendor_id",
+                        "bill__invoice_number",
+                        "approved_on",
+                        "approved_by_type",
+                        "approved_by_id",
+                    )
+                )
+            ),
+        )
+    )
+    checks.append(
+        _same_list(
+            "vendor payments",
+            sorted(
+                (
+                    ids["vendors"][vendor],
+                    number,
+                    dated,
+                    cents,
+                    method,
+                    check_number,
+                    reference,
+                    CASH_ROLE_OF[account],
+                    _actor("staff", ids["staff"][paid_by]),
+                )
+                for (
+                    vendor,
+                    number,
+                    dated,
+                    cents,
+                    method,
+                    check_number,
+                    reference,
+                    account,
+                    paid_by,
+                ) in want.vendor_payments
+            ),
+            sorted(
+                (
+                    str(vendor_id),
+                    number,
+                    dated.isoformat(),
+                    cents,
+                    method,
+                    check_number,
+                    reference,
+                    cash_role,
+                    _actor(by_type, by_id),
+                )
+                for (
+                    vendor_id,
+                    number,
+                    dated,
+                    cents,
+                    method,
+                    check_number,
+                    reference,
+                    cash_role,
+                    by_type,
+                    by_id,
+                ) in VendorPayment.objects.filter(
+                    association_id=association_id, paid_date__lte=last_day
+                ).values_list(
+                    "vendor_id",
+                    "bill__invoice_number",
+                    "paid_date",
+                    "amount_cents",
+                    "method",
+                    "check_number",
+                    "reference",
+                    "cash_account__role",
+                    "paid_by_type",
+                    "paid_by_id",
+                )
+            ),
+        )
+    )
 
     # Unit by unit and vendor by vendor: the sub-ledger lines against the
     # oracle's figures.
@@ -404,12 +516,21 @@ class Command(BaseCommand):
                 set_company(target.company_id)
                 checks = ledger_checks(target, period, want)
         except KeyError as exc:
-            # A unit or a vendor of the events that the loader never made.
+            # A unit, a vendor or a staff member of the events that the
+            # loader never made.
             raise CommandError(
                 f"{exc.args[0]} is not in {folder / ID_MAP_FILE}; run load_world"
             ) from exc
-        # One set-up, and one command per charge, payment and bill.
-        commands = 1 + len(want.charges) + len(want.payments) + len(want.bills)
+        # One set-up, and one command per charge, owner payment, bill,
+        # approval and vendor payment.
+        commands = (
+            1
+            + len(want.charges)
+            + len(want.payments)
+            + len(want.bills)
+            + len(want.approvals)
+            + len(want.vendor_payments)
+        )
         runs = _runs(report, target, last_day)
         if options["max_seconds"] is not None:
             checks += first_replay_checks(runs, commands, options["max_seconds"])

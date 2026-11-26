@@ -49,6 +49,14 @@ from ledger.tests.documents import (
     raw_payment,
     unit_balances,
 )
+from ledger.tests.payments import (
+    approve,
+    insert_approval,
+    insert_vendor_payment,
+    new_bill,
+    raw_payment_entry,
+    raw_vendor_payment,
+)
 from tenancy.context import set_company
 
 YEAR_END = "2025-12-31"
@@ -109,7 +117,11 @@ def test_the_fixtures_books_tie(two_companies: TwoCompanies) -> None:
         set_company(company.id)
         association_id = company.association_ids[0]
         books = books_of(association_id)
-        entries = JournalEntry.objects.filter(association_id=association_id)
+        # Read as of 2025-02-04: since M1 child 6 the fixture also pays its
+        # bill, with an entry dated the day after.
+        entries = JournalEntry.objects.filter(
+            association_id=association_id, entry_date__lte="2025-02-04"
+        )
         assert sorted(entries.values_list("kind", flat=True)) == [
             "assessment",
             "general",
@@ -767,3 +779,405 @@ def test_an_application_dated_before_its_charge_is_due_is_reported_at_once(
         ).count()
         == 1
     )
+
+
+# --- L6-11: each rule about approvals and payments can fail --------------------
+
+
+def _approved_bill(
+    world: World,
+    books: Books,
+    vendor_id: UUID,
+    amount_cents: int,
+    approved_on: str | None = "2025-03-10",
+    role: str = "manager",
+) -> UUID:
+    """A bill of `vendor_id` coded to plumbing and dated March 10, through
+    the commands: approved by the staff member with `role` on `approved_on`,
+    or left open if that is None."""
+    bill_id = new_bill(
+        world.admin, books, vendor_id, amount_cents, "2025-03-10", "expense_plumbing"
+    )
+    if approved_on is not None:
+        approve(world.actors[role], bill_id, approved_on)
+    return bill_id
+
+
+def _payment_with_no_lines(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """A payment row inserted with no lines behind it, pointing at an
+    existing entry."""
+    vendor_id = new_vendor(world.admin)
+    bill_id = _approved_bill(world, books, vendor_id, 500)
+    unrelated = executed(
+        "post_journal_entry",
+        books.entry(*OPERATING_PAIR, entry_date="2025-03-12"),
+        world.admin,
+    )["entry_id"]
+    sound()
+    insert_vendor_payment(books, bill_id, vendor_id, UUID(unrelated), "2025-03-12", 500)
+    return Damage(
+        "vendor_ledger_problems",
+        "2025-03-12",
+        f"vendor {vendor_id}: operating_payable lines sum to -500 cents as of "
+        "2025-03-12, its bills and payments give 0",
+        totals_agree=False,
+    )
+
+
+def _payments_exchanged(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """Two payments of equal amount to two vendors, each pointing at the
+    other's entry, so that every total still agrees."""
+    vendors = [new_vendor(world.admin), new_vendor(world.admin)]
+    bill_ids = [_approved_bill(world, books, vendor_id, 700) for vendor_id in vendors]
+    sound()
+    entry_ids = [
+        raw_payment_entry(books, vendor_id, "2025-03-12", 700) for vendor_id in vendors
+    ]
+    insert_vendor_payment(
+        books, bill_ids[0], vendors[0], entry_ids[1], "2025-03-12", 700
+    )
+    insert_vendor_payment(
+        books, bill_ids[1], vendors[1], entry_ids[0], "2025-03-12", 700
+    )
+    return Damage(
+        "document_link_problems",
+        "2025-03-12",
+        f"vendor_payment entry {min(entry_ids)} dated 2025-03-12: its lines "
+        "are not the lines its documents give",
+        totals_agree=True,
+    )
+
+
+def _payment_from_the_other_funds_cash(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """A payment whose cash account is the other fund's: a bill of the
+    operating fund paid from reserve cash, by an entry that keeps inside the
+    reserve fund, so that every total still agrees."""
+    vendor_id = new_vendor(world.admin)
+    bill_id = _approved_bill(world, books, vendor_id, 600)
+    sound()
+    payment_id, _ = raw_vendor_payment(
+        books, bill_id, vendor_id, "2025-03-12", 600, "reserve"
+    )
+    return Damage(
+        "document_link_problems",
+        "2025-03-12",
+        f"vendor payment {payment_id} dated 2025-03-12: its cash account is "
+        "not the cash account of the fund of its bill's expense account",
+        totals_agree=True,
+    )
+
+
+def _payment_of_an_unapproved_bill(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """A payment of a bill that has no approval."""
+    vendor_id = new_vendor(world.admin)
+    bill_id = _approved_bill(world, books, vendor_id, 500, approved_on=None)
+    sound()
+    payment_id, _ = raw_vendor_payment(books, bill_id, vendor_id, "2025-03-12", 500)
+    return Damage(
+        "document_link_problems",
+        "2025-03-12",
+        f"vendor payment {payment_id} dated 2025-03-12: its bill has no approval",
+        totals_agree=True,
+    )
+
+
+def _payment_before_its_approval(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """A payment dated before its approval."""
+    vendor_id = new_vendor(world.admin)
+    bill_id = _approved_bill(world, books, vendor_id, 500, approved_on="2025-03-15")
+    sound()
+    payment_id, _ = raw_vendor_payment(books, bill_id, vendor_id, "2025-03-14", 500)
+    return Damage(
+        "document_link_problems",
+        "2025-03-14",
+        f"vendor payment {payment_id} dated 2025-03-14: its bill was approved "
+        "on 2025-03-15",
+        totals_agree=True,
+    )
+
+
+def _approval_before_its_invoice(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """An approval dated before its invoice."""
+    vendor_id = new_vendor(world.admin)
+    bill_id = _approved_bill(world, books, vendor_id, 500, approved_on=None)
+    sound()
+    approval_id = insert_approval(books, bill_id, "2025-03-09")
+    return Damage(
+        "document_link_problems",
+        "2025-03-09",
+        f"approval {approval_id} is dated 2025-03-09; its bill is dated 2025-03-10",
+        totals_agree=True,
+    )
+
+
+def _payer_is_the_approver(
+    world: World, books: Books, sound: Callable[[], None]
+) -> Damage:
+    """A payment whose payer is its bill's approver."""
+    vendor_id = new_vendor(world.admin)
+    bill_id = _approved_bill(world, books, vendor_id, 500, role="accountant")
+    sound()
+    payment_id, _ = raw_vendor_payment(
+        books,
+        bill_id,
+        vendor_id,
+        "2025-03-12",
+        500,
+        paid_by_type="staff",
+        paid_by_id=world.staff_ids["accountant"],
+    )
+    return Damage(
+        "document_link_problems",
+        "2025-03-12",
+        f"vendor payment {payment_id} dated 2025-03-12: its payer is the actor "
+        "that approved its bill",
+        totals_agree=True,
+    )
+
+
+# The seven kinds of damage of L6-11, by the check that guards against each.
+# They are kept apart from the nine above: the tests of children 3 and 4
+# that run those nine say nine, and stay as they are.
+PAYMENT_DAMAGE: dict[str, Builder] = {
+    "a payment with no lines behind it": _payment_with_no_lines,
+    "two payments pointing at each other's entry": _payments_exchanged,
+    "a payment from the other fund's cash": _payment_from_the_other_funds_cash,
+    "a payment of a bill with no approval": _payment_of_an_unapproved_bill,
+    "a payment dated before its approval": _payment_before_its_approval,
+    "an approval dated before its invoice": _approval_before_its_invoice,
+    "a payment by the bill's approver": _payer_is_the_approver,
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", PAYMENT_DAMAGE)
+def test_checks_catch_broken_payments(world: World, kind: str) -> None:
+    """protects=each new rule is able to fail, including when every total
+    still agrees;
+    fails_when=a deliberately broken payment or approval passes;
+    no_claim=seven kinds of damage only.
+    """
+    assert len(PAYMENT_DAMAGE) == 7
+    books = _sound_books(world)
+    association_id = books.association_id
+    was_sound: list[bool] = []
+
+    def sound() -> None:
+        # Straight before the damage, with everything the damage will be
+        # done to already in place, the books tie on every date.
+        check_constraints_now()
+        assert_ties(association_id)
+        assert problems(association_id, YEAR_END) == no_problems()
+        was_sound.append(True)
+
+    damage = PAYMENT_DAMAGE[kind](world, books, sound)
+
+    assert was_sound == [True]
+    # The rows are ones the database accepts: every entry balances and has
+    # the lines it declares.
+    check_constraints_now()
+    assert set(fund_totals(association_id, day(YEAR_END)).values()) == {0}
+    # The check that guards against this damage reports it, from the date
+    # the damage is dated and not before.
+    assert problems(association_id, _day_before(damage.dated)) == no_problems()
+    for as_of in (damage.dated, YEAR_END):
+        found = problems(association_id, as_of)
+        assert found[damage.check], (kind, as_of)
+        if damage.totals_agree:
+            # Every total still agrees: no other check can see it.
+            assert {
+                name: reported
+                for name, reported in found.items()
+                if name != damage.check
+            } == {name: [] for name in CHECKS if name != damage.check}, kind
+    assert damage.reported in problems(association_id, damage.dated)[damage.check]
+
+
+def test_the_seven_kinds_of_payment_damage_cover_both_checks() -> None:
+    """The second damage table names seven kinds, its builders are
+    documented with the words of L6-11, and it shares no name with the
+    first."""
+    assert len(PAYMENT_DAMAGE) == 7
+    assert all(builder.__doc__ for builder in PAYMENT_DAMAGE.values())
+    assert not set(PAYMENT_DAMAGE) & set(DAMAGE)
+    assert len(set(PAYMENT_DAMAGE.values())) == 7
+
+
+@pytest.mark.django_db
+def test_each_rule_about_payments_reports_on_its_own(world: World) -> None:
+    """Each rule about a bill's payment that the seven kinds of damage do
+    not single out reports its own problem: a `vendor_payment` entry with no
+    payment, one with two, a payment that points at an entry of another
+    date, in scope and out of it, at a `general` entry, one that names
+    another vendor than its bill's, and one of another amount than its
+    bill's. A payable account's lines are compared with the payments from
+    that fund's cash, so a payment the journal does not hold is reported."""
+    books = _sound_books(world)
+    association_id = books.association_id
+    as_of = day("2025-03-31")
+    seen: list[str] = []
+
+    def new_problems() -> list[str]:
+        check_constraints_now()
+        found = [
+            problem
+            for problem in document_link_problems(association_id, as_of)
+            if problem not in seen
+        ]
+        seen.extend(found)
+        return found
+
+    def a_vendor_and_a_bill(amount_cents: int = 100) -> tuple[UUID, UUID]:
+        vendor_id = new_vendor(world.admin)
+        return vendor_id, _approved_bill(world, books, vendor_id, amount_cents)
+
+    assert new_problems() == []
+
+    # A vendor_payment entry no payment points at.
+    vendor_id, _ = a_vendor_and_a_bill()
+    alone = raw_payment_entry(books, vendor_id, "2025-03-12", 100)
+    assert new_problems() == [
+        (
+            f"vendor_payment entry {alone} dated 2025-03-12: 0 vendor payments point "
+            "at it, not 1"
+        )
+    ]
+
+    # One that two payments point at. Each payment is right in itself.
+    vendor_id, first_bill = a_vendor_and_a_bill()
+    second_bill = _approved_bill(world, books, vendor_id, 100)
+    shared = raw_payment_entry(books, vendor_id, "2025-03-12", 100)
+    for bill_id in (first_bill, second_bill):
+        insert_vendor_payment(books, bill_id, vendor_id, shared, "2025-03-12", 100)
+    assert new_problems() == [
+        (
+            f"vendor_payment entry {shared} dated 2025-03-12: 2 vendor payments point "
+            "at it, not 1"
+        )
+    ]
+
+    # A payment that points at an entry of a later date, which is out of
+    # scope; the link is followed to it all the same.
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    later = raw_payment_entry(books, vendor_id, "2025-04-05", 100)
+    early = insert_vendor_payment(books, bill_id, vendor_id, later, "2025-03-20", 100)
+    assert new_problems() == [
+        (
+            f"vendor payment {early} dated 2025-03-20 points at the vendor_payment "
+            f"entry {later} dated 2025-04-05"
+        )
+    ]
+
+    # The same with both in scope: the entry says so as well.
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    misdated = raw_payment_entry(books, vendor_id, "2025-03-18", 100)
+    payment_id = insert_vendor_payment(
+        books, bill_id, vendor_id, misdated, "2025-03-20", 100
+    )
+    assert new_problems() == [
+        (
+            f"vendor_payment entry {misdated} dated 2025-03-18: its payment was made "
+            "2025-03-20"
+        ),
+        (
+            f"vendor payment {payment_id} dated 2025-03-20 points at the "
+            f"vendor_payment entry {misdated} dated 2025-03-18"
+        ),
+    ]
+
+    # A payment that points at a general entry of its own date.
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    general = UUID(
+        executed(
+            "post_journal_entry",
+            books.entry(*OPERATING_PAIR, entry_date="2025-03-20"),
+            world.admin,
+        )["entry_id"]
+    )
+    payment_id = insert_vendor_payment(
+        books, bill_id, vendor_id, general, "2025-03-20", 100
+    )
+    assert new_problems() == [
+        (
+            f"vendor payment {payment_id} dated 2025-03-20 points at the general "
+            f"entry {general} dated 2025-03-20"
+        )
+    ]
+    # The vendor's payable has no line for it, which is the vendor check's
+    # to say, with the payment named among what it compared.
+    assert (
+        f"vendor {vendor_id}: operating_payable lines sum to -100 cents as of "
+        "2025-03-31, its bills and payments give 0"
+    ) in vendor_ledger_problems(association_id, as_of)
+
+    # A payment that names another vendor than its bill's. Its entry is the
+    # one the bill gives.
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    other_vendor = new_vendor(world.admin)
+    entry_id = raw_payment_entry(books, vendor_id, "2025-03-20", 100)
+    payment_id = insert_vendor_payment(
+        books, bill_id, other_vendor, entry_id, "2025-03-20", 100
+    )
+    assert new_problems() == [
+        (
+            f"vendor payment {payment_id} dated 2025-03-20 names the vendor "
+            f"{other_vendor}; its bill is from the vendor {vendor_id}"
+        )
+    ]
+
+    # A payment of another amount than its bill's, behind an entry of the
+    # payment's own amount.
+    vendor_id, bill_id = a_vendor_and_a_bill(100)
+    payment_id, _ = raw_vendor_payment(books, bill_id, vendor_id, "2025-03-20", 90)
+    assert new_problems() == [
+        (
+            f"vendor payment {payment_id} dated 2025-03-20 is of 90 cents; its bill "
+            "is of 100"
+        )
+    ]
+
+    # A bill of the operating fund paid from reserve cash, by an entry that
+    # stays inside the reserve fund. The entry is not the one the bill
+    # gives, and the payment names the wrong account: each rule says so.
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    payment_id, entry_id = raw_vendor_payment(
+        books, bill_id, vendor_id, "2025-03-20", 100, "reserve"
+    )
+    assert new_problems() == [
+        (
+            f"vendor_payment entry {entry_id} dated 2025-03-20: its lines are "
+            "not the lines its documents give"
+        ),
+        (
+            f"vendor payment {payment_id} dated 2025-03-20: its cash account is "
+            "not the cash account of the fund of its bill's expense account"
+        ),
+    ]
+
+    # A sound payment adds no problem to any check: one made by an agent,
+    # on the very day the bill was invoiced and approved.
+    before = problems(association_id, as_of)
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    raw_vendor_payment(
+        books,
+        bill_id,
+        vendor_id,
+        "2025-03-10",
+        100,
+        paid_by_type="agent",
+        paid_by_id=world.company.agent_id,
+    )
+    check_constraints_now()
+    assert problems(association_id, as_of) == before

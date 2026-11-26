@@ -51,6 +51,10 @@ class PostJournalEntry(Command):
     Payload = PostJournalEntryPayload
     Result = PostJournalEntryResult
     permission_roles = ADMIN_ACCOUNTANT
+    # A general entry can take cash out, against an expense or as the four
+    # lines of a transfer, with no cash check and no spend cap. A person
+    # with the role may post one; an agent may only propose it.
+    agent_may_execute = False
 
     @staticmethod
     def references(

@@ -141,6 +141,11 @@ def execute(
     if actor.type == "agent":
         # 7. Autonomy level.
         level = autonomy_level(call.association_id, command.name)
+        # A command an agent may only propose: a stored `auto` is read as
+        # `suggest`, so a row written before the rule existed, or around
+        # set_autonomy_level, cannot carry it out either.
+        if level == "auto" and not command.agent_may_execute:
+            level = "suggest"
         if level == "off":
             return _conclude(call, "blocked_off", error_code="blocked_off")
         if level == "suggest":

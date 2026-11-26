@@ -28,9 +28,9 @@ from ledger.tests.documents import bill_payload, invoice_payload, payment_payloa
 from tenancy.context import set_company
 
 # The staff roles allowed to call each ledger command, copied by hand from
-# docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md and
-# docs/specs/m1-4-replay-close.md so that a change to a command's
-# permission_roles has to be made in two places.
+# docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md,
+# docs/specs/m1-4-replay-close.md and docs/specs/m1-6-vendor-payments.md so
+# that a change to a command's permission_roles has to be made in two places.
 LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "set_up_ledger": frozenset({"admin", "accountant"}),
     "post_journal_entry": frozenset({"admin", "accountant"}),
@@ -39,7 +39,31 @@ LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "record_owner_payment": frozenset({"admin", "accountant"}),
     "record_vendor_invoice": frozenset({"admin", "manager", "accountant"}),
     "close_period": frozenset({"admin", "accountant"}),
+    "approve_vendor_bill": frozenset({"admin", "manager", "accountant"}),
+    "pay_vendor_bill": frozenset({"admin", "accountant"}),
 }
+
+# Which ledger commands move money, and so are held to the spend cap, copied
+# by hand from the same specs: `pay_vendor_bill` alone.
+LEDGER_MOVES_MONEY: dict[str, bool] = {
+    "set_up_ledger": False,
+    "post_journal_entry": False,
+    "reverse_journal_entry": False,
+    "bill_assessment": False,
+    "record_owner_payment": False,
+    "record_vendor_invoice": False,
+    "close_period": False,
+    "approve_vendor_bill": False,
+    "pay_vendor_bill": True,
+}
+
+# Which ledger commands an agent may propose and never carry out, whatever
+# level is set, copied by hand from docs/specs/m1-6-vendor-payments.md: the
+# two that can take cash out with no cash check and no spend cap. An agent
+# may carry out every other ledger command at the level `auto`.
+LEDGER_AGENT_MAY_NOT_EXECUTE = frozenset(
+    {"post_journal_entry", "reverse_journal_entry"}
+)
 
 
 def _ledger_commands() -> dict[str, Any]:
@@ -51,13 +75,17 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its seven commands and no other, each under its
-    own name, for the roles its spec gives it, and none of them moves money."""
+    """The ledger registers its nine commands and no other, each under its
+    own name, for the roles its spec gives it; exactly those its specs name
+    move money, and exactly those its specs name are closed to agents."""
     commands = _ledger_commands()
     assert set(commands) == set(LEDGER_ROLE_TABLE)
+    assert set(LEDGER_MOVES_MONEY) == set(LEDGER_ROLE_TABLE)
+    assert LEDGER_AGENT_MAY_NOT_EXECUTE <= set(LEDGER_ROLE_TABLE)
     for name, command in commands.items():
         assert command.name == name
-        assert command.moves_money is False
+        assert command.moves_money is LEDGER_MOVES_MONEY[name]
+        assert command.agent_may_execute is (name not in LEDGER_AGENT_MAY_NOT_EXECUTE)
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
@@ -70,7 +98,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the seven ledger commands when Django
+    """A new Python process registers the nine ledger commands when Django
     starts, with and without TESTING. Checked in fresh processes, because
     this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
@@ -143,6 +171,31 @@ CROSS_COMPANY: dict[str, list[Build]] = {
         lambda a, b, theirs, b_entry: {
             "association_id": str(b.association_ids[1]),
             "period": "2025-01",
+        },
+    ],
+    # B's one bill, which is already approved and paid. A's call must not
+    # get far enough to find that out.
+    "approve_vendor_bill": [
+        lambda a, b, theirs, b_entry: {"bill_id": str(b.bill_id)},
+        lambda a, b, theirs, b_entry: {
+            "bill_id": str(b.bill_id),
+            "approved_on": "2025-03-01",
+        },
+    ],
+    "pay_vendor_bill": [
+        lambda a, b, theirs, b_entry: {
+            "bill_id": str(b.bill_id),
+            "paid_date": "2025-03-10",
+            "amount_cents": 12_500,
+            "method": "check",
+            "check_number": 2001,
+        },
+        lambda a, b, theirs, b_entry: {
+            "bill_id": str(b.bill_id),
+            "paid_date": "2025-03-10",
+            "amount_cents": 12_500,
+            "method": "ach",
+            "reference": "ACH-CROSS-COMPANY",
         },
     ],
 }
@@ -283,7 +336,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 18
+    assert calls == 22
 
     set_company(b.id)
     assert table_rows() == b_before

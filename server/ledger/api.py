@@ -1,5 +1,6 @@
-"""Read endpoints for the ledger: an association's periods, and its trial
-balance by fund for one month. Nothing here changes a row."""
+"""Read endpoints for the ledger: an association's periods, its trial
+balance by fund for one month, and its vendor bills with the approval and
+the payment of each. Nothing here changes a row."""
 
 import datetime
 from collections.abc import Sequence
@@ -8,12 +9,14 @@ from typing import Any, Literal
 from uuid import UUID
 
 from django.db import connection
-from ninja import Query, Router, Schema, Status
+from ninja import Field, Query, Router, Schema, Status
+from ninja.errors import ValidationError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from audit.api import iso_utc
-from ledger.models import Period
+from ledger.models import Fund, Period
 from ledger.types import Month
+from tenancy.api import decode_cursor, encode_cursor
 
 router = Router()
 
@@ -280,3 +283,199 @@ def trial_balance(
         return Status(200, build_trial_balance(rows))
     except FigureTooLarge:
         return Status(500, {"detail": "figure too large"})
+
+
+# --- Bills ---------------------------------------------------------------------
+
+BillStatus = Literal["open", "approved", "paid"]
+
+
+class BillListParams(Schema):
+    # Absent means every bill.
+    status: BillStatus | None = None
+    cursor: str | None = None
+    limit: int = Field(50, ge=1, le=200)
+
+
+class BillVendorOut(Schema):
+    id: UUID
+    name: str
+
+
+class BillActorOut(Schema):
+    type: Literal["staff", "agent", "system"]
+    # Null for the system actor.
+    id: UUID | None
+    # The staff member's email; null for an agent and for the system actor.
+    email: str | None
+
+
+class BillApprovalOut(Schema):
+    approved_on: datetime.date
+    by: BillActorOut
+
+
+class BillPaymentOut(Schema):
+    paid_date: datetime.date
+    method: Literal["check", "ach"]
+    # Set for a check, null for a bank transfer.
+    check_number: int | None
+    # Set for a bank transfer, null for a check.
+    reference: str | None
+    by: BillActorOut
+
+
+class BillOut(Schema):
+    id: UUID
+    vendor: BillVendorOut
+    invoice_number: str
+    invoice_date: datetime.date
+    description: str
+    amount_cents: int
+    # The fund of the bill's expense account, which is the fund that pays.
+    fund: Literal["operating", "reserve"]
+    status: BillStatus
+    approval: BillApprovalOut | None
+    payment: BillPaymentOut | None
+
+
+class BillPage(Schema):
+    items: list[BillOut]
+    next_cursor: str | None
+
+
+# A bill's state is not stored: it is paid if a payment exists, approved if
+# an approval exists and no payment, and open with neither.
+_BILL_STATUS_SQL = {
+    "open": " AND a.id IS NULL AND p.id IS NULL",
+    "approved": " AND a.id IS NOT NULL AND p.id IS NULL",
+    "paid": " AND p.id IS NOT NULL",
+}
+
+# One statement gives each bill with its approval and its payment, so a row
+# of the response is one moment of the database: a bill is never listed as
+# open beside an approval that committed while the page was built.
+_BILLS_SQL = """
+SELECT b.id, b.invoice_number, b.invoice_date, b.description, b.amount_cents,
+       v.id, v.name, f.code,
+       a.id, a.approved_on, a.approved_by_type, a.approved_by_id, approver.email,
+       p.id, p.paid_date, p.method, p.check_number, p.reference,
+       p.paid_by_type, p.paid_by_id, payer.email
+FROM vendor_bill b
+JOIN vendor v ON v.id = b.vendor_id
+JOIN ledger_account x ON x.id = b.expense_account_id
+JOIN ledger_fund f ON f.id = x.fund_id
+LEFT JOIN vendor_bill_approval a ON a.bill_id = b.id
+LEFT JOIN vendor_payment p ON p.bill_id = b.id
+LEFT JOIN staff_user approver
+  ON a.approved_by_type = 'staff' AND approver.id = a.approved_by_id
+LEFT JOIN staff_user payer
+  ON p.paid_by_type = 'staff' AND payer.id = p.paid_by_id
+WHERE b.association_id = %s{status}{after}
+ORDER BY b.invoice_date DESC, b.id DESC
+LIMIT %s
+"""
+_AFTER_CURSOR_SQL = " AND (b.invoice_date, b.id) < (%s, %s)"
+
+
+def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
+    """One row of the statement above as an item of the response."""
+    (
+        bill_id,
+        invoice_number,
+        invoice_date,
+        description,
+        amount_cents,
+        vendor_id,
+        vendor_name,
+        fund_code,
+        approval_id,
+        approved_on,
+        approved_by_type,
+        approved_by_id,
+        approver_email,
+        payment_id,
+        paid_date,
+        method,
+        check_number,
+        reference,
+        paid_by_type,
+        paid_by_id,
+        payer_email,
+    ) = row
+    approval = None
+    if approval_id is not None:
+        approval = {
+            "approved_on": approved_on,
+            "by": {
+                "type": approved_by_type,
+                "id": approved_by_id,
+                "email": approver_email,
+            },
+        }
+    payment = None
+    if payment_id is not None:
+        payment = {
+            "paid_date": paid_date,
+            "method": method,
+            "check_number": check_number,
+            "reference": reference,
+            "by": {"type": paid_by_type, "id": paid_by_id, "email": payer_email},
+        }
+    if payment is not None:
+        status = "paid"
+    elif approval is not None:
+        status = "approved"
+    else:
+        status = "open"
+    return {
+        "id": bill_id,
+        "vendor": {"id": vendor_id, "name": vendor_name},
+        "invoice_number": invoice_number,
+        "invoice_date": invoice_date,
+        "description": description,
+        "amount_cents": amount_cents,
+        "fund": fund_code,
+        "status": status,
+        "approval": approval,
+        "payment": payment,
+    }
+
+
+@router.get(
+    "/associations/{association_id}/bills",
+    auth=StaffSessionAuth(),
+    response={200: BillPage, 404: DetailOut},
+)
+def list_bills(
+    request: StaffRequest, association_id: UUID, params: Query[BillListParams]
+) -> Status[dict[str, Any]]:
+    """An association's vendor bills, newest invoice date first, each with
+    its status, its approval and its payment, one page at a time."""
+    # No fund: the association is not this company's, or has no ledger.
+    if not Fund.objects.filter(association_id=association_id).exists():
+        return Status(404, _NOT_FOUND)
+    sql_params: list[Any] = [association_id]
+    after = ""
+    if params.cursor:
+        try:
+            invoice_date, bill_id = decode_cursor(params.cursor)
+            sql_params += [datetime.date.fromisoformat(invoice_date), bill_id]
+        except ValueError as exc:
+            raise ValidationError(
+                [{"type": "value_error", "loc": ["query", "cursor"], "msg": str(exc)}]
+            ) from exc
+        after = _AFTER_CURSOR_SQL
+    status = "" if params.status is None else _BILL_STATUS_SQL[params.status]
+    # One row more than asked for: its presence means another page exists.
+    sql_params.append(params.limit + 1)
+    with connection.cursor() as cursor:
+        cursor.execute(_BILLS_SQL.format(status=status, after=after), sql_params)
+        rows = cursor.fetchall()
+    page = [_bill_out(row) for row in rows[: params.limit]]
+    next_cursor = (
+        encode_cursor(page[-1]["invoice_date"].isoformat(), page[-1]["id"])
+        if len(rows) > params.limit
+        else None
+    )
+    return Status(200, {"items": page, "next_cursor": next_cursor})

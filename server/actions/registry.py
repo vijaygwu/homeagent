@@ -68,6 +68,10 @@ class Command:
     permission_roles: ClassVar[frozenset[str]]
     # Whether the spend cap applies. No M0 command moves money.
     moves_money: ClassVar[bool] = False
+    # Whether an agent may carry the command out at the level `auto`. False
+    # for a command that can take cash out with no cash check and no spend
+    # cap: an agent can propose it and nothing more, whatever level is set.
+    agent_may_execute: ClassVar[bool] = True
 
     @staticmethod
     def amount_cents(payload: Any) -> int:

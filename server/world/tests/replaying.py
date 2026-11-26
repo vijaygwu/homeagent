@@ -18,7 +18,13 @@ PERIOD = "2025-01"
 MONTH_END = "2025-01-31"
 # The event types the replay records, written out here and not imported
 # from it.
-MONEY_TYPES = ("assessment_due", "payment_received", "vendor_invoice_received")
+MONEY_TYPES = (
+    "assessment_due",
+    "payment_received",
+    "vendor_invoice_received",
+    "vendor_bill_approved",
+    "vendor_payment_issued",
+)
 REPLAY_REPORT_FILE = "replay-report.json"
 
 

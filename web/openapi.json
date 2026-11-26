@@ -42,6 +42,53 @@
         "title": "ApproveProposalResult",
         "type": "object"
       },
+      "ApproveVendorBillPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved On"
+          },
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bill_id"
+        ],
+        "title": "ApproveVendorBillPayload",
+        "type": "object"
+      },
+      "ApproveVendorBillResult": {
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "approved_on": {
+            "format": "date",
+            "title": "Approved On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "approved_on"
+        ],
+        "title": "ApproveVendorBillResult",
+        "type": "object"
+      },
       "AssignStaffPayload": {
         "additionalProperties": false,
         "properties": {
@@ -394,6 +441,67 @@
         "title": "AuditPage",
         "type": "object"
       },
+      "BillActorOut": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "type": {
+            "enum": [
+              "staff",
+              "agent",
+              "system"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "email"
+        ],
+        "title": "BillActorOut",
+        "type": "object"
+      },
+      "BillApprovalOut": {
+        "properties": {
+          "approved_on": {
+            "format": "date",
+            "title": "Approved On",
+            "type": "string"
+          },
+          "by": {
+            "$ref": "#/components/schemas/BillActorOut"
+          }
+        },
+        "required": [
+          "approved_on",
+          "by"
+        ],
+        "title": "BillApprovalOut",
+        "type": "object"
+      },
       "BillAssessmentPayload": {
         "additionalProperties": false,
         "properties": {
@@ -458,6 +566,224 @@
           "applied_cents"
         ],
         "title": "BillAssessmentResult",
+        "type": "object"
+      },
+      "BillListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "approved",
+                  "paid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "BillListParams",
+        "type": "object"
+      },
+      "BillOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillApprovalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fund": {
+            "enum": [
+              "operating",
+              "reserve"
+            ],
+            "title": "Fund",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillPaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "approved",
+              "paid"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/BillVendorOut"
+          }
+        },
+        "required": [
+          "id",
+          "vendor",
+          "invoice_number",
+          "invoice_date",
+          "description",
+          "amount_cents",
+          "fund",
+          "status",
+          "approval",
+          "payment"
+        ],
+        "title": "BillOut",
+        "type": "object"
+      },
+      "BillPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BillOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "BillPage",
+        "type": "object"
+      },
+      "BillPaymentOut": {
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/BillActorOut"
+          },
+          "check_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Number"
+          },
+          "method": {
+            "enum": [
+              "check",
+              "ach"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_date": {
+            "format": "date",
+            "title": "Paid Date",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "paid_date",
+          "method",
+          "check_number",
+          "reference",
+          "by"
+        ],
+        "title": "BillPaymentOut",
+        "type": "object"
+      },
+      "BillVendorOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BillVendorOut",
         "type": "object"
       },
       "ClosePeriodPayload": {
@@ -586,6 +912,49 @@
           "result"
         ],
         "title": "Command_approve_proposal_Response",
+        "type": "object"
+      },
+      "Command_approve_vendor_bill_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ApproveVendorBillPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_approve_vendor_bill_Body",
+        "type": "object"
+      },
+      "Command_approve_vendor_bill_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ApproveVendorBillResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_approve_vendor_bill_Response",
         "type": "object"
       },
       "Command_assign_staff_Body": {
@@ -930,6 +1299,49 @@
           "result"
         ],
         "title": "Command_create_vendor_Response",
+        "type": "object"
+      },
+      "Command_pay_vendor_bill_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PayVendorBillPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_pay_vendor_bill_Body",
+        "type": "object"
+      },
+      "Command_pay_vendor_bill_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PayVendorBillResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_pay_vendor_bill_Response",
         "type": "object"
       },
       "Command_post_journal_entry_Body": {
@@ -1804,6 +2216,89 @@
           }
         },
         "title": "PageParams",
+        "type": "object"
+      },
+      "PayVendorBillPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          },
+          "check_number": {
+            "anyOf": [
+              {
+                "maximum": 999999999,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Number"
+          },
+          "method": {
+            "enum": [
+              "check",
+              "ach"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_date": {
+            "format": "date",
+            "title": "Paid Date",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "bill_id",
+          "paid_date",
+          "amount_cents",
+          "method"
+        ],
+        "title": "PayVendorBillPayload",
+        "type": "object"
+      },
+      "PayVendorBillResult": {
+        "properties": {
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "payment_id": {
+            "format": "uuid",
+            "title": "Payment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_id",
+          "entry_id"
+        ],
+        "title": "PayVendorBillResult",
         "type": "object"
       },
       "PeriodList": {
@@ -3049,6 +3544,101 @@
         "summary": "List Associations"
       }
     },
+    "/api/associations/{association_id}/bills": {
+      "get": {
+        "description": "An association's vendor bills, newest invoice date first, each with\nits status, its approval and its payment, one page at a time.",
+        "operationId": "ledger_api_list_bills",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "approved",
+                    "paid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Bills"
+      }
+    },
     "/api/associations/{association_id}/periods": {
       "get": {
         "description": "The periods of an association's ledger, in date order.",
@@ -3437,6 +4027,91 @@
           }
         ],
         "summary": "Command Approve Proposal"
+      }
+    },
+    "/api/commands/approve_vendor_bill": {
+      "post": {
+        "description": "Run the approve_vendor_bill command as the signed-in staff user.",
+        "operationId": "command_approve_vendor_bill",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_approve_vendor_bill_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_approve_vendor_bill_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Approve Vendor Bill"
       }
     },
     "/api/commands/assign_staff": {
@@ -4117,6 +4792,91 @@
           }
         ],
         "summary": "Command Create Vendor"
+      }
+    },
+    "/api/commands/pay_vendor_bill": {
+      "post": {
+        "description": "Run the pay_vendor_bill command as the signed-in staff user.",
+        "operationId": "command_pay_vendor_bill",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_pay_vendor_bill_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_pay_vendor_bill_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Pay Vendor Bill"
       }
     },
     "/api/commands/post_journal_entry": {

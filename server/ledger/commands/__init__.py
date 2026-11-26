@@ -14,5 +14,7 @@ for _module in (
     "record_owner_payment",
     "record_vendor_invoice",
     "close_period",
+    "approve_vendor_bill",
+    "pay_vendor_bill",
 ):
     import_module(f"{__name__}.{_module}")

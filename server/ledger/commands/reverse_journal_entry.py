@@ -46,6 +46,10 @@ class ReverseJournalEntry(Command):
     Payload = ReverseJournalEntryPayload
     Result = ReverseJournalEntryResult
     permission_roles = ADMIN_ACCOUNTANT
+    # Reversing a general entry that brought cash in takes that cash out,
+    # with no cash check and no spend cap. A person with the role may do it;
+    # an agent may only propose it.
+    agent_may_execute = False
 
     @staticmethod
     def references(
