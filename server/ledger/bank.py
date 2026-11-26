@@ -35,6 +35,7 @@ from ledger.models import (
     BankAccount,
     BankLine,
     BankMatch,
+    JournalEntry,
     JournalLine,
     OwnerPayment,
     VendorPayment,
@@ -93,12 +94,27 @@ def flaw(
 
 
 def cash_lines(line_ids: Iterable[UUID]) -> list[CashLine]:
-    """The journal lines with these ids, as the matching rules see them."""
-    return [
-        CashLine(*row)
-        for row in JournalLine.objects.filter(pk__in=list(line_ids))
+    """The journal lines with these ids, as the matching rules see them, in
+    the order of their ids.
+
+    Two reads by id and no join. Every table is fenced, and until a table
+    has been analyzed the planner takes the fence's condition to leave about
+    one row of it, so a join of the lines with their entries can be planned
+    from the wrong end and take a time that grows with the whole journal.
+    """
+    rows = list(
+        JournalLine.objects.filter(pk__in=list(line_ids))
         .order_by("id")
-        .values_list("id", "account_id", "amount_cents", "entry__entry_date")
+        .values_list("id", "account_id", "amount_cents", "entry_id")
+    )
+    dates = dict(
+        JournalEntry.objects.filter(
+            pk__in={entry_id for _, _, _, entry_id in rows}
+        ).values_list("id", "entry_date")
+    )
+    return [
+        CashLine(line_id, account_id, amount_cents, dates[entry_id])
+        for line_id, account_id, amount_cents, entry_id in rows
     ]
 
 
@@ -221,37 +237,39 @@ def unmatched_line_count(statement_id: UUID) -> int:
 def unsound_lines(statement_id: UUID, cash_account_id: UUID) -> list[tuple[int, str]]:
     """(line number, what is wrong) for every line of a statement that has
     at least one match and whose matches are not sound, in line order. A
-    line with no match at all is not here."""
-    matched: dict[int, tuple[str, int, date, list[CashLine]]] = {}
-    for (
-        line_no,
-        direction,
-        amount_cents,
-        posted_date,
-        journal_line_id,
-        account_id,
-        cents,
-        entry_date,
-    ) in BankMatch.objects.filter(bank_line__statement_id=statement_id).values_list(
-        "bank_line__line_no",
-        "bank_line__direction",
-        "bank_line__amount_cents",
-        "bank_line__posted_date",
-        "journal_line_id",
-        "journal_line__account_id",
-        "journal_line__amount_cents",
-        "journal_line__entry__entry_date",
-    ):
-        matched.setdefault(line_no, (direction, amount_cents, posted_date, []))[
-            3
-        ].append(CashLine(journal_line_id, account_id, cents, entry_date))
+    line with no match at all is not here.
+
+    The statement's lines, their matches and the journal lines matched are
+    read one table at a time, by id, for the reason `cash_lines` gives: the
+    close and every bank check ask this of every statement.
+    """
+    bank_lines = {
+        line_id: (line_no, direction, amount_cents, posted_date)
+        for line_id, line_no, direction, amount_cents, posted_date in (
+            BankLine.objects.filter(statement_id=statement_id).values_list(
+                "id", "line_no", "direction", "amount_cents", "posted_date"
+            )
+        )
+    }
+    pairs = list(
+        BankMatch.objects.filter(bank_line_id__in=list(bank_lines)).values_list(
+            "bank_line_id", "journal_line_id"
+        )
+    )
+    journal_lines = {
+        line.id: line
+        for line in cash_lines(journal_line_id for _, journal_line_id in pairs)
+    }
+    matched: dict[UUID, list[CashLine]] = {}
+    for bank_line_id, journal_line_id in pairs:
+        matched.setdefault(bank_line_id, []).append(journal_lines[journal_line_id])
     unsound = []
-    for line_no in sorted(matched):
-        direction, amount_cents, posted_date, lines = matched[line_no]
+    for bank_line_id, lines in matched.items():
+        line_no, direction, amount_cents, posted_date = bank_lines[bank_line_id]
         wrong = flaw(direction, amount_cents, posted_date, cash_account_id, lines)
         if wrong is not None:
             unsound.append((line_no, wrong))
-    return unsound
+    return sorted(unsound)
 
 
 # --- Rule 9 ----------------------------------------------------------------------
