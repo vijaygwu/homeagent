@@ -246,14 +246,24 @@ def _vendor_payment(
 
 # The hand-written events with the approvals and the payments of the two
 # January invoices added. Through 2025-02-01 both bills are approved and the
-# operating one is paid, by check. The reserve one is paid the day after, by
-# bank transfer. The last two events are the other association's.
+# reserve one is paid, by bank transfer. The operating one is paid the day
+# after, by check. In file order the second vendor's approval and payment
+# come first, so a list that is not sorted shows. The last two events are
+# the other association's.
 PAID_EVENTS: list[dict[str, Any]] = sorted(
     [
         *EVENTS,
         _approval(
             1,
-            "2025-01-07",
+            "2025-01-26",
+            "vendor-002",
+            "INV-vendor-002-00001",
+            "staff-manager-2",
+            "assoc-001",
+        ),
+        _approval(
+            2,
+            "2025-01-27",
             "vendor-001",
             "INV-vendor-001-00001",
             "staff-manager-1",
@@ -261,31 +271,23 @@ PAID_EVENTS: list[dict[str, Any]] = sorted(
         ),
         _vendor_payment(
             1,
-            "2025-01-12",
-            "vendor-001",
-            "INV-vendor-001-00001",
-            "operating",
-            3_000,
-            1001,
-            None,
-        ),
-        _approval(
-            2,
-            "2025-01-27",
-            "vendor-002",
-            "INV-vendor-002-00001",
-            "staff-manager-2",
-            "assoc-001",
-        ),
-        _vendor_payment(
-            2,
-            "2025-02-02",
+            "2025-01-28",
             "vendor-002",
             "INV-vendor-002-00001",
             "reserve",
             7_000,
             None,
             "ACH-000001",
+        ),
+        _vendor_payment(
+            2,
+            "2025-02-02",
+            "vendor-001",
+            "INV-vendor-001-00001",
+            "operating",
+            3_000,
+            1001,
+            None,
         ),
         _approval(
             3,
@@ -312,42 +314,44 @@ PAID_EVENTS: list[dict[str, Any]] = sorted(
 
 
 def test_the_oracle_on_a_hand_written_world_with_an_approval_and_a_payment() -> None:
-    """A bill approved and paid by check from the operating account, and a
-    bill approved and not yet paid: the payment lowers that account's cash
-    and what the fund owes its vendor, and nothing else; each approval and
-    the payment are listed with the staff key the event names; and the
-    other association's approval and payment are passed over."""
+    """A bill approved and paid by bank transfer from the reserve account,
+    and a bill approved and not yet paid: the payment lowers that account's
+    cash and what the fund owes its vendor, and nothing else; the approvals
+    and the payment are listed in sorted order with the staff key each
+    event names; and the other association's approval and payment are
+    passed over."""
     without = expected(WORLD, EVENTS, "assoc-001", datetime.date(2025, 2, 1))
     found = expected(WORLD, PAID_EVENTS, "assoc-001", datetime.date(2025, 2, 1))
 
+    # Sorted by vendor, not in the order the bills were approved.
     assert found.approvals == [
-        ("vendor-001", "INV-vendor-001-00001", "2025-01-07", "staff-manager-1"),
-        ("vendor-002", "INV-vendor-002-00001", "2025-01-27", "staff-manager-2"),
+        ("vendor-001", "INV-vendor-001-00001", "2025-01-27", "staff-manager-1"),
+        ("vendor-002", "INV-vendor-002-00001", "2025-01-26", "staff-manager-2"),
     ]
     assert found.vendor_payments == [
         (
-            "vendor-001",
-            "INV-vendor-001-00001",
-            "2025-01-12",
-            3_000,
-            "check",
-            1001,
+            "vendor-002",
+            "INV-vendor-002-00001",
+            "2025-01-28",
+            7_000,
+            "ach",
             None,
-            "operating",
+            "ACH-000001",
+            "reserve",
             "staff-accountant-1",
         )
     ]
-    # 76,000 of cash less the 3,000 paid, and nothing left owed in the
-    # operating fund. The reserve fund is as it was.
+    # 90,000 of reserve cash less the 7,000 paid, and nothing left owed in
+    # the reserve fund. The operating fund is as it was.
     assert (
         found.balances["operating_cash"],
         found.balances["operating_payable"],
         found.balances["reserve_cash"],
         found.balances["reserve_payable"],
-    ) == (73_000, 0, 90_000, -7_000)
-    assert found.vendor_payables == {"vendor-001": 0, "vendor-002": 7_000}
+    ) == (76_000, -3_000, 83_000, 0)
+    assert found.vendor_payables == {"vendor-001": 3_000, "vendor-002": 0}
     # No other figure and no other document moves.
-    changed = {"operating_cash", "operating_payable"}
+    changed = {"reserve_cash", "reserve_payable"}
     assert {
         role: cents for role, cents in found.balances.items() if role not in changed
     } == {
@@ -362,22 +366,24 @@ def test_the_oracle_on_a_hand_written_world_with_an_approval_and_a_payment() -> 
     assert len(found.balances) == 24
     assert sum(found.balances.values()) == 0
 
-    # A day later the reserve bill is paid by bank transfer, out of the
-    # reserve account, and both vendors are owed nothing.
+    # A day later the operating bill is paid by check, out of the operating
+    # account, which has also received 6,000 from an owner that day. Both
+    # vendors are owed nothing. The later payment is listed first: sorted by
+    # vendor, not in the order the bills were paid.
     later = expected(WORLD, PAID_EVENTS, "assoc-001", datetime.date(2025, 2, 2))
     assert later.vendor_payments == [
-        *found.vendor_payments,
         (
-            "vendor-002",
-            "INV-vendor-002-00001",
+            "vendor-001",
+            "INV-vendor-001-00001",
             "2025-02-02",
-            7_000,
-            "ach",
+            3_000,
+            "check",
+            1001,
             None,
-            "ACH-000001",
-            "reserve",
+            "operating",
             "staff-accountant-1",
         ),
+        *found.vendor_payments,
     ]
     assert later.approvals == found.approvals
     assert (
@@ -405,8 +411,12 @@ def test_the_oracle_on_a_hand_written_world_with_an_approval_and_a_payment() -> 
     assert other.balances["operating_payable"] == 5
 
     # Before the first approval there is none, and no payment.
-    before = expected(WORLD, PAID_EVENTS, "assoc-001", datetime.date(2025, 1, 6))
+    before = expected(WORLD, PAID_EVENTS, "assoc-001", datetime.date(2025, 1, 25))
     assert (before.approvals, before.vendor_payments) == ([], [])
+    # On the day of the first approval it is the only one.
+    first_day = expected(WORLD, PAID_EVENTS, "assoc-001", datetime.date(2025, 1, 26))
+    assert [row[0] for row in first_day.approvals] == ["vendor-002"]
+    assert first_day.vendor_payments == []
 
 
 def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -> None:

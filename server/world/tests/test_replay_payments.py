@@ -536,6 +536,24 @@ def _no_such_vendor(events: list[Json], ids: Json) -> str:
     )
 
 
+def _bill_of_another_vendor(events: list[Json], ids: Json) -> str:
+    """An approval that names the right invoice number and another vendor
+    of the same association, which holds no bill under that number."""
+    event = _nth(events, "vendor_bill_approved")
+    other = next(
+        invoice["vendor"]
+        for invoice in _of_type(
+            money_events(events, MONTHLY), "vendor_invoice_received"
+        )
+        if invoice["vendor"] != event["vendor"]
+    )
+    event["vendor"] = other
+    return (
+        f"vendor_bill_approved {event['seq']}: {MONTHLY} has no bill "
+        f"{event['invoice_number']} from {other}"
+    )
+
+
 def _bill_of_another_association(events: list[Json], ids: Json) -> str:
     """An approval that names a bill of another association, which the
     replay of that association has recorded."""
@@ -624,6 +642,7 @@ def _nth(events: list[Json], kind: str) -> Json:
     [
         _no_such_bill,
         _no_such_vendor,
+        _bill_of_another_vendor,
         _bill_of_another_association,
         _no_such_approver,
         _no_such_payer,
