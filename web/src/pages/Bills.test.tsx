@@ -169,6 +169,13 @@ function noAnswer(): never {
   throw new TypeError("Failed to fetch");
 }
 
+/** Long enough for a request that was going to be made to have been made. */
+function settled(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 25);
+  });
+}
+
 // protects=a person sees only the actions their role may take, and a refusal is explained;
 // fails_when=a button shows to the wrong role or on the wrong status, or a refusal shows no message;
 // no_claim=requests are stubbed.
@@ -249,6 +256,9 @@ test("test_bills_page_actions", async () => {
     ["pay", 422, "validation_error", NOT_SAVED, false],
     ["pay", 404, "not_found", NOT_SAVED, false],
     ["approve", 500, "internal_error", NOT_SAVED, false],
+    // A code of the table under any status but 409 is anything else too.
+    ["pay", 500, "same_person", NOT_SAVED, false],
+    ["approve", 422, "already_approved", NOT_SAVED, false],
   ];
   for (const [action, status, code, message, refetched] of refusals) {
     const { seen } = stubFetch({
@@ -533,6 +543,51 @@ test("approving calls the command once and refreshes the list", async () => {
   expect(within(row).queryByLabelText("Approved on")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(buttonsIn(row)).toEqual(["Pay"]);
+});
+
+// While a command is on its way the row's buttons are disabled, and a form
+// submitted again all the same sends nothing more.
+test("a row sends one command at a time", async () => {
+  let answer: ((response: Response) => void) | undefined;
+  let bills = [OPEN];
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page(bills)),
+    [APPROVE]: () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  });
+  renderPage();
+  const row = await rowOf(OPEN);
+  await press(row, "Approve");
+  const form = row.querySelector("form") as HTMLFormElement;
+
+  await press(row, "Record approval");
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  const buttons = within(row).getAllByRole("button") as HTMLButtonElement[];
+  expect(
+    buttons.map((button) => [button.textContent, button.disabled]),
+  ).toEqual([
+    ["Record approval", true],
+    ["Cancel", true],
+  ]);
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await settled();
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
+
+  bills = [bill(1, "approved")];
+  answer?.(
+    executed({
+      approval_id: "01960000-0000-7000-8000-0000000000e1",
+      approved_on: "2025-02-01",
+    }),
+  );
+  await vi.waitFor(() => expect(buttonsIn(row)).toEqual(["Pay"]));
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
+  expect((within(row).getByRole("button") as HTMLButtonElement).disabled).toBe(
+    false,
+  );
 });
 
 // The pay form sends the bill's own amount, the date, and the field of the
@@ -858,7 +913,11 @@ test("after a lost answer the row waits for the list to be fetched again", async
   }) as HTMLButtonElement;
   expect(submit.disabled).toBe(true);
   await userEvent.click(submit);
+  // Nor does the form send anything if it is submitted some other way.
+  fireEvent.submit(submit.closest("form") as HTMLFormElement);
+  await settled();
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(1);
+  expect(listRequests).toBe(2);
   // The rows are still there, and another row is not held up.
   expect(buttonsIn(other)).toEqual(["Approve"]);
   expect(
