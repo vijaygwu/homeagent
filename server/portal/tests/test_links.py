@@ -18,7 +18,7 @@ from actions.tests.world import World, post_command, table_rows
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, staff_actor
 from portal import logins
-from portal.models import PortalUser
+from portal.models import PortalInvite, PortalUser
 from portal.tests.support import (
     NOT_FOUND,
     OTHER_PASSWORD,
@@ -565,6 +565,22 @@ def test_activation_creates_the_login_and_signs_in(world: World) -> None:
     Person.objects.filter(pk=owner.person_id).update(email="moved@example.com")
     assert login_row(owner.person_id) is None
     full_name = Person.objects.get(pk=owner.person_id).full_name
+    # The link's page is told the invite's email, and the staff's list
+    # shows the person's email as it is today.
+    shown = ApiClient().post("/api/portal/invite", {"token": token_of(invite_id)})
+    assert shown.status_code == 200
+    assert shown.json() == {"full_name": full_name, "email": owner.email}
+    listed = world.client("read_only").get(
+        f"/api/associations/{world.association_id}/owners", {"limit": 200}
+    )
+    (row,) = [
+        item
+        for item in listed.json()["items"]
+        if item["person"]["id"] == str(owner.person_id)
+    ]
+    assert row["person"]["email"] == "moved@example.com"
+    assert (row["portal"], row["invite"]["id"]) == ("invited", str(invite_id))
+    set_company(world.company.id)
 
     client = ApiClient()
     response = activate(client, token_of(invite_id))
@@ -721,22 +737,31 @@ def test_a_reset_link_replaces_the_password(world: World) -> None:
         ("839201746528", "This password is entirely numeric."),
         # On Django's list of common passwords.
         ("qwertyuiop123", "This password is too common."),
-        # The email's own name: the owner's email is given to the validators.
+        # Equal to the invite's email, which is given to the validators as
+        # the user's: no text of its own here, the test fills it in.
+        (None, "The password is too similar to the email."),
+        # And one that is only the email's own name.
         ("longownername", "The password is too similar to the email."),
     ],
 )
-def test_a_weak_password_is_refused(world: World, password: str, message: str) -> None:
+def test_a_weak_password_is_refused(
+    world: World, password: str | None, message: str
+) -> None:
     """A password of 11 characters, and three of at least 12 characters,
-    one of digits only, a common one and one made of the email's own name,
+    one of digits only, a common one and one equal to the invite's email,
     each answer 400 with messages; nothing is created and the invite stays
     usable."""
+    owner = new_owner(world, email=f"longownername-{uuid4().hex[:6]}@example.com")
+    invite_id = invite(world.admin, owner.person_id)
+    token = token_of(invite_id)
+    if password is None:
+        password = PortalInvite.objects.get(pk=invite_id).email
+        assert password == owner.email
     # Only the first is refused for its length.
     if message == "This password is too short.":
         assert len(password) == 11
     else:
         assert len(password) >= 12
-    owner = new_owner(world, email=f"longownername-{uuid4().hex[:6]}@example.com")
-    token = token_of(invite(world.admin, owner.person_id))
     before = table_rows()
 
     client = ApiClient()

@@ -140,6 +140,18 @@ def test_portal_login_opens_a_session(world: World) -> None:
     assert login.get_username() == f"portal:{world.company.id}:{owner.email}"
     assert login.get_username() == portal_username(world.company.id, owner.email)
     assert PortalUser.USERNAME_FIELD == "email"
+    # Nothing in the portal calls full_clean() on a login: Django's own
+    # clean() would write that name into the email. The model's clean()
+    # leaves the email as it is, should anything ever call it.
+    sources = [
+        path
+        for path in Path(__file__).resolve().parents[1].rglob("*.py")
+        if "tests" not in path.parts
+    ]
+    assert len(sources) >= 10
+    assert [path.name for path in sources if "full_clean" in path.read_text()] == []
+    login.clean()
+    assert login.email == owner.email
 
 
 @pytest.mark.django_db
@@ -177,10 +189,11 @@ def test_bad_portal_credentials_are_one_401(
 ) -> None:
     """A wrong password, an unknown email, a login with no usable password,
     a login that is off, the id of a company that does not exist, the id of
-    another company and an email of 201 characters answer 401 with one body
-    and open no session; the unknown email, the unknown company and the
-    login with no usable password each still hash a password, so that every
-    refusal takes as long as a wrong password."""
+    another company, an email of 201 characters and an email that holds a
+    NUL character answer 401 with one body and open no session; the unknown
+    email, the unknown company and the login with no usable password each
+    still hash a password, seen by counting the calls to the password
+    hasher, so that every refusal takes as long as a wrong password."""
     ours, theirs = world.company.id, two_companies.b.id
     owner = _owner_with_password(world)
     # On, with no usable password: opened again after a disabling.
@@ -237,7 +250,20 @@ def test_bad_portal_credentials_are_one_401(
         "another company": (theirs, owner.email, OWNER_PASSWORD, True),
         "an email of 200 characters": (ours, longest, OWNER_PASSWORD, True),
         "an email of 201 characters": (ours, f"b{longest}", OWNER_PASSWORD, False),
+        # The owner's own email with a NUL character in it, which the
+        # database could neither look for nor count under.
+        "an email with a NUL": (
+            ours,
+            owner.email.replace("@", "\x00@"),
+            OWNER_PASSWORD,
+            False,
+        ),
+        "an email that is a NUL": (ours, "\x00", OWNER_PASSWORD, False),
     }
+    # The two kinds of email that are refused at once, before anything is
+    # looked for, hashed or counted.
+    at_once = {case for case in cases if "201" in case or "NUL" in case}
+    assert len(at_once) == 3
     answers = set()
     for case, (company_id, email, password, hashes) in cases.items():
         hashed.clear()
@@ -257,17 +283,17 @@ def test_bad_portal_credentials_are_one_401(
         # Every refusal costs the hasher one piece of work and no more: a
         # comparison for a wrong password, and a hash for everything else,
         # the login with no usable password among them, for which Django
-        # hashes a text of its own. Only the email that is too long, which
-        # no login can have, is answered without any.
-        if "201" in case:
+        # hashes a text of its own. Only an email that no login can have,
+        # one that is too long or holds a NUL, is answered without any.
+        if case in at_once:
             assert work == [], case
         elif case == "wrong password":
             assert work == ["check"], case
         else:
             assert work == ["hash"], case
         # Each is counted under the name of that company and that email,
-        # but for the email that is too long, which is not looked at.
-        if "201" in case:
+        # but for those two kinds of email, which are not looked at.
+        if case in at_once:
             assert _counts() == counted, case
         else:
             assert _counts() - counted == {(f"portal:{company_id}:{email}", 1)}, case

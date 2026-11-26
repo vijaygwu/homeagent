@@ -53,6 +53,9 @@ _PORTAL_BACKEND = "portal.backends.PortalBackend"
 # long. It is refused before it is made part of a name the lockout counts
 # under, which has room for 255 characters and would be cut short.
 MAX_EMAIL_LENGTH = 200
+# Nor is one that holds this character: the database stores no text with it,
+# so the name could be neither looked for nor counted under.
+NUL = "\x00"
 
 # `never_cache` is applied to each of the operations named above through
 # `decorate_view`, which wraps the whole operation: the answer of the
@@ -392,7 +395,7 @@ def portal_login(request: HttpRequest, body: PortalLoginIn) -> Status[dict[str, 
     # Normalized here so a differently capitalized address cannot get its own
     # lockout counter.
     email = body.email.strip().lower()
-    if len(email) > MAX_EMAIL_LENGTH:
+    if len(email) > MAX_EMAIL_LENGTH or NUL in email:
         return Status(401, _INVALID_CREDENTIALS)
     # The name says which company and which email, and nothing else is
     # looked at: the lockout counts under it, apart from staff and apart for
