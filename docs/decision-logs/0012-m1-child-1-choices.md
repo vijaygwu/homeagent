@@ -1,7 +1,7 @@
 # 0012: Choices made while building M1 child 1, world money
 
 Date: 2026-11-24
-Decided by: the implementing agent, inside the room `docs/specs/m1-1-world-money.md` leaves. The founder has not reviewed these yet.
+Decided by: the implementing agent, inside the room `docs/specs/m1-1-world-money.md` leaves. The founder accepted them as they stand on 2026-11-25, on the session's summary and without going through each item.
 
 Scope: the generator's money rules and their tests. The spec fixes every number that reaches `world.json` and `events.jsonl`, so none of the items below changes a byte of either file. They are about how the code and the tests are arranged.
 

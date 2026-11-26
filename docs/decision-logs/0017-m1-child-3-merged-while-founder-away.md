@@ -1,7 +1,7 @@
 # 0017: M1 child 3 accepted and merged, and one allowance given to child 4
 
 Date: 2026-11-25
-Decided by: the founder's session, while the founder was away. **Not reviewed by founder.**
+Decided by: the founder's session, while the founder was away. Accepted by the founder as it stands on 2026-11-25, on the session's summary, which named the two choices a user would notice: `period_closed` in place of `duplicate` for a repeat dated in a closed month, and a period label trimmed without an error.
 
 ## Decision
 

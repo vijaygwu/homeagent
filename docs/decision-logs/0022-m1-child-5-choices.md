@@ -1,7 +1,7 @@
 # 0022: Choices made while building M1 child 5, the world's bank
 
 Date: 2026-11-25
-Decided by: the implementing agent, inside the room `docs/specs/m1-5-world-bank.md` leaves. The founder has not reviewed these yet.
+Decided by: the implementing agent, inside the room `docs/specs/m1-5-world-bank.md` leaves. The founder accepted them as they stand on 2026-11-25, on the session's summary and without going through each item.
 
 Scope: the generator's bank rules and their tests. The spec fixes every number that reaches `world.json` and `events.jsonl`, and the four SHA-256 values of L5-10 came out as the spec gives them on the first run, so none of the items below changes a byte of either file. They are about how the code and the tests are arranged.
 

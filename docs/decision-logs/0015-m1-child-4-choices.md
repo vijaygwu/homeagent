@@ -1,7 +1,7 @@
 # 0015: Choices made while building M1 child 4, replay and close
 
 Date: 2026-11-25
-Decided by: the implementing agent, inside the room `docs/specs/m1-4-replay-close.md` leaves. The founder has not reviewed these yet.
+Decided by: the implementing agent, inside the room `docs/specs/m1-4-replay-close.md` leaves. The founder accepted them as they stand on 2026-11-25, on the session's summary and without going through each item.
 
 ## Decision
 
