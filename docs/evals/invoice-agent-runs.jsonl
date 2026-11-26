@@ -1,1 +1,5 @@
 {"at":"2026-11-26T18:29:03.368855+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v1","run":"20261126T182903310456Z","set":"dev"}
+{"at":"2026-11-26T18:37:40.507321+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v2","run":"20261126T183740453336Z","set":"dev"}
+{"at":"2026-11-26T18:42:54.917829+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v2","run":"20261126T184254859462Z","set":"dev"}
+{"at":"2026-11-26T18:47:25.382569+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v2","run":"20261126T184725324378Z","set":"dev"}
+{"at":"2026-11-26T18:51:43.234593+00:00","kind":"tuning","model":"claude-opus-5-5","prompt_version":"v2","run":"20261126T185143178969Z","set":"dev"}
