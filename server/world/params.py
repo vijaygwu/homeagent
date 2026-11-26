@@ -192,6 +192,35 @@ INVOICE_CENTS = {
 # all of a month's reserve invoices together.
 RESERVE_INVOICE_DIVISOR = 9_000_000
 
+# The bank, and the paying of vendor invoices. Every draw here comes from a
+# third stream, random.Random(seed + BANK_SEED_OFFSET), so that no draw of
+# the first two streams moves.
+BANK_SEED_OFFSET = 2_000_003
+# Two draws per association, in this order: what the bank charges on the
+# operating account each month, in whole dollars, and what it pays on the
+# reserve account each year, in basis points (hundredths of a percent).
+BANK_FEE_DOLLARS_RANGE = (10, 36)
+INTEREST_BPS_RANGE = (50, 451)
+# Five draws per invoice, always all five, in this order: the days from the
+# invoice date to its approval; the days from the approval to the payment;
+# the method, read with randrange(100): ach below ACH_PERCENT, otherwise
+# check; the days an ACH payment takes to reach the bank; the days a check
+# takes.
+APPROVAL_LAG_DAYS_RANGE = (1, 6)
+PAYMENT_LAG_DAYS_RANGE = (3, 26)
+ACH_PERCENT = 60
+ACH_CLEAR_DAYS_RANGE = (1, 3)
+CHECK_CLEAR_DAYS_RANGE = (3, 21)
+# The owners' payments received on one day by one method are deposited
+# together, and reach the bank this many days later. On a day when more than
+# one deposit arrives, the bank lists them in the order written here.
+DEPOSIT_LAG_DAYS = {"ach": 1, "card": 2, "check": 2}
+# The day of each month on which the reserve share billed so far is moved
+# from the operating account to the reserve account.
+TRANSFER_DAY = 25
+# The first check written on each account.
+FIRST_CHECK_NUMBER = {"operating": 1001, "reserve": 5001}
+
 # Service requests.
 SERVICE_REQUESTS_PER_MONTH = 6
 # One request in this many names no unit.

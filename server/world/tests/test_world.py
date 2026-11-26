@@ -47,6 +47,8 @@ ARRAY_KEYS = {
         "operating_spend_percent",
         "opening_operating_cash_cents",
         "opening_reserve_cash_cents",
+        "operating_bank_fee_cents",
+        "reserve_interest_bps",
     },
     "units": {"key", "association", "label", "street"},
     "persons": {"key", "full_name", "email", "phone"},
