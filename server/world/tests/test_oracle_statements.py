@@ -236,8 +236,10 @@ def test_the_second_oracle_on_a_hand_written_world() -> None:
         "receivables",
         "payables",
     ]
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        january.income = {}  # type: ignore[misc]
+    # Frozen: no field of it can be given another value.
+    for field in dataclasses.fields(january):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(january, field.name, {})
 
     # February. The first unit has paid 35,000 against 20,000 billed. The
     # second paid 6,000, which goes to its oldest charge: January keeps
