@@ -310,6 +310,9 @@ def test_bills_are_paged_with_a_cursor(world: World) -> None:
                 query["cursor"] = cursor
             body = _bills(client, association_id, **query)
             pages += 1
+            # Seven bills are at most seven pages: a cursor that led back
+            # to a bill already listed would otherwise never run out.
+            assert pages <= 7, limit
             assert 0 < len(body["items"]) <= limit
             seen += [item["id"] for item in body["items"]]
             cursor = body["next_cursor"]

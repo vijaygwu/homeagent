@@ -1148,15 +1148,33 @@ def test_each_rule_about_payments_reports_on_its_own(world: World) -> None:
         )
     ]
 
-    # A sound payment adds no problem to any check, whoever of the three
-    # kinds of actor approved and paid.
+    # A bill of the operating fund paid from reserve cash, by an entry that
+    # stays inside the reserve fund. The entry is not the one the bill
+    # gives, and the payment names the wrong account: each rule says so.
+    vendor_id, bill_id = a_vendor_and_a_bill()
+    payment_id, entry_id = raw_vendor_payment(
+        books, bill_id, vendor_id, "2025-03-20", 100, "reserve"
+    )
+    assert new_problems() == [
+        (
+            f"vendor_payment entry {entry_id} dated 2025-03-20: its lines are "
+            "not the lines its documents give"
+        ),
+        (
+            f"vendor payment {payment_id} dated 2025-03-20: its cash account is "
+            "not the cash account of the fund of its bill's expense account"
+        ),
+    ]
+
+    # A sound payment adds no problem to any check: one made by an agent,
+    # on the very day the bill was invoiced and approved.
     before = problems(association_id, as_of)
     vendor_id, bill_id = a_vendor_and_a_bill()
     raw_vendor_payment(
         books,
         bill_id,
         vendor_id,
-        "2025-03-20",
+        "2025-03-10",
         100,
         paid_by_type="agent",
         paid_by_id=world.company.agent_id,

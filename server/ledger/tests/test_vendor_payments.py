@@ -918,7 +918,8 @@ def test_agent_payment_is_held_to_level_and_cap(world: World, fresh: Books) -> N
     association_id = fresh.association_id
     agent, agent_id = world.agent, world.company.agent_id
     at_the_cap = _approved_bill(world, fresh, 10_000)
-    over_the_cap = _approved_bill(world, fresh, 10_001)
+    # Approved by the admin, who therefore may not be the one to pay it.
+    over_the_cap = _approved_bill(world, fresh, 10_001, approver="admin")
 
     def nothing_posted(before: tuple[Any, ...], outcome: Any, reason: str) -> Proposal:
         """The call became a proposal and nothing else: no entry, no
@@ -985,7 +986,20 @@ def test_agent_payment_is_held_to_level_and_cap(world: World, fresh: Books) -> N
     held = nothing_posted(before, outcome, "over_cap")
     assert not VendorPayment.objects.filter(bill_id=over_the_cap).exists()
 
-    # A staff member who approves the held payment is its payer.
+    # A staff member who approves the held payment is its payer. So the
+    # bill's approver cannot: the approval of the proposal ends as that
+    # person's own payment would, and nothing is posted.
+    before = _state(association_id)
+    by_the_approver = run_command(
+        "approve_proposal", {"proposal_id": str(held.id)}, world.admin
+    )
+    assert (by_the_approver.outcome, by_the_approver.error_code) == (
+        "rejected_invalid",
+        "same_person",
+    )
+    assert _state(association_id) == before
+    assert Proposal.objects.get(pk=held.id).status == "pending"
+    assert not VendorPayment.objects.filter(bill_id=over_the_cap).exists()
     approval = run_command(
         "approve_proposal", {"proposal_id": str(held.id)}, world.actors["accountant"]
     )
