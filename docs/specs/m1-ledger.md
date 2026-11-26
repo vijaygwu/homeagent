@@ -31,6 +31,13 @@ Children 1 to 4 are built and merged (2026-11-25). A second slice of three child
 
 A fourth piece of the same slice belongs to milestone M4 and follows the same conventions: `docs/specs/m4-1-invoice-agent.md`, branch `m4-1-invoice-agent`, after child 7. It is the plan's agent 1: an invoice arrives as an email, the agent proposes how to record it, and a person approves on an inbox page. Its criteria are numbered `A1-n` and its own choices go in decision log `0025`.
 
+A third slice, specified on 2026-11-26, is two pieces built at the same time in two worktrees. What they share is under "Third slice" below.
+
+| Piece | File | Branch | Depends on | One sentence |
+|---|---|---|---|---|
+| Child 8 | `docs/specs/m1-8-budgets-statements.md` | `m1-8-budgets-statements` | child 7 merged | A budget per fiscal year, and a balance sheet, an income statement against the budget and two aging statements, read on one page. |
+| M3 piece 1 | `docs/specs/m3-1-owner-portal.md` | `m3-1-owner-portal` | child 7 merged | An owner gets a login from an invite link and reads the balance and history of each home they own. |
+
 Later children of M1, each with its own spec when its turn comes. Nothing below is built now:
 
 | Later child | What it adds |
@@ -40,7 +47,6 @@ Later children of M1, each with its own spec when its turn comes. Nothing below 
 | Reserve policies | The two other ways of recording reserve assessments seen in real statements, as a setting per association. |
 | Month-end adjustments | Accruals with reversal, prepaid expenses, allowance for doubtful accounts, write-offs approved by the board. |
 | Year end | Closing revenue and expense into fund balances, opening the next twelve months, prior-period adjustments, fiscal years that do not start in January. |
-| Budgets and statements | Monthly budgets, balance sheet and income statement by fund against budget, receivables and payables aging. |
 | All 24 months | The whole synthetic company closes every month, which is the plan's success criterion for M1. |
 
 ## Current State
@@ -254,6 +260,48 @@ Each of the three children has its own table "Shared files this child may change
 | 6 | 8 days | about 8.5 hours |
 | 7 | 11.5 days | about 12 hours |
 | Agent 1 | 10.5 days | about 11.5 hours, and up to 30 dollars of model calls |
+
+These are estimates, not measurements.
+
+## Third slice: budgets and statements, and the owner portal
+
+Everything above still applies to child 8 and to the first piece of M3, with these additions. The reasons are in `docs/decision-logs/0026`.
+
+### Decisions made by the founder on 2026-11-26 (do not reopen)
+
+| Decision | Choice |
+|---|---|
+| What is built in parallel | Both pieces, each in its own worktree, while agent 1 is still being built. Neither uses anything from agent 1's branch or from the other's. |
+| Statements | A balance sheet and an income statement by fund against the budget, owners' balances by age and vendors' bills by age, on screen only. |
+| The made-up world's budget | A yearly budget for each association, in twelve equal months. |
+| How an owner gets a login | A staff member makes an invite link and the owner sets their own password. |
+| What an owner sees | The balance of each home they own, and the charges and payments behind it. |
+
+### Conventions added
+
+- Table names: `ledger_budget`, `ledger_budget_line` (child 8); `portal_user`, `portal_invite` (M3 piece 1).
+- A figure of a statement, and an owner's balance, is a signed whole number of cents on its natural side. Journal lines in payloads and responses still carry a side and a positive amount.
+- A fiscal year is named by its first month, written `YYYY-MM`.
+- Error codes this slice adds, each answering 409: those listed in the two specs.
+- Acceptance criteria are numbered `L8-n` and `P1-n`.
+- Decision logs for the pieces' own choices: `0027` and `0028`. Agent 1's is `0025`.
+- Progress files: `docs/progress/m1-child-8.md` and `docs/progress/m3.md`, one per branch, so that branches built at the same time do not edit one file.
+
+### Shared files
+
+Each of the two specs has its own table "Shared files this child may change" or "Shared files this piece may change". Those tables are the founder's sign-off for exactly those changes, and the same rule holds: a change to an existing test may add rows, names and counts, and may not remove an assertion or make one weaker. Where two branches add to the same file, each adds lines and leaves what is there in its place, and the founder's session resolves the overlap at merge.
+
+### Known limits that this slice ends, and those it adds
+
+- Ends: the trial balance being the only statement; nobody but staff being able to sign in.
+- Adds: a budget cannot be changed once adopted and is entered only through the command; the fund balance is shown in three parts until a year can be closed; a vendor bill ages from its invoice date; an owner's link is handed over by a person, not sent; an owner cannot pay or change anything.
+
+### Effort
+
+| Piece | Human team | Coding agents |
+|---|---|---|
+| Child 8 | 12.5 days | about 13.5 hours |
+| M3 piece 1 | 13.5 days | about 14 hours |
 
 These are estimates, not measurements.
 
