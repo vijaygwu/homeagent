@@ -72,6 +72,9 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 ### Reading and the page
 
 47. **The list reads the emails, then their codings, then those codings' proposals, each by id.** A filter is an `EXISTS` on the coding. No join of three fenced tables is asked for (0024, item 52).
+48. **What the page shows beyond the spec's list:** a heading, a link back to the associations, "Choose an email to see it here.", "Not coded yet." for an email with no coding, "(no subject)", the account as its code, its name and its fund, "Loading" and "Could not load" states with "Try again", and for a lost answer "The result is not known. The email has been fetched again." or "...could not be fetched again." with a button "Fetch the email again".
+49. **A row is chosen with a button in its Subject cell,** and which row is chosen is the page's own state, not part of the address. The Status filter is in the address, as on the bills page.
+50. **After any refusal the email is fetched again,** so that a proposal someone else decided meanwhile is shown as it is. `proposal_not_pending` reads "Could not save. Try again.", the spec's "anything else".
 
 ### Tests
 

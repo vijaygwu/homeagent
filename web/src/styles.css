@@ -302,3 +302,73 @@ button.quiet {
 .bills button + .error {
   margin-top: 0.5rem;
 }
+
+/* The invoice inbox: the list, and beside it the email that was chosen. */
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.emails tbody tr.chosen {
+  background: var(--surface);
+}
+
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+
+.inbox-detail h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+
+.inbox-detail h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.inbox-detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.inbox-detail dt {
+  color: var(--muted);
+}
+
+.inbox-detail dd {
+  margin: 0;
+}
+
+/* An email's body is text, shown as it was written. */
+.email-body {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.decision-message {
+  flex-basis: 100%;
+}
