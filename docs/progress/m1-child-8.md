@@ -20,29 +20,33 @@ Spec: `docs/specs/m1-8-budgets-statements.md`. Branch: `m1-8-budgets-statements`
 - 2026-11-26: The coordinator's second message: the spec was amended once more on `main`, at `d6105be`. The same four documents were copied from that commit the same way and committed alone as `059cd26`. The diff from `ad9c645` was read line by line and the spec read through again. What was changed is under "Deviations" below. After the change: 28 pytest tests of the budget (the check has a fifth, a budget with no line at all), 40 of the statements, 26 of the world (the replay has 10: `--expect-replay` on a folder loaded afresh, the line a refused adoption prints, and a key `id-map.json` does not hold are tests of their own), and 15 Vitest tests of the page, 94 in all. The browser test passed again against the database the full-scale run left: `1 passed (1.6s)`.
 - 2026-11-26: Deliberate breaks, one at a time, each put back with `git checkout`: 139 in all, listed under "Deliberate breaks" below. Six were caught by no test when first made; a test was added for each, and the six were made again and caught. The tests added: `test_labels_and_names_are_ordered_by_code_point_in_the_sql` in `test_statements.py`, and in `test_replay_statements.py` the nine cases of `test_verify_statements_holds_a_statement_to_itself_and_to_every_row` and `test_verify_statements_runs_the_ledgers_check_of_its_budgets`.
 - 2026-11-26: The coordinator's third message, while the breaks were running: the spec was amended a third time on `main`, at `5bad456`. The four documents were copied from that commit once the running batch of breaks had ended, and committed alone as `25532ea`; the diff from `d6105be` was read line by line. What was changed is under "Deviations" below. After it and the breaks: 28 pytest tests of the budget, 41 of the statements, 37 of the world (4 of the budget rule, 12 of the second oracle, 21 of the replay), and 15 Vitest tests of the page, 94 in all.
-- 2026-11-26: The gate from a clean state, on `a863e4d`: `make check` exit 0. See "The gate" below.
+- 2026-11-26: The gate from a clean state, on `a863e4d`: `make check` exit 0. A suppression pragma was then found in one of this child's tests and taken out (see "Deviations"), the test of the SQL's order gained its call of the tie helper, and the gate was run again from a clean state on `8646657`: `make check` exit 0. See "The gate" below.
 
 ## The gate
 
-Run in this worktree on commit `a863e4d`, with a clean working tree, in this order:
+The gate was run twice from a clean state in this worktree, each time with a clean working tree and in this order: `make down`; `git clean -Xdf -- server web`; `docker compose --profile tools build --no-cache`; `make up`; `make check`. The first run was on `a863e4d`. Two tests and the two documents changed after it and nothing else, so the second run, on `8646657`, is the one that counts. The commit after it adds this section's figures to this file and changes nothing else.
+
+The second run, on `8646657`:
 
 1. `make down`: exit 0.
-2. `git clean -Xdf -- server web`: exit 0. It removed caches, `web/node_modules/` and `web/test-results/`, and nothing else.
+2. `git clean -Xdf -- server web`: exit 0. It removes caches, `web/node_modules/` and `web/test-results/`, and nothing else.
 3. `docker compose --profile tools build --no-cache`: exit 0; the `server`, `tools` and `web` images were built.
 4. `make up`: exit 0.
-5. `make check`: exit 0, in 25 minutes 35 seconds.
+5. `make check`: exit 0, in 25 minutes 52 seconds.
 
 What `make check` ran and counted:
 
 - `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
 - ruff and mypy: no finding, in 215 source files.
-- pytest: `1050 passed in 1313.75s (0:21:53)`. Before this child there were 944; it adds 106.
+- pytest: `1050 passed in 1334.58s (0:22:14)`. Before this child there were 944; it adds 106.
 - Biome and `tsc --noEmit`: no finding. Vitest: 94 passed in 11 files. Before this child there were 79; it adds 15.
-- `scripts/check_full_world.sh`: exit 0. 22,294 commands loaded in 60.243 seconds, and 22,294 replayed in 12.937 on the second load; all 12 checks hold after each.
-- `scripts/check_month_close.sh`: exit 0, with its six new lines. Through 2025-01-31 the replay issued 842 commands, in 6.091 seconds; `adopt_world_budget` printed `assoc-001 2025: adopt_budget ended executed`; `verify_ledger` held all 55 checks and `verify_statements --max-seconds 10` all 37, the four statements computed in 0.058 seconds. Through 2025-02-28 the replay issued 1,507 commands, 665 of them new; `verify_ledger` held all 55 and `verify_statements` all 37, the four statements computed in 0.122 seconds. In the last pass the replay executed no command, `adopt_world_budget --expect-replay` printed `assoc-001 2025: adopt_budget ended executed (replayed)` and exited 0, and `verify_ledger` held all 55 checks and `verify_statements` all 36 for each month.
-- Playwright: `5 passed (3.3s)`: the bank, bills, smoke, trial balance and statements tests.
+- `scripts/check_full_world.sh`: exit 0. 22,294 commands loaded in 61.785 seconds, and 22,294 replayed in 12.604 on the second load; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: exit 0, with its six new lines. Through 2025-01-31 the replay issued 842 commands, in 6.517 seconds; `adopt_world_budget` printed `assoc-001 2025: adopt_budget ended executed`; `verify_ledger` held all 55 checks and `verify_statements --max-seconds 10` all 37, the four statements computed in 0.062 seconds. Through 2025-02-28 the replay issued 1,507 commands, 665 of them new; `verify_ledger` held all 55 and `verify_statements` all 37, the four statements computed in 0.120 seconds. In the last pass the replay executed no command, `adopt_world_budget --expect-replay` printed `assoc-001 2025: adopt_budget ended executed (replayed)` and exited 0, and `verify_ledger` held all 55 checks and `verify_statements` all 36 for each month.
+- Playwright: `5 passed (3.1s)`: the trial balance, smoke, bills, bank and statements tests.
 
 After the run `var/world/seed-1-full/replay-report.json` holds three runs of `assoc-001`: 842 commands issued through 2025-01-31, 1,507 through 2025-02-28, and 1,507 again, all replayed. The two numbers of L8-19 were read from that file. `git status` showed a clean working tree after the gate. The stack was then stopped with `make down`.
+
+The first run, on `a863e4d`, ended the same way: `make check` exit 0 in 25 minutes 35 seconds, `1050 passed in 1313.75s (0:21:53)`, 94 Vitest tests, `5 passed (3.3s)`, 842 and 1,507 commands, the statements computed in 0.058 and 0.122 seconds.
 
 ## Deviations
 
