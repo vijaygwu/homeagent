@@ -44,9 +44,11 @@ For the owner portal:
 15. **An owner sees a unit only while they own it,** and its history only from the day their unbroken ownership began. What came before is one brought-forward figure. The account stays per unit, as M1 decided.
 16. **The balance is read as of the database's date.** A charge dated ahead is not shown until its day.
 17. **Access can be shut, and shutting is final for what existed.** An invite can reach the wrong person, and a password can leak. Shutting throws the password away, which ends every session for good, and kills every link made before it, also for a person who has not set a password yet. Opening access again restores nothing: the owner needs a new link. A first review of the spec found that flipping one flag would have brought old sessions, the old password and old links back to life.
-17a. **Staff learn nothing about other companies' logins.** The invite checks the email only within the company. A clash with another company's login shows only to the person who holds the link.
+17a. **A login's email is unique within a company, not across all of them.** A second review found that a staff member, who can create a person with any email and take that person's link, could otherwise learn whether an email is a login at another company and could occupy it there for good. So nothing a company does looks at another company's logins, and sign-in tries the email and password against each company's login with that email, the oldest first.
+17b. **Opening access throws the password away again,** so that a login turned off by some other route than the command cannot come back with its old password.
+17c. **The page takes the token out of the address** as soon as it has read it, and every answer of the portal's endpoints is marked not to be stored.
 
-Both specs were read by an independent reviewer with no knowledge of this session before they were confirmed, because the usual outside reviewer could not run that day. The portal spec changed most: items 11, 11a, 14, 17 and 17a are from that review.
+Both specs were read by an independent reviewer with no knowledge of this session before they were confirmed, because the usual outside reviewer could not run that day. The portal spec changed most: items 11, 11a, 14 and 17 are from that review, and 17a to 17c from a second one.
 
 For building in parallel:
 
@@ -62,4 +64,5 @@ The demo month needs a board packet and a homeowner's balance. Both rest on figu
 - When the year end child closes a year: the three-part fund balance, and budgets for a second year in the replay.
 - When email exists: sending the link, and an owner asking for one.
 - When a processor exists: paying from the portal.
-- If a firm manages one person's homes under two companies: the one email, one login rule.
+- If owners turn out to share an email within one company: the one email, one login rule.
+- When owners can be told by email: telling them that a link was made or a password replaced.

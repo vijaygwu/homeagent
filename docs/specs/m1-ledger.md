@@ -128,8 +128,8 @@ Everything under "Conventions shared by all three children" in `docs/specs/m0-fo
 - An account has a four-digit `code`, unique within its association, and a `role`, a fixed name the commands use to find it. Roles are unique within an association.
 - Table names: `ledger_fund`, `ledger_account`, `ledger_period`, `journal_entry`, `journal_line`, `owner_charge`, `owner_payment`, `owner_application`, `vendor_bill`, `period_balance`.
 - A row lock taken by a command to make callers wait their turn is `select_for_update(no_key=True)`, which is `FOR NO KEY UPDATE`. A plain `FOR UPDATE` on an association or a unit would also block every insert that references that row, and can deadlock with the close.
-- Every table has `company_id`, the `tenant_isolation` policy with `FORCE ROW LEVEL SECURITY`, and composite foreign keys that include `company_id`. Every reference between two fenced tables has the two-column constraint `(company_id, <column>)` to `(company_id, id)` built by `same_company_fk` in `server/tenancy/rls.py`, which `test_same_company_fk_everywhere` (`server/tenancy/tests/test_fence.py:116`) requires for every Django foreign key. Where a child's table names a wider key, such as one that includes `association_id`, that constraint is added as well, not instead.
-- A handler ends a call as `rejected_invalid` by raising `CommandError(<code>)`. Codes this milestone adds: `already_set_up`, `not_set_up`, `no_period`, `period_closed`, `unbalanced`, `subledger_account`, `not_reversible`, `already_reversed`, `wrong_association`, `not_expense_account`, `vendor_inactive`, `earlier_period_open`, `not_tied`. Over HTTP each of them answers 409, which `server/actions/api.py:26` gives every handler code other than `validation_error` (422) and `not_found` (404).
+- Every table has `company_id`, the `tenant_isolation` policy with `FORCE ROW LEVEL SECURITY`, and composite foreign keys that include `company_id`. Every reference between two fenced tables has the two-column constraint `(company_id, <column>)` to `(company_id, id)` built by `same_company_fk` in `server/tenancy/rls.py`, which `test_same_company_fk_everywhere` (`server/tenancy/tests/test_fence.py:210`) requires for every Django foreign key. Where a child's table names a wider key, such as one that includes `association_id`, that constraint is added as well, not instead.
+- A handler ends a call as `rejected_invalid` by raising `CommandError(<code>)`. Codes this milestone adds: `already_set_up`, `not_set_up`, `no_period`, `period_closed`, `unbalanced`, `subledger_account`, `not_reversible`, `already_reversed`, `wrong_association`, `not_expense_account`, `vendor_inactive`, `earlier_period_open`, `not_tied`. Over HTTP each of them answers 409, which `server/actions/api.py:28` gives every handler code other than `validation_error` (422) and `not_found` (404).
 - Idempotency keys for world replay: `world:<seed>:<scale>:<command>:<event type>:<seq>`.
 
 ### The standard chart of accounts
@@ -301,7 +301,7 @@ Each of the two specs has its own table "Shared files this child may change" or 
 | Piece | Human team | Coding agents |
 |---|---|---|
 | Child 8 | 12.5 days | about 13.5 hours |
-| M3 piece 1 | 13.5 days | about 14 hours |
+| M3 piece 1 | 14.5 days | about 15 hours |
 
 These are estimates, not measurements.
 
