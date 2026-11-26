@@ -35,20 +35,20 @@ For budgets and statements:
 
 For the owner portal:
 
-10. **A new app, `server/portal/`,** and one small change to the staff backend. Owners are a second model that signs in, with Django's `authenticate` and `login` and django-axes, not a session or a lockout written by hand.
+10. **A new app, `server/portal/`,** and two small changes to the staff sign-in, in its backend and its view. Owners are a second model that signs in, with Django's `authenticate` and `login` and django-axes, not a session or a lockout written by hand.
 11. **The invite link is stored nowhere.** A command's result and payload are both stored, so the command returns only the invite's id. The link is the id signed with the server's secret, worked out when an admin or a manager takes it. The row's own expiry and "newest unused" rule decide whether it still works. The token sits after `#` in the address, which a browser never sends to a server, so no server log holds it.
 11a. **Taking a link is recorded.** Whoever holds a link can set the owner's password, so each taking writes an audit entry naming the staff member. It is a `POST` for that reason.
 12. **Setting a password is outside the action layer,** as creating staff is, because a command's payload is audited and a password must never be. It writes its own audit entry without it.
 13. **One browser, one session.** Staff and owners share the session cookie, and each kind of endpoint accepts only its own kind of user. A test takes the list of endpoints from the exported schema, so an endpoint added later is covered.
-14. **Lockout is counted apart,** under `portal:<email>`, and the staff sign-in refuses a name with that prefix, so that nobody can lock an owner out through the staff page or a staff member through the owners' page.
+14. **Lockout is counted apart,** under `portal:<company id>:<email>`, and the staff sign-in refuses a name that starts with `portal:` however it is typed, so that nobody can lock an owner out through the staff page or a staff member through the owners' page.
 15. **An owner sees a unit only while they own it,** and its history only from the day their unbroken ownership began. What came before is one brought-forward figure. The account stays per unit, as M1 decided.
 16. **The balance is read as of the database's date.** A charge dated ahead is not shown until its day.
 17. **Access can be shut, and shutting is final for what existed.** An invite can reach the wrong person, and a password can leak. Shutting throws the password away, which ends every session for good, and kills every link made before it, also for a person who has not set a password yet. Opening access again restores nothing: the owner needs a new link. A first review of the spec found that flipping one flag would have brought old sessions, the old password and old links back to life.
-17a. **A login's email is unique within a company, not across all of them.** A second review found that a staff member, who can create a person with any email and take that person's link, could otherwise learn whether an email is a login at another company and could occupy it there for good. So nothing a company does looks at another company's logins, and sign-in tries the email and password against each company's login with that email, the oldest first.
+17a. **A login's email is unique within a company, and each company has its own sign-in address.** A second review found that a staff member, who can create a person with any email and take that person's link, could otherwise learn whether an email is a login at another company and occupy it there for good. A third found that one shared sign-in page still let a login at one company reset the lockout count of the same email at another, and showed in its timing how many companies held it. So the sign-in address carries the company's id, sign-in looks only at that company's logins through the fence, the lockout count is per company and email, and nothing crosses companies: no lookup function, and no table fenced without `FORCE`.
 17b. **Opening access throws the password away again,** so that a login turned off by some other route than the command cannot come back with its old password.
 17c. **The page takes the token out of the address** as soon as it has read it, and every answer of the portal's endpoints is marked not to be stored.
 
-Both specs were read by an independent reviewer with no knowledge of this session before they were confirmed, because the usual outside reviewer could not run that day. The portal spec changed most: items 11, 11a, 14 and 17 are from that review, and 17a to 17c from a second one.
+Both specs were read by an independent reviewer with no knowledge of this session before they were confirmed, because the usual outside reviewer could not run that day. The portal spec changed most: items 11, 11a, 14 and 17 are from that review, 17a to 17c from a second, and the sign-in address per company from a third.
 
 For building in parallel:
 
@@ -65,4 +65,5 @@ The demo month needs a board packet and a homeowner's balance. Both rest on figu
 - When email exists: sending the link, and an owner asking for one.
 - When a processor exists: paying from the portal.
 - If owners turn out to share an email within one company: the one email, one login rule.
+- When companies have names of their own in an address: the company's id in the sign-in address.
 - When owners can be told by email: telling them that a link was made or a password replaced.
