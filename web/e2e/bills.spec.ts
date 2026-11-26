@@ -49,11 +49,11 @@ function replayedThrough(): string {
   return latest ?? "";
 }
 
-/** The invoice number of the bill the test works: the association's invoice
- * with the lowest `seq`, dated on or before `through`, that no approval
- * dated on or before `through` names. Dates are written YYYY-MM-DD, so
- * they compare as text. */
-function openInvoiceNumber(through: string): string {
+/** The invoice numbers of the bills the replay left open, in `seq` order:
+ * the association's invoices dated on or before `through` that no approval
+ * dated on or before `through` names. The first is the bill the test
+ * works. Dates are written YYYY-MM-DD, so they compare as text. */
+function openInvoiceNumbers(through: string): string[] {
   const events: WorldEvent[] = readFileSync(`${WORLD_DIR}/events.jsonl`, "utf8")
     .split("\n")
     // An event of the association has its key in the line.
@@ -79,7 +79,7 @@ function openInvoiceNumber(through: string): string {
     open.length,
     "an invoice with no approval by that day",
   ).toBeGreaterThan(0);
-  return open[0]?.invoice_number ?? "";
+  return open.map((event) => event.invoice_number);
 }
 
 /** The `day`th day of the month after the month of `through`. */
@@ -156,7 +156,8 @@ test("a manager approves a bill and an accountant pays it", async ({
   const name = associationName();
   expect(name).toBeTruthy();
   const through = replayedThrough();
-  const invoiceNumber = openInvoiceNumber(through);
+  const openInvoices = openInvoiceNumbers(through);
+  const invoiceNumber = openInvoices[0] ?? "";
   const approvedOn = dayOfNextMonth(through, 1);
   const paidOn = dayOfNextMonth(through, 3);
   const posted: { command: string; idempotency_key: string }[] = [];
@@ -181,9 +182,13 @@ test("a manager approves a bill and an accountant pays it", async ({
     await loadMore.click();
     await expect(manager.locator("tbody tr")).not.toHaveCount(shown);
   }
+  // Every other bill the replay left open still offers Approve, and no
+  // other row does. After January alone that is four rows; after January
+  // and February it is none, because one bill was open at the end of
+  // February and it is the one just approved.
   await expect(
-    manager.getByRole("button", { name: "Approve", exact: true }).first(),
-  ).toBeVisible();
+    manager.getByRole("button", { name: "Approve", exact: true }),
+  ).toHaveCount(openInvoices.length - 1);
   await expect(
     manager.locator("tbody tr").filter({ hasText: "Approved" }).first(),
   ).toBeVisible();

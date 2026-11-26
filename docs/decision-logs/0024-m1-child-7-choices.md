@@ -1,7 +1,7 @@
 # 0024: Choices made while building M1 child 7, bank accounts and reconciliation
 
 Date: 2026-11-26
-Decided by: the implementing agent, inside the room `docs/specs/m1-7-bank-reconciliation.md` leaves. The founder has not reviewed any of it yet. Items 1 to 4 are the ones to look at first: each changes an existing test in a way the spec's tables do not name, or names a place where the spec and the merged code did not fit.
+Decided by: the implementing agent, inside the room `docs/specs/m1-7-bank-reconciliation.md` leaves. The founder has not reviewed any of it yet. Items 1 to 4 and item 51 are the ones to look at first: each changes an existing test in a way the spec's tables do not name, or names a place where the spec and the merged code did not fit.
 
 ## Decision
 
@@ -79,6 +79,8 @@ Each item is a place where the spec is silent, or where the spec and the code as
 47. **The test of L7-19b rewrites the small world's events:** the monthly association's January transfer becomes two of half its amount on the same day, the bank shows one of them that day and the other on February 3, on February's statement, and the four statements' balances follow.
 48. **L7-18's third case, "`reconcile_month` was not run", requires a set of checks to be among those that fail, not an exact set.** Whether the reserve account's outstanding payments differ from the oracle's when nothing is matched depends on whether any of its payments has reached the bank.
 49. **`test_the_oracle_gives_the_january_figures_of_the_spec` now holds this spec's January column,** with the transfer, the fee and the interest, and 842 commands; `test_the_oracle_gives_both_tables_of_the_spec` holds both tables in full for both months. Without them nothing but a person reading the script's output holds L7-20's "with the tables above".
+50. **The browser test holds the spec's February figures on the page,** for both accounts, and that all 78 lines of the operating statement are matched.
+51. **`web/e2e/bills.spec.ts` changed one expectation, outside the spec's tables.** After the manager approves the bill, the test required at least one other row to offer Approve. With January and February replayed, `assoc-001` has one bill open at the end of February (`INV-vendor-059-00003`: 84 invoices and 83 approvals are dated by 2025-02-28), and it is the bill the test approves. So no row offers Approve afterwards, and the test as merged fails at that line when `make check` replays two months. The assertion is now exact: the rows that offer Approve are as many as the bills the events leave open, less the one just approved. That is four after January alone and none after two months. `openInvoiceNumber` became `openInvoiceNumbers`, which returns every open invoice in `seq` order, and the test works the first, as before. Every step of L6-20 is still asserted. This is the eighth edit under the brief's delegation, and it is listed with the other seven in `docs/progress/m1.md`.
 52. **A statement's matches are read one table at a time.** `unsound_lines`, which `reconcile_bank_account` and `bank_problems` ask of every statement, first read the matches with their bank lines, journal lines and entries in one join of four tables. Every table is fenced, and until a table has been analyzed the planner takes the fence's condition on `company_id` to leave about one row of it. Inside a test, where nothing is analyzed, it therefore started that join from `journal_entry`, and the time of one call grew with the whole journal times the statement's matches: `test_small_world_two_months_reconcile_and_agree` took 12 minutes 23 seconds, 685 seconds of them in 84 calls of this function. It now reads the statement's lines, their matches, the journal lines matched and the dates of their entries by id, with no join, and `cash_lines` does the same. The same test takes 43 seconds. What the two functions return is unchanged. This was measured in the tests only; a database that autovacuum has analyzed plans the join well, and the full-scale run by hand before this change was not slow.
 
 ## Alternatives considered
@@ -89,6 +91,7 @@ Each item is a place where the spec is silent, or where the spec and the code as
 - Item 21: the ORM, with one query for the balance and one for the lines no bank line accounts for. A payment that commits between the two would be in one figure and not the other, and a reconciliation would be refused, or stored stale, for no fault of the books.
 - Item 27: one statement that returns the whole response as JSON. More machinery than a read-only page needs.
 - Item 29: taking a statement that is already there as finished work, as a recorded fee is. It could not be told whether that statement is the file's.
+- Item 51: moving the manager's look over the whole list to before the approval, which would keep the old assertion word for word. The test would then no longer show that the manager is offered no Pay on the bill they have just approved.
 
 ## Tradeoffs accepted
 
