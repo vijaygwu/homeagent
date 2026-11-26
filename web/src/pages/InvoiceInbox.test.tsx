@@ -549,6 +549,9 @@ test("a form submitted again while its request is on its way sends nothing", asy
   expect(form).not.toBeNull();
   fireEvent.submit(form as HTMLFormElement);
   fireEvent.submit(form as HTMLFormElement);
+  // A request leaves a moment after it is asked for: give one that should
+  // not exist the time to show up.
+  await new Promise((resolve) => setTimeout(resolve, 50));
 
   expect(await sentTo(calls, REJECT_PATH)).toHaveLength(1);
 });
