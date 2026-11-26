@@ -3,11 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { type PortalMe, portalApi } from "./client";
 import { rememberCompany } from "./company";
-import {
-  PORTAL_DATA_KEY,
-  PORTAL_SESSION_KEY,
-  usePortalSession,
-} from "./session";
+import { forgetCached, PORTAL_SESSION_KEY, usePortalSession } from "./session";
 
 const DEAD_LINK =
   "This link has expired or has already been used. Ask your management company for a new one.";
@@ -39,7 +35,10 @@ export function Activate() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  // Read once, when the page opens, and kept in memory only.
+  // Read once, when the page first opens, and kept in memory only, as
+  // state: it is still held when React mounts the page a second time, as
+  // its strict mode does in development, by which time the address no
+  // longer has it.
   const [token] = useState(() => tokenFrom(location.hash));
   const [link, setLink] = useState<Link>(
     token === null ? { state: "dead" } : { state: "asking" },
@@ -100,7 +99,7 @@ export function Activate() {
     // Whoever was signed in to the portal before is not any more: drop what
     // was loaded for them, and any answer still on its way about them.
     await queryClient.cancelQueries({ queryKey: PORTAL_SESSION_KEY });
-    queryClient.removeQueries({ queryKey: [PORTAL_DATA_KEY] });
+    forgetCached(queryClient);
     queryClient.setQueryData(PORTAL_SESSION_KEY, owner);
     // Kept in this browser, so that the owner can be led back to their
     // company's sign-in address when the session is over.

@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { type PortalMe, portalApi } from "./client";
+import { forgetCached } from "./session";
 
 function messageFor(status: number, code: string | undefined): string {
   if (status === 401) {
@@ -25,6 +27,7 @@ export function PortalSignIn({
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -38,6 +41,10 @@ export function PortalSignIn({
       if (data) {
         onSignedIn(data);
         return;
+      }
+      if (response.status === 401) {
+        // As on any 401: nothing cached is kept for the next person.
+        forgetCached(queryClient);
       }
       setMessage(messageFor(response.status, error?.error));
     } catch {

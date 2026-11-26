@@ -1,9 +1,10 @@
 // The card of this file, test_portal_pages, which covers every test in it:
-// protects=an owner can set a password, sign in and read a balance, and is told plainly when a link is dead;
-// fails_when=a page shows the wrong sentence, sends mismatched passwords, leaves the token in the address, or asks the staff endpoint who is signed in;
+// protects=an owner can set a password, sign in and read a balance, is told plainly when a link is dead, and never sees the homes of whoever used the browser before;
+// fails_when=a page shows the wrong sentence, sends mismatched passwords, leaves the token in the address, draws another person's cached homes, or asks the staff endpoint who is signed in;
 // no_claim=requests are stubbed.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { useLocation } from "react-router";
 import { beforeEach, expect, test, vi } from "vitest";
 import { queryClient } from "../api/client";
@@ -15,7 +16,7 @@ import {
   type PortalUnit,
   portalApi,
 } from "./client";
-import { PORTAL_SESSION_KEY } from "./session";
+import { PORTAL_DATA_KEY, PORTAL_SESSION_KEY } from "./session";
 
 // What the browser remembers is each test's own.
 beforeEach(() => {
@@ -460,6 +461,9 @@ test("a link opened by a signed-in visitor signs in as the link's person", async
     person: { ...OWNER.person, full_name: "Another Owner" },
     email: "another@example.com",
   };
+  // The link's person owns nothing; their answer is held back, so that the
+  // test sees what is drawn before it arrives.
+  let answerUnits: ((response: Response) => void) | undefined;
   const { seen } = stubFetch({
     [CSRF]: () => noContent(),
     // The browser is signed in as someone else when the link is opened.
@@ -467,8 +471,15 @@ test("a link opened by a signed-in visitor signs in as the link's person", async
     [INVITE]: () =>
       json(200, { full_name: "Casey Morgan", email: OWNER.email }),
     [ACTIVATE]: () => json(200, OWNER),
-    [UNITS]: () => json(200, units([])),
+    [UNITS]: () =>
+      new Promise<Response>((resolve) => {
+        answerUnits = resolve;
+      }),
   });
+  // The visitor's home, as it was cached when they last looked at it.
+  const theirs = unit(7, { balance_cents: 91100 });
+  const theirHeading = `${theirs.unit.label}, ${theirs.unit.street}`;
+  queryClient.setQueryData([PORTAL_DATA_KEY, "units"], units([theirs]));
   renderRoot(`/portal/activate#token=${TOKEN}`);
   await screen.findByRole("heading", {
     name: `Set a password for ${OWNER.email}`,
@@ -478,15 +489,216 @@ test("a link opened by a signed-in visitor signs in as the link's person", async
   expect(queryClient.getQueryData(PORTAL_SESSION_KEY)).toEqual(other);
   await fillPasswords(NEW_PASSWORD, NEW_PASSWORD);
   await userEvent.click(screen.getByRole("button", { name: "Set password" }));
+  // The link's person is signed in, and their homes are on their way:
+  // the visitor's cached home is not drawn in the meantime.
+  expect(await screen.findByText("Casey Morgan")).toBeTruthy();
+  await vi.waitFor(() => expect(answerUnits).toBeDefined());
+  expect(screen.getByText("Loading…")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: theirHeading })).toBeNull();
+  expect(screen.queryByText(/You owe/)).toBeNull();
+  answerUnits?.(json(200, units([])));
   expect(
     await screen.findByText("No home is linked to this login."),
   ).toBeTruthy();
   expect(screen.getByText("Casey Morgan")).toBeTruthy();
   expect(screen.queryByText("Another Owner")).toBeNull();
+  expect(screen.queryByRole("heading", { name: theirHeading })).toBeNull();
   expect(queryClient.getQueryData(PORTAL_SESSION_KEY)).toEqual(OWNER);
   // Who is signed in was asked once, when the portal started.
   expect(seen().filter((call) => call === ME)).toHaveLength(1);
   expect(seen().filter((call) => call === CSRF)).toHaveLength(1);
+});
+
+// React's strict mode mounts a page twice in development. The token was
+// read once and is still held the second time, when the address no longer
+// has it.
+test("the activate page still holds the token when it is mounted twice", async () => {
+  const { calls, seen } = stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: () => json(401, { detail: "Unauthorized" }),
+    [INVITE]: () =>
+      json(200, { full_name: "Casey Morgan", email: OWNER.email }),
+    [ACTIVATE]: () => json(200, OWNER),
+    [UNITS]: () => json(200, units([])),
+  });
+  renderAt(
+    `/portal/activate#token=${TOKEN}`,
+    <StrictMode>
+      <Root />
+      <Where />
+    </StrictMode>,
+  );
+  expect(
+    await screen.findByRole("heading", {
+      name: `Set a password for ${OWNER.email}`,
+    }),
+  ).toBeTruthy();
+  expect(where()).toBe("/portal/activate");
+  // Whatever was asked about the link was asked with the token, and after
+  // the portal had started, which it did once.
+  const asked = await bodiesOf(calls, "/api/portal/invite");
+  expect(asked.length).toBeGreaterThan(0);
+  for (const body of asked) {
+    expect(body).toEqual({ token: TOKEN });
+  }
+  expect(seen().slice(0, 2)).toEqual([CSRF, ME]);
+  expect(seen().filter((call) => call === ME)).toHaveLength(1);
+  // The password is set with the token that is still held.
+  await fillPasswords(NEW_PASSWORD, NEW_PASSWORD);
+  await userEvent.click(screen.getByRole("button", { name: "Set password" }));
+  expect(
+    await screen.findByText("No home is linked to this login."),
+  ).toBeTruthy();
+  expect(await bodiesOf(calls, "/api/portal/activate")).toEqual([
+    { token: TOKEN, password: NEW_PASSWORD },
+  ]);
+  expect(where()).toBe("/portal");
+});
+
+// After one person signs out and a second signs in in the same browser, no
+// home of the first is drawn at any moment, also before the second
+// person's answer arrives: the portal removes every query it has cached
+// but its own session's.
+test("a second person in the same browser is never shown the first person's homes", async () => {
+  stubLocation("/portal");
+  const second: PortalMe = {
+    ...OWNER,
+    person: {
+      id: "01960000-0000-7000-8000-0000000000c2",
+      full_name: "Robin Vale",
+    },
+    email: "robin@example.com",
+  };
+  const firstHome = unit(1, { balance_cents: 34700 });
+  const secondHome = unit(2, { balance_cents: -5000 });
+  const firstHeading = `${firstHome.unit.label}, ${firstHome.unit.street}`;
+  let who: PortalMe | null = OWNER;
+  let hold = false;
+  // The answer to the second person's request for their homes, held back.
+  const held: ((response: Response) => void)[] = [];
+  stubFetch({
+    [CSRF]: () => noContent(),
+    [ME]: () => json(200, OWNER),
+    [UNITS]: () => {
+      if (hold) {
+        return new Promise<Response>((resolve) => {
+          held.push(resolve);
+        });
+      }
+      return json(200, units([who === OWNER ? firstHome : secondHome]));
+    },
+    [activityOf(1)]: () => json(200, activity([charge("2025-01-01", 34700)])),
+    [activityOf(2)]: () => json(200, activity([payment("2025-01-05", 5000)])),
+    [LOGOUT]: () => {
+      who = null;
+      return noContent();
+    },
+    [LOGIN]: () => {
+      who = second;
+      return json(200, second);
+    },
+  });
+  // Everything the page ever draws from here on is watched for the first
+  // person's home.
+  const drawn: string[] = [];
+  let watching = false;
+  const observer = new MutationObserver(() => {
+    const text = document.body.textContent ?? "";
+    if (watching && (text.includes(firstHeading) || text.includes("347.00"))) {
+      drawn.push(text);
+    }
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+
+  // Twice: once as the pages leave things, and once with the first
+  // person's answers put back into the cache, as if something had kept
+  // them, so that the sign-in itself must be what removes them.
+  for (const leftBehind of [false, true]) {
+    watching = false;
+    who = OWNER;
+    hold = false;
+    held.length = 0;
+    queryClient.clear();
+    // The browser has been used to sign in to this company before.
+    window.localStorage.setItem(REMEMBERED, OWNER.company.id);
+    const view = renderRoot("/portal");
+    // The first person reads their home.
+    const section = await sectionOf(firstHome);
+    expect(
+      within(section).getByText("You owe $347.00 as of 2025-02-28."),
+    ).toBeTruthy();
+    await vi.waitFor(() => expect(activityRows(section)).toHaveLength(1));
+    // Something else is cached as well, of no kind the portal knows.
+    queryClient.setQueryData(["left-by-someone"], "anything");
+
+    // They sign out: every query but the session's is gone.
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("heading", { name: "Sign in" });
+    watching = true;
+    expect(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.queryKey),
+    ).toEqual([PORTAL_SESSION_KEY]);
+    if (leftBehind) {
+      queryClient.setQueryData([PORTAL_DATA_KEY, "units"], units([firstHome]));
+      queryClient.setQueryData(
+        [PORTAL_DATA_KEY, "activity", firstHome.unit.id],
+        {
+          pages: [activity([charge("2025-01-01", 34700)])],
+          pageParams: [undefined],
+        },
+      );
+      queryClient.setQueryData(["left-by-someone"], "anything");
+    }
+
+    // The second person signs in, and their homes take a while.
+    hold = true;
+    await userEvent.type(screen.getByLabelText("Email"), second.email);
+    await userEvent.type(screen.getByLabelText("Password"), NEW_PASSWORD);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Robin Vale")).toBeTruthy();
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    // Before their answer arrives: their name, "Loading…", and nothing of
+    // the first person's, on the page or in the cache.
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: firstHeading })).toBeNull();
+    expect(screen.queryByText("Casey Morgan")).toBeNull();
+    expect(queryClient.getQueryData(["left-by-someone"])).toBeUndefined();
+    expect(
+      queryClient.getQueryData([
+        PORTAL_DATA_KEY,
+        "activity",
+        firstHome.unit.id,
+      ]),
+    ).toBeUndefined();
+    expect(
+      queryClient.getQueryData([PORTAL_DATA_KEY, "units"]),
+    ).toBeUndefined();
+    await settled();
+    hold = false;
+    for (const answer of held) {
+      answer(json(200, units([secondHome])));
+    }
+    const theirs = await sectionOf(secondHome);
+    expect(
+      within(theirs).getByText("You have a credit of $50.00 as of 2025-02-28."),
+    ).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(activityRows(theirs)).toEqual([
+        ["2025-01-05", "Payment by check", "", "50.00"],
+      ]),
+    );
+    expect(screen.queryByRole("heading", { name: firstHeading })).toBeNull();
+    expect(drawn, `left behind: ${leftBehind}`).toEqual([]);
+    view.unmount();
+  }
+  observer.disconnect();
 });
 
 // Sign-in says what went wrong in one of three sentences, and a visitor who

@@ -408,7 +408,7 @@ export function Owners() {
               <th scope="col">Owner</th>
               <th scope="col">Email</th>
               <th scope="col">Portal access</th>
-              <th scope="col">Action</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>

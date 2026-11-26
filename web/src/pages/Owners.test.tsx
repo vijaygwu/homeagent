@@ -732,7 +732,7 @@ test("shows its loading, failure and empty texts, and loads more", async () => {
   ]);
   expect(
     screen.getAllByRole("columnheader").map((cell) => cell.textContent),
-  ).toEqual(["Unit", "Owner", "Email", "Portal access", "Action"]);
+  ).toEqual(["Unit", "Owner", "Email", "Portal access", "Actions"]);
 });
 
 // The associations page links to an association's owners, and that address

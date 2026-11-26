@@ -5,11 +5,7 @@ import { type PortalMe, portalApi } from "./client";
 import { rememberCompany, rememberedSignInPath } from "./company";
 import { PortalHome } from "./PortalHome";
 import { NoSignInAddress, PortalSignIn } from "./PortalSignIn";
-import {
-  PORTAL_DATA_KEY,
-  PORTAL_SESSION_KEY,
-  usePortalSession,
-} from "./session";
+import { forgetCached, PORTAL_SESSION_KEY, usePortalSession } from "./session";
 
 /**
  * The owners' app: every path under /portal. It never asks the staff app's
@@ -48,6 +44,9 @@ function SignedPages() {
   const owner = session.data;
 
   function signedIn(signedInOwner: PortalMe) {
+    // Nothing that was loaded for whoever used this browser before is
+    // drawn for this person, not even until their own answers arrive.
+    forgetCached(queryClient);
     // Kept in this browser, so that the owner can be led back to their
     // company's sign-in address when the session is over.
     rememberCompany(signedInOwner.company.id);
@@ -59,7 +58,7 @@ function SignedPages() {
    * sign-in address of the company this browser remembers: the portal's
    * own, never the staff one. */
   function leave() {
-    queryClient.removeQueries({ queryKey: [PORTAL_DATA_KEY] });
+    forgetCached(queryClient);
     queryClient.setQueryData(PORTAL_SESSION_KEY, null);
     navigate(rememberedSignInPath());
   }
