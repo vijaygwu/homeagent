@@ -7,6 +7,8 @@ Decided by: the implementing agent, inside the room `docs/specs/m1-8-budgets-sta
 
 Each item is a place where the spec is silent, or where the spec and the code as merged did not fit, and the intent was clear enough to choose. No item changes a figure of the spec's tables under "What the founder should see": the second oracle gave every one of them on its first run.
 
+The spec was amended on `main` at `ad9c645` while this child was being built, after the tables, the command, the check, the statements and their endpoints were committed. The amended text was taken into the branch as a file copy (`40d47af`) and is the text these items refer to. Where an item was first built to the earlier text and changed, the item says so.
+
 ### Where the spec and the existing code did not fit
 
 1. **`test_registry.py` changed in four places the spec's row covers and two it does not name.** The row allows `LEDGER_ROLE_TABLE`, `LEDGER_MOVES_MONEY`, `LEDGER_AGENT_MAY_NOT_EXECUTE`, the cross-company builders and the count of calls to gain `adopt_budget`, and the comment above `LEDGER_AGENT_MAY_NOT_EXECUTE` to gain the second reason. Five builders were added, so `calls == 33` became `calls == 38`. Not named: the two docstrings that say "sixteen" commands now say "seventeen", and the comment above `LEDGER_ROLE_TABLE` names this spec among the specs the table is copied from. No assertion was removed or loosened.
@@ -37,7 +39,7 @@ Each item is a place where the spec is silent, or where the spec and the code as
 
 ### The check
 
-17. **`budget_problems` reports a line on an account a budget may not name once for each such line,** which is the spec's wording, and an account that does not have twelve lines once. An asset account with one line is therefore two lines of text. The order is by the budget's first month, then the wrong first month, then the accounts in code order.
+17. **`budget_problems` reports once for a budget and an account,** as the amended spec words it: once when the account does not have twelve lines, and once when it is not a revenue or an expense account, however many lines it has. An asset account with one line is therefore two lines of text. The order is by the budget's first month, then the wrong first month, then the accounts in code order. Before the amendment of `ad9c645` the second was reported once for each line, which was the first text's wording; the function and its test were changed.
 18. **The types a budget may name are written twice,** once in the command and once in `checks.py`, which shares no code with the commands that write.
 19. **Twelve lines are the twelve months.** The check counts an account's lines and does not look at their months: the database keeps a line's month inside the budget's twelve and allows one line for an account and a month.
 
@@ -57,7 +59,7 @@ Each item is a place where the spec is silent, or where the spec and the code as
 28. **A unit is listed when any of its four age amounts or its prepaid amount is not zero.** On sound books an open amount and a prepaid amount are never below zero, so this is "an open charge or unapplied money". On damaged books a negative amount is shown, not left out. `units_owing` counts the rows whose `owed_cents` is above zero and `units_in_credit` those whose `prepaid_cents` is.
 29. **The budget's year so far is its lines for the months up to `P`.** The database keeps a budget's lines inside its twelve months, so those are the months from `S` to `P`.
 30. **A fiscal year's `last_month` is its twelfth month,** the eleventh after `first_month`.
-31. **`api.py` lost two underscores and changed in nothing else:** `period_out`, which `statements.py` imports, and `largest_magnitude`, which `statements_api.py` imports together with `MAX_SAFE_CENTS`. The spec says `statements.py` "may import the period helper and that constant". It imports the helper only: the constant belongs to the check for a figure too large, which the spec gives to the endpoint.
+31. **`api.py` lost two underscores and changed in nothing else:** `period_out`, which `statements.py` imports, and `largest_magnitude`, which `statements_api.py` imports together with `MAX_SAFE_CENTS`, `FigureTooLarge`, `DetailOut`, `PeriodOut` and `AssociationRef`, as the amended spec lists them. The check is a function of the endpoints' module, `readable`, which raises `FigureTooLarge` the way the two builders of `api.py` do.
 32. **The four endpoints share one function, `_answer`,** which turns the month into its first day, calls the statement, and answers 404 for no body and 500 for a figure too large. The response schemas are named `BalanceSheetOut`, `IncomeStatementOut`, `ReceivablesAgingOut` and `PayablesAgingOut`, with `FiscalYearOut`, `AdoptedBudgetOut`, `IncomeFiguresOut`, `IncomeAccountOut`, `IncomeFundOut`, `BalanceSheetAccountOut`, `FundBalanceOut`, `BalanceSheetFundOut`, `AgedOut`, `ReceivablesFiguresOut`, `ReceivablesItemOut`, `StatementUnitOut`, `StatementVendorOut`, `PayablesItemOut` and `PayablesFundOut` inside them.
 
 ### Tests of the statements
@@ -70,6 +72,29 @@ Each item is a place where the spec is silent, or where the spec and the code as
 38. **A figure too large is put into a real body by replacing the statement's function for one request,** as the trial balance's test does: no books a test can build hold 2^53 cents. Each endpoint is tried with a row's own figure and with a total, each one cent over the limit and exactly at it, positive and negative.
 39. **`test_the_exported_schema_holds_the_four_operations` reads `web/openapi.json` and `web/src/api/schema.d.ts` from the test.** The gate already fails when either differs from what `make types` writes; this test holds what L8-15 names, that the four operations are in them.
 40. **Tests beyond the plan.** The plan estimates 22 for the statements, 1 property and 8 for the API; there are 28, 1 and 11, counting each parametrized case.
+
+### The world's budget and its adoption
+
+41. **`world_budget` raises `KeyError`** for an association that is not in the world and for a year whose figures the world does not hold. `adopt_world_budget` turns that into a `ReplayError` that names what is missing. It raises one as well when the association's ledger lacks an account the budget names, which is the case of an association that was loaded and not replayed: `<key> has no account with the role <role>; run replay_events first`.
+42. **The sixteen accounts are read from the association's ledger by role and ordered by code,** in the one transaction that makes the call, with the company set, as `close_month` does it.
+43. **The command's one line is `<key> <year>: adopt_budget ended <outcome>`,** followed by ` (<code>)` for a refusal, ` (replayed)` for a stored result and `: <detail>` when the call has one, which is how `reconcile_month` words a step. The wording is written again in the management command: `replay.py`'s own `_ended` is private, and the spec's table lets nothing that exists in that file change. After the line, an ending other than `executed` and a call that `--expect-replay` found carried out each raise an error with its own sentence, so the exit code is 1.
+44. **`replay.py`'s module docstring is as it was.** It does not mention the adoption. The text proposed for it is in the progress file, for the founder's session.
+
+### The second oracle and `verify_statements`
+
+45. **What the second oracle takes from an event.** An event counts when its `date` is on or before the month's last day, as in the first oracle. A charge's age is counted from its `due_date` and an invoice's from its `date`. A unit's charges are taken by due date and then by `seq`. An invoice's fund is the event's `fund`, as in the first oracle, and an invoice is paid when a payment event names its vendor and its invoice number.
+46. **A month's and a year's revenue and expenses are worked out from the events,** not as the difference of two balances of the first oracle. Only the balances as of the month's last day come from `world.oracle.expected`.
+47. **`expected_statements` returns `ExpectedStatements(income, position, receivables, payables)`,** leaves only: `Aged` holds the four age amounts and no sum. The budget rule is the function `budget(world, association_key, year)` of the same module, which gives the three budget figures of each role and which `verify_statements` calls for the stored budget. `age_column(days)` says which of the four columns an age falls in. Before the amendment of `ad9c645` the result also carried the monthly budget and `Aged` a property that summed its four amounts; both were taken out.
+48. **`verify_statements` prints 36 checks, and 37 with `--max-seconds`:** that each of the four statements is there; the income statement's fiscal year, its accounts, its funds and three rows of totals for each fund; the balance sheet's accounts, its funds, and for each fund its six totals as one check and that it is in balance; owners' balances by unit, their totals, the two counts, the two control accounts, and agreement with the books; the vendors' funds, and for each fund its rows, its totals, its payable account and agreement with the books; the budget as the statement names it, its 192 lines, and `budget_problems`. Rows are compared by id, and a row on one side only fails whatever it holds. Every total is worked out in the command from the oracle's leaves.
+49. **`--max-seconds` times the four calls of `ledger.statements` and nothing else.** A month that has no period fails the four checks that a statement is there, and nothing else is checked. The command does not ask whether the month is closed: `verify_ledger` does.
+
+### Tests of the world
+
+50. **Where the tests are.** `server/world/tests/test_budget.py` (the rule on a hand-written association, and the two copies of the rule against each other for every association of both scales and both years), `test_oracle_statements.py` (a hand-written world of two units, two vendors and three months with every leaf written out; the spec's tables on the full world; the oracle's imports) and `test_replay_statements.py` (L8-17 and L8-18).
+51. **The full-world test sums the oracle's leaves itself** where the spec's tables show a total, and asserts all of them: the sixteen monthly budget amounts and the four yearly totals, the twelve rows of the income statement table, Pool, Plumbing and Paving for January, the four rows of the balance sheet table with each fund in balance and no results of earlier years, and the two rows of the age table.
+52. **L8-18's four cases fail exact lists of checks.** One name is allowed beside the list for the owner payment: `units owing and in credit` fails only when the changed payment moves a unit across zero.
+53. **That the generator, its parameters and the first oracle are unchanged is shown by `git diff` against `0b4862e`** and by the tests that pin the world's hashes, which pass as they are. No new pin of those three files was added: it would fail on the next child's first legitimate change to them.
+54. **Tests beyond the plan.** The plan estimates 8 unit tests of the world and 7 of the replay; there are 16 and 7, counting each parametrized case. Eight of the 16 are the eight ages of `age_column`.
 
 ## Alternatives considered
 
