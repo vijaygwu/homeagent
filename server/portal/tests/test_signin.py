@@ -12,8 +12,10 @@ from uuid import UUID, uuid4
 import pytest
 from axes.models import AccessAttempt
 from django.contrib.auth.hashers import get_hasher
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.models import Session
 from django.db import connection
+from django.http import HttpRequest
 from django.test.utils import CaptureQueriesContext
 
 from accounts.backends import StaffBackend
@@ -24,6 +26,7 @@ from actions.tests.world import World
 from conftest import PASSWORD, ApiClient, TwoCompanies
 from portal import backends
 from portal.api import MAX_EMAIL_LENGTH
+from portal.auth import PortalSessionAuth
 from portal.models import USERNAME_PREFIX, PortalUser, portal_username
 from portal.tests.support import (
     OWNER_PASSWORD,
@@ -799,6 +802,41 @@ def test_an_owners_session_is_tied_to_its_company_and_its_login(
     assert PortalUser.objects.filter(person_id=owner.person_id).update(is_active=False)
     assert other.get("/api/portal/me").status_code == 401
     assert other.get("/api/portal/units").status_code == 401
+
+
+@pytest.mark.django_db
+def test_the_session_class_holds_each_of_its_rules_on_its_own(
+    world: World, two_companies: TwoCompanies
+) -> None:
+    """The session class refuses a login whose company is not the
+    session's, a login that is off, a staff user and nobody, each by a rule
+    of its own: handed the user directly, with no fence between, it accepts
+    only an active login of the session's company."""
+    owner = _owner_with_password(world)
+    login = login_row(owner.person_id)
+    assert login is not None and login.is_active
+    staff = StaffUser.objects.get(pk=world.staff_ids["admin"])
+    auth = PortalSessionAuth()
+
+    def accepted(user: object, company_id: UUID | None) -> object:
+        request: Any = HttpRequest()
+        request.session = {} if company_id is None else {"company_id": str(company_id)}
+        request.user = user
+        return auth.authenticate(request, "a-session-key")
+
+    ours, theirs = world.company.id, two_companies.b.id
+    assert accepted(login, ours) is login
+    # The session names another company than the login's.
+    assert accepted(login, theirs) is None
+    # No company in the session at all.
+    assert accepted(login, None) is None
+    # The other kind of user, and nobody.
+    assert accepted(staff, ours) is None
+    assert accepted(AnonymousUser(), ours) is None
+    # A login that is off.
+    login.is_active = False
+    assert accepted(login, ours) is None
+    set_company(None)
 
 
 # --- P1-13: signing out ------------------------------------------------------------
