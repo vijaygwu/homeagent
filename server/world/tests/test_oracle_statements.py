@@ -5,6 +5,7 @@ world of two units, two vendors and three months, and the tables under
 for the full world (L8-19, L8-21)."""
 
 import ast
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +17,7 @@ from world.oracle_statements import (
     INCOME_ROLES,
     POSITION_ROLES,
     REVENUE_ROLES,
-    Aged,
     ExpectedStatements,
-    IncomeFigures,
-    Position,
-    UnitAged,
     age_column,
     budget,
     expected_statements,
@@ -151,29 +148,33 @@ NINE = (
     "tree_service",
 )
 THREE = ("roofing", "painting", "paving")
+MONTHLY = {
+    "operating_assessment_revenue": 15_000,
+    "reserve_assessment_revenue": 5_000,
+    "reserve_interest_income": 40,
+    "expense_bank_fees": 25,
+    **{f"expense_{trade}": OPERATING_TRADE for trade in NINE},
+    **{f"expense_{trade}": RESERVE_TRADE for trade in THREE},
+}
 
 
-def _income(months: int, **actual: tuple[int, int]) -> dict[str, IncomeFigures]:
+def _income(
+    months: int, **actual: tuple[int, int]
+) -> dict[str, tuple[int, int, int, int, int]]:
     """The sixteen roles of the hand-written association after `months`
-    months of 2025. `actual` gives a role's month and year so far; a role
-    it does not name has none. The budget is the same every month."""
-    monthly = {
-        "operating_assessment_revenue": 15_000,
-        "reserve_assessment_revenue": 5_000,
-        "reserve_interest_income": 40,
-        "expense_bank_fees": 25,
-        **{f"expense_{trade}": OPERATING_TRADE for trade in NINE},
-        **{f"expense_{trade}": RESERVE_TRADE for trade in THREE},
-    }
+    months of 2025, each as (month actual, month budget, year to date
+    actual, year to date budget, annual budget). `actual` gives a role's
+    month and year so far; a role it does not name has none. The budget is
+    the same every month."""
     return {
-        role: IncomeFigures(
-            month_actual_cents=actual.get(role, (0, 0))[0],
-            month_budget_cents=cents,
-            ytd_actual_cents=actual.get(role, (0, 0))[1],
-            ytd_budget_cents=cents * months,
-            annual_budget_cents=cents * 12,
+        role: (
+            actual.get(role, (0, 0))[0],
+            cents,
+            actual.get(role, (0, 0))[1],
+            cents * months,
+            cents * 12,
         )
-        for role, cents in monthly.items()
+        for role, cents in MONTHLY.items()
     }
 
 
@@ -183,14 +184,11 @@ def test_the_second_oracle_on_a_hand_written_world() -> None:
     each balance on its natural side with each fund's two results, what
     each unit owes by age and has paid ahead, and what each vendor is owed
     by fund and by age."""
-    assert budget(WORLD, "assoc-001", 2025) == {
-        role: figures.month_budget_cents for role, figures in _income(1).items()
-    }
+    assert budget(WORLD, "assoc-001", 2025) == MONTHLY
 
     # January.
-    assert expected_statements(
-        WORLD, EVENTS, "assoc-001", "2025-01"
-    ) == ExpectedStatements(
+    january = expected_statements(WORLD, EVENTS, "assoc-001", "2025-01")
+    assert january == ExpectedStatements(
         income=_income(
             1,
             operating_assessment_revenue=(15_000, 15_000),
@@ -200,61 +198,76 @@ def test_the_second_oracle_on_a_hand_written_world() -> None:
             expense_plumbing=(3_000, 3_000),
             expense_roofing=(7_000, 7_000),
         ),
-        position=Position(
-            balances={
-                # 100,000 and a receipt of 10,000, less a check of 3,000, a
-                # transfer of 5,000 and a fee of 25.
-                "operating_cash": 101_975,
-                # The second unit has not paid.
-                "assessments_receivable": 10_000,
-                "operating_payable": 0,
-                "prepaid_assessments": 0,
-                # 5,000 was billed for the reserve fund and 5,000 moved.
-                "due_to_reserve": 0,
-                "operating_fund_balance": 100_000,
-                # 50,000, the transfer and interest of 40. The roof is not
-                # paid yet.
-                "reserve_cash": 55_040,
-                "due_from_operating": 0,
-                "reserve_payable": 7_000,
-                "reserve_fund_balance": 50_000,
-            },
-            prior_years_net={"operating": 0, "reserve": 0},
-            # 15,000 less 3,000 and 25; and 5,040 less 7,000, a loss.
-            net_income_ytd={"operating": 11_975, "reserve": -1_960},
-        ),
+        position={
+            # 100,000 and a receipt of 10,000, less a check of 3,000, a
+            # transfer of 5,000 and a fee of 25.
+            "operating_cash": 101_975,
+            # The second unit has not paid.
+            "assessments_receivable": 10_000,
+            "operating_payable": 0,
+            "prepaid_assessments": 0,
+            # 5,000 was billed for the reserve fund and 5,000 moved.
+            "due_to_reserve": 0,
+            "operating_fund_balance": 100_000,
+            # 50,000, the transfer and interest of 40. The roof is not paid
+            # yet.
+            "reserve_cash": 55_040,
+            "due_from_operating": 0,
+            "reserve_payable": 7_000,
+            "reserve_fund_balance": 50_000,
+        },
+        prior_years_net={"operating": 0, "reserve": 0},
+        # 15,000 less 3,000 and 25; and 5,040 less 7,000, a loss.
+        net_income_ytd={"operating": 11_975, "reserve": -1_960},
         # A charge due on the 1st is 30 days old on the 31st.
-        receivables={"unit-001-0002": UnitAged(Aged(10_000, 0, 0, 0), 0)},
+        receivables={"unit-001-0002": (10_000, 0, 0, 0, 0)},
         payables={
             "operating": {},
             # Invoiced on the 8th: 23 days old.
-            "reserve": {"vendor-002": Aged(7_000, 0, 0, 0)},
+            "reserve": {"vendor-002": (7_000, 0, 0, 0)},
         },
     )
+    # One frozen dataclass of six dictionaries, and nothing else.
+    assert [field.name for field in dataclasses.fields(january)] == [
+        "income",
+        "position",
+        "prior_years_net",
+        "net_income_ytd",
+        "receivables",
+        "payables",
+    ]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        january.income = {}  # type: ignore[misc]
 
     # February. The first unit has paid 35,000 against 20,000 billed. The
     # second paid 6,000, which goes to its oldest charge: January keeps
     # 4,000 open at 58 days, and February's 10,000 is 27 days old.
     february = expected_statements(WORLD, EVENTS, "assoc-001", "2025-02")
     assert february.receivables == {
-        "unit-001-0001": UnitAged(Aged(0, 0, 0, 0), 15_000),
-        "unit-001-0002": UnitAged(Aged(10_000, 4_000, 0, 0), 0),
+        "unit-001-0001": (0, 0, 0, 0, 15_000),
+        "unit-001-0002": (10_000, 4_000, 0, 0, 0),
     }
     # The roof was paid on the 20th; the landscaping of the 10th is owed.
     assert february.payables == {
-        "operating": {"vendor-001": Aged(2_000, 0, 0, 0)},
+        "operating": {"vendor-001": (2_000, 0, 0, 0)},
         "reserve": {},
     }
-    assert february.income["expense_landscaping"] == IncomeFigures(
-        2_000, OPERATING_TRADE, 2_000, 2 * OPERATING_TRADE, 12 * OPERATING_TRADE
+    assert february.income["expense_landscaping"] == (
+        2_000,
+        OPERATING_TRADE,
+        2_000,
+        2 * OPERATING_TRADE,
+        12 * OPERATING_TRADE,
     )
-    assert february.income["expense_plumbing"] == IncomeFigures(
-        0, OPERATING_TRADE, 3_000, 2 * OPERATING_TRADE, 12 * OPERATING_TRADE
+    assert february.income["expense_plumbing"] == (
+        0,
+        OPERATING_TRADE,
+        3_000,
+        2 * OPERATING_TRADE,
+        12 * OPERATING_TRADE,
     )
-    assert february.income["reserve_interest_income"] == IncomeFigures(
-        41, 40, 81, 80, 480
-    )
-    assert february.position.net_income_ytd == {"operating": 24_950, "reserve": 3_081}
+    assert february.income["reserve_interest_income"] == (41, 40, 81, 80, 480)
+    assert february.net_income_ytd == {"operating": 24_950, "reserve": 3_081}
 
     # March.
     assert expected_statements(
@@ -271,42 +284,40 @@ def test_the_second_oracle_on_a_hand_written_world() -> None:
             expense_roofing=(0, 7_000),
             expense_paving=(900, 900),
         ),
-        position=Position(
-            balances={
-                # 100,000 and receipts of 41,000, less 3,000 paid, 5,000
-                # moved and three fees of 25.
-                "operating_cash": 132_925,
-                # The second unit was billed 30,000 and paid 6,000.
-                "assessments_receivable": 24_000,
-                # Invoices of 5,000 less the 3,000 paid.
-                "operating_payable": 2_000,
-                # The first unit was billed 30,000 and paid 35,000.
-                "prepaid_assessments": 5_000,
-                # 15,000 billed for the reserve fund and 5,000 moved.
-                "due_to_reserve": 10_000,
-                "operating_fund_balance": 100_000,
-                # 50,000 and 5,000 moved and interest of 123, less 7,000.
-                "reserve_cash": 48_123,
-                "due_from_operating": 10_000,
-                "reserve_payable": 900,
-                "reserve_fund_balance": 50_000,
-            },
-            prior_years_net={"operating": 0, "reserve": 0},
-            # 45,000 less 5,000 of invoices and 75 of fees; 15,123 less
-            # 7,900 of invoices.
-            net_income_ytd={"operating": 39_925, "reserve": 7_223},
-        ),
+        position={
+            # 100,000 and receipts of 41,000, less 3,000 paid, 5,000 moved
+            # and three fees of 25.
+            "operating_cash": 132_925,
+            # The second unit was billed 30,000 and paid 6,000.
+            "assessments_receivable": 24_000,
+            # Invoices of 5,000 less the 3,000 paid.
+            "operating_payable": 2_000,
+            # The first unit was billed 30,000 and paid 35,000.
+            "prepaid_assessments": 5_000,
+            # 15,000 billed for the reserve fund and 5,000 moved.
+            "due_to_reserve": 10_000,
+            "operating_fund_balance": 100_000,
+            # 50,000 and 5,000 moved and interest of 123, less 7,000.
+            "reserve_cash": 48_123,
+            "due_from_operating": 10_000,
+            "reserve_payable": 900,
+            "reserve_fund_balance": 50_000,
+        },
+        prior_years_net={"operating": 0, "reserve": 0},
+        # 45,000 less 5,000 of invoices and 75 of fees; 15,123 less 7,900
+        # of invoices.
+        net_income_ytd={"operating": 39_925, "reserve": 7_223},
         receivables={
-            "unit-001-0001": UnitAged(Aged(0, 0, 0, 0), 5_000),
+            "unit-001-0001": (0, 0, 0, 0, 5_000),
             # March's 10,000 at 30 days, February's at 58, and what is left
             # of January's at 89.
-            "unit-001-0002": UnitAged(Aged(10_000, 10_000, 4_000, 0), 0),
+            "unit-001-0002": (10_000, 10_000, 4_000, 0, 0),
         },
         payables={
             # Invoiced February 10: 49 days old.
-            "operating": {"vendor-001": Aged(0, 2_000, 0, 0)},
+            "operating": {"vendor-001": (0, 2_000, 0, 0)},
             # Invoiced March 10: 21 days old.
-            "reserve": {"vendor-002": Aged(900, 0, 0, 0)},
+            "reserve": {"vendor-002": (900, 0, 0, 0)},
         },
     )
 
@@ -316,13 +327,14 @@ def test_the_second_oracle_on_a_hand_written_world() -> None:
         want = expected_statements(WORLD, EVENTS, "assoc-001", period)
         for fund in FUNDS:
             signed = sum(
-                (1 if sign == 1 else -1) * want.position.balances[role]
+                sign * want.position[role]
                 for role, (of_fund, sign) in POSITION_ROLES.items()
                 if of_fund == fund
             )
-            assert signed == (
-                want.position.prior_years_net[fund] + want.position.net_income_ytd[fund]
-            ), (period, fund)
+            assert signed == (want.prior_years_net[fund] + want.net_income_ytd[fund]), (
+                period,
+                fund,
+            )
 
 
 def test_the_second_oracle_keeps_associations_and_years_apart() -> None:
@@ -331,11 +343,11 @@ def test_the_second_oracle_keeps_associations_and_years_apart() -> None:
     year is each fund's result of earlier years and not in the year so
     far."""
     other = expected_statements(WORLD, EVENTS, "assoc-002", "2025-01")
-    assert other.income["operating_assessment_revenue"].month_actual_cents == 7_500
-    assert other.income["expense_plumbing"].ytd_actual_cents == 0
-    assert other.receivables == {"unit-002-0001": UnitAged(Aged(10_000, 0, 0, 0), 0)}
+    assert other.income["operating_assessment_revenue"][0] == 7_500
+    assert other.income["expense_plumbing"][2] == 0
+    assert other.receivables == {"unit-002-0001": (10_000, 0, 0, 0, 0)}
     assert other.payables == {"operating": {}, "reserve": {}}
-    assert other.position.balances["operating_cash"] == 7
+    assert other.position["operating_cash"] == 7
 
     # The same events, read for January 2026: nothing happened that month,
     # and all of 2025 is behind the year. The world of this test holds no
@@ -352,14 +364,11 @@ def test_the_second_oracle_keeps_associations_and_years_apart() -> None:
         ],
     }
     later = expected_statements(world_2026, EVENTS, "assoc-001", "2026-01")
-    assert all(
-        figures.month_actual_cents == figures.ytd_actual_cents == 0
-        for figures in later.income.values()
-    )
-    assert later.position.prior_years_net == {"operating": 39_925, "reserve": 7_223}
-    assert later.position.net_income_ytd == {"operating": 0, "reserve": 0}
+    assert all(figures[0] == figures[2] == 0 for figures in later.income.values())
+    assert later.prior_years_net == {"operating": 39_925, "reserve": 7_223}
+    assert later.net_income_ytd == {"operating": 0, "reserve": 0}
     # Everything the second unit owes is over 90 days old by then.
-    assert later.receivables["unit-001-0002"] == UnitAged(Aged(0, 0, 0, 24_000), 0)
+    assert later.receivables["unit-001-0002"] == (0, 0, 0, 24_000, 0)
     with pytest.raises(KeyError, match="assessment_cents_2026"):
         expected_statements(WORLD, EVENTS, "assoc-001", "2026-01")
 
@@ -374,36 +383,27 @@ def test_the_second_oracle_puts_an_age_in_its_column(days: int, column: int) -> 
     assert age_column(days) == column
 
 
-def _sum(figures: list[IncomeFigures]) -> tuple[int, int, int, int]:
-    """Month actual, month budget, year to date actual and year to date
-    budget of some roles together."""
-    return (
-        sum(row.month_actual_cents for row in figures),
-        sum(row.month_budget_cents for row in figures),
-        sum(row.ytd_actual_cents for row in figures),
-        sum(row.ytd_budget_cents for row in figures),
-    )
-
-
 def _fund_rows(
     want: ExpectedStatements, fund: str
 ) -> dict[str, tuple[int, int, int, int]]:
     """A fund's Revenue, Expenses and Net income rows of the spec's income
-    statement table, summed here from the oracle's leaves."""
-    revenue = _sum(
-        [
+    statement table, summed here from the oracle's leaves: month actual,
+    month budget, year to date actual, year to date budget."""
+
+    def total(revenue: bool) -> tuple[int, int, int, int]:
+        rows = [
             want.income[role]
             for role, of_fund in INCOME_ROLES.items()
-            if of_fund == fund and role in REVENUE_ROLES
+            if of_fund == fund and (role in REVENUE_ROLES) is revenue
         ]
-    )
-    expenses = _sum(
-        [
-            want.income[role]
-            for role, of_fund in INCOME_ROLES.items()
-            if of_fund == fund and role not in REVENUE_ROLES
-        ]
-    )
+        return (
+            sum(row[0] for row in rows),
+            sum(row[1] for row in rows),
+            sum(row[2] for row in rows),
+            sum(row[3] for row in rows),
+        )
+
+    revenue, expenses = total(True), total(False)
     net = (
         revenue[0] - expenses[0],
         revenue[1] - expenses[1],
@@ -419,7 +419,7 @@ def _balance_sheet_row(want: ExpectedStatements, fund: str) -> tuple[int, ...]:
     accounts, net income for the year so far, and the fund balance at the
     end of the month."""
     of_fund = {
-        role: want.position.balances[role]
+        role: want.position[role]
         for role, (code, _) in POSITION_ROLES.items()
         if code == fund
     }
@@ -430,8 +430,8 @@ def _balance_sheet_row(want: ExpectedStatements, fund: str) -> tuple[int, ...]:
         cents for role, cents in of_fund.items() if role.endswith("fund_balance")
     )
     liabilities = sum(of_fund.values()) - assets - equity
-    this_year = want.position.net_income_ytd[fund]
-    end = equity + want.position.prior_years_net[fund] + this_year
+    this_year = want.net_income_ytd[fund]
+    end = equity + want.prior_years_net[fund] + this_year
     # Every fund is in balance.
     assert assets == liabilities + end, fund
     return assets, liabilities, equity, this_year, end
@@ -442,29 +442,18 @@ def _age_row(want: ExpectedStatements) -> tuple[int, ...]:
     leaves: units owing, what they owe at 0 to 30 days and older, units in
     credit and their credit, and for each fund the vendors owed and what
     they are owed at 0 to 30 days."""
-    owing = [row for row in want.receivables.values() if row.owed != Aged(0, 0, 0, 0)]
-    credit = [
-        row.prepaid_cents for row in want.receivables.values() if row.prepaid_cents
-    ]
+    owing = [row for row in want.receivables.values() if any(row[:4])]
+    credit = [row[4] for row in want.receivables.values() if row[4]]
     vendors = []
     for fund in FUNDS:
         rows = want.payables[fund].values()
         # Nothing in these two months is older than 30 days.
-        assert all(
-            (row.days_31_60_cents, row.days_61_90_cents, row.days_over_90_cents)
-            == (0, 0, 0)
-            for row in rows
-        )
-        vendors += [len(rows), sum(row.days_0_30_cents for row in rows)]
+        assert all(row[1:] == (0, 0, 0) for row in rows)
+        vendors += [len(rows), sum(row[0] for row in rows)]
     return (
         len(owing),
-        sum(row.owed.days_0_30_cents for row in owing),
-        sum(
-            row.owed.days_31_60_cents
-            + row.owed.days_61_90_cents
-            + row.owed.days_over_90_cents
-            for row in owing
-        ),
+        sum(row[0] for row in owing),
+        sum(row[1] + row[2] + row[3] for row in owing),
         len(credit),
         sum(credit),
         *vendors,
@@ -474,9 +463,10 @@ def _age_row(want: ExpectedStatements) -> tuple[int, ...]:
 def test_the_second_oracle_gives_the_tables_of_the_spec(full_world: Written) -> None:
     """For seed 1 at full scale, with no database, the second oracle gives
     every figure of the three tables under "What the founder should see"
-    in docs/specs/m1-8-budgets-statements.md for `assoc-001`, and the
-    budget figures above them. Where a table shows a total, the oracle's
-    leaves are summed here."""
+    in docs/specs/m1-8-budgets-statements.md for `assoc-001`, the budget
+    figures above them, and the three trades' January figures named under
+    the income table. Where a table shows a total, the oracle's leaves are
+    summed here."""
     world = full_world.world
     events = [
         event for event in full_world.events if event["association"] == "assoc-001"
@@ -496,9 +486,7 @@ def test_the_second_oracle_gives_the_tables_of_the_spec(full_world: Written) -> 
     }
     # For the year: operating revenue and expenses, reserve revenue and
     # expenses.
-    annual = {
-        role: figures.annual_budget_cents for role, figures in january.income.items()
-    }
+    annual = {role: figures[4] for role, figures in january.income.items()}
     assert annual == {role: 12 * cents for role, cents in monthly.items()}
     assert annual["operating_assessment_revenue"] == 84_945_600
     assert 9 * annual["expense_plumbing"] + annual["expense_bank_fees"] == 73_932_672
@@ -537,11 +525,7 @@ def test_the_second_oracle_gives_the_tables_of_the_spec(full_world: Written) -> 
         ("expense_plumbing", 1_090_817, 684_284),
         ("expense_paving", 2_293_147, 393_266),
     ):
-        figures = january.income[role]
-        assert (figures.month_actual_cents, figures.month_budget_cents) == (
-            actual,
-            planned,
-        ), role
+        assert january.income[role][:2] == (actual, planned), role
 
     # Balance sheet: total assets, total liabilities, fund balance
     # accounts, net income for the year so far, fund balance at the end.
@@ -575,7 +559,7 @@ def test_the_second_oracle_gives_the_tables_of_the_spec(full_world: Written) -> 
     )
     # "Results of earlier years" is zero in both months.
     for want in (january, february):
-        assert want.position.prior_years_net == {"operating": 0, "reserve": 0}
+        assert want.prior_years_net == {"operating": 0, "reserve": 0}
 
     # Age: units owing, 0 to 30 days, older, units in credit, credit,
     # operating vendors owed, 0 to 30 days, reserve vendors owed, 0 to 30

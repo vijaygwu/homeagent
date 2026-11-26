@@ -26,7 +26,6 @@ from world.oracle_statements import (
     INCOME_ROLES,
     POSITION_ROLES,
     REVENUE_ROLES,
-    Aged,
     ExpectedStatements,
     expected_statements,
     month_span,
@@ -38,8 +37,8 @@ from world.replay import ReplayError, Target, read_target
 _MONTH = re.compile(r"20[0-9]{2}-(0[1-9]|1[0-2])")
 
 # The five figures of a row of the income statement and the four age
-# columns, written out here in the order the oracle's dataclasses hold them
-# and not taken from the code that builds the statements.
+# columns, written out here in the order the oracle's tuples hold them and
+# not taken from the code that builds the statements.
 INCOME_FIGURES = (
     "month_actual_cents",
     "month_budget_cents",
@@ -125,15 +124,9 @@ def _ages(row: Mapping[str, Any]) -> Figures:
     return (*(row[name] for name in AGE_COLUMNS), row["owed_cents"])
 
 
-def _aged(aged: Aged) -> Figures:
-    """The same five figures from the oracle's four: the oracle returns no
-    total, so what is owed is summed here."""
-    four = (
-        aged.days_0_30_cents,
-        aged.days_31_60_cents,
-        aged.days_61_90_cents,
-        aged.days_over_90_cents,
-    )
+def _aged(four: Sequence[int]) -> Figures:
+    """The same five figures from the oracle's four age amounts: the oracle
+    returns no total, so what is owed is summed here."""
     return (*four, sum(four))
 
 
@@ -156,14 +149,9 @@ def income_checks(
             body["fiscal_year"],
         )
     ]
-    wanted = {
-        f"{codes.get(role, 'no account')} {role}": (
-            figures.month_actual_cents,
-            figures.month_budget_cents,
-            figures.ytd_actual_cents,
-            figures.ytd_budget_cents,
-            figures.annual_budget_cents,
-        )
+    # The oracle's five figures are in the order the statement names them.
+    wanted: dict[str, Figures] = {
+        f"{codes.get(role, 'no account')} {role}": figures
         for role, figures in want.income.items()
     }
     role_of = {code: role for role, code in codes.items()}
@@ -218,9 +206,9 @@ def position_checks(
     """The balance sheet against the oracle: every asset, liability and
     equity account with no account on one side only, each fund's two
     results, its totals, and that it is in balance."""
-    wanted = {
+    wanted: dict[str, Figures] = {
         f"{codes.get(role, 'no account')} {role}": (cents,)
-        for role, cents in want.position.balances.items()
+        for role, cents in want.position.items()
     }
     role_of = {code: role for role, code in codes.items()}
     found: dict[str, Figures] = {}
@@ -238,7 +226,7 @@ def position_checks(
     checks.append(_equal("balance sheet funds", list(FUNDS), list(funds)))
     for fund_code in FUNDS:
         of_fund = {
-            role: want.position.balances[role]
+            role: want.position[role]
             for role, (code, _) in POSITION_ROLES.items()
             if code == fund_code
         }
@@ -251,8 +239,8 @@ def position_checks(
             cents for role, cents in of_fund.items() if role.endswith("fund_balance")
         )
         liabilities = sum(of_fund.values()) - assets - equity
-        prior = want.position.prior_years_net[fund_code]
-        this_year = want.position.net_income_ytd[fund_code]
+        prior = want.prior_years_net[fund_code]
+        this_year = want.net_income_ytd[fund_code]
         end = equity + prior + this_year
         fund = funds.get(fund_code)
         checks.append(
@@ -311,8 +299,10 @@ def receivables_checks(
     their sum and what it has paid ahead, with no unit on one side only;
     the totals and the two counts; and that the statement agrees with the
     books."""
+    # The oracle gives a unit its four age amounts and then what it has
+    # paid ahead.
     wanted = {
-        unit_ids[unit]: (*_aged(row.owed), row.prepaid_cents)
+        unit_ids[unit]: (*_aged(row[: len(AGE_COLUMNS)]), row[len(AGE_COLUMNS)])
         for unit, row in want.receivables.items()
     }
     found = {
@@ -341,8 +331,8 @@ def receivables_checks(
         _equal(
             "receivable and prepaid accounts",
             (
-                want.position.balances["assessments_receivable"],
-                want.position.balances["prepaid_assessments"],
+                want.position["assessments_receivable"],
+                want.position["prepaid_assessments"],
             ),
             (body["receivable_account_cents"], body["prepaid_account_cents"]),
         ),
@@ -391,7 +381,7 @@ def payables_checks(
             ),
             _equal(
                 f"{fund_code} payable account",
-                want.position.balances[PAYABLE_ROLE_OF[fund_code]],
+                want.position[PAYABLE_ROLE_OF[fund_code]],
                 fund["payable_account_cents"],
             ),
             Check(

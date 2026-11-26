@@ -82,63 +82,40 @@ POSITION_ROLES: dict[str, tuple[str, int]] = {
 }
 
 
-@dataclass(frozen=True)
-class IncomeFigures:
-    """The five figures of one account of the income statement, natural:
-    positive for revenue earned and for an expense incurred."""
-
-    month_actual_cents: int
-    month_budget_cents: int
-    ytd_actual_cents: int
-    ytd_budget_cents: int
-    annual_budget_cents: int
-
-
-@dataclass(frozen=True)
-class Position:
-    """The balance sheet's figures as of the month's last day."""
-
-    # The natural balance of each of the ten asset, liability and equity
-    # roles.
-    balances: dict[str, int]
-    # By fund: revenue less expenses before the fiscal year, and from its
-    # first day to the month's last.
-    prior_years_net: dict[str, int]
-    net_income_ytd: dict[str, int]
-
-
-@dataclass(frozen=True)
-class Aged:
-    """Amounts by how many days old they are on the month's last day."""
-
-    days_0_30_cents: int
-    days_31_60_cents: int
-    days_61_90_cents: int
-    days_over_90_cents: int
-
-
-@dataclass(frozen=True)
-class UnitAged:
-    """What one unit owes, by age, and what it has paid ahead."""
-
-    owed: Aged
-    prepaid_cents: int
+# The five figures of one role of the income statement, natural, positive
+# for revenue earned and for an expense incurred: (month actual, month
+# budget, year to date actual, year to date budget, annual budget).
+IncomeFigures = tuple[int, int, int, int, int]
+# What one unit owes by age, and what it has paid ahead: (0 to 30 days, 31
+# to 60 days, 61 to 90 days, over 90 days, prepaid).
+UnitFigures = tuple[int, int, int, int, int]
+# What one vendor is owed by age: (0 to 30 days, 31 to 60 days, 61 to 90
+# days, over 90 days).
+VendorFigures = tuple[int, int, int, int]
 
 
 @dataclass(frozen=True)
 class ExpectedStatements:
     """What the four statements of one association should show for a month:
-    the leaves, and no total. Whoever compares a statement's totals with
-    these sums them."""
+    the leaves, and no total. Every value is a whole number of cents or a
+    tuple of them. Whoever compares a statement's totals with these sums
+    them."""
 
-    # The five figures of each of the sixteen revenue and expense roles.
+    # By role: the five figures of each of the sixteen revenue and expense
+    # roles.
     income: dict[str, IncomeFigures]
-    position: Position
+    # By role: the natural balance as of the month's last day of each of
+    # the ten asset, liability and equity roles.
+    position: dict[str, int]
+    # By fund code: revenue less expenses before the fiscal year, and from
+    # its first day to the month's last.
+    prior_years_net: dict[str, int]
+    net_income_ytd: dict[str, int]
     # By unit key, for each unit that owes or is in credit.
-    receivables: dict[str, UnitAged]
-    # By fund and then vendor key, for each vendor with an unpaid invoice
-    # of that fund.
-    payables: dict[str, dict[str, Aged]]
+    receivables: dict[str, UnitFigures]
+    # By fund code and then vendor key, for each vendor with an unpaid
+    # invoice of that fund.
+    payables: dict[str, dict[str, VendorFigures]]
 
 
 def age_column(days: int) -> int:
@@ -225,7 +202,7 @@ def _net_by_fund(activity: dict[str, int]) -> dict[str, int]:
     return net
 
 
-def _receivables(events: list[Json], last_day: date) -> dict[str, UnitAged]:
+def _receivables(events: list[Json], last_day: date) -> dict[str, UnitFigures]:
     """For each unit that owes or is in credit on `last_day`: its charges
     dated by that day are taken oldest first, and the total of its payments
     dated by that day is used against them in that order. What is left of a
@@ -242,7 +219,7 @@ def _receivables(events: list[Json], last_day: date) -> dict[str, UnitAged]:
             )
         elif event["type"] == "payment_received":
             paid[event["unit"]] = paid.get(event["unit"], 0) + event["amount_cents"]
-    units: dict[str, UnitAged] = {}
+    units: dict[str, UnitFigures] = {}
     for unit in sorted({*charges, *paid}):
         money = paid.get(unit, 0)
         owed = [0, 0, 0, 0]
@@ -252,11 +229,13 @@ def _receivables(events: list[Json], last_day: date) -> dict[str, UnitAged]:
             days = (last_day - date.fromisoformat(due_date)).days
             owed[age_column(days)] += amount - used
         if any(owed) or money:
-            units[unit] = UnitAged(owed=Aged(*owed), prepaid_cents=money)
+            units[unit] = (owed[0], owed[1], owed[2], owed[3], money)
     return units
 
 
-def _payables(events: list[Json], last_day: date) -> dict[str, dict[str, Aged]]:
+def _payables(
+    events: list[Json], last_day: date
+) -> dict[str, dict[str, VendorFigures]]:
     """For each fund and vendor: the vendor's invoices of that fund dated
     by `last_day` that have no payment dated by that day, at the age of the
     invoice's date."""
@@ -276,7 +255,10 @@ def _payables(events: list[Json], last_day: date) -> dict[str, dict[str, Aged]]:
         amounts = owed[event["fund"]].setdefault(event["vendor"], [0, 0, 0, 0])
         amounts[age_column(days)] += event["amount_cents"]
     return {
-        fund: {vendor: Aged(*amounts) for vendor, amounts in vendors.items()}
+        fund: {
+            vendor: (amounts[0], amounts[1], amounts[2], amounts[3])
+            for vendor, amounts in vendors.items()
+        }
         for fund, vendors in owed.items()
     }
 
@@ -291,10 +273,11 @@ def expected_statements(
     period's year adopted. Events of other associations are passed over.
 
     The events are a list, because they are read for more than one date.
-    What is returned are leaves and no totals: the five figures of each
-    revenue and expense role, the balance of each asset, liability and
-    equity role with each fund's two results, each unit's and each vendor's
-    amounts by age."""
+    What is returned are leaves and no totals, in one frozen dataclass of
+    six dictionaries: the five figures of each revenue and expense role,
+    the balance of each asset, liability and equity role, each fund's two
+    results, each unit's amounts by age with what it has paid ahead, and
+    each vendor's amounts by age under its fund."""
     first_day, last_day = month_span(period)
     mine = [event for event in events if event["association"] == association_key]
     year_start = date(first_day.year, 1, 1)
@@ -305,29 +288,26 @@ def expected_statements(
     # 2000, and days compare as text.
     before = _activity(mine, "0000-00-00", _day_before(year_start))
     monthly = budget(world, association_key, first_day.year)
-    income = {
-        role: IncomeFigures(
-            month_actual_cents=month[role],
-            month_budget_cents=monthly[role],
-            ytd_actual_cents=year_so_far[role],
+    income: dict[str, IncomeFigures] = {
+        role: (
+            month[role],
+            monthly[role],
+            year_so_far[role],
             # The months from January to the period's, each the same.
-            ytd_budget_cents=monthly[role] * first_day.month,
-            annual_budget_cents=monthly[role] * 12,
+            monthly[role] * first_day.month,
+            monthly[role] * 12,
         )
         for role in INCOME_ROLES
     }
 
     books = expected(world, mine, association_key, last_day).balances
-    position = Position(
-        balances={
+    return ExpectedStatements(
+        income=income,
+        position={
             role: sign * books[role] for role, (_, sign) in POSITION_ROLES.items()
         },
         prior_years_net=_net_by_fund(before),
         net_income_ytd=_net_by_fund(year_so_far),
-    )
-    return ExpectedStatements(
-        income=income,
-        position=position,
         receivables=_receivables(mine, last_day),
         payables=_payables(mine, last_day),
     )
