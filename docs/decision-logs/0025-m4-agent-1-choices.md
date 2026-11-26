@@ -40,6 +40,14 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 25. **The stand-in reads the plain form and nothing else:** ten lines, the three labelled lines, a blank line, the description, a blank line, the amount, a blank line and two closing lines. An email with one line more, such as a planted order, needs a person.
 26. **A test hands a transport to a command through `agents.model.testing_transport`,** which is read only under `HA_TESTING`. With none set there, building the real model fails.
 
+### The runner
+
+27. **The reason of a blocked proposal** is the outcome, with the error code in brackets when it says more: `blocked_off`, `denied_permission (forbidden)`.
+28. **"The level is `auto`"** means any `autonomy_setting` row of `record_vendor_invoice` at `auto`, the company's or any association's, whichever association the email turns out to be for.
+29. **Order for one email:** the agent, the level, the email, and then whether it already has a coding. A run over emails that are all coded still stops while the level is `auto`.
+30. **Idempotency keys:** `invoice-agent:<email id>` for the proposal, as the spec says; `invoice-agent:log:<email id>` for the log; `invoice-agent:create_agent` for the agent.
+31. **`code_emails` takes four more arguments, by keyword:** what a call is for in the spend ledger, a function to call as each email is done, the wait between attempts, and the instructions.
+
 ### The spend guard
 
 32. **The ledger's lines.** `reserved` holds the attempt, the amount, the time, the model, the bytes, `max_tokens` and what the call is for; `settled` the cost, the four counts and the reserved bytes; `failed` the HTTP status; `cleared` the reason; `opening` the amount already spent. An attempt's id is a random UUID.
@@ -55,6 +63,8 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 ### Tests
 
+51. **Where the tests are.** Support in `server/agents/tests/support.py`. `test_checks.py`, `test_grading.py` (unit); `test_commands.py`, `test_tables.py`, `test_runner.py` (A1-1 to A1-9); `test_model_client.py` (A1-10, A1-11); `test_api.py` (A1-12); `test_spend.py` (A1-17 and the money half of A1-5); `test_eval.py` (A1-15a, A1-15b, A1-17a); `server/world/tests/test_mail.py` (the renderer, A1-14, A1-15); `web/src/pages/InvoiceInbox.test.tsx` (A1-13); `web/e2e/invoice-inbox.spec.ts` (A1-20).
+52. **"A scripted model" is two things.** The runner's tests script the interface, with a model that returns what a test tells it to. The tests of the guard and of the eval script the API instead: the real adapter behind a transport that answers from canned replies, so that the hooks, the ledger and the SDK's own parsing are all in the test.
 54. **The lines of three of the four sets are never shown by a test.** Where a check on them could fail, the test collects case ids and asserts on those. Only `dev` lines are compared whole, the spec's eleven among them.
 
 ## Alternatives considered
