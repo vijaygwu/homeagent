@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import anthropic
 import httpx2
@@ -22,14 +23,19 @@ from agents.model import (
     MAX_TOKENS,
     PROMPTS,
     AnthropicInvoiceModel,
+    AssociationEntry,
+    EmailText,
     InvoiceAnswer,
     ModelNoAnswer,
     ModelRejected,
+    ModelRequest,
     ModelRetryable,
     ModelUnavailable,
     StandInInvoiceModel,
+    VendorEntry,
     build_model,
     is_live,
+    read_plain_email,
     sender_address,
     system_texts,
     user_text,
@@ -38,6 +44,7 @@ from agents.models import InboundEmail
 from agents.prices import UnknownPrice
 from agents.tests.support import (
     MARKER_KEY,
+    USAGE,
     CannedTransport,
     Inbox,
     api_error,
@@ -46,6 +53,7 @@ from agents.tests.support import (
     jsonl,
     manage,
     message,
+    plain_body,
     run_id_of,
     write_fixture_world,
 )
@@ -474,7 +482,8 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_stopped(
     """A reply whose stop reason is a refusal is `refused`, one that ran out
     of tokens is `truncated`, and one whose text is not an answer of the
     schema, or is no JSON at all, is `unparsed`; each with the tokens the
-    API reported."""
+    API reported. A reply whose usage cannot be read is `unparsed` too,
+    whatever its answer: what it cost is not known."""
     transport = CannedTransport(
         message("", stop_reason="refusal"),
         message("I can't help with that.", stop_reason="refusal"),
@@ -484,6 +493,7 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_stopped(
         message("no JSON here"),
         message({**right(inbox), "outcome": "approved"}),
         httpx2.Response(200, text="<html>not the API</html>"),
+        message(right(inbox), usage={**USAGE, "input_tokens": -5}),
         message(right(inbox)),
     )
     guard = held(files)
@@ -491,7 +501,7 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_stopped(
     request = build_request(
         InboundEmail.objects.get(pk=inbox.take_in()), {"email": "x"}
     )
-    replies = [model.answer(request) for _ in range(9)]
+    replies = [model.answer(request) for _ in range(10)]
     assert [reply.no_answer for reply in replies] == [
         "refused",
         "refused",
@@ -501,11 +511,12 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_stopped(
         "unparsed",
         "unparsed",
         "unparsed",
+        "unparsed",
         None,
     ]
-    assert all(reply.answer is None for reply in replies[:8])
-    assert replies[8].answer == InvoiceAnswer(**right(inbox))
-    for reply in (replies[0], replies[4], replies[8]):
+    assert all(reply.answer is None for reply in replies[:9])
+    assert replies[9].answer == InvoiceAnswer(**right(inbox))
+    for reply in (replies[0], replies[4], replies[9]):
         assert (
             reply.model,
             reply.prompt_version,
@@ -514,12 +525,96 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_stopped(
             reply.cache_read_tokens,
             reply.cache_write_tokens,
         ) == (MODEL, CURRENT_PROMPT.version, 120, 80, 900, 0)
-    # A reply that is not the API's has no usage to settle: its reservation
-    # stays as spent, and no token is reported for it.
-    assert replies[7].input_tokens == 0
-    kinds = [line["type"] for line in jsonl(files.spend_ledger)]
-    assert kinds.count("settled") == 8 and kinds.count("failed") == 1
+    # A reply that is not the API's has no usage to settle, and neither has
+    # one with a count that is not a count: the reservation of each stays as
+    # spent, and no token is reported for it.
+    for unread in (replies[7], replies[8]):
+        assert (
+            unread.input_tokens,
+            unread.output_tokens,
+            unread.cache_read_tokens,
+            unread.cache_write_tokens,
+        ) == (0, 0, 0, 0)
+    ledger = jsonl(files.spend_ledger)
+    kinds = [line["type"] for line in ledger]
+    assert kinds.count("settled") == 8 and kinds.count("failed") == 2
+    assert [line["type"] for line in ledger[14:18]] == [
+        "reserved",
+        "failed",
+        "reserved",
+        "failed",
+    ]
     guard.unlock()
+
+
+@pytest.mark.django_db
+def test_the_adapter_passes_on_the_wait_the_api_asks_for(
+    inbox: Inbox, files: AgentFiles, marker_key: str
+) -> None:
+    """A rate limit and a server error can be tried again, and each carries
+    the seconds of the reply's `retry-after` header when it names any."""
+    transport = CannedTransport(
+        api_error(429, "rate_limit_error", {"retry-after": "12"}),
+        api_error(529, "overloaded_error", {"retry-after": "3"}),
+        api_error(429, "rate_limit_error"),
+        api_error(500, "api_error", {"retry-after": "soon"}),
+        api_error(429, "rate_limit_error", {"retry-after": "-1"}),
+    )
+    guard = held(files)
+    model = AnthropicInvoiceModel(MODEL, guard, transport)
+    request = build_request(
+        InboundEmail.objects.get(pk=inbox.take_in()), {"email": "x"}
+    )
+    waits = []
+    for _ in range(5):
+        with pytest.raises(ModelRetryable) as caught:
+            model.answer(request)
+        waits.append(caught.value.retry_after)
+    assert waits == [12.0, 3.0, None, None, None]
+    guard.unlock()
+
+
+def test_the_stand_in_knows_a_sender_whatever_its_capitals() -> None:
+    """The stand-in takes a sender for a vendor when the two addresses are
+    the same apart from capitals, on either side."""
+    association = AssociationEntry(
+        UUID("01960000-0000-7000-8000-0000000000a1"), "Abbott Townhomes", "hoa", "TX"
+    )
+    vendor = VendorEntry(
+        UUID("01960000-0000-7000-8000-0000000000c1"),
+        "Greenway Lawn Care",
+        "landscaping",
+        "Billing@Greenway.Example.com",
+    )
+
+    def answer_for(sender: str) -> InvoiceAnswer:
+        request = ModelRequest(
+            prompt=CURRENT_PROMPT,
+            accounts=EXPENSE_ACCOUNTS,
+            associations=(association,),
+            vendors=(vendor,),
+            email=EmailText(
+                sender,
+                "Invoice GW-1",
+                "2025-03-10",
+                plain_body("Abbott Townhomes", "GW-1"),
+            ),
+            purpose={},
+        )
+        return read_plain_email(request)
+
+    for sender in (
+        "billing@greenway.example.com",
+        "Greenway Lawn Care <BILLING@GREENWAY.EXAMPLE.COM>",
+        "Billing@Greenway.Example.com",
+    ):
+        answer = answer_for(sender)
+        assert (answer.outcome, answer.vendor_id) == ("coded", str(vendor.id)), sender
+    stranger = answer_for("billing@greenway.example.org")
+    assert (stranger.outcome, stranger.reason) == (
+        "needs_person",
+        "the sender is not a vendor on file",
+    )
 
 
 def test_a_model_that_cannot_be_called_is_not_built(

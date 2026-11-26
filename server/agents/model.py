@@ -351,6 +351,8 @@ class _Exchange:
     attempt: str
     # Set once a successful reply has been read.
     replied: bool = False
+    # Set once the reply's usage has been read and the attempt settled.
+    settled: bool = False
     stop_reason: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
@@ -453,6 +455,7 @@ class _GuardHooks:
             cache_read_tokens=cache_read,
             cache_write_tokens=cache_write,
         )
+        exchange.settled = True
 
 
 def _spend_error(exc: BaseException) -> SpendError | None:
@@ -579,6 +582,11 @@ class AnthropicInvoiceModel:
                 return self._reply(request, None, self._no_answer())
             raise
 
+        if hooks.exchange is None or not hooks.exchange.settled:
+            # The reply's usage could not be read, so what it cost is not
+            # known: its reservation stays as spent and its answer is not
+            # used.
+            return self._reply(request, None, "unparsed")
         if message.stop_reason == "refusal":
             return self._reply(request, None, "refused")
         if message.stop_reason in STOPPED_FOR_LENGTH:
