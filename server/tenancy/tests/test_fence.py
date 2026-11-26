@@ -31,14 +31,14 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 33 commands per company: each leaves a stored
+    # Child 2. The fixture runs 35 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 33),
-    "audit_entry": ("company_id", 34),
+    "command_result": ("company_id", 35),
+    "audit_entry": ("company_id", 36),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -78,6 +78,11 @@ FENCED_TABLES = {
     "bank_line": ("company_id", 1),
     "bank_match": ("company_id", 1),
     "bank_reconciliation": ("company_id", 1),
+    # M4 agent 1. Two more commands: one email is taken in, and the coding
+    # of it by the fixture's agent is logged. It needs a person, so no
+    # proposal comes of it.
+    "inbound_email": ("company_id", 1),
+    "invoice_coding": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -146,6 +151,10 @@ SAME_COMPANY_REFERENCES = {
     ("bank_match", "journal_line_id", "journal_line"),
     ("bank_reconciliation", "association_id", "association"),
     ("bank_reconciliation", "statement_id", "bank_statement"),
+    # M4 agent 1: every reference a coding of an invoice email makes.
+    ("invoice_coding", "email_id", "inbound_email"),
+    ("invoice_coding", "agent_id", "agent"),
+    ("invoice_coding", "proposal_id", "proposal"),
 }
 
 

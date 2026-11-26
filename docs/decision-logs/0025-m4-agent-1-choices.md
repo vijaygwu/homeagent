@@ -10,6 +10,17 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 ### Where the spec, the merged code and the SDK did not fit
 
 1. **The SDK is `anthropic` 2.14.0, pinned as `anthropic>=2,<3`.** On 2026-11-26 the package index named 2.14.0 as the newest release, uploaded 2026-11-24. It sends API version `2026-10-21` and is built on `httpx2`. The lock file gained twelve packages, all its own dependencies, and changed no existing one. Every SDK call was written from the installed package's source: `messages.parse` with a Pydantic model as `output_format`, `output_config` for the effort, the client's `timeout`, `max_retries` and `http_client`, the typed errors, and the event hooks of the `httpx2` client.
+11. **Tests of existing code that changed, beyond what the spec's table names word for word.** `CompanyData` gained `email_id`, as children 6 and 7 added their ids. `actions/tests/world.py` gained a valid payload for `log_invoice_coding`, because `test_agent_cannot_call_control_commands` asks one of every control command. `test_control_commands_are_the_five_named` is now `..._six_named`, since its name held the count. Each is listed in `docs/progress/m1.md`.
+12. **A NUL character in an email makes `execute()` raise.** Found while testing, not changed: the audit entry of every call keeps the payload as JSON, and PostgreSQL's `jsonb` cannot hold `\u0000`. This is so for every command of the project, and over HTTP it is a 500 with nothing recorded. `server/actions/` is not this piece's to change. A validator on the email's fields would not help, because the refused payload is itself written to the audit log.
+
+### Tables and commands
+
+13. **Names.** Unique keys `inbound_email_company_source_key_uniq` and `invoice_coding_email_uniq`; checks `<table>_<column>_check`, with `invoice_coding_proposal_check`, `invoice_coding_reason_check` and `invoice_coding_coded_check` for the three rules of A1-7; triggers `<table>_immutable` and `<table>_no_truncate` on a function of this app's own, `agents_append_only()`.
+14. **Checks the column rules imply,** written in SQL as the ledger writes its own: each length in characters, a reason of 1 to 500 characters, the four token counts zero or more, and a model id and a prompt version of 1 to 200 characters.
+15. **Every reference is `PROTECT`.** No existing test deletes an agent, a proposal or an email through the ORM.
+16. **`log_invoice_coding` checks its own fields too.** A payload whose proposal, reason and disposition do not go with its outcome ends `validation_error`, with `disposition_not_of_outcome`, `proposal_not_of_outcome` or `reason_not_of_outcome` at `payload`. The database refuses the same rows for anyone who writes around the command.
+17. **A second coding of one email ends `already_coded`,** decided by a read. Two codings that overlap are stopped by the unique key, and the second ends `duplicate`. The runner treats both as "another run coded it meanwhile", rolls back its own proposal and passes the email over.
+18. **`log_invoice_coding` has an HTTP operation,** as every registered command has. Every staff role gets 403 from it.
 
 ### The eval
 
@@ -23,6 +34,8 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 ## Alternatives considered
 
 ## Tradeoffs accepted
+
+- Item 12: an email with a NUL character cannot be taken in, and fails loudly.
 
 ## Revisit
 

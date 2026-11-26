@@ -131,6 +131,8 @@ class CompanyData:
     bank_statement_id: UUID
     bank_line_id: UUID
     bank_journal_line_id: UUID
+    # The one email of the invoice inbox, whose coding needs a person.
+    email_id: UUID
 
 
 @dataclass(frozen=True)
@@ -392,6 +394,46 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         {"association_id": closed_association_id, "period": "2025-01"},
         admin,
     )
+
+    # The invoice inbox: the admin takes in one email, which names no
+    # association, and the system actor logs the coding of it by the
+    # fixture's agent: it needs a person. No proposal comes of it.
+    email_id = executed(
+        "receive_invoice_email",
+        {
+            "source_key": f"{prefix}:fixture:1",
+            "received_date": "2025-03-01",
+            "from_address": f"{prefix} Landscaping <billing@example.com>",
+            "subject": f"Invoice {prefix}-0002",
+            "body": (
+                "Bill to: Property Manager\n"
+                f"Invoice number: {prefix}-0002\n"
+                "Invoice date: 2025-03-01\n"
+                "\n"
+                f"{prefix} mowing, February\n"
+                "\n"
+                "Amount due: $300.00"
+            ),
+        },
+        admin,
+    )["email_id"]
+    executed(
+        "log_invoice_coding",
+        {
+            "email_id": email_id,
+            "agent_id": str(agent_id),
+            "outcome": "needs_person",
+            "disposition": "declined",
+            "reason": "no association is named",
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system_actor(company_id),
+    )
     return CompanyData(
         id=company_id,
         name=name,
@@ -408,6 +450,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         bank_statement_id=UUID(statement_id),
         bank_line_id=interest_line_id,
         bank_journal_line_id=matched_line_id,
+        email_id=UUID(email_id),
     )
 
 
@@ -434,7 +477,10 @@ def two_companies(db: None) -> TwoCompanies:
     stored balances; its reserve cash account has a bank account, whose
     January statement has one line, 300 cents of interest posted 2025-01-31,
     which is recorded by the ledger's one entry, matched to it and
-    reconciled, so two of the stored balances are 300 and the rest zero.
+    reconciled, so two of the stored balances are 300 and the rest zero;
+    and one email of the invoice inbox, taken in by the admin, with the
+    coding of it by the company's agent, logged by the system actor: it
+    names no association and needs a person.
     Everything after the company and its admin is
     created through commands, with the admin as actor. The company setting is left empty, as it is at the start of a
     request.

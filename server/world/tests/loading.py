@@ -154,6 +154,9 @@ def expected_counts(world: Json) -> dict[str, int]:
         "bank_line": 0,
         "bank_match": 0,
         "bank_reconciliation": 0,
+        # The loader takes in no email.
+        "inbound_email": 0,
+        "invoice_coding": 0,
     }
 
 
