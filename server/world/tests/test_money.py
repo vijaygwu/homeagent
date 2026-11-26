@@ -66,7 +66,19 @@ BEFORE_MONEY = {
         "07e0f454aa1fc07e2d5aca9c3ebd541b2b91cdd66f67af5bfad6b6b96f70cca3",
     ),
 }
-# Events by type for seed 1 at full scale, before this child and after it.
+# What M1 child 5, the world's bank, added later: two fields on every
+# association and five event types. The two comparisons with the files from
+# before this child take them out first, and then do what they always did.
+BANK_KEYS = ("operating_bank_fee_cents", "reserve_interest_bps")
+BANK_EVENT_TYPES = (
+    "vendor_bill_approved",
+    "vendor_payment_issued",
+    "reserve_transfer",
+    "bank_transaction",
+    "bank_statement",
+)
+# Events by type for seed 1 at full scale. The first six are as they were
+# before this child and after it; the last five came with the bank.
 FULL_EVENT_COUNTS = {
     "assessment_due": 89_198,
     "payment_received": 87_217,
@@ -74,6 +86,11 @@ FULL_EVENT_COUNTS = {
     "service_request": 7_200,
     "violation_observed": 650,
     "arc_request_submitted": 500,
+    "vendor_bill_approved": 24_387,
+    "vendor_payment_issued": 23_939,
+    "reserve_transfer": 930,
+    "bank_transaction": 52_210,
+    "bank_statement": 2_400,
 }
 RESERVE_TRADES = ("roofing", "painting", "paving")
 # Lowest and highest weight by trade, both included.
@@ -331,6 +348,8 @@ def test_entities_unchanged_by_money(written: Written) -> None:
     """
     world = json.loads((written.folder / WORLD_FILE).read_bytes())
     for association in world["associations"]:
+        for key in BANK_KEYS:
+            del association[key]
         for key in MONEY_KEYS:
             del association[key]
     digest = hashlib.sha256(_canonical(world)).hexdigest()
@@ -348,10 +367,13 @@ def test_events_unchanged_by_money(written: Written) -> None:
     # The file ends with a newline, so the last piece is empty.
     assert lines.pop() == b""
     digest = hashlib.sha256()
-    counts: Counter[str] = Counter()
+    # Every line of the file is counted, the bank's five types included.
+    counts = Counter(json.loads(line)["type"] for line in lines)
     for line in lines:
         event = json.loads(line)
-        counts[event["type"]] += 1
+        if event["type"] in BANK_EVENT_TYPES:
+            # Added after this child: not part of the file it is compared with.
+            continue
         event.pop("reserve_cents", None)
         event.pop("fund", None)
         if event["type"] == "vendor_invoice_received":

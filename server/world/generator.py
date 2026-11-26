@@ -3,10 +3,11 @@
 The output is byte-identical for a given seed, scale, uv.lock and Python
 3.13. That rests on rules this file keeps:
 
-- one random.Random and one Faker, both seeded with the seed, and a second
-  random.Random for money, seeded with the seed plus a fixed offset;
+- one random.Random and one Faker, both seeded with the seed, a second
+  random.Random for money and a third for the bank, each seeded with the
+  seed plus a fixed offset of its own;
 - integer arithmetic only, and no random call but randrange, choice, shuffle
-  and sample, always on lists; the money stream uses only randrange;
+  and sample, always on lists; the money and bank streams use only randrange;
 - no set is ever built, so nothing depends on the hash seed;
 - dates are integer day offsets from 2025-01-01, and no clock is read;
 - nothing here touches the database or the network.
@@ -18,6 +19,12 @@ Money (each association's reserve share, spend percent and opening cash) is
 drawn from the second stream so that nothing drawn from the first one moves:
 people, units, vendors, dates and payments are what they were before money
 was added, and an invoice's old amount is kept as its `weight`.
+
+The bank (each association's monthly fee and interest rate, and when and how
+each invoice is approved, paid and cleared) is drawn from the third stream,
+for the same reason. Its five event types are made after the six older ones
+and from them, so every older event and every older field is what it was
+before the bank was added.
 """
 
 import json
@@ -45,6 +52,15 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 # The two funds an invoice can be paid from.
 OPERATING_FUND = "operating"
 RESERVE_FUND = "reserve"
+# One bank account stands behind each fund and carries its name. Statements
+# are made in this order.
+BANK_ACCOUNTS = (OPERATING_FUND, RESERVE_FUND)
+
+# The bank's fee is drawn in whole dollars.
+CENTS_PER_DOLLAR = 100
+# A month's interest is the balance times the yearly rate in basis points,
+# divided by this: 10,000 basis points to the whole, 12 months to the year.
+INTEREST_DIVISOR = 120_000
 
 _FIRST_DAY = date(params.FIRST_YEAR, 1, 1)
 
@@ -66,6 +82,17 @@ def month_start(month: int) -> int:
 def days_in_month(month: int) -> int:
     """How many days month `month`, counted from 0, has."""
     return month_start(month + 1) - month_start(month)
+
+
+def day_offset(day: str) -> int:
+    """How many days after 2025-01-01 the date `day`, written YYYY-MM-DD,
+    falls: what day_string was given to write it."""
+    return (date.fromisoformat(day) - _FIRST_DAY).days
+
+
+def month_label(month: int) -> str:
+    """Month `month`, counted from 0, as YYYY-MM."""
+    return f"{params.FIRST_YEAR + month // 12}-{month % 12 + 1:02d}"
 
 
 def periods(frequency: str) -> list[tuple[str, int, int]]:
@@ -233,8 +260,26 @@ def invoice_amounts(
     return amounts
 
 
+def bill_payers(staff: list[Json]) -> list[str]:
+    """The keys of the staff who pay vendors, sorted: the accountants, or,
+    in a world with no accountant, the admins. Association i, counted from
+    0, is paid for by the one at i modulo their number."""
+    for role in ("accountant", "admin"):
+        keys = sorted(member["key"] for member in staff if member["role"] == role)
+        if keys:
+            return keys
+    raise ValueError("the world has neither an accountant nor an admin")
+
+
+def monthly_interest(balance_cents: int, yearly_bps: int) -> int:
+    """One month of interest on a balance at a yearly rate in basis points,
+    rounded down to a cent."""
+    return balance_cents * yearly_bps // INTEREST_DIVISOR
+
+
 # Draws: each takes the stream it draws from, which is the one rng for all
-# but the money plan, and states the order it draws in
+# but the money plan, the bank's terms and the bill plan, and states the
+# order it draws in
 
 
 def draw_sizes(rng: random.Random, scale: str, count: int) -> list[int]:
@@ -308,6 +353,53 @@ def draw_money_plan(money: random.Random) -> MoneyPlan:
         operating_spend_percent=operating_spend_percent,
         opening_operating_months=opening_operating_months,
         opening_reserve_months=opening_reserve_months,
+    )
+
+
+def draw_bank_terms(bank: random.Random) -> tuple[int, int]:
+    """One association's (monthly fee on the operating account in cents,
+    yearly interest on the reserve account in basis points).
+
+    Draws from the bank stream, in order: the fee in whole dollars; the
+    interest rate.
+    """
+    fee_cents = CENTS_PER_DOLLAR * bank.randrange(*params.BANK_FEE_DOLLARS_RANGE)
+    interest_bps = bank.randrange(*params.INTEREST_BPS_RANGE)
+    return fee_cents, interest_bps
+
+
+@dataclass(frozen=True)
+class BillPlan:
+    """The five numbers drawn for one invoice. Only one of the two clearing
+    counts is used, the one of the method drawn."""
+
+    # Approved this many days after the invoice date.
+    approval_lag: int
+    # Payment issued this many days after the approval.
+    payment_lag: int
+    # "ach" or "check".
+    method: str
+    # An ACH payment, or a check, reaches the bank this many days after it
+    # is issued.
+    ach_clear_days: int
+    check_clear_days: int
+
+
+def draw_bill_plan(bank: random.Random) -> BillPlan:
+    """Draws from the bank stream, in order: approval lag; payment lag;
+    method; ACH clearing days; check clearing days. All five are drawn for
+    every invoice, whatever the method and whether or not it is ever paid."""
+    approval_lag = bank.randrange(*params.APPROVAL_LAG_DAYS_RANGE)
+    payment_lag = bank.randrange(*params.PAYMENT_LAG_DAYS_RANGE)
+    method = "ach" if bank.randrange(100) < params.ACH_PERCENT else "check"
+    ach_clear_days = bank.randrange(*params.ACH_CLEAR_DAYS_RANGE)
+    check_clear_days = bank.randrange(*params.CHECK_CLEAR_DAYS_RANGE)
+    return BillPlan(
+        approval_lag=approval_lag,
+        payment_lag=payment_lag,
+        method=method,
+        ach_clear_days=ach_clear_days,
+        check_clear_days=check_clear_days,
     )
 
 
@@ -407,13 +499,18 @@ def _spread(counts: tuple[tuple[str, int], ...]) -> list[str]:
 
 
 def _associations(
-    rng: random.Random, money: random.Random, fake: Faker, scale: str
+    rng: random.Random,
+    money: random.Random,
+    bank: random.Random,
+    fake: Faker,
+    scale: str,
 ) -> tuple[list[Json], list[int]]:
     """The associations and their unit counts, both in key order.
 
     One column at a time: states, kinds, frequencies, sizes, names, city and
     postal code, amounts. Then, from the money stream, each association's
-    money plan in key order.
+    money plan in key order. Then, from the bank stream, each association's
+    bank terms in key order.
     """
     rules = params.SCALES[scale]
     states = _spread(rules.states)
@@ -475,6 +572,13 @@ def _associations(
         association["opening_reserve_cash_cents"] = opening_reserve_cash(
             units, reserve_2025, plan.opening_reserve_months
         )
+
+    # The bank's terms come after the money and from the third stream, so no
+    # draw of the first two moves.
+    for association in associations:
+        fee_cents, interest_bps = draw_bank_terms(bank)
+        association["operating_bank_fee_cents"] = fee_cents
+        association["reserve_interest_bps"] = interest_bps
     return associations, sizes
 
 
@@ -511,21 +615,27 @@ def _vendors(rng: random.Random, fake: Faker, scale: str) -> list[Json]:
 
 
 def build_world(
-    rng: random.Random, money: random.Random, fake: Faker, seed: int, scale: str
+    rng: random.Random,
+    money: random.Random,
+    bank: random.Random,
+    fake: Faker,
+    seed: int,
+    scale: str,
 ) -> Json:
     """The company as the object written to world.json.
 
     Order: staff; associations; then per association its units, per unit its
     owners and residents, and its board; then vendors; then staff assignments.
     `money` is the second stream, and only the associations' money draws
-    from it.
+    from it. `bank` is the third, and here only the associations' bank terms
+    draw from it.
     """
     rules = params.SCALES[scale]
     start_date = day_string(0)
     staff = [
         {"key": key, "email": email, "role": role} for key, email, role in rules.staff
     ]
-    associations, sizes = _associations(rng, money, fake, scale)
+    associations, sizes = _associations(rng, money, bank, fake, scale)
 
     units: list[Json] = []
     persons: list[Json] = []
@@ -822,11 +932,359 @@ def _dated_picks(
     return events
 
 
-def build_events(rng: random.Random, world: Json) -> list[Json]:
+def _bank_walk(
+    association: Json,
+    approver: str,
+    payer: str,
+    assessments: list[Json],
+    receipts: list[Json],
+    bills: list[tuple[Json, BillPlan]],
+    months: int,
+) -> list[Json]:
+    """One association's approvals, vendor payments, reserve transfers, bank
+    lines and bank statements over its first `months` months, in the order
+    they are made and without `seq`. Nothing is drawn.
+
+    `assessments` and `receipts` are the association's assessments and its
+    owners' payments, and `bills` its invoices in ascending `seq`, each with
+    its plan. `approver` approves its bills; `payer` pays them and makes its
+    transfers.
+
+    Two balances are kept for each account. `at_bank` is what the bank
+    shows. `available` is what may still be spent: what the bank holds, less
+    the payments issued that have not reached it, and never counting
+    interest. Every step that lowers `available` checks it first, so neither
+    balance can go below zero. `owed` is the reserve share billed and not
+    yet moved to the reserve account.
+
+    Each day, in this order:
+
+    1. Receipts. `owed` rises by the reserve share of the day's assessments.
+       The day's payments from owners wait in one deposit per method.
+    2. Transfer, on TRANSFER_DAY: what is owed, or what the operating
+       account can spare if that is less.
+    3. Approvals, in ascending invoice `seq`.
+    4. Payments, in ascending invoice `seq`. An invoice the account cannot
+       cover in full on its day is never paid.
+    5. The bank's lines: the deposits that arrive, by method; the payments
+       that arrive, in the order they were issued; the two sides of the
+       day's transfer.
+    6. On a month's last day: the fee, if the operating account can spare
+       it; the interest on the reserve account, if it comes to a cent; and
+       the two statements.
+
+    Whatever would fall after the last day does not exist.
+    """
+    key = association["key"]
+    fee = association["operating_bank_fee_cents"]
+    interest_bps = association["reserve_interest_bps"]
+    days = month_start(months)
+
+    # What the older events put on each day: the reserve share billed, what
+    # was received by each method, and the bills to approve and to pay.
+    reserve_billed = [0] * days
+    for assessment in assessments:
+        reserve_billed[day_offset(assessment["date"])] += assessment["reserve_cents"]
+    received: list[dict[str, int]] = [{} for _ in range(days)]
+    for receipt in receipts:
+        batch = received[day_offset(receipt["date"])]
+        method = receipt["method"]
+        batch[method] = batch.get(method, 0) + receipt["amount_cents"]
+    to_approve: list[list[Json]] = [[] for _ in range(days)]
+    to_pay: list[list[tuple[Json, BillPlan]]] = [[] for _ in range(days)]
+    for invoice, plan in bills:
+        approval_day = day_offset(invoice["date"]) + plan.approval_lag
+        payment_day = approval_day + plan.payment_lag
+        if approval_day < days:
+            to_approve[approval_day].append(invoice)
+        if payment_day < days:
+            to_pay[payment_day].append((invoice, plan))
+
+    opening = {
+        OPERATING_FUND: association["opening_operating_cash_cents"],
+        RESERVE_FUND: association["opening_reserve_cash_cents"],
+    }
+    available = dict(opening)
+    at_bank = dict(opening)
+    owed = 0
+    next_check = dict(params.FIRST_CHECK_NUMBER)
+    next_ach = 1
+    # The payments on their way to the bank, by the day they reach it. Each
+    # day's list is in the order the payments were issued.
+    to_clear: list[list[Json]] = [[] for _ in range(days)]
+    # How many lines the bank has made on each account this month.
+    lines = dict.fromkeys(BANK_ACCOUNTS, 0)
+    made: list[Json] = []
+
+    def bank_line(
+        today: str,
+        account: str,
+        kind: str,
+        direction: str,
+        cents: int,
+        reference: str,
+        description: str,
+    ) -> None:
+        """One line on the bank's side, which moves the bank's balance."""
+        made.append(
+            {
+                "type": "bank_transaction",
+                "date": today,
+                "association": key,
+                "account": account,
+                "kind": kind,
+                "direction": direction,
+                "amount_cents": cents,
+                "reference": reference,
+                "description": description,
+            }
+        )
+        at_bank[account] += cents if direction == "in" else -cents
+        lines[account] += 1
+
+    for month in range(months):
+        label = month_label(month)
+        first_day = month_start(month)
+        last_day = month_start(month + 1) - 1
+        month_opening = dict(at_bank)
+        for account in BANK_ACCOUNTS:
+            lines[account] = 0
+        for day in range(first_day, last_day + 1):
+            today = day_string(day)
+
+            # 1. Receipts. The deposits themselves are made when they arrive.
+            owed += reserve_billed[day]
+
+            # 2. Transfer.
+            transfer = 0
+            if day - first_day + 1 == params.TRANSFER_DAY:
+                transfer = min(owed, available[OPERATING_FUND])
+            if transfer > 0:
+                made.append(
+                    {
+                        "type": "reserve_transfer",
+                        "date": today,
+                        "association": key,
+                        "amount_cents": transfer,
+                        "made_by": payer,
+                    }
+                )
+                available[OPERATING_FUND] -= transfer
+                available[RESERVE_FUND] += transfer
+                owed -= transfer
+
+            # 3. Approvals.
+            for invoice in to_approve[day]:
+                made.append(
+                    {
+                        "type": "vendor_bill_approved",
+                        "date": today,
+                        "association": key,
+                        "vendor": invoice["vendor"],
+                        "invoice_number": invoice["invoice_number"],
+                        "approved_by": approver,
+                    }
+                )
+
+            # 4. Payments.
+            for invoice, plan in to_pay[day]:
+                account = invoice["fund"]
+                cents = invoice["amount_cents"]
+                if available[account] < cents:
+                    continue
+                available[account] -= cents
+                check_number = None
+                reference = None
+                if plan.method == "check":
+                    check_number = next_check[account]
+                    next_check[account] += 1
+                    clear_day = day + plan.check_clear_days
+                else:
+                    reference = f"ACH-{next_ach:06d}"
+                    next_ach += 1
+                    clear_day = day + plan.ach_clear_days
+                payment = {
+                    "type": "vendor_payment_issued",
+                    "date": today,
+                    "association": key,
+                    "vendor": invoice["vendor"],
+                    "invoice_number": invoice["invoice_number"],
+                    "account": account,
+                    "amount_cents": cents,
+                    "method": plan.method,
+                    "check_number": check_number,
+                    "reference": reference,
+                    "paid_by": payer,
+                }
+                made.append(payment)
+                if clear_day < days:
+                    to_clear[clear_day].append(payment)
+
+            # 5. The bank's lines of the day. Each method has one lag, so at
+            # most one deposit of each method arrives on a day.
+            for method, lag in params.DEPOSIT_LAG_DAYS.items():
+                received_day = day - lag
+                if received_day < 0 or method not in received[received_day]:
+                    continue
+                cents = received[received_day][method]
+                received_date = day_string(received_day)
+                bank_line(
+                    today,
+                    OPERATING_FUND,
+                    "deposit",
+                    "in",
+                    cents,
+                    f"DEP-{method}-{received_date}",
+                    f"Deposit of {method} payments received {received_date}",
+                )
+                available[OPERATING_FUND] += cents
+            for payment in to_clear[day]:
+                if payment["method"] == "check":
+                    reference = f"{payment['check_number']}"
+                    description = f"Check {reference}"
+                else:
+                    reference = payment["reference"]
+                    description = f"ACH payment {reference}"
+                bank_line(
+                    today,
+                    payment["account"],
+                    payment["method"],
+                    "out",
+                    payment["amount_cents"],
+                    reference,
+                    description,
+                )
+            if transfer > 0:
+                bank_line(
+                    today,
+                    OPERATING_FUND,
+                    "transfer",
+                    "out",
+                    transfer,
+                    f"TRF-{label}",
+                    "Transfer to reserve account",
+                )
+                bank_line(
+                    today,
+                    RESERVE_FUND,
+                    "transfer",
+                    "in",
+                    transfer,
+                    f"TRF-{label}",
+                    "Transfer from operating account",
+                )
+
+            # 6. Month end.
+            if day < last_day:
+                continue
+            if available[OPERATING_FUND] >= fee:
+                bank_line(
+                    today,
+                    OPERATING_FUND,
+                    "fee",
+                    "out",
+                    fee,
+                    f"FEE-{label}",
+                    "Monthly service fee",
+                )
+                available[OPERATING_FUND] -= fee
+            interest = monthly_interest(at_bank[RESERVE_FUND], interest_bps)
+            if interest > 0:
+                bank_line(
+                    today,
+                    RESERVE_FUND,
+                    "interest",
+                    "in",
+                    interest,
+                    f"INT-{label}",
+                    "Interest",
+                )
+            for account in BANK_ACCOUNTS:
+                made.append(
+                    {
+                        "type": "bank_statement",
+                        "date": today,
+                        "association": key,
+                        "account": account,
+                        "period": label,
+                        "opening_balance_cents": month_opening[account],
+                        "closing_balance_cents": at_bank[account],
+                        "line_count": lines[account],
+                    }
+                )
+    return made
+
+
+def build_bank_events(
+    bank: random.Random,
+    world: Json,
+    events: list[Json],
+    months: int = params.MONTHS,
+) -> list[Json]:
+    """The events of the five bank types, in the order they are made:
+    vendor_bill_approved, vendor_payment_issued, reserve_transfer,
+    bank_transaction and bank_statement.
+
+    `events` holds the six older types, of which the assessments, the
+    owners' payments and the invoices are read and none is changed.
+
+    Draws from the bank stream one plan for each invoice, in ascending
+    `seq`, and nothing after that. Then each association is walked in key
+    order, day by day, over the first `months` months. `seq` counts each new
+    type from 1 in the order the walk makes its events.
+
+    A bill is approved by the staff member assigned to its association, and
+    paid by one of the bill payers, who also makes the association's
+    transfers. The two are never the same person.
+    """
+    invoices = sorted(
+        [event for event in events if event["type"] == "vendor_invoice_received"],
+        key=lambda event: event["seq"],
+    )
+    plans = [draw_bill_plan(bank) for _ in invoices]
+
+    keys = [association["key"] for association in world["associations"]]
+    assessments: dict[str, list[Json]] = {key: [] for key in keys}
+    receipts: dict[str, list[Json]] = {key: [] for key in keys}
+    bills: dict[str, list[tuple[Json, BillPlan]]] = {key: [] for key in keys}
+    for event in events:
+        if event["type"] == "assessment_due":
+            assessments[event["association"]].append(event)
+        elif event["type"] == "payment_received":
+            receipts[event["association"]].append(event)
+    for invoice, plan in zip(invoices, plans, strict=True):
+        bills[invoice["association"]].append((invoice, plan))
+
+    approver_of = {
+        row["association"]: row["staff"] for row in world["staff_assignments"]
+    }
+    payers = bill_payers(world["staff"])
+    made: list[Json] = []
+    last_seq: dict[str, int] = {}
+    for index, association in enumerate(world["associations"]):
+        key = association["key"]
+        for event in _bank_walk(
+            association,
+            approver_of[key],
+            payers[index % len(payers)],
+            assessments[key],
+            receipts[key],
+            bills[key],
+            months,
+        ):
+            last_seq[event["type"]] = last_seq.get(event["type"], 0) + 1
+            event["seq"] = last_seq[event["type"]]
+            made.append(event)
+    return made
+
+
+def build_events(rng: random.Random, bank: random.Random, world: Json) -> list[Json]:
     """Every event, sorted as events.jsonl lists them.
 
-    One type at a time, in the order of the spec's events table. `seq` counts
-    a type's events in the order they are made, before the sort.
+    One type at a time, in the order of the spec's events table, and then
+    the five bank types, which are made from the others. `seq` counts a
+    type's events in the order they are made, before the sort. `bank` is the
+    third stream, and only the bill plans draw from it here.
     """
     texts = load_templates()
     units: dict[str, list[str]] = {a["key"]: [] for a in world["associations"]}
@@ -862,6 +1320,7 @@ def build_events(rng: random.Random, world: Json) -> list[Json]:
         value_field="project_type",
         text_field="description",
     )
+    events += build_bank_events(bank, world, events)
     events.sort(key=event_sort_key)
     return events
 
@@ -875,10 +1334,11 @@ def generate(seed: int, scale: str) -> tuple[Json, list[Json]]:
         raise ValueError(f"unknown scale {scale!r}")
     rng = random.Random(seed)
     money = random.Random(seed + params.MONEY_SEED_OFFSET)
+    bank = random.Random(seed + params.BANK_SEED_OFFSET)
     fake = Faker("en_US")
     fake.seed_instance(seed)
-    world = build_world(rng, money, fake, seed, scale)
-    return world, build_events(rng, world)
+    world = build_world(rng, money, bank, fake, seed, scale)
+    return world, build_events(rng, bank, world)
 
 
 def write_world(out_dir: Path, seed: int, scale: str) -> tuple[Json, list[Json]]:

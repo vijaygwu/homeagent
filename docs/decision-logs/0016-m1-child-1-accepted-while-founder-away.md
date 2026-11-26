@@ -1,7 +1,7 @@
 # 0016: M1 child 1 accepted as complete, not merged
 
 Date: 2026-11-24
-Decided by: the founder's session, while the founder was away. **Not reviewed by founder.**
+Decided by: the founder's session, while the founder was away. Accepted by the founder as it stands on 2026-11-25, on the session's summary.
 
 ## Decision
 
