@@ -77,6 +77,11 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 54. **The lines of three of the four sets are never shown by a test.** Where a check on them could fail, the test collects case ids and asserts on those. Only `dev` lines are compared whole, the spec's eleven among them.
 55. **The card of the recorded measurement** is in the head of `docs/evals/invoice-agent.md`, the page that holds it.
 
+### Added after the first full run of the tests
+
+56. **`seed_invoice_inbox` checks what the three emails came to, and exits 1 unless it is one proposal and two that need a person.** The spec says what the command does and not what it does when that does not happen. Without the check `scripts/check_invoice_inbox.sh` would pass on an inbox the browser test is not written for, and the failure would show up later as a browser test that cannot find a row. The outcomes are read back from the codings, so a second run, which codes nothing, is held to the same rule.
+57. **The two inbox commands have tests of their own,** `server/agents/tests/test_inbox_commands.py`, which the Testing Plan does not count: `code_invoice_emails` with the stand-in (oldest first, `--limit`, the lines it prints, exit 1 when the run stops) and `seed_invoice_inbox` on a folder that stands in for a loaded world. Before them the first was tested only with a real model's transport, in `test_spend.py`, and the second only by the script.
+
 ## Alternatives considered
 
 - Item 4: a transport that wraps the real one. It would see the same bytes, and would replace the SDK's default transport with its socket options and proxies. A middleware of the SDK sees the request before it is serialized, not its bytes.

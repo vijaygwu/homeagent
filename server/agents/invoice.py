@@ -554,6 +554,19 @@ def uncoded_email_ids(company_id: UUID, limit: int | None = None) -> list[UUID]:
         return list(emails if limit is None else emails[:limit])
 
 
+def coding_outcomes(company_id: UUID, email_ids: list[UUID]) -> list[str | None]:
+    """The outcome of each email's coding, in the order given: `proposed`,
+    `needs_person`, or None for an email that has no coding."""
+    with transaction.atomic():
+        set_company(company_id)
+        outcomes = dict(
+            InvoiceCoding.objects.filter(email_id__in=email_ids).values_list(
+                "email_id", "outcome"
+            )
+        )
+    return [outcomes.get(email_id) for email_id in email_ids]
+
+
 def take_in_email(
     company_id: UUID, payload: dict[str, Any], idempotency_key: str
 ) -> CommandOutcome:
