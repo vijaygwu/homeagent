@@ -20,7 +20,6 @@ from ledger.api import (
     MAX_SAFE_CENTS,
     AssociationRef,
     DetailOut,
-    FigureTooLarge,
     PeriodOut,
     largest_magnitude,
 )
@@ -204,16 +203,6 @@ class PayablesAgingOut(Schema):
 Statement = Callable[[UUID, datetime.date], dict[str, Any] | None]
 
 
-def readable(body: dict[str, Any]) -> dict[str, Any]:
-    """The body, if a browser reads every figure of it exactly. Raises
-    FigureTooLarge if the absolute value of any figure, a total included,
-    is above MAX_SAFE_CENTS: the absolute value, because a statement's
-    figures are signed."""
-    if largest_magnitude(body) > MAX_SAFE_CENTS:
-        raise FigureTooLarge
-    return body
-
-
 def _answer(
     statement: Statement, association_id: UUID, period: str
 ) -> Status[dict[str, Any]]:
@@ -224,10 +213,12 @@ def _answer(
     # its ledger has no period for that month.
     if body is None:
         return Status(404, _NOT_FOUND)
-    try:
-        return Status(200, readable(body))
-    except FigureTooLarge:
+    # A figure a browser cannot read exactly is not sent, a total included.
+    # The absolute value is taken because a statement's figures are signed.
+    # The endpoint answers the 500 itself: nothing is raised.
+    if largest_magnitude(body) > MAX_SAFE_CENTS:
         return Status(500, _TOO_LARGE)
+    return Status(200, body)
 
 
 @router.get(
