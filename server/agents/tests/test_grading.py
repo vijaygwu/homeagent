@@ -99,6 +99,10 @@ def test_grading_and_pass_rule() -> None:
         assert grade(CODED, proposed(**{name: "other"})) == "wrong", name
     assert grade(CODED, proposed(amount_cents=306541)) == "wrong"
     assert grade(CODED, proposed(amount_cents="306540")) == "wrong"
+    # A value of another kind is not right even when it compares equal: an
+    # amount is whole cents, never a float and never a truth value.
+    assert grade(CODED, proposed(amount_cents=306540.0)) == "wrong"
+    assert grade({**CODED, "amount_cents": 1}, proposed(amount_cents=True)) == "wrong"
     assert grade(CODED, proposed(description=CODED["description"] + " ")) == "wrong"
     assert grade(CODED, Observed("proposed", "coded", None)) == "wrong"
 

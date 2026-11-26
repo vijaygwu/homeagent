@@ -165,6 +165,29 @@ def test_a_coded_answer_that_breaks_a_rule_is_invalid(
             assert value not in checked.reason
 
 
+@pytest.mark.parametrize(
+    "left_out",
+    [
+        "association_id",
+        "vendor_id",
+        "invoice_number",
+        "invoice_date",
+        "amount_cents",
+        "account_role",
+        "description",
+    ],
+)
+def test_a_coded_answer_needs_each_of_its_seven_fields(left_out: str) -> None:
+    """A coded answer with any one of the seven fields left out is an
+    `invalid_answer` that names the field: none of them is made up, and a
+    missing text is not taken for the word None."""
+    checked = check_answer(coded(**{left_out: None}), REQUEST)
+    assert checked == NeedsPerson(
+        "invalid_answer",
+        f"The model's answer was not usable: its coding left out {left_out}.",
+    )
+
+
 def test_the_edges_of_a_coded_answer_pass() -> None:
     """The largest amount, the smallest, a number of 100 characters and a
     description of 200 pass."""

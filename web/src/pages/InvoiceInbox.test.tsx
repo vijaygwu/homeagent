@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, test } from "vitest";
@@ -490,6 +490,67 @@ test("approving calls the command once and shows the new status", async () => {
     `GET /api/invoice-emails/${PROPOSED.id}`,
     "GET /api/invoice-emails?limit=50",
   ]);
+});
+
+// While a decision is on its way both buttons are disabled, so a second
+// click sends nothing; once the answer is in they can be used again.
+test("a decision that is on its way cannot be sent twice", async () => {
+  let answer: (response: Response) => void = () => {};
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([PROPOSED])),
+    [detailOf(PROPOSED)]: () => json(200, detail(PROPOSED)),
+    [APPROVE]: () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  });
+  renderPage(staff("manager"));
+  await choose(PROPOSED);
+  const approve = screen.getByRole("button", { name: "Approve" });
+  const reject = screen.getByRole("button", { name: "Reject" });
+  await userEvent.click(approve);
+
+  await waitFor(() => expect(approve).toHaveProperty("disabled", true));
+  expect(reject).toHaveProperty("disabled", true);
+  await userEvent.click(approve);
+  await userEvent.click(reject);
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
+  expect(screen.queryByLabelText("Reason")).toBeNull();
+
+  answer(refusal(409, "period_closed"));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "That month is closed.",
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty(
+      "disabled",
+      false,
+    ),
+  );
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
+});
+
+// The page itself refuses a second submission while the first is on its
+// way, also one that does not come through a button.
+test("a form submitted again while its request is on its way sends nothing", async () => {
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([PROPOSED])),
+    [detailOf(PROPOSED)]: () => json(200, detail(PROPOSED)),
+    [REJECT]: () => new Promise<Response>(() => {}),
+  });
+  renderPage(staff("manager"));
+  await choose(PROPOSED);
+  await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+  const record = screen.getByRole("button", { name: "Record rejection" });
+  await userEvent.click(record);
+  await waitFor(() => expect(record).toHaveProperty("disabled", true));
+
+  const form = record.closest("form");
+  expect(form).not.toBeNull();
+  fireEvent.submit(form as HTMLFormElement);
+  fireEvent.submit(form as HTMLFormElement);
+
+  expect(await sentTo(calls, REJECT_PATH)).toHaveLength(1);
 });
 
 // Reject opens an optional Reason field and calls reject_proposal once,

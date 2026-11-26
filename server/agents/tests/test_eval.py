@@ -2,6 +2,7 @@
 golden file standing in for the sets and a scripted transport standing in
 for the API."""
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -9,18 +10,22 @@ import httpx2
 import pytest
 from django.conf import settings
 
+from actions.models import CommandResult
 from agents import evalrun
 from agents import model as model_module
 from agents.evalrun import show_failures
-from agents.files import AgentFiles, repository_files
+from agents.files import AgentFiles, agent_files, repository_files, use_files
+from agents.model import CURRENT_PROMPT
 from agents.models import InboundEmail, InvoiceCoding
-from agents.record import read_record, render_document
+from agents.prices import micro_to_dollars
+from agents.record import DOCUMENT_HEAD, read_record, render_document
 from agents.spend import append_line
 from agents.tests.support import (
     CannedTransport,
     FixtureWorld,
     Inbox,
     Ran,
+    api_error,
     fixture_case,
     jsonl,
     manage,
@@ -127,6 +132,10 @@ def results_of(files: AgentFiles, run_id: str, set_name: str) -> Path:
     return files.eval_runs / f"{run_id}-{set_name}" / "results.jsonl"
 
 
+def sha256_of(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
 # --- A1-15a ---------------------------------------------------------------------
 
 
@@ -185,6 +194,11 @@ def test_sets_are_spent_in_order(
         "golden_sha256": opening["golden_sha256"],
     }
     assert len(opening["instructions_sha256"]) == len(opening["golden_sha256"]) == 64
+    # The hashes are of the text of the instructions and of the file's bytes.
+    assert opening["instructions_sha256"] == sha256_of(
+        CURRENT_PROMPT.instructions.encode("utf-8")
+    )
+    assert opening["golden_sha256"] == sha256_of(world.golden.read_bytes())
     assert len(api.requests) == 2
     # The set is spent: its emails were taken in, one result was written,
     # and the next run on it is a rerun.
@@ -347,6 +361,25 @@ def test_a_measurement_that_passes_ends_the_measuring(
     assert ran.exit_code == 1
     assert "passed, which ends the measuring: no further set is opened" in ran.output
     assert jsonl(files.runs_record)[-1] == closing
+
+    # The cases of a run that passed are not shown, and looking at them is
+    # not recorded: nothing is printed and no line is added.
+    record = files.runs_record.read_bytes()
+    ran = manage(
+        "show_invoice_eval_failures",
+        "--run",
+        closing["run"],
+        "--dir",
+        str(world.folder),
+        "--golden",
+        str(world.golden),
+    )
+    assert ran.exit_code == 1
+    assert ran.output == (
+        f"run {closing['run']} is not closed as failed; the cases of a set of 500 "
+        "are shown only after a run on it has failed"
+    )
+    assert files.runs_record.read_bytes() == record
 
 
 # --- A1-15b ---------------------------------------------------------------------
@@ -666,6 +699,13 @@ def test_a_tuning_run_says_so_before_its_first_request(
     }
     assert record_at_request == [[tuning]] * 4
     assert Fund.objects.filter(association_id=inbox.bare_association_id).count() == 2
+    # The ledger was set up under the key a replay of that association
+    # would use, so a replay before or after agrees with it.
+    assert list(
+        CommandResult.objects.filter(command_name="set_up_ledger")
+        .order_by("-created_at", "-id")
+        .values_list("idempotency_key", flat=True)[:1]
+    ) == ["world:1:fixture:set_up_ledger:assoc-b"]
     report = ran.output.splitlines()
     assert report[0] == (
         f"run {tuning['run']}: 4 cases of dev, model {MODEL}, instructions v1"
@@ -699,6 +739,206 @@ def test_a_tuning_run_says_so_before_its_first_request(
         "right",
         "right",
     ]
+
+    # The cases of a run of `dev` that were not right are shown with no
+    # line added: `dev` is for looking at.
+    shown = manage(
+        "show_invoice_eval_failures",
+        "--run",
+        run_id_of(ran),
+        "--dir",
+        str(world.folder),
+        "--golden",
+        str(world.golden),
+    )
+    assert shown.exit_code == 0, shown.output
+    printed = shown.output.splitlines()
+    assert len(printed) == 2 and '"id": "dev-002"' in printed[0]
+    assert printed[1] == f"run {run_id_of(ran)} on dev: 1 of 4 cases were not right"
+    assert jsonl(files.runs_record) == [tuning]
+
+
+@pytest.mark.django_db
+def test_an_attempt_with_no_settled_bill_counts_at_its_reservation(
+    inbox: Inbox,
+    small: FixtureWorld,
+    marker_key: str,
+    files: AgentFiles,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run's cost is the ledger's for that run: an attempt the API
+    answered with an error has no bill, and counts at what was reserved for
+    it, and the report says how many such attempts there are."""
+    world = small
+    oracle = world.oracle()
+    busy = api_error(500, "api_error")
+    transport = CannedTransport(oracle, busy, busy, busy, oracle)
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+    monkeypatch.setattr("agents.invoice.wait_between_attempts", lambda seconds: None)
+
+    ran = run(world, "dev")
+
+    assert ran.exit_code == 0, ran.output
+    assert len(transport.requests) == 6
+    ledger = jsonl(files.spend_ledger)
+    reserved = {
+        line["attempt"]: line["amount_microusd"]
+        for line in ledger
+        if line["type"] == "reserved"
+    }
+    failed = [line["attempt"] for line in ledger if line["type"] == "failed"]
+    settled = [line["cost_microusd"] for line in ledger if line["type"] == "settled"]
+    assert (len(reserved), len(failed), settled) == (6, 3, [2_260] * 3)
+    # Each reservation is far above the cost of a settled call.
+    unsettled = sum(reserved[attempt] for attempt in failed)
+    assert unsettled > 3 * 80_000
+    cost = micro_to_dollars(3 * 2_260 + unsettled)
+    assert (
+        f"cost: {cost} dollars for 6 attempts, by the project's ledger; 3 of them "
+        "have no settled bill and count at their reservation"
+    ) in ran.output.splitlines()
+    assert (
+        "right 3 (75.0%), wrong 0 (0.0%), handed over 0 (0.0%), unusable 0 (0.0%), "
+        "error 1 (25.0%)"
+    ) in ran.output.splitlines()
+
+
+def test_the_page_shows_each_run_in_full() -> None:
+    """The page for a person gives, for every run on a set of 500, the
+    date, the model, the version of the instructions, the set, whether it
+    was a measurement or a rerun, the golden file's hash, the counts, pass
+    or fail, the tokens and the cost; then the inspections and how many
+    other live runs there were."""
+    opened: dict[str, Any] = {
+        "event": "opened",
+        "model": MODEL,
+        "prompt_version": "v2",
+        "instructions_sha256": "1" * 64,
+        "golden_sha256": "2" * 64,
+    }
+    counts = {
+        "right": 470,
+        "wrong": 6,
+        "handed_over": 20,
+        "unusable": 3,
+        "error": 1,
+    }
+    closed: dict[str, Any] = {
+        "kind": "measurement",
+        "event": "closed",
+        "at": "2026-11-27T10:00:00+00:00",
+        "run": "RUN-A",
+        "set": "test",
+        "counts": counts,
+        "passed": False,
+        "tokens": {"input": 11, "output": 22, "cache_read": 33, "cache_write": 44},
+        "cost_microusd": 12_345_678,
+        "finalized": False,
+    }
+    lines: list[dict[str, Any]] = [
+        {"kind": "tuning", "at": "2026-11-26T08:00:00+00:00", "run": "T", "set": "dev"},
+        {"kind": "inbox", "at": "2026-11-26T08:30:00+00:00"},
+        {
+            **opened,
+            "kind": "measurement",
+            "at": "2026-11-26T09:00:00+00:00",
+            "run": "RUN-A",
+            "set": "test",
+        },
+        closed,
+        {
+            "kind": "inspected",
+            "at": "2026-11-27T11:00:00+00:00",
+            "run": "RUN-A",
+            "set": "test",
+        },
+        {
+            **opened,
+            "kind": "rerun",
+            "at": "2026-11-28T09:00:00+00:00",
+            "run": "RUN-B",
+            "set": "test",
+        },
+        {
+            **closed,
+            "kind": "rerun",
+            "run": "RUN-B",
+            "counts": {**counts, "right": 476, "wrong": 0},
+            "passed": True,
+            "finalized": True,
+        },
+        {
+            **opened,
+            "kind": "measurement",
+            "at": "2026-11-29T09:00:00+00:00",
+            "run": "RUN-C",
+            "set": "holdout-a",
+        },
+    ]
+    page = render_document(lines)
+    assert page.startswith(DOCUMENT_HEAD)
+    assert page[len(DOCUMENT_HEAD) :] == (
+        "\n## Run RUN-A: measurement on `test`\n"
+        "\n"
+        "- Date: 2026-11-26\n"
+        f"- Model: `{MODEL}`\n"
+        f"- Instructions: `v2` (SHA-256 `{'1' * 64}`)\n"
+        "- Set: `test`, measurement\n"
+        f"- Golden file SHA-256: `{'2' * 64}`\n"
+        "- Counts: right 470 (94.0%), wrong 6 (1.2%), handed over 20 (4.0%), "
+        "unusable 3 (0.6%), error 1 (0.2%), of 500\n"
+        "- Result: failed. A share near 95% of 500 is known to about two points "
+        "either way.\n"
+        "- Tokens: input 11, output 22, cache read 33, cache write 44\n"
+        "- Cost: 12.345678 dollars, by the project's own ledger; the provider's "
+        "bill is the authority\n"
+        "\n## Run RUN-B: rerun on `test`\n"
+        "\n"
+        "- Date: 2026-11-28\n"
+        f"- Model: `{MODEL}`\n"
+        f"- Instructions: `v2` (SHA-256 `{'1' * 64}`)\n"
+        "- Set: `test`, rerun\n"
+        f"- Golden file SHA-256: `{'2' * 64}`\n"
+        "- Counts: right 476 (95.2%), wrong 0 (0.0%), handed over 20 (4.0%), "
+        "unusable 3 (0.6%), error 1 (0.2%), of 500\n"
+        "- Result: passed (closed by --finalize). A share near 95% of 500 is "
+        "known to about two points either way.\n"
+        "- Tokens: input 11, output 22, cache read 33, cache write 44\n"
+        "- Cost: 12.345678 dollars, by the project's own ledger; the provider's "
+        "bill is the authority\n"
+        "\n## Run RUN-C: measurement on `holdout-a`\n"
+        "\n"
+        "- Date: 2026-11-29\n"
+        f"- Model: `{MODEL}`\n"
+        f"- Instructions: `v2` (SHA-256 `{'1' * 64}`)\n"
+        "- Set: `holdout-a`, measurement\n"
+        f"- Golden file SHA-256: `{'2' * 64}`\n"
+        "- Result: not closed. The run stopped; `--finalize` closes it, and "
+        "grades the cases it did not reach as errors.\n"
+        "\n## Inspections\n"
+        "\n"
+        "- 2026-11-27: the cases of run RUN-A on `test` that were not right were "
+        "printed. The set is spent.\n"
+        "\n## Other live runs\n"
+        "\n"
+        "- Tuning runs on `dev`: 1\n"
+        "- Runs of `code_invoice_emails` with a real model: 1\n"
+    )
+
+
+def test_the_checkouts_own_files_are_out_of_reach_of_a_test(files: AgentFiles) -> None:
+    """Under HA_TESTING the tracked record and this checkout's spend ledger
+    cannot be reached: with no files handed in, asking for them raises."""
+    assert settings.TESTING is True
+    assert agent_files() is files
+    use_files(None)
+    try:
+        with pytest.raises(RuntimeError, match="handed in with use_files"):
+            agent_files()
+    finally:
+        use_files(files)
+    assert agent_files() is files
+    assert files.runs_record != repository_files().runs_record
 
 
 @pytest.mark.django_db

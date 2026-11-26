@@ -569,6 +569,22 @@ def test_only_one_call_to_the_messages_api_gets_out(
             "https://api.anthropic.com/v1/messages",
             json={"model": MODEL, "max_tokens": "many"},
         ),
+        # Another path, with a body the Messages API would take.
+        httpx2.Request(
+            "POST",
+            "https://api.anthropic.com/v1/messages/batches",
+            json={"model": MODEL, "max_tokens": 16},
+        ),
+        httpx2.Request(
+            "POST",
+            "https://api.anthropic.com/v1/messages/count_tokens",
+            json={"model": MODEL, "max_tokens": 16},
+        ),
+        httpx2.Request(
+            "POST",
+            "https://api.anthropic.com/v1/complete",
+            json={"model": MODEL, "max_tokens": 16},
+        ),
     ]
     for request in refused:
         with pytest.raises(SpendError):
@@ -695,3 +711,23 @@ def test_a_second_command_does_not_wait_for_the_lock(
     assert not files.spend_ledger.exists()
     assert not files.eval_runs.exists()
     first.unlock()
+
+
+@pytest.mark.django_db
+def test_a_ledger_that_cannot_be_used_is_what_a_command_reports_first(
+    inbox: Inbox, files: AgentFiles
+) -> None:
+    """A command with a real model looks at the ledger before it builds the
+    model: with a damaged ledger and nothing that would let the model be
+    built, it is the ledger it reports, and the record gets no line."""
+    inbox.take_in()
+    files.spend_ledger.parent.mkdir(parents=True, exist_ok=True)
+    files.spend_ledger.write_bytes(b"not json\n")
+    ran = manage(
+        "code_invoice_emails", "--company", str(inbox.company_id), "--model", MODEL
+    )
+    assert ran.exit_code == 1
+    assert "does not parse at line 1" in ran.output
+    assert "transport" not in ran.output and "ANTHROPIC_API_KEY" not in ran.output
+    assert not files.runs_record.exists()
+    assert files.spend_ledger.read_bytes() == b"not json\n"

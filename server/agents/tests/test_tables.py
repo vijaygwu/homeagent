@@ -300,9 +300,16 @@ def test_the_database_refuses_a_coding_whose_fields_do_not_go_together(
     ):
         _refused(constraint, "invoice_coding", coding(**columns))
 
-    # Both well-formed shapes are taken, and an email is coded once.
+    # Both well-formed shapes are taken, and an email is coded once, whoever
+    # codes it the second time and whatever the second coding says.
     _insert("invoice_coding", coding(reason="r" * 500))
     _refused("invoice_coding_email_uniq", "invoice_coding", coding())
+    another_agent = _insert("agent", {"company_id": a.id, "name": "Another agent"})
+    _refused(
+        "invoice_coding_email_uniq",
+        "invoice_coding",
+        _coding(a.id, email_id, another_agent, disposition="refused", model="m"),
+    )
     other = _insert("inbound_email", _email(a.id, source_key="raw:2"))
     _insert(
         "invoice_coding",
@@ -348,6 +355,19 @@ def test_the_database_refuses_an_email_out_of_bounds(
     )
     _insert("inbound_email", _email(a.id))
     _refused("inbound_email_company_source_key_uniq", "inbound_email", _email(a.id))
+    # The key is the company and the source key alone: an email that differs
+    # in everything else is refused all the same.
+    _refused(
+        "inbound_email_company_source_key_uniq",
+        "inbound_email",
+        _email(
+            a.id,
+            received_date="2025-03-11",
+            from_address="other@example.com",
+            subject="Another invoice",
+            body="Another body",
+        ),
+    )
 
 
 @pytest.mark.django_db

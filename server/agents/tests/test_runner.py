@@ -31,6 +31,7 @@ from agents.tests.support import (
 from audit.models import AuditEntry
 from conftest import executed, run_command
 from ledger.models import JournalEntry, VendorBill
+from ledger.tests.actors import system_actor
 from ledger.tests.books import journal
 
 NOT_SENT = "01960000-0000-7000-8000-0000000000ff"
@@ -427,6 +428,87 @@ def test_a_second_run_codes_nothing_again(inbox: Inbox) -> None:
     assert [one.state for one in done] == ["skipped"] * 3
     assert second.requests == []
     assert table_counts() == before
+
+
+@pytest.mark.django_db
+def test_a_coding_keeps_what_the_reply_reported(inbox: Inbox) -> None:
+    """The coding row holds the model and the version of the instructions
+    that the reply names, and its four token counts, each in its own
+    column."""
+    email_id = inbox.take_in()
+    reply = ModelReply(
+        answer=inbox.coded(),
+        no_answer=None,
+        model="the-model-of-the-reply",
+        prompt_version="the-version-of-the-reply",
+        input_tokens=101,
+        output_tokens=202,
+        cache_read_tokens=303,
+        cache_write_tokens=404,
+    )
+    code(inbox, ScriptedInvoiceModel(reply), email_id)
+    coding = coding_of(email_id)
+    assert (
+        coding.model,
+        coding.prompt_version,
+        coding.input_tokens,
+        coding.output_tokens,
+        coding.cache_read_tokens,
+        coding.cache_write_tokens,
+    ) == ("the-model-of-the-reply", "the-version-of-the-reply", 101, 202, 303, 404)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("by", ["another run", "a coding logged under another key"])
+def test_an_email_coded_meanwhile_is_passed_over(inbox: Inbox, by: str) -> None:
+    """When an email is coded while this run's model call for it is under
+    way, by another run of the runner or by a coding logged under another
+    key, this run keeps nothing of its own for that email: its proposal is
+    rolled back, the email keeps the coding it got meanwhile, and the run
+    goes on to the next email."""
+    first, second = inbox.take_in(), inbox.take_in()
+
+    def meanwhile(request: ModelRequest) -> InvoiceAnswer:
+        if InvoiceCoding.objects.filter(email_id=first).exists():
+            return inbox.coded()
+        if by == "another run":
+            other = ScriptedInvoiceModel(needs_person("coded meanwhile"))
+            code(inbox, other, first)
+        else:
+            executed(
+                "log_invoice_coding",
+                {
+                    "email_id": str(first),
+                    "agent_id": str(Agent.objects.get(name=AGENT_NAME).id),
+                    "outcome": "needs_person",
+                    "disposition": "declined",
+                    "reason": "coded meanwhile",
+                    "model": "another",
+                    "prompt_version": "another",
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "cache_read_tokens": 0,
+                    "cache_write_tokens": 0,
+                },
+                system_actor(inbox.company_id),
+            )
+        return inbox.coded()
+
+    proposals = Proposal.objects.count()
+    done = code(inbox, ScriptedInvoiceModel(meanwhile), first, second)
+
+    assert [(one.state, one.outcome) for one in done] == [
+        ("skipped", None),
+        ("coded", "proposed"),
+    ]
+    assert InvoiceCoding.objects.filter(email_id=first).count() == 1
+    assert (coding_of(first).outcome, coding_of(first).reason) == (
+        "needs_person",
+        "coded meanwhile",
+    )
+    # Only the second email's proposal exists.
+    assert Proposal.objects.count() == proposals + 1
+    assert coding_of(second).proposal_id == done[1].proposal_id
 
 
 @pytest.mark.django_db
