@@ -1,8 +1,10 @@
 """The standard chart of accounts, as data.
 
-`set_up_ledger` creates these two funds and 24 accounts for an association.
+`set_up_ledger` creates these two funds and 26 accounts for an association.
 The table is the one in docs/specs/m1-ledger.md, derived from the balance
-sheets of the statements in docs/decision-logs/0010.
+sheets of the statements in docs/decision-logs/0010, with the two accounts
+of docs/specs/m1-7-bank-reconciliation.md for what a bank charges and pays:
+bank fees in the operating fund and interest income in the reserve fund.
 """
 
 from dataclasses import dataclass
@@ -112,6 +114,9 @@ ACCOUNTS = (
     ChartAccount(
         "operating", "6240", "expense_tree_service", "Tree service", "expense", "none"
     ),
+    ChartAccount(
+        "operating", "6300", "expense_bank_fees", "Bank fees", "expense", "none"
+    ),
     ChartAccount("reserve", "1500", "reserve_cash", "Reserve cash", "asset", "none"),
     ChartAccount(
         "reserve",
@@ -142,6 +147,14 @@ ACCOUNTS = (
         "4500",
         "reserve_assessment_revenue",
         "Reserve assessments",
+        "revenue",
+        "none",
+    ),
+    ChartAccount(
+        "reserve",
+        "4600",
+        "reserve_interest_income",
+        "Interest income",
         "revenue",
         "none",
     ),
