@@ -62,13 +62,34 @@ Effort figures are estimates, not measurements.
 |---|---|---|---|---|
 | M0 | Foundations | Repo, CI, sign-in, tenancy (firm, association, unit, owner, vendor, board), action layer and audit log, synthetic world v1 | 2 weeks | 2 days |
 | M1 | Ledger core | Chart of accounts with operating and reserve funds, journal, owner ledgers, assessments and late fees, payment application, vendor bills and payments, bank statement import and reconciliation, period close, budgets, financial statements | 4 months | 3 weeks |
-| M2 | Workflows and operations | Configurable workflow engine, violations, architectural requests, work orders, vendor records, documents, email and mailed letters, delinquency steps up to attorney handoff | 3 months | 2 weeks |
-| M3 | Portals | Homeowner (balance, pay, requests, documents), board (approvals, financials, packets), vendor (submit invoices). Payments through a processor; never hold funds | 2 months | 1.5 weeks |
-| M4 | Agents | Agents 1-9, 11 (voice) and 12 (maintenance coordinator) in the order below. Built alongside M1-M3 | 8.5 months | 8 weeks |
+| M2 | Workflows and operations | Configurable workflow engine, violations, architectural requests, work orders, vendor records, documents, email and mailed letters, delinquency steps up to attorney handoff. Added 2026-11-25: billing of the firm's own fees, workload and overdue-work reports | 4 months | 3 weeks |
+| M3 | Portals | Homeowner (balance, pay, requests, documents), board (approvals, financials, packets), vendor (submit invoices). Payments through a processor; never hold funds. Added 2026-11-25: announcements and events, amenity booking, resident offers, a vendor spend dashboard, an editor for community emails and websites, a mobile app for managers | 9 months | 7.5 weeks |
+| M4 | Agents | Agents 1-9, 11 (voice) and 12 (maintenance coordinator) in the order below. Built alongside M1-M3. Added 2026-11-25: text messages to homeowners and Microsoft Teams, as channels for these agents | 10.5 months | 10 weeks |
 | M5 | Migration and integrations | Importers for CINC, Enumerate, AppFolio and QuickBooks exports, the association onboarding agent (agent 10), resale-ordering integration, bank feeds, public API | 3.5 months | 4 weeks, plus real exports |
 | M6 | Launch readiness | Security review, SOC 2, backups, terms, pricing, legal review of handling client funds and of call-recording and AI-voice rules in the launch states | 4 months | Calendar time does not compress |
 
-M0-M4 on synthetic data: roughly 14-16 weeks of focused solo work with coding agents. No more agents go into M4 after agent 12.
+M0-M4 on synthetic data: roughly 23-25 weeks of focused solo work with coding agents, up from 14-16 before the additions of 2026-11-25. No more agents go into M4 after agent 12.
+
+### Added on 2026-11-25
+
+The founder added ten items after reading the competitor's public product pages (`docs/research/2026-11-25-competitor-public-pages.md`, `docs/decision-logs/0020`). The effort of each is the session's estimate, in coding-agent time.
+
+| Item | Milestone | Estimate | Note |
+|---|---|---|---|
+| Billing of the firm's own fees | M2 | 2 days | A fee attached to a chargeable action is posted and invoiced automatically. |
+| Workload and overdue-work reports | M2 | 2 days | Which teams or associations are behind and where work piles up. Comparison with other firms is left out: it needs many customers. |
+| Announcements and events | M3 | 1 day | Posted by the manager, shown in the portal and sent by email. |
+| Amenity booking | M3 | 3 days | A resident reserves a shared space and it lands on a calendar. |
+| Resident offers | M3 | 2 days | A place for offers in the homeowner portal, with made-up offers. Real ones need deals with brands, which need outreach. |
+| Vendor spend dashboard | M3 | 1 day | Spending by vendor and how vendors are paid. Needs vendor payments (a later child of M1). |
+| Editor for community emails and websites | M3 | 1.5 weeks | Drag and drop. Published sites need hosting, which is not decided (`docs/decision-logs/0005`). |
+| Mobile app for managers | M3 | 3 weeks | Releasing it needs app store accounts. |
+| Text messages to homeowners | M4 | 4 days | A channel of the homeowner assistant (agent 3). Consent is recorded per person before any text is sent. Tested against a simulated provider. |
+| Microsoft Teams | M4 | 1 week | Staff talk to the agents from Teams. Every action still goes through the action layer. Testing needs a Microsoft tenant. |
+
+Text messages and Teams are channels for agents already listed. They are not new agents.
+
+Build order, decided by the founder on 2026-11-25: everything the demo month needs is built first. The ten additions are built after it. Each still belongs to the milestone named above and is specified with it. The check on 2027-03-28 keeps its date.
 
 ### Agent order
 
@@ -102,7 +123,7 @@ Later, after legal review:
 - Connecting homeowners to pros for work they pay for themselves, through pro booking links or a marketplace partner API. Referral fees are restricted in Florida and Nevada.
 - Collections.
 
-Backlog, no dates: statutory compliance desk (deadline calendar, required postings, records requests), meeting cycle (notices, election timelines, quorum and proxy chasing, minutes), bid requests and bid comparison for large jobs, short-term-rental enforcement, photo-based site inspections.
+Backlog, no dates: statutory compliance desk (deadline calendar, required postings, records requests), meeting cycle (notices, election timelines, quorum and proxy chasing, minutes), bid requests and bid comparison for large jobs, short-term-rental enforcement, photo-based site inspections. Added 2026-11-25: lockbox payment files from banks; vendor self-service (a vendor joins by a link, gives bank details to the processor, and sees where each payment stands); a managed accounting service, as a possible later line of business.
 
 ### Build loop
 
@@ -134,7 +155,11 @@ Things coding agents cannot supply:
 
 - A payment processor and bank relationships. Bank integration is what users praise in CINC.
 - A telephony provider account for the voice channel, billed per minute.
-- Text-message sender registration for vendor outreach, which takes days to about three weeks.
+- Text-message sender registration for vendor outreach, which takes days to about three weeks. The same registration, and each homeowner's consent, before any text to a homeowner.
+- App store developer accounts, to release the managers' mobile app.
+- A Microsoft tenant, to test the Teams channel.
+- Hosting and domain names for published community websites.
+- Brands willing to make offers to residents. Blocked until outreach is possible.
 - Real vendors. Until a firm exists, agent 12 runs only against simulated ones.
 - A check of the founder's employment agreement before using any marketplace partner API.
 - Real exports to prove migration. One owner expected to lose 20% of clients in a switch.
