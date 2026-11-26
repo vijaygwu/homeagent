@@ -29,8 +29,9 @@ from tenancy.context import set_company
 
 # The staff roles allowed to call each ledger command, copied by hand from
 # docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md,
-# docs/specs/m1-4-replay-close.md, docs/specs/m1-6-vendor-payments.md and
-# docs/specs/m1-7-bank-reconciliation.md so that a change to a command's
+# docs/specs/m1-4-replay-close.md, docs/specs/m1-6-vendor-payments.md,
+# docs/specs/m1-7-bank-reconciliation.md and
+# docs/specs/m1-8-budgets-statements.md so that a change to a command's
 # permission_roles has to be made in two places.
 LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "set_up_ledger": frozenset({"admin", "accountant"}),
@@ -49,6 +50,7 @@ LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "record_bank_item": frozenset({"admin", "accountant"}),
     "transfer_between_funds": frozenset({"admin", "accountant"}),
     "reconcile_bank_account": frozenset({"admin", "accountant"}),
+    "adopt_budget": frozenset({"admin", "accountant"}),
 }
 
 # Which ledger commands move money, and so are held to the spend cap, copied
@@ -70,6 +72,7 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
     "record_bank_item": False,
     "transfer_between_funds": True,
     "reconcile_bank_account": False,
+    "adopt_budget": False,
 }
 
 # Which ledger commands an agent may propose and never carry out, whatever
@@ -77,8 +80,16 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
 # docs/specs/m1-7-bank-reconciliation.md: the three that can take cash out
 # with no cash check and no spend cap. An agent may carry out every other
 # ledger command at the level `auto`.
+# Since docs/specs/m1-8-budgets-statements.md a command sets the flag for a
+# second reason as well: only a person may decide it. `adopt_budget` takes
+# no cash out; a budget is the board's to adopt.
 LEDGER_AGENT_MAY_NOT_EXECUTE = frozenset(
-    {"post_journal_entry", "reverse_journal_entry", "record_bank_item"}
+    {
+        "post_journal_entry",
+        "reverse_journal_entry",
+        "record_bank_item",
+        "adopt_budget",
+    }
 )
 
 
@@ -91,7 +102,7 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its sixteen commands and no other, each under
+    """The ledger registers its seventeen commands and no other, each under
     its own name, for the roles its spec gives it; exactly those its specs
     name move money, and exactly those its specs name are closed to
     agents."""
@@ -115,7 +126,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the sixteen ledger commands when
+    """A new Python process registers the seventeen ledger commands when
     Django starts, with and without TESTING. Checked in fresh processes,
     because this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
@@ -215,7 +226,49 @@ CROSS_COMPANY: dict[str, list[Build]] = {
             "reference": "ACH-CROSS-COMPANY",
         },
     ],
+    # The budget of child 8, for the fiscal year from 2026-01, which neither
+    # company has adopted.
+    "adopt_budget": [
+        # B's association that has a ledger, and the one that has none,
+        # with A's accounts.
+        lambda a, b, theirs, b_entry: _budget_payload(
+            b.association_ids[0], a.account_id("operating_assessment_revenue")
+        ),
+        lambda a, b, theirs, b_entry: _budget_payload(
+            b.association_ids[1], a.account_id("operating_assessment_revenue")
+        ),
+        # A's association with one of B's accounts among its own, and with
+        # B's accounts alone.
+        lambda a, b, theirs, b_entry: _budget_payload(
+            a.association_id,
+            a.account_id("operating_assessment_revenue"),
+            theirs.account_id("expense_landscaping"),
+        ),
+        lambda a, b, theirs, b_entry: _budget_payload(
+            a.association_id, theirs.account_id("expense_landscaping")
+        ),
+        # Everything B's: a valid call, had B made it.
+        lambda a, b, theirs, b_entry: _budget_payload(
+            theirs.association_id,
+            theirs.account_id("operating_assessment_revenue"),
+            theirs.account_id("expense_landscaping"),
+        ),
+    ],
 }
+
+
+def _budget_payload(association_id: UUID, *account_ids: str) -> dict[str, Any]:
+    """An adopt_budget payload for the fiscal year from 2026-01: 1,000 cents
+    in each of the twelve months for each account."""
+    return {
+        "association_id": str(association_id),
+        "first_month": "2026-01",
+        "adopted_on": "2026-01-01",
+        "lines": [
+            {"account_id": account_id, "monthly_cents": [1_000] * 12}
+            for account_id in account_ids
+        ],
+    }
 
 
 # The same for the commands of child 3, which also name a unit or a vendor.
@@ -421,7 +474,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 33
+    assert calls == 38
 
     set_company(b.id)
     assert table_rows() == b_before

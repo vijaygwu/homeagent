@@ -70,7 +70,9 @@ class Command:
     moves_money: ClassVar[bool] = False
     # Whether an agent may carry the command out at the level `auto`. False
     # for a command that can take cash out with no cash check and no spend
-    # cap: an agent can propose it and nothing more, whatever level is set.
+    # cap, and for one that only a person may decide, such as adopting a
+    # budget: an agent can propose it and nothing more, whatever level is
+    # set.
     agent_may_execute: ClassVar[bool] = True
 
     @staticmethod

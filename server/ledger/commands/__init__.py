@@ -23,5 +23,6 @@ for _module in (
     "record_bank_item",
     "transfer_between_funds",
     "reconcile_bank_account",
+    "adopt_budget",
 ):
     import_module(f"{__name__}.{_module}")
