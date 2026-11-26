@@ -17,6 +17,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 6. **A reply that arrived and whose usage cannot be read is recorded as `failed`,** so its reservation stays as spent, and the email is coded `unparsed`. The spec names two endings of an attempt and does not name this one. The bill is unknown, which is what `failed` means.
 7. **A reply billed above its reservation stops the run at once, and that email is left uncoded.** The `settled` line is written first and is itself the halt; then the guard raises. The spec says the guard makes no further call and the command exits 1. Raising there is what makes the command exit 1 also when the reply was the run's last. One paid answer is thrown away, in a state only the founder can clear.
 9. **Under `HA_TESTING` the agent's files are handed in, and a fixture run writes its record lines there.** A1-15a has runs on a fixture golden file write `measurement`, `rerun` and `inspected` lines; A1-17a has a fixture run write no line to `docs/evals/invoice-agent-runs.jsonl`. Both hold when "the tracked record" means the file in the repository: `agents/files.py` names the five files, and under `HA_TESTING` they cannot be reached at all unless a test hands in its own with `use_files`. A1-17a's test compares the repository's file before and after a fixture run on `test`.
+10. **`--finalize` and `show_invoice_eval_failures` take `--dir`.** Both read the golden file, and the spec's examples give them a run id alone. `--dir` defaults to `var/world/seed-1-full`, the world `make check` builds and the only one the pinned file belongs to. Under `HA_TESTING` both also take `--golden`.
 11. **Tests of existing code that changed, beyond what the spec's table names word for word.** `CompanyData` gained `email_id`, as children 6 and 7 added their ids. `actions/tests/world.py` gained a valid payload for `log_invoice_coding`, because `test_agent_cannot_call_control_commands` asks one of every control command. `test_control_commands_are_the_five_named` is now `..._six_named`, since its name held the count. Each is listed in `docs/progress/m1.md`.
 12. **A NUL character in an email makes `execute()` raise.** Found while testing, not changed: the audit entry of every call keeps the payload as JSON, and PostgreSQL's `jsonb` cannot hold `\u0000`. This is so for every command of the project, and over HTTP it is a 500 with nothing recorded. `server/actions/` is not this piece's to change. A validator on the email's fields would not help, because the refused payload is itself written to the audit log.
 
@@ -58,6 +59,13 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 ### The eval
 
+37. **A run's id is its start in UTC to the microsecond,** `YYYYMMDDTHHMMSSffffffZ`.
+38. **The record's lines.** An opening line has `event: opened` and also the golden file's hash; a closing line `event: closed`, the counts, `passed`, the tokens, the cost and whether `--finalize` wrote it; a `tuning` line also names its run. `docs/evals/invoice-agent.md` is written again from the record each time a line is added, so the two cannot drift.
+39. **A run that stops does not close itself.** A timeout, a refused attempt or a halt ends the command with exit 1 and a line that names `--finalize`. Only a run that reached the end of its set writes its own closing line.
+40. **The rule for opening `holdout-a` and `holdout-b` is asked of every live run on them,** a rerun included. A rerun can only follow a measurement, which the rule already let through.
+41. **`show_invoice_eval_failures` on a run that wrote an opening line needs that run closed as failed.** A run on `dev` is shown with no line added. Each case is printed as one JSON line, the case and what the run made of it.
+42. **A result's `answer` is read back from the proposal,** with world keys in place of ids and the role in place of the account: what a person would be asked to approve, not what the model said.
+43. **The plan's own measure** is stored with each result, so `--finalize` reports it without the database.
 44. **`build_invoice_golden_set` always holds the file to the pinned hashes,** so it exits 1 for every world but seed 1 at full scale. It prints both hashes and the counts first.
 45. **A date in words has no leading zero on the day:** `March 8, 2026` and `8 Mar 2026`. The spec's examples do not show a one-digit day. The hashes settled it.
 
@@ -65,7 +73,9 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 51. **Where the tests are.** Support in `server/agents/tests/support.py`. `test_checks.py`, `test_grading.py` (unit); `test_commands.py`, `test_tables.py`, `test_runner.py` (A1-1 to A1-9); `test_model_client.py` (A1-10, A1-11); `test_api.py` (A1-12); `test_spend.py` (A1-17 and the money half of A1-5); `test_eval.py` (A1-15a, A1-15b, A1-17a); `server/world/tests/test_mail.py` (the renderer, A1-14, A1-15); `web/src/pages/InvoiceInbox.test.tsx` (A1-13); `web/e2e/invoice-inbox.spec.ts` (A1-20).
 52. **"A scripted model" is two things.** The runner's tests script the interface, with a model that returns what a test tells it to. The tests of the guard and of the eval script the API instead: the real adapter behind a transport that answers from canned replies, so that the hooks, the ledger and the SDK's own parsing are all in the test.
+53. **One test runs 500 fixture cases,** because the pass rule is in absolute numbers and "after the first passed" needs a run that passes. It sits at the edge of the bar: 490 right, 5 wrong, 5 unusable.
 54. **The lines of three of the four sets are never shown by a test.** Where a check on them could fail, the test collects case ids and asserts on those. Only `dev` lines are compared whole, the spec's eleven among them.
+55. **The card of the recorded measurement** is in the head of `docs/evals/invoice-agent.md`, the page that holds it.
 
 ## Alternatives considered
 
@@ -73,6 +83,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 - Item 7: letting the reply through and stopping before the next call. A halt on a run's last reply would then end with exit 0.
 - Item 9: a `--record` flag on the commands. A flag that redirects the record is a way to hide a run.
 - Item 20: no rule, and the account left to the model's reading of the description.
+- Item 39: closing a stopped run with its own failing line. The spec gives `--finalize` that job, and a line written at once would count calls as unreached that a retry of the write could still record.
 
 ## Tradeoffs accepted
 
@@ -81,6 +92,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 - Item 12: an email with a NUL character cannot be taken in, and fails loudly.
 - Item 20: the agent's account is right by construction wherever the vendor is right. The eval measures the vendor, not a reading of the description.
 - Item 23: a run can wait up to three minutes on one email.
+- Item 53: one test takes about twenty seconds.
 
 ## Revisit
 
