@@ -1089,8 +1089,8 @@ def test_vendor_invoice_credits_the_payable_of_the_expense_accounts_fund(
         (1, "expense_roofing", "reserve", 900_000, None, None),
         (2, "reserve_payable", "reserve", -900_000, None, roofer),
     ]
-    # Every one of the twelve expense accounts goes to its own fund's
-    # payable account.
+    # Every one of the thirteen expense accounts, bank fees among them since
+    # M1 child 7, goes to its own fund's payable account.
     for role, account in fresh.accounts.items():
         if account.type != "expense":
             continue
@@ -1100,7 +1100,7 @@ def test_vendor_invoice_credits_the_payable_of_the_expense_accounts_fund(
         assert credit[1] == f"{debit[2]}_payable" and credit[2] == debit[2]
         assert credit[3:] == (-1, None, vendor_id)
     balances = account_balances(fresh.association_id, day("2025-12-31"))
-    assert balances[fresh.accounts["operating_payable"].id] == -61_250 - 9
+    assert balances[fresh.accounts["operating_payable"].id] == -61_250 - 10
     assert balances[fresh.accounts["reserve_payable"].id] == -900_000 - 3
 
 

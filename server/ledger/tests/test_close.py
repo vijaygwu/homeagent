@@ -55,13 +55,14 @@ from ledger.tests.documents import (
 )
 from ledger.tests.test_checks import DAMAGE, _sound_books
 
-# The order the close runs the four checks in, written out here and not
-# taken from the command.
+# The order the close runs the five checks in, written out here and not
+# taken from the command. The bank check is the last, since M1 child 7.
 CHECK_ORDER = (
     "owner_ledger_problems",
     "vendor_ledger_problems",
     "interfund_problems",
     "document_link_problems",
+    "bank_problems",
 )
 
 
@@ -130,7 +131,7 @@ def test_close_stores_every_accounts_figures(world: World) -> None:
     assert outcome.outcome == "executed", outcome
     assert outcome.result == {
         "period_id": str(january.id),
-        "accounts": 24,
+        "accounts": 26,
         "closing_debit_cents": 340_000,
         "closing_credit_cents": 340_000,
     }
@@ -148,9 +149,9 @@ def test_close_stores_every_accounts_figures(world: World) -> None:
     assert (closed.first_day, closed.last_day) == (january.first_day, january.last_day)
 
     stored = stored_balances(january.id)
-    assert len(stored) == 24
+    assert len(stored) == 26
     assert stored == with_zeros(JANUARY, books.accounts)
-    assert sum(1 for figures in stored.values() if figures == ZEROS) == 13
+    assert sum(1 for figures in stored.values() if figures == ZEROS) == 15
     # One row per account of this association, under the company and the
     # period, and nothing else was written: no entry, no line, no document.
     rows = PeriodBalance.objects.filter(period_id=january.id)
@@ -163,7 +164,7 @@ def test_close_stores_every_accounts_figures(world: World) -> None:
     assert journal(association_id) == entries
     assert table_counts() == {
         **counts,
-        "period_balance": counts["period_balance"] + 24,
+        "period_balance": counts["period_balance"] + 26,
         "command_result": counts["command_result"] + 1,
         "audit_entry": counts["audit_entry"] + 1,
     }
@@ -178,12 +179,12 @@ def test_close_stores_every_accounts_figures(world: World) -> None:
 def test_close_by_the_system_actor_and_over_http(world: World) -> None:
     """Closed by the system actor, a period records the actor type and no
     id. Over HTTP the call answers 200 with the result, and a month with no
-    line at all closes with 24 balances of zero."""
+    line at all closes with 26 balances of zero."""
     books, _ = january_books(world)
     association_id = books.association_id
     system = Actor.system(world.company.id)
     result = close(system, association_id, "2025-01")
-    assert result["accounts"] == 24
+    assert result["accounts"] == 26
     closed = Period.objects.get(pk=books.periods["2025-01"].id)
     assert (closed.status, closed.closed_by_type, closed.closed_by_id) == (
         "closed",
@@ -203,7 +204,7 @@ def test_close_by_the_system_actor_and_over_http(world: World) -> None:
         "executed",
         {
             "period_id": str(empty.periods["2025-01"].id),
-            "accounts": 24,
+            "accounts": 26,
             "closing_debit_cents": 0,
             "closing_credit_cents": 0,
         },
@@ -537,8 +538,9 @@ def _long_problem(seen: list[tuple[UUID, datetime.date]]) -> Any:
     return check
 
 
-def test_the_close_runs_the_four_checks() -> None:
-    """The close runs exactly the four check functions of ledger/checks.py."""
+def test_the_close_runs_the_five_checks() -> None:
+    """The close runs exactly the five check functions of ledger/checks.py,
+    the bank check last."""
     assert tuple(check.__name__ for check in close_period.CHECKS) == CHECK_ORDER
     assert all(check.__module__ == "ledger.checks" for check in close_period.CHECKS)
 
@@ -568,7 +570,7 @@ def test_a_later_months_damage_does_not_stop_an_earlier_close(world: World) -> N
     )
 
     result = close(world.admin, association_id, "2025-01")
-    assert result["accounts"] == 24
+    assert result["accounts"] == 26
     assert Period.objects.get(pk=books.periods["2025-01"].id).status == "closed"
 
     detail = _refused(world, association_id, "2025-02", "not_tied")
@@ -685,4 +687,4 @@ def test_close_period_roles_and_an_agents_proposal(world: World) -> None:
         "staff",
         world.staff_ids["accountant"],
     )
-    assert PeriodBalance.objects.filter(period_id=march).count() == 24
+    assert PeriodBalance.objects.filter(period_id=march).count() == 26

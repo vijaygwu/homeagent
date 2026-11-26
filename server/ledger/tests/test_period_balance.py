@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from django.db import IntegrityError, ProgrammingError, transaction
+from django.db import DatabaseError, IntegrityError, ProgrammingError, transaction
 
 from actions.tests.world import World
 from conftest import TwoCompanies
@@ -47,7 +47,7 @@ def test_stored_balances_cannot_be_changed_by_the_app_role(books: Books) -> None
     assert _current_user() == "homeagent_app"
     stored = _balances()
     # The fixture closed January of the company's second association.
-    assert len(stored) == 24
+    assert len(stored) == 26
     for sql in (
         "UPDATE period_balance SET closing_cents = 1, debit_cents = 1",
         "UPDATE period_balance SET created_at = now()",
@@ -144,13 +144,19 @@ def test_owner_role_cannot_truncate_the_stored_balances() -> None:
     for sql in (
         "TRUNCATE period_balance",
         "TRUNCATE period_balance CASCADE",
-        "TRUNCATE period_balance, journal_line",
+        # With the journal's lines and, since M1 child 7, the matches that
+        # reference them.
+        "TRUNCATE period_balance, journal_line, bank_match",
     ):
         with (
             pytest.raises(ProgrammingError, match="period_balance is append-only"),
             transaction.atomic(using="owner"),
         ):
             run_sql(sql, using="owner")
+    # With the lines and not the matches it is refused before a trigger is
+    # asked: a match references a journal line.
+    with pytest.raises(DatabaseError), transaction.atomic(using="owner"):
+        run_sql("TRUNCATE period_balance, journal_line", using="owner")
 
 
 @pytest.mark.django_db
@@ -188,15 +194,15 @@ def test_another_companys_stored_balances_are_invisible_and_unwritable(
     a, b = world.company, two_companies.b
     set_company(b.id)
     theirs = books_of(b.association_ids[0])
-    assert len(_balances()) == 24
+    assert len(_balances()) == 26
 
     set_company(a.id)
     assert run_sql("SELECT 1 FROM period_balance WHERE company_id = %s", [b.id]) == []
     assert [row[0] for row in run_sql("SELECT company_id FROM period_balance")] == [
         a.id
-    ] * 24
+    ] * 26
     assert not PeriodBalance.objects.filter(company_id=b.id).exists()
-    assert PeriodBalance.objects.count() == 24
+    assert PeriodBalance.objects.count() == 26
 
     march, cash = books.periods["2025-03"].id, books.accounts["operating_cash"].id
     b_march = theirs.periods["2025-03"].id
@@ -229,10 +235,10 @@ def test_another_companys_stored_balances_are_invisible_and_unwritable(
     # With A's own rows the same insert is accepted, so each refusal above
     # was the row of B and nothing else.
     insert_balance(a.id, books.association_id, march, cash)
-    assert PeriodBalance.objects.count() == 25
+    assert PeriodBalance.objects.count() == 27
 
     set_company(b.id)
-    assert len(_balances()) == 24
+    assert len(_balances()) == 26
 
 
 # --- Columns and references ----------------------------------------------------

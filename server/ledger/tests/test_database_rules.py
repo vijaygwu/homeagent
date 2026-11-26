@@ -336,13 +336,17 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
     # prove nothing about the triggers.
     assert _current_user("owner") == "homeagent_owner"
     for sql in (
-        "TRUNCATE journal_line",
+        # The lines together with the matches of child 7, which reference
+        # them.
+        "TRUNCATE journal_line, bank_match",
         # The journal together with the four document tables of child 3,
-        # which reference journal_entry, and the two tables of child 6,
-        # which reference journal_entry and vendor_bill.
+        # which reference journal_entry, the two tables of child 6, which
+        # reference journal_entry and vendor_bill, and the matches of child
+        # 7, which reference journal_line.
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
-            "owner_application, vendor_bill, vendor_bill_approval, vendor_payment"
+            "owner_application, vendor_bill, vendor_bill_approval, vendor_payment, "
+            "bank_match"
         ),
         "TRUNCATE journal_entry CASCADE",
         "TRUNCATE ledger_period CASCADE",
@@ -359,12 +363,20 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
     # refused the same way: the document tables reference it too. And with
     # the four document tables as well, since child 6: the payment of a bill
     # references it, and the approval and the payment reference the bill.
+    # Since child 7 journal_line on its own is refused the same way, and so
+    # is the journal with the six tables of children 3 and 6: a match
+    # references a journal line.
     for sql in (
         "TRUNCATE journal_entry",
         "TRUNCATE journal_entry, journal_line",
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
             "owner_application, vendor_bill"
+        ),
+        "TRUNCATE journal_line",
+        (
+            "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
+            "owner_application, vendor_bill, vendor_bill_approval, vendor_payment"
         ),
     ):
         with pytest.raises(DatabaseError), transaction.atomic(using="owner"):

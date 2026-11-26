@@ -31,26 +31,27 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 29 commands per company: each leaves a stored
+    # Child 2. The fixture runs 33 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 29),
-    "audit_entry": ("company_id", 30),
+    "command_result": ("company_id", 33),
+    "audit_entry": ("company_id", 34),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
-    # the first association (2 funds, 24 accounts, 12 periods and an opening
+    # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
     # M1 child 3 adds three entries to the journal, counted below. M1 child 4
     # sets up a second ledger, on the second association, with no opening
-    # entry: 2 more funds, 24 more accounts and 12 more periods. M1 child 6
-    # adds the entry of one vendor payment, of 2 lines.
+    # entry: 2 more funds, 26 more accounts and 12 more periods. M1 child 6
+    # adds the entry of one vendor payment, of 2 lines. M1 child 7 adds the
+    # entry of one bank item, of 2 lines, on the second association.
     "ledger_fund": ("company_id", 4),
-    "ledger_account": ("company_id", 48),
+    "ledger_account": ("company_id", 52),
     "ledger_period": ("company_id", 24),
-    "journal_entry": ("company_id", 7),
-    "journal_line": ("company_id", 17),
+    "journal_entry": ("company_id", 8),
+    "journal_line": ("company_id", 19),
     # M1 child 3. Three more commands on the first association: an
     # assessment billed with no reserve share (an entry of 2 lines), a
     # payment larger than it (an entry of 3 lines, and one application), and
@@ -62,11 +63,21 @@ FENCED_TABLES = {
     # M1 child 4. Two more commands, on the second association: set_up_ledger
     # with no opening cash, and close_period for its January, which stores
     # one balance per account.
-    "period_balance": ("company_id", 24),
+    "period_balance": ("company_id", 26),
     # M1 child 6. Two more commands, on the first association: its bill is
     # approved, and then paid by check.
     "vendor_bill_approval": ("company_id", 1),
     "vendor_payment": ("company_id", 1),
+    # M1 child 7. Four more commands, on the second association, before its
+    # January is closed: a bank account is opened behind its reserve cash,
+    # a statement of one line of interest is taken in, the interest is
+    # recorded, which matches the line to the entry, and the statement is
+    # reconciled.
+    "bank_account": ("company_id", 1),
+    "bank_statement": ("company_id", 1),
+    "bank_line": ("company_id", 1),
+    "bank_match": ("company_id", 1),
+    "bank_reconciliation": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -122,6 +133,19 @@ SAME_COMPANY_REFERENCES = {
     ("vendor_payment", "vendor_id", "vendor"),
     ("vendor_payment", "cash_account_id", "ledger_account"),
     ("vendor_payment", "entry_id", "journal_entry"),
+    # M1 child 7: every reference the five bank tables make.
+    ("bank_account", "association_id", "association"),
+    ("bank_account", "cash_account_id", "ledger_account"),
+    ("bank_statement", "association_id", "association"),
+    ("bank_statement", "bank_account_id", "bank_account"),
+    ("bank_statement", "period_id", "ledger_period"),
+    ("bank_line", "association_id", "association"),
+    ("bank_line", "statement_id", "bank_statement"),
+    ("bank_match", "association_id", "association"),
+    ("bank_match", "bank_line_id", "bank_line"),
+    ("bank_match", "journal_line_id", "journal_line"),
+    ("bank_reconciliation", "association_id", "association"),
+    ("bank_reconciliation", "statement_id", "bank_statement"),
 }
 
 

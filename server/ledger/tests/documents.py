@@ -16,6 +16,7 @@ from actions.actor import Actor
 from conftest import executed
 from ledger.balances import fund_totals
 from ledger.checks import (
+    bank_problems,
     document_link_problems,
     interfund_problems,
     owner_ledger_problems,
@@ -31,11 +32,14 @@ from ledger.models import (
 from ledger.tests.books import Books, insert_entry, insert_line, run_sql
 
 DOCUMENT_TABLES = ("owner_charge", "owner_payment", "owner_application", "vendor_bill")
+# Every check of ledger/checks.py: the four that tie the documents to the
+# journal and, since M1 child 7, the bank check beside them.
 CHECKS = {
     "owner_ledger_problems": owner_ledger_problems,
     "vendor_ledger_problems": vendor_ledger_problems,
     "interfund_problems": interfund_problems,
     "document_link_problems": document_link_problems,
+    "bank_problems": bank_problems,
 }
 
 
