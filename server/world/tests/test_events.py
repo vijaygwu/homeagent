@@ -42,7 +42,51 @@ EVENT_KEYS = {
     "service_request": {"association", "unit", "channel", "category", "text"},
     "violation_observed": {"association", "unit", "category", "note"},
     "arc_request_submitted": {"association", "unit", "project_type", "description"},
+    "vendor_bill_approved": {
+        "association",
+        "vendor",
+        "invoice_number",
+        "approved_by",
+    },
+    "vendor_payment_issued": {
+        "association",
+        "vendor",
+        "invoice_number",
+        "account",
+        "amount_cents",
+        "method",
+        "check_number",
+        "reference",
+        "paid_by",
+    },
+    "reserve_transfer": {"association", "amount_cents", "made_by"},
+    "bank_transaction": {
+        "association",
+        "account",
+        "kind",
+        "direction",
+        "amount_cents",
+        "reference",
+        "description",
+    },
+    "bank_statement": {
+        "association",
+        "account",
+        "period",
+        "opening_balance_cents",
+        "closing_balance_cents",
+        "line_count",
+    },
 }
+# The five types M1 child 5 added: paying vendors, and the bank. None of
+# them names a unit.
+BANK_EVENT_TYPES = (
+    "vendor_bill_approved",
+    "vendor_payment_issued",
+    "reserve_transfer",
+    "bank_transaction",
+    "bank_statement",
+)
 PERIODS_IN_24_MONTHS = {"monthly": 24, "quarterly": 8, "annual": 2}
 MONTHS_IN_PERIOD = {"monthly": 1, "quarterly": 3, "annual": 12}
 PERIOD_LABEL = {
@@ -121,6 +165,13 @@ def test_event_counts_full(full_world: Written) -> None:
     assert counts["violation_observed"] == 650
     assert counts["arc_request_submitted"] == 500
 
+    # The bank's five types, as docs/specs/m1-5-world-bank.md gives them.
+    assert counts["vendor_bill_approved"] == 24_387
+    assert counts["vendor_payment_issued"] == 23_939
+    assert counts["reserve_transfer"] == 930
+    assert counts["bank_transaction"] == 52_210
+    assert counts["bank_statement"] == 2_400
+
     # The share of assessments with no payment event is 1.5% to 4.0%.
     assessed = {
         (event["unit"], event["period"]): True
@@ -188,7 +239,7 @@ def test_events_name_units_of_their_own_association(full_world: Written) -> None
     association_of = {u["key"]: u["association"] for u in world["units"]}
     for event in full_world.events:
         if "unit" not in event:
-            assert event["type"] == "vendor_invoice_received"
+            assert event["type"] in ("vendor_invoice_received", *BANK_EVENT_TYPES)
             assert event["association"] in association_keys
         elif event["unit"] is None:
             assert event["type"] == "service_request"

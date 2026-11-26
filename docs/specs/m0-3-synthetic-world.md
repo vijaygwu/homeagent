@@ -2,6 +2,8 @@
 
 Amended by `docs/specs/m1-1-world-money.md`: association money fields, invoice amounts and three event fields.
 
+Amended by `docs/specs/m1-5-world-bank.md`: two association fields and five event types for vendor payments and the bank.
+
 Parent: `docs/specs/m0-foundations.md`. Read it first for the decisions, the verified facts (cited here as "fact n"), the shared conventions and the rules for the implementing agent.
 
 ## Context

@@ -40,8 +40,8 @@ PARAMS_SOURCE = Path(params.__file__).read_text()
 # SHA-256 of world.json and events.jsonl for seed 1 at small scale, recorded
 # from the generator when its rules were last changed on purpose.
 SMALL_SEED_1_HASHES = (
-    "253e3c4018587b87b71e6edb6d0dcfb581b9143335d4f328abddcae8b4fe315b",
-    "e5fdb951faabe5a7d068e6f8140b8dcef1b6fbb82eba2b6468cb580b005bccd1",
+    "b2d6231e98760927467777d5bd12929765287d62270cb636b8371acdf4bbb515",
+    "c258cdfa430039730674cdc4b58c4a9f021fd3983cb53106ef935c3c4aba16d5",
 )
 
 
@@ -231,10 +231,10 @@ def test_purity_check_passes_what_the_generator_needs() -> None:
 
 
 def test_generator_draws_only_with_the_allowed_calls() -> None:
-    """generator.py seeds two Randoms and one Faker, calls nothing else in
+    """generator.py seeds three Randoms and one Faker, calls nothing else in
     the random module, and uses only randrange, choice, shuffle and sample
-    on `rng`, only randrange on `money`, and only the six named providers on
-    `fake`."""
+    on `rng`, only randrange on `money` and on `bank`, and only the six
+    named providers on `fake`."""
     calls = called_names(GENERATOR_SOURCE)
 
     def methods_on(receiver: str) -> set[str]:
@@ -247,6 +247,7 @@ def test_generator_draws_only_with_the_allowed_calls() -> None:
 
     assert methods_on("rng") == {"randrange", "choice", "shuffle", "sample"}
     assert methods_on("money") == {"randrange"}
+    assert methods_on("bank") == {"randrange"}
     assert methods_on("fake") == {
         "name",
         "last_name",
@@ -257,6 +258,7 @@ def test_generator_draws_only_with_the_allowed_calls() -> None:
         "seed_instance",
     }
     assert [name for name in calls if name.startswith("random.")] == [
+        "random.Random",
         "random.Random",
         "random.Random",
     ]
@@ -324,11 +326,14 @@ def recorded() -> Recorded:
     # The second stream, seeded as generate() seeds it. Its draws are not
     # recorded: the order tests below are about the first stream.
     money = random.Random(1 + params.MONEY_SEED_OFFSET)
+    # The third stream, likewise seeded as generate() seeds it and not
+    # recorded.
+    bank = random.Random(1 + params.BANK_SEED_OFFSET)
     fake = Faker("en_US")
     fake.seed_instance(1)
-    world = build_world(rng, money, fake, 1, "small")
+    world = build_world(rng, money, bank, fake, 1, "small")
     world_calls = list(rng.calls)
-    events = build_events(rng, world)
+    events = build_events(rng, bank, world)
     return Recorded(world, events, world_calls, rng.calls[len(world_calls) :])
 
 
