@@ -1,6 +1,7 @@
 // Type-checked by `tsc --noEmit` and never run or imported. It calls each of
 // the 14 command operations of M0, the 3 ledger commands of M1 child 2,
-// the 3 document commands of M1 child 3 and close_period of M1 child 4
+// the 3 document commands of M1 child 3, close_period of M1 child 4 and the
+// 2 vendor payment commands of M1 child 6
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -479,6 +480,56 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // approve_vendor_bill. The date may be left out: the database then dates
+  // the approval.
+  const billApproved = await api.POST("/api/commands/approve_vendor_bill", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bill_id: id,
+      },
+    },
+  });
+  const approvedOn: string | undefined = billApproved.data?.result.approved_on;
+  await api.POST("/api/commands/approve_vendor_bill", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bill_id: id,
+        // @ts-expect-error approved_on is a date written YYYY-MM-DD, or null
+        approved_on: 20250201,
+      },
+    },
+  });
+
+  // pay_vendor_bill. A check carries its number and no reference.
+  const billPaid = await api.POST("/api/commands/pay_vendor_bill", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bill_id: id,
+        paid_date: "2025-02-05",
+        amount_cents: 12500,
+        method: "check",
+        check_number: 1001,
+      },
+    },
+  });
+  const paymentId: string | undefined = billPaid.data?.result.payment_id;
+  await api.POST("/api/commands/pay_vendor_bill", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        bill_id: id,
+        paid_date: "2025-02-05",
+        amount_cents: 12500,
+        // @ts-expect-error method is check or ach
+        method: "card",
+        check_number: 1001,
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -490,5 +541,7 @@ export async function commandBodiesTypeCheck() {
     prepaidCents,
     billId,
     closingDebitCents,
+    approvedOn,
+    paymentId,
   };
 }

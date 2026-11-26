@@ -24,6 +24,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bills
+         * @description An association's vendor bills, newest invoice date first, each with
+         *     its status, its approval and its payment, one page at a time.
+         */
+        get: operations["ledger_api_list_bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/periods": {
         parameters: {
             query?: never;
@@ -159,6 +180,26 @@ export interface paths {
          * @description Run the approve_proposal command as the signed-in staff user.
          */
         post: operations["command_approve_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/approve_vendor_bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Approve Vendor Bill
+         * @description Run the approve_vendor_bill command as the signed-in staff user.
+         */
+        post: operations["command_approve_vendor_bill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -319,6 +360,26 @@ export interface paths {
          * @description Run the create_vendor command as the signed-in staff user.
          */
         post: operations["command_create_vendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/pay_vendor_bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Pay Vendor Bill
+         * @description Run the pay_vendor_bill command as the signed-in staff user.
+         */
+        post: operations["command_pay_vendor_bill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -634,6 +695,29 @@ export interface components {
              */
             status: "approved";
         };
+        /** ApproveVendorBillPayload */
+        ApproveVendorBillPayload: {
+            /** Approved On */
+            approved_on?: string | null;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+        };
+        /** ApproveVendorBillResult */
+        ApproveVendorBillResult: {
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /**
+             * Approved On
+             * Format: date
+             */
+            approved_on: string;
+        };
         /** AssignStaffPayload */
         AssignStaffPayload: {
             /** Assigned */
@@ -751,6 +835,27 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** BillActorOut */
+        BillActorOut: {
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "staff" | "agent" | "system";
+        };
+        /** BillApprovalOut */
+        BillApprovalOut: {
+            /**
+             * Approved On
+             * Format: date
+             */
+            approved_on: string;
+            by: components["schemas"]["BillActorOut"];
+        };
         /** BillAssessmentPayload */
         BillAssessmentPayload: {
             /** Amount Cents */
@@ -784,6 +889,85 @@ export interface components {
              * Format: uuid
              */
             entry_id: string;
+        };
+        /** BillListParams */
+        BillListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("open" | "approved" | "paid") | null;
+        };
+        /** BillOut */
+        BillOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            approval: components["schemas"]["BillApprovalOut"] | null;
+            /** Description */
+            description: string;
+            /**
+             * Fund
+             * @enum {string}
+             */
+            fund: "operating" | "reserve";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            payment: components["schemas"]["BillPaymentOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "approved" | "paid";
+            vendor: components["schemas"]["BillVendorOut"];
+        };
+        /** BillPage */
+        BillPage: {
+            /** Items */
+            items: components["schemas"]["BillOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** BillPaymentOut */
+        BillPaymentOut: {
+            by: components["schemas"]["BillActorOut"];
+            /** Check Number */
+            check_number: number | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "check" | "ach";
+            /**
+             * Paid Date
+             * Format: date
+             */
+            paid_date: string;
+            /** Reference */
+            reference: string | null;
+        };
+        /** BillVendorOut */
+        BillVendorOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** ClosePeriodPayload */
         ClosePeriodPayload: {
@@ -848,6 +1032,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ApproveProposalResult"];
+        };
+        /** Command_approve_vendor_bill_Body */
+        Command_approve_vendor_bill_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ApproveVendorBillPayload"];
+        };
+        /** Command_approve_vendor_bill_Response */
+        Command_approve_vendor_bill_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ApproveVendorBillResult"];
         };
         /** Command_assign_staff_Body */
         Command_assign_staff_Body: {
@@ -1008,6 +1212,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["CreateVendorResult"];
+        };
+        /** Command_pay_vendor_bill_Body */
+        Command_pay_vendor_bill_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["PayVendorBillPayload"];
+        };
+        /** Command_pay_vendor_bill_Response */
+        Command_pay_vendor_bill_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["PayVendorBillResult"];
         };
         /** Command_post_journal_entry_Body */
         Command_post_journal_entry_Body: {
@@ -1386,6 +1610,43 @@ export interface components {
              * @default 50
              */
             limit: number;
+        };
+        /** PayVendorBillPayload */
+        PayVendorBillPayload: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Check Number */
+            check_number?: number | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "check" | "ach";
+            /**
+             * Paid Date
+             * Format: date
+             */
+            paid_date: string;
+            /** Reference */
+            reference?: string | null;
+        };
+        /** PayVendorBillResult */
+        PayVendorBillResult: {
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+            /**
+             * Payment Id
+             * Format: uuid
+             */
+            payment_id: string;
         };
         /** PeriodList */
         PeriodList: {
@@ -1913,6 +2174,41 @@ export interface operations {
             };
         };
     };
+    ledger_api_list_bills: {
+        parameters: {
+            query?: {
+                status?: ("open" | "approved" | "paid") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     ledger_api_list_periods: {
         parameters: {
             query?: never;
@@ -2110,6 +2406,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_approve_proposal_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_approve_vendor_bill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_approve_vendor_bill_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_approve_vendor_bill_Response"];
                 };
             };
             /** @description Forbidden */
@@ -2662,6 +3027,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_create_vendor_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_pay_vendor_bill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_pay_vendor_bill_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_pay_vendor_bill_Response"];
                 };
             };
             /** @description Forbidden */
