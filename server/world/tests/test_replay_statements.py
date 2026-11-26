@@ -1,0 +1,531 @@
+"""The statements of a replayed world at small scale: the world's budget
+adopted, two months verified against the second oracle for monthly, annual
+and quarterly billing, and `verify_statements` shown able to fail (L8-17
+and L8-18 of docs/specs/m1-8-budgets-statements.md)."""
+
+import datetime
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+
+from actions.models import CommandResult
+from actions.tests.world import table_counts, table_rows
+from audit.models import AuditEntry
+from ledger import statements
+from ledger.models import Account, Budget, BudgetLine
+from tenancy.context import set_company
+from world.budget import world_budget
+from world.tests.conftest import Written
+from world.tests.loading import (
+    Json,
+    Ran,
+    read_id_map,
+    read_world,
+    run,
+    write_world_file,
+)
+from world.tests.replaying import (
+    close_month,
+    copy_dir,
+    failed_checks,
+    loaded_dir,
+    read_events,
+    read_replay_report,
+    reconcile_month,
+    replay,
+    write_events,
+)
+
+# The monthly association of seed 1 at small scale, and its neighbours.
+MONTHLY, ANNUAL, QUARTERLY = "assoc-001", "assoc-002", "assoc-003"
+ASSOCIATIONS = (MONTHLY, ANNUAL, QUARTERLY)
+# The two months, each with the day a replay goes through.
+MONTHS = (("2025-01", "2025-01-31"), ("2025-02", "2025-02-28"))
+# How many checks `verify_statements` prints: that each of the four
+# statements is there; the income statement's fiscal year, accounts, funds
+# and three rows of totals for each of two funds; the balance sheet's
+# accounts and funds, and for each fund its totals and that it is in
+# balance; the owners' rows, totals, counts, control accounts and agreement
+# with the books; the vendors' funds and for each fund its rows, totals,
+# payable account and agreement with the books; and the budget, its lines
+# and the ledger's check of its budgets.
+CHECKS_PRINTED = 4 + (3 + 2 * 3) + (2 + 2 * 2) + 5 + (1 + 2 * 4) + 3
+# The nine trades the operating fund pays, written out here and not
+# imported.
+OPERATING_TRADES = (
+    "landscaping",
+    "pool",
+    "janitorial",
+    "pest_control",
+    "plumbing",
+    "electrical",
+    "hvac",
+    "general_handyman",
+    "tree_service",
+)
+
+
+@pytest.fixture
+def folder(tmp_path: Path, small_world: Written, staff_password: str) -> Path:
+    """A folder of its own holding seed 1's small world and its events,
+    loaded into a company of its own."""
+    world_dir = tmp_path / "world"
+    world_dir.mkdir()
+    return loaded_dir(world_dir, small_world)
+
+
+def adopt_world_budget(
+    folder: Path, association: str, *flags: str, year: int = 2025
+) -> Ran:
+    return run(
+        "adopt_world_budget",
+        folder,
+        "--association",
+        association,
+        "--year",
+        str(year),
+        *flags,
+    )
+
+
+def verify_statements(
+    folder: Path, association: str, *flags: str, period: str = "2025-01"
+) -> Ran:
+    return run(
+        "verify_statements",
+        folder,
+        "--association",
+        association,
+        "--period",
+        period,
+        *flags,
+    )
+
+
+def _ok(ran: Ran) -> str:
+    assert ran.exit_code == 0, ran.output
+    return ran.output
+
+
+def _company(folder: Path) -> UUID:
+    return UUID(read_id_map(folder)["company"])
+
+
+def _association_id(folder: Path, key: str) -> UUID:
+    return UUID(read_id_map(folder)["associations"][key])
+
+
+def _month_replayed(
+    folder: Path, key: str, period: str = "2025-01", through: str = "2025-01-31"
+) -> None:
+    """One month of one association replayed, reconciled and closed."""
+    _ok(replay(folder, key, through=through))
+    _ok(reconcile_month(folder, key, period))
+    _ok(close_month(folder, key, period))
+
+
+# --- L8-17: two months, three associations --------------------------------------
+
+
+@pytest.mark.django_db
+def test_small_world_statements_agree(folder: Path, small_world: Written) -> None:
+    """protects=the statements of a replayed month agree with an
+    independent calculation, figure by figure;
+    fails_when=any figure differs from the second oracle, or a changed
+    input goes unnoticed;
+    no_claim=seed 1, small scale, two months.
+    """
+    world = small_world.world
+    frequencies = {
+        entry["key"]: entry["assessment_frequency"] for entry in world["associations"]
+    }
+    assert frequencies == {MONTHLY: "monthly", ANNUAL: "annual", QUARTERLY: "quarterly"}
+
+    for key in ASSOCIATIONS:
+        association_id = _association_id(folder, key)
+        _month_replayed(folder, key)
+        # The budget is adopted once, and a second call is a replay that
+        # changes nothing. With --expect-replay the first call adopts the
+        # budget and exits 1, and the second exits 0.
+        flags = ("--expect-replay",) if key == MONTHLY else ()
+        first = adopt_world_budget(folder, key, *flags)
+        assert first.exit_code == (1 if key == MONTHLY else 0), first.output
+        assert f"{key} 2025: adopt_budget ended executed\n" in first.output + "\n"
+        assert "(replayed)" not in first.output
+        set_company(_company(folder))
+        rows, counts = table_rows(), table_counts()
+        assert Budget.objects.filter(association_id=association_id).count() == 1
+        second = _ok(adopt_world_budget(folder, key, *flags))
+        assert second.strip() == f"{key} 2025: adopt_budget ended executed (replayed)"
+        set_company(_company(folder))
+        assert (table_rows(), table_counts()) == (rows, counts)
+
+        checked = _ok(verify_statements(folder, key, "--max-seconds", "10"))
+        assert "FAILED" not in checked
+        assert f"{key} 2025-01: all {CHECKS_PRINTED + 1} checks hold" in checked
+        assert checked.count("\nok ") + checked.startswith("ok ") == CHECKS_PRINTED + 1
+
+    # February, on top of January: both months verify.
+    for key in ASSOCIATIONS:
+        _month_replayed(folder, key, "2025-02", "2025-02-28")
+        for period, _ in MONTHS:
+            checked = _ok(verify_statements(folder, key, period=period))
+            assert "FAILED" not in checked
+            assert f"{key} {period}: all {CHECKS_PRINTED} checks hold" in checked
+    # The adoptions are no part of the replay: its latest run of each
+    # association issued what the run before it had and three more months'
+    # worth of nothing else, and none of its commands is an adoption.
+    set_company(_company(folder))
+    assert CommandResult.objects.filter(command_name="adopt_budget").count() == 3
+    assert Budget.objects.count() == 3 and BudgetLine.objects.count() == 3 * 16 * 12
+    for run_entry in read_replay_report(folder):
+        assert run_entry["commands_issued"] == (
+            run_entry["commands_executed"] + run_entry["commands_replayed"]
+        )
+
+    # The association billed quarterly bills a quarter in January: its
+    # assessment revenue of the month is three times a month's budget, in
+    # both funds, and February has none.
+    quarterly = _association_id(folder, QUARTERLY)
+    january = statements.income_statement(quarterly, datetime.date(2025, 1, 1))
+    february = statements.income_statement(quarterly, datetime.date(2025, 2, 1))
+    assert january is not None and february is not None
+    for fund, code in ((0, "4000"), (1, "4500")):
+        (billed,) = [
+            account
+            for account in january["funds"][fund]["revenue_accounts"]
+            if account["code"] == code
+        ]
+        assert billed["month_budget_cents"] > 0
+        assert billed["month_actual_cents"] == 3 * billed["month_budget_cents"]
+        (later,) = [
+            account
+            for account in february["funds"][fund]["revenue_accounts"]
+            if account["code"] == code
+        ]
+        assert later["month_actual_cents"] == 0
+        assert later["ytd_actual_cents"] == billed["month_actual_cents"]
+        assert later["ytd_budget_cents"] == 2 * billed["month_budget_cents"]
+
+    # A changed input does not go unnoticed: with one more cent of interest
+    # on the bank's January statement in a copy of the events, the same
+    # statements no longer agree.
+    changed = copy_dir(folder, folder.parent / "changed")
+    events = read_events(changed)
+    interest = next(
+        event
+        for event in events
+        if event["type"] == "bank_transaction"
+        and event["association"] == ANNUAL
+        and event["kind"] == "interest"
+    )
+    interest["amount_cents"] += 1
+    write_events(changed, events)
+    for period, _ in MONTHS:
+        differs = verify_statements(changed, ANNUAL, period=period)
+        assert differs.exit_code == 1
+        assert "income statement accounts" in failed_checks(differs.output)
+        assert f"{ANNUAL} {period}: " in differs.output
+        assert f"of {CHECKS_PRINTED} checks failed" in differs.output
+    # The folder itself still verifies.
+    assert f"all {CHECKS_PRINTED} checks hold" in _ok(verify_statements(folder, ANNUAL))
+
+
+# --- L8-18: verify_statements is able to fail ------------------------------------
+
+BUDGET_CHECKS = ["budget adopted for 2025", "budget lines of 2025"]
+ALL_TOTALS = [
+    f"{fund} {row}"
+    for fund in ("operating", "reserve")
+    for row in ("revenue", "expenses", "net")
+]
+
+
+def _an_owner_payment(folder: Path) -> list[str]:
+    """One more dollar on an owner's payment of January: the cash, what the
+    unit owes or has in credit, and every total they are in move."""
+    events = read_events(folder)
+    payment = next(
+        event
+        for event in events
+        if event["type"] == "payment_received" and event["association"] == MONTHLY
+    )
+    assert payment["date"] <= "2025-01-31"
+    payment["amount_cents"] += 100
+    write_events(folder, events)
+    return [
+        "balance sheet accounts",
+        "operating balance sheet",
+        "owners' balances by unit",
+        "owners' balances totals",
+        "receivable and prepaid accounts",
+    ]
+
+
+def _an_invoices_trade(folder: Path) -> list[str]:
+    """An operating invoice of January coded to another operating trade:
+    two accounts of the income statement differ, and no total does."""
+    events = read_events(folder)
+    invoice = next(
+        event
+        for event in events
+        if event["type"] == "vendor_invoice_received"
+        and event["association"] == MONTHLY
+        and event["fund"] == "operating"
+    )
+    assert invoice["date"] <= "2025-01-31"
+    invoice["trade"] = next(
+        trade for trade in OPERATING_TRADES if trade != invoice["trade"]
+    )
+    write_events(folder, events)
+    return ["income statement accounts"]
+
+
+def _the_spend_percent(folder: Path) -> list[str]:
+    """Ten points off what the association plans to spend: the budget of
+    the nine operating trades, and the operating fund's planned expenses
+    and net income."""
+    world: Json = read_world(folder)
+    association = next(
+        entry for entry in world["associations"] if entry["key"] == MONTHLY
+    )
+    association["operating_spend_percent"] -= 10
+    write_world_file(folder, world)
+    return [
+        "income statement accounts",
+        "operating expenses",
+        "operating net",
+        "budget lines of 2025",
+    ]
+
+
+CHANGES = {
+    "an owner payment's amount": _an_owner_payment,
+    "a vendor invoice's trade": _an_invoices_trade,
+    "operating_spend_percent": _the_spend_percent,
+}
+
+
+@pytest.mark.parametrize("change", [*CHANGES, "no budget adopted"])
+@pytest.mark.django_db
+def test_verify_statements_fails_on_a_changed_input(folder: Path, change: str) -> None:
+    """`verify_statements` exits 1, naming the checks that fail and no
+    other, when an owner payment's amount is changed in a copy of
+    events.jsonl after the replay, when a vendor invoice's trade is changed
+    in such a copy, when `operating_spend_percent` is changed in a copy of
+    world.json, and when no budget was adopted."""
+    _month_replayed(folder, MONTHLY)
+    if change == "no budget adopted":
+        # Every budget figure of the statement is zero, and the oracle's is
+        # not: the accounts, all six rows of totals, and the budget itself.
+        refused = verify_statements(folder, MONTHLY)
+        assert refused.exit_code == 1
+        assert failed_checks(refused.output) == [
+            "income statement accounts",
+            *ALL_TOTALS,
+            *BUDGET_CHECKS,
+        ]
+        assert "FAILED  budget adopted for 2025: expected " in refused.output
+        assert "found no budget" in refused.output
+        # Once it is adopted the same month verifies.
+        _ok(adopt_world_budget(folder, MONTHLY))
+        assert f"all {CHECKS_PRINTED} checks hold" in _ok(
+            verify_statements(folder, MONTHLY)
+        )
+        return
+
+    _ok(adopt_world_budget(folder, MONTHLY))
+    assert f"all {CHECKS_PRINTED} checks hold" in _ok(
+        verify_statements(folder, MONTHLY)
+    )
+    changed = copy_dir(folder, folder.parent / "changed")
+    expected = CHANGES[change](changed)
+    refused = verify_statements(changed, MONTHLY)
+    assert refused.exit_code == 1, refused.output
+    failed = failed_checks(refused.output)
+    # The checks that must fail do, in the order they are printed, and no
+    # check of another statement does. A payment that moves a unit across
+    # zero also moves the count of units owing or in credit.
+    assert [name for name in failed if name != "units owing and in credit"] == expected
+    assert f"{MONTHLY} 2025-01: {len(failed)} of {CHECKS_PRINTED} checks failed" in (
+        refused.output
+    )
+    # The folder the replay ran from is as it was, and still verifies.
+    assert f"all {CHECKS_PRINTED} checks hold" in _ok(
+        verify_statements(folder, MONTHLY)
+    )
+
+
+# --- The adoption -----------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_adopt_world_budget_adopts_the_worlds_budget_once(
+    folder: Path, small_world: Written
+) -> None:
+    """`adopt_world_budget` calls `adopt_budget` once, as the system actor,
+    under the key of the association and the year: the fiscal year from
+    January, adopted on its first day, the sixteen accounts in code order
+    with twelve equal amounts each, which are the world's. A second call is
+    a replay. It is no part of the replay, whose counts stay as they
+    are."""
+    _ok(replay(folder, MONTHLY))
+    report = read_replay_report(folder)
+    association_id = _association_id(folder, MONTHLY)
+    set_company(_company(folder))
+    counts = table_counts()
+
+    adopted = _ok(adopt_world_budget(folder, MONTHLY))
+    assert adopted.strip() == f"{MONTHLY} 2025: adopt_budget ended executed"
+    set_company(_company(folder))
+    # One budget, its lines, one stored result and one audit entry.
+    assert table_counts() == {
+        **counts,
+        "ledger_budget": 1,
+        "ledger_budget_line": 16 * 12,
+        "command_result": counts["command_result"] + 1,
+        "audit_entry": counts["audit_entry"] + 1,
+    }
+    budget = Budget.objects.get(association_id=association_id)
+    assert (
+        budget.first_month,
+        budget.adopted_on,
+        budget.adopted_by_type,
+        budget.adopted_by_id,
+    ) == (datetime.date(2025, 1, 1), datetime.date(2025, 1, 1), "system", None)
+    monthly = world_budget(small_world.world, MONTHLY, 2025)
+    months = [datetime.date(2025, month, 1) for month in range(1, 13)]
+    assert sorted(
+        BudgetLine.objects.filter(budget_id=budget.id).values_list(
+            "account__role", "month", "amount_cents"
+        )
+    ) == sorted(
+        (role, month, cents) for role, cents in monthly.items() for month in months
+    )
+
+    # The call as it was made: its key, and its payload with the accounts
+    # in code order.
+    stored = CommandResult.objects.get(command_name="adopt_budget")
+    assert stored.idempotency_key == f"world:1:small:adopt_budget:{MONTHLY}:2025"
+    assert (stored.actor_type, stored.actor_id, stored.outcome) == (
+        "system",
+        None,
+        "executed",
+    )
+    assert stored.result == {"budget_id": str(budget.id)}
+    assert stored.audit_id is not None
+    payload = AuditEntry.objects.get(pk=stored.audit_id).payload
+    codes = dict(
+        Account.objects.filter(association_id=association_id).values_list("id", "code")
+    )
+    roles = dict(
+        Account.objects.filter(association_id=association_id).values_list("id", "role")
+    )
+    listed = [codes[UUID(line["account_id"])] for line in payload["lines"]]
+    assert listed == sorted(listed) and len(listed) == 16
+    assert {
+        "association_id": payload["association_id"],
+        "first_month": payload["first_month"],
+        "adopted_on": payload["adopted_on"],
+    } == {
+        "association_id": str(association_id),
+        "first_month": "2025-01",
+        "adopted_on": "2025-01-01",
+    }
+    for line in payload["lines"]:
+        assert line["monthly_cents"] == [monthly[roles[UUID(line["account_id"])]]] * 12
+
+    # Again, with and without the flag: a replay each time, and no row.
+    rows, counts = table_rows(), table_counts()
+    for flags in ((), ("--expect-replay",)):
+        again = _ok(adopt_world_budget(folder, MONTHLY, *flags))
+        assert (
+            again.strip() == f"{MONTHLY} 2025: adopt_budget ended executed (replayed)"
+        )
+    set_company(_company(folder))
+    assert (table_rows(), table_counts()) == (rows, counts)
+
+    # The replay's report is as it was, and a second replay issues what the
+    # first did, all of it replayed: the adoption is not one of its
+    # commands.
+    assert read_replay_report(folder) == report
+    again = _ok(replay(folder, MONTHLY))
+    latest = read_replay_report(folder)[-1]
+    assert latest["commands_issued"] == report[-1]["commands_issued"]
+    assert (latest["commands_executed"], latest["commands_replayed"]) == (
+        0,
+        report[-1]["commands_issued"],
+    )
+    assert ", executed 0, replayed " in again
+
+
+@pytest.mark.django_db
+def test_adopt_world_budget_and_verify_statements_say_what_is_missing(
+    folder: Path,
+) -> None:
+    """`adopt_world_budget` exits 1 for an association that is not in the
+    world, for one whose ledger is not set up, and for a year the world
+    holds no assessment figures for; with --expect-replay a first call
+    adopts the budget and still exits 1. `verify_statements` exits 1 for a
+    month that is not written YYYY-MM, and for a month the ledger has no
+    period for."""
+    unknown = adopt_world_budget(folder, "assoc-999")
+    assert unknown.exit_code == 1
+    assert "assoc-999 is not an association of this world" in unknown.output
+    # Loaded, and not replayed: no ledger, so no account to budget.
+    no_ledger = adopt_world_budget(folder, MONTHLY)
+    assert no_ledger.exit_code == 1
+    assert f"{MONTHLY} has no account with the role " in no_ledger.output
+    assert "run replay_events first" in no_ledger.output
+
+    _month_replayed(folder, MONTHLY)
+    set_company(_company(folder))
+    counts = table_counts()
+    for year in (2024, 2027):
+        no_figures = adopt_world_budget(folder, MONTHLY, year=year)
+        assert no_figures.exit_code == 1
+        assert f"there is no budget to work out for {year}" in no_figures.output
+    set_company(_company(folder))
+    assert table_counts() == counts
+
+    # The first call with the flag: the budget is adopted, and the exit
+    # code says it was not a replay.
+    first = adopt_world_budget(folder, MONTHLY, "--expect-replay")
+    assert first.exit_code == 1
+    assert f"{MONTHLY} 2025: adopt_budget ended executed" in first.output
+    assert "was expected to be a replay and was carried out" in first.output
+    set_company(_company(folder))
+    assert Budget.objects.count() == 1
+    assert (
+        _ok(adopt_world_budget(folder, MONTHLY, "--expect-replay"))
+        .strip()
+        .endswith("(replayed)")
+    )
+    # The world also holds the figures of 2026, whose budget is another
+    # year's: adopted beside the first, under a key of its own.
+    assert _ok(adopt_world_budget(folder, MONTHLY, year=2026)).strip() == (
+        f"{MONTHLY} 2026: adopt_budget ended executed"
+    )
+    set_company(_company(folder))
+    assert sorted(Budget.objects.values_list("first_month", flat=True)) == [
+        datetime.date(2025, 1, 1),
+        datetime.date(2026, 1, 1),
+    ]
+
+    not_a_month = verify_statements(folder, MONTHLY, period="2025-13")
+    assert not_a_month.exit_code == 1
+    assert "'2025-13' is not a month written YYYY-MM" in not_a_month.output
+    no_period = verify_statements(folder, MONTHLY, period="2026-01")
+    assert no_period.exit_code == 1
+    assert failed_checks(no_period.output) == [
+        "balance sheet of 2026-01",
+        "income statement of 2026-01",
+        "owners' balances by age of 2026-01",
+        "vendors' bills by age of 2026-01",
+    ]
+    assert f"{MONTHLY} 2026-01: 4 of 4 checks failed" in no_period.output
+    # A statement that takes longer than it may fails that check alone.
+    slow = verify_statements(folder, MONTHLY, "--max-seconds", "0")
+    assert slow.exit_code == 1
+    assert failed_checks(slow.output) == ["statements elapsed_seconds"]
