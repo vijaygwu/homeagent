@@ -2,6 +2,10 @@
 were written around the commands, by raw SQL (L7-10): a match that is not
 sound ends `bad_match` and names the line, and an opening balance that is
 not the opening entry's ends `out_of_balance`. Each changes nothing.
+
+And the rules of the bank check and of the link check that the eight kinds
+of damage of L7-13 do not single out, each broken by rows the database
+accepts and reported on its own.
 """
 
 from collections.abc import Callable
@@ -14,14 +18,16 @@ import pytest
 from actions.tests.world import World, post_command, table_counts
 from conftest import run_command
 from ledger.bank import figures
-from ledger.checks import bank_problems
-from ledger.models import BankStatement
+from ledger.checks import bank_problems, document_link_problems
+from ledger.models import BankAccount, BankStatement
 from ledger.tests.banking import (
     bank_rows,
     cash_line,
     import_statement,
     insert_bank_account,
+    insert_bank_line,
     insert_match,
+    insert_reconciliation,
     insert_statement,
     line_ids,
     match_line,
@@ -31,7 +37,7 @@ from ledger.tests.banking import (
     transfer,
 )
 from ledger.tests.books import Books, journal, new_books
-from ledger.tests.documents import bill, day, pay
+from ledger.tests.documents import bill, day, insert_payment, pay
 from ledger.tests.payments import approve, new_bill, pay_bill
 from tenancy.context import set_company
 
@@ -237,3 +243,99 @@ def test_reconcile_refuses_an_opening_balance_that_is_not_the_opening_entrys(
         world.admin, import_statement(world.admin, opened, "2025-01", 100, [])
     )
     assert figures_of["statement_closing_cents"] == 100
+
+
+# --- Rules of the two checks that the eight kinds of damage do not single out ---
+
+
+def _january(account_id: UUID) -> str:
+    """How the bank check names an account's January statement."""
+    return f"bank account {BankAccount.objects.get(pk=account_id).name}, 2025-01"
+
+
+@pytest.mark.django_db
+def test_the_bank_check_reports_each_rule_of_a_statement_on_its_own(
+    world: World,
+) -> None:
+    """`bank_problems` reports, each alone and by rows the database accepts:
+    a statement that does not open with the balance before it; one that says
+    it has more lines than it has; one with a line dated outside its month;
+    and one that is reconciled while two of its lines have no match, though
+    its four figures are true and agree. A statement is not looked at on a
+    day before its month's last."""
+    admin = world.admin
+    end, the_day_before = day("2025-01-31"), day("2025-01-30")
+
+    # It opens with 9,000, and the account opened with 10,000.
+    books, account, _ = _books(world)
+    insert_statement(books, account, "2025-01", 9_000, 9_000)
+    not_carried = (
+        f"{_january(account)}: the statement opens with 9000 cents and the "
+        "balance before it is 10000"
+    )
+    assert bank_problems(books.association_id, end) == [not_carried]
+    assert bank_problems(books.association_id, the_day_before) == []
+
+    # It says two lines and has none.
+    books, account, _ = _books(world)
+    insert_statement(books, account, "2025-01", 10_000, 10_000, 2)
+    assert bank_problems(books.association_id, end) == [
+        f"{_january(account)}: the statement says it has 2 lines and has 0"
+    ]
+    assert bank_problems(books.association_id, the_day_before) == []
+
+    # Its one line is dated the day after the month.
+    books, account, _ = _books(world)
+    statement = insert_statement(books, account, "2025-01", 10_000, 10_100, 1)
+    insert_bank_line(books, statement, 1, "2025-02-01", "deposit", 100)
+    assert bank_problems(books.association_id, end) == [
+        f"{_january(account)}: a line of the statement is dated outside it"
+    ]
+    assert bank_problems(books.association_id, the_day_before) == []
+
+    # It is reconciled, and two of its three lines have no match. The
+    # deposit of 50 and the fee of 50 cancel, so the statement closes at
+    # what the books hold and the four figures stored are the true ones.
+    books, account, unit_id = _books(world)
+    received = cash_line(pay(admin, unit_id, "2025-01-10", 100)["entry_id"])
+    statement = import_statement(
+        admin,
+        account,
+        "2025-01",
+        10_000,
+        [
+            ("2025-01-11", "deposit", 100, "D1"),
+            ("2025-01-12", "deposit", 50, "D2"),
+            ("2025-01-31", "fee", 50, "FEE-2025-01"),
+        ],
+    )
+    match_line(admin, line_ids(statement)[0], [received])
+    assert bank_problems(books.association_id, end) == []
+    insert_reconciliation(books, statement, (10_100, 10_100, 0, 0))
+    assert bank_problems(books.association_id, end) == [
+        f"{_january(account)}: it is reconciled and 2 of its lines have no match"
+    ]
+    assert bank_problems(books.association_id, the_day_before) == []
+
+
+@pytest.mark.django_db
+def test_the_link_check_reports_a_document_that_points_at_a_transfer(
+    world: World,
+) -> None:
+    """`document_link_problems` reports an `interfund_transfer` entry that a
+    document points at: here an owner payment, inserted by raw SQL, whose
+    entry is the transfer's."""
+    books, _, unit_id = _books(world)
+    association_id = books.association_id
+    moved = transfer(world.admin, books, "2025-01-12", 100)
+    assert document_link_problems(association_id, day("2025-01-31")) == []
+
+    insert_payment(books, unit_id, moved, "2025-01-12", 100)
+
+    reported = document_link_problems(association_id, day("2025-01-31"))
+    assert (
+        f"interfund_transfer entry {moved} dated 2025-01-12: a document points at it"
+        in reported
+    ), reported
+    # Nothing is reported for the day before the transfer.
+    assert document_link_problems(association_id, day("2025-01-11")) == []

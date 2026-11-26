@@ -315,6 +315,19 @@ def test_transfer_settles_the_funds(
         transfer_payload(books, "2025-01-26", 1),
         "exceeds_owed",
     )
+    # What is billed on a day is owed on that day: a share of 500 billed on
+    # February 1 cannot be moved the day before, and can be moved that day.
+    other = world.fresh_unit(association_id)
+    bill(world.admin, other, "2025-02", "2025-02-01", 2_000, 500)
+    _refused(
+        world,
+        clients,
+        "transfer_between_funds",
+        transfer_payload(books, "2025-01-31", 500),
+        "exceeds_owed",
+    )
+    transfer(world.admin, books, "2025-02-01", 500)
+    assert "due_to_reserve" not in _balances(books, "2025-02-01")
 
 
 @pytest.mark.django_db
@@ -1063,10 +1076,16 @@ def test_matching_rules(world: World) -> None:
         received("2025-01-10", cents, "check") for cents in (10_000, 20_000, 30_000)
     ]
     received("2025-01-10", 7_777, "ach")
+    # One more by check two days later, which no line of the bank shows:
+    # the deposit of the 10th is that day's payments and not every check.
+    received("2025-01-12", 1_234, "check")
     # Two payments by bank transfer on the 11th: 9,000 in all.
     received("2025-01-11", 4_000, "ach")
     received("2025-01-11", 5_000, "ach")
     by_ach = paid(7_000, "2025-01-16", method="ach", reference="ACH-000001")
+    # A second bank transfer, under another reference, which the bank does
+    # not show: a line is matched by its reference and not to every one.
+    paid(650, "2025-01-18", method="ach", reference="ACH-000002")
     check_1001 = paid(12_500, "2025-01-15", check_number=1001)
     # Paid the day after its line at the bank.
     paid(800, "2025-01-22", check_number=1002)
@@ -1075,6 +1094,9 @@ def test_matching_rules(world: World) -> None:
     # Two transfers of one amount on one day.
     moved("2025-01-27", 250)
     moved("2025-01-27", 250)
+    # A transfer of 300 again, two days after the first: each is matched to
+    # the line of its own day.
+    later_300 = moved("2025-01-28", 300)
 
     operating_statement = import_statement(
         admin,
@@ -1094,6 +1116,7 @@ def test_matching_rules(world: World) -> None:
             ("2025-01-26", "transfer", 300, "TRF-A", "out"),
             ("2025-01-26", "transfer", 400, "TRF-B", "out"),
             ("2025-01-27", "transfer", 250, "TRF-C", "out"),
+            ("2025-01-28", "transfer", 300, "TRF-D", "out"),
             ("2025-01-31", "fee", 2_500, "FEE-2025-01"),
         ],
     )
@@ -1107,13 +1130,14 @@ def test_matching_rules(world: World) -> None:
             ("2025-01-26", "transfer", 400, "TRF-B", "in"),
             ("2025-01-26", "transfer", 300, "TRF-A", "in"),
             ("2025-01-27", "transfer", 250, "TRF-C", "in"),
+            ("2025-01-28", "transfer", 300, "TRF-D", "in"),
             ("2025-01-31", "interest", 300, "INT-2025-01"),
         ],
     )
     counts, entries = table_counts(), journal(association_id)
 
     assert match_statement(world.actors["accountant"], operating_statement) == {
-        "matched": 6,
+        "matched": 7,
         "unmatched": 5,
     }
     # Each line to exactly the journal lines the rule of its kind names.
@@ -1128,23 +1152,25 @@ def test_matching_rules(world: World) -> None:
         8: {of_300[0]},
         9: {of_400[0]},
         10: set(),
-        11: set(),
+        11: {later_300[0]},
+        12: set(),
     }
-    assert match_statement(admin, reserve_statement) == {"matched": 3, "unmatched": 2}
+    assert match_statement(admin, reserve_statement) == {"matched": 4, "unmatched": 2}
     # The other side of each transfer, on its own account.
     assert matches_of(reserve_statement) == {
         1: {alone[1]},
         2: {of_400[1]},
         3: {of_300[1]},
         4: set(),
-        5: set(),
+        5: {later_300[1]},
+        6: set(),
     }
-    # Matching posts nothing: 8 matches for the 6 lines of the first, 3 for
+    # Matching posts nothing: 9 matches for the 7 lines of the first, 4 for
     # the second, and two stored results and audit entries.
     assert journal(association_id) == entries
     assert table_counts() == {
         **counts,
-        "bank_match": counts["bank_match"] + 8 + 3,
+        "bank_match": counts["bank_match"] + 9 + 4,
         "command_result": counts["command_result"] + 2,
         "audit_entry": counts["audit_entry"] + 2,
     }
@@ -1194,6 +1220,8 @@ def test_matching_leaves_what_it_cannot_place(world: World) -> None:
             # The transfer left this account: a line that says it came in.
             ("2025-01-25", "transfer", 1_000, "TRF-2025-01", "in"),
             ("2025-01-20", "check", 300, "01001x"),
+            # The bank shows the first deposit a second time.
+            ("2025-01-12", "deposit", 1_000, "DEP-ach-2025-01-10"),
         ],
     )
     on_reserve = import_statement(
@@ -1208,21 +1236,23 @@ def test_matching_leaves_what_it_cannot_place(world: World) -> None:
             ("2025-01-25", "transfer", 1_000, "TRF-2025-01", "out"),
         ],
     )
-    assert match_statement(admin, statement) == {"matched": 0, "unmatched": 6}
+    assert match_statement(admin, statement) == {"matched": 0, "unmatched": 7}
     assert match_statement(admin, on_reserve) == {"matched": 0, "unmatched": 3}
 
     # A second payment of the day arrives: the deposit of 1,000 is matched
-    # by the next call, to both.
+    # by the next call, to both. The line that shows the same deposit again
+    # finds the same two payments, which have their match, and is left.
     second = pay(admin, unit_id, "2025-01-10", 400)
-    assert match_statement(admin, statement) == {"matched": 1, "unmatched": 5}
+    assert match_statement(admin, statement) == {"matched": 1, "unmatched": 6}
     assert matches_of(statement)[1] == {
         cash_line(first["entry_id"]),
         cash_line(second["entry_id"]),
     }
+    assert matches_of(statement)[7] == set()
     # A third payment of that day and method leaves the matched line as it
     # is: a match is never changed.
     pay(admin, unit_id, "2025-01-10", 50)
-    assert match_statement(admin, statement) == {"matched": 0, "unmatched": 5}
+    assert match_statement(admin, statement) == {"matched": 0, "unmatched": 6}
     assert match_statement(admin, on_reserve) == {"matched": 0, "unmatched": 3}
     # Those two cash lines are the only journal lines with a match: not the
     # third payment, not the transfer's two cash lines, not the check.

@@ -492,6 +492,30 @@ def test_a_month_that_was_not_reconciled_does_not_close_or_verify(
 
 
 @pytest.mark.django_db
+def test_expect_replay_needs_the_latest_run_to_reach_the_month(folder: Path) -> None:
+    """`verify_ledger --expect-replay` fails, on `latest replay through` and
+    nothing else, when the latest run of the association stopped before the
+    month's last day, although it executed nothing and replayed everything
+    it issued."""
+    _reconciled_and_closed(folder)
+    again = _ok(replay(folder, MONTHLY))
+    assert ", executed 0, replayed " in again
+    replayed = _ok(verify_ledger(folder, MONTHLY, "--expect-replay"))
+    assert f"all {CHECKS_PRINTED + 3} checks hold" in replayed
+
+    # A run through the 10th has nothing to execute either, and stops short
+    # of the month.
+    short = _ok(replay(folder, MONTHLY, through="2025-01-10"))
+    assert ", executed 0, replayed " in short
+
+    checked = verify_ledger(folder, MONTHLY, "--expect-replay")
+
+    assert checked.exit_code == 1, checked.output
+    assert failed_checks(checked.output) == ["latest replay through"]
+    assert f"1 of {CHECKS_PRINTED + 3} checks failed" in checked.output
+
+
+@pytest.mark.django_db
 def test_reconcile_month_refuses_what_it_cannot_do(
     folder: Path, tmp_path: Path
 ) -> None:

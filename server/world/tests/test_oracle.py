@@ -815,9 +815,11 @@ def _due(seq: int, day: str, unit: str) -> dict[str, Any]:
 # pays interest of 40. In February: both are billed again; the first pays
 # by card on the 3rd, shown on the 5th, and the second pays 4,000 by check
 # on the 27th, which is still on its way at the month's end; a plumbing
-# bill of 1,000 is paid by check 1002 on the 20th, which has not cleared;
-# 5,000 is moved again; the fee is 25 and the interest 41. The last line is
-# another association's, on the first day of March.
+# bill of 1,000 is paid by check 1002 on the 20th, which has not cleared; a
+# roofing bill of 500 is paid from the reserve account by that account's own
+# check 1002 on the 21st, which clears on the 24th; 5,000 is moved again, as
+# 3,000 and 2,000 on one day; the fee is 25 and the interest 41. The last
+# line is another association's, on the last day of February.
 BANK_EVENTS: list[dict[str, Any]] = [
     _due(1, "2025-01-01", "unit-001-0001"),
     _due(2, "2025-01-01", "unit-001-0002"),
@@ -850,26 +852,37 @@ BANK_EVENTS: list[dict[str, Any]] = [
     _bank_line(9, "2025-02-05", "operating", "deposit", 10_000, "DEP-card-2025-02-03"),
     _invoice(3, "2025-02-10", "vendor-001", "INV-C", "plumbing", "operating", 1_000),
     _approval(3, "2025-02-11", "vendor-001", "INV-C", "staff-manager-1", "assoc-001"),
+    _invoice(4, "2025-02-12", "vendor-002", "INV-D", "roofing", "reserve", 500),
+    _approval(4, "2025-02-13", "vendor-002", "INV-D", "staff-manager-1", "assoc-001"),
     _vendor_payment(
         3, "2025-02-20", "vendor-001", "INV-C", "operating", 1_000, 1002, None
     ),
-    _bank_line(10, "2025-02-25", "operating", "transfer", 5_000, "TRF-2025-02"),
-    _bank_line(11, "2025-02-25", "reserve", "transfer", 5_000, "TRF-2025-02"),
-    _transfer(2, "2025-02-25", 5_000),
+    # The reserve account has a check 1002 of its own, which clears: it
+    # must not make the operating account's check 1002 look cleared.
+    _vendor_payment(4, "2025-02-21", "vendor-002", "INV-D", "reserve", 500, 1002, None),
+    _bank_line(10, "2025-02-24", "reserve", "check", 500, "1002"),
+    # Two transfers on one day, the larger first in the file.
+    _bank_line(11, "2025-02-25", "operating", "transfer", 3_000, "TRF-2025-02-A"),
+    _bank_line(12, "2025-02-25", "reserve", "transfer", 3_000, "TRF-2025-02-A"),
+    _transfer(2, "2025-02-25", 3_000),
+    _bank_line(13, "2025-02-25", "operating", "transfer", 2_000, "TRF-2025-02-B"),
+    _bank_line(14, "2025-02-25", "reserve", "transfer", 2_000, "TRF-2025-02-B"),
+    _transfer(3, "2025-02-25", 2_000),
     _payment(4, "2025-02-27", "unit-001-0002", 4_000, "check"),
-    _statement(3, "2025-02", 28, "operating", 101_975, 112_950, 4),
-    _statement(4, "2025-02", 28, "reserve", 55_040, 53_081, 3),
-    _bank_line(12, "2025-02-28", "operating", "fee", 25, "FEE-2025-02"),
-    _bank_line(13, "2025-02-28", "reserve", "interest", 41, "INT-2025-02"),
+    _statement(3, "2025-02", 28, "operating", 101_975, 112_950, 5),
+    _statement(4, "2025-02", 28, "reserve", 55_040, 52_581, 5),
+    _bank_line(15, "2025-02-28", "operating", "fee", 25, "FEE-2025-02"),
+    _bank_line(16, "2025-02-28", "reserve", "interest", 41, "INT-2025-02"),
     # Another association's line with a reference of this one's: it must
     # not make the check of February look cleared.
-    _bank_line(14, "2025-02-28", "operating", "check", 1_000, "1002", "assoc-002"),
+    _bank_line(17, "2025-02-28", "operating", "check", 1_000, "1002", "assoc-002"),
 ]
 
 APPROVALS = [
     ("vendor-001", "INV-A", "2025-01-06", "staff-manager-1"),
     ("vendor-001", "INV-C", "2025-02-11", "staff-manager-1"),
     ("vendor-002", "INV-B", "2025-01-09", "staff-manager-1"),
+    ("vendor-002", "INV-D", "2025-02-13", "staff-manager-1"),
 ]
 PAID_BY = "staff-accountant-1"
 CHECK_1001 = (
@@ -902,6 +915,17 @@ BY_TRANSFER = (
     "ach",
     None,
     "ACH-000001",
+    "reserve",
+    PAID_BY,
+)
+RESERVE_CHECK_1002 = (
+    "vendor-002",
+    "INV-D",
+    "2025-02-21",
+    500,
+    "check",
+    1002,
+    None,
     "reserve",
     PAID_BY,
 )
@@ -980,7 +1004,9 @@ def test_the_oracle_on_a_hand_written_world_of_two_months() -> None:
         # 107,975 and receipts of 10,000 and 4,000, less a check of 1,000,
         # a transfer of 5,000 and a fee of 25.
         "operating_cash": 115_950,
-        "reserve_cash": 53_081,
+        # 48,040 and the transfers of 3,000 and 2,000 and interest of 41,
+        # less the 500 paid for the roof.
+        "reserve_cash": 52_581,
         # The second unit was billed 20,000 and has paid 10,000.
         "assessments_receivable": 10_000,
         "operating_assessment_revenue": -30_000,
@@ -988,24 +1014,34 @@ def test_the_oracle_on_a_hand_written_world_of_two_months() -> None:
         "expense_bank_fees": 50,
         "reserve_interest_income": -81,
         "expense_plumbing": 4_000,
+        "expense_roofing": 7_500,
     }
     assert sum(february.balances.values()) == 0
+    # Sorted by date and then amount: the two of February 25 are in the
+    # file the other way round.
     assert february.transfers == [
         ("2025-01-25", 5_000, "staff-accountant-1"),
-        ("2025-02-25", 5_000, "staff-accountant-1"),
+        ("2025-02-25", 2_000, "staff-accountant-1"),
+        ("2025-02-25", 3_000, "staff-accountant-1"),
     ]
     assert february.approvals == APPROVALS
-    assert february.vendor_payments == [CHECK_1001, CHECK_1002, BY_TRANSFER]
+    assert february.vendor_payments == [
+        CHECK_1001,
+        CHECK_1002,
+        BY_TRANSFER,
+        RESERVE_CHECK_1002,
+    ]
     assert february.unit_balances == {"unit-001-0001": 0, "unit-001-0002": 10_000}
     assert february.bank == {
         # The 4,000 of the 27th is in transit and check 1002 is
         # outstanding. The other association's line for a check 1002 is not
-        # this one's.
+        # this one's, and neither is the reserve account's.
         "operating": BankExpected(
-            101_975, 112_950, 4, 115_950, 4_000, [("check", "1002", 1_000)]
+            101_975, 112_950, 5, 115_950, 4_000, [("check", "1002", 1_000)]
         ),
-        # January's payment reached the bank on February 1.
-        "reserve": BankExpected(55_040, 53_081, 3, 53_081, 0, []),
+        # January's payment reached the bank on February 1, and the reserve
+        # account's own check 1002 on the 24th.
+        "reserve": BankExpected(55_040, 52_581, 5, 52_581, 0, []),
     }
     for bank in (*january.bank.values(), *february.bank.values()):
         assert bank.closing_balance_cents == (

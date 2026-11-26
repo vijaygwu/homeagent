@@ -403,7 +403,8 @@ def test_the_database_refuses_a_second_account_statement_and_match(
     """The database refuses a second bank account on one cash account, a
     second statement for one account and month, a second line under one
     number, and a second match of one journal line, to the same bank line
-    or to another."""
+    or to another. The second row differs from the first in every column
+    the key does not hold, so the key is those columns and no more."""
     books, received, _, _ = bank_books
     account = insert_bank_account(books, "operating_cash", 1_000)
     _refused(
@@ -412,6 +413,8 @@ def test_the_database_refuses_a_second_account_statement_and_match(
         books,
         "operating_cash",
         0,
+        name="A second account, under another name",
+        opened_on="2025-02-01",
     )
     # The other cash account takes one of its own.
     reserve = insert_bank_account(books, "reserve_cash", 2_000)
@@ -438,8 +441,9 @@ def test_the_database_refuses_a_second_account_statement_and_match(
         statement,
         1,
         "2025-01-12",
-        "deposit",
+        "check",
         5,
+        "1001",
     )
     second = insert_bank_line(books, statement, 2, "2025-01-12", "deposit", 5)
 
