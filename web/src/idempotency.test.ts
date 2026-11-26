@@ -1,5 +1,33 @@
-import { expect, test } from "vitest";
-import { type KeyScope, keyFor } from "./idempotency";
+import { afterEach, expect, test, vi } from "vitest";
+import { type KeyScope, keyFor, randomKey } from "./idempotency";
+
+// A version 4 UUID: the version in the third group's first digit, and the
+// variant, binary 10, in the top two bits of the fourth group's.
+const VERSION_4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** `crypto` as a page that is not in a secure context has it: with
+ * `getRandomValues` and no `randomUUID`. `fill` stands in for the random
+ * bytes; without it they are the real ones. */
+function withoutRandomUUID(fill?: (index: number) => number): void {
+  const real = globalThis.crypto;
+  vi.stubGlobal("crypto", {
+    // Like the real one, it fills the array it is given and returns it.
+    getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => {
+      if (!fill) {
+        return real.getRandomValues(bytes);
+      }
+      bytes.forEach((_byte, index) => {
+        bytes[index] = fill(index);
+      });
+      return bytes;
+    },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const USER = "01960000-0000-7000-8000-000000000001";
 const OTHER_USER = "01960000-0000-7000-8000-000000000002";
@@ -94,4 +122,78 @@ test("scopes are not confused by how their parts join", () => {
 
   expect(new Set([first, second, third]).size).toBe(3);
   expect(keyFor({ userId: "a", command: "b:c", rowId: "d" }, {})).toBe(first);
+});
+
+// A page that is not in a secure context has no `crypto.randomUUID`. The
+// browser test opens the page that way, at http://web:5173.
+test("without crypto.randomUUID a key is a well-formed version 4 UUID", () => {
+  withoutRandomUUID();
+  expect("randomUUID" in crypto).toBe(false);
+
+  const keys = Array.from({ length: 200 }, () => randomKey());
+
+  for (const key of keys) {
+    expect(key).toMatch(VERSION_4);
+  }
+  // Two calls differ, and so do two hundred.
+  expect(randomKey()).not.toBe(randomKey());
+  expect(new Set(keys).size).toBe(200);
+  // Over 200 keys each of the four variant digits turns up, and the digits
+  // that are free take low and high values alike.
+  expect(new Set(keys.map((key) => key[19]))).toEqual(
+    new Set(["8", "9", "a", "b"]),
+  );
+  expect(new Set(keys.map((key) => key[0])).size).toBeGreaterThan(8);
+
+  // A key made for a submission is one of these too.
+  expect(keyFor(scope("no-random-uuid"), { bill_id: ROW })).toMatch(VERSION_4);
+});
+
+// With the bytes known, every digit is known: the bytes in order, two
+// digits each, with only the version and the variant bits overwritten.
+test("without crypto.randomUUID the key is its sixteen random bytes", () => {
+  withoutRandomUUID((index) => index);
+  expect(randomKey()).toBe("00010203-0405-4607-8809-0a0b0c0d0e0f");
+
+  withoutRandomUUID(() => 0xff);
+  expect(randomKey()).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
+
+  withoutRandomUUID(() => 0);
+  expect(randomKey()).toBe("00000000-0000-4000-8000-000000000000");
+
+  // The version takes the high half of byte 6 and keeps the low half; the
+  // variant takes the top two bits of byte 8 and keeps the other six.
+  withoutRandomUUID((index) =>
+    index === 6 ? 0xa5 : index === 8 ? 0x7c : 0x10,
+  );
+  expect(randomKey()).toBe("10101010-1010-4510-bc10-101010101010");
+});
+
+// Where the browser has `crypto.randomUUID`, that is what makes the key.
+test("with crypto.randomUUID the native function is used", () => {
+  const native = "9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+  const randomUUID = vi.fn(() => native);
+  const getRandomValues = vi.fn(() => {
+    throw new Error("the fallback ran although randomUUID exists");
+  });
+  vi.stubGlobal("crypto", { randomUUID, getRandomValues });
+
+  expect(randomKey()).toBe(native);
+  expect(keyFor(scope("native"), { bill_id: ROW })).toBe(native);
+  expect(randomUUID).toHaveBeenCalledTimes(2);
+  expect(getRandomValues).not.toHaveBeenCalled();
+
+  // A `randomUUID` that is there but is not a function is not called.
+  vi.stubGlobal("crypto", {
+    randomUUID: undefined,
+    getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => bytes.fill(7),
+  });
+  expect(randomKey()).toBe("07070707-0707-4707-8707-070707070707");
+});
+
+// The test environment itself has the native function, so the tests above
+// this group ran on it.
+test("the test environment has crypto.randomUUID", () => {
+  expect(typeof crypto.randomUUID).toBe("function");
+  expect(randomKey()).toMatch(VERSION_4);
 });

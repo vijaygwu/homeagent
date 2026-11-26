@@ -33,6 +33,35 @@ function canonical(value: unknown): string {
 }
 
 /**
+ * A new key: a version 4 UUID.
+ *
+ * `crypto.randomUUID` exists only in a secure context, which a page served
+ * over plain HTTP from a host other than localhost is not. The browser test
+ * opens the page that way, at `http://web:5173`. `crypto.getRandomValues`
+ * exists in every context, so without `randomUUID` the same kind of UUID is
+ * built from 16 random bytes: the high four bits of byte 6 hold the version,
+ * 4, and the high two bits of byte 8 the variant, binary 10 (RFC 9562).
+ */
+export function randomKey(): string {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
+}
+
+/**
  * The idempotency key for submitting `payload` in `scope`: the key of the
  * last submission in that scope if the payload is the same, else a new one.
  * A submission in another scope, which is another row, another command or
@@ -45,7 +74,7 @@ export function keyFor(scope: KeyScope, payload: unknown): string {
   if (last && last.payload === text) {
     return last.key;
   }
-  const key = crypto.randomUUID();
+  const key = randomKey();
   lastSubmission.set(slot, { payload: text, key });
   return key;
 }
