@@ -3,6 +3,7 @@
 // the 3 document commands of M1 child 3, close_period of M1 child 4, the
 // 2 vendor payment commands of M1 child 6 and the 7 bank commands of M1
 // child 7
+// and adopt_budget of M1 child 8
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -713,6 +714,46 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // adopt_budget. A fiscal year is named by its first month, and each
+  // account has an amount for each of its twelve months.
+  const adopted = await api.POST("/api/commands/adopt_budget", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        first_month: "2025-01",
+        adopted_on: "2025-01-01",
+        lines: [
+          {
+            account_id: id,
+            monthly_cents: [
+              7078800, 7078800, 7078800, 7078800, 7078800, 7078800, 7078800,
+              7078800, 7078800, 7078800, 7078800, 7078800,
+            ],
+          },
+        ],
+      },
+    },
+  });
+  const budgetId: string | undefined = adopted.data?.result.budget_id;
+  await api.POST("/api/commands/adopt_budget", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        first_month: "2025-01",
+        adopted_on: "2025-01-01",
+        lines: [
+          {
+            account_id: id,
+            // @ts-expect-error monthly_cents is a list of twelve amounts
+            monthly_cents: 7078800,
+          },
+        ],
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -733,5 +774,6 @@ export async function commandBodiesTypeCheck() {
     bankItemEntryId,
     transferEntryId,
     inTransitCents,
+    budgetId,
   };
 }

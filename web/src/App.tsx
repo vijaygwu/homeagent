@@ -7,6 +7,7 @@ import { AuditLog } from "./pages/AuditLog";
 import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
 import { SignIn } from "./pages/SignIn";
+import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
 import { SESSION_KEY, useSession } from "./session";
 
@@ -76,6 +77,10 @@ export function App() {
       <Route
         path="/associations/:associationId/bank"
         element={signedInPage(<Bank />)}
+      />
+      <Route
+        path="/associations/:associationId/statements"
+        element={signedInPage(<Statements />)}
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />

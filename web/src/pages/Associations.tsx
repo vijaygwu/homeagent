@@ -90,6 +90,13 @@ export function Associations() {
                   >
                     Bank
                   </Link>
+                  {" · "}
+                  <Link
+                    className="row-link"
+                    to={`/associations/${association.id}/statements`}
+                  >
+                    Statements
+                  </Link>
                 </td>
               </tr>
             ))}

@@ -302,3 +302,40 @@ button.quiet {
 .bills button + .error {
   margin-top: 0.5rem;
 }
+
+.statement-scope,
+.statement-note {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+
+.statement-fund {
+  margin-bottom: 1.5rem;
+}
+
+.statement-fund h3 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.statement {
+  margin-bottom: 0.75rem;
+}
+
+.statement .column-group {
+  text-align: center;
+}
+
+.statement .section-heading th {
+  color: var(--ink);
+  background: var(--page);
+}
+
+.statement tfoot td {
+  font-weight: 600;
+  border-top: 2px solid var(--line);
+}
+
+.statement .subtotal td {
+  font-weight: 600;
+}
