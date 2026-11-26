@@ -97,16 +97,16 @@ def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) 
         insert_budget_line(
             mine, budget, "2026-01-01", "operating_cash", "2026-03-01", 500
         )
-        # The asset account has one line, not twelve, and that line is on
-        # an account a budget may not name: both are said.
+        # The asset account has one line, not twelve, and it is an account
+        # a budget may not name: both are said, each once.
         expected = [
             (
                 "budget for the year from 2026-01: account 1000 has 1 of the 12 "
                 "lines a budget holds for an account"
             ),
             (
-                "budget for the year from 2026-01: the line of 2026-03 is on "
-                "account 1000, which is asset, not revenue or expense"
+                "budget for the year from 2026-01: account 1000 is of the type "
+                "asset, and a budget names only revenue and expense accounts"
             ),
         ]
     else:
@@ -121,7 +121,9 @@ def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) 
     assert budget_problems(association_id) == expected
 
     # A second kind of damage in the same budget is reported beside the
-    # first: a full year of lines on a liability account is twelve lines.
+    # first: a full year of lines on a liability account is one line of
+    # text for the budget and the account, not twelve, and says nothing of
+    # the number of lines, which is right.
     damaged = Budget.objects.filter(association_id=association_id).latest("first_month")
     first_month = damaged.first_month.isoformat()
     for month in months_from(first_month[:7]):
@@ -130,8 +132,12 @@ def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) 
         )
     reported = budget_problems(association_id)
     on_the_liability = [line for line in reported if "account 2000" in line]
-    assert len(on_the_liability) == 12
-    assert all("which is liability" in line for line in on_the_liability)
+    assert on_the_liability == [
+        (
+            f"budget for the year from {first_month[:7]}: account 2000 is of the "
+            "type liability, and a budget names only revenue and expense accounts"
+        )
+    ]
     assert [line for line in reported if "account 2000" not in line] == expected
 
     # The close of a month does not run this check: a damaged budget does
@@ -144,4 +150,4 @@ def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) 
     )
     # Another association's check says nothing of it.
     assert insert_budget(new_books(world.admin), "2026-01-01")
-    assert len(budget_problems(association_id)) == len(expected) + 12
+    assert len(budget_problems(association_id)) == len(expected) + 1

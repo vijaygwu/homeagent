@@ -1,9 +1,12 @@
 """Checks that the owner and vendor documents agree with the journal, and
-the bank's statements, matches and reconciliations with the books.
+the bank's statements, matches and reconciliations with the books; and,
+apart from those, a check of an association's budgets.
 
-Each function takes one association and a date, and returns a list of
-problems as plain strings, empty when all is well. The close of a month runs
-all five.
+Each of the first five functions takes one association and a date, and
+returns a list of problems as plain strings, empty when all is well. The
+close of a month runs all five. The sixth, `budget_problems`, takes an
+association and no date, and the close does not run it: see the last
+paragraph.
 
 What a check reads is fixed by the date, the same way for all four. An entry
 is in scope if it is dated on or before `as_of`, and a line if its entry is;
@@ -952,7 +955,9 @@ def budget_problems(association_id: UUID) -> list[str]:
     Every account a budget names has exactly twelve lines: the database
     keeps a line's month inside the budget's twelve and allows one line for
     an account and a month, so twelve lines are the twelve months. And every
-    line is on a revenue or an expense account.
+    account a budget names is a revenue or an expense account. The second
+    and the third are reported once for a budget and an account, however
+    many lines the account has.
 
     A budget is a plan kept beside the books, so this takes no date and is
     not one of the checks the close of a month runs.
@@ -972,24 +977,24 @@ def budget_problems(association_id: UUID) -> list[str]:
                 f"{name}: its first month is month {budget.first_month.month} and "
                 f"the association's fiscal year starts in month {start_month}"
             )
-        # Per account, in code order: (code, type, the months of its lines).
-        accounts: dict[UUID, tuple[str, str, list[date]]] = {}
-        for account_id, code, account_type, month in (
+        # Per account, in code order: (code, type, how many lines it has).
+        accounts: dict[UUID, tuple[str, str, int]] = {}
+        for account_id, code, account_type in (
             BudgetLine.objects.filter(budget_id=budget.id)
-            .order_by("account__code", "account_id", "month", "id")
-            .values_list("account_id", "account__code", "account__type", "month")
+            .order_by("account__code", "account_id")
+            .values_list("account_id", "account__code", "account__type")
         ):
-            accounts.setdefault(account_id, (code, account_type, []))[2].append(month)
-        for code, account_type, months in accounts.values():
-            if len(months) != BUDGET_MONTHS:
+            lines = accounts.get(account_id, (code, account_type, 0))[2]
+            accounts[account_id] = (code, account_type, lines + 1)
+        for code, account_type, lines in accounts.values():
+            if lines != BUDGET_MONTHS:
                 problems.append(
-                    f"{name}: account {code} has {len(months)} of the "
-                    f"{BUDGET_MONTHS} lines a budget holds for an account"
+                    f"{name}: account {code} has {lines} of the {BUDGET_MONTHS} "
+                    "lines a budget holds for an account"
                 )
             if account_type not in BUDGETABLE_TYPES:
-                problems.extend(
-                    f"{name}: the line of {month.isoformat()[:7]} is on account "
-                    f"{code}, which is {account_type}, not revenue or expense"
-                    for month in months
+                problems.append(
+                    f"{name}: account {code} is of the type {account_type}, and a "
+                    "budget names only revenue and expense accounts"
                 )
     return problems
