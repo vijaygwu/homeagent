@@ -1,7 +1,7 @@
 # 0025: Choices made while building M4 agent 1, invoice intake and coding
 
 Date: 2026-11-26
-Decided by: the implementing agent, inside the room `docs/specs/m4-1-invoice-agent.md` leaves. The founder has not reviewed any item yet. Items 1 to 12 are the ones to look at first: each is a place where the spec, the merged code or the installed SDK did not fit, or a change to something an earlier piece built.
+Decided by: the implementing agent, inside the room `docs/specs/m4-1-invoice-agent.md` leaves. The founder's session checked the branch on its own on 2026-11-26 (the record is in `docs/progress/m1.md`), and the founder had it merged that day with items 8 and 11 and the appended styles accepted as they stand; the other items were not put to the founder one by one. Items 1 to 12 are the ones to look at first: each is a place where the spec, the merged code or the installed SDK did not fit, or a change to something an earlier piece built.
 
 ## Decision
 
