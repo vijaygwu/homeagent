@@ -11,6 +11,7 @@ import pytest
 from actions.tests.world import ROLES, World
 from audit.api import iso_utc
 from conftest import PASSWORD, ApiClient, TwoCompanies, executed
+from ledger.models import Fund
 from ledger.tests.books import Books, new_association, new_books, set_up_payload
 from ledger.tests.documents import bill, day, pay, payment_payload
 from portal import api as portal_api
@@ -384,6 +385,19 @@ def test_owner_balance_is_the_books(
     assert unit_figures(no_ledger, since, day("2025-02-01")) == nothing
     # A unit that is not there has no books either.
     assert unit_figures(uuid4(), since, day("2025-02-01")) == nothing
+    # An association has a ledger when it has an account. A fund alone,
+    # written around the commands, is no ledger.
+    fund_only = new_association(admin)
+    Fund.objects.create(
+        company_id=world.company.id,
+        association_id=fund_only,
+        code="operating",
+        name="Operating",
+    )
+    assert unit_figures(world.fresh_unit(fund_only), since, day("2025-02-01")) == (
+        nothing
+    )
+    set_company(world.company.id)
     # The first day given moves what is brought forward and never the
     # balance; with none given, nothing is brought forward.
     for first_day, brought in (

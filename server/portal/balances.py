@@ -23,8 +23,8 @@ class UnitFigures:
     """One unit as of a date. Both figures are signed cents: above zero is
     owed, below zero is a credit."""
 
-    # Whether the unit's association has a ledger. Without one both figures
-    # are zero.
+    # Whether the unit's association has a ledger, which is when it has an
+    # account. Without one both figures are zero.
     has_ledger: bool
     # The unit's lines on the receivable account as a debit, less its lines
     # on the prepaid account as a credit, over entries dated by the date.
@@ -43,8 +43,8 @@ class UnitFigures:
 # two days is the later. With no first day nothing is before it: a
 # comparison with a null is not true, and both sums are empty.
 _FIGURES_SQL = """
-SELECT EXISTS (SELECT 1 FROM ledger_fund f
-               WHERE f.association_id = u.association_id),
+SELECT EXISTS (SELECT 1 FROM ledger_account chart
+               WHERE chart.association_id = u.association_id),
        COALESCE((SELECT sum(l.amount_cents)
                  FROM journal_line l
                  JOIN journal_entry e ON e.id = l.entry_id

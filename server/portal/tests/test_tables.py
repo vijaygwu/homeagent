@@ -311,9 +311,10 @@ def test_portal_tables_rules(world: World, two_companies: TwoCompanies) -> None:
     definers = {
         str(name): str(source) for name, definer, source in functions if definer
     }
-    # The two the staff sign-in had before this piece are there, so the
-    # listing is not empty by accident.
-    assert {"staff_lookup", "staff_emails_taken"} <= set(definers)
+    # The functions that run as their owner, and so cross companies, are
+    # still exactly the two that were there before this piece: the staff
+    # sign-in's and the loader's.
+    assert set(definers) == {"staff_lookup", "staff_emails_taken"}
     assert [name for name, source in definers.items() if "portal" in source] == []
     # Nor does a view stand in for one.
     assert (
