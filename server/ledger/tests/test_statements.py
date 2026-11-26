@@ -863,6 +863,37 @@ def test_statement_is_one_query(world: World, name: str) -> None:
 
 
 @pytest.mark.django_db
+def test_labels_and_names_are_ordered_by_code_point_in_the_sql(
+    world: World, books: Books
+) -> None:
+    """Where the rows of a statement are ordered by a label or a name, the
+    statement that runs says `COLLATE "C"`. The two tests of the order of
+    rows cannot tell whether it does on this project's database image,
+    whose own order of text is already by code point; on a database with
+    another collation they would. This test reads the words of the SQL
+    that ran."""
+    ordered: dict[str, list[str]] = {}
+    for name, function in STATEMENTS.items():
+        with CaptureQueriesContext(connection) as captured:
+            assert function(books.association_id, first_day("2025-01")) is not None
+        (query,) = captured
+        # Every line of the statement that orders rows, with no other place
+        # in it that does.
+        ordered[name] = [
+            " ".join(line.split())
+            for line in query["sql"].splitlines()
+            if line.lstrip().startswith("ORDER BY")
+        ]
+        assert query["sql"].count("ORDER BY") == len(ordered[name]), name
+    assert ordered == {
+        "balance sheet": ["ORDER BY f.code, a.code"],
+        "income statement": ["ORDER BY f.code, a.code"],
+        "owners' balances by age": ['ORDER BY u.label COLLATE "C", u.id'],
+        "vendors' bills by age": ['ORDER BY f.code, v.name COLLATE "C", v.id'],
+    }
+
+
+@pytest.mark.django_db
 def test_statements_need_a_period(world: World, books: Books) -> None:
     """Each of the four functions returns nothing for an association that
     does not exist, for one with no ledger, and for a month the ledger has
