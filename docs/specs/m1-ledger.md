@@ -21,14 +21,22 @@ Children 1 and 2 touch different folders and may be built at the same time, chil
 
 Acceptance criteria are numbered `L1-n` to `L4-n`. A child is done when every one of its criteria passes. No criterion of one child depends on code from a later child.
 
+Children 1 to 4 are built and merged (2026-11-25). A second slice of three children, specified on 2026-11-25, adds vendor payments and the bank. What it shares is under "Second slice" below.
+
+| Child | File | Branch | Depends on | One sentence |
+|---|---|---|---|---|
+| 5 | `docs/specs/m1-5-world-bank.md` | `m1-5-world-bank` | nothing | The generator adds bill approvals, vendor payments, the monthly reserve transfer, bank lines, fees, interest and monthly statements. |
+| 6 | `docs/specs/m1-6-vendor-payments.md` | `m1-6-vendor-payments` | child 5 merged | A bill can be approved by one person and paid by another, on a page, and the replay and oracle follow. |
+| 7 | `docs/specs/m1-7-bank-reconciliation.md` | `m1-7-bank-reconciliation` | child 6 merged | Each cash account has a bank account, statements are matched and reconciled, the reserve share is moved, and a month closes only when its bank accounts are reconciled. |
+
+A fourth piece of the same slice belongs to milestone M4 and follows the same conventions: `docs/specs/m4-1-invoice-agent.md`, branch `m4-1-invoice-agent`, after child 7. It is the plan's agent 1: an invoice arrives as an email, the agent proposes how to record it, and a person approves on an inbox page. Its criteria are numbered `A1-n` and its own choices go in decision log `0025`.
+
 Later children of M1, each with its own spec when its turn comes. Nothing below is built now:
 
 | Later child | What it adds |
 |---|---|
 | Late fees | A fee charged by rule on an overdue assessment. |
-| Vendor payments | Approving and paying a vendor bill. The first commands that move money, so they start at Suggest. |
-| Bank accounts and reconciliation | Synthetic bank statements, cleared and outstanding items, ledger rule 9. Settling the amounts the funds owe each other. |
-| Corrections | Voiding a charge, reversing a payment, reopening a month. |
+| Corrections | Voiding a charge, reversing a payment, undoing a bank match, reopening a month. |
 | Reserve policies | The two other ways of recording reserve assessments seen in real statements, as a setting per association. |
 | Month-end adjustments | Accruals with reversal, prepaid expenses, allowance for doubtful accounts, write-offs approved by the board. |
 | Year end | Closing revenue and expense into fund balances, opening the next twelve months, prior-period adjustments, fiscal years that do not start in January. |
@@ -82,7 +90,7 @@ Design decisions that follow from them. Reasons are in `docs/decision-logs/0011`
 - **Rule 3** becomes: for every unit, the amount owed sums to the receivables control account and any credit sums to the prepaid-assessments account. Vendor balances sum to the payables control accounts.
 - **Rule 9** becomes: each reconciled bank account's balance equals that account's ledger cash balance after outstanding items.
 
-The other six are unchanged. Rule 9 is not exercised in this slice.
+The other six are unchanged. Rule 9 is not exercised by children 1 to 4. Child 7 exercises it.
 
 ## Facts verified by a prototype
 
@@ -187,6 +195,68 @@ A change to one of these tests may add rows, names and counts. It may not remove
 - Revenue and expense accounts are not closed into fund balances, because there is no year end yet.
 - Only associations billed monthly close a month by replay at full scale. Quarterly and annual billing is covered by tests at small scale.
 
+## Second slice: vendor payments and the bank (children 5 to 7)
+
+Everything above still applies to children 5 to 7, with these additions and changes. The reasons are in `docs/decision-logs/0021`.
+
+### Decisions made by the founder on 2026-11-25 (do not reopen)
+
+| Decision | Choice |
+|---|---|
+| Who approves and who pays | One approval, by an admin, a manager or an accountant. An admin or an accountant pays, and may not be the person who approved that bill. |
+| What paying does for now | Records a check or a bank transfer and posts it. A made-up bank in the synthetic world shows it clearing. No payment processor. |
+| How much one payment covers | One bill, in full. |
+| The made-up bank | Charges a monthly fee on the operating account and pays interest on the reserve account. The chart gains two accounts for them. |
+| The reserve share | One transfer a month moves all that the operating fund owes the reserve fund, if the operating account has the cash. When it has only part of it, that part is moved and the rest stays owed; this reading is the session's. |
+| Closing a month | A month does not close until every bank account of the association is reconciled for it. |
+| Screens | A bills page with Approve and Pay, and a read-only reconciliation page. |
+| Proof at full scale | `assoc-001`, January and February 2025. |
+| The first agent | Agent 1, invoice coding, is built in this slice: Claude Opus 5.5 as a setting, plain-text emails, suggest only, an inbox page, up to 30 dollars of model calls during the build, and a bar of 95% right and at most 1% wrong on 500 approved test invoices. Its spec holds the detail. |
+
+### Design decisions that follow
+
+| Area | Decision |
+|---|---|
+| The world first | The generator grows before the ledger does (child 5), from a third random stream, so that nothing that exists today changes. The pinned hashes are re-recorded on purpose. |
+| A bill's state | Not stored. A bill is open, approved or paid according to whether an approval row and a payment row exist. Every new table is append-only, like the journal. |
+| Dates | An approval, like a payment, carries its own date in the books. A row's `created_at` is never used to decide what belongs to a month, because a replayed world is written long after the days it describes. |
+| Money movement | `pay_vendor_bill` and `transfer_between_funds` set `moves_money`. For an agent they start at Suggest and are held to the spend cap, as M0 built it. No other command of this slice moves money. |
+| Spending cash | `pay_vendor_bill` and `transfer_between_funds`, and only they, first lock the association row with `select_for_update(no_key=True)` and refuse an amount the account cannot spare: more than its balance on the entry's date or on any later date on which it has a line. Recording a fee the bank has already taken takes the same lock and is not refused. Two existing commands can still lower cash with no such check: `post_journal_entry`, which takes no lock, and `reverse_journal_entry`, which takes the lock and can reverse a general entry that brought cash in after that cash was spent. Both are entries a person makes by hand, and a person may still make them. An agent may not carry either out: from child 6 on, an agent can propose them and nothing more, whatever level is set, so that the cash check and the spend cap cannot be gone around by taking cash out through a general entry, such as the four lines of a transfer. A general entry still cannot touch a sub-ledger account, so it cannot pay a vendor. |
+| The bank | One bank account stands behind each cash account. A statement is taken in whole, month by month, in order. A bank line is matched to the journal lines it accounts for; a match is never changed. |
+| Rule 9 | For each bank account and month: the statement's closing balance equals the books' balance, less deposits in transit, plus outstanding payments. Child 7 states it in figures. It is exercised from child 7 on. |
+| Who acts in the replay | Approvals, payments and transfers are run as the staff member the event names, so that "approver is not payer" is exercised by the world. Everything else stays with the system actor. |
+| The oracle | Still computes every expected figure from `world.json` and `events.jsonl` alone, and now also the bank's side: statements, deposits in transit and outstanding payments. |
+
+### Conventions added
+
+- Table names: `vendor_bill_approval`, `vendor_payment` (child 6); `bank_account`, `bank_statement`, `bank_line`, `bank_match`, `bank_reconciliation` (child 7).
+- Entry kinds: `vendor_payment` (child 6); `interfund_transfer`, `bank_item` (child 7). Each child's migration widens `journal_entry_kind_check`.
+- The standard chart has 26 accounts from child 7 on: the 24 above, `expense_bank_fees` (operating, 6300) and `reserve_interest_income` (reserve, 4600).
+- Error codes this slice adds, each answering 409: those listed in children 6 and 7.
+- Idempotency keys for world replay keep the form `world:<seed>:<scale>:<command>:<event type>:<seq>`. Commands that are not one event (opening a bank account, the steps of `reconcile_month`) have the keys their child states.
+- Acceptance criteria are numbered `L5-n`, `L6-n` and `L7-n`.
+- Decision logs for the children's own choices: `0022`, `0023` and `0024`.
+
+### Shared files
+
+Each of the three children has its own table "Shared files this child may change" or "Files that follow". Those tables are the founder's sign-off for exactly those changes, in the same way as the table above, and the same rule holds: a change to an existing test may add rows, names and counts, and may not remove an assertion or make one weaker.
+
+### Known limits that this slice ends, and those it adds
+
+- Ends: cash sitting in one account with no bank behind it; the operating fund's debt to the reserve fund growing every month.
+- Adds: a bank match cannot be undone; a bank account opens only on the ledger's first day, one per cash account; a fee on the reserve account and interest on the operating account are refused; an association with no bank account closes without a reconciliation; lags in the made-up bank are calendar days.
+
+### Effort
+
+| Child | Human team | Coding agents |
+|---|---|---|
+| 5 | 3.5 days | about 4 hours |
+| 6 | 8 days | about 8.5 hours |
+| 7 | 11.5 days | about 12 hours |
+| Agent 1 | 10.5 days | about 11.5 hours, and up to 30 dollars of model calls |
+
+These are estimates, not measurements.
+
 ## Rules for the implementing agent
 
 Rules 1 to 6 of `docs/specs/m0-foundations.md` apply unchanged. In addition:
@@ -228,5 +298,6 @@ Total: about 19 working days for a human team, about 21 hours with coding agents
 - `docs/plans/2026-11-23-agent-first-hoa-platform.md`: the approved plan. This spec starts its milestone M1.
 - `docs/decision-logs/0010`: the ledger rules checked against published statements.
 - `docs/decision-logs/0011`: the design decisions above and their reasons.
+- `docs/decision-logs/0021`: the second slice's decisions and their reasons.
 - `docs/specs/m0-foundations.md` and its three children: what this builds on.
 - `CLAUDE.md`: design rules, ledger rules and how work is split.
