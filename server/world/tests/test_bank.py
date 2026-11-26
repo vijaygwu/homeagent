@@ -1826,6 +1826,88 @@ def test_walk_spends_down_to_the_last_cent() -> None:
     assert _kind(made, "fee") == []
 
 
+def test_walk_never_spends_interest() -> None:
+    """Interest shows at the bank and is never available. A reserve account
+    that opens with 1,000.00 and earns 3.75 in January never pays a bill
+    of 1,002.00, though the bank shows 1,003.75; it pays one of 1,000.00,
+    and the 3.75 stays at the bank. The cash check agrees, and fails a
+    payment that only the interest would cover."""
+    world = copy.deepcopy(HAND_WORLD)
+    terms = world["associations"][0]
+    terms["opening_reserve_cash_cents"] = 100_000
+    terms["reserve_interest_bps"] = 450
+    older = [
+        _invoice(1, "2025-02-03", "INV-vendor-003-00001", "reserve", 100_200),
+        _invoice(2, "2025-02-04", "INV-vendor-003-00002", "reserve", 100_000),
+    ]
+    # Each approved a day on and due three days after that, by ACH.
+    script = [1, 3, 0, 1, 3, 1, 3, 0, 1, 3]
+    made = build_bank_events(Scripted(script), world, older, months=2)
+    assert _told(_kind(made, "interest"), "bank_transaction", "amount_cents") == [
+        ("2025-01-31", 100_000 * 450 // 120_000),
+        ("2025-02-28", 375 * 450 // 120_000),
+    ]
+    assert _told(made, "vendor_payment_issued", "invoice_number", "amount_cents") == [
+        ("2025-02-08", "INV-vendor-003-00002", 100_000)
+    ]
+    february = _one(made, "bank_statement", account="reserve", period="2025-02")
+    assert february["opening_balance_cents"] == 100_375
+    assert february["closing_balance_cents"] == 376
+
+    plans = {seq: Plan(1, 3, "ach", 1, 3) for seq in (1, 2)}
+    file = sorted(
+        older + build_bank_events(Scripted(script), world, older), key=_file_order
+    )
+    for check in CHECKS.values():
+        check(world, file, plans)
+    paid = _one(file, "vendor_payment_issued", invoice_number="INV-vendor-003-00002")
+    _add(
+        file,
+        paid,
+        seq=2,
+        date="2025-02-07",
+        invoice_number="INV-vendor-003-00001",
+        amount_cents=100_200,
+        reference="ACH-000002",
+    )
+    with pytest.raises(AssertionError):
+        _assert_cash(world, file, plans)
+
+
+def test_walk_makes_a_transfer_available_to_the_reserve() -> None:
+    """What is moved on the 25th can be spent from the reserve account from
+    that day on. A reserve account that opens empty does not pay a bill due
+    the day before the transfer; it pays one due on the day itself and one
+    due three days later."""
+    world = _one_association(50_000)
+    world["associations"][0]["opening_reserve_cash_cents"] = 0
+    older = [
+        _assessment(1, 1, "2025-01-01"),
+        _assessment(2, 2, "2025-01-01"),
+        _invoice(1, "2025-01-20", "INV-vendor-003-00001", "reserve", 10_000),
+        _invoice(2, "2025-01-24", "INV-vendor-003-00002", "reserve", 10_000),
+        _invoice(3, "2025-01-21", "INV-vendor-003-00003", "reserve", 1_000),
+    ]
+    # Each approved a day on and due three days after that: 01-24, 01-28
+    # and 01-25.
+    made = build_bank_events(Scripted([1, 3, 0, 1, 3] * 3), world, older, months=1)
+    assert _told(made, "reserve_transfer", "amount_cents") == [("2025-01-25", 12_000)]
+    assert _told(made, "vendor_payment_issued", "invoice_number", "amount_cents") == [
+        ("2025-01-25", "INV-vendor-003-00003", 1_000),
+        ("2025-01-28", "INV-vendor-003-00002", 10_000),
+    ]
+
+
+def test_walk_takes_a_fee_out_of_what_is_available() -> None:
+    """A fee that is charged can no longer be spent: with 16.00 in the
+    operating account and a fee of 15.00, January's fee is charged and
+    February's is not, and the bank's balance stays at 1.00."""
+    made = build_bank_events(Scripted([]), _one_association(1_600), [], months=2)
+    assert _told(_kind(made, "fee"), "bank_transaction") == [("2025-01-31",)]
+    february = _one(made, "bank_statement", account="operating", period="2025-02")
+    assert february["closing_balance_cents"] == 100
+
+
 # The checks themselves, on the hand-written association over 24 months
 
 
