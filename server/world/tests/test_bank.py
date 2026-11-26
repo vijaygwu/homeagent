@@ -1705,6 +1705,127 @@ def test_two_associations_are_walked_in_turn() -> None:
     )
 
 
+# The order of a day's steps, and the last cent
+
+
+def _one_association(operating_cents: int) -> Json:
+    """The hand-written world with another opening operating balance."""
+    world = copy.deepcopy(HAND_WORLD)
+    world["associations"][0]["opening_operating_cash_cents"] = operating_cents
+    return world
+
+
+def _told(events: list[Json], kind: str, *names: str) -> list[tuple[Any, ...]]:
+    """The date and the named fields of each event of a type, as made."""
+    return [
+        tuple(event[name] for name in ("date", *names))
+        for event in events
+        if event["type"] == kind
+    ]
+
+
+def test_walk_moves_the_reserve_share_before_it_pays_the_day_s_bills() -> None:
+    """On the 25th the transfer comes first: with 50.00 available, 120.00
+    owed to the reserve and a bill of 40.00 due the same day, the 50.00 is
+    moved and the bill is never paid."""
+    older = [
+        _assessment(1, 1, "2025-01-01"),
+        _assessment(2, 2, "2025-01-01"),
+        _invoice(1, "2025-01-17", "INV-vendor-001-00001", "operating", 4_000),
+    ]
+    # Approved 01-22, due to be paid 01-25.
+    made = build_bank_events(
+        Scripted([5, 3, 0, 1, 3]), _one_association(5_000), older, months=1
+    )
+    assert _told(made, "reserve_transfer", "amount_cents") == [("2025-01-25", 5_000)]
+    assert _told(made, "vendor_bill_approved") == [("2025-01-22",)]
+    assert _told(made, "vendor_payment_issued") == []
+
+
+def test_walk_pays_bills_before_the_day_s_deposits_arrive() -> None:
+    """A bill is paid from what was available before the day's deposits: one
+    due on the day a deposit arrives finds nothing and is never paid, and
+    one due the day after is paid."""
+    older = [
+        _receipt(1, 1, "2025-01-08", "check", "2025-01"),
+        _invoice(1, "2025-01-02", "INV-vendor-001-00001", "operating", 4_000),
+        _invoice(2, "2025-01-03", "INV-vendor-002-00001", "operating", 4_000),
+    ]
+    # Both approved five days on and due three days after that: 01-10, the
+    # day the check of 01-08 reaches the bank, and 01-11.
+    made = build_bank_events(
+        Scripted([5, 3, 0, 1, 3, 5, 3, 0, 1, 3]), _one_association(0), older, months=1
+    )
+    assert _told(_kind(made, "deposit"), "bank_transaction") == [("2025-01-10",)]
+    assert _told(made, "vendor_payment_issued", "invoice_number") == [
+        ("2025-01-11", "INV-vendor-002-00001")
+    ]
+
+
+def test_walk_moves_the_reserve_share_before_the_day_s_deposits_arrive() -> None:
+    """A deposit that arrives on the 25th is not yet available to that
+    day's transfer: with 10.00 available and 120.00 owed, 10.00 is moved,
+    and the other 110.00 a month later."""
+    older = [
+        _assessment(1, 1, "2025-01-01"),
+        _assessment(2, 2, "2025-01-01"),
+        _receipt(1, 1, "2025-01-24", "ach", "2025-01"),
+    ]
+    made = build_bank_events(Scripted([]), _one_association(1_000), older, months=2)
+    assert _told(_kind(made, "deposit"), "bank_transaction") == [("2025-01-25",)]
+    assert _told(made, "reserve_transfer", "amount_cents") == [
+        ("2025-01-25", 1_000),
+        ("2025-02-25", 11_000),
+    ]
+
+
+def test_walk_charges_the_fee_after_the_day_s_deposits_arrive() -> None:
+    """The fee comes after the day's other lines: a deposit that arrives on
+    the month's last day covers it."""
+    older = [_receipt(1, 1, "2025-01-30", "ach", "2025-01")]
+    made = build_bank_events(Scripted([]), _one_association(0), older, months=1)
+    assert _told(_kind(made, "deposit", "fee"), "bank_transaction", "kind") == [
+        ("2025-01-31", "deposit"),
+        ("2025-01-31", "fee"),
+    ]
+    statement = _one(made, "bank_statement", account="operating")
+    assert statement["closing_balance_cents"] == 30_000 - 1_500
+    assert statement["line_count"] == 2
+
+
+def test_walk_spends_down_to_the_last_cent() -> None:
+    """A bill for exactly what is available is paid and a fee of exactly
+    what is available is charged; a cent less available and neither is."""
+    bills = [
+        _invoice(1, "2025-01-02", "INV-vendor-001-00001", "operating", 8_500),
+        _invoice(2, "2025-01-03", "INV-vendor-002-00001", "operating", 1_500),
+    ]
+    script = [1, 3, 0, 1, 3, 1, 3, 0, 1, 3]
+    # 100.00 pays both bills to the cent and leaves nothing for the fee.
+    made = build_bank_events(Scripted(script), _one_association(10_000), bills, 1)
+    assert _told(made, "vendor_payment_issued", "amount_cents") == [
+        ("2025-01-06", 8_500),
+        ("2025-01-07", 1_500),
+    ]
+    assert _kind(made, "fee") == []
+    # 99.99 pays the first and is a cent short of the second, and then a
+    # cent short of the fee.
+    made = build_bank_events(Scripted(script), _one_association(9_999), bills, 1)
+    assert _told(made, "vendor_payment_issued", "amount_cents") == [
+        ("2025-01-06", 8_500)
+    ]
+    assert _kind(made, "fee") == []
+    # 15.00 and no bill: the fee takes it all. 14.99: no fee.
+    made = build_bank_events(Scripted([]), _one_association(1_500), [], months=1)
+    assert _told(_kind(made, "fee"), "bank_transaction", "amount_cents") == [
+        ("2025-01-31", 1_500)
+    ]
+    statement = _one(made, "bank_statement", account="operating")
+    assert statement["closing_balance_cents"] == 0
+    made = build_bank_events(Scripted([]), _one_association(1_499), [], months=1)
+    assert _kind(made, "fee") == []
+
+
 # The checks themselves, on the hand-written association over 24 months
 
 
