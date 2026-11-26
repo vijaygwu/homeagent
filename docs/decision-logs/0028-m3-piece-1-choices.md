@@ -5,7 +5,7 @@ Decided by: the implementing agent, inside the room `docs/specs/m3-1-owner-porta
 
 ## Decision
 
-Each item is a place where the spec is silent, or says what to do if a library does not behave as written, and the intent was clear enough to choose. The piece is built to the spec as amended four times on `main`, at `ad9c645`, `d6105be`, `5bad456` and `1c7ed48`, taken into the branch as `8c2ba3f`, `4ba4a23`, `88b65e5` and `4c4d15c`. No item changes what an acceptance criterion requires. What the four amendments cost in rework is in `docs/progress/m3.md` under "Deviations", not here.
+Each item is a place where the spec is silent, or says what to do if a library does not behave as written, and the intent was clear enough to choose. The piece is built to the spec as amended five times on `main`, at `ad9c645`, `d6105be`, `5bad456`, `1c7ed48` and `662a230`, taken into the branch as `8c2ba3f`, `4ba4a23`, `88b65e5`, `4c4d15c` and `552b21b`. No item changes what an acceptance criterion requires. What the five amendments cost in rework is in `docs/progress/m3.md` under "Deviations", not here.
 
 ### The sign-in mechanism
 
@@ -37,7 +37,7 @@ Each item is a place where the spec is silent, or says what to do if a library d
 
 15. **"Usable" and "owns today" are each written once, as SQL.** `USABLE_INVITE_SQL` in `portal/logins.py` is used by the taking of a link, the showing of a link, the setting of a password and the owners list; `OWNS_TODAY_SQL` in `portal/ownership.py` by all of those and by the units an owner sees. `portal/ownership.py` is a file the spec's Files Reference does not name.
 16. **An email that is nothing but spaces is no email.** The invite's email is the person's, trimmed and in lowercase, and `no_email` is for an empty result.
-17. **The balance function returns three things:** the balance, the figure brought forward, and whether the unit's association has a ledger, from one statement. A unit the company cannot see has no ledger and two zeros.
+17. **The balance function returns three things:** the balance, the figure brought forward, and whether the unit's association has a ledger, which is whether it has an account, from one statement. A unit the company cannot see has no ledger and two zeros.
 18. **The activity function's cursor is a place:** the date, whether the item is a payment, and the id of the last item of a page. The function returns the page and the place of its last item when more follow. The endpoint writes that place as the opaque cursor and reads it back; the function knows nothing of base64.
 19. **A cursor is the unpadded base64url of a JSON array,** `[label, unit id, person id]` for the owners and `[date, kind, id]` for the activity, made in `portal/api.py`. A cursor of one list given to the other answers 422.
 20. **The three endpoints that need no session set the company to none on entry,** as the staff sign-in does.
@@ -53,7 +53,7 @@ Each item is a place where the spec is silent, or says what to do if a library d
 27. **A company's sign-in page with something in its address that is no id still shows the form.** The server answers 422 and the page says "Sign-in failed. Reload the page and try again."
 28. **On the owners page the sign-in line comes after the link back to "Associations",** which every page of an association has directly under its heading.
 29. **The home page and the owners page ask for their lists with `limit=50` written out,** which is the default, as the other lists of the web app ask for theirs.
-30. **The key of a row in the owners table is the unit and the person,** so a person with two units has two rows with a state of their own each: the link and any message stay in the row that was pressed.
+30. **The key of a row in the owners table is the unit and the person,** so a person with two units has two rows with a state of their own each: the link and any message stay in the row that was pressed. A shown link remembers when the person's access had last been changed, and is no longer shown once the list says otherwise. So it goes away whoever changed the access: this row, the person's other row, or another staff member, at the next fetch.
 31. **When no answer comes to `invite_owner`, the row says "Could not save. Try again." and the list is not fetched again.** The row then stays as it was, the same button sends the same key, and the server answers with what it stored if the invite had been made.
 32. **When the invite was made and its link could not be taken, the row says so and the list is fetched again.** A link shown in the row before is taken away as soon as a new invite has been made, because the new invite has spent it.
 33. **An activity row is named by its page and its place on the page.** An item has no id, the list is append-only and its order is fixed. No lint rule was suppressed.
@@ -68,7 +68,7 @@ Each item is a place where the spec is silent, or says what to do if a library d
 39. **`test_sessions_do_not_cross` reads `web/openapi.json` from the checkout,** three folders up from the test. `test_spend` is registered under testing only and is not in that file, so the test does not ask for it.
 40. **The two cards named for a page stand at the head of their files,** and the test that walks the whole page keeps the card's name, `test_owners_page_actions` and `test_portal_pages`, so that the name in the spec's table still finds a test.
 41. **The portal pages' test has a location stub of its own,** with an origin beside the path, because the pages write a whole address. `web/src/test/helpers.tsx` is not in the spec's table and was not changed.
-42. **The fixture's two password hashes.** `two_companies` now hashes one more password for each company. The full server suite took 18 minutes 12 seconds before the piece and [filled in at the gate] with it, on a machine two other builds were using.
+42. **The fixture's two password hashes.** `two_companies` now hashes one more password for each company. The full server suite took 18 minutes 12 seconds for 944 tests before the piece and 19 minutes 25 seconds for 1,029 with it, at the first gate, on a machine other builds were using.
 
 ## Why
 
