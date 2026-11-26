@@ -484,11 +484,19 @@ test("shows a loading state until the periods and the statement arrive", async (
   await vi.waitFor(() => expect(answerStatement).toBeDefined());
   expect(screen.getByText("Loading statement…")).toBeTruthy();
   expect(select("Month").value).toBe("2025-02");
+  expect(select("Statement").value).toBe("balance-sheet");
   expect(screen.queryByRole("table")).toBeNull();
+  // The association's name and the month's state come with the statement.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByText("Closed")).toBeNull();
 
   answerStatement?.(json(200, balanceSheet()));
   expect(await screen.findAllByText("In balance")).toHaveLength(2);
   expect(screen.queryByText("Loading statement…")).toBeNull();
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "Abbott Townhomes",
+  );
+  expect(screen.getByText("Closed")).toBeTruthy();
 });
 
 // Without ?period= and ?view= the page shows the balance sheet of the
@@ -523,7 +531,17 @@ test("shows the balance sheet of the latest closed month, fund by fund", async (
     "Owners' balances by age",
     "Vendors' bills by age",
   ]);
-  expect(screen.getByText("Closed")).toBeTruthy();
+  // The association's name is above the two selects, and the month's state
+  // stands beside the month, before the second select.
+  const filters = select("Month").closest(".filters");
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Abbott Townhomes" })
+      .nextElementSibling,
+  ).toBe(filters);
+  const state = screen.getByText("Closed");
+  expect(state.parentElement).toBe(filters);
+  expect(state.previousElementSibling).toBe(select("Month").closest("label"));
+  expect(state.nextElementSibling).toBe(select("Statement").closest("label"));
   expect(screen.getByText("As of 2025-02-28")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 
@@ -766,6 +784,62 @@ test("says when what owners owe does not agree with the receivable account", asy
   expect(screen.queryByText("Agrees with the books")).toBeNull();
 });
 
+/** Owners' balances by age when no unit owes and none is in credit. */
+function noReceivables(receivableAccountCents = 0): ReceivablesData {
+  return {
+    ...receivables(),
+    items: [],
+    totals: {
+      days_0_30_cents: 0,
+      days_31_60_cents: 0,
+      days_61_90_cents: 0,
+      days_over_90_cents: 0,
+      owed_cents: 0,
+      prepaid_cents: 0,
+    },
+    units_owing: 0,
+    units_in_credit: 0,
+    receivable_account_cents: receivableAccountCents,
+    prepaid_account_cents: 0,
+  };
+}
+
+// With no row the words stand in place of the owners' table, between the
+// two counts and the verdict, which then says whether the two control
+// accounts are zero.
+test("says that no unit owes or is in credit, in place of the owners' table", async () => {
+  let answer = noReceivables();
+  stubFetch({
+    ...statementRoutes(),
+    [RECEIVABLES_ROUTE]: () => json(200, answer),
+  });
+  const first = renderPage(`${PAGE}?view=receivables`);
+
+  const words = await screen.findByText("No unit owes and none is in credit.");
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(words.previousElementSibling?.textContent).toBe(
+    "Units that owe: 0. Units in credit: 0.",
+  );
+  expect(words.nextElementSibling?.textContent).toBe("Agrees with the books");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("As of 2025-02-28")).toBeTruthy();
+  first.unmount();
+
+  // The receivable account holds a cent that no unit owes. The page is
+  // opened again and asks again: the alert comes with the new answer.
+  answer = noReceivables(1);
+  renderPage(`${PAGE}?view=receivables`);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("Does not agree with the books");
+  expect(alert.previousElementSibling).toBe(
+    screen.getByText("No unit owes and none is in credit."),
+  );
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(
+    screen.getByText("Units that owe: 0. Units in credit: 0."),
+  ).toBeTruthy();
+});
+
 // Vendors' bills by age: a section and a table per fund, and for a fund
 // that owes nothing the words in place of the table, with the verdict
 // still under them.
@@ -907,10 +981,18 @@ test("says there are no books for the month when the statement answers 404", asy
   expect(screen.queryByText("Could not load the statement.")).toBeNull();
   expect(select("Month").value).toBe("2025-02");
   expect(select("Statement").value).toBe("income-statement");
+  // No statement arrived, so nothing names the association or says
+  // whether the month is closed.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByText("Closed")).toBeNull();
+  expect(screen.queryByText("Open")).toBeNull();
   // Another statement of the same month can still be chosen.
   await userEvent.selectOptions(select("Statement"), "Balance sheet");
   expect(await screen.findAllByText("In balance")).toHaveLength(2);
   expect(screen.queryByText("No books for that month.")).toBeNull();
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "Abbott Townhomes",
+  );
 });
 
 // A request that fails is an alert with a way to try again, for the
@@ -941,6 +1023,8 @@ test("says when a request failed and tries again on request", async () => {
   const second = await screen.findByRole("alert");
   expect(second.textContent).toBe("Could not load the statement. Try again");
   expect(select("Month").value).toBe("2025-02");
+  expect(select("Statement").value).toBe("balance-sheet");
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
   statementFails = false;
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));

@@ -406,33 +406,38 @@ function Receivables({ data }: { data: ReceivablesData }) {
         Units that owe: {data.units_owing}. Units in credit:{" "}
         {data.units_in_credit}.
       </p>
-      <table className="statement" aria-label="Owners' balances by age">
-        <thead>
-          <tr>
-            <th scope="col">Unit</th>
-            <AgeHeadings />
-            <th scope="col" className="number">
-              Credit
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.items.map((item) => (
-            <tr key={item.unit.id}>
-              <td>{item.unit.label}</td>
-              <AgeCells aged={item} />
-              <td className="number">{formatCents(item.prepaid_cents)}</td>
+      {data.items.length === 0 ? (
+        <p className="statement-note">No unit owes and none is in credit.</p>
+      ) : (
+        <table className="statement" aria-label="Owners' balances by age">
+          <thead>
+            <tr>
+              <th scope="col">Unit</th>
+              <AgeHeadings />
+              <th scope="col" className="number">
+                Credit
+              </th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td>Total</td>
-            <AgeCells aged={totals} />
-            <td className="number">{formatCents(totals.prepaid_cents)}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody>
+            {data.items.map((item) => (
+              <tr key={item.unit.id}>
+                <td>{item.unit.label}</td>
+                <AgeCells aged={item} />
+                <td className="number">{formatCents(item.prepaid_cents)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total</td>
+              <AgeCells aged={totals} />
+              <td className="number">{formatCents(totals.prepaid_cents)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      )}
+      {/* With no row this says whether the two control accounts are zero. */}
       <Verdict
         holds={
           totals.owed_cents === data.receivable_account_cents &&
@@ -569,9 +574,15 @@ export function Statements() {
     if (periods.data === null || period === "") {
       return <p className="status">This association has no ledger yet.</p>;
     }
+    // The two selects are there as soon as the periods are known. The
+    // association's name above them and the month's status beside the month
+    // come from the statement's body, once it has loaded.
     const loaded = statement.data;
     return (
       <>
+        {loaded && (
+          <h2 className="association-name">{loaded.body.association.name}</h2>
+        )}
         <div className="filters">
           <label>
             Month
@@ -588,6 +599,11 @@ export function Statements() {
               ))}
             </select>
           </label>
+          {loaded && (
+            <span className="period-status">
+              {loaded.body.period.status === "closed" ? "Closed" : "Open"}
+            </span>
+          )}
           <label>
             Statement
             <select
@@ -603,11 +619,6 @@ export function Statements() {
               ))}
             </select>
           </label>
-          {loaded && (
-            <span className="period-status">
-              {loaded.body.period.status === "closed" ? "Closed" : "Open"}
-            </span>
-          )}
         </div>
         {shown()}
       </>
@@ -625,12 +636,7 @@ export function Statements() {
     if (loaded === null) {
       return <p className="status">No books for that month.</p>;
     }
-    return (
-      <>
-        <h2 className="association-name">{loaded.body.association.name}</h2>
-        <StatementView loaded={loaded} />
-      </>
-    );
+    return <StatementView loaded={loaded} />;
   }
 
   function failed(retry: () => void) {
