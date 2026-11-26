@@ -3,6 +3,7 @@
 // the 3 document commands of M1 child 3, close_period of M1 child 4, the
 // 2 vendor payment commands of M1 child 6 and the 7 bank commands of M1
 // child 7
+// and the 2 portal commands of M3 piece 1
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -713,6 +714,48 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // invite_owner. The result names the invite and holds no link.
+  const invited = await api.POST("/api/commands/invite_owner", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        person_id: id,
+      },
+    },
+  });
+  const inviteKind: "new" | "reset" | undefined = invited.data?.result.kind;
+  await api.POST("/api/commands/invite_owner", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        // @ts-expect-error the payload names a person, not an email
+        email: "owner@example.com",
+      },
+    },
+  });
+
+  // set_portal_access. `active` is a boolean.
+  const accessSet = await api.POST("/api/commands/set_portal_access", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        person_id: id,
+        active: false,
+      },
+    },
+  });
+  const accessActive: boolean | undefined = accessSet.data?.result.active;
+  await api.POST("/api/commands/set_portal_access", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        person_id: id,
+        // @ts-expect-error active is a boolean, not a word
+        active: "false",
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -733,5 +776,7 @@ export async function commandBodiesTypeCheck() {
     bankItemEntryId,
     transferEntryId,
     inTransitCents,
+    inviteKind,
+    accessActive,
   };
 }

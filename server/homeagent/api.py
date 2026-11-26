@@ -11,6 +11,7 @@ from actions.api import add_command_operations, on_validation_error
 from actions.api import router as actions_router
 from audit.api import router as audit_router
 from ledger.api import router as ledger_router
+from portal.api import router as portal_router
 from tenancy.api import router as tenancy_router
 
 api = NinjaAPI(title="homeagent", version="0.1.0", docs_url=None, openapi_url=None)
@@ -20,6 +21,7 @@ api.add_router("", tenancy_router)
 api.add_router("", actions_router)
 api.add_router("", audit_router)
 api.add_router("", ledger_router)
+api.add_router("", portal_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)
 # A command request with a bad body is audited before it is answered.

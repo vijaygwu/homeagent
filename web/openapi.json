@@ -1,6 +1,85 @@
 {
   "components": {
     "schemas": {
+      "ActivateIn": {
+        "properties": {
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "ActivateIn",
+        "type": "object"
+      },
+      "ActivityItemOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "charge",
+              "payment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "kind",
+          "description",
+          "amount_cents"
+        ],
+        "title": "ActivityItemOut",
+        "type": "object"
+      },
+      "ActivityPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ActivityPage",
+        "type": "object"
+      },
       "ApproveProposalPayload": {
         "additionalProperties": false,
         "properties": {
@@ -1517,6 +1596,49 @@
         "title": "Command_import_bank_statement_Response",
         "type": "object"
       },
+      "Command_invite_owner_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/InviteOwnerPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_invite_owner_Body",
+        "type": "object"
+      },
+      "Command_invite_owner_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/InviteOwnerResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_invite_owner_Response",
+        "type": "object"
+      },
       "Command_match_bank_line_Body": {
         "properties": {
           "idempotency_key": {
@@ -2117,6 +2239,49 @@
           "result"
         ],
         "title": "Command_set_ownership_Response",
+        "type": "object"
+      },
+      "Command_set_portal_access_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetPortalAccessPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_portal_access_Body",
+        "type": "object"
+      },
+      "Command_set_portal_access_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetPortalAccessResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_portal_access_Response",
         "type": "object"
       },
       "Command_set_residency_Body": {
@@ -2772,6 +2937,80 @@
         "title": "ImportBankStatementResult",
         "type": "object"
       },
+      "InviteDetailsOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "email"
+        ],
+        "title": "InviteDetailsOut",
+        "type": "object"
+      },
+      "InviteOwnerPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "title": "InviteOwnerPayload",
+        "type": "object"
+      },
+      "InviteOwnerResult": {
+        "properties": {
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "new",
+              "reset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "expires_at",
+          "kind"
+        ],
+        "title": "InviteOwnerResult",
+        "type": "object"
+      },
+      "LinkOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -2918,6 +3157,175 @@
           "bank_account_id"
         ],
         "title": "OpenBankAccountResult",
+        "type": "object"
+      },
+      "OwnerInviteOut": {
+        "properties": {
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "new",
+              "reset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expires_at",
+          "kind"
+        ],
+        "title": "OwnerInviteOut",
+        "type": "object"
+      },
+      "OwnerOut": {
+        "properties": {
+          "access_changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Changed At"
+          },
+          "invite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerInviteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_invite_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Invite Id"
+          },
+          "person": {
+            "$ref": "#/components/schemas/OwnerPersonOut"
+          },
+          "portal": {
+            "enum": [
+              "none",
+              "invited",
+              "active",
+              "disabled"
+            ],
+            "title": "Portal",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/OwnerUnitRef"
+          }
+        },
+        "required": [
+          "unit",
+          "person",
+          "portal",
+          "access_changed_at",
+          "last_invite_id",
+          "invite"
+        ],
+        "title": "OwnerOut",
+        "type": "object"
+      },
+      "OwnerPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "OwnerPage",
+        "type": "object"
+      },
+      "OwnerPersonOut": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "email"
+        ],
+        "title": "OwnerPersonOut",
+        "type": "object"
+      },
+      "OwnerUnitRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "OwnerUnitRef",
         "type": "object"
       },
       "PageParams": {
@@ -3087,6 +3495,182 @@
           "closed_at"
         ],
         "title": "PeriodOut",
+        "type": "object"
+      },
+      "PortalAssociationRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PortalAssociationRef",
+        "type": "object"
+      },
+      "PortalLoginIn": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "email",
+          "password"
+        ],
+        "title": "PortalLoginIn",
+        "type": "object"
+      },
+      "PortalMeOut": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/CompanyOut"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PortalPersonOut"
+          }
+        },
+        "required": [
+          "person",
+          "email",
+          "company"
+        ],
+        "title": "PortalMeOut",
+        "type": "object"
+      },
+      "PortalPersonOut": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "full_name"
+        ],
+        "title": "PortalPersonOut",
+        "type": "object"
+      },
+      "PortalUnitOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/PortalAssociationRef"
+          },
+          "balance_cents": {
+            "title": "Balance Cents",
+            "type": "integer"
+          },
+          "brought_forward_cents": {
+            "title": "Brought Forward Cents",
+            "type": "integer"
+          },
+          "has_ledger": {
+            "title": "Has Ledger",
+            "type": "boolean"
+          },
+          "owned_since": {
+            "format": "date",
+            "title": "Owned Since",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PortalUnitRef"
+          }
+        },
+        "required": [
+          "unit",
+          "association",
+          "owned_since",
+          "has_ledger",
+          "balance_cents",
+          "brought_forward_cents"
+        ],
+        "title": "PortalUnitOut",
+        "type": "object"
+      },
+      "PortalUnitRef": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "postal_code": {
+            "title": "Postal Code",
+            "type": "string"
+          },
+          "street": {
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "street",
+          "city",
+          "postal_code"
+        ],
+        "title": "PortalUnitRef",
+        "type": "object"
+      },
+      "PortalUnitsOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalUnitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "PortalUnitsOut",
         "type": "object"
       },
       "PostJournalEntryLinePayload": {
@@ -3919,6 +4503,39 @@
         "title": "SetOwnershipResult",
         "type": "object"
       },
+      "SetPortalAccessPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "active"
+        ],
+        "title": "SetPortalAccessPayload",
+        "type": "object"
+      },
+      "SetPortalAccessResult": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "SetPortalAccessResult",
+        "type": "object"
+      },
       "SetResidencyPayload": {
         "additionalProperties": false,
         "properties": {
@@ -4121,6 +4738,19 @@
           "company"
         ],
         "title": "StaffUserOut",
+        "type": "object"
+      },
+      "TokenIn": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenIn",
         "type": "object"
       },
       "TransferBetweenFundsPayload": {
@@ -4467,9 +5097,36 @@
         ],
         "title": "UpdateVendorResult",
         "type": "object"
+      },
+      "WeakPasswordOut": {
+        "properties": {
+          "error": {
+            "const": "weak_password",
+            "title": "Error",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "error",
+          "messages"
+        ],
+        "title": "WeakPasswordOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
+      "PortalSessionAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
+      },
       "StaffSessionAuth": {
         "in": "cookie",
         "name": "sessionid",
@@ -4677,6 +5334,80 @@
           }
         ],
         "summary": "List Bills"
+      }
+    },
+    "/api/associations/{association_id}/owners": {
+      "get": {
+        "description": "An association's units and who owns each today, with the state of\neach person's portal access: by unit label, then unit, then person, one\npage at a time.",
+        "operationId": "portal_api_list_owners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Owners"
       }
     },
     "/api/associations/{association_id}/periods": {
@@ -5985,6 +6716,91 @@
         "summary": "Command Import Bank Statement"
       }
     },
+    "/api/commands/invite_owner": {
+      "post": {
+        "description": "Run the invite_owner command as the signed-in staff user.",
+        "operationId": "command_invite_owner",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_invite_owner_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_invite_owner_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Invite Owner"
+      }
+    },
     "/api/commands/match_bank_line": {
       "post": {
         "description": "Run the match_bank_line command as the signed-in staff user.",
@@ -7175,6 +7991,91 @@
         "summary": "Command Set Ownership"
       }
     },
+    "/api/commands/set_portal_access": {
+      "post": {
+        "description": "Run the set_portal_access command as the signed-in staff user.",
+        "operationId": "command_set_portal_access",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_portal_access_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_portal_access_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Portal Access"
+      }
+    },
     "/api/commands/set_residency": {
       "post": {
         "description": "Run the set_residency command as the signed-in staff user.",
@@ -7623,6 +8524,364 @@
           }
         ],
         "summary": "Me"
+      }
+    },
+    "/api/portal-invites/{invite_id}/link": {
+      "post": {
+        "description": "Take the link of a usable invite, to hand to the owner. A POST,\nbecause each taking is recorded in the audit log under the staff\nmember's name.",
+        "operationId": "portal_api_take_invite_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Take Invite Link"
+      }
+    },
+    "/api/portal/activate": {
+      "post": {
+        "description": "Set a password with a link, and sign its person in, whoever the\nbrowser was signed in as before.",
+        "operationId": "portal_api_activate",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeakPasswordOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Activate"
+      }
+    },
+    "/api/portal/invite": {
+      "post": {
+        "description": "Whose password a link sets, for a link that still works.",
+        "operationId": "portal_api_invite_details",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteDetailsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Invite Details"
+      }
+    },
+    "/api/portal/login": {
+      "post": {
+        "description": "Sign an owner in to one company's portal, with email and password.",
+        "operationId": "portal_api_portal_login",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Portal Login"
+      }
+    },
+    "/api/portal/logout": {
+      "post": {
+        "description": "End the owner's session.",
+        "operationId": "portal_api_portal_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Portal Logout"
+      }
+    },
+    "/api/portal/me": {
+      "get": {
+        "description": "The signed-in owner and the company that manages their home.",
+        "operationId": "portal_api_portal_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Portal Me"
+      }
+    },
+    "/api/portal/units": {
+      "get": {
+        "description": "Every unit the signed-in person owns today, with what it owes or has\nin credit: by association name, then unit label, both by code point,\nthen unit.",
+        "operationId": "portal_api_portal_units",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalUnitsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Portal Units"
+      }
+    },
+    "/api/portal/units/{unit_id}/activity": {
+      "get": {
+        "description": "The charges and payments of a unit the signed-in person owns today,\nfrom the day their ownership began to today, newest first, one page at\na time. What happened before that day is not listed: it is the one\nfigure the units list gives as brought forward.",
+        "operationId": "portal_api_portal_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Unit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "PortalSessionAuth": []
+          }
+        ],
+        "summary": "Portal Activity"
       }
     },
     "/api/proposals": {
