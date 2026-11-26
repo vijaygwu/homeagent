@@ -154,6 +154,9 @@ def expected_counts(world: Json) -> dict[str, int]:
         "bank_line": 0,
         "bank_match": 0,
         "bank_reconciliation": 0,
+        # The loader makes no login to the owner portal and invites nobody.
+        "portal_user": 0,
+        "portal_invite": 0,
     }
 
 
