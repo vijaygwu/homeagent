@@ -10,6 +10,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 ### Where the spec, the merged code and the SDK did not fit
 
 1. **The SDK is `anthropic` 2.14.0, pinned as `anthropic>=2,<3`.** On 2026-11-26 the package index named 2.14.0 as the newest release, uploaded 2026-11-24. It sends API version `2026-10-21` and is built on `httpx2`. The lock file gained twelve packages, all its own dependencies, and changed no existing one. Every SDK call was written from the installed package's source: `messages.parse` with a Pydantic model as `output_format`, `output_config` for the effort, the client's `timeout`, `max_retries` and `http_client`, the typed errors, and the event hooks of the `httpx2` client.
+9. **Under `HA_TESTING` the agent's files are handed in, and a fixture run writes its record lines there.** A1-15a has runs on a fixture golden file write `measurement`, `rerun` and `inspected` lines; A1-17a has a fixture run write no line to `docs/evals/invoice-agent-runs.jsonl`. Both hold when "the tracked record" means the file in the repository: `agents/files.py` names the five files, and under `HA_TESTING` they cannot be reached at all unless a test hands in its own with `use_files`. A1-17a's test compares the repository's file before and after a fixture run on `test`.
 11. **Tests of existing code that changed, beyond what the spec's table names word for word.** `CompanyData` gained `email_id`, as children 6 and 7 added their ids. `actions/tests/world.py` gained a valid payload for `log_invoice_coding`, because `test_agent_cannot_call_control_commands` asks one of every control command. `test_control_commands_are_the_five_named` is now `..._six_named`, since its name held the count. Each is listed in `docs/progress/m1.md`.
 12. **A NUL character in an email makes `execute()` raise.** Found while testing, not changed: the audit entry of every call keeps the payload as JSON, and PostgreSQL's `jsonb` cannot hold `\u0000`. This is so for every command of the project, and over HTTP it is a 500 with nothing recorded. `server/actions/` is not this piece's to change. A validator on the email's fields would not help, because the refused payload is itself written to the audit log.
 
@@ -22,6 +23,14 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 17. **A second coding of one email ends `already_coded`,** decided by a read. Two codings that overlap are stopped by the unique key, and the second ends `duplicate`. The runner treats both as "another run coded it meanwhile", rolls back its own proposal and passes the email over.
 18. **`log_invoice_coding` has an HTTP operation,** as every registered command has. Every staff role gets 403 from it.
 
+### The spend guard
+
+32. **The ledger's lines.** `reserved` holds the attempt, the amount, the time, the model, the bytes, `max_tokens` and what the call is for; `settled` the cost, the four counts and the reserved bytes; `failed` the HTTP status; `cleared` the reason; `opening` the amount already spent. An attempt's id is a random UUID.
+33. **What counts as damage.** A file that does not end with a line feed, a line that is not JSON, and a line that does not follow from the lines before it: a kind that is none of the five, a settlement of an attempt that was never reserved or has ended already, a count below zero.
+34. **A command checks for a halt and for an open attempt before it marks anything,** as well as before every attempt. Otherwise a run on a set of 500 started within 15 minutes of a timeout would spend the set and then make no call.
+35. **An attempt that takes what is spent and reserved to exactly nine tenths of the limit is made.** "Would pass" is read as "would be more than".
+36. **A run's own limit counts each of its attempts at its cost once settled,** and at its reservation until then.
+
 ### The eval
 
 44. **`build_invoice_golden_set` always holds the file to the pinned hashes,** so it exits 1 for every world but seed 1 at full scale. It prints both hashes and the counts first.
@@ -32,6 +41,8 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 54. **The lines of three of the four sets are never shown by a test.** Where a check on them could fail, the test collects case ids and asserts on those. Only `dev` lines are compared whole, the spec's eleven among them.
 
 ## Alternatives considered
+
+- Item 9: a `--record` flag on the commands. A flag that redirects the record is a way to hide a run.
 
 ## Tradeoffs accepted
 
