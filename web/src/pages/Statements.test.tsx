@@ -510,7 +510,16 @@ test("shows the balance sheet of the latest closed month, fund by fund", async (
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
     `GET /api/associations/${ASSOCIATION_ID}/balance-sheet?period=2025-02`,
   ]);
-  expect(screen.getByRole("heading", { name: "Statements" })).toBeTruthy();
+  // The page's heading, then the link back to the associations page, as on
+  // the trial balance page.
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(heading.textContent).toBe("Statements");
+  expect(heading.nextElementSibling?.textContent).toBe("Associations");
+  expect(
+    screen
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([["Associations", "/associations"]]);
   expect(
     screen.getByRole("heading", { name: "Abbott Townhomes" }),
   ).toBeTruthy();
@@ -1085,10 +1094,5 @@ test("each association row links to its statements, which the app shows at its r
     screen
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([
-    ["Associations", "/associations"],
-    ["Trial balance", `/associations/${ASSOCIATION_ID}/trial-balance`],
-    ["Bills", `/associations/${ASSOCIATION_ID}/bills`],
-    ["Bank", `/associations/${ASSOCIATION_ID}/bank`],
-  ]);
+  ).toEqual([["Associations", "/associations"]]);
 });

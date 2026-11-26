@@ -551,14 +551,6 @@ export function Statements() {
       <h1>Statements</h1>
       <p className="page-links">
         <Link to="/associations">Associations</Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/trial-balance`}>
-          Trial balance
-        </Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/bills`}>Bills</Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/bank`}>Bank</Link>
       </p>
       {content()}
     </section>
