@@ -28,7 +28,17 @@ The recorded measurement, as a test states its card:
 - no_claim=one model, one day, made-up emails; about two points of
   uncertainty; says nothing about real invoices.
 
-No run has been made on a set of 500.
+## Run 20261126T191349358453Z: measurement on `test`
+
+- Date: 2026-11-26
+- Model: `claude-opus-5-5`
+- Instructions: `v2` (SHA-256 `ae19109e607dfec867b1b699b4fcd68e1f1e1101c65da0fb1f1401106fbad6c7`)
+- Set: `test`, measurement
+- Golden file SHA-256: `ecadb09402dea78581f812d2794c5c59a2282e660c6d2f2809636bf8f2f32d61`
+- Counts: right 500 (100.0%), wrong 0 (0.0%), handed over 0 (0.0%), unusable 0 (0.0%), error 0 (0.0%), of 500
+- Result: passed. A share near 95% of 500 is known to about two points either way.
+- Tokens: input 86911, output 83938, cache read 6888196, cache write 13804
+- Cost: 3.473163 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Other live runs
 
