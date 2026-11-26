@@ -430,6 +430,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/log_invoice_coding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Invoice Coding
+         * @description Run the log_invoice_coding command as the signed-in staff user.
+         */
+        post: operations["command_log_invoice_coding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/match_bank_line": {
         parameters: {
             query?: never;
@@ -524,6 +544,26 @@ export interface paths {
          * @description Run the post_journal_entry command as the signed-in staff user.
          */
         post: operations["command_post_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/receive_invoice_email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Receive Invoice Email
+         * @description Run the receive_invoice_email command as the signed-in staff user.
+         */
+        post: operations["command_receive_invoice_email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -804,6 +844,47 @@ export interface paths {
          * @description Run the update_vendor command as the signed-in staff user.
          */
         post: operations["command_update_vendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoice-emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invoice Emails
+         * @description The company's invoice emails, newest first, one page at a time.
+         */
+        get: operations["agents_api_list_invoice_emails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoice-emails/{email_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice Email
+         * @description One email and its coding. An email of another company and an id that
+         *     is no email's both answer 404.
+         */
+        get: operations["agents_api_get_invoice_email"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1493,6 +1574,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["ImportBankStatementResult"];
         };
+        /** Command_log_invoice_coding_Body */
+        Command_log_invoice_coding_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogInvoiceCodingPayload"];
+        };
+        /** Command_log_invoice_coding_Response */
+        Command_log_invoice_coding_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogInvoiceCodingResult"];
+        };
         /** Command_match_bank_line_Body */
         Command_match_bank_line_Body: {
             /** Idempotency Key */
@@ -1592,6 +1693,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["PostJournalEntryResult"];
+        };
+        /** Command_receive_invoice_email_Body */
+        Command_receive_invoice_email_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReceiveInvoiceEmailPayload"];
+        };
+        /** Command_receive_invoice_email_Response */
+        Command_receive_invoice_email_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReceiveInvoiceEmailResult"];
         };
         /** Command_reconcile_bank_account_Body */
         Command_reconcile_bank_account_Body: {
@@ -2047,6 +2168,186 @@ export interface components {
              */
             statement_id: string;
         };
+        /**
+         * InvoiceCodedOut
+         * @description An account or a fund, by code and name.
+         */
+        InvoiceCodedOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** InvoiceCodingOut */
+        InvoiceCodingOut: {
+            /** Coded At */
+            coded_at: string;
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person";
+            proposal: components["schemas"]["InvoiceProposalOut"] | null;
+            /** Reason */
+            reason: string | null;
+        };
+        /** InvoiceEmailDetailOut */
+        InvoiceEmailDetailOut: {
+            /** Body */
+            body: string;
+            coding: components["schemas"]["InvoiceCodingOut"] | null;
+            /** From Address */
+            from_address: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "proposed" | "needs_person" | "approved" | "rejected";
+            /** Subject */
+            subject: string;
+        };
+        /** InvoiceEmailListParams */
+        InvoiceEmailListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected") | null;
+        };
+        /** InvoiceEmailOut */
+        InvoiceEmailOut: {
+            /** From Address */
+            from_address: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "proposed" | "needs_person" | "approved" | "rejected";
+            /** Subject */
+            subject: string;
+        };
+        /** InvoiceEmailPage */
+        InvoiceEmailPage: {
+            /** Items */
+            items: components["schemas"]["InvoiceEmailOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * InvoiceNamedOut
+         * @description An association or a vendor, by id and name.
+         */
+        InvoiceNamedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** InvoiceProposalOut */
+        InvoiceProposalOut: {
+            account: components["schemas"]["InvoiceCodedOut"];
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["InvoiceNamedOut"];
+            /** Description */
+            description: string;
+            fund: components["schemas"]["InvoiceCodedOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            proposed_by: components["schemas"]["ProposedByOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            vendor: components["schemas"]["InvoiceNamedOut"];
+        };
+        /** LogInvoiceCodingPayload */
+        LogInvoiceCodingPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "coded" | "declined" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "blocked";
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** LogInvoiceCodingResult */
+        LogInvoiceCodingResult: {
+            /**
+             * Coding Id
+             * Format: uuid
+             */
+            coding_id: string;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -2287,6 +2588,30 @@ export interface components {
             agent_id: string;
             /** Name */
             name: string;
+        };
+        /** ReceiveInvoiceEmailPayload */
+        ReceiveInvoiceEmailPayload: {
+            /** Body */
+            body: string;
+            /** From Address */
+            from_address: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Source Key */
+            source_key: string;
+            /** Subject */
+            subject: string;
+        };
+        /** ReceiveInvoiceEmailResult */
+        ReceiveInvoiceEmailResult: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
         };
         /** ReconcileBankAccountPayload */
         ReconcileBankAccountPayload: {
@@ -3840,6 +4165,75 @@ export interface operations {
             };
         };
     };
+    command_log_invoice_coding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_invoice_coding_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_invoice_coding_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_match_bank_line: {
         parameters: {
             query?: never;
@@ -4136,6 +4530,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_post_journal_entry_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_receive_invoice_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_receive_invoice_email_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_receive_invoice_email_Response"];
                 };
             };
             /** @description Forbidden */
@@ -5147,6 +5610,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    agents_api_list_invoice_emails: {
+        parameters: {
+            query?: {
+                status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEmailPage"];
+                };
+            };
+        };
+    };
+    agents_api_get_invoice_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEmailDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

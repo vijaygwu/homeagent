@@ -69,6 +69,10 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 44. **`build_invoice_golden_set` always holds the file to the pinned hashes,** so it exits 1 for every world but seed 1 at full scale. It prints both hashes and the counts first.
 45. **A date in words has no leading zero on the day:** `March 8, 2026` and `8 Mar 2026`. The spec's examples do not show a one-digit day. The hashes settled it.
 
+### Reading and the page
+
+47. **The list reads the emails, then their codings, then those codings' proposals, each by id.** A filter is an `EXISTS` on the coding. No join of three fenced tables is asked for (0024, item 52).
+
 ### Tests
 
 51. **Where the tests are.** Support in `server/agents/tests/support.py`. `test_checks.py`, `test_grading.py` (unit); `test_commands.py`, `test_tables.py`, `test_runner.py` (A1-1 to A1-9); `test_model_client.py` (A1-10, A1-11); `test_api.py` (A1-12); `test_spend.py` (A1-17 and the money half of A1-5); `test_eval.py` (A1-15a, A1-15b, A1-17a); `server/world/tests/test_mail.py` (the renderer, A1-14, A1-15); `web/src/pages/InvoiceInbox.test.tsx` (A1-13); `web/e2e/invoice-inbox.spec.ts` (A1-20).

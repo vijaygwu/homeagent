@@ -1517,6 +1517,49 @@
         "title": "Command_import_bank_statement_Response",
         "type": "object"
       },
+      "Command_log_invoice_coding_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogInvoiceCodingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_invoice_coding_Body",
+        "type": "object"
+      },
+      "Command_log_invoice_coding_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogInvoiceCodingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_invoice_coding_Response",
+        "type": "object"
+      },
       "Command_match_bank_line_Body": {
         "properties": {
           "idempotency_key": {
@@ -1730,6 +1773,49 @@
           "result"
         ],
         "title": "Command_post_journal_entry_Response",
+        "type": "object"
+      },
+      "Command_receive_invoice_email_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReceiveInvoiceEmailPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_receive_invoice_email_Body",
+        "type": "object"
+      },
+      "Command_receive_invoice_email_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReceiveInvoiceEmailResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_receive_invoice_email_Response",
         "type": "object"
       },
       "Command_reconcile_bank_account_Body": {
@@ -2772,6 +2858,455 @@
         "title": "ImportBankStatementResult",
         "type": "object"
       },
+      "InvoiceCodedOut": {
+        "description": "An account or a fund, by code and name.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "InvoiceCodedOut",
+        "type": "object"
+      },
+      "InvoiceCodingOut": {
+        "properties": {
+          "coded_at": {
+            "title": "Coded At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "proposed",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "outcome",
+          "reason",
+          "model",
+          "coded_at",
+          "proposal"
+        ],
+        "title": "InvoiceCodingOut",
+        "type": "object"
+      },
+      "InvoiceEmailDetailOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "coding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceCodingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "proposed",
+              "needs_person",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "received_date",
+          "from_address",
+          "subject",
+          "body",
+          "status",
+          "coding"
+        ],
+        "title": "InvoiceEmailDetailOut",
+        "type": "object"
+      },
+      "InvoiceEmailListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "proposed",
+                  "needs_person",
+                  "approved",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "InvoiceEmailListParams",
+        "type": "object"
+      },
+      "InvoiceEmailOut": {
+        "properties": {
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "proposed",
+              "needs_person",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "received_date",
+          "from_address",
+          "subject",
+          "status"
+        ],
+        "title": "InvoiceEmailOut",
+        "type": "object"
+      },
+      "InvoiceEmailPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceEmailOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "InvoiceEmailPage",
+        "type": "object"
+      },
+      "InvoiceNamedOut": {
+        "description": "An association or a vendor, by id and name.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "InvoiceNamedOut",
+        "type": "object"
+      },
+      "InvoiceProposalOut": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/InvoiceCodedOut"
+          },
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/InvoiceNamedOut"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fund": {
+            "$ref": "#/components/schemas/InvoiceCodedOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "proposed_by": {
+            "$ref": "#/components/schemas/ProposedByOut"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/InvoiceNamedOut"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "proposed_by",
+          "association",
+          "vendor",
+          "account",
+          "fund",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "description"
+        ],
+        "title": "InvoiceProposalOut",
+        "type": "object"
+      },
+      "LogInvoiceCodingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "cache_read_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "disposition": {
+            "enum": [
+              "coded",
+              "declined",
+              "invalid_answer",
+              "refused",
+              "truncated",
+              "unparsed",
+              "blocked"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "input_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "proposed",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "email_id",
+          "agent_id",
+          "outcome",
+          "disposition",
+          "model",
+          "prompt_version",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "LogInvoiceCodingPayload",
+        "type": "object"
+      },
+      "LogInvoiceCodingResult": {
+        "properties": {
+          "coding_id": {
+            "format": "uuid",
+            "title": "Coding Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "coding_id"
+        ],
+        "title": "LogInvoiceCodingResult",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -3322,6 +3857,62 @@
           "name"
         ],
         "title": "ProposedByOut",
+        "type": "object"
+      },
+      "ReceiveInvoiceEmailPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "from_address": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "From Address",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "source_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source Key",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 500,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_key",
+          "received_date",
+          "from_address",
+          "subject",
+          "body"
+        ],
+        "title": "ReceiveInvoiceEmailPayload",
+        "type": "object"
+      },
+      "ReceiveInvoiceEmailResult": {
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id"
+        ],
+        "title": "ReceiveInvoiceEmailResult",
         "type": "object"
       },
       "ReconcileBankAccountPayload": {
@@ -5985,6 +6576,91 @@
         "summary": "Command Import Bank Statement"
       }
     },
+    "/api/commands/log_invoice_coding": {
+      "post": {
+        "description": "Run the log_invoice_coding command as the signed-in staff user.",
+        "operationId": "command_log_invoice_coding",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_invoice_coding_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_invoice_coding_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Invoice Coding"
+      }
+    },
     "/api/commands/match_bank_line": {
       "post": {
         "description": "Run the match_bank_line command as the signed-in staff user.",
@@ -6408,6 +7084,91 @@
           }
         ],
         "summary": "Command Post Journal Entry"
+      }
+    },
+    "/api/commands/receive_invoice_email": {
+      "post": {
+        "description": "Run the receive_invoice_email command as the signed-in staff user.",
+        "operationId": "command_receive_invoice_email",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_receive_invoice_email_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_receive_invoice_email_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Receive Invoice Email"
       }
     },
     "/api/commands/reconcile_bank_account": {
@@ -7598,6 +8359,129 @@
           }
         ],
         "summary": "Command Update Vendor"
+      }
+    },
+    "/api/invoice-emails": {
+      "get": {
+        "description": "The company's invoice emails, newest first, one page at a time.",
+        "operationId": "agents_api_list_invoice_emails",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "proposed",
+                    "needs_person",
+                    "approved",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceEmailPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Invoice Emails"
+      }
+    },
+    "/api/invoice-emails/{email_id}": {
+      "get": {
+        "description": "One email and its coding. An email of another company and an id that\nis no email's both answer 404.",
+        "operationId": "agents_api_get_invoice_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Email Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceEmailDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Get Invoice Email"
       }
     },
     "/api/me": {
