@@ -540,6 +540,515 @@ def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -
     ) == 842
 
 
+# The two tables under "What the founder should see" in
+# docs/specs/m1-7-bank-reconciliation.md, in cents, written out from the
+# spec: for each month the closing balance of each account, a debit as a
+# positive figure, the sum of the nine expense accounts of the trades in
+# the operating fund, the total of each side of each fund, and the four
+# reconciliations.
+SPEC_BALANCES = {
+    "2025-01-31": {
+        "operating_cash": 25_307_734,
+        "assessments_receivable": 138_800,
+        "operating_payable": -3_500_570,
+        "prepaid_assessments": -6_870_600,
+        "due_to_reserve": 0,
+        "operating_fund_balance": -14_157_600,
+        "operating_assessment_revenue": -7_078_800,
+        "expense_bank_fees": 2_500,
+        "reserve_cash": 81_056_565,
+        "due_from_operating": 0,
+        "reserve_payable": -509_241,
+        "reserve_fund_balance": -80_226_400,
+        "reserve_assessment_revenue": -2_359_600,
+        "reserve_interest_income": -254_471,
+        "expense_roofing": 0,
+        "expense_painting": 0,
+        "expense_paving": 2_293_147,
+    },
+    "2025-02-28": {
+        "operating_cash": 26_403_293,
+        "assessments_receivable": 173_500,
+        "operating_payable": -3_886_565,
+        "prepaid_assessments": -6_697_100,
+        "due_to_reserve": 0,
+        "operating_fund_balance": -14_157_600,
+        "operating_assessment_revenue": -14_157_600,
+        "expense_bank_fees": 5_000,
+        "reserve_cash": 83_168_294,
+        "due_from_operating": 0,
+        "reserve_payable": 0,
+        "reserve_fund_balance": -80_226_400,
+        "reserve_assessment_revenue": -4_719_200,
+        "reserve_interest_income": -515_841,
+        "expense_roofing": 0,
+        "expense_painting": 0,
+        "expense_paving": 2_293_147,
+    },
+}
+# (nine trade expenses of the operating fund, operating total of each side,
+# reserve total of each side).
+SPEC_TOTALS = {
+    "2025-01-31": (6_158_536, 31_607_570, 83_349_712),
+    "2025-02-28": (12_317_072, 38_898_865, 85_461_441),
+}
+# Per account: (statement closing, books, deposits in transit, outstanding
+# payments, the kinds of the outstanding payments).
+SPEC_RECONCILIATIONS = {
+    "2025-01-31": {
+        "operating": (25_323_637, 25_307_734, 763_400, 779_303, ["check"] * 4),
+        "reserve": (81_468_842, 81_056_565, 0, 412_277, ["check"]),
+    },
+    "2025-02-28": {
+        "operating": (
+            26_327_634,
+            26_403_293,
+            1_249_200,
+            1_173_541,
+            ["ach", *["check"] * 6],
+        ),
+        "reserve": (83_677_535, 83_168_294, 0, 509_241, ["check"]),
+    },
+}
+SPEC_COMMANDS = {"2025-01-31": 842, "2025-02-28": 1_507}
+RESERVE_ROLES = {
+    "reserve_cash",
+    "due_from_operating",
+    "reserve_payable",
+    "reserve_fund_balance",
+    "reserve_assessment_revenue",
+    "reserve_interest_income",
+    "expense_roofing",
+    "expense_painting",
+    "expense_paving",
+}
+
+
+@pytest.mark.parametrize("through", ["2025-01-31", "2025-02-28"])
+def test_the_oracle_gives_both_tables_of_the_spec(
+    full_world: Written, through: str
+) -> None:
+    """For `assoc-001` of seed 1 at full scale, through January and through
+    February 2025, the oracle gives every figure of the two tables under
+    "What the founder should see" in docs/specs/m1-7-bank-reconciliation.md,
+    to the cent: the closing balance of each of the 26 accounts, the four
+    reconciliations with the kinds of their outstanding payments, 842 and
+    1,507 commands, and 5 units owing and 193 in credit at the end of
+    February (L7-20)."""
+    found = expected(
+        full_world.world,
+        full_world.events,
+        "assoc-001",
+        datetime.date.fromisoformat(through),
+    )
+
+    # The first table. Every account that is not one of the nine trades of
+    # the operating fund is written out; those nine are given as a sum.
+    trades = {
+        role: cents
+        for role, cents in found.balances.items()
+        if role not in SPEC_BALANCES[through]
+    }
+    assert len(found.balances) == 26 and len(trades) == 9
+    assert all(role.startswith("expense_") for role in trades)
+    assert {
+        role: cents for role, cents in found.balances.items() if role not in trades
+    } == SPEC_BALANCES[through]
+    trade_expenses, operating_total, reserve_total = SPEC_TOTALS[through]
+    assert sum(trades.values()) == trade_expenses
+    assert all(cents > 0 for cents in trades.values())
+    columns = {"operating": [0, 0], "reserve": [0, 0]}
+    for role, cents in found.balances.items():
+        fund = "reserve" if role in RESERVE_ROLES else "operating"
+        columns[fund][0 if cents > 0 else 1] += abs(cents)
+    assert columns == {
+        "operating": [operating_total, operating_total],
+        "reserve": [reserve_total, reserve_total],
+    }
+
+    # The second table. In each row the statement's closing balance is the
+    # books' balance, less the deposits in transit, plus the outstanding
+    # payments.
+    assert set(found.bank) == {"operating", "reserve"}
+    for account, (
+        closing,
+        books,
+        in_transit,
+        outstanding,
+        kinds,
+    ) in SPEC_RECONCILIATIONS[through].items():
+        bank = found.bank[account]
+        assert (
+            bank.closing_balance_cents,
+            bank.ledger_balance_cents,
+            bank.deposits_in_transit_cents,
+            sum(cents for _, _, cents in bank.outstanding_payments),
+            [kind for kind, _, _ in bank.outstanding_payments],
+        ) == (closing, books, in_transit, outstanding, kinds), account
+        assert closing == books - in_transit + outstanding
+        assert bank.outstanding_payments == sorted(bank.outstanding_payments)
+    # Each statement opens with what the one before it closed with, or with
+    # the opening cash.
+    opening = {
+        "2025-01-31": {"operating": 14_157_600, "reserve": 80_226_400},
+        "2025-02-28": {
+            account: figures[0]
+            for account, figures in SPEC_RECONCILIATIONS["2025-01-31"].items()
+        },
+    }[through]
+    assert {
+        account: bank.opening_balance_cents for account, bank in found.bank.items()
+    } == opening
+
+    # The sentences under the tables.
+    assert (
+        3
+        + len(found.charges)
+        + len(found.payments)
+        + len(found.bills)
+        + len(found.approvals)
+        + len(found.vendor_payments)
+        + len(found.transfers)
+    ) == SPEC_COMMANDS[through]
+    assert [cents for _, cents, _ in found.transfers] == [2_359_600] * (
+        1 if through == "2025-01-31" else 2
+    )
+    if through == "2025-02-28":
+        owing = sum(1 for cents in found.unit_balances.values() if cents > 0)
+        in_credit = sum(1 for cents in found.unit_balances.values() if cents < 0)
+        assert (owing, in_credit) == (5, 193)
+
+
+# --- A hand-written world of two months, with a bank ---------------------------
+
+BANK_WORLD: dict[str, Any] = {
+    "associations": [
+        {
+            "key": "assoc-001",
+            "opening_operating_cash_cents": 100_000,
+            "opening_reserve_cash_cents": 50_000,
+        },
+        {
+            "key": "assoc-002",
+            "opening_operating_cash_cents": 7,
+            "opening_reserve_cash_cents": 9,
+        },
+    ],
+    "units": [
+        {"key": "unit-001-0001", "association": "assoc-001"},
+        {"key": "unit-001-0002", "association": "assoc-001"},
+    ],
+}
+
+
+def _transfer(seq: int, day: str, cents: int) -> dict[str, Any]:
+    return {
+        "type": "reserve_transfer",
+        "seq": seq,
+        "date": day,
+        "association": "assoc-001",
+        "amount_cents": cents,
+        "made_by": "staff-accountant-1",
+    }
+
+
+def _bank_line(
+    seq: int,
+    day: str,
+    account: str,
+    kind: str,
+    cents: int,
+    reference: str,
+    association: str = "assoc-001",
+) -> dict[str, Any]:
+    coming_in = kind in ("deposit", "interest") or (
+        kind == "transfer" and account == "reserve"
+    )
+    return {
+        "type": "bank_transaction",
+        "seq": seq,
+        "date": day,
+        "association": association,
+        "account": account,
+        "kind": kind,
+        "direction": "in" if coming_in else "out",
+        "amount_cents": cents,
+        "reference": reference,
+        "description": f"{kind} {reference}",
+    }
+
+
+def _statement(
+    seq: int,
+    period: str,
+    last: int,
+    account: str,
+    opening: int,
+    closing: int,
+    lines: int,
+) -> dict[str, Any]:
+    return {
+        "type": "bank_statement",
+        "seq": seq,
+        "date": f"{period}-{last}",
+        "association": "assoc-001",
+        "account": account,
+        "period": period,
+        "opening_balance_cents": opening,
+        "closing_balance_cents": closing,
+        "line_count": lines,
+    }
+
+
+def _due(seq: int, day: str, unit: str) -> dict[str, Any]:
+    return _assessment(seq, day, unit, day[:7])
+
+
+# Two months of one association, in file order: by date, then type. In
+# January: both units are billed 10,000 with a reserve share of 2,500; the
+# first pays by check on the 10th, which the bank shows on the 12th, and the
+# second pays 6,000 by bank transfer on the 30th, which reaches the bank in
+# February; a plumbing bill of 3,000 is paid by check 1001 on the 15th,
+# which clears on the 20th, and a roofing bill of 7,000 from the reserve
+# account by bank transfer on the 28th, which clears in February; 5,000 is
+# moved to the reserve account on the 25th; the bank takes a fee of 25 and
+# pays interest of 40. In February: both are billed again; the first pays
+# by card on the 3rd, shown on the 5th, and the second pays 4,000 by check
+# on the 27th, which is still on its way at the month's end; a plumbing
+# bill of 1,000 is paid by check 1002 on the 20th, which has not cleared;
+# 5,000 is moved again; the fee is 25 and the interest 41. The last line is
+# another association's, on the first day of March.
+BANK_EVENTS: list[dict[str, Any]] = [
+    _due(1, "2025-01-01", "unit-001-0001"),
+    _due(2, "2025-01-01", "unit-001-0002"),
+    _invoice(1, "2025-01-05", "vendor-001", "INV-A", "plumbing", "operating", 3_000),
+    _approval(1, "2025-01-06", "vendor-001", "INV-A", "staff-manager-1", "assoc-001"),
+    _invoice(2, "2025-01-08", "vendor-002", "INV-B", "roofing", "reserve", 7_000),
+    _approval(2, "2025-01-09", "vendor-002", "INV-B", "staff-manager-1", "assoc-001"),
+    _payment(1, "2025-01-10", "unit-001-0001", 10_000, "check"),
+    _bank_line(1, "2025-01-12", "operating", "deposit", 10_000, "DEP-check-2025-01-10"),
+    _vendor_payment(
+        1, "2025-01-15", "vendor-001", "INV-A", "operating", 3_000, 1001, None
+    ),
+    _bank_line(2, "2025-01-20", "operating", "check", 3_000, "1001"),
+    _bank_line(3, "2025-01-25", "operating", "transfer", 5_000, "TRF-2025-01"),
+    _bank_line(4, "2025-01-25", "reserve", "transfer", 5_000, "TRF-2025-01"),
+    _transfer(1, "2025-01-25", 5_000),
+    _vendor_payment(
+        2, "2025-01-28", "vendor-002", "INV-B", "reserve", 7_000, None, "ACH-000001"
+    ),
+    _payment(2, "2025-01-30", "unit-001-0002", 6_000, "ach"),
+    _statement(1, "2025-01", 31, "operating", 100_000, 101_975, 4),
+    _statement(2, "2025-01", 31, "reserve", 50_000, 55_040, 2),
+    _bank_line(5, "2025-01-31", "operating", "fee", 25, "FEE-2025-01"),
+    _bank_line(6, "2025-01-31", "reserve", "interest", 40, "INT-2025-01"),
+    _due(3, "2025-02-01", "unit-001-0001"),
+    _due(4, "2025-02-01", "unit-001-0002"),
+    _bank_line(7, "2025-02-01", "operating", "deposit", 6_000, "DEP-ach-2025-01-30"),
+    _bank_line(8, "2025-02-01", "reserve", "ach", 7_000, "ACH-000001"),
+    _payment(3, "2025-02-03", "unit-001-0001", 10_000, "card"),
+    _bank_line(9, "2025-02-05", "operating", "deposit", 10_000, "DEP-card-2025-02-03"),
+    _invoice(3, "2025-02-10", "vendor-001", "INV-C", "plumbing", "operating", 1_000),
+    _approval(3, "2025-02-11", "vendor-001", "INV-C", "staff-manager-1", "assoc-001"),
+    _vendor_payment(
+        3, "2025-02-20", "vendor-001", "INV-C", "operating", 1_000, 1002, None
+    ),
+    _bank_line(10, "2025-02-25", "operating", "transfer", 5_000, "TRF-2025-02"),
+    _bank_line(11, "2025-02-25", "reserve", "transfer", 5_000, "TRF-2025-02"),
+    _transfer(2, "2025-02-25", 5_000),
+    _payment(4, "2025-02-27", "unit-001-0002", 4_000, "check"),
+    _statement(3, "2025-02", 28, "operating", 101_975, 112_950, 4),
+    _statement(4, "2025-02", 28, "reserve", 55_040, 53_081, 3),
+    _bank_line(12, "2025-02-28", "operating", "fee", 25, "FEE-2025-02"),
+    _bank_line(13, "2025-02-28", "reserve", "interest", 41, "INT-2025-02"),
+    # Another association's line with a reference of this one's: it must
+    # not make the check of February look cleared.
+    _bank_line(14, "2025-02-28", "operating", "check", 1_000, "1002", "assoc-002"),
+]
+
+APPROVALS = [
+    ("vendor-001", "INV-A", "2025-01-06", "staff-manager-1"),
+    ("vendor-001", "INV-C", "2025-02-11", "staff-manager-1"),
+    ("vendor-002", "INV-B", "2025-01-09", "staff-manager-1"),
+]
+PAID_BY = "staff-accountant-1"
+CHECK_1001 = (
+    "vendor-001",
+    "INV-A",
+    "2025-01-15",
+    3_000,
+    "check",
+    1001,
+    None,
+    "operating",
+    PAID_BY,
+)
+CHECK_1002 = (
+    "vendor-001",
+    "INV-C",
+    "2025-02-20",
+    1_000,
+    "check",
+    1002,
+    None,
+    "operating",
+    PAID_BY,
+)
+BY_TRANSFER = (
+    "vendor-002",
+    "INV-B",
+    "2025-01-28",
+    7_000,
+    "ach",
+    None,
+    "ACH-000001",
+    "reserve",
+    PAID_BY,
+)
+
+
+def test_the_oracle_on_a_hand_written_world_of_two_months() -> None:
+    """Two months of one association with a bank, every figure written out
+    by hand: a transfer moves cash between the funds and clears what one
+    owes the other, a fee and interest reach the books, each statement is
+    the file's, and a payment is in transit or outstanding exactly while no
+    line of the bank dated by the day holds it."""
+    january = expected(BANK_WORLD, BANK_EVENTS, "assoc-001", datetime.date(2025, 1, 31))
+
+    assert january == Expected(
+        balances={
+            # 100,000 and receipts of 10,000 and 6,000, less a check of
+            # 3,000, a transfer of 5,000 and a fee of 25.
+            "operating_cash": 107_975,
+            # 50,000 and the transfer of 5,000 and interest of 40, less the
+            # 7,000 paid for the roof.
+            "reserve_cash": 48_040,
+            # The second unit was billed 10,000 and paid 6,000.
+            "assessments_receivable": 4_000,
+            "prepaid_assessments": 0,
+            # A reserve share of 5,000 was billed and 5,000 was moved.
+            "due_to_reserve": 0,
+            "due_from_operating": 0,
+            "operating_assessment_revenue": -15_000,
+            "reserve_assessment_revenue": -5_000,
+            "operating_payable": 0,
+            "reserve_payable": 0,
+            "operating_fund_balance": -100_000,
+            "reserve_fund_balance": -50_000,
+            "expense_bank_fees": 25,
+            "reserve_interest_income": -40,
+            **dict.fromkeys(EXPENSE_ROLES, 0),
+            "expense_plumbing": 3_000,
+            "expense_roofing": 7_000,
+        },
+        charges=[
+            ("unit-001-0001", "2025-01", "2025-01-01", 10_000, 2_500),
+            ("unit-001-0002", "2025-01", "2025-01-01", 10_000, 2_500),
+        ],
+        payments=[
+            ("unit-001-0001", "2025-01-10", 10_000, "check"),
+            ("unit-001-0002", "2025-01-30", 6_000, "ach"),
+        ],
+        bills=[
+            ("vendor-001", "INV-A", "2025-01-05", 3_000, "plumbing"),
+            ("vendor-002", "INV-B", "2025-01-08", 7_000, "roofing"),
+        ],
+        approvals=[APPROVALS[0], APPROVALS[2]],
+        vendor_payments=[CHECK_1001, BY_TRANSFER],
+        unit_balances={"unit-001-0001": 0, "unit-001-0002": 4_000},
+        vendor_payables={"vendor-001": 0, "vendor-002": 0},
+        transfers=[("2025-01-25", 5_000, "staff-accountant-1")],
+        bank={
+            # 101,975 at the bank: the books' 107,975 less the 6,000 that
+            # has not arrived.
+            "operating": BankExpected(100_000, 101_975, 4, 107_975, 6_000, []),
+            # 55,040 at the bank: the books' 48,040 and the 7,000 that has
+            # not left.
+            "reserve": BankExpected(
+                50_000, 55_040, 2, 48_040, 0, [("ach", "ACH-000001", 7_000)]
+            ),
+        },
+    )
+    assert len(january.balances) == 26
+    assert sum(january.balances.values()) == 0
+
+    february = expected(
+        BANK_WORLD, BANK_EVENTS, "assoc-001", datetime.date(2025, 2, 28)
+    )
+    assert february.balances == {
+        **january.balances,
+        # 107,975 and receipts of 10,000 and 4,000, less a check of 1,000,
+        # a transfer of 5,000 and a fee of 25.
+        "operating_cash": 115_950,
+        "reserve_cash": 53_081,
+        # The second unit was billed 20,000 and has paid 10,000.
+        "assessments_receivable": 10_000,
+        "operating_assessment_revenue": -30_000,
+        "reserve_assessment_revenue": -10_000,
+        "expense_bank_fees": 50,
+        "reserve_interest_income": -81,
+        "expense_plumbing": 4_000,
+    }
+    assert sum(february.balances.values()) == 0
+    assert february.transfers == [
+        ("2025-01-25", 5_000, "staff-accountant-1"),
+        ("2025-02-25", 5_000, "staff-accountant-1"),
+    ]
+    assert february.approvals == APPROVALS
+    assert february.vendor_payments == [CHECK_1001, CHECK_1002, BY_TRANSFER]
+    assert february.unit_balances == {"unit-001-0001": 0, "unit-001-0002": 10_000}
+    assert february.bank == {
+        # The 4,000 of the 27th is in transit and check 1002 is
+        # outstanding. The other association's line for a check 1002 is not
+        # this one's.
+        "operating": BankExpected(
+            101_975, 112_950, 4, 115_950, 4_000, [("check", "1002", 1_000)]
+        ),
+        # January's payment reached the bank on February 1.
+        "reserve": BankExpected(55_040, 53_081, 3, 53_081, 0, []),
+    }
+    for bank in (*january.bank.values(), *february.bank.values()):
+        assert bank.closing_balance_cents == (
+            bank.ledger_balance_cents
+            - bank.deposits_in_transit_cents
+            + sum(cents for _, _, cents in bank.outstanding_payments)
+        )
+
+    # A day that is not the last of its month: no statement is dated by it.
+    # On February 1 the deposit and the bank transfer of January have
+    # reached the bank; the day before, they have not.
+    first = expected(BANK_WORLD, BANK_EVENTS, "assoc-001", datetime.date(2025, 2, 1))
+    assert first.bank == {
+        "operating": BankExpected(None, None, None, 107_975, 0, []),
+        "reserve": BankExpected(None, None, None, 48_040, 0, []),
+    }
+    # On the day of the transfer, before the fee: the transfer is in the
+    # books, and the check of the 15th has cleared.
+    on_the_25th = expected(
+        BANK_WORLD, BANK_EVENTS, "assoc-001", datetime.date(2025, 1, 25)
+    )
+    assert (
+        on_the_25th.balances["operating_cash"],
+        on_the_25th.balances["reserve_cash"],
+        on_the_25th.balances["due_to_reserve"],
+        on_the_25th.balances["expense_bank_fees"],
+        on_the_25th.transfers,
+        on_the_25th.bank["operating"].outstanding_payments,
+    ) == (102_000, 55_000, 0, 0, [("2025-01-25", 5_000, PAID_BY)], [])
+    # The day before the transfer the operating fund owes the reserve fund
+    # its 5,000, and check 1001, issued on the 15th, was outstanding until
+    # the 20th.
+    before = expected(BANK_WORLD, BANK_EVENTS, "assoc-001", datetime.date(2025, 1, 24))
+    assert (before.balances["due_to_reserve"], before.transfers) == (-5_000, [])
+    on_the_19th = expected(
+        BANK_WORLD, BANK_EVENTS, "assoc-001", datetime.date(2025, 1, 19)
+    )
+    assert on_the_19th.bank["operating"].outstanding_payments == [
+        ("check", "1001", 3_000)
+    ]
+    assert on_the_19th.bank["operating"].deposits_in_transit_cents == 0
+
+
 def test_the_oracle_counts_only_events_dated_by_the_day_it_is_given() -> None:
     """A day earlier, the February assessment is not counted; a month later,
     the February payment and invoice are; and a day before any event the

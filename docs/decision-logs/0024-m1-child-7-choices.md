@@ -69,6 +69,17 @@ Each item is a place where the spec is silent, or where the spec and the code as
 40. **The two tables.** The statement: Date, Kind, Reference, Description, Money in, Money out, Matched. The kind `ach` reads "Bank transfer", as on the bills page. What is in transit and what is outstanding are each under a third-level heading, as a table of Date, Entry and Amount with a total, or the word "None." when there is nothing.
 41. **`choosePeriod` is exported from `TrialBalance.tsx`,** so the two pages choose their month by one rule. A row of the two lists has no id of its own, so its key is what it says followed by how many rows before it said the same.
 
+### Tests
+
+42. **Where the tests are.** Test support in `server/ledger/tests/banking.py`. New files: `test_bank_commands.py` (L7-1 to L7-9, L7-11, L7-11b and the roles), `test_bank_reconcile.py` (L7-10), `test_bank_close.py` (L7-12), `test_bank_tables.py` (L7-14), `test_bank_properties.py`, `test_bank_real_commit.py` (L7-11a) and `test_bank_api.py` (L7-15) under `server/ledger/tests/`; `server/world/tests/test_replay_bank.py` (L7-17 to L7-19c); `web/src/pages/Bank.test.tsx` (L7-16) and `web/e2e/bank.spec.ts` (L7-21). The eight kinds of damage of L7-13 are a third table, `BANK_DAMAGE`, in `test_checks.py`, beside the nine and the seven, for the reason 0023 item 1 gives.
+43. **Every test of `test_bank_commands.py` ends with the five checks on every date,** by an autouse fixture, as child 6's command tests do with four. The tests that write unsound rows by raw SQL are therefore in files of their own.
+44. **`test_concurrent_bank_commands` has four cases, not three:** the opening and the close of the first month are raced in both orders. The transfer and the vendor payment that share the cash are raced in both orders as well.
+45. **The property test draws more than the spec's row names:** an optional fee and optional interest, and where each line reaches the bank. It holds the three figures of the books against figures it works out itself from what the statement leaves out, and then closes the month.
+46. **In the test of L7-19c the admin records the fee.** The small world has no accountant. The statement is there because a `reconcile_month` was stopped straight after its first command: a statement taken in by a person under another key would end `already_imported` (item 29).
+47. **The test of L7-19b rewrites the small world's events:** the monthly association's January transfer becomes two of half its amount on the same day, the bank shows one of them that day and the other on February 3, on February's statement, and the four statements' balances follow.
+48. **L7-18's third case, "`reconcile_month` was not run", requires a set of checks to be among those that fail, not an exact set.** Whether the reserve account's outstanding payments differ from the oracle's when nothing is matched depends on whether any of its payments has reached the bank.
+49. **`test_the_oracle_gives_the_january_figures_of_the_spec` now holds this spec's January column,** with the transfer, the fee and the interest, and 842 commands; `test_the_oracle_gives_both_tables_of_the_spec` holds both tables in full for both months. Without them nothing but a person reading the script's output holds L7-20's "with the tables above".
+
 ## Alternatives considered
 
 - Item 4: a second table of five checks in `test_checks.py`, with the four left in `documents.py`. Every test that calls `problems()` would then still run four, which is not "wherever a test runs every check".
