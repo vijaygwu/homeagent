@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "actions",
     "audit",
     "ledger",
+    "portal",
     "world",
 ]
 
@@ -89,6 +90,7 @@ AUTH_USER_MODEL = "accounts.StaffUser"
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     "accounts.backends.StaffBackend",
+    "portal.backends.PortalBackend",
 ]
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",

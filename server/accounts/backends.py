@@ -27,6 +27,11 @@ class StaffBackend:
     ) -> StaffUser | None:
         if username is None or password is None:
             return None
+        # A name that starts with `portal:` is an owner's, and the portal's
+        # backend answers for it. Refused before any lookup or hashing, so
+        # that this backend does nothing at all for the other kind of name.
+        if username.startswith("portal:"):
+            return None
         with connection.cursor() as cursor:
             cursor.execute("SELECT id, company_id FROM staff_lookup(%s)", [username])
             row = cursor.fetchone()
