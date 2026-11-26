@@ -150,7 +150,7 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
       setRejecting(false);
       await onRefresh();
     } else if (answer.kind === "unknown") {
-      setStale(true);
+      // Still busy, so nothing can be submitted while the email is fetched.
       await refreshAfterNoAnswer();
     } else {
       setMessage(refusalText(answer.status, answer.errorCode));
