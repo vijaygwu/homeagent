@@ -2,8 +2,8 @@
 statement by fund against the budget, owners' balances by age, and vendors'
 bills by age.
 
-This module holds the SQL and builds the response bodies. It handles no
-request and builds no response: the endpoints of `statements_api.py` and
+This module holds the SQL, returns each statement as a plain dictionary,
+and holds no endpoint: the endpoints of `statements_api.py` and
 `manage.py verify_statements` call the same four functions. Each takes an
 association and the first day of a month, runs exactly one SQL statement,
 so that a statement is one moment of the database even at READ COMMITTED,

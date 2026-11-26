@@ -430,7 +430,7 @@ def budget_checks(
             "budget_problems",
             not problems,
             "no problem",
-            f"{len(problems)} problems, the first: {problems[0]}"
+            f"{len(problems)} reported, the first: {problems[0]}"
             if problems
             else "no problem",
         ),

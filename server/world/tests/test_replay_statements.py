@@ -4,8 +4,10 @@ and quarterly billing, and `verify_statements` shown able to fail (L8-17
 and L8-18 of docs/specs/m1-8-budgets-statements.md)."""
 
 import datetime
+from collections.abc import Callable
 from pathlib import Path
-from uuid import UUID
+from typing import Any, cast
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -13,10 +15,13 @@ from actions.models import CommandResult
 from actions.tests.world import table_counts, table_rows
 from audit.models import AuditEntry
 from ledger import statements
-from ledger.models import Account, Budget, BudgetLine
+from ledger.models import Account, Budget, BudgetLine, Period
+from ledger.tests.books import books_of
+from ledger.tests.budgeting import raw_budget
 from tenancy.context import set_company
 from world.budget import world_budget
 from world.loader import ID_MAP_FILE, write_json
+from world.management.commands import verify_statements as verifier
 from world.oracle_statements import expected_statements
 from world.tests.conftest import Written
 from world.tests.loading import (
@@ -460,21 +465,19 @@ def test_adopt_world_budget_adopts_the_worlds_budget_once(
 
 @pytest.mark.django_db
 def test_adopt_world_budget_expecting_a_replay(folder: Path) -> None:
-    """On a folder loaded afresh, the first run with --expect-replay adopts
-    the budget and exits 1, and the second exits 0 and changes nothing
-    (L8-17)."""
-    _ok(replay(folder, MONTHLY))
+    """On a folder loaded and replayed through 2025-01-31 afresh, the first
+    run with --expect-replay adopts the budget and exits 1, and the second
+    exits 0 and changes nothing (L8-17)."""
+    _ok(replay(folder, MONTHLY, through="2025-01-31"))
     set_company(_company(folder))
     assert not Budget.objects.exists()
 
     first = adopt_world_budget(folder, MONTHLY, "--expect-replay")
     assert first.exit_code == 1
-    # The line the command prints, and then why it exits 1.
-    assert first.output == (
-        f"{MONTHLY} 2025: adopt_budget ended executed\n"
-        f"adopt_world_budget: {MONTHLY} 2025: the call was expected to be a "
-        "replay and was carried out"
-    )
+    # The line the command prints, and then the same line as the error it
+    # exits 1 with: without ` (replayed)`, so the call was carried out.
+    line = f"{MONTHLY} 2025: adopt_budget ended executed"
+    assert first.output == f"{line}\n{line}"
     set_company(_company(folder))
     budget = Budget.objects.get()
     assert budget.association_id == _association_id(folder, MONTHLY)
@@ -490,10 +493,11 @@ def test_adopt_world_budget_expecting_a_replay(folder: Path) -> None:
 
 @pytest.mark.django_db
 def test_adopt_world_budget_says_how_a_refused_call_ended(folder: Path) -> None:
-    """A call that is refused prints its outcome and then its code, and
-    exits 1, with the flag and without it: here the year's budget was
-    adopted under another key, that of a copy of the folder whose
-    world.json names another seed."""
+    """A call that is refused prints its outcome and then its code, with no
+    detail after it, and exits 1 with that line again as the error, with
+    the flag and without it: here the year's budget was adopted under
+    another key, that of a copy of the folder whose world.json names
+    another seed."""
     _ok(replay(folder, MONTHLY))
     assert _ok(adopt_world_budget(folder, MONTHLY)) == (
         f"{MONTHLY} 2025: adopt_budget ended executed\n"
@@ -505,13 +509,11 @@ def test_adopt_world_budget_says_how_a_refused_call_ended(folder: Path) -> None:
     set_company(_company(folder))
     rows, counts = table_rows(), table_counts()
 
+    line = f"{MONTHLY} 2025: adopt_budget ended rejected_invalid (already_adopted)"
     for calls, flags in enumerate(((), ("--expect-replay",)), start=1):
         refused = adopt_world_budget(other_seed, MONTHLY, *flags)
         assert refused.exit_code == 1
-        assert refused.output == (
-            f"{MONTHLY} 2025: adopt_budget ended rejected_invalid (already_adopted)\n"
-            f"adopt_world_budget: {MONTHLY} 2025: the call did not end executed"
-        )
+        assert refused.output == f"{line}\n{line}"
         # A refused call leaves its audit entry, and nothing else.
         set_company(_company(folder))
         assert table_counts() == {
@@ -554,6 +556,182 @@ def test_verify_statements_names_a_key_the_id_map_does_not_hold(
     assert f"all {CHECKS_PRINTED} checks hold" in _ok(
         verify_statements(folder, MONTHLY)
     )
+
+
+@pytest.mark.django_db
+def test_verify_statements_takes_an_open_month(folder: Path) -> None:
+    """The month may be open or closed: once January is replayed and
+    reconciled and the budget adopted, its statements verify before the
+    month is closed, and after it with the same lines."""
+    _ok(replay(folder, MONTHLY, through="2025-01-31"))
+    _ok(reconcile_month(folder, MONTHLY, "2025-01"))
+    _ok(adopt_world_budget(folder, MONTHLY))
+    association_id = _association_id(folder, MONTHLY)
+
+    def status() -> str:
+        set_company(_company(folder))
+        return Period.objects.get(
+            association_id=association_id, first_day=datetime.date(2025, 1, 1)
+        ).status
+
+    assert status() == "open"
+    while_open = _ok(verify_statements(folder, MONTHLY))
+    assert f"{MONTHLY} 2025-01: all {CHECKS_PRINTED} checks hold" in while_open
+    _ok(close_month(folder, MONTHLY, "2025-01"))
+    assert status() == "closed"
+    assert _ok(verify_statements(folder, MONTHLY)) == while_open
+
+
+# What a statement says that the books built by commands never make it say:
+# each is the body of one statement, changed after the real function made
+# it, with the checks that must then fail and no other.
+Body = dict[str, Any]
+Statement = Callable[[UUID, datetime.date], Body | None]
+
+
+def _fund(body: Body, code: str) -> Body:
+    (fund,) = [fund for fund in body["funds"] if fund["code"] == code]
+    return cast(Body, fund)
+
+
+def _a_fund_out_of_balance(body: Body) -> list[str]:
+    _fund(body, "operating")["total_liabilities_and_fund_balance_cents"] += 1
+    return ["operating balance sheet", "operating fund in balance"]
+
+
+def _an_account_too_many(body: Body) -> list[str]:
+    _fund(body, "reserve")["assets"].append(
+        {"code": "1999", "name": "No such account", "amount_cents": 0}
+    )
+    return ["balance sheet accounts"]
+
+
+def _an_account_left_out(body: Body) -> list[str]:
+    del _fund(body, "operating")["expense_accounts"][0]
+    return ["income statement accounts"]
+
+
+def _the_receivable_account_moved(body: Body) -> list[str]:
+    body["receivable_account_cents"] += 1
+    return ["receivable and prepaid accounts", "owners' balances agree with the books"]
+
+
+def _a_unit_left_out(body: Body) -> list[str]:
+    del body["items"][0]
+    return ["owners' balances by unit"]
+
+
+def _a_unit_too_many(body: Body) -> list[str]:
+    body["items"].append(
+        {**body["items"][0], "unit": {"id": uuid4(), "label": "No such unit"}}
+    )
+    return ["owners' balances by unit"]
+
+
+def _a_payable_account_moved(body: Body) -> list[str]:
+    _fund(body, "reserve")["payable_account_cents"] += 1
+    return ["reserve payable account", "reserve vendors' bills agree with the books"]
+
+
+def _a_vendor_left_out(body: Body) -> list[str]:
+    del _fund(body, "operating")["items"][0]
+    return ["operating vendors' bills by vendor"]
+
+
+def _a_vendor_too_many(body: Body) -> list[str]:
+    owed = _fund(body, "operating")["items"][0]
+    _fund(body, "reserve")["items"].append(
+        {**owed, "vendor": {"id": uuid4(), "name": "No such vendor"}}
+    )
+    return ["reserve vendors' bills by vendor"]
+
+
+SAID = {
+    "a fund out of balance": ("balance sheet", _a_fund_out_of_balance),
+    "an account too many": ("balance sheet", _an_account_too_many),
+    "an account left out": ("income statement", _an_account_left_out),
+    "the receivable account moved": (
+        "owners' balances by age",
+        _the_receivable_account_moved,
+    ),
+    "a unit left out": ("owners' balances by age", _a_unit_left_out),
+    "a unit too many": ("owners' balances by age", _a_unit_too_many),
+    "a payable account moved": ("vendors' bills by age", _a_payable_account_moved),
+    "a vendor left out": ("vendors' bills by age", _a_vendor_left_out),
+    "a vendor too many": ("vendors' bills by age", _a_vendor_too_many),
+}
+
+
+@pytest.mark.parametrize("said", list(SAID))
+@pytest.mark.django_db
+def test_verify_statements_holds_a_statement_to_itself_and_to_every_row(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, said: str
+) -> None:
+    """`verify_statements` fails the checks that say so, and no other, when
+    a statement says a fund is out of balance, when an aging statement's
+    control account is a cent away from its total, and when an account, a
+    unit or a vendor is on one side only: left out of the statement, or in
+    it and not in the oracle's leaves. Sound books never say any of these,
+    so the body of one statement is changed after the real function made
+    it."""
+    _month_replayed(folder, MONTHLY)
+    _ok(adopt_world_budget(folder, MONTHLY))
+    assert f"all {CHECKS_PRINTED} checks hold" in _ok(
+        verify_statements(folder, MONTHLY)
+    )
+    name, change = SAID[said]
+    expected: list[str] = []
+
+    def changed(real: Statement) -> Statement:
+        def statement(association_id: UUID, day: datetime.date) -> Body | None:
+            body = real(association_id, day)
+            assert body is not None
+            expected.extend(change(body))
+            return body
+
+        return statement
+
+    real_statements = verifier.STATEMENTS
+    assert name in [known for known, _ in real_statements]
+    monkeypatch.setattr(
+        verifier,
+        "STATEMENTS",
+        tuple(
+            (known, changed(real) if known == name else real)
+            for known, real in real_statements
+        ),
+    )
+    refused = verify_statements(folder, MONTHLY)
+    assert refused.exit_code == 1, refused.output
+    assert expected and failed_checks(refused.output) == expected
+    assert f"{MONTHLY} 2025-01: {len(expected)} of {CHECKS_PRINTED} checks failed" in (
+        refused.output
+    )
+    # With the real functions back the month verifies again.
+    monkeypatch.setattr(verifier, "STATEMENTS", real_statements)
+    assert f"all {CHECKS_PRINTED} checks hold" in _ok(
+        verify_statements(folder, MONTHLY)
+    )
+
+
+@pytest.mark.django_db
+def test_verify_statements_runs_the_ledgers_check_of_its_budgets(folder: Path) -> None:
+    """A budget the ledger's own check reports fails `budget_problems` and
+    no other check: here a budget of another year with no line at all,
+    written by raw SQL, beside the year's own, which is as it was."""
+    _month_replayed(folder, MONTHLY)
+    _ok(adopt_world_budget(folder, MONTHLY))
+    set_company(_company(folder))
+    raw_budget(books_of(_association_id(folder, MONTHLY)), "2026-01", months=0)
+
+    refused = verify_statements(folder, MONTHLY)
+    assert refused.exit_code == 1
+    assert failed_checks(refused.output) == ["budget_problems"]
+    assert (
+        "FAILED  budget_problems: expected no problem, found 1 reported, the "
+        "first: budget for the year from 2026-01: it has no line at all"
+    ) in refused.output
+    assert f"{MONTHLY} 2025-01: 1 of {CHECKS_PRINTED} checks failed" in refused.output
 
 
 @pytest.mark.django_db

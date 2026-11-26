@@ -28,8 +28,10 @@ event file, matches them, records the fees and the interest on them, and
 reconciles each account, one command per transaction.
 
 This module is also the one place outside the loader and the tests that
-builds the system actor: `manage.py close_month` and `manage.py
-reconcile_month` get it here too.
+builds the system actor: `manage.py close_month`, `manage.py
+reconcile_month` and `manage.py adopt_world_budget` get it here too. The
+last runs `adopt_world_budget()`, which adopts the world's budget for one
+year in one `adopt_budget` call and is no part of `replay()`.
 """
 
 import calendar
