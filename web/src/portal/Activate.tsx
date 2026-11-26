@@ -1,0 +1,220 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { type PortalMe, portalApi } from "./client";
+import { rememberCompany } from "./company";
+import {
+  PORTAL_DATA_KEY,
+  PORTAL_SESSION_KEY,
+  usePortalSession,
+} from "./session";
+
+const DEAD_LINK =
+  "This link has expired or has already been used. Ask your management company for a new one.";
+const EMAIL_TAKEN =
+  "This email already has a login. Ask your management company for help.";
+const FAILED = "Could not set the password. Reload the page and try again.";
+const MISMATCH = "The two passwords are not the same.";
+
+/** The token of a link, from the part of the address after `#`. */
+function tokenFrom(hash: string): string | null {
+  const token = new URLSearchParams(hash.replace(/^#/, "")).get("token");
+  return token ? token : null;
+}
+
+/** What the page knows about the link it was opened with. */
+type Link =
+  | { state: "asking" }
+  | { state: "usable"; email: string }
+  | { state: "dead" }
+  | { state: "failed" };
+
+/**
+ * The page an invite link opens: it says whose password is being set and
+ * sets it. Who is signed in plays no part in it: it works the same for a
+ * visitor who is signed in, and setting the password signs in as the
+ * link's person.
+ */
+export function Activate() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // Read once, when the page opens, and kept in memory only.
+  const [token] = useState(() => tokenFrom(location.hash));
+  const [link, setLink] = useState<Link>(
+    token === null ? { state: "dead" } : { state: "asking" },
+  );
+  const [password, setPassword] = useState("");
+  const [repeated, setRepeated] = useState("");
+  // One sentence of the page's own, or the list of what the server said is
+  // wrong with the password.
+  const [problem, setProblem] = useState<string | string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The portal asks for the CSRF cookie and then who is signed in, once,
+  // when it starts, on this path as on every other. This page waits for
+  // that, because its own requests need the cookie; who it was does not
+  // matter to it.
+  const session = usePortalSession();
+  const started = session.isSuccess;
+
+  // At once, the token is taken out of the address, so that it is not left
+  // in the address bar or in the back and forward history.
+  useEffect(() => {
+    if (location.hash !== "") {
+      navigate("/portal/activate", { replace: true });
+    }
+  }, [location.hash, navigate]);
+
+  // Ask whose link this is, once the portal has started.
+  useEffect(() => {
+    if (token === null || !started) {
+      return;
+    }
+    let left = false;
+    async function ask(asked: string) {
+      try {
+        const { data, response } = await portalApi.POST("/api/portal/invite", {
+          body: { token: asked },
+        });
+        if (left) {
+          return;
+        }
+        if (data) {
+          setLink({ state: "usable", email: data.email });
+        } else {
+          setLink({ state: response.status === 404 ? "dead" : "failed" });
+        }
+      } catch {
+        if (!left) {
+          setLink({ state: "failed" });
+        }
+      }
+    }
+    ask(token);
+    return () => {
+      left = true;
+    };
+  }, [token, started]);
+
+  async function signedIn(owner: PortalMe) {
+    // Whoever was signed in to the portal before is not any more: drop what
+    // was loaded for them, and any answer still on its way about them.
+    await queryClient.cancelQueries({ queryKey: PORTAL_SESSION_KEY });
+    queryClient.removeQueries({ queryKey: [PORTAL_DATA_KEY] });
+    queryClient.setQueryData(PORTAL_SESSION_KEY, owner);
+    // Kept in this browser, so that the owner can be led back to their
+    // company's sign-in address when the session is over.
+    rememberCompany(owner.company.id);
+    navigate("/portal");
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (token === null || busy) {
+      return;
+    }
+    // Checked before anything is sent.
+    if (password !== repeated) {
+      setProblem(MISMATCH);
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const { data, error, response } = await portalApi.POST(
+        "/api/portal/activate",
+        { body: { token, password } },
+      );
+      if (data) {
+        await signedIn(data);
+        return;
+      }
+      if (response.status === 404) {
+        setLink({ state: "dead" });
+      } else if (
+        response.status === 400 &&
+        error &&
+        "messages" in error &&
+        error.messages.length > 0
+      ) {
+        setProblem(error.messages);
+      } else if (response.status === 409) {
+        setProblem(EMAIL_TAKEN);
+      } else {
+        setProblem(FAILED);
+      }
+    } catch {
+      setProblem(FAILED);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The portal could not start: nothing can be asked about the link.
+  if (link.state === "asking" && session.isError) {
+    return (
+      <main className="signin">
+        <p className="error" role="alert">
+          {FAILED}
+        </p>
+      </main>
+    );
+  }
+  if (link.state === "asking") {
+    return (
+      <main className="signin">
+        <p className="status">Loading…</p>
+      </main>
+    );
+  }
+  if (link.state !== "usable") {
+    return (
+      <main className="signin">
+        <p className="error" role="alert">
+          {link.state === "dead" ? DEAD_LINK : FAILED}
+        </p>
+      </main>
+    );
+  }
+  return (
+    <main className="signin">
+      <h1>Set a password for {link.email}</h1>
+      <form onSubmit={submit}>
+        <label htmlFor="new-password">Password</label>
+        <input
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <label htmlFor="repeat-password">Repeat password</label>
+        <input
+          id="repeat-password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={repeated}
+          onChange={(event) => setRepeated(event.target.value)}
+        />
+        {problem !== null && (
+          <div className="error" role="alert">
+            {typeof problem === "string" ? (
+              problem
+            ) : (
+              <ul>
+                {problem.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <button type="submit" disabled={busy}>
+          Set password
+        </button>
+      </form>
+    </main>
+  );
+}
