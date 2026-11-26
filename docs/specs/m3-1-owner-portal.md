@@ -104,7 +104,7 @@ In `server/portal/commands/`, registered when the app is ready, as the ledger's 
 **`invite_owner`**: roles `admin`, `manager`. Payload `{person_id}`.
 
 1. `no_email` if the person has no email. `not_an_owner` if the person owns no unit today. `login_disabled` if the person has a login whose `is_active` is false. `email_in_use` if another person of the same company has a login with that email. A login at another company is not looked for.
-2. Insert the invite with the person's email in lowercase and the caller as `invited_by`.
+2. Insert the invite with the person's email, trimmed and in lowercase, and the caller as `invited_by`.
 
 Result: `{invite_id, expires_at, kind}`, and nothing else. `kind` is `reset` for a person whose login has a password and `new` otherwise. `expires_at` is written as the audit log writes a time, with `iso_utc`. The result holds no link.
 
@@ -122,7 +122,7 @@ New error codes, each answering 409 over HTTP: `no_email`, `not_an_owner`, `logi
 
 `server/portal/logins.py` is the only code that creates or changes a `portal_user`. Its functions do the database work with no request, so that the fixture and the command can call them, and the endpoints below wrap them.
 
-The token of an invite is `django.core.signing.dumps({"c": <company id>, "i": <invite id>}, salt="portal.invite")`. The link is `/portal/activate#token=<token>`. The invite's own row decides whether it still works.
+The token of an invite is `django.core.signing.dumps({"c": <company id>, "i": <invite id>}, salt="portal.invite")`, with both ids as text. The link is `/portal/activate#token=<token>`. The invite's own row decides whether it still works. A token cannot be guessed, since it is signed with the server's secret, so the two endpoints that take one count no failures and lock nothing.
 
 Setting a password, given a token and a password:
 
@@ -232,7 +232,7 @@ A charge's date is its `due_date` and its description "Assessment <period_label>
 
 ### Fixture
 
-In `build_company`, the `create_person` call for the first person gains an email at `example.com` that differs between the two test companies; this one existing line may change. As its last steps the fixture invites that person as the admin and sets a password through `server/portal/logins.py`, so that both tables hold a row for both test companies. `FENCED_TABLES` gains `portal_user` and `portal_invite` with 1 each, and the counts that rise: `command_result` by one, and `audit_entry` by two, with the comment above them. `expected_counts()` in `server/world/tests/loading.py` gains both tables with 0: the loader makes no login.
+In `build_company`, the `create_person` call for the first person gains an email at `example.com` that differs between the two test companies; this one existing line may change. As its last steps the fixture invites that person as the admin and sets a password through `server/portal/logins.py`, the same password it gives its staff, so that both tables hold a row for both test companies. It takes no link. `FENCED_TABLES` gains `portal_user` and `portal_invite` with 1 each, and the counts that rise: `command_result` by one, and `audit_entry` by two, with the comment above them. `expected_counts()` in `server/world/tests/loading.py` gains both tables with 0: the loader makes no login.
 
 A test makes an expired invite, or an older one, by inserting a row as the app role with `created_at` and `expires_at` in the past. No clock is moved and no row is updated.
 
