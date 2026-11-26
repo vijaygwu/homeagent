@@ -1,0 +1,221 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+
+// The synthetic company at full scale for seed 1, after
+// scripts/check_month_close.sh has replayed the events of `assoc-001`
+// through a day and closed that month. The test reads the files the replay
+// read, which the `e2e` service sees at /repo, and names from them one bill
+// that the replay left open. It works that bill from open to paid, so it
+// passes once for each database `make check` builds.
+const WORLD_DIR = "/repo/var/world/seed-1-full";
+const ASSOCIATION_KEY = "assoc-001";
+const MANAGER_EMAIL = "manager1@example.com";
+const ACCOUNTANT_EMAIL = "accountant1@example.com";
+// The columns of the bills table that the test reads.
+const STATUS_COLUMN = 6;
+const ACTION_COLUMN = 7;
+const VERSION_4_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+type WorldEvent = {
+  type: string;
+  seq: number;
+  date: string;
+  association: string;
+  vendor: string;
+  invoice_number: string;
+};
+
+function associationName(): string {
+  const world = JSON.parse(readFileSync(`${WORLD_DIR}/world.json`, "utf8"));
+  const association = world.associations.find(
+    (entry: { key: string }) => entry.key === ASSOCIATION_KEY,
+  );
+  return association.name;
+}
+
+/** `T`: the latest day the association's events were replayed through. */
+function replayedThrough(): string {
+  const report: { association: string; through: string }[] = JSON.parse(
+    readFileSync(`${WORLD_DIR}/replay-report.json`, "utf8"),
+  );
+  const days = report
+    .filter((run) => run.association === ASSOCIATION_KEY)
+    .map((run) => run.through)
+    .sort();
+  const latest = days[days.length - 1];
+  expect(latest, "assoc-001 has a run in replay-report.json").toBeTruthy();
+  return latest ?? "";
+}
+
+/** The invoice number of the bill the test works: the association's invoice
+ * with the lowest `seq`, dated on or before `through`, that no approval
+ * dated on or before `through` names. Dates are written YYYY-MM-DD, so
+ * they compare as text. */
+function openInvoiceNumber(through: string): string {
+  const events: WorldEvent[] = readFileSync(`${WORLD_DIR}/events.jsonl`, "utf8")
+    .split("\n")
+    // An event of the association has its key in the line.
+    .filter((line) => line.includes(`"${ASSOCIATION_KEY}"`))
+    .map((line) => JSON.parse(line))
+    .filter(
+      (event: WorldEvent) =>
+        event.association === ASSOCIATION_KEY && event.date <= through,
+    );
+  const approved = new Set(
+    events
+      .filter((event) => event.type === "vendor_bill_approved")
+      .map((event) => `${event.vendor} ${event.invoice_number}`),
+  );
+  const open = events
+    .filter(
+      (event) =>
+        event.type === "vendor_invoice_received" &&
+        !approved.has(`${event.vendor} ${event.invoice_number}`),
+    )
+    .sort((left, right) => left.seq - right.seq);
+  expect(
+    open.length,
+    "an invoice with no approval by that day",
+  ).toBeGreaterThan(0);
+  return open[0]?.invoice_number ?? "";
+}
+
+/** The `day`th day of the month after the month of `through`. */
+function dayOfNextMonth(through: string, day: number): string {
+  const year = Number(through.slice(0, 4));
+  const month = Number(through.slice(5, 7));
+  const next = month === 12 ? [year + 1, 1] : [year, month + 1];
+  return [
+    String(next[0]),
+    String(next[1]).padStart(2, "0"),
+    String(day).padStart(2, "0"),
+  ].join("-");
+}
+
+/** Sign in on a page of its own and open the association's bills. Every
+ * command the page posts is added to `posted`. */
+async function openBills(
+  browser: Browser,
+  email: string,
+  name: string,
+  posted: { command: string; idempotency_key: string }[],
+): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on("request", (request) => {
+    const command = /\/api\/commands\/([a-z_]+)$/.exec(request.url());
+    if (request.method() === "POST" && command) {
+      posted.push({
+        command: command[1] ?? "",
+        idempotency_key: request.postDataJSON().idempotency_key,
+      });
+    }
+  });
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(process.env.HA_STAFF_PASSWORD ?? "");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/associations$/);
+  const association = page
+    .locator("tbody tr")
+    .filter({ has: page.getByRole("cell", { name, exact: true }) });
+  await expect(association).toHaveCount(1);
+  await association.getByRole("link", { name: "Bills" }).click();
+  await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/bills$/);
+  await expect(page.getByRole("heading", { name: "Bills" })).toBeVisible();
+  return page;
+}
+
+/** The row of the bill with that invoice number, pressing "Load more"
+ * until it is shown. */
+async function billRow(page: Page, invoiceNumber: string) {
+  const rows = page.locator("tbody tr");
+  const row = rows.filter({
+    has: page.getByRole("cell", { name: invoiceNumber, exact: true }),
+  });
+  await expect(rows.first()).toBeVisible();
+  while ((await row.count()) === 0) {
+    const shown = await rows.count();
+    // With no further page the bill is not in the list, and this fails.
+    await page.getByRole("button", { name: "Load more" }).click();
+    await expect(rows).not.toHaveCount(shown);
+  }
+  await expect(row).toHaveCount(1);
+  return row;
+}
+
+// protects=a manager can approve and an accountant can pay a bill in a real browser;
+// fails_when=any step of L6-20 fails;
+// no_claim=Chromium only; one bill each.
+test("a manager approves a bill and an accountant pays it", async ({
+  browser,
+}) => {
+  expect(process.env.HA_STAFF_PASSWORD, "HA_STAFF_PASSWORD").toBeTruthy();
+  const name = associationName();
+  expect(name).toBeTruthy();
+  const through = replayedThrough();
+  const invoiceNumber = openInvoiceNumber(through);
+  const approvedOn = dayOfNextMonth(through, 1);
+  const paidOn = dayOfNextMonth(through, 3);
+  const posted: { command: string; idempotency_key: string }[] = [];
+
+  // As the manager: the bill is open, and is approved on the first day of
+  // the month after the replay's last day.
+  const manager = await openBills(browser, MANAGER_EMAIL, name, posted);
+  const toApprove = await billRow(manager, invoiceNumber);
+  await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText("Open");
+  await toApprove.getByRole("button", { name: "Approve", exact: true }).click();
+  await toApprove.getByLabel("Approved on").fill(approvedOn);
+  await toApprove.getByRole("button", { name: "Record approval" }).click();
+  await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText(
+    "Approved",
+  );
+  await expect(toApprove.getByRole("alert")).toHaveCount(0);
+  // A manager may approve and may not pay: with every bill of the list
+  // shown, the approved ones among them, no row offers Pay.
+  const loadMore = manager.getByRole("button", { name: "Load more" });
+  while ((await loadMore.count()) > 0) {
+    const shown = await manager.locator("tbody tr").count();
+    await loadMore.click();
+    await expect(manager.locator("tbody tr")).not.toHaveCount(shown);
+  }
+  await expect(
+    manager.getByRole("button", { name: "Approve", exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    manager.locator("tbody tr").filter({ hasText: "Approved" }).first(),
+  ).toBeVisible();
+  await expect(
+    manager.getByRole("button", { name: "Pay", exact: true }),
+  ).toHaveCount(0);
+  await manager.context().close();
+
+  // As the accountant: the same bill is approved, and is paid by bank
+  // transfer on the third day of that month.
+  const accountant = await openBills(browser, ACCOUNTANT_EMAIL, name, posted);
+  const toPay = await billRow(accountant, invoiceNumber);
+  await expect(toPay.locator("td").nth(STATUS_COLUMN)).toHaveText("Approved");
+  await toPay.getByRole("button", { name: "Pay", exact: true }).click();
+  await toPay.getByLabel("Paid on").fill(paidOn);
+  await toPay.getByLabel("Method").selectOption("Bank transfer");
+  await toPay.getByLabel("Reference").fill(`E2E-${randomUUID()}`);
+  await toPay.getByRole("button", { name: "Record payment" }).click();
+  await expect(toPay.locator("td").nth(STATUS_COLUMN)).toHaveText("Paid");
+  // A paid bill offers nothing more, and nothing was refused.
+  await expect(toPay.locator("td").nth(ACTION_COLUMN)).toBeEmpty();
+  await accountant.context().close();
+
+  // One command each, under a key the page made. The page is served over
+  // plain HTTP from another host, where the browser has no
+  // crypto.randomUUID: the keys are the page's own version 4 UUIDs.
+  expect(posted.map((request) => request.command)).toEqual([
+    "approve_vendor_bill",
+    "pay_vendor_bill",
+  ]);
+  for (const request of posted) {
+    expect(request.idempotency_key).toMatch(VERSION_4_UUID);
+  }
+  expect(posted[0]?.idempotency_key).not.toBe(posted[1]?.idempotency_key);
+});
