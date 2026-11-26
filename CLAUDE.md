@@ -29,6 +29,10 @@ The current spec is `docs/specs/m1-ledger.md`, with four child specs beside it. 
 
 `make up`, `make types` and `make test` run `make build` first. For a one-off command use `docker compose run --rm tools uv run manage.py <command>`; `tools` is the only service that holds the owner role's password.
 
+gstack's `/build-check` runs the merge gate and nothing else. The next line declares it:
+
+gstack:verify: make check
+
 ## Design rules
 
 1. **One action layer.** Every change to data is a typed, permissioned, audited command. Screens, API and product agents all call the same commands. Nothing writes to the database around them.
