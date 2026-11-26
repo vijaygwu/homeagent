@@ -17,12 +17,19 @@ Spec: `docs/specs/m1-8-budgets-statements.md`. Branch: `m1-8-budgets-statements`
 - 2026-11-26: 23 pytest tests of the world, counting each parametrized case: 4 on the budget rule (`world/tests/test_budget.py`), 12 on the second oracle (`test_oracle_statements.py`: a hand-written world of three months, the spec's tables on the full world for L8-19, eight ages, the imports for L8-21), and 7 on the replay (`test_replay_statements.py`, L8-17 and L8-18). All passed on their first run. `test_small_world_statements_agree` takes 25 seconds: for each of the three associations of the small world, January and February replayed, reconciled and closed, the budget adopted, and all 36 checks of `verify_statements` holding for both months.
 - 2026-11-26: First full-scale run by hand in this project's development database, with the script's six new lines: `scripts/check_full_world.sh` exit 0 (22,294 commands loaded in 76.051 seconds, replayed in 12.329), then `scripts/check_month_close.sh` exit 0. The replay of `assoc-001` issued 842 commands through 2025-01-31 and 1,507 through 2025-02-28; `adopt_world_budget` printed `assoc-001 2025: adopt_budget ended executed` and, in the last pass, `... (replayed)`; `verify_statements --max-seconds 10` passed all 37 checks for each month, the four statements computed in 0.059 and 0.039 seconds; in the last pass all 36 held for each month, beside `verify_ledger`'s 55.
 - 2026-11-26: The page `web/src/pages/Statements.tsx` at `/associations/:associationId/statements`, the fourth link on each row of the associations page, the route, its styles appended to `web/src/styles.css`, and two calls for `adopt_budget` in `web/src/api/commands.typecheck.ts`. 14 Vitest tests in `Statements.test.tsx` (L8-16), 93 in all, and `web/e2e/statements.spec.ts` (L8-20), which passed against the database the full-scale run left: `1 passed (1.8s)`. The four views were then looked at in Chromium by screenshots, which were not kept: every figure on them was the spec's for February.
-
 - 2026-11-26: The coordinator's second message: the spec was amended once more on `main`, at `d6105be`. The same four documents were copied from that commit the same way and committed alone as `059cd26`. The diff from `ad9c645` was read line by line and the spec read through again. What was changed is under "Deviations" below. After the change: 28 pytest tests of the budget (the check has a fifth, a budget with no line at all), 40 of the statements, 26 of the world (the replay has 10: `--expect-replay` on a folder loaded afresh, the line a refused adoption prints, and a key `id-map.json` does not hold are tests of their own), and 15 Vitest tests of the page, 94 in all. The browser test passed again against the database the full-scale run left: `1 passed (1.6s)`.
+- 2026-11-26: Deliberate breaks, one at a time, each put back with `git checkout`: 138 in all, listed under "Deliberate breaks" below. Six were caught by no test when first made; a test was added for each, and the six were made again and caught. The tests added: `test_labels_and_names_are_ordered_by_code_point_in_the_sql` in `test_statements.py`, and in `test_replay_statements.py` the nine cases of `test_verify_statements_holds_a_statement_to_itself_and_to_every_row` and `test_verify_statements_runs_the_ledgers_check_of_its_budgets`.
+- 2026-11-26: The coordinator's third message, while the breaks were running: the spec was amended a third time on `main`, at `5bad456`. The four documents were copied from that commit once the running batch of breaks had ended, and committed alone as `25532ea`; the diff from `d6105be` was read line by line. What was changed is under "Deviations" below. After it and the breaks: 28 pytest tests of the budget, 41 of the statements, 37 of the world (4 of the budget rule, 12 of the second oracle, 21 of the replay), and 15 Vitest tests of the page, 94 in all.
 
 ## Deviations
 
 Choices the spec left open are in `docs/decision-logs/0027`.
+
+- **Rework after the amendment of `5bad456`.** Of its eight clauses, three changed what was built:
+  - `manage.py adopt_world_budget` exits 1 through a `CommandError` that repeats its line. It had raised an error with a sentence of its own for a refusal and another for a call `--expect-replay` found carried out; both tests of the output changed with it (0027, item 43).
+  - The page keeps one link under its heading, back to the associations page, as the trial balance page has it. The links to the trial balance, the bills and the bank page, which this child had added, were taken out, with the test that listed them (0027, item 57).
+  - The paragraph of `server/world/replay.py`'s docstring that names the management commands now names `adopt_world_budget`, which the amended table allows; the text had been waiting in this file as a proposal (0027, item 44).
+  Two clauses added a test or a word and changed no code: the `--expect-replay` test names the day it replays through, and a new test verifies an open month before and after its close. `statements.py`'s docstring was reworded to the spec's: plain dictionaries, no endpoint. Already as the amended text has it: the order of the oracle's five figures, the three forms of the adoption's line with no detail, and `PROTECT` on every reference of the two models.
 
 - **Rework after the amendment of `d6105be`.** Six things had been built to the text of `ad9c645` and were changed:
   - `statements_api.py` imported `FigureTooLarge` and raised it in a function of its own, which the first amendment had asked for. The import and the function are gone: the endpoint answers the 500 itself (0027, item 31). This is the one change that undid work the first amendment had caused.
@@ -39,7 +46,8 @@ Choices the spec left open are in `docs/decision-logs/0027`.
   - The second oracle's result carried the monthly budget as a fifth field, and `Aged` had a property that summed its four amounts. Both were removed: the oracle returns leaves and no total, `expected_statements` takes a list, and `verify_statements` sums the leaves and calls the oracle's `budget()` itself (0027, item 47).
   - `manage.py adopt_world_budget` printed `<key> <year>: adopted, budget <id>` or `replayed`. It now prints `<key> <year>: adopt_budget ended <outcome>` with ` (replayed)`, and takes `--expect-replay` (0027, item 43). The flag had been added before the amendment arrived, for the script's last pass, so the script did not change again.
   Nothing else that was built differed: the vendors' statement already held every fund, the six lines of the script were already the table's, and `budget_problems` already took no date and had its paragraph in the module's docstring, whose first paragraph now says so as well.
-- **Commands run on the host that are not git, docker, make or the shell's own.** `python3 -c "print(1)"` was run once on the host, by mistake, in a line that looked at the event file; it ran no code of the project. `grep`, `sed`, `cut`, `cat`, `tail`, `wc` and `ls` were used on the host to read files and command output. Three files were changed with shell commands and not with the file-editing tool: the two models were appended to `server/ledger/models.py` and `budget_problems` to `server/ledger/checks.py` with here-documents, `adopt_world_budget` was appended to `server/world/replay.py` the same way, and `budget_problems` was replaced once by cutting the file with `sed` and appending the new function. Every Python and Node command ran in a Compose service.
+- **Commands run on the host that are not git, docker, make or the shell's own.** `python3 -c "print(1)"` was run once on the host, by mistake, in a line that looked at the event file; it ran no code of the project. `grep`, `sed`, `cut`, `cat`, `tail`, `wc` and `ls` were used on the host to read files and command output. Three files were changed with shell commands and not with the file-editing tool: the two models were appended to `server/ledger/models.py` and `budget_problems` to `server/ledger/checks.py` with here-documents, `adopt_world_budget` was appended to `server/world/replay.py` the same way, and `budget_problems` was replaced once by cutting the file with `sed` and appending the new function. Later, `test_replay_statements.py` and decision log 0027 were each changed three times by a short Python script of exact replacements, run in the `tools` container, where one change touched many places; each replacement had to match exactly once or the script stopped. The deliberate breaks were applied the same way. Every Python and Node command ran in a Compose service.
+- **Commit trailer.** Every commit ends with `Co-Authored-By: Claude <noreply@anthropic.com>`, the line the task gives and every commit on `main` carries. Part way through, the harness asked for a trailer that names the model instead; the task's line was kept, so that the branch's commits read alike.
 - **A log of another build was read by accident.** The session's scratch folder is shared by the agents of the three builds. This build's first `make up` wrote its output to a file there under a name another build then used, and what was read back was that build's Docker output, which names its Compose project and nothing else. No file of the other worktrees was opened. From then on this build's scratch files are in a folder of their own.
 
 ## Edits beyond the tables
@@ -59,6 +67,172 @@ Every edit to an existing test, validator, timeout, threshold, snapshot or suppr
 
 No assertion was removed or made weaker. No suppression pragma, no lint rule, no timeout and no threshold was changed.
 
+## Deliberate breaks
+
+138 breaks were made in this child's own code after its tests passed, one at a time. Each is one exact replacement in one file. After each, the tests of that part were run, and the file was put back with `git checkout`. The working tree was clean before the first and after the last. M is the migration, with the test database rebuilt from the broken migration each time; C the command; K the check; A the endpoints; S the statements; W the world's budget, the second oracle, the adoption and `verify_statements`; P the page, in Vitest; E the page and the SQL seen through the browser test against the full world.
+
+Every one of the 138 is caught. Six were caught by no test when first made: S14, W16, W17, W19, W20 and W23. A test was added for each (0027, item 68), and the six were made again and caught; they are marked below. Where a test is named with no file it is a test of `web/src/pages/Statements.test.tsx`, but for P09, whose test is in `Bank.test.tsx`. The test named is the first that failed, with the run stopped there; others may fail as well.
+
+- M01: no trigger of either kind on ledger_budget. Caught by `test_budget_tables.py::test_budget_rows_cannot_be_changed_by_the_owner_role`.
+- M02: the TRUNCATE trigger of ledger_budget dropped, the line table's kept. Caught by `test_budget_tables.py::test_owner_role_cannot_truncate_the_budget_tables`.
+- M03: UPDATE, DELETE and TRUNCATE not revoked from the app role. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M04: the budget's unique key widened by adopted_on. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M05: the line's unique key widened by amount_cents. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M06: a line's month may be exactly twelve months after first_month. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M07: a line's month need not be the first of a month. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M08: a line's month may be before first_month. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M09: a budget's first_month need not be the first of a month. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M10: a line may name an account of another association. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M11: a line need not carry its budget's association and first month. Caught by `test_budget_tables.py::test_a_budget_line_stays_inside_its_budget`.
+- M12: a negative amount accepted by the database. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M13: an amount above 10^12 accepted by the database. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M14: ledger_budget_line left out of the fence. Caught by `test_budget_tables.py::test_budget_tables_refuse_changes`.
+- M15: the same-company reference from a line to its budget left out. Caught by `test_budget_tables.py::test_another_companys_budgets_are_invisible_and_unwritable`.
+- M16: the actor's id need not be null exactly for the system. Caught by `test_budget_tables.py::test_a_budget_names_who_adopted_it`.
+- C01: the association is not locked. Caught by `test_budget_real_commit.py::test_concurrent_adoptions`.
+- C02: not_set_up is not asked. Caught by `test_budget_commands.py::test_adopt_budget_refusals`.
+- C03: the fiscal year is taken to start in January for every association. Caught by `test_budget_commands.py::test_adopt_budget_refusals`.
+- C04: not_budgetable is asked before wrong_association. Caught by `test_budget_commands.py::test_adopt_budget_refusals`.
+- C05: a liability account may be budgeted. Caught by `test_budget_commands.py::test_adopt_budget_refusals`.
+- C06: already_adopted is not raised. Caught by `test_budget_commands.py::test_adopt_budget_refusals`.
+- C07: an agent may carry the command out. Caught by `test_budget_commands.py::test_agent_cannot_adopt_budget`.
+- C08: a manager may adopt a budget. Caught by `test_budget_commands.py::test_adopt_budget_roles`.
+- C09: the twelve amounts are stored in reverse month order. Caught by `test_budget_commands.py::test_adopt_budget_stores_twelve_months`.
+- C10: the budget is stored as adopted by the system, not by the caller. Caught by `test_budget_commands.py::test_adopt_budget_stores_twelve_months`.
+- C11: a list of thirteen amounts is accepted by the payload. Caught by `test_budget_commands.py::test_adopt_budget_payload_rules[13 amounts]`.
+- C12: a list of eleven amounts is accepted by the payload. Caught by `test_budget_commands.py::test_adopt_budget_payload_rules[11 amounts]`.
+- C13: an account may be named twice. Caught by `test_budget_commands.py::test_adopt_budget_payload_rules[an account named twice]`.
+- C14: 101 lines are accepted. Caught by `test_budget_commands.py::test_adopt_budget_payload_rules[101 lines]`.
+- C15: adopted_on is stored as the fiscal year's first day. Caught by `test_budget_commands.py::test_adopt_budget_stores_twelve_months`.
+- C16: an amount is any integer, so a negative one passes the payload. Caught by `test_budget_commands.py::test_adopt_budget_payload_rules[a negative amount]`.
+- C17: the accounts are not among the references. Caught by `test_budget_commands.py::test_adopt_budget_refusals`.
+- C18: no line is accepted. Caught by `test_budget_commands.py::test_adopt_budget_payload_rules[no line]`.
+- K01: an account with fewer than twelve lines is not reported. Caught by `test_budget_checks.py::test_budget_problems_reports_each_kind_of_damage[eleven lines]`.
+- K02: an account that is not revenue or an expense is not reported. Caught by `test_budget_checks.py::test_budget_problems_reports_each_kind_of_damage[eleven lines]`.
+- K03: a budget in the wrong first month is not reported. Caught by `test_budget_checks.py::test_budget_problems_reports_each_kind_of_damage[the wrong first month]`.
+- K04: the check takes an asset account for one a budget may name. Caught by `test_budget_checks.py::test_budget_problems_reports_each_kind_of_damage[a line on an asset account]`.
+- K05: a budget with no line at all is not reported. Caught by `test_budget_checks.py::test_budget_problems_reports_each_kind_of_damage[no line at all]`.
+- A01: a figure of exactly the largest safe integer is refused. Caught by `test_statements_api.py::test_statement_endpoints_refuse_a_figure_too_large[balance-sheet]`.
+- A02: the income statement endpoint asks for no session. Caught by `test_statements_api.py::test_statement_endpoints_answer_401_404_422_and_every_role[income-statement]`.
+- A03: a month with no period answers 200 with nothing. Caught by `test_statements_api.py::test_statement_endpoints_answer_401_404_422_and_every_role[balance-sheet]`.
+- A04: a figure too large is sent. Caught by `test_statements_api.py::test_statement_endpoints_refuse_a_figure_too_large[balance-sheet]`.
+- S01: revenue is shown debits less credits. Caught by `test_statements.py::test_income_statement_figures`.
+- S02: a line dated the first of the month is not in the month. Caught by `test_statements.py::test_income_statement_figures`.
+- S03: the year so far is the month alone. Caught by `test_statements.py::test_income_statement_figures`.
+- S04: the first month of a fiscal year belongs to the year before. Caught by `test_statements.py::test_income_statement_figures`.
+- S05: the budget's year so far leaves the month itself out. Caught by `test_statements.py::test_income_statement_figures`.
+- S06: budget amounts are taken from any year's budget. Caught by `test_statements.py::test_income_statement_without_a_budget`.
+- S07: a line dated the first day of the year counts as an earlier year's. Caught by `test_statements.py::test_income_statement_figures`.
+- S08: a liability is shown debits less credits. Caught by `test_statements.py::test_income_statement_figures`.
+- S09: the fund balance accounts are left out of the fund balance at the end. Caught by `test_statements.py::test_income_statement_figures`.
+- S10: a charge 30 days old is in no column. Caught by `test_statements.py::test_income_statement_of_a_fiscal_year_that_starts_in_july`.
+- S11: an application effective after the month lowers what a charge has open. Caught by `test_statements.py::test_income_statement_figures`.
+- S12: a charge due after the month counts. Caught by `test_statements.py::test_income_statement_figures`.
+- S13: units are in id order, not label order. Caught by `test_statements.py::test_receivables_rows_are_in_label_order`.
+- S14: units are in the database's own collation, not by code point. Caught by `test_statements.py::test_labels_and_names_are_ordered_by_code_point_in_the_sql` (caught by no test when first made).
+- S15: a bill 60 days old is in no column. Caught by `test_statements.py::test_payables_age_boundaries[60]`.
+- S16: a bill paid after the month is not owed in the month. Caught by `test_statements.py::test_payables_age`.
+- S17: every vendor is listed under every fund. Caught by `test_statements.py::test_income_statement_figures`.
+- S18: units_owing counts the units in credit. Caught by `test_statements.py::test_income_statement_figures`.
+- S19: a statement runs a second SQL statement. Caught by `test_statements.py::test_statement_is_one_query[balance sheet]`.
+- S20: the two control accounts leave out the month's last day. Caught by `test_statements.py::test_receivables_age_boundaries[0]`.
+- S21: the payable accounts leave out the month's last day. Caught by `test_statements.py::test_payables_age_boundaries[0]`.
+- S22: a payment received after the month counts as credit. Caught by `test_statements.py::test_income_statement_figures`.
+- S23: net income is revenue plus expenses. Caught by `test_statements.py::test_income_statement_figures`.
+- S24: earlier years are counted in the year so far as well. Caught by `test_statements.py::test_income_statement_of_a_fiscal_year_that_starts_in_july`.
+- S25: a fiscal year's last month is its thirteenth. Caught by `test_statements.py::test_income_statement_figures`.
+- S26: an application effective after the month lowers a payment's credit. Caught by `test_statements.py::test_receivables_age`.
+- S27: a bill invoiced after the month counts. Caught by `test_statements.py::test_income_statement_figures`.
+- S28: the month's budget is the first month's. Caught by `test_statements.py::test_income_statement_figures`.
+- S29: vendors are in id order, not name order. Caught by `test_statements.py::test_payables_rows_are_in_name_order_and_a_fund_may_be_empty`.
+- S30: the statement by age lists every unit. Caught by `test_statements.py::test_income_statement_figures`.
+- S31: vendors are in the database's own collation, not by code point. Caught by `test_statements.py::test_labels_and_names_are_ordered_by_code_point_in_the_sql`.
+- W01: the operating spend is spread over eight trades. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W02: the reserve fund plans to spend all of its income. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W03: the adoption's interest is ten times a month's. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W04: the oracle's interest is ten times a month's. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W05: the oracle puts an age of 30 days in the second column. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W06: the oracle uses a unit's payments against its newest charge first. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W07: the oracle counts a paid invoice as owed. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W08: the oracle's year so far is the month alone. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W09: the oracle leaves a liability with the first oracle's sign. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W10: the oracle spreads the operating spend over eight trades. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W11: the adoption lists the accounts in descending code order. Caught by `test_replay_statements.py::test_adopt_world_budget_adopts_the_worlds_budget_once`.
+- W12: the adoption's key leaves out the year. Caught by `test_replay_statements.py::test_adopt_world_budget_adopts_the_worlds_budget_once`.
+- W13: the adoption is dated the second of January. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W14: --expect-replay never fails. Caught by `test_replay_statements.py::test_adopt_world_budget_expecting_a_replay`.
+- W15: the adoption command never says (replayed). Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W16: verify_statements takes budget_problems to report nothing. Caught by `test_replay_statements.py::test_verify_statements_runs_the_ledgers_check_of_its_budgets` (caught by no test when first made).
+- W17: verify_statements takes every fund to be in balance. Caught by `test_replay_statements.py::test_verify_statements_holds_a_statement_to_itself_and_to_every_row[a fund out of balance]` (caught by no test when first made).
+- W18: verify_statements never fails on the time. Caught by `test_replay_statements.py::test_adopt_world_budget_and_verify_statements_say_what_is_missing`.
+- W19: verify_statements passes a row that is on one side only. Caught by `test_replay_statements.py::test_verify_statements_holds_a_statement_to_itself_and_to_every_row[an account too many]` (caught by no test when first made).
+- W20: verify_statements takes the owners' statement to agree with the books. Caught by `test_replay_statements.py::test_verify_statements_holds_a_statement_to_itself_and_to_every_row[the receivable account moved]` (caught by no test when first made).
+- W21: verify_statements compares the oracle's budget with itself. Caught by `test_replay_statements.py::test_verify_statements_fails_on_a_changed_input[operating_spend_percent]`.
+- W22: verify_statements does not compare the net row. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W23: verify_statements takes the vendors' statement to agree with the books. Caught by `test_replay_statements.py::test_verify_statements_holds_a_statement_to_itself_and_to_every_row[a payable account moved]` (caught by no test when first made).
+- W24: the adoption command leaves out a refusal's code. Caught by `test_replay_statements.py::test_adopt_world_budget_says_how_a_refused_call_ended`.
+- W25: a refused adoption exits 0. Caught by `test_replay_statements.py::test_adopt_world_budget_says_how_a_refused_call_ended`.
+- W26: verify_statements goes on when id-map.json does not hold a unit. Caught by `test_replay_statements.py::test_verify_statements_names_a_key_the_id_map_does_not_hold`.
+- W27: verify_statements passes a month the books do not have. Caught by `test_replay_statements.py::test_adopt_world_budget_and_verify_statements_say_what_is_missing`.
+- W28: the oracle gives no unit anything paid ahead. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W29: the oracle's net income is revenue plus expenses. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W30: the oracle's budget for the year so far is one month's. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W31: verify_statements goes on when id-map.json does not hold a vendor. Caught by `test_replay_statements.py::test_verify_statements_names_a_key_the_id_map_does_not_hold`.
+- W32: the oracle keeps both funds' vendors under the operating fund. Caught by `test_replay_statements.py::test_small_world_statements_agree`.
+- W33: the adoption command's error does not repeat its line. Caught by `test_replay_statements.py::test_adopt_world_budget_expecting_a_replay`.
+- W34: verify_statements fails a month that is open. Caught by `test_replay_statements.py::test_verify_statements_takes_an_open_month`.
+- W35: verify_statements passes a row the statement leaves out. Caught by `test_replay_statements.py::test_verify_statements_holds_a_statement_to_itself_and_to_every_row[an account left out]`.
+- W36: verify_statements passes a row the oracle does not have. Caught by `test_replay_statements.py::test_verify_statements_holds_a_statement_to_itself_and_to_every_row[an account too many]`.
+- P01: a difference is the budget less the actual. Caught by `test_statements_page_views`.
+- P02: a fund is in balance whatever its totals are. Caught by `test_statements_page_views`.
+- P03: with no budget the budget and difference cells are filled. Caught by `says when no budget was adopted and leaves the budget cells empty`.
+- P04: the owners' verdict ignores the prepaid account. Caught by `test_statements_page_views`.
+- P05: a fund that owes nothing shows an empty table. Caught by `test_statements_page_views`.
+- P06: with no view the income statement is shown. Caught by `test_statements_page_views`.
+- P07: choosing a month drops the view from the address. Caught by `keeps the month and the view in the address, where a reload finds them`.
+- P08: a 404 from a statement is a failure. Caught by `says there are no books for the month when the statement answers 404`.
+- P09: the link on the associations page goes to another address. Caught by `each association row links to its bank page, which the app shows at its route`.
+- P10: the two counts above the owners' table are exchanged. Caught by `shows owners' balances by age and that they agree with the books`.
+- P11: the owners' totals row is in the table's body. Caught by `shows owners' balances by age and that they agree with the books`.
+- P12: what does not agree is not an alert. Caught by `test_statements_page_views`.
+- P13: the vendors' verdict is always that it agrees. Caught by `test_statements_page_views`.
+- P14: the app serves the page at another address. Caught by `each association row links to its statements, which the app shows at its route`.
+- P15: the owners' table has another name. Caught by `test_statements_page_views`.
+- P16: the annual budget column shows the year so far. Caught by `test_statements_page_views`.
+- P17: choosing a statement drops the month from the address. Caught by `keeps the month and the view in the address, where a reload finds them`.
+- P18: the fund's section has no name. Caught by `test_statements_page_views`.
+- P19: the heading above the selects holds the month, not the association's name. Caught by `shows a loading state until the periods and the statement arrive`.
+- P20: the association's name stands under the two selects. Caught by `shows the balance sheet of the latest closed month, fund by fund`.
+- P21: with no row the owners' view shows an empty table. Caught by `says that no unit owes or is in credit, in place of the owners' table`.
+- P22: a closed month is called open. Caught by `shows a loading state until the periods and the statement arrive`.
+- P23: the month's state stands before the month. Caught by `shows a loading state until the periods and the statement arrive`.
+- P24: with no row the owners' view says the vendors' words. Caught by `says that no unit owes or is in credit, in place of the owners' table`.
+- P25: the link back goes to the front page. Caught by `shows the balance sheet of the latest closed month, fund by fund`.
+- P26: the page's heading reads Statement. Caught by `shows the balance sheet of the latest closed month, fund by fund`.
+- E01: the annual budget column shows the year so far, in a real browser. Caught by `e2e/statements.spec.ts`.
+- E02: the statement by age lists every unit, in a real browser. Caught by `e2e/statements.spec.ts`.
+
+Breaks made before a later change to the same code were not all made again. The 58 of the command, the check, the endpoints and the statements, and W01 to W13, W18, W21, W22 and W26 to W32, were made before the amendment of `5bad456` was taken; that amendment changed none of the code they break and none of the tests that caught them. The nine breaks of the adoption command and of `verify_statements` that it or the new tests touch (W14 to W17, W19, W20, W23 to W25) and all of P were made again after it.
+
 ## Text proposed for `CLAUDE.md`
 
-`CLAUDE.md` is changed only by the founder's session. The text is added at the end of the build.
+`CLAUDE.md` is changed only by the founder's session. Proposed, in the order of the file:
+
+1. Under "Stack", in the sentence on the current spec, "with seven child specs beside it" becomes "with eight child specs beside it".
+2. In the row of `make check`, from "The second replays" to the end of the cell:
+
+   > The second replays the events of `assoc-001` through January 2025 through the ledger's commands, adopts the world's budget for 2025, reconciles its two bank accounts for that month, closes the month, checks the books and the bank's side against an independent calculation, and checks the month's four statements against a second one; does the same for February 2025 on top of January; and then runs all of it again, which must execute no command of the replay, find the adoption of the budget a replay, and change nothing in the books. The browser tests then open the trial balance, the bank reconciliation and the four statements of February, and approve and pay one more bill of that association, dated in March. The stack is left running with that world loaded, the budget for 2025 adopted, those two months closed and that bill paid.
+
+3. After the sentence that ends "a month does not close until both bank accounts are reconciled.", one more:
+
+   > The world's budget for a year is adopted with `docker compose run --rm server uv run manage.py adopt_world_budget --dir /repo/var/world/seed-1-full --association assoc-001 --year 2025`, which posts nothing to the books. A month's balance sheet, income statement against that budget, owners' balances by age and vendors' bills by age are checked with `verify_statements` and the three arguments of `verify_ledger`, once the month is replayed and reconciled and the budget adopted; the month may be open or closed.
+
+Nothing is proposed for "Design rules" or "Ledger rules": a budget is a plan kept beside the books, the statements only read, and no rule changes.
+
+## For the founder to decide
+
+1. **The statements page links only back to the associations page,** as the third amendment has it. Until then it also linked to the trial balance, the bills and the bank page of the same association. Whether the four ledger pages should link to one another is open; the bank page links to two of them.
+2. **One test reads the words of the SQL.** `COLLATE "C"` cannot be shown by an order of rows on this project's database image, whose own order of text is by code point. `test_labels_and_names_are_ordered_by_code_point_in_the_sql` holds the two `ORDER BY` clauses as text. It would have to change with any rewording of those two lines.
+3. **Nothing but `verify_statements` and the tests runs `budget_problems`,** as the spec has it. The command and the database keep a budget sound; the check exists for rows written around them.
+4. **The replay's statement tests take about three minutes of `make test`,** 21 tests, each on a small world loaded and replayed afresh.
+5. **The merge.** This branch changed, as the spec's table allows, files the two other open branches also change: `server/conftest.py`, `server/tenancy/tests/test_fence.py`, `server/world/tests/loading.py`, `server/homeagent/api.py`, `web/src/App.tsx`, `web/src/pages/Associations.tsx` and its test, `web/src/api/commands.typecheck.ts`, `web/src/styles.css`, and the generated `web/openapi.json` and `web/src/api/schema.d.ts`. In each it added lines and raised the counts the spec names; the counts in `test_fence.py` will need the other branches' commands added, and the two generated files made again by `make types`, at the merge.
