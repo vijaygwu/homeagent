@@ -60,6 +60,7 @@ export function Associations() {
                 Units
               </th>
               <th scope="col">Ledger</th>
+              <th scope="col">People</th>
             </tr>
           </thead>
           <tbody>
@@ -89,6 +90,14 @@ export function Associations() {
                     to={`/associations/${association.id}/bank`}
                   >
                     Bank
+                  </Link>
+                </td>
+                <td>
+                  <Link
+                    className="row-link"
+                    to={`/associations/${association.id}/owners`}
+                  >
+                    Owners
                   </Link>
                 </td>
               </tr>
