@@ -105,6 +105,14 @@ NO_LEDGER_REASON = (
 )
 
 
+# How `log_invoice_coding` ends when the email was coded while the model
+# was being called. Another run of this runner logged it under the same
+# key with other content (`key_reuse_mismatch`); or it was logged under
+# another key, and the command found the coding (`already_coded`) or the
+# unique key did (`duplicate`).
+ALREADY_CODED_CODES = ("already_coded", "duplicate", "key_reuse_mismatch")
+
+
 class RunStopped(Exception):
     """The run stops with an error, for a reason the caller prints.
     `manage.py` exits 1."""
@@ -477,7 +485,7 @@ def _write(
         system_actor(company_id),
     )
     if logged.outcome != "executed" or logged.result is None:
-        if logged.error_code in ("already_coded", "duplicate"):
+        if logged.error_code in ALREADY_CODED_CODES:
             # Another run coded the email meanwhile. Nothing of this one is
             # kept, its proposal included.
             raise _AlreadyCoded
