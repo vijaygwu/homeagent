@@ -16,6 +16,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 5. **The usage and the stop reason are read from the reply's own JSON, in the hook.** The SDK's parse helper raises a Pydantic validation error when the reply's text is not an answer of the schema, and the message, with its usage and its stop reason, is lost with it. So the hook reads both before the SDK does. That is how a reply cut off for length is told from a refusal and from a reply that does not parse, and how every reply is settled, parsed or not.
 6. **A reply that arrived and whose usage cannot be read is recorded as `failed`,** so its reservation stays as spent, and the email is coded `unparsed`. The spec names two endings of an attempt and does not name this one. The bill is unknown, which is what `failed` means.
 7. **A reply billed above its reservation stops the run at once, and that email is left uncoded.** The `settled` line is written first and is itself the halt; then the guard raises. The spec says the guard makes no further call and the command exits 1. Raising there is what makes the command exit 1 also when the reply was the run's last. One paid answer is thrown away, in a state only the founder can clear.
+8. **Playwright runs with one worker.** `web/e2e/bills.spec.ts` requires an exact number of bills of `assoc-001` to offer Approve, and A1-20 has the inbox test approve a coding, which records one more open bill of `assoc-001`. Run side by side, as Playwright runs files by default, the count would depend on which got there first. With `workers: 1` in `web/playwright.config.ts` the files run in the order of their names, so the bills test is done before the inbox test starts. No existing test changed. The alternative was to loosen the bills test's count, which the brief forbids.
 9. **Under `HA_TESTING` the agent's files are handed in, and a fixture run writes its record lines there.** A1-15a has runs on a fixture golden file write `measurement`, `rerun` and `inspected` lines; A1-17a has a fixture run write no line to `docs/evals/invoice-agent-runs.jsonl`. Both hold when "the tracked record" means the file in the repository: `agents/files.py` names the five files, and under `HA_TESTING` they cannot be reached at all unless a test hands in its own with `use_files`. A1-17a's test compares the repository's file before and after a fixture run on `test`.
 10. **`--finalize` and `show_invoice_eval_failures` take `--dir`.** Both read the golden file, and the spec's examples give them a run id alone. `--dir` defaults to `var/world/seed-1-full`, the world `make check` builds and the only one the pinned file belongs to. Under `HA_TESTING` both also take `--golden`.
 11. **Tests of existing code that changed, beyond what the spec's table names word for word.** `CompanyData` gained `email_id`, as children 6 and 7 added their ids. `actions/tests/world.py` gained a valid payload for `log_invoice_coding`, because `test_agent_cannot_call_control_commands` asks one of every control command. `test_control_commands_are_the_five_named` is now `..._six_named`, since its name held the count. Each is listed in `docs/progress/m1.md`.
@@ -68,6 +69,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 43. **The plan's own measure** is stored with each result, so `--finalize` reports it without the database.
 44. **`build_invoice_golden_set` always holds the file to the pinned hashes,** so it exits 1 for every world but seed 1 at full scale. It prints both hashes and the counts first.
 45. **A date in words has no leading zero on the day:** `March 8, 2026` and `8 Mar 2026`. The spec's examples do not show a one-digit day. The hashes settled it.
+46. **`make eval-invoice-agent` takes an optional `MODEL=`.**
 
 ### Reading and the page
 
@@ -93,6 +95,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 - Item 4: a transport that wraps the real one. It would see the same bytes, and would replace the SDK's default transport with its socket options and proxies. A middleware of the SDK sees the request before it is serialized, not its bytes.
 - Item 7: letting the reply through and stopping before the next call. A halt on a run's last reply would then end with exit 0.
+- Item 8: a second Playwright project that depends on the first. More machinery for the same order.
 - Item 9: a `--record` flag on the commands. A flag that redirects the record is a way to hide a run.
 - Item 20: no rule, and the account left to the model's reading of the description.
 - Item 39: closing a stopped run with its own failing line. The spec gives `--finalize` that job, and a line written at once would count calls as unreached that a retry of the write could still record.
@@ -101,6 +104,7 @@ Each item is a place where the spec is silent, or where the spec and what it is 
 
 - Items 2 and 4: the adapter depends on the HTTP library under the SDK, and on the SDK raising a hook's error as the cause of its own.
 - Item 7: one answer that was paid for is not used.
+- Item 8: the browser tests run one file at a time. They took under three seconds before.
 - Item 12: an email with a NUL character cannot be taken in, and fails loudly.
 - Item 20: the agent's account is right by construction wherever the vendor is right. The eval measures the vendor, not a reading of the description.
 - Item 23: a run can wait up to three minutes on one email.
