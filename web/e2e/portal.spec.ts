@@ -270,13 +270,23 @@ async function inviteAndRead(
   const password = `e2e-${randomUUID()}`;
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(link);
+  // Opened so that a failure says only that it failed: the error of a
+  // navigation names its address, and the address is the link.
+  const opened = await page.goto(link).then(
+    () => true,
+    () => false,
+  );
+  expect(opened, "the sign-up link opens").toBe(true);
   await expect(
     page.getByRole("heading", { name: `Set a password for ${home.email}` }),
   ).toBeVisible();
-  // The token is no longer in the address.
-  expect(new URL(page.url()).hash).toBe("");
-  await expect(page).toHaveURL(/\/portal\/activate$/);
+  // The token is no longer in the address. Compared without being shown:
+  // if it were still there, the address would be the link.
+  await expect
+    .poll(() => page.url() === `${origin}/portal/activate`, {
+      message: "the address is /portal/activate, with no token after it",
+    })
+    .toBe(true);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Repeat password").fill(password);
   await page.getByRole("button", { name: "Set password" }).click();
