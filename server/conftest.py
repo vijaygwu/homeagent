@@ -24,6 +24,7 @@ from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent
 from ledger.models import Account
+from ledger.tests.actors import system_actor
 from tenancy.context import set_company
 
 # Synthetic. Long enough and unusual enough to pass the password validators.
@@ -121,6 +122,8 @@ class CompanyData:
     vendor_id: UUID
     agent_id: UUID
     proposal_id: UUID
+    # The first association's one vendor bill, which is approved and paid.
+    bill_id: UUID
 
 
 @dataclass(frozen=True)
@@ -286,7 +289,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )
-    executed(
+    bill_id = executed(
         "record_vendor_invoice",
         {
             "association_id": ledger_association_id,
@@ -296,6 +299,26 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
             "amount_cents": 12_500,
             "expense_account_id": str(account_ids["expense_tree_service"]),
             "description": f"{prefix} tree trimming, January",
+        },
+        admin,
+    )["bill_id"]
+
+    # The bill is approved and paid, by two different actors: the system
+    # approves it and the admin pays it by check. Both are dated in
+    # February, so that no January balance changes.
+    executed(
+        "approve_vendor_bill",
+        {"bill_id": bill_id, "approved_on": "2025-02-01"},
+        system_actor(company_id),
+    )
+    executed(
+        "pay_vendor_bill",
+        {
+            "bill_id": bill_id,
+            "paid_date": "2025-02-05",
+            "amount_cents": 12_500,
+            "method": "check",
+            "check_number": 1001,
         },
         admin,
     )
@@ -331,6 +354,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         vendor_id=UUID(vendor_id),
         agent_id=agent_id,
         proposal_id=UUID(proposed.result["proposal_id"]),
+        bill_id=UUID(bill_id),
     )
 
 
@@ -349,7 +373,9 @@ def two_companies(db: None) -> TwoCompanies:
     to the first unit and due 2025-01-01; a payment of 45,000
     cents from that unit received 2025-01-10, of which 30,000 is applied to
     the assessment and 15,000 stays prepaid; and a vendor invoice of 12,500
-    cents dated 2025-01-20, coded to tree service; and, on the second
+    cents dated 2025-01-20, coded to tree service, approved by the system
+    actor with the date 2025-02-01 and paid by the admin on 2025-02-05 with
+    check 1001; and, on the second
     association, a ledger with no opening cash and no entry (2 funds, 24
     accounts, the 12 periods of 2025) whose January is closed, with its 24
     stored balances, all zero. Everything after the company and its admin is

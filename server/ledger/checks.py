@@ -7,12 +7,15 @@ all four.
 What a check reads is fixed by the date, the same way for all four. An entry
 is in scope if it is dated on or before `as_of`, and a line if its entry is;
 a charge by its due date, a payment by its received date, a bill by its
-invoice date, an application by its effective date. Nothing dated later is
-added into a balance or a total, so damage dated in a later month does not
-stop an earlier month from closing. Only to check a link does a check follow
-a reference out of the scope: a document in scope is compared with the entry
-it points at whatever that entry's date, and an application in scope with
-its charge, its payment and its entry whatever their dates.
+invoice date, an application by its effective date, the approval of a bill
+by its `approved_on` and the payment of a bill by its paid date. Nothing
+dated later is added into a balance or a total, so damage dated in a later
+month does not stop an earlier month from closing. Only to check a link does
+a check follow a reference out of the scope: a document in scope is compared
+with the entry it points at whatever that entry's date, an application in
+scope with its charge, its payment and its entry whatever their dates, and
+the approval and the payment of a bill with that bill, and the payment with
+the bill's approval, whatever their dates.
 
 Nothing here shares code with the commands that post: the lines an entry
 should have are written out again below, from the documents alone.
@@ -34,6 +37,8 @@ from ledger.models import (
     OwnerCharge,
     OwnerPayment,
     VendorBill,
+    VendorBillApproval,
+    VendorPayment,
 )
 
 # The kinds of entry that only a document command posts.
@@ -42,8 +47,10 @@ DOCUMENT_KINDS = (
     "owner_payment",
     "prepaid_application",
     "vendor_invoice",
+    "vendor_payment",
 )
 PAYABLE_ROLES = ("operating_payable", "reserve_payable")
+CASH_ROLES = ("operating_cash", "reserve_cash")
 
 # One line as the checks compare it: (account, unit, vendor, signed cents).
 LineKey = tuple[UUID, UUID | None, UUID | None, int]
@@ -155,7 +162,8 @@ def owner_ledger_problems(association_id: UUID, as_of: date) -> list[str]:
 
 def vendor_ledger_problems(association_id: UUID, as_of: date) -> list[str]:
     """For every vendor and each of the two payable accounts: the lines sum
-    to the negative of the vendor's bills in that account's fund."""
+    to the vendor's payments from that fund's cash account, less the
+    vendor's bills in that account's fund."""
     accounts = _accounts(association_id)
     if not accounts:
         return []
@@ -170,6 +178,18 @@ def vendor_ledger_problems(association_id: UUID, as_of: date) -> list[str]:
     )
     for vendor_id, fund_id, total in bills:
         billed[(payable_of_fund[fund_id].id, vendor_id)] += int(total)
+    # A payment counts in the fund of the cash account it names, whatever
+    # its bill says: that is the account whose payable its entry should move.
+    paid: defaultdict[tuple[UUID, UUID], int] = defaultdict(int)
+    payments = (
+        VendorPayment.objects.filter(
+            association_id=association_id, paid_date__lte=as_of
+        )
+        .values_list("vendor_id", "cash_account__fund_id")
+        .annotate(total=Sum("amount_cents"))
+    )
+    for vendor_id, fund_id, total in payments:
+        paid[(payable_of_fund[fund_id].id, vendor_id)] += int(total)
     lines = _line_sums(
         association_id,
         as_of,
@@ -178,13 +198,16 @@ def vendor_ledger_problems(association_id: UUID, as_of: date) -> list[str]:
     )
     role_of = {account.id: account.role for account in payable_of_fund.values()}
     problems = []
-    for account_id, vendor_id in sorted(set(billed) | set(lines)):
-        payable_lines = lines.get((account_id, vendor_id), 0)
-        owed = billed.get((account_id, vendor_id), 0)
-        if payable_lines != -owed:
+    for key in sorted(set(billed) | set(paid) | set(lines)):
+        account_id, vendor_id = key
+        payable_lines = lines.get(key, 0)
+        expected = paid.get(key, 0) - billed.get(key, 0)
+        if payable_lines != expected:
+            documents = "bills and payments" if key in paid else "bills"
             problems.append(
                 f"vendor {vendor_id}: {role_of[account_id]} lines sum to "
-                f"{payable_lines} cents as of {as_of}, its bills give {-owed}"
+                f"{payable_lines} cents as of {as_of}, its {documents} give "
+                f"{expected}"
             )
     return problems
 
@@ -210,7 +233,8 @@ def interfund_problems(association_id: UUID, as_of: date) -> list[str]:
 def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
     """Totals can agree while lines or links are wrong, so every entry of a
     document kind is rebuilt from its documents and compared line by line,
-    and every document and application is compared with what it points at."""
+    and every document, application, approval and payment of a bill is
+    compared with what it points at."""
     accounts = _accounts(association_id)
     if not accounts:
         return []
@@ -219,6 +243,7 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
     payable_of_fund = {
         accounts[role].fund_id: accounts[role].id for role in PAYABLE_ROLES
     }
+    cash_of_fund = {accounts[role].fund_id: accounts[role].id for role in CASH_ROLES}
     problems: list[str] = []
 
     # Everything in scope.
@@ -258,6 +283,14 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
             "id"
         )
     )
+    approvals = list(
+        VendorBillApproval.objects.filter(**in_scope, approved_on__lte=as_of).order_by(
+            "id"
+        )
+    )
+    vendor_payments = list(
+        VendorPayment.objects.filter(**in_scope, paid_date__lte=as_of).order_by("id")
+    )
 
     # What an application or a document in scope points at, wherever that is
     # dated: only to compare, never to add into a total.
@@ -273,11 +306,29 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
             {application.payment_id for application in applications} - set(payment_of)
         )
     )
+    # The bill of an approval or a payment in scope, and the approval of a
+    # paid bill, likewise.
+    bill_of = {bill.id: bill for bill in bills}
+    named_bills = {approval.bill_id for approval in approvals} | {
+        vendor_payment.bill_id for vendor_payment in vendor_payments
+    }
+    bill_of.update(
+        VendorBill.objects.select_related("expense_account").in_bulk(
+            named_bills - set(bill_of)
+        )
+    )
+    approval_of_bill = {
+        approval.bill_id: approval
+        for approval in VendorBillApproval.objects.filter(
+            bill_id__in={vendor_payment.bill_id for vendor_payment in vendor_payments}
+        )
+    }
     pointed_at = (
         {charge.entry_id for charge in charges}
         | {payment.entry_id for payment in payments}
         | {bill.entry_id for bill in bills}
         | {application.entry_id for application in applications}
+        | {vendor_payment.entry_id for vendor_payment in vendor_payments}
     )
     entry_of = dict(entries)
     entry_of.update(JournalEntry.objects.in_bulk(pointed_at - set(entry_of)))
@@ -286,6 +337,7 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
     payments_at: defaultdict[UUID, list[OwnerPayment]] = defaultdict(list)
     bills_at: defaultdict[UUID, list[VendorBill]] = defaultdict(list)
     applications_at: defaultdict[UUID, list[OwnerApplication]] = defaultdict(list)
+    vendor_payments_at: defaultdict[UUID, list[VendorPayment]] = defaultdict(list)
     for charge in charges:
         charges_at[charge.entry_id].append(charge)
     for payment in payments:
@@ -294,6 +346,8 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
         bills_at[bill.entry_id].append(bill)
     for application in applications:
         applications_at[application.entry_id].append(application)
+    for vendor_payment in vendor_payments:
+        vendor_payments_at[vendor_payment.entry_id].append(vendor_payment)
 
     def compare_lines(entry: JournalEntry, expected: Iterable[LineKey]) -> None:
         if lines[entry.id] != Counter(expected):
@@ -416,7 +470,7 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
                 ],
             )
 
-        else:  # vendor_invoice
+        elif entry.kind == "vendor_invoice":
             if len(bills_at[entry.id]) != 1:
                 problems.append(
                     f"{name}: {len(bills_at[entry.id])} bills point at it, not 1"
@@ -434,6 +488,39 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
                         None,
                         bill.vendor_id,
                         -bill.amount_cents,
+                    ),
+                ],
+            )
+
+        else:  # vendor_payment
+            if len(vendor_payments_at[entry.id]) != 1:
+                problems.append(
+                    f"{name}: {len(vendor_payments_at[entry.id])} vendor payments "
+                    "point at it, not 1"
+                )
+                continue
+            vendor_payment = vendor_payments_at[entry.id][0]
+            if entry.entry_date != vendor_payment.paid_date:
+                problems.append(
+                    f"{name}: its payment was made {vendor_payment.paid_date}"
+                )
+            # What the bill's vendor is owed in the fund that bore the
+            # expense goes down, and the cash account the payment names pays.
+            bill = bill_of[vendor_payment.bill_id]
+            compare_lines(
+                entry,
+                [
+                    (
+                        payable_of_fund[bill.expense_account.fund_id],
+                        None,
+                        bill.vendor_id,
+                        vendor_payment.amount_cents,
+                    ),
+                    (
+                        vendor_payment.cash_account_id,
+                        None,
+                        None,
+                        -vendor_payment.amount_cents,
                     ),
                 ],
             )
@@ -470,6 +557,56 @@ def document_link_problems(association_id: UUID, as_of: date) -> list[str]:
         compare_entry(
             "bill", bill.id, bill.entry_id, "vendor_invoice", bill.invoice_date
         )
+
+    # Every payment of a bill points at a vendor_payment entry of its own
+    # date, pays its bill's vendor its bill's amount from the cash account of
+    # the fund that bore the expense, and follows an approval of the bill
+    # that was given on or before its date by someone other than the payer.
+    for vendor_payment in vendor_payments:
+        compare_entry(
+            "vendor payment",
+            vendor_payment.id,
+            vendor_payment.entry_id,
+            "vendor_payment",
+            vendor_payment.paid_date,
+        )
+        name = f"vendor payment {vendor_payment.id} dated {vendor_payment.paid_date}"
+        bill = bill_of[vendor_payment.bill_id]
+        if vendor_payment.vendor_id != bill.vendor_id:
+            problems.append(
+                f"{name} names the vendor {vendor_payment.vendor_id}; its bill "
+                f"is from the vendor {bill.vendor_id}"
+            )
+        if vendor_payment.amount_cents != bill.amount_cents:
+            problems.append(
+                f"{name} is of {vendor_payment.amount_cents} cents; its bill is "
+                f"of {bill.amount_cents}"
+            )
+        if vendor_payment.cash_account_id != cash_of_fund[bill.expense_account.fund_id]:
+            problems.append(
+                f"{name}: its cash account is not the cash account of the fund "
+                "of its bill's expense account"
+            )
+        approval = approval_of_bill.get(vendor_payment.bill_id)
+        if approval is None:
+            problems.append(f"{name}: its bill has no approval")
+            continue
+        if approval.approved_on > vendor_payment.paid_date:
+            problems.append(f"{name}: its bill was approved on {approval.approved_on}")
+        if (approval.approved_by_type, approval.approved_by_id) == (
+            vendor_payment.paid_by_type,
+            vendor_payment.paid_by_id,
+        ):
+            problems.append(f"{name}: its payer is the actor that approved its bill")
+
+    # Every approval is dated on or after its bill.
+    for approval in approvals:
+        bill = bill_of[approval.bill_id]
+        if approval.approved_on < bill.invoice_date:
+            problems.append(
+                f"approval {approval.id} is dated {approval.approved_on}; its "
+                f"bill is dated {bill.invoice_date}"
+            )
 
     # Every application takes effect on the later of its charge's due date
     # and its payment's received date, and is recorded by its charge's entry,

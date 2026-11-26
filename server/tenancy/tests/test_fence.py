@@ -31,25 +31,26 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 27 commands per company: each leaves a stored
+    # Child 2. The fixture runs 29 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 27),
-    "audit_entry": ("company_id", 28),
+    "command_result": ("company_id", 29),
+    "audit_entry": ("company_id", 30),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 24 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
     # M1 child 3 adds three entries to the journal, counted below. M1 child 4
     # sets up a second ledger, on the second association, with no opening
-    # entry: 2 more funds, 24 more accounts and 12 more periods.
+    # entry: 2 more funds, 24 more accounts and 12 more periods. M1 child 6
+    # adds the entry of one vendor payment, of 2 lines.
     "ledger_fund": ("company_id", 4),
     "ledger_account": ("company_id", 48),
     "ledger_period": ("company_id", 24),
-    "journal_entry": ("company_id", 6),
-    "journal_line": ("company_id", 15),
+    "journal_entry": ("company_id", 7),
+    "journal_line": ("company_id", 17),
     # M1 child 3. Three more commands on the first association: an
     # assessment billed with no reserve share (an entry of 2 lines), a
     # payment larger than it (an entry of 3 lines, and one application), and
@@ -62,6 +63,10 @@ FENCED_TABLES = {
     # with no opening cash, and close_period for its January, which stores
     # one balance per account.
     "period_balance": ("company_id", 24),
+    # M1 child 6. Two more commands, on the first association: its bill is
+    # approved, and then paid by check.
+    "vendor_bill_approval": ("company_id", 1),
+    "vendor_payment": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -109,6 +114,14 @@ SAME_COMPANY_REFERENCES = {
     ("period_balance", "association_id", "association"),
     ("period_balance", "period_id", "ledger_period"),
     ("period_balance", "account_id", "ledger_account"),
+    # M1 child 6: every reference an approval and a payment of a bill make.
+    ("vendor_bill_approval", "association_id", "association"),
+    ("vendor_bill_approval", "bill_id", "vendor_bill"),
+    ("vendor_payment", "association_id", "association"),
+    ("vendor_payment", "bill_id", "vendor_bill"),
+    ("vendor_payment", "vendor_id", "vendor"),
+    ("vendor_payment", "cash_account_id", "ledger_account"),
+    ("vendor_payment", "entry_id", "journal_entry"),
 }
 
 

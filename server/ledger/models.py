@@ -1,6 +1,7 @@
 """The general ledger: funds, a chart of accounts, monthly periods and the
 journal, beside the journal the owner and vendor documents: charges,
-payments, applications and bills, and the balances a closed month stores.
+payments, applications and bills, the balances a closed month stores, and
+the approval and the payment of a vendor's bill.
 
 Every table here carries company_id and is fenced by row-level security in
 the migration that creates it. The same migration holds the ledger rules the
@@ -30,9 +31,16 @@ ENTRY_KINDS = [
     "owner_payment",
     "prepaid_application",
     "vendor_invoice",
+    "vendor_payment",
 ]
 CHARGE_KINDS = ["assessment"]
 PAYMENT_METHODS = ["ach", "check", "card"]
+# How a vendor is paid: by check, or by bank transfer.
+VENDOR_PAYMENT_METHODS = ["check", "ach"]
+# A check number is 1 to this. A bank transfer's reference is 1 to this many
+# characters.
+MAX_CHECK_NUMBER = 999_999_999
+MAX_PAYMENT_REFERENCE_LENGTH = 100
 # What a charge is for: a year, optionally followed by a month or a quarter.
 PERIOD_LABEL_PATTERN = r"^[0-9]{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$"
 
@@ -410,5 +418,102 @@ class PeriodBalance(models.Model):
                     - F("credit_cents")
                 ),
                 name="period_balance_closing_cents_check",
+            ),
+        )
+
+
+class VendorBillApproval(models.Model):
+    """Someone approved a vendor's bill for payment. A bill has at most one.
+
+    `approved_on` is the approval's date in the books, the way `paid_date`
+    is a payment's; `created_at` only says when the row was written, which
+    for a replayed world is long after the day it describes. Never edited
+    or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    # DO_NOTHING, where the ledger's other references say PROTECT: a bill is
+    # never deleted, and it is the database that refuses, for every role.
+    # With PROTECT the ORM would refuse first and never ask the database.
+    bill = models.ForeignKey(VendorBill, on_delete=models.DO_NOTHING)
+    approved_on = models.DateField()
+    # The actor that approved it. `approved_by_id` is null exactly when the
+    # type is `system`.
+    approved_by_type = models.TextField()
+    approved_by_id = models.UUIDField(null=True)
+
+    class Meta:
+        db_table = "vendor_bill_approval"
+        constraints = (
+            # A bill is approved once.
+            models.UniqueConstraint(
+                fields=["company", "bill"], name="vendor_bill_approval_bill_uniq"
+            ),
+            models.CheckConstraint(
+                condition=Q(approved_by_type__in=ACTOR_TYPES),
+                name="vendor_bill_approval_approved_by_type_check",
+            ),
+        )
+
+
+class VendorPayment(models.Model):
+    """A vendor's bill was paid, in full, by check or by bank transfer.
+
+    `cash_account` is the account the money left and `entry` the entry that
+    posted it. A bill has at most one payment. Never edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    # DO_NOTHING for the reason given on the approval's `bill`.
+    bill = models.ForeignKey(VendorBill, on_delete=models.DO_NOTHING)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
+    paid_date = models.DateField()
+    amount_cents = models.BigIntegerField()
+    method = models.TextField()
+    # Set for a check and null for a bank transfer.
+    check_number = models.BigIntegerField(null=True)
+    # Set for a bank transfer and null for a check.
+    reference = models.TextField(null=True)
+    cash_account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT)
+    # The actor that paid it. `paid_by_id` is null exactly when the type is
+    # `system`.
+    paid_by_type = models.TextField()
+    paid_by_id = models.UUIDField(null=True)
+
+    class Meta:
+        db_table = "vendor_payment"
+        constraints = (
+            # A bill is paid once.
+            models.UniqueConstraint(
+                fields=["company", "bill"], name="vendor_payment_bill_uniq"
+            ),
+            # A check number and a reference are used once on a cash account.
+            # A null does not collide with a null.
+            models.UniqueConstraint(
+                fields=["company", "cash_account", "check_number"],
+                name="vendor_payment_cash_account_check_number_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "cash_account", "reference"],
+                name="vendor_payment_cash_account_reference_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_cents__gt=0),
+                name="vendor_payment_amount_cents_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(method__in=VENDOR_PAYMENT_METHODS),
+                name="vendor_payment_method_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_by_type__in=ACTOR_TYPES),
+                name="vendor_payment_paid_by_type_check",
             ),
         )

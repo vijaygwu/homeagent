@@ -270,10 +270,14 @@ def test_owner_role_cannot_truncate_the_documents() -> None:
     assert _current_user("owner") == "homeagent_owner"
     for sql in (
         "TRUNCATE owner_application",
-        "TRUNCATE vendor_bill",
+        # A bill together with the two tables of child 6, which reference it.
+        "TRUNCATE vendor_bill, vendor_bill_approval, vendor_payment",
         "TRUNCATE owner_charge, owner_application",
         "TRUNCATE owner_payment, owner_application",
-        "TRUNCATE owner_charge, owner_payment, owner_application, vendor_bill",
+        (
+            "TRUNCATE owner_charge, owner_payment, owner_application, vendor_bill, "
+            "vendor_bill_approval, vendor_payment"
+        ),
         "TRUNCATE owner_charge CASCADE",
         "TRUNCATE owner_payment CASCADE",
     ):
@@ -287,6 +291,14 @@ def test_owner_role_cannot_truncate_the_documents() -> None:
     for table in ("owner_charge", "owner_payment"):
         with pytest.raises(DatabaseError), transaction.atomic(using="owner"):
             run_sql(f"TRUNCATE {table}", using="owner")
+    # So is a bill, on its own and with the other three document tables,
+    # since child 6: its approval and its payment reference it.
+    for sql in (
+        "TRUNCATE vendor_bill",
+        "TRUNCATE owner_charge, owner_payment, owner_application, vendor_bill",
+    ):
+        with pytest.raises(DatabaseError), transaction.atomic(using="owner"):
+            run_sql(sql, using="owner")
 
 
 @pytest.mark.django_db

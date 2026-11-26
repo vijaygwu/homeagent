@@ -338,10 +338,11 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
     for sql in (
         "TRUNCATE journal_line",
         # The journal together with the four document tables of child 3,
-        # which reference journal_entry.
+        # which reference journal_entry, and the two tables of child 6,
+        # which reference journal_entry and vendor_bill.
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
-            "owner_application, vendor_bill"
+            "owner_application, vendor_bill, vendor_bill_approval, vendor_payment"
         ),
         "TRUNCATE journal_entry CASCADE",
         "TRUNCATE ledger_period CASCADE",
@@ -355,8 +356,17 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
             run_sql(sql, using="owner")
     # On its own, journal_entry is refused before its trigger is asked:
     # journal_line references it. With its lines and nothing else it is
-    # refused the same way: the document tables reference it too.
-    for sql in ("TRUNCATE journal_entry", "TRUNCATE journal_entry, journal_line"):
+    # refused the same way: the document tables reference it too. And with
+    # the four document tables as well, since child 6: the payment of a bill
+    # references it, and the approval and the payment reference the bill.
+    for sql in (
+        "TRUNCATE journal_entry",
+        "TRUNCATE journal_entry, journal_line",
+        (
+            "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
+            "owner_application, vendor_bill"
+        ),
+    ):
         with pytest.raises(DatabaseError), transaction.atomic(using="owner"):
             run_sql(sql, using="owner")
 
