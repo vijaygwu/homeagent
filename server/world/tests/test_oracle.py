@@ -11,7 +11,7 @@ import pytest
 
 from world import oracle
 from world.generator import EVENTS_FILE, dump_line
-from world.oracle import Expected, expected, read_events
+from world.oracle import BankExpected, Expected, expected, read_events
 from world.tests.conftest import Written
 
 SERVER_ROOT = Path(__file__).resolve().parents[2]
@@ -155,7 +155,9 @@ EXPENSE_ROLES = [
 def test_the_oracle_on_a_hand_written_world() -> None:
     """Two units, three assessments, three payments and two invoices give
     exactly the balances, documents, unit balances and vendor payables
-    written out here."""
+    written out here. The file holds no transfer and no line of a bank, so
+    nothing moves between the funds, the two accounts child 7 adds are at
+    zero, there is no statement, and every owner payment is in transit."""
     found = expected(WORLD, EVENTS, "assoc-001", datetime.date(2025, 2, 1))
 
     assert found == Expected(
@@ -163,6 +165,8 @@ def test_the_oracle_on_a_hand_written_world() -> None:
             # 50,000 opening and payments of 10,000, 12,000 and 4,000.
             "operating_cash": 76_000,
             "reserve_cash": 90_000,
+            "expense_bank_fees": 0,
+            "reserve_interest_income": 0,
             # The second unit was billed 10,000 and paid 4,000.
             "assessments_receivable": 6_000,
             # The first unit was billed 20,000 and paid 22,000.
@@ -198,8 +202,15 @@ def test_the_oracle_on_a_hand_written_world() -> None:
         vendor_payments=[],
         unit_balances={"unit-001-0001": -2_000, "unit-001-0002": 6_000},
         vendor_payables={"vendor-001": 3_000, "vendor-002": 7_000},
+        transfers=[],
+        bank={
+            # No statement, and no deposit line: the three payments, 26,000
+            # in all, have not reached the bank.
+            "operating": BankExpected(None, None, None, 76_000, 26_000, []),
+            "reserve": BankExpected(None, None, None, 90_000, 0, []),
+        },
     )
-    assert len(found.balances) == 24
+    assert len(found.balances) == 26
     assert sum(found.balances.values()) == 0
 
 
@@ -363,7 +374,7 @@ def test_the_oracle_on_a_hand_written_world_with_an_approval_and_a_payment() -> 
         without.bills,
         without.unit_balances,
     )
-    assert len(found.balances) == 24
+    assert len(found.balances) == 26
     assert sum(found.balances.values()) == 0
 
     # A day later the operating bill is paid by check, out of the operating
@@ -421,13 +432,17 @@ def test_the_oracle_on_a_hand_written_world_with_an_approval_and_a_payment() -> 
 
 def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -> None:
     """For `assoc-001` of seed 1 at full scale through 2025-01-31 the oracle
-    gives the trial balance and the counts under "What the founder should
-    see" in docs/specs/m1-6-vendor-payments.md, to the cent (L6-19)."""
+    gives the January column of the trial balance under "What the founder
+    should see" in docs/specs/m1-7-bank-reconciliation.md, to the cent, and
+    the counts of bills, approvals and payments under the same heading in
+    docs/specs/m1-6-vendor-payments.md (L6-19, L7-20). Since child 7 the
+    month's reserve transfer, bank fee and interest are in the figures."""
     found = expected(
         full_world.world, full_world.events, "assoc-001", datetime.date(2025, 1, 31)
     )
 
-    # The table, a debit as a positive figure.
+    # The table, a debit as a positive figure. Bank fees are an expense of
+    # the operating fund beside the nine trades.
     reserve_expenses = {"expense_roofing", "expense_painting", "expense_paving"}
     operating_expenses = [
         cents
@@ -439,22 +454,24 @@ def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -
         for role, cents in found.balances.items()
         if not role.startswith("expense_")
     } == {
-        "operating_cash": 27_669_834,
+        "operating_cash": 25_307_734,
         "assessments_receivable": 138_800,
         "operating_payable": -3_500_570,
         "prepaid_assessments": -6_870_600,
-        "due_to_reserve": -2_359_600,
+        "due_to_reserve": 0,
         "operating_fund_balance": -14_157_600,
         "operating_assessment_revenue": -7_078_800,
-        "reserve_cash": 78_442_494,
-        "due_from_operating": 2_359_600,
+        "reserve_cash": 81_056_565,
+        "due_from_operating": 0,
         "reserve_payable": -509_241,
         "reserve_fund_balance": -80_226_400,
         "reserve_assessment_revenue": -2_359_600,
+        "reserve_interest_income": -254_471,
     }
-    assert len(operating_expenses) == 9
+    assert len(operating_expenses) == 10
     assert all(cents > 0 for cents in operating_expenses)
-    assert sum(operating_expenses) == 6_158_536
+    assert found.balances["expense_bank_fees"] == 2_500
+    assert sum(operating_expenses) == 6_158_536 + 2_500
     assert [found.balances[role] for role in sorted(reserve_expenses)] == [
         0,
         2_293_147,
@@ -467,6 +484,7 @@ def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -
         "reserve_payable",
         "reserve_fund_balance",
         "reserve_assessment_revenue",
+        "reserve_interest_income",
         *reserve_expenses,
     }
     columns = {"operating": [0, 0], "reserve": [0, 0]}
@@ -474,8 +492,8 @@ def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -
         fund = "reserve" if role in reserve_roles else "operating"
         columns[fund][0 if cents > 0 else 1] += abs(cents)
     assert columns == {
-        "operating": [33_967_170, 33_967_170],
-        "reserve": [83_095_241, 83_095_241],
+        "operating": [31_607_570, 31_607_570],
+        "reserve": [83_349_712, 83_349_712],
     }
 
     # The paragraph under the table.
@@ -508,15 +526,18 @@ def test_the_oracle_gives_the_january_figures_of_the_spec(full_world: Written) -
     owed = [cents for cents in found.vendor_payables.values() if cents]
     assert (len(owed), sum(owed)) == (19, 4_009_811)
     assert min(found.vendor_payables.values()) == 0
-    # One set-up and one command for each of these.
+    # The three commands of the set-up, and one command for each of these
+    # and for the month's one transfer.
+    assert found.transfers == [("2025-01-25", 2_359_600, "staff-accountant-1")]
     assert (
-        1
+        3
         + len(found.charges)
         + len(found.payments)
         + len(found.bills)
         + len(found.approvals)
         + len(found.vendor_payments)
-    ) == 839
+        + len(found.transfers)
+    ) == 842
 
 
 def test_the_oracle_counts_only_events_dated_by_the_day_it_is_given() -> None:
@@ -590,6 +611,7 @@ def test_the_oracle_balances_in_each_fund_at_small_scale(small_world: Written) -
         "reserve_payable",
         "reserve_fund_balance",
         "reserve_assessment_revenue",
+        "reserve_interest_income",
         "expense_roofing",
         "expense_painting",
         "expense_paving",
@@ -602,7 +624,7 @@ def test_the_oracle_balances_in_each_fund_at_small_scale(small_world: Written) -
                 association["key"],
                 datetime.date(2025, *last_day),
             )
-            assert len(found.balances) == 24
+            assert len(found.balances) == 26
             reserve = sum(found.balances[role] for role in reserve_roles)
             assert reserve == 0, (association["key"], last_day)
             assert sum(found.balances.values()) == 0, (association["key"], last_day)

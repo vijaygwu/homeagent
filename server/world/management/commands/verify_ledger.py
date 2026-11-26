@@ -16,7 +16,9 @@ from django.db import transaction
 from django.db.models import Sum
 
 from ledger.balances import account_balances, fund_totals
+from ledger.bank import figures as bank_figures
 from ledger.checks import (
+    bank_problems,
     document_link_problems,
     interfund_problems,
     owner_ledger_problems,
@@ -24,6 +26,9 @@ from ledger.checks import (
 )
 from ledger.models import (
     Account,
+    BankAccount,
+    BankReconciliation,
+    BankStatement,
     Fund,
     JournalLine,
     OwnerCharge,
@@ -41,6 +46,7 @@ from world.management.commands.verify_world import Check
 from world.oracle import Expected, expected, read_events
 from world.replay import (
     REPLAY_REPORT_FILE,
+    SET_UP_COMMANDS,
     ReplayError,
     Target,
     read_replay_report,
@@ -55,9 +61,11 @@ CHECKS = (
     vendor_ledger_problems,
     interfund_problems,
     document_link_problems,
+    bank_problems,
 )
 PAYABLE_ROLES = ("operating_payable", "reserve_payable")
-# The role of the cash account a payment's event names as `account`.
+# The role of the cash account a payment's event names as `account`, which
+# is also the cash account behind the bank account of that name.
 CASH_ROLE_OF = {"operating": "operating_cash", "reserve": "reserve_cash"}
 
 
@@ -140,7 +148,7 @@ def ledger_checks(target: Target, period: str, want: Expected) -> list[Check]:
     status = "no such period" if stored_period is None else stored_period.status
     checks.append(_equal(f"period {period}", "closed", status))
 
-    # Each of the 24 accounts, as of the month's last day, against the oracle.
+    # Each of the 26 accounts, as of the month's last day, against the oracle.
     balances = account_balances(association_id, last_day)
     checks.append(
         _same_list(
@@ -158,7 +166,8 @@ def ledger_checks(target: Target, period: str, want: Expected) -> list[Check]:
             )
         )
 
-    # Every fund sums to zero, and the ledger's own four checks pass.
+    # Every fund sums to zero, and the ledger's own five checks pass, the
+    # bank check among them.
     totals = fund_totals(association_id, last_day)
     for fund in Fund.objects.filter(association_id=association_id).order_by("code"):
         checks.append(_equal(f"{fund.code} fund total", 0, totals[fund.id]))
@@ -195,7 +204,7 @@ def ledger_checks(target: Target, period: str, want: Expected) -> list[Check]:
             "closing_cents",
         )
     )
-    checks.append(_equal(f"stored balances of {period}", 24, len(stored)))
+    checks.append(_equal(f"stored balances of {period}", 26, len(stored)))
     checks.append(
         _same_list(
             f"stored balances of {period} against the lines",
@@ -370,6 +379,123 @@ def ledger_checks(target: Target, period: str, want: Expected) -> list[Check]:
         )
     )
 
+    # The transfers from the operating account to the reserve account dated
+    # by the month's last day: each on its day, for its amount, made by the
+    # staff member its event names. The amount is read from the line that
+    # took the cash out of the operating account.
+    checks.append(
+        _same_list(
+            "transfers",
+            sorted(
+                (dated, cents, _actor("staff", ids["staff"][made_by]))
+                for dated, cents, made_by in want.transfers
+            ),
+            sorted(
+                (dated.isoformat(), -cents, _actor(by_type, by_id))
+                for dated, cents, by_type, by_id in JournalLine.objects.filter(
+                    association_id=association_id,
+                    entry__kind="interfund_transfer",
+                    entry__entry_date__lte=last_day,
+                    account__role="operating_cash",
+                ).values_list(
+                    "entry__entry_date",
+                    "amount_cents",
+                    "entry__actor_type",
+                    "entry__actor_id",
+                )
+            ),
+        )
+    )
+
+    # The bank's side. Each of the two bank accounts has a statement for
+    # the month and a reconciliation of it; the statement, the four figures
+    # of the latest reconciliation and the payments that have not reached
+    # the bank are the oracle's. The bank check above has already found the
+    # stored figures to be the figures the books give now.
+    for account_name, cash_role in CASH_ROLE_OF.items():
+        expected_bank = want.bank[account_name]
+        bank_account = BankAccount.objects.filter(
+            association_id=association_id, cash_account__role=cash_role
+        ).first()
+        statement = (
+            None
+            if bank_account is None
+            else BankStatement.objects.filter(
+                bank_account_id=bank_account.id, period__first_day=first_day
+            ).first()
+        )
+        checks.append(
+            _equal(
+                f"{account_name} statement of {period}",
+                (
+                    expected_bank.opening_balance_cents,
+                    expected_bank.closing_balance_cents,
+                    expected_bank.line_count,
+                ),
+                "no statement"
+                if statement is None
+                else (
+                    statement.opening_balance_cents,
+                    statement.closing_balance_cents,
+                    statement.line_count,
+                ),
+            )
+        )
+        latest = (
+            None
+            if statement is None
+            else BankReconciliation.objects.filter(statement_id=statement.id)
+            .order_by("-id")
+            .first()
+        )
+        checks.append(
+            _equal(
+                f"{account_name} reconciliation of {period}",
+                (
+                    expected_bank.closing_balance_cents,
+                    expected_bank.ledger_balance_cents,
+                    expected_bank.deposits_in_transit_cents,
+                    sum(cents for _, _, cents in expected_bank.outstanding_payments),
+                ),
+                "no reconciliation"
+                if latest is None
+                else (
+                    latest.statement_closing_cents,
+                    latest.ledger_balance_cents,
+                    latest.deposits_in_transit_cents,
+                    latest.outstanding_payments_cents,
+                ),
+            )
+        )
+        # What the books say has not reached the bank by the month's last
+        # day, each payment under the name the oracle gives it: a check
+        # under its number, a bank transfer under its reference. Anything
+        # else outstanding goes under its entry's kind and id, which no row
+        # of the oracle's equals.
+        outstanding: list[tuple[str, str, int]] = []
+        if bank_account is not None:
+            books = bank_figures(association_id, bank_account.cash_account_id, last_day)
+            paid = {
+                entry_id: (method, str(number) if method == "check" else str(reference))
+                for entry_id, method, number, reference in VendorPayment.objects.filter(
+                    entry_id__in=[item.entry_id for item in books.outstanding]
+                ).values_list("entry_id", "method", "check_number", "reference")
+            }
+            outstanding = sorted(
+                (
+                    *paid.get(item.entry_id, (item.entry_kind, str(item.entry_id))),
+                    item.amount_cents,
+                )
+                for item in books.outstanding
+            )
+        checks.append(
+            _same_list(
+                f"{account_name} outstanding payments",
+                expected_bank.outstanding_payments,
+                outstanding,
+            )
+        )
+
     # Unit by unit and vendor by vendor: the sub-ledger lines against the
     # oracle's figures.
     by_party: defaultdict[str, dict[str, int]] = defaultdict(dict)
@@ -418,26 +544,56 @@ def ledger_checks(target: Target, period: str, want: Expected) -> list[Check]:
     return checks
 
 
-def _runs(report: list[Json], target: Target, last_day: date) -> list[Json]:
-    """The runs of replay-report.json for this association through the
-    month's last day, oldest first."""
+def command_count(want: Expected) -> int:
+    """How many commands a replay issues for what the oracle counts: the
+    three of the set-up, and one per charge, owner payment, bill, approval,
+    vendor payment and transfer."""
+    return (
+        SET_UP_COMMANDS
+        + len(want.charges)
+        + len(want.payments)
+        + len(want.bills)
+        + len(want.approvals)
+        + len(want.vendor_payments)
+        + len(want.transfers)
+    )
+
+
+def _runs(report: list[Json], target: Target) -> list[Json]:
+    """The runs of replay-report.json for this association, oldest first."""
     return [
-        entry
-        for entry in report
-        if entry.get("association") == target.association_key
-        and entry.get("through") == last_day.isoformat()
+        entry for entry in report if entry.get("association") == target.association_key
     ]
 
 
+def _reaches(run: Json, last_day: date) -> bool:
+    """Whether a run replayed through the month's last day or a later one.
+    Days are written YYYY-MM-DD, so they compare as text."""
+    through = run.get("through")
+    return isinstance(through, str) and through >= last_day.isoformat()
+
+
+def first_run_through(runs: list[Json], last_day: date) -> int | None:
+    """The place among the association's runs of the first one that
+    replayed through the month's last day or later, or None."""
+    return next(
+        (index for index, run in enumerate(runs) if _reaches(run, last_day)), None
+    )
+
+
 def first_replay_checks(
-    runs: list[Json], commands: int, max_seconds: float
+    runs: list[Json], at: int | None, commands: int, max_seconds: float
 ) -> list[Check]:
-    """The first replay executed every command, the set-up included, and in
-    under `max_seconds`. A crashed attempt writes no report, so a replay
-    that needed a rerun has replays in its first run and fails here."""
-    if not runs:
+    """The first replay through the month, the run at `at`, took less than
+    `max_seconds`, issued `commands` commands, and replayed exactly as many
+    as the run before it issued, or none if it is the first: a month is
+    replayed on top of the months before it, and nothing of its own had
+    been recorded. A crashed attempt writes no report, so a replay that
+    needed a rerun replayed more than that and fails here."""
+    if at is None:
         return [Check(f"a run in {REPLAY_REPORT_FILE}", False, "present", "missing")]
-    first = runs[0]
+    first = runs[at]
+    before = runs[at - 1].get("commands_issued") if at > 0 else 0
     elapsed = first.get("elapsed_seconds")
     in_time = (
         isinstance(elapsed, int | float)
@@ -445,7 +601,9 @@ def first_replay_checks(
         and elapsed < max_seconds
     )
     return [
-        _equal("first replay commands_replayed", 0, first.get("commands_replayed")),
+        _equal(
+            "first replay commands_replayed", before, first.get("commands_replayed")
+        ),
         _equal("first replay commands_issued", commands, first.get("commands_issued")),
         Check(
             "first replay elapsed_seconds",
@@ -456,18 +614,24 @@ def first_replay_checks(
     ]
 
 
-def later_replay_checks(runs: list[Json], commands: int) -> list[Check]:
-    """The latest replay executed nothing and replayed every command."""
+def later_replay_checks(runs: list[Json], last_day: date) -> list[Check]:
+    """The latest replay of the association went through the month's last
+    day or later, executed nothing and replayed everything it issued."""
     if not runs:
         return [Check(f"a run in {REPLAY_REPORT_FILE}", False, "present", "missing")]
     latest = runs[-1]
     return [
+        Check(
+            "latest replay through",
+            _reaches(latest, last_day),
+            f"{last_day.isoformat()} or later",
+            str(latest.get("through")),
+        ),
         _equal("latest replay commands_executed", 0, latest.get("commands_executed")),
         _equal(
-            "latest replay commands_issued", commands, latest.get("commands_issued")
-        ),
-        _equal(
-            "latest replay commands_replayed", commands, latest.get("commands_replayed")
+            "latest replay commands_replayed",
+            latest.get("commands_issued"),
+            latest.get("commands_replayed"),
         ),
     ]
 
@@ -475,12 +639,15 @@ def later_replay_checks(runs: list[Json], commands: int) -> list[Check]:
 class Command(BaseCommand):
     help = (
         "Check one month of one association of the world in a folder: the "
-        "month is closed, every account, unit, vendor and document agrees "
-        "with what events.jsonl alone gives, the ledger's own checks pass "
-        "and the stored balances are those of the lines. --max-seconds also "
-        "checks that the first replay ran in time with no replay; "
-        "--expect-replay that the latest one only replayed. Prints every "
-        "check and exits 1 if one fails."
+        "month is closed, every account, unit, vendor, document and "
+        "transfer agrees with what events.jsonl alone gives, both bank "
+        "accounts have a statement and a reconciliation of the month whose "
+        "figures are the file's, the ledger's own checks pass and the "
+        "stored balances are those of the lines. --max-seconds also checks "
+        "that the first replay through the month ran in time and replayed "
+        "only what the run before it had issued; --expect-replay that the "
+        "latest one only replayed. Prints every check and exits 1 if one "
+        "fails."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -521,21 +688,31 @@ class Command(BaseCommand):
             raise CommandError(
                 f"{exc.args[0]} is not in {folder / ID_MAP_FILE}; run load_world"
             ) from exc
-        # One set-up, and one command per charge, owner payment, bill,
-        # approval and vendor payment.
-        commands = (
-            1
-            + len(want.charges)
-            + len(want.payments)
-            + len(want.bills)
-            + len(want.approvals)
-            + len(want.vendor_payments)
-        )
-        runs = _runs(report, target, last_day)
+        runs = _runs(report, target)
         if options["max_seconds"] is not None:
-            checks += first_replay_checks(runs, commands, options["max_seconds"])
+            # The first run through this month may have gone further than
+            # the month's last day: what it should have issued is what the
+            # oracle counts through the day it did go through.
+            at = first_run_through(runs, last_day)
+            commands = command_count(want)
+            if at is not None and runs[at]["through"] != last_day.isoformat():
+                try:
+                    through = date.fromisoformat(runs[at]["through"])
+                except ValueError as exc:
+                    raise CommandError(
+                        f"{folder / REPLAY_REPORT_FILE} does not parse: {exc}"
+                    ) from exc
+                commands = command_count(
+                    expected(
+                        target.world,
+                        read_events(events_path),
+                        target.association_key,
+                        through,
+                    )
+                )
+            checks += first_replay_checks(runs, at, commands, options["max_seconds"])
         if options["expect_replay"]:
-            checks += later_replay_checks(runs, commands)
+            checks += later_replay_checks(runs, last_day)
 
         for check in checks:
             self.stdout.write(check.line())

@@ -1,15 +1,18 @@
-"""Runs one association's money events through the ledger's commands, and
-closes a month for it.
+"""Runs one association's money events through the ledger's commands,
+reconciles a month's bank statements for it, and closes a month for it.
 
 `replay()` reads world.json, id-map.json and events.jsonl from a folder,
-sets up the association's ledger, and issues one command per assessment,
-owner payment, vendor invoice, approval of a bill and payment of a bill
-dated on or before a day, in file order. An approval and a payment of a
-bill run as the staff member the event names; everything else runs as the
-system actor. The numbered comments are the steps of "Replay" in
-docs/specs/m1-4-replay-close.md, as amended by "Replay, oracle and
-`verify_ledger`" in docs/specs/m1-6-vendor-payments.md. It follows the
-loader's conventions:
+sets up the association's ledger, opens a bank account behind each of its
+two cash accounts, and issues one command per assessment, owner payment,
+vendor invoice, approval of a bill, payment of a bill and reserve transfer
+dated on or before a day, in file order. An approval, a payment of a bill
+and a transfer run as the staff member the event names; everything else
+runs as the system actor. The numbered comments are the steps of "Replay"
+in docs/specs/m1-4-replay-close.md, as amended by "Replay, oracle and
+`verify_ledger`" in docs/specs/m1-6-vendor-payments.md and by "Replay,
+`reconcile_month`, oracle and `verify_ledger`" in
+docs/specs/m1-7-bank-reconciliation.md. It follows the loader's
+conventions:
 
 - every command carries an idempotency key built from the world's seed and
   scale, the command, the event's type and its `seq`, so a command that has
@@ -20,10 +23,16 @@ loader's conventions:
 - the report is written through a `.tmp` sibling, and a crashed run writes
   none.
 
+`reconcile_month()` takes in the month's two bank statements from the same
+event file, matches them, records the fees and the interest on them, and
+reconciles each account, one command per transaction.
+
 This module is also the one place outside the loader and the tests that
-builds the system actor: `manage.py close_month` gets it here too.
+builds the system actor: `manage.py close_month` and `manage.py
+reconcile_month` get it here too.
 """
 
+import calendar
 import itertools
 import json
 from collections.abc import Iterator
@@ -38,7 +47,16 @@ from django.db import transaction
 from accounts.models import StaffUser
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
-from ledger.models import Account, VendorBill
+from ledger.bank import figures, unmatched_line_count
+from ledger.models import (
+    Account,
+    BankAccount,
+    BankLine,
+    BankMatch,
+    BankStatement,
+    JournalLine,
+    VendorBill,
+)
 from tenancy.context import set_company
 from world.generator import EVENTS_FILE, SIDE_FILES
 from world.loader import (
@@ -63,16 +81,32 @@ EVENT_COMMANDS = {
     "vendor_invoice_received": "record_vendor_invoice",
     "vendor_bill_approved": "approve_vendor_bill",
     "vendor_payment_issued": "pay_vendor_bill",
+    "reserve_transfer": "transfer_between_funds",
 }
 
 # The events a staff member acts in, and the field that holds that member's
 # key. Their commands run as that member, never as the system actor: who
-# approved a bill and who paid it are part of what is recorded, and the two
-# must differ.
+# approved a bill, who paid it and who moved money between the funds are
+# part of what is recorded, and the approver and the payer must differ.
 EVENT_STAFF = {
     "vendor_bill_approved": "approved_by",
     "vendor_payment_issued": "paid_by",
+    "reserve_transfer": "made_by",
 }
+
+# The two bank accounts the set-up opens, in this order: the cash account
+# each stands behind, the field of world.json that holds its opening cash,
+# and its name. Both open on the first day of the ledger's first period.
+BANK_ACCOUNTS = (
+    ("operating_cash", "opening_operating_cash_cents", "Operating account"),
+    ("reserve_cash", "opening_reserve_cash_cents", "Reserve account"),
+)
+# The commands of the set-up: the ledger and the two bank accounts.
+SET_UP_COMMANDS = 1 + len(BANK_ACCOUNTS)
+# The cash account behind each account the bank's events name.
+BANK_CASH_ROLES = {"operating": "operating_cash", "reserve": "reserve_cash"}
+# The kinds of bank line the books do not hold until they are recorded.
+BANK_ITEM_KINDS = ("fee", "interest")
 
 
 class ReplayError(Exception):
@@ -247,6 +281,12 @@ def event_payload(event: Json, target: Target, accounts: dict[str, Account]) -> 
             "check_number": event["check_number"],
             "reference": event["reference"],
         }
+    if kind == "reserve_transfer":
+        return {
+            "association_id": target.association_id,
+            "transfer_date": event["date"],
+            "amount_cents": event["amount_cents"],
+        }
     raise ValueError(f"the replay issues no command for a {kind!r} event")
 
 
@@ -278,8 +318,9 @@ def event_actor(
     event: Json, target: Target, system: Actor, staff: dict[str, Actor]
 ) -> Actor:
     """Who the command that records `event` runs as: the staff member the
-    event names for an approval or a payment of a bill, and `system` for
-    everything else. `staff` keeps the actors already built, by staff key.
+    event names for an approval or a payment of a bill and for a reserve
+    transfer, and `system` for everything else. `staff` keeps the actors
+    already built, by staff key.
     Raises ReplayError naming the event when its staff key is not in
     id-map.json, or names no staff member."""
     field = EVENT_STAFF.get(event["type"])
@@ -308,10 +349,15 @@ def _ended(outcome: CommandOutcome) -> str:
     return f"ended {outcome.outcome}{code}"
 
 
-def _set_up(target: Target, actor: Actor) -> tuple[CommandOutcome, dict[str, Account]]:
-    """2. The association's ledger, in a transaction of its own, and its
-    accounts by role."""
+def _set_up(
+    target: Target, actor: Actor
+) -> tuple[list[CommandOutcome], dict[str, Account]]:
+    """2. The association's ledger and, straight after it, a bank account
+    behind each of its two cash accounts, opened on the ledger's first day
+    with that fund's opening cash: three commands in one transaction of
+    their own. Returns how each ended, and the ledger's accounts by role."""
     association = target.association
+    outcomes = []
     with transaction.atomic():
         set_company(target.company_id)
         outcome = execute(
@@ -331,13 +377,37 @@ def _set_up(target: Target, actor: Actor) -> tuple[CommandOutcome, dict[str, Acc
             raise ReplayError(
                 f"set_up_ledger: {target.association_key} {_ended(outcome)}"
             )
+        outcomes.append(outcome)
+        for role, opening_field, name in BANK_ACCOUNTS:
+            outcome = execute(
+                "open_bank_account",
+                {
+                    "association_id": target.association_id,
+                    "account_role": role,
+                    "name": name,
+                    "opened_on": f"{FIRST_PERIOD}-01",
+                    "opening_balance_cents": association[opening_field],
+                },
+                idempotency_key(
+                    target.world,
+                    "open_bank_account",
+                    f"{target.association_key}:{role}",
+                ),
+                actor,
+            )
+            if outcome.outcome != "executed":
+                raise ReplayError(
+                    f"open_bank_account: {target.association_key} {role} "
+                    f"{_ended(outcome)}"
+                )
+            outcomes.append(outcome)
         accounts = {
             account.role: account
             for account in Account.objects.filter(
                 association_id=target.association_id
             ).select_related("fund")
         }
-    return outcome, accounts
+    return outcomes, accounts
 
 
 def replay(
@@ -352,8 +422,8 @@ def replay(
 
     Raises ReplayError when the replay cannot go on: a command that ends
     in anything but `executed`, an approval or a payment of a bill that is
-    not recorded, or one by a staff key that is not in id-map.json. Nothing
-    of the batch that failed is kept.
+    not recorded, or an approval, a payment or a transfer by a staff key
+    that is not in id-map.json. Nothing of the batch that failed is kept.
     """
     if batch_size < 1:
         raise ReplayError("the batch size must be at least 1")
@@ -368,10 +438,11 @@ def replay(
     staff: dict[str, Actor] = {}
 
     started = monotonic()
-    # 2. The ledger. It counts as one command, outside the batches.
+    # 2. The ledger and its two bank accounts. They count as three
+    # commands, outside the batches.
     set_up, accounts = _set_up(target, actor)
-    issued = 1
-    replayed = 1 if set_up.replayed else 0
+    issued = len(set_up)
+    replayed = sum(1 for outcome in set_up if outcome.replayed)
     skipped = 0
 
     # 3. One command per money event, in file order, one batch per
@@ -422,6 +493,261 @@ def replay(
     }
     write_json(folder / REPLAY_REPORT_FILE, [*report, entry])
     return entry
+
+
+# Reconciling a month
+
+
+@dataclass(frozen=True)
+class Step:
+    """One command of `reconcile_month`, as it ended, in words."""
+
+    text: str
+    # Whether the command ended `executed`, replayed or not.
+    executed: bool
+
+
+def month_span(period: str) -> tuple[date, date]:
+    """The first and last day of a month written YYYY-MM."""
+    year, month = int(period[:4]), int(period[5:])
+    return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+
+
+def _statement_payload(
+    events: list[Json], account: str, period: str, bank_account_id: UUID
+) -> Json | None:
+    """The import_bank_statement payload for one account and month: the
+    balances of its `bank_statement` event, and its `bank_transaction`
+    events dated in the month, in file order. None when the file has no
+    statement of that account for that month."""
+    statement = next(
+        (
+            event
+            for event in events
+            if event["type"] == "bank_statement"
+            and event["account"] == account
+            and event["period"] == period
+        ),
+        None,
+    )
+    if statement is None:
+        return None
+    return {
+        "bank_account_id": str(bank_account_id),
+        "period": period,
+        "opening_balance_cents": statement["opening_balance_cents"],
+        "closing_balance_cents": statement["closing_balance_cents"],
+        "lines": [
+            {
+                "posted_date": event["date"],
+                "kind": event["kind"],
+                "direction": event["direction"],
+                "amount_cents": event["amount_cents"],
+                "reference": event["reference"],
+                "description": event["description"],
+            }
+            for event in events
+            if event["type"] == "bank_transaction"
+            and event["account"] == account
+            and event["date"][:7] == period
+        ],
+    }
+
+
+def reconcile_month(folder: Path, association_key: str, period: str) -> list[Step]:
+    """Reconcile one month of one association's two bank accounts, or
+    finish reconciling it: for `operating` and then `reserve`, take in the
+    month's statement, match it, record each fee and each interest line
+    that has no match, and reconcile the account. Every command runs as the
+    system actor in a transaction of its own. Returns how each ended, in
+    order.
+
+    The key of a matching ends with the number of journal lines on the cash
+    account dated by the month's last day and the number of that account's
+    journal lines that have a match, to any statement; the key of a
+    reconciliation with what a reconciliation states: the number of the
+    statement's lines that have no match, and the four figures of rule 9.
+    Each is read just before its call. A stored result is therefore
+    replayed only while the books are as they were: after a late entry or
+    a new match the key is new and the command runs again.
+
+    An account whose command does not end `executed` is left there, and
+    the other account is still tried. Raises ReplayError when a file is
+    missing or does not parse, the association is not there, an account
+    has no bank account or the file no statement for the month.
+    """
+    target = read_target(folder, association_key)
+    events_path = folder / EVENTS_FILE
+    if not events_path.exists():
+        raise ReplayError(f"{events_path} does not exist; run generate_world first")
+    first_day, last_day = month_span(period)
+    events = [
+        event
+        for event in association_events(events_path, association_key, last_day)
+        if event["type"] in ("bank_statement", "bank_transaction")
+        and event["date"] >= first_day.isoformat()
+    ]
+    actor = system_actor(target.company_id)
+    steps: list[Step] = []
+
+    def run(account: str, command: str, payload: Json, key_end: str) -> CommandOutcome:
+        """One command, under the key `world:<seed>:<scale>:<command>:
+        <association key>:<account>:<period>` followed by `key_end`."""
+        return execute(
+            command,
+            payload,
+            idempotency_key(
+                target.world, command, f"{association_key}:{account}:{period}{key_end}"
+            ),
+            actor,
+        )
+
+    def say(
+        account: str,
+        command: str,
+        outcome: CommandOutcome,
+        about: str = "",
+        after: str = "",
+    ) -> None:
+        """Add the step of a command that ended: `about` names what it was
+        run on, and `after` is what it found or did."""
+        replayed = " (replayed)" if outcome.replayed else ""
+        detail = f": {outcome.detail}" if outcome.detail else ""
+        steps.append(
+            Step(
+                f"{association_key} {period} {account}: {command}{about} "
+                f"{_ended(outcome)}{replayed}{detail}{after}",
+                outcome.outcome == "executed",
+            )
+        )
+
+    for account, cash_role in BANK_CASH_ROLES.items():
+        with transaction.atomic():
+            set_company(target.company_id)
+            bank_account = BankAccount.objects.filter(
+                association_id=target.association_id, cash_account__role=cash_role
+            ).first()
+        if bank_account is None:
+            raise ReplayError(
+                f"{association_key} has no bank account behind {cash_role}; run "
+                "replay_events first"
+            )
+        payload = _statement_payload(events, account, period, bank_account.id)
+        if payload is None:
+            raise ReplayError(
+                f"{events_path} has no bank_statement of {association_key} "
+                f"{account} for {period}"
+            )
+
+        # 1. The statement, whole.
+        with transaction.atomic():
+            set_company(target.company_id)
+            imported = run(account, "import_bank_statement", payload, "")
+        if imported.outcome != "executed" or imported.result is None:
+            say(account, "import_bank_statement", imported)
+            continue
+        say(
+            account,
+            "import_bank_statement",
+            imported,
+            after=f": {imported.result['line_count']} lines",
+        )
+        statement_id = imported.result["statement_id"]
+
+        # 2. Match it. The key holds what a matching depends on: the cash
+        # lines dated by the month's last day, and how many of the cash
+        # account's lines have a match, to any statement.
+        with transaction.atomic():
+            set_company(target.company_id)
+            cash_lines = JournalLine.objects.filter(
+                association_id=target.association_id,
+                account_id=bank_account.cash_account_id,
+            )
+            dated = cash_lines.filter(entry__entry_date__lte=last_day).count()
+            matched = BankMatch.objects.filter(
+                journal_line__account_id=bank_account.cash_account_id,
+                association_id=target.association_id,
+            ).count()
+            matching = run(
+                account,
+                "match_bank_statement",
+                {"statement_id": statement_id},
+                f":{dated}:{matched}",
+            )
+        if matching.outcome != "executed" or matching.result is None:
+            say(account, "match_bank_statement", matching)
+            continue
+        say(
+            account,
+            "match_bank_statement",
+            matching,
+            after=(
+                f": matched {matching.result['matched']} lines, "
+                f"{matching.result['unmatched']} left unmatched"
+            ),
+        )
+
+        # 3. Record each fee and each interest line that has no match. One
+        # that has a match was recorded already, by this command or by a
+        # person: that is finished work, and the line is passed over.
+        with transaction.atomic():
+            set_company(target.company_id)
+            items = list(
+                BankLine.objects.filter(
+                    statement_id=statement_id,
+                    kind__in=BANK_ITEM_KINDS,
+                    bankmatch__isnull=True,
+                )
+                .order_by("line_no")
+                .values_list("id", "line_no")
+            )
+        recorded = True
+        for line_id, line_no in items:
+            with transaction.atomic():
+                set_company(target.company_id)
+                outcome = run(
+                    account,
+                    "record_bank_item",
+                    {"bank_line_id": str(line_id)},
+                    f":{line_no}",
+                )
+            say(account, "record_bank_item", outcome, about=f" for line {line_no}")
+            if outcome.outcome != "executed":
+                recorded = False
+                break
+        if not recorded:
+            continue
+
+        # 4. Reconcile. The key holds what a reconciliation states.
+        with transaction.atomic():
+            set_company(target.company_id)
+            statement = BankStatement.objects.get(pk=statement_id)
+            unmatched = unmatched_line_count(statement.id)
+            found = figures(
+                UUID(target.association_id), bank_account.cash_account_id, last_day
+            )
+            four = (
+                statement.closing_balance_cents,
+                found.ledger_balance_cents,
+                found.deposits_in_transit_cents,
+                found.outstanding_payments_cents,
+            )
+            reconciled = run(
+                account,
+                "reconcile_bank_account",
+                {"statement_id": statement_id},
+                f":{unmatched}:" + ":".join(str(cents) for cents in four),
+            )
+        say(
+            account,
+            "reconcile_bank_account",
+            reconciled,
+            after=(
+                f"; statement closing {four[0]} cents, books {four[1]}, deposits "
+                f"in transit {four[2]}, outstanding payments {four[3]}"
+            ),
+        )
+    return steps
 
 
 def close_month(folder: Path, association_key: str, period: str) -> CommandOutcome:

@@ -1,7 +1,10 @@
 """The replay, the month close and the check against the oracle, at small
 scale (L4-9 to L4-13, with L4-12a and L4-12b, and the small-scale half of
 L4-16), and the approvals and payments of vendor bills in all three (L6-17
-and L6-18 of docs/specs/m1-6-vendor-payments.md)."""
+and L6-18 of docs/specs/m1-6-vendor-payments.md). Since M1 child 7 a replay
+also opens two bank accounts and records the reserve transfers, and a month
+is reconciled before it is closed; the tests of the bank's own part of the
+replay are in test_replay_bank.py."""
 
 import datetime
 from collections import Counter
@@ -48,6 +51,7 @@ from world.tests.replaying import (
     MONEY_TYPES,
     MONTH_END,
     REPLAY_REPORT_FILE,
+    SET_UP_COMMANDS,
     close_month,
     copy_dir,
     failed_checks,
@@ -55,6 +59,8 @@ from world.tests.replaying import (
     money_events,
     read_events,
     read_replay_report,
+    reconcile_commands,
+    reconcile_month,
     replay,
     verify_ledger,
     write_events,
@@ -73,9 +79,11 @@ REPORT_KEYS = {
     "elapsed_seconds",
 }
 # Every check verify_ledger prints without a flag: the period, the roles,
-# 24 accounts, 2 funds, 4 checks, 2 on the stored balances, 5 lists of
-# documents and 3 comparisons by unit and vendor.
-CHECKS_PRINTED = 1 + 1 + 24 + 2 + 4 + 2 + 5 + 3
+# 26 accounts, 2 funds, 5 checks, 2 on the stored balances, 6 lists of
+# documents and transfers, 3 comparisons by unit and vendor, and 3 for each
+# of the 2 bank accounts: its statement, its reconciliation and its
+# outstanding payments.
+CHECKS_PRINTED = 1 + 1 + 26 + 2 + 5 + 2 + 6 + 3 + 2 * 3
 
 
 class Crash(Exception):
@@ -120,9 +128,12 @@ def _documents(folder: Path, key: str) -> tuple[int, int, int]:
 
 
 def _closed_and_verified(folder: Path, key: str) -> None:
-    """Replay January for one association, close it and verify it."""
+    """Replay January for one association, reconcile its two bank accounts,
+    close it and verify it."""
     ran = replay(folder, key)
     assert ran.exit_code == 0, ran.output
+    reconciled = reconcile_month(folder, key)
+    assert reconciled.exit_code == 0, reconciled.output
     closed = close_month(folder, key)
     assert closed.exit_code == 0, closed.output
     checked = verify_ledger(folder, key)
@@ -156,8 +167,10 @@ def test_small_world_months_close_and_agree(folder: Path, small_world: Written) 
             for event in events
             if event["association"] == key and event["date"] <= MONTH_END
         ]
-        issued = 1 + len(money)
-        commands += issued
+        # The set-up is three commands: the ledger and two bank accounts.
+        issued = SET_UP_COMMANDS + len(money)
+        # The month's reconciliation issues its own, under its own keys.
+        commands += issued + reconcile_commands(events, key)
         assert len(money) > 200
 
         ran = replay(folder, key)
@@ -175,6 +188,10 @@ def test_small_world_months_close_and_agree(folder: Path, small_world: Written) 
             by_type["payment_received"],
             by_type["vendor_invoice_received"],
         )
+        # Since M1 child 7 a month's bank accounts are reconciled before it
+        # is closed.
+        reconciled = reconcile_month(folder, key)
+        assert reconciled.exit_code == 0, reconciled.output
         # An open month does not verify.
         assert failed_checks(verify_ledger(folder, key).output) == [
             "period 2025-01",
@@ -185,7 +202,7 @@ def test_small_world_months_close_and_agree(folder: Path, small_world: Written) 
         closed = close_month(folder, key)
         assert closed.exit_code == 0, closed.output
         assert f"{key} 2025-01: closed" in closed.output
-        assert "24 balances" in closed.output
+        assert "26 balances" in closed.output
 
         checked = verify_ledger(folder, key, "--max-seconds", "30")
         assert checked.exit_code == 0, checked.output
@@ -209,28 +226,31 @@ def test_small_world_months_close_and_agree(folder: Path, small_world: Written) 
         assert 0 < entry["elapsed_seconds"] < 30
 
     # Three ledgers, three closed months, and one stored result and one
-    # audit entry per command, the three closes included.
+    # audit entry per command, the commands of the three reconciliations
+    # and the three closes included.
     after = _counts(folder)
     assert (after["ledger_fund"], after["ledger_account"], after["ledger_period"]) == (
         6,
-        72,
+        78,
         36,
     )
-    assert after["period_balance"] == 72
+    assert after["period_balance"] == 78
     assert after["command_result"] == loaded["command_result"] + commands + 3
     assert after["audit_entry"] == loaded["audit_entry"] + commands + 3
     assert Period.objects.filter(status="closed").count() == 3
-    # Every entry of the kinds a replay posted before vendor payments was
-    # posted by the system actor through its command, kind by kind.
+    # Every entry of the kinds the system actor posts was posted by it
+    # through its command, kind by kind: the four kinds a replay posted
+    # before vendor payments, and the bank items `reconcile_month` records.
     assert set(
-        JournalEntry.objects.exclude(kind="vendor_payment").values_list(
-            "kind", "actor_type", "actor_id", "command_name"
-        )
+        JournalEntry.objects.exclude(
+            kind__in=("vendor_payment", "interfund_transfer")
+        ).values_list("kind", "actor_type", "actor_id", "command_name")
     ) == {
         ("opening", "system", None, "set_up_ledger"),
         ("assessment", "system", None, "bill_assessment"),
         ("owner_payment", "system", None, "record_owner_payment"),
         ("vendor_invoice", "system", None, "record_vendor_invoice"),
+        ("bank_item", "system", None, "record_bank_item"),
     }
     # Each payment of a bill was posted by the staff member its event names
     # as `paid_by`, through its command, in an entry of its own.
@@ -266,12 +286,47 @@ def test_small_world_months_close_and_agree(folder: Path, small_world: Written) 
         JournalEntry.objects.filter(kind="vendor_payment").values_list("id", flat=True)
     )
     assert JournalEntry.objects.filter(kind="vendor_payment").count() == len(paid)
+    # Each transfer between the funds was posted by the staff member its
+    # event names as `made_by`, through its command, in an entry of its
+    # own, dated the event's day and for the event's amount.
+    moved = [
+        event
+        for key in (MONTHLY, QUARTERLY, ANNUAL)
+        for event in money_events(events, key)
+        if event["type"] == "reserve_transfer"
+    ]
+    assert len(moved) == 3
+    assert sorted(
+        JournalLine.objects.filter(
+            entry__kind="interfund_transfer", account__role="reserve_cash"
+        ).values_list(
+            "association_id",
+            "entry__entry_date",
+            "amount_cents",
+            "entry__actor_type",
+            "entry__actor_id",
+            "entry__command_name",
+        )
+    ) == sorted(
+        (
+            UUID(ids["associations"][event["association"]]),
+            datetime.date.fromisoformat(event["date"]),
+            event["amount_cents"],
+            "staff",
+            UUID(ids["staff"][event["made_by"]]),
+            "transfer_between_funds",
+        )
+        for event in moved
+    )
+    assert JournalEntry.objects.filter(kind="interfund_transfer").count() == len(moved)
     assert set(JournalEntry.objects.values_list("command_name", flat=True)) == {
         "set_up_ledger",
         "bill_assessment",
         "record_owner_payment",
         "record_vendor_invoice",
         "pay_vendor_bill",
+        "transfer_between_funds",
+        "record_bank_item",
     }
 
 
@@ -296,13 +351,20 @@ def test_replay_keys_and_payloads_follow_the_events(
         "vendor_invoice_received": "record_vendor_invoice",
         "vendor_bill_approved": "approve_vendor_bill",
         "vendor_payment_issued": "pay_vendor_bill",
+        "reserve_transfer": "transfer_between_funds",
     }
     keys = set(CommandResult.objects.values_list("idempotency_key", flat=True)) - before
-    assert keys == {"world:1:small:set_up_ledger:assoc-001"} | {
+    # The set-up's three commands have keys of their own form: the ledger
+    # by its association, and each bank account by its cash account's role.
+    assert keys == {
+        "world:1:small:set_up_ledger:assoc-001",
+        "world:1:small:open_bank_account:assoc-001:operating_cash",
+        "world:1:small:open_bank_account:assoc-001:reserve_cash",
+    } | {
         f"world:1:small:{command_of[event['type']]}:{event['type']}:{event['seq']}"
         for event in events
     }
-    assert len(keys) == 1 + len(events)
+    assert len(keys) == SET_UP_COMMANDS + len(events)
 
     charges = sorted(
         OwnerCharge.objects.values_list(
@@ -381,11 +443,13 @@ def test_replay_keys_and_payloads_follow_the_events(
 
 @pytest.mark.django_db
 def test_replay_stops_at_the_day_it_is_given(
-    folder: Path, small_world: Written
+    folder: Path, small_world: Written, tmp_path: Path
 ) -> None:
     """Only events dated on or before `--through` are recorded. A later
     replay to a later day replays what the first one did and executes the
-    rest."""
+    rest, which `--max-seconds` takes for a clean first replay of the
+    month; it fails when that run replayed more than the run before it
+    issued."""
     early = money_events(small_world.events, MONTHLY, through="2025-01-10")
     january = money_events(small_world.events, MONTHLY)
     assert 0 < len(early) < len(january)
@@ -414,15 +478,39 @@ def test_replay_stops_at_the_day_it_is_given(
         )
         for entry in report
     ] == [
-        ("2025-01-10", 1 + len(early), 1 + len(early), 0),
-        ("2025-01-31", 1 + len(january), len(january) - len(early), 1 + len(early)),
+        (
+            "2025-01-10",
+            SET_UP_COMMANDS + len(early),
+            SET_UP_COMMANDS + len(early),
+            0,
+        ),
+        (
+            "2025-01-31",
+            SET_UP_COMMANDS + len(january),
+            len(january) - len(early),
+            SET_UP_COMMANDS + len(early),
+        ),
     ]
+    assert reconcile_month(folder, MONTHLY).exit_code == 0
     assert close_month(folder, MONTHLY).exit_code == 0
     checked = verify_ledger(folder, MONTHLY)
     assert checked.exit_code == 0, checked.output
-    # The first run through the month's last day is the second of the file,
-    # and it replayed: the timed check says so.
+    # The first run through the month's last day is the second of the file.
+    # It replayed exactly what the run before it had issued and executed
+    # the rest: since M1 child 7 a month replayed on top of an earlier
+    # complete run is a clean replay, and the timed check passes.
     timed = verify_ledger(folder, MONTHLY, "--max-seconds", "30")
+    assert timed.exit_code == 0, timed.output
+    assert failed_checks(timed.output) == []
+    # With the earlier run's `commands_issued` one lower in a copy of the
+    # report, the same run replayed one command more than the run before it
+    # issued: the same check fails, under the same name.
+    lowered = copy_dir(folder, tmp_path / "lowered")
+    runs = read_replay_report(lowered)
+    runs[0]["commands_issued"] -= 1
+    write_json(lowered / REPLAY_REPORT_FILE, runs)
+    timed = verify_ledger(lowered, MONTHLY, "--max-seconds", "30")
+    assert timed.exit_code == 1
     assert failed_checks(timed.output) == ["first replay commands_replayed"]
 
 
@@ -435,8 +523,9 @@ def test_a_second_replay_executes_nothing(folder: Path, small_world: Written) ->
     executed, and no row of any table changes. `verify_ledger
     --expect-replay` exits 1 after a first replay only and 0 after the
     second; `--max-seconds` exits 1 when the first replay was not in time."""
-    issued = 1 + len(money_events(small_world.events, MONTHLY))
+    issued = SET_UP_COMMANDS + len(money_events(small_world.events, MONTHLY))
     assert replay(folder, MONTHLY).exit_code == 0
+    assert reconcile_month(folder, MONTHLY).exit_code == 0
     assert close_month(folder, MONTHLY).exit_code == 0
 
     # After a first replay only.
@@ -515,12 +604,13 @@ def test_replay_resumes_after_crash(
     no_claim=stopped by a raised exception, not a killed process.
     """
     money = money_events(small_world.events, MONTHLY)
-    issued = 1 + len(money)
+    issued = SET_UP_COMMANDS + len(money)
     loaded = _counts(folder)
 
-    # The set-up and 120 event commands run; the 121st raises.
+    # The three commands of the set-up and 120 event commands run; the
+    # 121st event command raises.
     with monkeypatch.context() as patch:
-        patch.setattr(replay_module, "execute", _crash_after(121))
+        patch.setattr(replay_module, "execute", _crash_after(SET_UP_COMMANDS + 120))
         with pytest.raises(Crash):
             replay(folder, MONTHLY, "--batch-size", "50")
 
@@ -528,8 +618,8 @@ def test_replay_resumes_after_crash(
     # A crashed run writes no report.
     assert not (folder / REPLAY_REPORT_FILE).exists()
     at_crash = _counts(folder)
-    assert at_crash["command_result"] == loaded["command_result"] + 101
-    assert at_crash["audit_entry"] == loaded["audit_entry"] + 101
+    assert at_crash["command_result"] == loaded["command_result"] + 103
+    assert at_crash["audit_entry"] == loaded["audit_entry"] + 103
     kept = _by_type(money[:100])
     assert _documents(folder, MONTHLY) == (
         kept["assessment_due"],
@@ -547,7 +637,7 @@ def test_replay_resumes_after_crash(
         run_1["commands_issued"],
         run_1["commands_executed"],
         run_1["commands_replayed"],
-    ) == (1, issued, issued - 101, 101)
+    ) == (1, issued, issued - 103, 103)
     by_type = _by_type(money)
     assert _documents(folder, MONTHLY) == (
         by_type["assessment_due"],
@@ -557,6 +647,7 @@ def test_replay_resumes_after_crash(
     after = _counts(folder)
     assert after["command_result"] == loaded["command_result"] + issued
 
+    assert reconcile_month(folder, MONTHLY).exit_code == 0
     closed = close_month(folder, MONTHLY)
     assert closed.exit_code == 0, closed.output
     checked = verify_ledger(folder, MONTHLY)
@@ -594,9 +685,10 @@ def test_replay_stops_on_a_refused_command(folder: Path) -> None:
         f"vendor_invoice_received {repeat['seq']}: record_vendor_invoice ended "
         "rejected_invalid (duplicate)"
     )
-    # One batch held every event command: the set-up is all that is kept.
+    # One batch held every event command: the set-up, which is three
+    # commands, is all that is kept.
     after = _counts(folder)
-    assert after["command_result"] == loaded["command_result"] + 1
+    assert after["command_result"] == loaded["command_result"] + SET_UP_COMMANDS
     assert _documents(folder, MONTHLY) == (0, 0, 0)
     assert (after["ledger_fund"], after["journal_entry"]) == (2, 1)
     assert not (folder / REPLAY_REPORT_FILE).exists()
@@ -635,8 +727,8 @@ def test_replay_stops_on_an_invoice_in_the_wrong_fund(folder: Path) -> None:
     # The set-up and every batch before the event's; nothing of its own.
     after = _counts(folder)
     kept = 50 * batches_before
-    assert after["command_result"] == loaded["command_result"] + 1 + kept
-    assert after["audit_entry"] == loaded["audit_entry"] + 1 + kept
+    assert after["command_result"] == loaded["command_result"] + SET_UP_COMMANDS + kept
+    assert after["audit_entry"] == loaded["audit_entry"] + SET_UP_COMMANDS + kept
     by_type = _by_type(money[:kept])
     assert _documents(folder, MONTHLY) == (
         by_type["assessment_due"],
@@ -773,7 +865,13 @@ def _amount_changed(
     )
     payment["amount_cents"] += 1
     write_events(changed, events)
-    return changed, {"1000 operating_cash", "payments"}
+    # Since M1 child 7 the books' balance of the operating account is also
+    # one of the four figures of its reconciliation.
+    return changed, {
+        "1000 operating_cash",
+        "payments",
+        "operating reconciliation of 2025-01",
+    }
 
 
 def _entry_added(
@@ -788,10 +886,20 @@ def _entry_added(
     insert_line(books, entry_id, 1, "operating_cash", 500)
     insert_line(books, entry_id, 2, "operating_assessment_revenue", -500)
     check_constraints_now()
-    # The ledger's own checks see nothing wrong with it: the month closes.
+    # The ledger's own checks see nothing wrong with it: the bank accounts
+    # reconcile, with the 500 cents as a deposit that has not reached the
+    # bank, and the month closes.
+    reconciled = reconcile_month(folder, MONTHLY)
+    assert reconciled.exit_code == 0, reconciled.output
     closed = close_month(folder, MONTHLY)
     assert closed.exit_code == 0, closed.output
-    return folder, {"1000 operating_cash", "4000 operating_assessment_revenue"}
+    # The books' balance and the deposits in transit are two of the four
+    # figures of the operating account's reconciliation.
+    return folder, {
+        "1000 operating_cash",
+        "4000 operating_assessment_revenue",
+        "operating reconciliation of 2025-01",
+    }
 
 
 def _units_exchanged(
@@ -822,6 +930,7 @@ def _units_exchanged(
     )
     write_json(exchanged / ID_MAP_FILE, ids)
     assert replay(exchanged, MONTHLY).exit_code == 0
+    assert reconcile_month(exchanged, MONTHLY).exit_code == 0
     closed = close_month(exchanged, MONTHLY)
     assert closed.exit_code == 0, closed.output
     # With the map the replay used, everything agrees.
@@ -860,7 +969,7 @@ def test_verify_ledger_can_fail(
         assert failed == by_unit == must_fail
         ok = [line for line in checked.output.splitlines() if line.startswith("ok ")]
         assert len(ok) == CHECKS_PRINTED - len(failed)
-        assert sum(1 for line in ok if line[8:12].isdigit()) == 24
+        assert sum(1 for line in ok if line[8:12].isdigit()) == 26
     elif difference is _entry_added:
         assert failed == must_fail
     else:
@@ -989,6 +1098,7 @@ def test_verify_ledger_compares_the_stored_balances_with_the_lines(
     """A close that stored a figure the lines do not give fails the check of
     the stored balances and no other."""
     assert replay(folder, MONTHLY).exit_code == 0
+    assert reconcile_month(folder, MONTHLY).exit_code == 0
     real = close_period.period_figures
 
     def one_cent_off(period: Period) -> dict[UUID, tuple[int, int, int]]:
@@ -1012,7 +1122,7 @@ def test_verify_ledger_compares_the_stored_balances_with_the_lines(
         patch.setattr(close_period, "period_figures", one_cent_off)
         closed = close_month(folder, MONTHLY)
     assert closed.exit_code == 0, closed.output
-    assert PeriodBalance.objects.count() == 24
+    assert PeriodBalance.objects.count() == 26
 
     checked = verify_ledger(folder, MONTHLY)
     assert checked.exit_code == 1
@@ -1051,11 +1161,13 @@ def test_close_month_exits_1_unless_the_month_closes(folder: Path) -> None:
     set_company(_company(folder))
     assert not Period.objects.filter(status="closed").exists()
 
+    # Since M1 child 7 the month's bank accounts are reconciled first.
+    assert reconcile_month(folder, MONTHLY).exit_code == 0
     closed = close_month(folder, MONTHLY)
     assert closed.exit_code == 0, closed.output
     period = Period.objects.get(status="closed")
     assert (period.closed_by_type, period.closed_by_id) == ("system", None)
-    assert f"period {period.id}, 24 balances" in closed.output
+    assert f"period {period.id}, 26 balances" in closed.output
     stored = CommandResult.objects.get(command_name="close_period")
     assert stored.idempotency_key == "world:1:small:close_period:assoc-001:2025-01"
     assert (stored.actor_type, stored.actor_id) == ("system", None)
@@ -1083,8 +1195,8 @@ def test_a_new_world_deletes_the_replay_report(tmp_path: Path) -> None:
     ]
 
 
-def test_the_replay_records_exactly_the_five_money_events() -> None:
-    """The replay has a command for the five money events and no other."""
+def test_the_replay_records_exactly_the_six_money_events() -> None:
+    """The replay has a command for the six money events and no other."""
     assert set(replay_module.EVENT_COMMANDS) == set(MONEY_TYPES)
     assert replay_module.EVENT_COMMANDS == {
         "assessment_due": "bill_assessment",
@@ -1092,6 +1204,7 @@ def test_the_replay_records_exactly_the_five_money_events() -> None:
         "vendor_invoice_received": "record_vendor_invoice",
         "vendor_bill_approved": "approve_vendor_bill",
         "vendor_payment_issued": "pay_vendor_bill",
+        "reserve_transfer": "transfer_between_funds",
     }
     assert replay_module.DEFAULT_BATCH_SIZE == 500
     assert replay_module.FIRST_PERIOD == "2025-01"
@@ -1134,6 +1247,8 @@ def test_small_world_payments_agree(folder: Path, small_world: Written) -> None:
     for key in ASSOCIATIONS:
         ran = replay(folder, key)
         assert ran.exit_code == 0, ran.output
+        reconciled = reconcile_month(folder, key)
+        assert reconciled.exit_code == 0, reconciled.output
         closed = close_month(folder, key)
         assert closed.exit_code == 0, closed.output
         checked = verify_ledger(folder, key, "--max-seconds", "30")
@@ -1311,7 +1426,7 @@ def test_a_second_replay_of_payments_executes_nothing_and_february_leaves_januar
     counts, rows = table_counts(), table_rows()
 
     for number, key in enumerate(ASSOCIATIONS, start=1):
-        issued = 1 + len(money_events(events, key))
+        issued = SET_UP_COMMANDS + len(money_events(events, key))
         second = replay(folder, key)
         assert second.exit_code == 0, second.output
         assert (
@@ -1331,8 +1446,9 @@ def test_a_second_replay_of_payments_executes_nothing_and_february_leaves_januar
         later = replay(folder, key, through=FEBRUARY)
         assert later.exit_code == 0, later.output
         assert (
-            f"through {FEBRUARY} issued {1 + len(both)} commands, executed "
-            f"{len(both) - len(january)}, replayed {1 + len(january)}"
+            f"through {FEBRUARY} issued {SET_UP_COMMANDS + len(both)} commands, "
+            f"executed {len(both) - len(january)}, replayed "
+            f"{SET_UP_COMMANDS + len(january)}"
         ) in later.output
         in_february = both[len(january) :]
         assert _of_type(in_february, "vendor_bill_approved")
@@ -1356,6 +1472,8 @@ def test_a_second_replay_of_payments_executes_nothing_and_february_leaves_januar
         assert "FAILED" not in checked.output
         assert f"{key} 2025-01: all {CHECKS_PRINTED} checks hold" in checked.output
 
+        reconciled = reconcile_month(folder, key, "2025-02")
+        assert reconciled.exit_code == 0, reconciled.output
         closed = close_month(folder, key, "2025-02")
         assert closed.exit_code == 0, closed.output
         february = verify_ledger(folder, key, period="2025-02")
@@ -1377,12 +1495,20 @@ def _account_changed(
     assert payment["account"] == "operating"
     payment["account"] = "reserve"
     write_events(changed, events)
+    # Since M1 child 7 the bank's side differs with it. The books' balance
+    # of each account is one of the four figures of its reconciliation. And
+    # the payment, which reached the bank on the operating account, is one
+    # the file now says left the reserve account, where no line of the bank
+    # holds it: it is outstanding there.
     return changed, {
         "1000 operating_cash",
         "1500 reserve_cash",
         "2000 operating_payable",
         "2500 reserve_payable",
         "vendor payments",
+        "operating reconciliation of 2025-01",
+        "reserve reconciliation of 2025-01",
+        "reserve outstanding payments",
     }
 
 
@@ -1408,6 +1534,7 @@ def _vendors_exchanged(
     )
     write_json(exchanged / ID_MAP_FILE, ids)
     assert replay(exchanged, MONTHLY).exit_code == 0
+    assert reconcile_month(exchanged, MONTHLY).exit_code == 0
     closed = close_month(exchanged, MONTHLY)
     assert closed.exit_code == 0, closed.output
     # With the map the replay used, everything agrees.
@@ -1446,10 +1573,13 @@ def test_verify_ledger_fails_on_each_part_of_an_approval_and_a_payment(
 ) -> None:
     """Each thing an approval or a payment holds is compared on its own: a
     changed approver or approval date fails the approvals and nothing else;
-    a changed payer, payment date, method, check number or reference fails
-    the vendor payments and nothing else; a changed amount fails them, the
-    cash, the payable and that vendor's balance; and an approval or a
-    payment moved out of the month fails its list."""
+    a changed payer, payment date or check number fails the vendor payments
+    and nothing else; a changed reference or method fails them and, since
+    M1 child 7, the bank's side, where the payment is then one no line of
+    the bank holds; a changed amount fails the vendor payments, the cash,
+    the payable, that vendor's balance and the books' balance in the
+    account's reconciliation; and an approval or a payment moved out of the
+    month fails its list."""
     _closed_and_verified(folder, MONTHLY)
 
     def failed_with(change: Callable[[list[Json]], None]) -> set[str]:
@@ -1507,13 +1637,27 @@ def test_verify_ledger_fails_on_each_part_of_an_approval_and_a_payment(
 
     for change in (approver, approval_date, approval_next_month):
         assert failed_with(change) == {"approvals"}, change.__name__
-    for change in (payer, payment_date, check_number, reference, method):
+    # The check with the next number reached the bank as well, so the bank's
+    # side is as it was.
+    for change in (payer, payment_date, check_number):
         assert failed_with(change) == {"vendor payments"}, change.__name__
+    # Under another reference, and as a bank transfer in place of a check,
+    # the payment is one no line of the bank holds: the oracle counts it as
+    # outstanding, and the books do not.
+    for change in (reference, method):
+        assert failed_with(change) == {
+            "vendor payments",
+            "operating reconciliation of 2025-01",
+            "operating outstanding payments",
+        }, change.__name__
+    # The books' balance of the operating account is one of the four
+    # figures of its reconciliation.
     money = {
         "1000 operating_cash",
         "2000 operating_payable",
         "vendor payments",
         "payable by vendor",
+        "operating reconciliation of 2025-01",
     }
     assert failed_with(amount) == money
     assert failed_with(payment_next_month) == money
@@ -1706,8 +1850,8 @@ def test_replay_stops_on_an_approval_or_a_payment_it_cannot_place(
     # The set-up and every batch before the event's; nothing of its own.
     set_company(_company(folder))
     after = table_counts()
-    assert after["command_result"] == before["command_result"] + 1 + kept
-    assert after["audit_entry"] == before["audit_entry"] + 1 + kept
+    assert after["command_result"] == before["command_result"] + SET_UP_COMMANDS + kept
+    assert after["audit_entry"] == before["audit_entry"] + SET_UP_COMMANDS + kept
     recorded = {
         kind: len(_of_type(money[:kept], kind))
         for kind in ("vendor_bill_approved", "vendor_payment_issued")
