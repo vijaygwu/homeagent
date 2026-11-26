@@ -32,6 +32,11 @@ services:
       HA_SECRET_KEY: ${HA_SECRET_KEY:?copy .env.example to .env}
       HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD:?copy .env.example to .env}
       HA_WEB_PORT: ${HA_WEB_PORT:?copy .env.example to .env}
+      # The invoice agent. The key is empty unless a person sets it: nothing
+      # in `make check` calls a model.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      HA_INVOICE_AGENT_MODEL: ${HA_INVOICE_AGENT_MODEL:-}
+      HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
     ports:
       - "127.0.0.1:${HA_API_PORT:?copy .env.example to .env}:8000"
     volumes:
@@ -61,6 +66,9 @@ services:
       HA_SECRET_KEY: ${HA_SECRET_KEY}
       HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD}
       HA_WEB_PORT: ${HA_WEB_PORT}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      HA_INVOICE_AGENT_MODEL: ${HA_INVOICE_AGENT_MODEL:-}
+      HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
     volumes:
       - .:/repo
     depends_on:

@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "actions",
     "audit",
     "ledger",
+    "agents",
     "world",
 ]
 
@@ -115,6 +116,11 @@ AXES_RESET_ON_SUCCESS = True
 # axes looks for the user model's USERNAME_FIELD ("email") and records nothing.
 AXES_USERNAME_FORM_FIELD = "username"
 SILENCED_SYSTEM_CHECKS = ["axes.W002", "axes.W006"]
+
+# The model the invoice agent calls, kept as a setting so that the same test
+# can be rerun on another model. `stand-in` names the stand-in, which calls
+# nothing; it is never the default.
+INVOICE_AGENT_MODEL = os.environ.get("HA_INVOICE_AGENT_MODEL") or "claude-opus-5-5"
 
 LOGGING = {
     "version": 1,

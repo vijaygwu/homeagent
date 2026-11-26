@@ -221,6 +221,23 @@ TRANSFER_DAY = 25
 # The first check written on each account.
 FIRST_CHECK_NUMBER = {"operating": 1001, "reserve": 5001}
 
+# Invoices as emails, and the golden set of the invoice agent (world/mail.py).
+# Every draw there comes from a fourth stream,
+# random.Random(seed + MAIL_SEED_OFFSET), so that no draw of the first three
+# streams moves, and world.json and events.jsonl stay what they were.
+MAIL_SEED_OFFSET = 3_000_003
+# Six vendors that are not in the world, as (name, address), in the order a
+# draw from randrange(6) reads them. An email from one of them is from a
+# vendor that is not on file.
+UNKNOWN_VENDORS = (
+    ("Northgate Services Co.", "northgate-billing@example.com"),
+    ("Bluewater Maintenance", "bluewater-accounts@example.com"),
+    ("Tri-County Contractors", "tricounty-invoices@example.com"),
+    ("Evergreen Property Care", "evergreen-ar@example.com"),
+    ("Summit Facility Group", "summit-billing@example.com"),
+    ("Harborview Trades", "harborview-office@example.com"),
+)
+
 # Service requests.
 SERVICE_REQUESTS_PER_MONTH = 6
 # One request in this many names no unit.

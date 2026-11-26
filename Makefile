@@ -37,6 +37,7 @@ check:
 	$(MAKE) test
 	scripts/check_full_world.sh
 	scripts/check_month_close.sh
+	scripts/check_invoice_inbox.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 
 .PHONY: world
@@ -50,3 +51,10 @@ load-world: build
 .PHONY: replay
 replay: build
 	$(COMPOSE) run --rm server uv run manage.py replay_events --dir /repo/var/world/seed-$(SEED)-$(SCALE) --association $(ASSOC) --through $(THROUGH)
+
+# Calls the model and spends money: it needs ANTHROPIC_API_KEY in .env and a
+# spend limit on the key's workspace at the provider. Nothing in `make check`
+# runs it. The golden file is the one for seed 1 at full scale.
+.PHONY: eval-invoice-agent
+eval-invoice-agent: build
+	$(COMPOSE) run --rm server uv run manage.py eval_invoice_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))

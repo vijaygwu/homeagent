@@ -1,8 +1,8 @@
 // Type-checked by `tsc --noEmit` and never run or imported. It calls each of
 // the 14 command operations of M0, the 3 ledger commands of M1 child 2,
 // the 3 document commands of M1 child 3, close_period of M1 child 4, the
-// 2 vendor payment commands of M1 child 6 and the 7 bank commands of M1
-// child 7
+// 2 vendor payment commands of M1 child 6, the 7 bank commands of M1
+// child 7 and the 2 commands of the invoice agent
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -713,6 +713,75 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // receive_invoice_email. The result names the email that was taken in.
+  const received = await api.POST("/api/commands/receive_invoice_email", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        source_key: "mailbox:42",
+        received_date: "2025-03-10",
+        from_address: "Greenway Lawn Care <greenway-billing@example.com>",
+        subject: "Invoice GW-1001",
+        body: "Bill to: Abbott Townhomes",
+      },
+    },
+  });
+  const emailId: string | undefined = received.data?.result.email_id;
+  await api.POST("/api/commands/receive_invoice_email", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        source_key: "mailbox:42",
+        received_date: "2025-03-10",
+        from_address: "Greenway Lawn Care <greenway-billing@example.com>",
+        subject: "Invoice GW-1001",
+        // @ts-expect-error the body is text, not a list of lines
+        body: ["Bill to: Abbott Townhomes"],
+      },
+    },
+  });
+
+  // log_invoice_coding. No staff role may call it; its body is typed all
+  // the same, and a count of tokens is a number.
+  const logged = await api.POST("/api/commands/log_invoice_coding", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        email_id: id,
+        agent_id: id,
+        outcome: "needs_person",
+        disposition: "declined",
+        reason: "no association is named",
+        model: "stand-in",
+        prompt_version: "stand-in",
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+      },
+    },
+  });
+  const codingId: string | undefined = logged.data?.result.coding_id;
+  await api.POST("/api/commands/log_invoice_coding", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        email_id: id,
+        agent_id: id,
+        outcome: "needs_person",
+        // @ts-expect-error a disposition is one of the seven
+        disposition: "guessed",
+        reason: "no association is named",
+        model: "stand-in",
+        prompt_version: "stand-in",
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -733,5 +802,7 @@ export async function commandBodiesTypeCheck() {
     bankItemEntryId,
     transferEntryId,
     inTransitCents,
+    emailId,
+    codingId,
   };
 }

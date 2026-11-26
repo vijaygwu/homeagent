@@ -216,6 +216,33 @@ class World:
             return {"proposal_id": str(self.pending_proposal())}
         if name == "test_spend":
             return {"association_id": str(self.association_id), "amount_cents": number}
+        if name == "log_invoice_coding":
+            # A control command of the agents app: the coding of an email
+            # taken in just now, which has none yet, by the company's agent.
+            email = executed(
+                "receive_invoice_email",
+                {
+                    "source_key": f"valid:{number}",
+                    "received_date": "2025-03-01",
+                    "from_address": "billing@example.com",
+                    "subject": f"Invoice {number}",
+                    "body": f"Invoice {number} for work done.",
+                },
+                self.admin,
+            )
+            return {
+                "email_id": email["email_id"],
+                "agent_id": str(company.agent_id),
+                "outcome": "needs_person",
+                "disposition": "declined",
+                "reason": "no association is named",
+                "model": "stand-in",
+                "prompt_version": "stand-in",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+            }
         raise KeyError(name)
 
 

@@ -25,6 +25,8 @@ export function Associations() {
       <h1>Associations</h1>
       <p className="page-links">
         <Link to="/audit">Audit log</Link>
+        {" · "}
+        <Link to="/invoices">Invoice inbox</Link>
       </p>
       {content()}
     </section>
