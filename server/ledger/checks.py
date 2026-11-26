@@ -951,13 +951,13 @@ def bank_problems(association_id: UUID, as_of: date) -> list[str]:
 def budget_problems(association_id: UUID) -> list[str]:
     """What is wrong with the association's budgets, one line of text each.
 
-    A budget's fiscal year starts in the association's own first month.
-    Every account a budget names has exactly twelve lines: the database
-    keeps a line's month inside the budget's twelve and allows one line for
-    an account and a month, so twelve lines are the twelve months. And every
-    account a budget names is a revenue or an expense account. The second
-    and the third are reported once for a budget and an account, however
-    many lines the account has.
+    A budget's fiscal year starts in the association's own first month. A
+    budget has at least one line. Every account a budget names has exactly
+    twelve lines: the database keeps a line's month inside the budget's
+    twelve and allows one line for an account and a month, so twelve lines
+    are the twelve months. And every account a budget names is a revenue or
+    an expense account. The last two are reported once for a budget and an
+    account, however many lines the account has.
 
     A budget is a plan kept beside the books, so this takes no date and is
     not one of the checks the close of a month runs.
@@ -986,6 +986,8 @@ def budget_problems(association_id: UUID) -> list[str]:
         ):
             lines = accounts.get(account_id, (code, account_type, 0))[2]
             accounts[account_id] = (code, account_type, lines + 1)
+        if not accounts:
+            problems.append(f"{name}: it has no line at all")
         for code, account_type, lines in accounts.values():
             if lines != BUDGET_MONTHS:
                 problems.append(

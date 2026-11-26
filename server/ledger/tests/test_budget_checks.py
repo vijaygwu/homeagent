@@ -68,16 +68,22 @@ def test_budget_problems_reports_nothing_for_sound_budgets(
     assert budget_problems(mine.association_id) == []
 
 
-DAMAGE = ("eleven lines", "a line on an asset account", "the wrong first month")
+DAMAGE = (
+    "eleven lines",
+    "a line on an asset account",
+    "the wrong first month",
+    "no line at all",
+)
 
 
 @pytest.mark.parametrize("damage", DAMAGE)
 @pytest.mark.django_db
 def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) -> None:
-    """Each of three kinds of damage, made by rows the database accepts, is
+    """Each of four kinds of damage, made by rows the database accepts, is
     reported, in words that name the budget and what is wrong: an account
-    with eleven lines, a line on an asset account, and a budget whose first
-    month is February in an association whose year starts in January."""
+    with eleven lines, a line on an asset account, a budget whose first
+    month is February in an association whose year starts in January, and a
+    budget with no line at all."""
     mine = new_books(world.admin)
     association_id = mine.association_id
     # A sound budget beside the damaged one, which must not be reported.
@@ -109,7 +115,7 @@ def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) 
                 "asset, and a budget names only revenue and expense accounts"
             ),
         ]
-    else:
+    elif damage == "the wrong first month":
         raw_budget(mine, "2025-02")
         assert months_from("2025-02")[0].month == 2
         expected = [
@@ -118,7 +124,13 @@ def test_budget_problems_reports_each_kind_of_damage(world: World, damage: str) 
                 "the association's fiscal year starts in month 1"
             )
         ]
+    else:
+        raw_budget(mine, "2026-01", months=0)
+        expected = ["budget for the year from 2026-01: it has no line at all"]
     assert budget_problems(association_id) == expected
+    if damage == "no line at all":
+        # The lines added below end this damage: the budget then has some.
+        expected = []
 
     # A second kind of damage in the same budget is reported beside the
     # first: a full year of lines on a liability account is one line of
