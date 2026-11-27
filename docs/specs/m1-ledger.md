@@ -48,6 +48,8 @@ A fourth slice, specified on 2026-11-26, is three pieces built at the same time 
 
 One more piece was specified on 2026-11-26, belongs to milestone M4 and follows the same conventions: `docs/specs/m4-6-lender-questionnaire.md`, branch `m4-6-lender-questionnaire`, built after all three pieces of the fourth slice are merged. It is the plan's agent 6: a staff member pastes a lender's questions about one home, and the agent drafts each answer from the governing documents, the books and the unit records, cited and labelled, for a person to finalize. Its criteria are numbered `A6-n`, the founder's choices for it are in decision log `0033`, its own choices go in `0034`, and its progress file is `docs/progress/m4-agent-6.md`. It raises the limit on model spend from 30 to 60 dollars.
 
+A piece outside the milestones was specified on 2026-11-26 and follows the same conventions: `docs/specs/h1-demo-hosting.md`, branch `h1-demo-hosting`, which needs nothing beyond `main`. It makes the product deployable, with a production image, settings read from the environment, a job that migrates and loads the made-up company, a check of all of it on the laptop, and a written procedure for Railway. Its criteria are numbered `H1-n`, the founder's choices for it are in decision log `0035`, its own choices go in `0036`, and its progress file is `docs/progress/h1-hosting.md`.
+
 Later children of M1, each with its own spec when its turn comes. Nothing below is built now:
 
 | Later child | What it adds |
