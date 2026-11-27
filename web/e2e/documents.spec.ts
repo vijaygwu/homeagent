@@ -1,0 +1,219 @@
+import { readFileSync } from "node:fs";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+// The synthetic company at full scale for seed 1, after
+// scripts/check_documents.sh has written the governing documents of every
+// association beside the world and recorded them. What the test expects of
+// a section is read from the answer key, document-facts.jsonl, which the
+// `e2e` service sees at /repo.
+const MANAGER_EMAIL = "manager1@example.com";
+const WORLD_DIR = "/repo/var/world/seed-1-full";
+
+type Source = { document: string; section: string; text: string };
+type Superseded = { document: string; section: string; text: string | null };
+type Fact = { sources: Source[]; superseded: Superseded[] };
+type KeyLine = {
+  association: string;
+  amendment: { fact: string; document: string } | null;
+  facts: Record<string, Fact>;
+};
+
+/** One association's line of the answer key. */
+function keyLine(association: string): KeyLine {
+  const lines = readFileSync(`${WORLD_DIR}/document-facts.jsonl`, "utf8")
+    .split("\n")
+    .filter((line) => line !== "");
+  const found = lines
+    .map((line): KeyLine => JSON.parse(line))
+    .find((line) => line.association === association);
+  expect(found, `${association} is in the answer key`).toBeTruthy();
+  return found as KeyLine;
+}
+
+function associationName(key: string): string {
+  const world: { associations: { key: string; name: string }[] } = JSON.parse(
+    readFileSync(`${WORLD_DIR}/world.json`, "utf8"),
+  );
+  const name = world.associations.find((entry) => entry.key === key)?.name;
+  expect(name, `${key} is in world.json`).toBeTruthy();
+  return name ?? "";
+}
+
+/** The one source of a fact, or the one section superseded for it. */
+function only<T>(items: T[] | undefined, what: string): T {
+  expect(items, what).toHaveLength(1);
+  return (items as T[])[0] as T;
+}
+
+/** The left side: the list, or the hits of a search. */
+function list(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Documents" });
+}
+
+/** The section of the shown document with that number. */
+function section(page: Page, number: string): Locator {
+  return page.locator(`article [id="s-${number}"]`);
+}
+
+/** Follow "Documents" on the row of an association of the list. */
+async function openDocuments(page: Page, name: string) {
+  const row = page
+    .locator("tbody tr")
+    .filter({ has: page.getByRole("cell", { name, exact: true }) });
+  await expect(row).toHaveCount(1);
+  // The "Records" cell stands after "People".
+  await expect(row.getByRole("cell").nth(5)).toHaveText("Owners");
+  await expect(row.getByRole("cell").nth(6)).toHaveText("Documents");
+  await row.getByRole("link", { name: "Documents", exact: true }).click();
+  await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/documents$/);
+  await expect(
+    page.getByRole("heading", { name: "Documents", level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name, exact: true, level: 2 }),
+  ).toBeVisible();
+}
+
+async function search(page: Page, text: string) {
+  const box = page.getByLabel("Search the documents");
+  await box.fill(text);
+  await box.press("Enter");
+}
+
+// protects=a manager can open and search an association's documents in a real browser;
+// fails_when=any step of D1-21 fails;
+// no_claim=Chromium only; one association.
+test("a manager opens and searches an association's documents", async ({
+  page,
+}) => {
+  const password = process.env.HA_STAFF_PASSWORD;
+  expect(password, "HA_STAFF_PASSWORD must be set").toBeTruthy();
+  const first = keyLine("assoc-001");
+  const second = keyLine("assoc-002");
+  const firstName = associationName("assoc-001");
+  const secondName = associationName("assoc-002");
+  // For seed 1 the first association has no amendment, and the second's
+  // bylaws are amended in their quorum.
+  expect(first.amendment).toBeNull();
+  expect(second.amendment?.fact).toBe("quorum_percent");
+  const grace = only(
+    first.facts.late_fee_grace_days?.sources,
+    "the one source of late_fee_grace_days",
+  );
+  expect(grace.document).toBe("assoc-001:declaration");
+  const lateFee = only(
+    first.facts.late_fee?.sources,
+    "the one source of late_fee",
+  );
+  const quorum = only(
+    second.facts.quorum_percent?.sources,
+    "the one source of quorum_percent",
+  );
+  const oldQuorum = only(
+    second.facts.quorum_percent?.superseded,
+    "the one section superseded for quorum_percent",
+  );
+  expect(quorum.document).toBe("assoc-002:amendment");
+  expect(oldQuorum.document).toBe("assoc-002:bylaws");
+  expect(oldQuorum.section).toBe(quorum.section);
+
+  // Sign in as a manager.
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(MANAGER_EMAIL);
+  await page.getByLabel("Password").fill(password ?? "");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/associations$/);
+
+  // The first association: a heading for each of its five kinds.
+  await openDocuments(page, firstName);
+  await expect(list(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Declaration",
+    "Bylaws",
+    "Rules and regulations",
+    "Insurance summary",
+    "Reserve study",
+  ]);
+
+  // Open the declaration: its title starts with "Declaration of" and names
+  // the association.
+  await list(page)
+    .getByRole("link", { name: /^Declaration of / })
+    .click();
+  await expect(page).toHaveURL(
+    /\/associations\/[0-9a-f-]{36}\/documents\/[0-9a-f-]{36}$/,
+  );
+  const title = page.locator("article h3");
+  await expect(title).toHaveText(/^Declaration of /);
+  await expect(title).toContainText(firstName);
+  const declarationTitle = (await title.textContent()) ?? "";
+  // A line break in a body shows: the style sheet keeps white space.
+  const body = page.locator("article .document-body").first();
+  await expect(body).toBeVisible();
+  expect(
+    await body.evaluate((element) => getComputedStyle(element).whiteSpace),
+  ).toBe("pre-wrap");
+  // The section the answer key gives as the source of the grace period
+  // shows that source's words.
+  await expect(section(page, grace.section)).toContainText(grace.text);
+
+  // Search for `late fee`: the first hit is in the declaration, and
+  // following it shows that section in view.
+  await search(page, "late fee");
+  await expect(page).toHaveURL(/\?q=late\+fee$/);
+  const hits = list(page).getByRole("listitem");
+  await expect(hits.first()).toContainText(declarationTitle);
+  await expect(hits.first().locator("mark").first()).toBeVisible();
+  const link = hits.first().getByRole("link");
+  const address = (await link.getAttribute("href")) ?? "";
+  const number = address.split("#s-")[1] ?? "";
+  expect(number).not.toBe("");
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`#s-${number.replace(".", "\\.")}$`));
+  expect(page.url()).not.toContain("q=");
+  await expect(section(page, number)).toBeInViewport();
+  await expect(title).toHaveText(declarationTitle);
+  // It is the section that states the late fee.
+  expect(number).toBe(lateFee.section);
+  await expect(section(page, number)).toContainText(lateFee.text);
+  // The list is back.
+  await expect(
+    list(page).getByRole("heading", { name: "Bylaws", level: 3 }),
+  ).toBeVisible();
+
+  // A word that is in no document.
+  await search(page, "zeppelin");
+  await expect(list(page).getByText("Nothing found.")).toBeVisible();
+  await expect(list(page).getByRole("listitem")).toHaveCount(0);
+
+  // The second association, whose bylaws are amended.
+  await page.getByRole("link", { name: "Associations", exact: true }).click();
+  await expect(page).toHaveURL(/\/associations$/);
+  await openDocuments(page, secondName);
+  await expect(
+    list(page).getByRole("heading", { name: "Amendments", level: 3 }),
+  ).toBeVisible();
+  await list(page)
+    .getByRole("link", { name: `Bylaws of ${secondName}`, exact: true })
+    .first()
+    .click();
+  await expect(title).toHaveText(`Bylaws of ${secondName}`);
+  // The section superseded for the quorum says what replaced it, and still
+  // shows the old words.
+  const replaced = section(page, oldQuorum.section);
+  await expect(replaced).toContainText("Replaced by");
+  await expect(replaced).toContainText(oldQuorum.text ?? "");
+  await expect(replaced).not.toContainText(quorum.text);
+  // Following it shows the amendment's section, which holds the words of
+  // the fact's source.
+  await replaced
+    .getByRole("link", { name: `First Amendment to Bylaws of ${secondName}` })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`#s-${quorum.section.replace(".", "\\.")}$`),
+  );
+  await expect(title).toHaveText(`First Amendment to Bylaws of ${secondName}`);
+  const amended = section(page, quorum.section);
+  await expect(amended).toBeInViewport();
+  await expect(amended).toContainText(quorum.text);
+  await expect(amended).not.toContainText("Replaced by");
+});
