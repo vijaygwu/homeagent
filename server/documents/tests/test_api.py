@@ -746,3 +746,20 @@ def test_search_reads_the_sections_with_one_statement(
     assert api._SEARCH_SQL.count("%s") == 4
     assert "websearch_to_tsquery('english', %s)" in api._SEARCH_SQL
     assert "StartSel=[[, StopSel=]]" in api._SEARCH_SQL
+
+
+def test_the_search_orders_titles_by_code_point_whatever_the_database() -> None:
+    """Everywhere the search statement orders or compares by a title, it
+    names the collation "C". The test database's own collation already
+    orders by code point, so no row can show the difference there and the
+    statement is read instead: a deliberate break that dropped the
+    collation from the order was caught by no other test."""
+    sql = api._SEARCH_SQL
+    ordered = sql.split("ORDER BY", 1)[1]
+    assert 'document.title COLLATE "C",\n         section.position' in ordered
+    compared = sql.split("EXISTS (", 1)[1].split("FROM document_section section")[0]
+    assert '(amendment.effective_date, amendment.title COLLATE "C")' in compared
+    assert '(document.effective_date, document.title COLLATE "C")' in compared
+    # The one other mention of a title is the column the statement returns.
+    assert len(re.findall(r"\btitle\b", sql)) == 4
+    assert len(re.findall(r'\btitle COLLATE "C"', sql)) == 3
