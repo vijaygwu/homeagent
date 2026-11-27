@@ -129,13 +129,13 @@ Five results were made twice: W10 left a stale bytecode file behind (see "Deviat
 - C31: any earlier closed year lets the first month of a year close. Caught by `test_year_end_commands.py::test_fiscal_year_from_july`. The assertion that catches it, on July 2026, was added to that test when the list of breaks was written and no test was found for this one, before the break was run.
 - C32: the first month of a ledger is held to a year before it. Caught by `test_year_end_commands.py::test_open_next_year_adds_twelve_months`.
 - C33: every month waits for a closed year, not only a year's first. Caught by `test_year_end_commands.py::test_open_next_year_adds_twelve_months`.
-- K01: a closing entry of another kind is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[a closing entry of another kind].
-- K02: a closing entry with another date is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[a closing entry with another date].
-- K03: a year_end entry that closes no year is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[an entry that closes no year].
-- K04: a line of a year_end entry on an asset account is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[a line on an asset account].
-- K05: an account left with a balance is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[an account left with a balance].
-- K06: a closed year in the wrong first month is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[the wrong first month].
-- K07: a gap between two closed years is not reported. Caught by FAILED ledger/tests/test_year_end_checks.py::test_year_end_problems_reports[a gap between two years].
+- K01: a closing entry of another kind is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[a closing entry of another kind]`.
+- K02: a closing entry with another date is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[a closing entry with another date]`.
+- K03: a year_end entry that closes no year is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[an entry that closes no year]`.
+- K04: a line of a year_end entry on an asset account is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[a line on an asset account]`.
+- K05: an account left with a balance is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[an account left with a balance]`.
+- K06: a closed year in the wrong first month is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[the wrong first month]`.
+- K07: a gap between two closed years is not reported. Caught by `test_year_end_checks.py::test_year_end_problems_reports[a gap between two years]`.
 - K08: the check counts lines dated after the year's last day. Caught by `test_year_end_checks.py::test_year_end_problems_reports_nothing_for_sound_years`.
 - K09: the check leaves the closing entry's own lines out. Caught by `test_year_end_checks.py::test_year_end_problems_reports_nothing_for_sound_years`.
 - S01: the income statement counts the lines of a year_end entry. Caught by `test_year_end_statements.py::test_statements_before_and_after_close`.
