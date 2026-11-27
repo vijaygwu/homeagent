@@ -1,0 +1,114 @@
+# The production stack on the laptop: the two images a host would run, as
+# three services, and the browser test against them
+# (docs/specs/h1-demo-hosting.md). scripts/check_prod.sh runs it, and
+# `make check-prod` runs that.
+#
+# Never run a Compose command with this file without `-p <name>-prod`:
+# Compose takes a project's name from COMPOSE_PROJECT_NAME in .env before it
+# looks at a Compose file, so a plain call would act on the development
+# project. The script gives every call its project's name and refuses a
+# name that does not end in -prod. Every service and volume here is also
+# named differently from those of docker-compose.yml, so that a slip harms
+# nothing.
+#
+# Values come from the same .env as the development stack's. No secret is
+# written here.
+services:
+  # The product's own database image, on a volume of its own. No published
+  # port.
+  prod-db:
+    build:
+      context: ./db
+    environment:
+      POSTGRES_PASSWORD: ${HA_DB_SUPERUSER_PASSWORD:?copy .env.example to .env}
+      HA_DB_OWNER_PASSWORD: ${HA_DB_OWNER_PASSWORD:?copy .env.example to .env}
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD:?copy .env.example to .env}
+    volumes:
+      - prod_dbdata:/var/lib/postgresql
+    healthcheck:
+      # As the development `db`: the TCP host matters, since the image's
+      # init-time server listens on a socket only, so this keeps failing
+      # until 00-roles.sh has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "homeagent_owner", "-d", "homeagent"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # The job a deploy runs: it migrates as the owner role, loads the demo and
+  # exits. Under a profile, so that `up` does not start it: it is run. It
+  # has no volume: its disk is new each time, as a host's is. The command is
+  # the runbook's start command.
+  prod-release:
+    build:
+      context: .
+    profiles: ["release"]
+    command: ["/bin/sh", "-c", "exec python manage.py release"]
+    environment:
+      HA_DB_HOST: prod-db
+      HA_DB_OWNER_PASSWORD: ${HA_DB_OWNER_PASSWORD}
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD}
+      HA_SECRET_KEY: ${HA_SECRET_KEY:?copy .env.example to .env}
+      HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD:?copy .env.example to .env}
+      HA_DEMO_DATA: "1"
+      # The image sets 1. This stack is plain HTTP on the development
+      # secrets of .env, which 1 refuses.
+      HA_HTTPS: "0"
+    depends_on:
+      prod-db:
+        condition: service_healthy
+
+  # The app, with the image's own command and the app role's password only:
+  # it is not given the owner's password, the staff password or a model key.
+  # The port is not 8000, so that the image's reading of PORT is exercised.
+  # The service is not called `app`: Chromium sends a host of that one name
+  # to HTTPS. The origin is an https one that the browser test never sends:
+  # it is what the probe sends, as a host's edge would.
+  prod-app:
+    build:
+      context: .
+    environment:
+      HA_DB_HOST: prod-db
+      HA_DB_APP_PASSWORD: ${HA_DB_APP_PASSWORD}
+      HA_SECRET_KEY: ${HA_SECRET_KEY}
+      PORT: "8080"
+      HA_PUBLIC_HOSTS: prod-app
+      HA_PUBLIC_ORIGINS: https://prod-app
+      HA_HTTPS: "0"
+    ports:
+      - "127.0.0.1:${HA_PROD_PORT:-8010}:8080"
+    depends_on:
+      prod-db:
+        condition: service_healthy
+    healthcheck:
+      # 204 from /api/auth/csrf on port 8080, asked every 2 seconds for up
+      # to 300 seconds.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/auth/csrf', timeout=3).status == 204 else 1)"
+      interval: 2s
+      timeout: 5s
+      retries: 150
+
+  # The browser test of the development stack, unchanged, against the app.
+  # The image tag is the development `e2e` service's: it holds the browsers
+  # of the @playwright/test version in web/package.json.
+  prod-e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: ["e2e"]
+    working_dir: /repo/web
+    command: sh -c "./ensure-deps.sh && npx playwright test e2e/smoke.spec.ts"
+    environment:
+      E2E_BASE_URL: http://prod-app:8080
+      HA_STAFF_PASSWORD: ${HA_STAFF_PASSWORD}
+    volumes:
+      - .:/repo
+      - prod_node_modules:/repo/web/node_modules
+    depends_on:
+      prod-app:
+        condition: service_healthy
+
+volumes:
+  prod_dbdata: {}
+  prod_node_modules: {}

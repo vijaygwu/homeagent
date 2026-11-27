@@ -1,0 +1,34 @@
+# What the production image's build is not given (Dockerfile in this
+# folder). With these left out, the image built on the laptop holds what one
+# built from git holds: nothing here is tracked and needed by the image.
+
+# Never in an image: git's own files, every .env file, and what the stack
+# writes at run time.
+.git
+**/.env
+**/.env.*
+var/
+
+# No command of the image reads the documents.
+docs/
+
+# Nothing the image runs imports a test or its fixtures.
+server/**/tests
+server/**/conftest.py
+
+# Installed and built inside the image.
+**/node_modules
+**/dist
+
+# What the tools leave behind in a working tree.
+**/__pycache__
+**/*.pyc
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/.hypothesis
+**/.venv
+web/test-results
+web/playwright-report
+**/.gstack
+**/.DS_Store
