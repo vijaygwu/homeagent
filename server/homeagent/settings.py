@@ -1,8 +1,21 @@
-"""Settings for every M0 environment. All values come from the environment."""
+"""Settings for the laptop's stack and for a hosted copy. All values come
+from the environment.
+
+Five variables are for a hosted copy: HA_DB_HOST, HA_PUBLIC_HOSTS,
+HA_PUBLIC_ORIGINS, HA_HTTPS and HA_SCREENS_DIR
+(docs/specs/h1-demo-hosting.md). Each is optional, an empty value is as an
+unset one, and with none of them set every setting is what the laptop's
+stack has always had. A value that breaks its rule stops the settings with
+ImproperlyConfigured, which names the variable and never repeats the value.
+"""
 
 import os
+import re
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
+
+from django.core.exceptions import ImproperlyConfigured
 
 SECRET_KEY = os.environ["HA_SECRET_KEY"]
 
@@ -15,6 +28,101 @@ CSRF_TRUSTED_ORIGINS = [
     f"http://localhost:{os.environ.get('HA_WEB_PORT', '5173')}",
     "http://web:5173",
 ]
+
+# A hosted copy. A host name holds letters, digits, hyphens and dots only
+# and does not begin with a dot, so that `*` and a pattern are refused: a
+# hosted copy answers to the names it was given. An origin is a scheme, such
+# a name in lower case, as a browser sends it, and at most a colon and a
+# port: no path, no query and no trailing slash.
+_host_name = re.compile(r"[A-Za-z0-9-][A-Za-z0-9.-]*")
+_origin = re.compile(r"https?://[a-z0-9-][a-z0-9.-]*(:[0-9]{1,5})?")
+# What the secrets of .env.example begin with. They are in git.
+_development_secret = "dev-only-"
+_secrets = (
+    "HA_SECRET_KEY",
+    "HA_DB_APP_PASSWORD",
+    "HA_DB_OWNER_PASSWORD",
+    "HA_STAFF_PASSWORD",
+)
+
+
+def _items(name: str, shape: re.Pattern[str], rule: str) -> list[str]:
+    """The items of a variable that holds a list separated by commas, each
+    stripped, an empty one skipped. One of another shape stops the settings."""
+    items = [item.strip() for item in os.environ.get(name, "").split(",")]
+    items = [item for item in items if item]
+    if not all(shape.fullmatch(item) for item in items):
+        raise ImproperlyConfigured(f"{name} holds an item that is not {rule}")
+    return items
+
+
+def _https() -> bool:
+    """Whether HA_HTTPS is 1. Unset, empty and 0 are off; nothing else is a
+    value of it."""
+    value = os.environ.get("HA_HTTPS", "")
+    if value not in ("", "0", "1"):
+        raise ImproperlyConfigured(
+            "HA_HTTPS is not empty, not the digit zero and not the digit one"
+        )
+    return value == "1"
+
+
+def _refuse_on_a_host() -> None:
+    """What a copy on the internet must not run on: a secret that is in git,
+    a key that can spend, and the switch that is for tests alone."""
+    for name in _secrets:
+        if os.environ.get(name, "").startswith(_development_secret):
+            raise ImproperlyConfigured(
+                f"{name} is a development secret, which begins "
+                f"{_development_secret}; HA_HTTPS=1 refuses it"
+            )
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        raise ImproperlyConfigured(
+            "ANTHROPIC_API_KEY is set; HA_HTTPS=1 refuses it, since no key "
+            "goes on a host"
+        )
+    if TESTING:
+        raise ImproperlyConfigured(
+            "HA_TESTING is 1; HA_HTTPS=1 refuses it, since it opens a "
+            "command and a way to the model that are for tests alone"
+        )
+
+
+def _screens_dir() -> Path | None:
+    """The folder of HA_SCREENS_DIR, which must be an absolute path, or None."""
+    value = os.environ.get("HA_SCREENS_DIR")
+    if not value:
+        return None
+    if not Path(value).is_absolute():
+        raise ImproperlyConfigured("HA_SCREENS_DIR is not an absolute path")
+    return Path(value)
+
+
+# HA_HTTPS=1 is a copy behind a host's edge, which serves HTTPS: the cookies
+# are marked Secure, the local names are left out, and the development
+# secrets, a model key and the testing switch are refused. Nothing here
+# redirects to HTTPS or trusts a header of a proxy: the server itself sees
+# plain HTTP, and a redirect would turn the host's health check away.
+_hosted = _https()
+if _hosted:
+    _refuse_on_a_host()
+    ALLOWED_HOSTS = []
+    CSRF_TRUSTED_ORIGINS = []
+ALLOWED_HOSTS += _items(
+    "HA_PUBLIC_HOSTS",
+    _host_name,
+    "a host name: letters, digits, hyphens and dots only, and no dot first",
+)
+CSRF_TRUSTED_ORIGINS += _items(
+    "HA_PUBLIC_ORIGINS",
+    _origin,
+    "an origin: https or http, a colon and two slashes, a host name in lower "
+    "case and at most a colon and a port, with no path and no trailing slash",
+)
+
+# The folder that holds the built screens, which homeagent/screens.py serves,
+# or None, and then no screens are served.
+SCREENS_DIR = _screens_dir()
 
 ROOT_URLCONF = "homeagent.urls"
 WSGI_APPLICATION = "homeagent.wsgi.application"
@@ -57,7 +165,8 @@ def _database(user: str, password: str, atomic_requests: bool) -> dict[str, Any]
         "NAME": os.environ.get("HA_DB_NAME", "homeagent"),
         "USER": user,
         "PASSWORD": password,
-        "HOST": "db",
+        # HA_DB_HOST names the database's host on a hosted copy.
+        "HOST": os.environ.get("HA_DB_HOST") or "db",
         "PORT": "5432",
         # ATOMIC_REQUESTS is a per-database setting; a top-level one is ignored.
         "ATOMIC_REQUESTS": atomic_requests,
@@ -74,12 +183,13 @@ if os.environ.get("HA_DB_OWNER_PASSWORD"):
         "homeagent_owner", os.environ["HA_DB_OWNER_PASSWORD"], False
     )
 
-# Sessions and CSRF. M0 has no TLS, so the cookies cannot be marked Secure.
-SESSION_COOKIE_SECURE = False
+# Sessions and CSRF. The laptop's stack has no TLS, so its cookies cannot be
+# marked Secure. A hosted copy's are: HA_HTTPS=1 marks both.
+SESSION_COOKIE_SECURE = _hosted
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 43200
-CSRF_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = _hosted
 # The screens read the token from the cookie and send it back as a header.
 CSRF_COOKIE_HTTPONLY = False
 CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
