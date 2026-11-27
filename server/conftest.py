@@ -140,6 +140,10 @@ class CompanyData:
     # The board packet of the second association's closed January, version
     # 1, made by the admin with the note "For the board."
     board_packet_id: UUID
+    # The first association's declaration, of two sections, and the amendment
+    # to it, whose one section replaces the second of them.
+    document_id: UUID
+    amendment_id: UUID
 
 
 @dataclass(frozen=True)
@@ -453,7 +457,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
     # one, and not by a command. No link is taken.
     invited = executed("invite_owner", {"person_id": str(person_ids[0])}, admin)
     logins.set_password(company_id, UUID(invited["invite_id"]), PASSWORD)
-    # A budget, on the first association, as the last command: for the
+    # A budget, on the first association: for the
     # fiscal year that starts in January 2025, adopted on its first day,
     # with 100,000 cents of assessments and 50,000 of landscaping in each
     # of the twelve months. It posts nothing.
@@ -476,9 +480,9 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )
-    # M3 piece 2. A board packet, as the fixture's last command: the admin
-    # makes one for the second association's January 2025, which the
-    # fixture has closed, with a note. It posts nothing.
+    # M3 piece 2. A board packet: the admin makes one for the second
+    # association's January 2025, which the fixture has closed, with a
+    # note. It posts nothing.
     board_packet_id = executed(
         "make_board_packet",
         {
@@ -488,6 +492,51 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )["board_packet_id"]
+    # M2 piece 1. The governing documents, on the first association, as
+    # the fixture's last commands: a declaration of two sections, and an
+    # amendment to it whose one section has the number of the second. So
+    # the declaration has one section in force and one replaced.
+    declaration_title = f"Declaration of {prefix} Association 1"
+    document_id = executed(
+        "record_document",
+        {
+            "association_id": ledger_association_id,
+            "kind": "declaration",
+            "title": declaration_title,
+            "effective_date": "2020-01-01",
+            "sections": [
+                {
+                    "number": "1",
+                    "heading": "Name",
+                    "body": f"The community is known as {prefix} Association 1.",
+                },
+                {
+                    "number": "2",
+                    "heading": "Pets",
+                    "body": "A home may keep a cat or a dog, on a leash outdoors.",
+                },
+            ],
+        },
+        admin,
+    )["document_id"]
+    amendment_id = executed(
+        "record_document",
+        {
+            "association_id": ledger_association_id,
+            "kind": "amendment",
+            "title": f"First Amendment to {declaration_title}",
+            "effective_date": "2023-01-01",
+            "amends_document_id": document_id,
+            "sections": [
+                {
+                    "number": "2",
+                    "heading": "Pets",
+                    "body": "A home may keep a cat, a dog or a caged bird.",
+                },
+            ],
+        },
+        admin,
+    )["document_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -507,6 +556,8 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         email_id=UUID(email_id),
         owner_email=owner_email,
         board_packet_id=UUID(board_packet_id),
+        document_id=UUID(document_id),
+        amendment_id=UUID(amendment_id),
     )
 
 
@@ -552,9 +603,18 @@ def two_companies(db: None) -> TwoCompanies:
     which has 15,000 cents in credit.
 
     Since M3 piece 2 the second association's closed January has a board
-    packet, version 1, made by the admin as the fixture's last command with
-    the note "For the board.": it holds that month's four statements, the
+    packet, version 1, made by the admin after the budget with the note
+    "For the board.": it holds that month's four statements, the
     reconciliation of the one bank account, no payment and a summary.
+
+    Since M2 piece 1 the first association of each company has two
+    documents, recorded by the admin as the fixture's last commands: a
+    declaration titled "Declaration of" the association's name, dated
+    2020-01-01, with two sections numbered 1 and 2, and an amendment to it,
+    titled "First Amendment to Declaration of" the name, dated 2023-01-01,
+    with one section numbered 2. So the declaration has one section in force
+    and one replaced, and each company holds two documents and three
+    sections.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

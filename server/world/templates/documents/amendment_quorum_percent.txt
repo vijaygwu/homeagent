@@ -1,0 +1,2 @@
+Section {section} of the Bylaws is replaced in full. As amended, it reads: Business may be done at a meeting of owners only with {quorum_percent}, present in person or by proxy.
+The owners have voted to replace Section {section} of the Bylaws. From the date of this amendment, a meeting of owners requires {quorum_percent}, counting those present and those represented by proxy.

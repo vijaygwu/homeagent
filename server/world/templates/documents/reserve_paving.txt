@@ -1,0 +1,2 @@
+The study gives {paving_remaining_life_years} and {paving_replacement_cost_cents}. Sealing and patching along the way are operating costs and are not counted here.
+For streets, drives and parking areas, the study estimates {paving_remaining_life_years}, with {paving_replacement_cost_cents} to resurface them.

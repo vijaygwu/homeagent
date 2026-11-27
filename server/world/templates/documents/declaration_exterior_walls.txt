@@ -1,0 +1,3 @@
+Under this Declaration, {maintenance_exterior_walls}. The duty includes paint, siding and the repair of cracks.
+Care of the outside of the buildings is assigned here: {maintenance_exterior_walls}. The cost follows the duty.
+It is agreed that {maintenance_exterior_walls}, both for routine care and for repair after damage.

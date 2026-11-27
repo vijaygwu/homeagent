@@ -1,0 +1,2 @@
+Section {section} of the Declaration is replaced in full. As amended, it reads: This Declaration {rental_cap_percent}.
+The owners have voted to replace Section {section} of the Declaration. From the date of this amendment, the Declaration {rental_cap_percent}.

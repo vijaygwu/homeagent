@@ -1,0 +1,2 @@
+The study gives {roofing_remaining_life_years} and {roofing_replacement_cost_cents}. Both figures assume normal care in the meantime.
+For the roofing the reserve fund pays for, the study estimates {roofing_remaining_life_years}, with {roofing_replacement_cost_cents} when that time comes.

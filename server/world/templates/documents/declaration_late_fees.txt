@@ -1,0 +1,3 @@
+An assessment that is still unpaid when the grace period ends is overdue. The Association adds {late_fee} to each overdue assessment.
+When the grace period ends without payment, the owner owes {late_fee} on top of the assessment. The fee is charged once for each assessment that goes overdue.
+Each assessment not paid by the end of the grace period bears {late_fee}. The late fee is part of the owner's debt to the Association and is collected in the same way.

@@ -1,0 +1,2 @@
+The common property of {name} is {insurer} under a single master policy. The policy renews each year, and {policy_expires}.
+{name} is {insurer}. All of the coverages in this summary are written under the same master policy, and {policy_expires}.

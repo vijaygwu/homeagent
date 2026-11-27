@@ -1,0 +1,2 @@
+The Secretary gives each owner {meeting_notice_days}. The notice states the time, the place and the business to be taken up.
+Owners are entitled to {meeting_notice_days}. A notice sent to the address on file is good notice, and an owner who attends is treated as having received it.

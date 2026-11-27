@@ -1,0 +1,2 @@
+These Rules {pet_limit}. These Rules {pet_weight_limit_lbs}. A pet must be on a leash in the common areas, and the resident who keeps it must clean up after it.
+As to animals kept in a home, these Rules {pet_limit}, and they {pet_weight_limit_lbs}. Pets may not be left alone outside or become a nuisance to neighbors.

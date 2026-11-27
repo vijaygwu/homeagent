@@ -164,6 +164,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         "ledger_budget_line": 0,
         # The loader makes no board packet.
         "board_packet": 0,
+        # The loader records no document: loading the world's documents is
+        # a step of its own.
+        "document": 0,
+        "document_section": 0,
     }
 
 

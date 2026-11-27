@@ -31,20 +31,22 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 37 commands per company: each leaves a stored
+    # Child 2. The fixture runs 40 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
     # portal/logins.py, which writes its own.
     # M1 child 8 added the 37th, `adopt_budget`.
-    # M3 piece 2 added the 38th, `make_board_packet`, now the fixture's last:
-    # one more stored result and one more audit entry.
+    # M3 piece 2 added the 38th, `make_board_packet`: one more stored result
+    # and one more audit entry.
+    # M2 piece 1 added the 39th and the 40th, the fixture's last: two calls of
+    # `record_document`, a declaration and an amendment to it.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 38),
-    "audit_entry": ("company_id", 40),
+    "command_result": ("company_id", 40),
+    "audit_entry": ("company_id", 42),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -94,14 +96,19 @@ FENCED_TABLES = {
     # each company holds one invite and one login.
     "portal_user": ("company_id", 1),
     "portal_invite": ("company_id", 1),
-    # M1 child 8. One more command, the fixture's last, on the first
+    # M1 child 8. One more command, on the first
     # association: a budget is adopted for the fiscal year from 2025-01,
     # with two accounts by twelve months.
     "ledger_budget": ("company_id", 1),
     "ledger_budget_line": ("company_id", 24),
-    # M3 piece 2. One more command, the fixture's last, on the second
+    # M3 piece 2. One more command, on the second
     # association: a board packet is made for its closed January.
     "board_packet": ("company_id", 1),
+    # M2 piece 1. Two more commands, the fixture's last, on the first
+    # association: a declaration of two sections is recorded, and an
+    # amendment to it of one section.
+    "document": ("company_id", 2),
+    "document_section": ("company_id", 3),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -187,6 +194,11 @@ SAME_COMPANY_REFERENCES = {
     # M3 piece 2: the two references a board packet makes.
     ("board_packet", "association_id", "association"),
     ("board_packet", "period_id", "ledger_period"),
+    # M2 piece 1: every reference the two document tables make.
+    ("document", "association_id", "association"),
+    ("document", "amends_id", "document"),
+    ("document_section", "association_id", "association"),
+    ("document_section", "document_id", "document"),
 }
 
 

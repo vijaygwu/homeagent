@@ -1,0 +1,2 @@
+The owners elect the directors, with {board_term_years}. A director may be elected again, and serves until a successor takes office.
+Directors are chosen by vote of the owners. These Bylaws set {board_term_years}, and a vacancy is filled by the remaining directors until the next election.

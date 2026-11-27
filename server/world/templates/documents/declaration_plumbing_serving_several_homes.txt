@@ -1,0 +1,3 @@
+Under this Declaration, {maintenance_plumbing_serving_several_homes}. Shared lines are those that carry water or waste for more than one home.
+Shared pipes are treated apart from private ones: {maintenance_plumbing_serving_several_homes}. An owner must give access for the work.
+It is agreed that {maintenance_plumbing_serving_several_homes}, and the party with the duty pays for repair and replacement.

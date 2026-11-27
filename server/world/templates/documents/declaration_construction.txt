@@ -1,0 +1,3 @@
+The homes and the first common areas were built by the Declarant, with {year_built}. Later improvements are part of the Property from the day they are finished.
+The community was developed as a single project, with {year_built}. Anything the Association builds afterward belongs to the common areas.
+The original buildings date from the Declarant's project, with {year_built}. Additions made by the Association since then are held on the same terms.

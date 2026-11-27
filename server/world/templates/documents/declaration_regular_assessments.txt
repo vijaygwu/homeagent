@@ -1,0 +1,3 @@
+Each owner pays a share of the cost of running the Association. Regular {assessment_frequency}. An assessment is due on the first day of the period it covers.
+The Board sets the regular assessment in the budget for each year. Regular {assessment_frequency}, and each one is due on the first day of the period it covers.
+To pay for the common expenses, regular {assessment_frequency}. Payment is due on the first day of the period the assessment covers, whether or not a bill has been sent.

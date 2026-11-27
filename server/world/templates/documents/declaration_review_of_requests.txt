@@ -1,0 +1,3 @@
+An owner must have the written approval of the architectural committee before changing the outside of a home. The committee gives {architectural_response_days} of receiving a complete request.
+No change to the outward look of a home may be made without the consent of the architectural committee. Once a request is complete, the committee owes the owner {architectural_response_days}.
+Plans for any outside change go to the architectural committee first. The committee reviews each complete request and issues {architectural_response_days}.

@@ -1,0 +1,3 @@
+An owner has {late_fee_grace_days} after the due date to pay an assessment. A payment received within that time is treated as paid on time.
+The Association gives {late_fee_grace_days} from the day an assessment falls due. No charge for lateness is added until that period has run.
+Each assessment carries {late_fee_grace_days}. Payments that arrive before it ends are on time for every purpose of this Declaration.

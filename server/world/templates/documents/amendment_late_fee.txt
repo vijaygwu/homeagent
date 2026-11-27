@@ -1,0 +1,2 @@
+Section {section} of the Declaration is replaced in full. As amended, it reads: The Association adds {late_fee} to each assessment that is still unpaid when the grace period ends.
+The owners have voted to replace Section {section} of the Declaration. From the date of this amendment, an assessment not paid by the end of the grace period bears {late_fee}.

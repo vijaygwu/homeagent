@@ -2472,6 +2472,49 @@
         "title": "Command_record_bank_item_Response",
         "type": "object"
       },
+      "Command_record_document_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordDocumentPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_document_Body",
+        "type": "object"
+      },
+      "Command_record_document_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordDocumentResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_document_Response",
+        "type": "object"
+      },
       "Command_record_owner_payment_Body": {
         "properties": {
           "idempotency_key": {
@@ -3332,6 +3375,297 @@
           "detail"
         ],
         "title": "DetailOut",
+        "type": "object"
+      },
+      "DocumentHitOut": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "declaration",
+              "bylaws",
+              "rules",
+              "insurance_summary",
+              "reserve_study",
+              "amendment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "kind",
+          "number",
+          "heading",
+          "snippet",
+          "replaced"
+        ],
+        "title": "DocumentHitOut",
+        "type": "object"
+      },
+      "DocumentItemOut": {
+        "properties": {
+          "amended_by": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Amended By",
+            "type": "array"
+          },
+          "amends_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amends Document Id"
+          },
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "declaration",
+              "bylaws",
+              "rules",
+              "insurance_summary",
+              "reserve_study",
+              "amendment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "section_count": {
+            "title": "Section Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "effective_date",
+          "amends_document_id",
+          "amended_by",
+          "section_count",
+          "recorded_at"
+        ],
+        "title": "DocumentItemOut",
+        "type": "object"
+      },
+      "DocumentListOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association",
+          "items"
+        ],
+        "title": "DocumentListOut",
+        "type": "object"
+      },
+      "DocumentOut": {
+        "properties": {
+          "amended_by": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Amended By",
+            "type": "array"
+          },
+          "amends_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amends Document Id"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "declaration",
+              "bylaws",
+              "rules",
+              "insurance_summary",
+              "reserve_study",
+              "amendment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "section_count": {
+            "title": "Section Count",
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "effective_date",
+          "amends_document_id",
+          "amended_by",
+          "section_count",
+          "recorded_at",
+          "association_id",
+          "sections"
+        ],
+        "title": "DocumentOut",
+        "type": "object"
+      },
+      "DocumentSearchOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentHitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DocumentSearchOut",
+        "type": "object"
+      },
+      "DocumentSearchParams": {
+        "properties": {
+          "q": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "title": "DocumentSearchParams",
+        "type": "object"
+      },
+      "DocumentSectionOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplacedByOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "heading",
+          "body",
+          "replaced_by"
+        ],
+        "title": "DocumentSectionOut",
         "type": "object"
       },
       "ErrorOut": {
@@ -6042,6 +6376,120 @@
         "title": "RecordBankItemResult",
         "type": "object"
       },
+      "RecordDocumentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "amends_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amends Document Id"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "declaration",
+              "bylaws",
+              "rules",
+              "insurance_summary",
+              "reserve_study",
+              "amendment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/RecordDocumentSectionPayload"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "kind",
+          "title",
+          "effective_date",
+          "sections"
+        ],
+        "title": "RecordDocumentPayload",
+        "type": "object"
+      },
+      "RecordDocumentResult": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "section_count": {
+            "title": "Section Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "section_count"
+        ],
+        "title": "RecordDocumentResult",
+        "type": "object"
+      },
+      "RecordDocumentSectionPayload": {
+        "additionalProperties": false,
+        "description": "One section. Each text is stripped of surrounding white space, as\nevery payload string is, and what is inside it is kept as given.",
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Heading",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9.]+$",
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "heading",
+          "body"
+        ],
+        "title": "RecordDocumentSectionPayload",
+        "type": "object"
+      },
       "RecordOwnerPaymentPayload": {
         "additionalProperties": false,
         "properties": {
@@ -6242,6 +6690,25 @@
           "status"
         ],
         "title": "RejectProposalResult",
+        "type": "object"
+      },
+      "ReplacedByOut": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title"
+        ],
+        "title": "ReplacedByOut",
         "type": "object"
       },
       "ReverseJournalEntryPayload": {
@@ -7451,6 +7918,109 @@
           }
         ],
         "summary": "List Board Packets"
+      }
+    },
+    "/api/associations/{association_id}/document-search": {
+      "get": {
+        "description": "Up to twenty sections of one association's documents that match the\ntext asked for, best first, each with a part of its body.",
+        "operationId": "documents_api_search_documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSearchOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Search Documents"
+      }
+    },
+    "/api/associations/{association_id}/documents": {
+      "get": {
+        "description": "Every document of one association, with the amendments of each. Not\npaged: an association has few.",
+        "operationId": "documents_api_list_documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentListOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Documents"
       }
     },
     "/api/associations/{association_id}/income-statement": {
@@ -10107,6 +10677,91 @@
         "summary": "Command Record Bank Item"
       }
     },
+    "/api/commands/record_document": {
+      "post": {
+        "description": "Run the record_document command as the signed-in staff user.",
+        "operationId": "command_record_document",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_document_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_document_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Document"
+      }
+    },
     "/api/commands/record_owner_payment": {
       "post": {
         "description": "Run the record_owner_payment command as the signed-in staff user.",
@@ -11210,6 +11865,52 @@
           }
         ],
         "summary": "Command Update Vendor"
+      }
+    },
+    "/api/documents/{document_id}": {
+      "get": {
+        "description": "One document with its sections in order, each with the amendment\nthat now stands in its place, if one does.",
+        "operationId": "documents_api_read_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Document"
       }
     },
     "/api/invoice-emails": {

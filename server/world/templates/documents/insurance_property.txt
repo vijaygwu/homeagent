@@ -1,0 +1,2 @@
+The master policy provides {property_coverage_cents} for the buildings and improvements the Association must insure, with {property_deductible_cents} for each loss.
+Buildings and other insured improvements at {name} carry {property_coverage_cents}. Each claim is subject to {property_deductible_cents}, which is a common expense unless the Declaration says otherwise.

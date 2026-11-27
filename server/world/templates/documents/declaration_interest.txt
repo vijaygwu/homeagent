@@ -1,0 +1,3 @@
+In addition to any late fee, the Association charges {overdue_interest_percent}. This section applies from the day the grace period ends.
+For as long as an assessment stays unpaid after the grace period, the Association charges {overdue_interest_percent}.
+From the end of the grace period, the Association charges {overdue_interest_percent}. Nothing in this section takes away the other remedies of this Declaration.

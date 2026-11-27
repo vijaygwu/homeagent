@@ -8,6 +8,7 @@ import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
 import { BoardPacket } from "./pages/BoardPacket";
 import { BoardPackets } from "./pages/BoardPackets";
+import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
 import { SignIn } from "./pages/SignIn";
@@ -97,6 +98,14 @@ export function App() {
       <Route
         path="/associations/:associationId/board-packets/:packetId"
         element={signedInPage(<BoardPacket />)}
+      />
+      <Route
+        path="/associations/:associationId/documents"
+        element={signedInPage(<Documents />)}
+      />
+      <Route
+        path="/associations/:associationId/documents/:documentId"
+        element={signedInPage(<Documents />)}
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/invoices" element={signedInPage(<InvoiceInbox />)} />

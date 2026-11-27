@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "agents",
     "portal",
     "packets",
+    "documents",
     "world",
 ]
 

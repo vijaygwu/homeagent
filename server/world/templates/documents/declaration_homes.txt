@@ -1,0 +1,3 @@
+The Property contains {unit_count}. No home may be divided, or combined with another, without an amendment to this Declaration.
+As built, the community has {unit_count}. The boundaries of each home are those shown on the recorded plat.
+There are {unit_count} within the Property. Each home is a separate parcel that may be sold, mortgaged and inherited on its own.
