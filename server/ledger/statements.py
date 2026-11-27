@@ -17,6 +17,18 @@ number is the association's `fiscal_year_start_month`. `S` is calendar
 arithmetic and may be before the ledger's first month. A line counts on its
 entry's `entry_date`.
 
+One kind of entry is the exception: `year_end`, the entry that closes a
+fiscal year. It is dated the first day of the next fiscal year, since
+nothing posts into the closed months of the year it closes, and it carries
+that year's revenue less its expenses into the fund balance accounts. A
+line of a `year_end` entry counts as before the fiscal year it is dated in.
+So the income statement leaves it out of every figure, and the balance
+sheet counts it, once the month's last day has reached its date, with the
+lines dated before the fiscal year. Closing a year therefore changes no
+statement of that year or of an earlier one, and in a later one it moves
+the earlier years' result out of "results of earlier years" and into the
+fund balance account. No total moves.
+
 A figure is a signed whole number of cents on the natural side of its
 section: debits less credits for an asset or an expense, credits less
 debits for a liability, a fund balance or revenue. A negative figure is a
@@ -81,7 +93,8 @@ _HEAD_COLUMNS = (
 _HEAD_WIDTH = 6
 
 # One row per revenue and expense account. `actual` is each account's lines
-# dated in the fiscal year up to `D`, and of those the lines dated in `P`;
+# dated in the fiscal year up to `D`, and of those the lines dated in `P`,
+# without the lines of a `year_end` entry, which are in no figure;
 # `plan` is each account's amounts in the budget whose first month is `S`:
 # for `P`, for the months from `S` to `P`, and for all twelve. The budget
 # itself is on every row, or null when there is none for that year.
@@ -97,6 +110,7 @@ actual AS (
   JOIN journal_line l ON l.association_id = h.association_id
   JOIN journal_entry e ON e.id = l.entry_id
   WHERE e.entry_date BETWEEN h.year_start AND h.last_day
+    AND e.kind <> 'year_end'
   GROUP BY l.account_id
 ),
 plan AS (
@@ -138,7 +152,8 @@ ORDER BY f.code, a.code
 
 # One row per account of the chart, with the signed sum of its lines dated
 # before `S`, and of its lines dated from `S` to `D`. Together they are its
-# balance as of `D`.
+# balance as of `D`. A line of a `year_end` entry dated by `D` is in the
+# first sum, whatever its date, and never in the second.
 _BALANCE_SHEET_SQL = (
     _HEAD_SQL
     + """
@@ -147,9 +162,11 @@ SELECT """
     + """,
        h.year_start, f.code, f.name, a.code, a.name, a.type,
        COALESCE(SUM(l.amount_cents) FILTER (
-         WHERE e.entry_date < h.year_start), 0)::bigint,
+         WHERE e.entry_date < h.year_start
+            OR (e.kind = 'year_end' AND e.entry_date <= h.last_day)), 0)::bigint,
        COALESCE(SUM(l.amount_cents) FILTER (
-         WHERE e.entry_date BETWEEN h.year_start AND h.last_day), 0)::bigint
+         WHERE e.entry_date BETWEEN h.year_start AND h.last_day
+           AND e.kind <> 'year_end'), 0)::bigint
 FROM head h
 LEFT JOIN ledger_fund f ON f.association_id = h.association_id
 LEFT JOIN ledger_account a ON a.fund_id = f.id
@@ -417,9 +434,17 @@ def balance_sheet(
 ) -> dict[str, Any] | None:
     """The balance sheet by fund as of the last day of the month that
     starts on `first_day`: each fund's assets, its liabilities, and its
-    fund balance in three parts, since nothing is closed at year end: the
-    fund balance accounts, revenue less expenses of every month before the
-    fiscal year, and revenue less expenses of the year so far."""
+    fund balance in three parts: the fund balance accounts, revenue less
+    expenses of every month before the fiscal year, and revenue less
+    expenses of the year so far.
+
+    A line of a `year_end` entry, which closes a fiscal year and is dated
+    the first day of the next, counts as before the fiscal year it is dated
+    in, once the month's last day has reached its date. So in a month of
+    the year after a closed one the second part is zero and the fund
+    balance accounts hold the earlier years' result; while an earlier year
+    is not closed, its result stays in the second part. The three parts add
+    up to the same figure either way."""
     rows = _rows(_BALANCE_SHEET_SQL, association_id, first_day)
     if not rows:
         return None
@@ -477,9 +502,10 @@ def balance_sheet(
             )
             fund_balance["end_cents"] += amount
         else:
-            # Revenue and expenses are not closed into the fund balance
-            # accounts. Revenue less expenses is the credits less the debits
-            # of both kinds of account: before the year, and in it so far.
+            # Revenue less expenses is the credits less the debits of both
+            # kinds of account: before the year, and in it so far. A year
+            # that is closed has left nothing in the first: its closing
+            # entry's lines are counted there and bring it to zero.
             fund_balance["prior_years_net_cents"] -= before_year
             fund_balance["net_income_ytd_cents"] -= in_year
             fund_balance["end_cents"] -= before_year + in_year

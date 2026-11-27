@@ -361,9 +361,11 @@ def test_another_companys_bank_rows_are_invisible_and_unwritable(
         1,
     )
     # A journal line of A that has no match: the other line of the entry
-    # that recorded A's interest.
+    # that recorded A's interest. Since M1 child 9 the association also
+    # holds the two lines of the entry that closes its fiscal year, so the
+    # line is asked for by its entry's kind as well.
     unmatched = JournalLine.objects.exclude(pk=a.bank_journal_line_id).get(
-        association_id=a.association_ids[1]
+        association_id=a.association_ids[1], entry__kind="bank_item"
     )
     _refused(
         "bank_match_bank_line_id_same_company",
@@ -672,8 +674,8 @@ def test_the_journal_takes_the_two_new_kinds_of_entry(books: Books) -> None:
     """`journal_entry_kind_check` allows `interfund_transfer` and
     `bank_item` beside the eight kinds before them, and no other; and
     `journal_line` has the key that includes the association."""
-    assert ENTRY_KINDS[-2:] == ["interfund_transfer", "bank_item"]
-    assert len(ENTRY_KINDS) == 10
+    assert ENTRY_KINDS[-3:] == ["interfund_transfer", "bank_item", "year_end"]
+    assert len(ENTRY_KINDS) == 11
     for kind in ("interfund_transfer", "bank_item"):
         entry_id = insert_entry(books, "2025-03-10", 2, kind=kind)
         insert_line(books, entry_id, 1, "expense_bank_fees", 10)

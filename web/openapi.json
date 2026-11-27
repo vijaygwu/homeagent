@@ -1255,6 +1255,81 @@
         "title": "BillVendorOut",
         "type": "object"
       },
+      "CloseFiscalYearFund": {
+        "description": "What one fund's balance took in: the year's revenue less its\nexpenses, a signed whole number of cents. Negative for a loss, and zero\nfor a fund with nothing to close.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "net_cents"
+        ],
+        "title": "CloseFiscalYearFund",
+        "type": "object"
+      },
+      "CloseFiscalYearPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "fiscal_year": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Fiscal Year",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "fiscal_year"
+        ],
+        "title": "CloseFiscalYearPayload",
+        "type": "object"
+      },
+      "CloseFiscalYearResult": {
+        "properties": {
+          "closing_entry_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing Entry Id"
+          },
+          "fiscal_year_close_id": {
+            "format": "uuid",
+            "title": "Fiscal Year Close Id",
+            "type": "string"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/CloseFiscalYearFund"
+            },
+            "title": "Funds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fiscal_year_close_id",
+          "closing_entry_id",
+          "funds"
+        ],
+        "title": "CloseFiscalYearResult",
+        "type": "object"
+      },
       "ClosePeriodPayload": {
         "additionalProperties": false,
         "properties": {
@@ -1571,6 +1646,49 @@
           "result"
         ],
         "title": "Command_bill_assessment_Response",
+        "type": "object"
+      },
+      "Command_close_fiscal_year_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CloseFiscalYearPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_close_fiscal_year_Body",
+        "type": "object"
+      },
+      "Command_close_fiscal_year_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CloseFiscalYearResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_close_fiscal_year_Response",
         "type": "object"
       },
       "Command_close_period_Body": {
@@ -2087,6 +2205,49 @@
           "result"
         ],
         "title": "Command_open_bank_account_Response",
+        "type": "object"
+      },
+      "Command_open_next_year_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/OpenNextYearPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_open_next_year_Body",
+        "type": "object"
+      },
+      "Command_open_next_year_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/OpenNextYearResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_open_next_year_Response",
         "type": "object"
       },
       "Command_pay_vendor_bill_Body": {
@@ -4180,6 +4341,46 @@
           "bank_account_id"
         ],
         "title": "OpenBankAccountResult",
+        "type": "object"
+      },
+      "OpenNextYearPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "first_period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "First Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "first_period"
+        ],
+        "title": "OpenNextYearPayload",
+        "type": "object"
+      },
+      "OpenNextYearResult": {
+        "properties": {
+          "first_period_id": {
+            "format": "uuid",
+            "title": "First Period Id",
+            "type": "string"
+          },
+          "periods_created": {
+            "title": "Periods Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_period_id",
+          "periods_created"
+        ],
+        "title": "OpenNextYearResult",
         "type": "object"
       },
       "OwnerInviteOut": {
@@ -7825,6 +8026,91 @@
         "summary": "Command Bill Assessment"
       }
     },
+    "/api/commands/close_fiscal_year": {
+      "post": {
+        "description": "Run the close_fiscal_year command as the signed-in staff user.",
+        "operationId": "command_close_fiscal_year",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_close_fiscal_year_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_close_fiscal_year_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Close Fiscal Year"
+      }
+    },
     "/api/commands/close_period": {
       "post": {
         "description": "Run the close_period command as the signed-in staff user.",
@@ -8843,6 +9129,91 @@
           }
         ],
         "summary": "Command Open Bank Account"
+      }
+    },
+    "/api/commands/open_next_year": {
+      "post": {
+        "description": "Run the open_next_year command as the signed-in staff user.",
+        "operationId": "command_open_next_year",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_open_next_year_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_open_next_year_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Open Next Year"
       }
     },
     "/api/commands/pay_vendor_bill": {

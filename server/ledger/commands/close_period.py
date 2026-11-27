@@ -24,6 +24,7 @@ from ledger.models import (
     Account,
     BankAccount,
     BankReconciliation,
+    FiscalYearClose,
     Fund,
     JournalLine,
     Period,
@@ -159,6 +160,27 @@ class ClosePeriod(Command):
             status="open",
         ).exists():
             raise CommandError("earlier_period_open")
+
+        # 2a. The first month of a fiscal year does not close until the
+        # year before it is closed: the entry that closes that year is
+        # dated this month's first day, so this month must still be open
+        # when it is posted. The ledger's own first month has no year
+        # before it in the books and is not held up. The row is read after
+        # the period's lock is held.
+        if (
+            period.first_day.month
+            == Association.objects.values_list(
+                "fiscal_year_start_month", flat=True
+            ).get(pk=association_id)
+            and Period.objects.filter(
+                association_id=association_id, first_day__lt=period.first_day
+            ).exists()
+            and not FiscalYearClose.objects.filter(
+                association_id=association_id,
+                last_day=period.first_day - datetime.timedelta(days=1),
+            ).exists()
+        ):
+            raise CommandError("prior_year_open")
 
         # 3. The books tie as of the month's last day. The bank check is the
         # last of the five, so a reconciliation the books have moved away

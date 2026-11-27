@@ -1,12 +1,13 @@
 """Checks that the owner and vendor documents agree with the journal, and
 the bank's statements, matches and reconciliations with the books; and,
-apart from those, a check of an association's budgets.
+apart from those, a check of an association's budgets and a check of the
+fiscal years it has closed.
 
 Each of the first five functions takes one association and a date, and
 returns a list of problems as plain strings, empty when all is well. The
-close of a month runs all five. The sixth, `budget_problems`, takes an
-association and no date, and the close does not run it: see the last
-paragraph.
+close of a month runs all five. The sixth, `budget_problems`, and the
+seventh, `year_end_problems`, take an association and no date, and the
+close does not run them: see the last two paragraphs.
 
 What a check reads is fixed by the date, the same way for all four. An entry
 is in scope if it is dated on or before `as_of`, and a line if its entry is;
@@ -37,6 +38,13 @@ is the close's own rule.
 `budget_problems` stands apart from the five. A budget is a plan kept
 beside the books, not part of them: the check takes no date, and the close
 does not run it. `verify_statements` and the tests do.
+
+`year_end_problems` stands apart as well. It examines the fiscal years an
+association has closed, each with the `year_end` entry that closed it,
+whatever their dates: a year end is not a month's business, and the close
+of a month does not run it. `verify_year_end` and the tests do. What a
+closing entry must do is written out again there, from the rows and the
+lines alone, and not taken from the command that posts one.
 """
 
 from collections import Counter, defaultdict
@@ -58,6 +66,7 @@ from ledger.models import (
     BankStatement,
     Budget,
     BudgetLine,
+    FiscalYearClose,
     JournalEntry,
     JournalLine,
     OwnerApplication,
@@ -85,6 +94,11 @@ CASH_ROLES = ("operating_cash", "reserve_cash")
 # The types of account a budget may name, written out again here and not
 # taken from the command that adopts one.
 BUDGETABLE_TYPES = ("revenue", "expense")
+# The types of account a year end brings to zero, and the types a line of a
+# `year_end` entry may be on: those, and the fund balance accounts that
+# take the difference. Written out again here, as the line above is.
+YEAR_END_RESULT_TYPES = ("revenue", "expense")
+YEAR_END_LINE_TYPES = ("revenue", "expense", "equity")
 
 # What is wrong with a match, in words.
 _MATCH_FLAWS = {
@@ -999,4 +1013,125 @@ def budget_problems(association_id: UUID) -> list[str]:
                     f"{name}: account {code} is of the type {account_type}, and a "
                     "budget names only revenue and expense accounts"
                 )
+    return problems
+
+
+def year_end_problems(association_id: UUID) -> list[str]:
+    """What is wrong with the fiscal years the association has closed, one
+    line of text each.
+
+    1. A closed year's closing entry is of the kind `year_end` and is dated
+       the day after the year's last day. That it belongs to the year's
+       association is kept by the database.
+    2. Every entry of the kind `year_end` is some closed year's closing
+       entry.
+    3. Every line of a `year_end` entry is on a revenue, an expense or a
+       fund balance account.
+    4. For a closed year, every revenue and expense account's lines dated
+       on or before the year's last day, together with its lines in the
+       year's closing entry, add up to zero.
+    5. A closed year starts in the association's own first month.
+    6. A closed year that is not the association's earliest follows one
+       that ends the day before it starts: years close in order, with no
+       gap.
+
+    A year end is not a month's business, so this takes no date and is not
+    one of the checks the close of a month runs.
+    """
+    start_month = (
+        Association.objects.filter(pk=association_id)
+        .values_list("fiscal_year_start_month", flat=True)
+        .first()
+    )
+    rows = list(
+        FiscalYearClose.objects.filter(association_id=association_id)
+        .select_related("closing_entry")
+        .order_by("first_month", "id")
+    )
+    problems: list[str] = []
+    closing_entry_ids = set()
+    ends = {row.last_day for row in rows}
+    for place, row in enumerate(rows):
+        name = f"fiscal year from {row.first_month.isoformat()[:7]}"
+        entry = row.closing_entry
+        # 1. The closing entry is a year-end entry, dated the first day of
+        # the next year.
+        if entry is not None:
+            closing_entry_ids.add(entry.id)
+            if entry.kind != "year_end":
+                problems.append(
+                    f"{name}: its closing entry {entry.id} is of the kind "
+                    f"{entry.kind}, not year_end"
+                )
+            next_first_day = date.fromordinal(row.last_day.toordinal() + 1)
+            if entry.entry_date != next_first_day:
+                problems.append(
+                    f"{name}: its closing entry {entry.id} is dated "
+                    f"{entry.entry_date}, not {next_first_day}, the day after the "
+                    "year's last day"
+                )
+        # 4. Every revenue and expense account is at zero as of the year's
+        # last day, once the closing entry's lines are counted in.
+        totals: defaultdict[str, int] = defaultdict(int)
+        dated_by_then = JournalLine.objects.filter(
+            association_id=association_id,
+            entry__entry_date__lte=row.last_day,
+            account__type__in=YEAR_END_RESULT_TYPES,
+        )
+        in_the_entry = (
+            JournalLine.objects.none()
+            if entry is None
+            else JournalLine.objects.filter(
+                entry_id=entry.id, account__type__in=YEAR_END_RESULT_TYPES
+            )
+        )
+        for lines in (dated_by_then, in_the_entry):
+            for code, total in lines.values_list("account__code").annotate(
+                total=Sum("amount_cents")
+            ):
+                totals[code] += int(total)
+        for code in sorted(totals):
+            if totals[code] != 0:
+                problems.append(
+                    f"{name}: account {code} is left with {totals[code]} cents as "
+                    f"of {row.last_day} once the closing entry is counted"
+                )
+        # 5. The year starts in the association's own first month.
+        if row.first_month.month != start_month:
+            problems.append(
+                f"{name}: its first month is month {row.first_month.month} and "
+                f"the association's fiscal year starts in month {start_month}"
+            )
+        # 6. No gap: every year but the earliest follows a closed one.
+        day_before = date.fromordinal(row.first_month.toordinal() - 1)
+        if place > 0 and day_before not in ends:
+            problems.append(
+                f"{name}: no closed year ends on {day_before}, the day before it starts"
+            )
+
+    # 2. A year-end entry that closes no year.
+    for entry_id, entry_date in (
+        JournalEntry.objects.filter(association_id=association_id, kind="year_end")
+        .exclude(pk__in=closing_entry_ids)
+        .order_by("entry_date", "id")
+        .values_list("id", "entry_date")
+    ):
+        problems.append(
+            f"year_end entry {entry_id} dated {entry_date} is no closed year's "
+            "closing entry"
+        )
+    # 3. A line of a year-end entry on an account that is not revenue, an
+    # expense or a fund balance.
+    for entry_id, line_number, code, account_type in (
+        JournalLine.objects.filter(
+            association_id=association_id, entry__kind="year_end"
+        )
+        .exclude(account__type__in=YEAR_END_LINE_TYPES)
+        .order_by("entry__entry_date", "entry_id", "line_number")
+        .values_list("entry_id", "line_number", "account__code", "account__type")
+    ):
+        problems.append(
+            f"line {line_number} of the year_end entry {entry_id} is on account "
+            f"{code}, which is of the type {account_type}"
+        )
     return problems

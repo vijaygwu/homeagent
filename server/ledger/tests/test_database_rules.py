@@ -341,12 +341,13 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
         "TRUNCATE journal_line, bank_match",
         # The journal together with the four document tables of child 3,
         # which reference journal_entry, the two tables of child 6, which
-        # reference journal_entry and vendor_bill, and the matches of child
-        # 7, which reference journal_line.
+        # reference journal_entry and vendor_bill, the matches of child
+        # 7, which reference journal_line, and the closed years of child 9,
+        # which reference journal_entry.
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
             "owner_application, vendor_bill, vendor_bill_approval, vendor_payment, "
-            "bank_match"
+            "bank_match, ledger_fiscal_year_close"
         ),
         "TRUNCATE journal_entry CASCADE",
         "TRUNCATE ledger_period CASCADE",
@@ -365,7 +366,9 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
     # references it, and the approval and the payment reference the bill.
     # Since child 7 journal_line on its own is refused the same way, and so
     # is the journal with the six tables of children 3 and 6: a match
-    # references a journal line.
+    # references a journal line. Since child 9 the journal with those six
+    # and the matches is refused the same way: a closed year references its
+    # closing entry.
     for sql in (
         "TRUNCATE journal_entry",
         "TRUNCATE journal_entry, journal_line",
@@ -377,6 +380,11 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
             "owner_application, vendor_bill, vendor_bill_approval, vendor_payment"
+        ),
+        (
+            "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
+            "owner_application, vendor_bill, vendor_bill_approval, vendor_payment, "
+            "bank_match"
         ),
     ):
         with pytest.raises(DatabaseError), transaction.atomic(using="owner"):

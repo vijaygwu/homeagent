@@ -161,11 +161,21 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
     # The first person's email: `owner` at the domain the admin has.
     owner_email = f"owner@{prefix.lower()}.example.com"
     for number, (kind, state) in enumerate([("hoa", "TX"), ("condo", "FL")], start=1):
-        association_id = executed(
-            "create_association",
-            {"name": f"{prefix} Association {number}", "kind": kind, "state": state},
-            admin,
-        )["association_id"]
+        association: dict[str, Any] = {
+            "name": f"{prefix} Association {number}",
+            "kind": kind,
+            "state": state,
+        }
+        if number == 2:
+            # The second association's fiscal year starts in February, so
+            # that the January its ledger starts with, which is closed
+            # below, is the last month of a fiscal year, 2024-02, and that
+            # year can be closed without twelve more months being closed in
+            # every test.
+            association["fiscal_year_start_month"] = 2
+        association_id = executed("create_association", association, admin)[
+            "association_id"
+        ]
         unit_id = executed(
             "create_unit",
             {
@@ -403,6 +413,15 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         {"association_id": closed_association_id, "period": "2025-01"},
         admin,
     )
+    # A closed fiscal year, on the same association: the year from February
+    # 2024, whose one month in the books is that January. Its closing entry
+    # carries the 300 cents of interest into the reserve fund's balance: two
+    # lines, dated 2025-02-01.
+    executed(
+        "close_fiscal_year",
+        {"association_id": closed_association_id, "fiscal_year": "2024-02"},
+        admin,
+    )
 
     # The invoice inbox: the admin takes in one email, which names no
     # association, and the system actor logs the coding of it by the
@@ -524,6 +543,11 @@ def two_companies(db: None) -> TwoCompanies:
     association again, a budget for the fiscal year from 2025-01, adopted
     on 2025-01-01: 100,000 cents of assessments and 50,000 of landscaping
     in each of its twelve months, which is 24 lines.
+    Since M1 child 9 the second association's fiscal year starts in
+    February, and its fiscal year 2024-02, whose one month in the books is
+    the closed January 2025, is closed by the admin: a `year_end` entry of
+    two lines dated 2025-02-01 carries the 300 cents of interest into the
+    reserve fund's balance, and `ledger_fiscal_year_close` holds one row.
     Everything after the company and its admin is
     created through commands, with the admin as actor. The company setting is left empty, as it is at the start of a
     request.
