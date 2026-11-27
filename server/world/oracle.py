@@ -30,6 +30,16 @@ payments that have not reached the bank, and the vendors' payments that
 have not left it. What has reached the bank is decided by an identifier
 built here from the payment, and looked for among the bank's lines: never
 by a field that says so.
+
+A year end is computed here too, from the calendar alone. The fiscal year
+of every association of the world is the calendar year, and every year that
+ended before the day the books are computed for is taken to be closed:
+nothing is read from anywhere to decide it. What such a year earned and
+spent is then no longer in the revenue and expense accounts. It is in the
+balance of the fund that earned and spent it, as "Closing a year" and "The
+first oracle" in docs/specs/m1-9-year-end.md have it. `expected_year_end`
+gives the lines of the entry that closes one year, written out here from
+the events of that year and from nothing the commands compute.
 """
 
 import json
@@ -69,6 +79,27 @@ Outstanding = tuple[str, str, int]
 
 # The two bank accounts, and the cash account each stands behind.
 BANK_ACCOUNTS = {"operating": "operating_cash", "reserve": "reserve_cash"}
+
+# The three trades the reserve fund pays. The other nine are paid by the
+# operating fund.
+RESERVE_TRADES = ("roofing", "painting", "paving")
+# The sixteen revenue and expense roles, each with the fund it belongs to:
+# what a year end carries into that fund's balance.
+RESULT_FUNDS: dict[str, str] = {
+    "operating_assessment_revenue": "operating",
+    "expense_bank_fees": "operating",
+    "reserve_assessment_revenue": "reserve",
+    "reserve_interest_income": "reserve",
+    **{
+        f"expense_{trade}": "reserve" if trade in RESERVE_TRADES else "operating"
+        for trade in TRADES
+    },
+}
+# The account that holds each fund's balance.
+FUND_BALANCE_ROLES = {
+    "operating": "operating_fund_balance",
+    "reserve": "reserve_fund_balance",
+}
 
 
 @dataclass(frozen=True)
@@ -134,14 +165,41 @@ def read_events(path: Path) -> Iterator[Json]:
             yield json.loads(line)
 
 
+def _results(event: Json) -> Iterator[tuple[str, int]]:
+    """What one event earns or spends, as (role, signed cents) with a debit
+    positive: an assessment is revenue of the operating fund for its
+    operating share and of the reserve fund for its reserve share, a
+    vendor's invoice an expense of its trade, a fee the bank took an
+    expense, and interest the bank paid revenue. Every other event earns
+    and spends nothing."""
+    kind = event["type"]
+    if kind == "assessment_due":
+        reserve = event["reserve_cents"]
+        yield "operating_assessment_revenue", reserve - event["amount_cents"]
+        yield "reserve_assessment_revenue", -reserve
+    elif kind == "vendor_invoice_received":
+        yield f"expense_{event['trade']}", event["amount_cents"]
+    elif kind == "bank_transaction":
+        if event["kind"] == "fee":
+            yield "expense_bank_fees", event["amount_cents"]
+        elif event["kind"] == "interest":
+            yield "reserve_interest_income", -event["amount_cents"]
+
+
 def expected(
     world: Json, events: Iterable[Json], association_key: str, through: date
 ) -> Expected:
     """What the association's books should show once every one of its events
     dated on or before `through` has been recorded, its bank statements
-    taken in and the fees and interest on them recorded. Events of other
-    associations, later events and events that are not about money are
-    passed over."""
+    taken in and the fees and interest on them recorded, and every fiscal
+    year that ended before `through` closed. Events of other associations,
+    later events and events that are not about money are passed over.
+
+    The fiscal year is the calendar year. What the years before the year of
+    `through` earned and spent is not in the revenue and expense balances:
+    it is in the balance of its fund. For a `through` in the first year of
+    the events nothing is before the year, and every balance is as it adds
+    up from the first event."""
     association = next(
         entry for entry in world["associations"] if entry["key"] == association_key
     )
@@ -172,11 +230,19 @@ def expected(
     at_bank: set[tuple[str, str, str]] = set()
     statements: dict[str, Json] = {}
     month = last_day[:7]
+    # The first day of the year of `through`, and what each revenue and
+    # expense role holds from the events dated before it: the years that
+    # are closed.
+    year_start = f"{through.year:04d}-01-01"
+    closed = dict.fromkeys(RESULT_FUNDS, 0)
 
     for event in events:
         # Dates are written YYYY-MM-DD, so they compare as text.
         if event["association"] != association_key or event["date"] > last_day:
             continue
+        if event["date"] < year_start:
+            for role, cents in _results(event):
+                closed[role] += cents
         kind = event["type"]
         if kind == "assessment_due":
             amount, reserve = event["amount_cents"], event["reserve_cents"]
@@ -263,6 +329,13 @@ def expected(
         "reserve_fund_balance": -opening_reserve,
         **{f"expense_{trade}": cents for trade, cents in invoiced_by_trade.items()},
     }
+    # The year end. What the closed years earned and spent leaves the
+    # revenue and expense accounts and goes, with its sign, into the balance
+    # of its fund: revenue raises the fund's credit balance and an expense
+    # lowers it.
+    for role, cents in closed.items():
+        balances[role] -= cents
+        balances[FUND_BALANCE_ROLES[RESULT_FUNDS[role]]] += cents
 
     # The bank's side. An owner's payment has reached the bank when the
     # operating account has a deposit line for its day and method; a
@@ -301,3 +374,42 @@ def expected(
         transfers=sorted(transfers),
         bank=bank,
     )
+
+
+def expected_year_end(
+    world: Json, events: Iterable[Json], association_key: str, year: int
+) -> dict[str, int]:
+    """The lines the entry that closes the calendar year `year` of the
+    association should have, as signed cents by account role with a debit
+    positive, and with no role whose amount is zero.
+
+    Each revenue and expense role gets the opposite of what the events
+    dated in that year give it, which brings the account to zero. Each of
+    the two fund balance roles gets what brings its own fund's lines to
+    zero: the year's revenue less its expenses as a credit, or a loss as a
+    debit. Only the events of that one year are read: the years before it
+    were closed by entries of their own."""
+    # The association must be one of the world's, as `expected` requires.
+    next(entry for entry in world["associations"] if entry["key"] == association_key)
+    first_day, last_day = f"{year:04d}-01-01", f"{year:04d}-12-31"
+    earned_and_spent = dict.fromkeys(RESULT_FUNDS, 0)
+    for event in events:
+        # Dates are written YYYY-MM-DD, so they compare as text.
+        if event["association"] != association_key:
+            continue
+        if not first_day <= event["date"] <= last_day:
+            continue
+        for role, cents in _results(event):
+            earned_and_spent[role] += cents
+    lines = {role: -cents for role, cents in earned_and_spent.items() if cents}
+    for fund, balance_role in FUND_BALANCE_ROLES.items():
+        # The fund's lines so far sum to the opposite of this, so this is
+        # what brings them to zero.
+        carried = sum(
+            cents
+            for role, cents in earned_and_spent.items()
+            if RESULT_FUNDS[role] == fund
+        )
+        if carried:
+            lines[balance_role] = carried
+    return lines

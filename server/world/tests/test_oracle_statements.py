@@ -342,8 +342,9 @@ def test_the_second_oracle_on_a_hand_written_world() -> None:
 def test_the_second_oracle_keeps_associations_and_years_apart() -> None:
     """An event of another association is passed over, an event dated after
     the month is not counted, and what was earned and spent in an earlier
-    year is each fund's result of earlier years and not in the year so
-    far."""
+    year is not in the year so far. Since M1 child 9 that earlier year is
+    taken to be closed: its result is in each fund's balance account, and
+    each fund's result of earlier years is zero."""
     other = expected_statements(WORLD, EVENTS, "assoc-002", "2025-01")
     assert other.income["operating_assessment_revenue"][0] == 7_500
     assert other.income["expense_plumbing"][2] == 0
@@ -367,7 +368,12 @@ def test_the_second_oracle_keeps_associations_and_years_apart() -> None:
     }
     later = expected_statements(world_2026, EVENTS, "assoc-001", "2026-01")
     assert all(figures[0] == figures[2] == 0 for figures in later.income.values())
-    assert later.prior_years_net == {"operating": 39_925, "reserve": 7_223}
+    # 2025 is closed by then, from the calendar alone: nothing is left as a
+    # result of earlier years, and the 39,925 and the 7,223 it earned are
+    # in the two fund balance accounts, on top of what they opened with.
+    assert later.prior_years_net == {"operating": 0, "reserve": 0}
+    assert later.position["operating_fund_balance"] == 100_000 + 39_925
+    assert later.position["reserve_fund_balance"] == 50_000 + 7_223
     assert later.net_income_ytd == {"operating": 0, "reserve": 0}
     # Everything the second unit owes is over 90 days old by then.
     assert later.receivables["unit-001-0002"] == (0, 0, 0, 24_000, 0)
