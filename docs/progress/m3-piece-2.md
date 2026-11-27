@@ -20,6 +20,32 @@ Spec: `docs/specs/m3-2-board-packet.md`. Branch: `m3-2-board-packet`, cut from `
 - 2026-11-27: The whole server suite, run by hand in the `tools` container against a test database rebuilt from the migrations, with the table, the command, the endpoints and the fixture in place: `1345 passed in 1440.38s (0:24:00)`. The 1,296 tests that existed passed with the edits listed under "Edits beyond the tables" and no other: no test of an earlier piece had to change for the fixture's packet.
 - 2026-11-27: First full-scale run by hand in this project's development database: `scripts/check_full_world.sh`, `scripts/check_month_close.sh` and `scripts/check_invoice_inbox.sh` each exit 0, and then every browser test as the gate runs them: `8 passed (11.0s)`. The packet's test passed on its first run. So a packet made by the product for February 2025 of `assoc-001` shows every figure of the spec's "What the founder should see" in the section the spec names for it: the five rows of the summary by fund, the eleven lines under it, 37 payments for 57,725.41 and 1 for 5,092.41, and statement closing balances of 263,276.34 and 836,775.35, each "In balance". No figure differed.
 - 2026-11-27: Deliberate breaks, one at a time: 173 in all, listed under "Deliberate breaks" below. Two were caught by no test when first made; a test was added for each, and both were made again and caught. Before the breaks were run, writing their list showed seven places a single break could not be seen, and a test or a simpler line was added for each (decision log 0032, item 35).
+- 2026-11-27: The gate from a clean state, on `a231453`: `make check` exit 0 in 36 minutes 17 seconds, with 1,348 pytest tests, 184 Vitest tests and 8 Playwright tests. See "The gate" below.
+
+## The gate
+
+The gate was run from a clean state in this worktree, on `a231453`, with a clean working tree and in this order: `make down`; `git clean -Xdf -- server web`; `docker compose --profile tools build --no-cache`; `make up`; `make check`. The commit after it adds this section and the line of the steps that names it, and changes nothing else.
+
+1. `make down`: exit 0.
+2. `git clean -Xdf -- server web`: exit 0.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 72 seconds; the `server`, `tools` and `web` images were built.
+4. `make up`: exit 0, in 17 seconds.
+5. `make check`: exit 0, in 2,177 seconds, which is 36 minutes 17 seconds. The two other builds were running on the machine.
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff and mypy: no finding, in 300 source files.
+- pytest: `1348 passed in 1900.61s (0:31:40)`. Before this piece there were 1,296; it adds 52.
+- Biome: 62 files checked, no error, and the one warning named under "For the founder to decide". `tsc --noEmit`: no finding. Vitest: 184 passed in 16 files. Before this piece there were 133; it adds 51.
+- `scripts/check_full_world.sh`: exit 0. 22,294 commands loaded in 73.452 seconds, and 22,294 replayed in 15.232 on the second load; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: exit 0. Through 2025-01-31 the replay issued 842 commands and through 2025-02-28 1,507; `adopt_world_budget` printed `assoc-001 2025: adopt_budget ended executed` and, in the last pass, `... (replayed)`; `verify_ledger` held all 55 checks for each month and `verify_statements` all 37, the four statements computed in 0.065 and 0.043 seconds; in the last pass all 55 and all 36 held for each month.
+- `scripts/check_invoice_inbox.sh`: exit 0.
+- Playwright: `8 passed (11.4s)`: the bank, bills, board packet, invoice inbox, portal, smoke, statements and trial balance tests, in that order. Before this piece there were 7.
+
+`git status` showed a clean working tree after the gate. The stack was then stopped with `make down`.
+
+Before the gate, the same checks had been run in parts by hand: the whole server suite (`1345 passed in 1440.38s (0:24:00)`, before the three tests the breaks added), and the three scripts and the eight browser tests on a database built by those scripts (`8 passed (11.0s)`).
 
 ## Deviations
 
