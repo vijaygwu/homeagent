@@ -162,6 +162,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         "portal_invite": 0,
         "ledger_budget": 0,
         "ledger_budget_line": 0,
+        # The loader records no document: loading the world's documents is
+        # a step of its own.
+        "document": 0,
+        "document_section": 0,
     }
 
 

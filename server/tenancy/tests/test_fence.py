@@ -31,18 +31,20 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 37 commands per company: each leaves a stored
+    # Child 2. The fixture runs 39 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
     # portal/logins.py, which writes its own.
-    # M1 child 8 added the 37th, `adopt_budget`, the fixture's last.
+    # M1 child 8 added the 37th, `adopt_budget`.
+    # M2 piece 1 added the 38th and the 39th, the fixture's last: two calls of
+    # `record_document`, a declaration and an amendment to it.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 37),
-    "audit_entry": ("company_id", 39),
+    "command_result": ("company_id", 39),
+    "audit_entry": ("company_id", 41),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -97,6 +99,11 @@ FENCED_TABLES = {
     # with two accounts by twelve months.
     "ledger_budget": ("company_id", 1),
     "ledger_budget_line": ("company_id", 24),
+    # M2 piece 1. Two more commands, the fixture's last, on the first
+    # association: a declaration of two sections is recorded, and an
+    # amendment to it of one section.
+    "document": ("company_id", 2),
+    "document_section": ("company_id", 3),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -179,6 +186,11 @@ SAME_COMPANY_REFERENCES = {
     ("ledger_budget_line", "association_id", "association"),
     ("ledger_budget_line", "budget_id", "ledger_budget"),
     ("ledger_budget_line", "account_id", "ledger_account"),
+    # M2 piece 1: every reference the two document tables make.
+    ("document", "association_id", "association"),
+    ("document", "amends_id", "document"),
+    ("document_section", "association_id", "association"),
+    ("document_section", "document_id", "document"),
 }
 
 

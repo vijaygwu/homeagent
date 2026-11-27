@@ -137,6 +137,10 @@ class CompanyData:
     # The email of the first person, who owns the first unit and has a login
     # to the owner portal with the password PASSWORD.
     owner_email: str
+    # The first association's declaration, of two sections, and the amendment
+    # to it, whose one section replaces the second of them.
+    document_id: UUID
+    amendment_id: UUID
 
 
 @dataclass(frozen=True)
@@ -473,6 +477,51 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )
+    # The governing documents, on the first association, after the budget:
+    # a declaration of two sections, and an amendment to it whose one
+    # section has the number of the second. So the declaration has one
+    # section in force and one replaced.
+    declaration_title = f"Declaration of {prefix} Association 1"
+    document_id = executed(
+        "record_document",
+        {
+            "association_id": ledger_association_id,
+            "kind": "declaration",
+            "title": declaration_title,
+            "effective_date": "2020-01-01",
+            "sections": [
+                {
+                    "number": "1",
+                    "heading": "Name",
+                    "body": f"The community is known as {prefix} Association 1.",
+                },
+                {
+                    "number": "2",
+                    "heading": "Pets",
+                    "body": "A home may keep a cat or a dog, on a leash outdoors.",
+                },
+            ],
+        },
+        admin,
+    )["document_id"]
+    amendment_id = executed(
+        "record_document",
+        {
+            "association_id": ledger_association_id,
+            "kind": "amendment",
+            "title": f"First Amendment to {declaration_title}",
+            "effective_date": "2023-01-01",
+            "amends_document_id": document_id,
+            "sections": [
+                {
+                    "number": "2",
+                    "heading": "Pets",
+                    "body": "A home may keep a cat, a dog or a caged bird.",
+                },
+            ],
+        },
+        admin,
+    )["document_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -491,6 +540,8 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         bank_journal_line_id=matched_line_id,
         email_id=UUID(email_id),
         owner_email=owner_email,
+        document_id=UUID(document_id),
+        amendment_id=UUID(amendment_id),
     )
 
 
@@ -534,6 +585,14 @@ def two_companies(db: None) -> TwoCompanies:
     password was set through portal/logins.py to PASSWORD. So each company
     holds one invite and one login, and that owner sees the first unit,
     which has 15,000 cents in credit.
+
+    Since M2 piece 1 the first association of each company has two
+    documents, recorded by the admin after the budget: a declaration titled
+    "Declaration of" the association's name, dated 2020-01-01, with two
+    sections numbered 1 and 2, and an amendment to it, titled "First
+    Amendment to Declaration of" the name, dated 2023-01-01, with one
+    section numbered 2. So the declaration has one section in force and one
+    replaced, and each company holds two documents and three sections.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

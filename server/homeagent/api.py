@@ -11,6 +11,7 @@ from actions.api import add_command_operations, on_validation_error
 from actions.api import router as actions_router
 from agents.api import router as agents_router
 from audit.api import router as audit_router
+from documents.api import router as documents_router
 from ledger.api import router as ledger_router
 from ledger.statements_api import router as statements_router
 from portal.api import router as portal_router
@@ -26,6 +27,7 @@ api.add_router("", ledger_router)
 api.add_router("", statements_router)
 api.add_router("", agents_router)
 api.add_router("", portal_router)
+api.add_router("", documents_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)
 # A command request with a bad body is audited before it is answered.
