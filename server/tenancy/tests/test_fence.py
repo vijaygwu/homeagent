@@ -36,7 +36,7 @@ FENCED_TABLES = {
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
     # portal/logins.py, which writes its own.
-    # M1 child 8 added the 37th, `adopt_budget`, the fixture's last.
+    # M1 child 8 added the 37th, `adopt_budget`.
     # M3 piece 2 added the 38th, `make_board_packet`, now the fixture's last:
     # one more stored result and one more audit entry.
     "agent": ("company_id", 1),
