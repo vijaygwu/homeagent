@@ -196,6 +196,7 @@ NOT_FOUND = (
     # A segment that is empty or begins with a dot, even when the name
     # stays inside and names a file.
     "/assets/sub/../app.js",
+    "/assets/a/../app.js",
     "/assets/./app.js",
     "/assets/app.js/",
     "/assets//app.js",
@@ -313,6 +314,23 @@ def test_head_has_no_body_from_the_view_itself(folder: Path) -> None:
         assert got.content != b""
         assert head.headers["Content-Length"] == str(len(got.content))
         assert head.headers["Content-Type"] == got.headers["Content-Type"]
+
+
+def test_a_hidden_name_is_refused_whether_or_not_it_is_there(
+    folder: Path, client: Client
+) -> None:
+    """`/.hidden` answers 404 with a file of that name in the folder and
+    without one, and so does `/assets/.hidden`: what a path with a hidden
+    segment gets does not say whether the file exists."""
+    there = [client.get(path) for path in ("/.hidden", "/assets/.hidden")]
+    (folder / ".hidden").unlink()
+    (folder / "assets" / ".hidden").unlink()
+    gone = [client.get(path) for path in ("/.hidden", "/assets/.hidden")]
+    for with_file, without in zip(there, gone, strict=True):
+        assert_refused(with_file)
+        assert_refused(without)
+        assert with_file.content == without.content
+        assert dict(with_file.headers) == dict(without.headers)
 
 
 def test_no_page_without_an_index(folder: Path, client: Client) -> None:

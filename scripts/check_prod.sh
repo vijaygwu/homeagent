@@ -33,16 +33,16 @@
 #
 # protects=the image a host would run loads its settings as a host gives
 # them, migrates, loads the demo once, serves the screens, lets a person
-# sign in through a browser, lets a sign-in sent from a listed https origin
-# past the forgery check and one from no other, and the check cannot touch
-# the development stack;
+# sign in through a browser, lets a sign-in sent from a listed `https`
+# origin past the forgery check and one from no other, and the check cannot
+# touch the development stack;
 # fails_when=any line of H1-8 or H1-9 fails;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried; each run needs the
 # npm registry, for the browser test's packages; the image is built and run
-# for the laptop's processor; gunicorn takes the body off a HEAD answer
-# itself, so the probe's HEAD check holds the server, and the view's own
+# for the laptop's processor; gunicorn takes the body off a `HEAD` answer
+# itself, so the probe's `HEAD` check holds the server, and the view's own
 # answer is H1-3's.
 set -eu
 cd "$(dirname "$0")/.."
