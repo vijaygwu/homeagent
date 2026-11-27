@@ -40,7 +40,7 @@ REPORT_FILE = "documents-report.json"
 DOCUMENT_TEMPLATE_DIR = Path(__file__).parent / "templates" / "documents"
 
 # The two files for seed 1 at full scale, as the builder reported them.
-DOCUMENTS_SHA256 = "276637cf6b2ccaabe99df3675e576621db832d00aa7dde49876fff476377e4d1"
+DOCUMENTS_SHA256 = "075c4f3fbf0043f40e3d8e2924366a078f6c86e8009c16895723f49c54ba132a"
 FACTS_SHA256 = "e23e3cb3f931a91e1fe206ae8378b4b80d4186d804b7cbc09c14bb765519e3bd"
 PINNED_SEED = 1
 PINNED_SCALE = "full"

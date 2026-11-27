@@ -1,2 +1,2 @@
-The study gives {painting_remaining_life_years} and {painting_replacement_cost_cents}. Painting is the component that comes due most often.
+The study gives {painting_remaining_life_years} and {painting_replacement_cost_cents}. The figure covers the outside surfaces the Association keeps painted.
 For the painted surfaces the Association keeps up, the study estimates {painting_remaining_life_years}, with {painting_replacement_cost_cents} for the next full repainting.
