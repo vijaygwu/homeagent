@@ -18,8 +18,10 @@ The founder's session measured it on 2026-11-27, on the founder's laptop:
 | `world/tests/test_prove_years.py` on a test database just built, twice each | 116 s and 115 s | 119 s and 116 s |
 | The same file after five other test files had used the database | 335 s | 61 s |
 | The whole pytest suite on `main` at `8d28cfe`, 1,433 tests | 1,743 s, inside the gate of that commit | 1,265 s, run alone |
+| The whole pytest suite inside the gate on `main`, 1,495 tests: at `09d1907` without the change and at `6343091` with it | 1,766 s | 1,453 s |
+| `make check` as a whole, at those two commits | 2,016 s | 1,701 s |
 
-Every test passed in every run. The two figures of the last row were not taken the same way, one inside `make check` and one alone, so the saving is about eight minutes and not exactly that.
+Every test passed in every run. The two figures of the third row were not taken the same way, one inside `make check` and one alone. The last two rows were, on the same code but for this change: the gate is about five minutes shorter.
 
 With autovacuum off the planner has no statistics for these tables and uses its defaults. That is no model of a real database, and no test here depends on a plan: the tests check answers, and the one that counts statements, `test_statement_is_one_query`, counts them and does not read a plan.
 
