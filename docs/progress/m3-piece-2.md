@@ -25,7 +25,7 @@ Spec: `docs/specs/m3-2-board-packet.md`. Branch: `m3-2-board-packet`, cut from `
 
 ## The gate
 
-The gate was run from a clean state in this worktree, on `a231453`, with a clean working tree and in this order: `make down`; `git clean -Xdf -- server web`; `docker compose --profile tools build --no-cache`; `make up`; `make check`. The commit after it adds this section and the line of the steps that names it, and changes nothing else.
+The gate was run from a clean state in this worktree, on `a231453`, with a clean working tree and in this order: `make down`; `git clean -Xdf -- server web`; `docker compose --profile tools build --no-cache`; `make up`; `make check`. The commits after it change this file alone: they add this section and the last two lines of the steps.
 
 1. `make down`: exit 0.
 2. `git clean -Xdf -- server web`: exit 0.
