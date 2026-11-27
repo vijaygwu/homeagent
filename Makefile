@@ -81,3 +81,12 @@ documents: build
 .PHONY: load-documents
 load-documents: build
 	$(COMPOSE) run --rm server uv run manage.py load_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# The proof of the production image and of the commands a host runs
+# (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds
+# two images and loads the world a second time. It runs under a Compose
+# project of its own, whose name ends in -prod, and leaves the development
+# project as it was. KEEP=1 leaves the production stack up at the end.
+.PHONY: check-prod
+check-prod:
+	scripts/check_prod.sh
