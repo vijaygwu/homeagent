@@ -503,3 +503,118 @@ button.link {
 .statement .subtotal td {
   font-weight: 600;
 }
+
+/* The documents page: the list or the search hits on the left, the chosen
+   document on the right. */
+.document-search {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.document-search label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  flex: 1;
+  max-width: 28rem;
+}
+
+.document-search input {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.documents-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.documents-list h3,
+.document-shown h3 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.documents-list ul,
+.document-hits {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.documents-list li {
+  margin-bottom: 0.6rem;
+}
+
+.documents-list a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.document-relation,
+.document-meta,
+.hit-snippet {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+.document-relation a,
+.replaced-by a {
+  color: var(--accent);
+}
+
+.hit-title {
+  font-weight: 600;
+}
+
+.hit-snippet mark {
+  background: #fff1b8;
+  color: var(--ink);
+}
+
+.replaced,
+.replaced-by {
+  color: var(--danger);
+}
+
+.document-shown {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+}
+
+.document-section {
+  margin-top: 1.25rem;
+  scroll-margin-top: 1rem;
+}
+
+.document-section:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.document-section h4 {
+  font-size: 0.95rem;
+  margin: 0 0 0.35rem;
+}
+
+.section-number {
+  color: var(--muted);
+}
+
+.replaced-by {
+  margin: 0 0 0.35rem;
+}
+
+/* A line break in a section's text shows as one. */
+.document-body {
+  white-space: pre-wrap;
+}

@@ -528,6 +528,8 @@ test("each association row links to its bank page, which the app shows at its ro
     ["Statements", `/associations/${ASSOCIATION_ID}/statements`],
     // Since M3 piece 1 the row ends with the link to the owners page.
     ["Owners", `/associations/${ASSOCIATION_ID}/owners`],
+    // Since M2 piece 1 the "Records" cell follows, with the documents page.
+    ["Documents", `/associations/${ASSOCIATION_ID}/documents`],
   ]);
   list.unmount();
 
