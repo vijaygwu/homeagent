@@ -69,6 +69,19 @@ The spec was amended on `main` at `637913f` while this piece was being built, af
 33. **`ledger/api.py` changed more lines than it changed code.** The view's body moved into `reconciliation_view` above it, and git shows the view as removed and added. Nothing in it was reworded.
 34. **The fixture's comment on the budget still says it is the last command.** The spec asks for lines to be added and none reworded in files the other branches touch; the line added under it says the packet is now the last.
 
+### What the deliberate breaks showed
+
+35. **Seven places where one break could not be seen were found while the list of breaks was written, before any was made,** and each got a test or a simpler line:
+    - the `(company_id, id)` key of the table was asserted nowhere: `test_packet_triggers_and_privileges_exist` now names the table's two unique keys;
+    - what `plain` refuses was asserted nowhere: `test_content_is_plain_json`;
+    - a statement function that returns nothing was never tried: a case of `test_a_packet_needs_a_cash_account_for_every_fund_and_figures_that_fit`;
+    - that `reconciliation_body` makes no check of size was asserted nowhere: `test_the_reconciliation_body_has_no_check_of_its_size`;
+    - the two endpoints looked at the maker's kind before they looked a staff member's email up, and `_maker` looked at it again, so neither alone could be shown to matter: the kind is now looked at in `_maker` only, and `test_packet_makers_are_named` holds it with an agent's packet that carries a staff member's id;
+    - no command opens a bank account after a ledger's first day, so the filter on `opened_on` could not be shown through commands: `test_a_bank_account_opened_after_the_month_is_not_in_its_packet` writes one by raw SQL;
+    - `cash_accounts` and `summarize` both refuse a fund with no cash account, so the first alone could not be shown: the test of `CASH_ROLES` now calls `cash_accounts` on its own as well.
+36. **Two breaks of the pages were caught by no test when first made.** That the list page waits for the months as well as the list: the test asserted the loading text one tick after the list's answer, before the page was drawn again, and now waits until it is. That the line about what was paid ahead stays out of the statements page: no test of that page would have seen it there, and `Statements.test.tsx` may not gain one, so a test in `BoardPacket.test.tsx` draws the shared component without the packet's setting and compares its whole text.
+37. **The browser test's breaks were run on one database,** with the packets of the run before deleted by the database's superuser between runs, in this project's own `db` container (progress file, "Deviations"). The alternative was to rebuild the full world eleven times.
+
 ## Why
 
 A packet is what a board was given. Each choice keeps it that: what is saved is checked before it is saved, what is read is what was saved, and where the database can hold a rule it does.
