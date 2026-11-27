@@ -38,6 +38,7 @@ check:
 	scripts/check_full_world.sh
 	scripts/check_month_close.sh
 	scripts/check_invoice_inbox.sh
+	scripts/check_documents.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 
 .PHONY: world
@@ -58,3 +59,13 @@ replay: build
 .PHONY: eval-invoice-agent
 eval-invoice-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_invoice_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
+
+# Writes the governing documents of every association of the world, and
+# their answer key, beside world.json. Calls no model.
+.PHONY: documents
+documents: build
+	$(COMPOSE) run --rm server uv run manage.py build_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: load-documents
+load-documents: build
+	$(COMPOSE) run --rm server uv run manage.py load_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE)
