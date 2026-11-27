@@ -123,7 +123,7 @@ test("an admin opens the four statements of the latest closed month", async ({
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
   await expect(row.getByRole("cell").nth(4)).toHaveText(
-    "Trial balance · Bills · Bank · Statements",
+    "Trial balance · Bills · Bank · Statements · Packets",
   );
   await row.getByRole("link", { name: "Statements", exact: true }).click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/statements$/);

@@ -4,6 +4,7 @@
 // 2 vendor payment commands of M1 child 6, the 7 bank commands of M1
 // child 7, the 2 commands of the invoice agent, the 2 portal commands of
 // M3 piece 1 and adopt_budget of M1 child 8
+// (and, since M3 piece 2, make_board_packet)
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -865,6 +866,31 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // make_board_packet. A packet is made for a month, with a note or none;
+  // the result names the packet and its version, and holds no content.
+  const packetMade = await api.POST("/api/commands/make_board_packet", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        period: "2025-02",
+        note: null,
+      },
+    },
+  });
+  const packetVersion: number | undefined = packetMade.data?.result.version;
+  await api.POST("/api/commands/make_board_packet", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        period: "2025-02",
+        // @ts-expect-error a note is text or null, not a list of lines
+        note: ["Dues are up to date."],
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -890,5 +916,6 @@ export async function commandBodiesTypeCheck() {
     inviteKind,
     accessActive,
     budgetId,
+    packetVersion,
   };
 }

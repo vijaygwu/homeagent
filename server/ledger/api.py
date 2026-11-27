@@ -659,12 +659,10 @@ def _unaccounted_out(items: Sequence[Unaccounted]) -> dict[str, Any]:
     }
 
 
-def build_reconciliation(view: ReconciliationView) -> dict[str, Any]:
-    """The response for one bank account and one month.
-
-    Raises FigureTooLarge if the absolute value of any amount, a total or
-    the signed difference included, is above MAX_SAFE_CENTS.
-    """
+def reconciliation_body(view: ReconciliationView) -> dict[str, Any]:
+    """The response for one bank account and one month, with no check of
+    its size. A board packet holds it as well, and checks the size of its
+    whole content itself."""
     books = view.books
     statement = None
     difference = None
@@ -710,6 +708,16 @@ def build_reconciliation(view: ReconciliationView) -> dict[str, Any]:
         "difference_cents": difference,
         "reconciliation": reconciliation,
     }
+    return body
+
+
+def build_reconciliation(view: ReconciliationView) -> dict[str, Any]:
+    """The response for one bank account and one month.
+
+    Raises FigureTooLarge if the absolute value of any amount, a total or
+    the signed difference included, is above MAX_SAFE_CENTS.
+    """
+    body = reconciliation_body(view)
     if largest_magnitude(body) > MAX_SAFE_CENTS:
         raise FigureTooLarge
     return body
@@ -727,34 +735,11 @@ def largest_magnitude(value: Any) -> int:
     return 0
 
 
-@router.get(
-    "/bank-accounts/{bank_account_id}/reconciliation",
-    auth=StaffSessionAuth(),
-    response={200: ReconciliationOut, 404: DetailOut, 500: DetailOut},
-)
-def reconciliation(
-    request: StaffRequest, bank_account_id: UUID, params: Query[ReconciliationParams]
-) -> Status[dict[str, Any]]:
-    """One bank account against the books for one month: the statement and
-    whether each of its lines is matched, the books' balance, what has not
-    reached the bank and what has not left it, the difference, and the
-    latest reconciliation."""
-    account = (
-        BankAccount.objects.select_related("association")
-        .filter(pk=bank_account_id)
-        .first()
-    )
-    # No account: it is not this company's, or does not exist.
-    if account is None:
-        return Status(404, _NOT_FOUND)
-    year, month = (int(part) for part in params.period.split("-"))
-    period = Period.objects.filter(
-        association_id=account.association_id,
-        first_day=datetime.date(year, month, 1),
-    ).first()
-    if period is None:
-        return Status(404, _NOT_FOUND)
-
+def reconciliation_view(account: BankAccount, period: Period) -> ReconciliationView:
+    """Everything the reconciliation of one bank account for one month is
+    built from: the month's statement and its lines, the books' side as
+    `figures` works it out, and the latest reconciliation of the
+    statement."""
     statement = BankStatement.objects.filter(
         bank_account_id=account.id, period_id=period.id
     ).first()
@@ -809,7 +794,7 @@ def reconciliation(
                     latest.outstanding_payments_cents,
                 ),
             )
-    view = ReconciliationView(
+    return ReconciliationView(
         bank_account_id=account.id,
         bank_account_name=account.name,
         association_id=account.association_id,
@@ -827,6 +812,37 @@ def reconciliation(
         books=figures(account.association_id, account.cash_account_id, period.last_day),
         reconciliation=stored,
     )
+
+
+@router.get(
+    "/bank-accounts/{bank_account_id}/reconciliation",
+    auth=StaffSessionAuth(),
+    response={200: ReconciliationOut, 404: DetailOut, 500: DetailOut},
+)
+def reconciliation(
+    request: StaffRequest, bank_account_id: UUID, params: Query[ReconciliationParams]
+) -> Status[dict[str, Any]]:
+    """One bank account against the books for one month: the statement and
+    whether each of its lines is matched, the books' balance, what has not
+    reached the bank and what has not left it, the difference, and the
+    latest reconciliation."""
+    account = (
+        BankAccount.objects.select_related("association")
+        .filter(pk=bank_account_id)
+        .first()
+    )
+    # No account: it is not this company's, or does not exist.
+    if account is None:
+        return Status(404, _NOT_FOUND)
+    year, month = (int(part) for part in params.period.split("-"))
+    period = Period.objects.filter(
+        association_id=account.association_id,
+        first_day=datetime.date(year, month, 1),
+    ).first()
+    if period is None:
+        return Status(404, _NOT_FOUND)
+
+    view = reconciliation_view(account, period)
     try:
         return Status(200, build_reconciliation(view))
     except FigureTooLarge:

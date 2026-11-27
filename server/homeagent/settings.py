@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "ledger",
     "agents",
     "portal",
+    "packets",
     "world",
 ]
 

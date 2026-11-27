@@ -137,6 +137,9 @@ class CompanyData:
     # The email of the first person, who owns the first unit and has a login
     # to the owner portal with the password PASSWORD.
     owner_email: str
+    # The board packet of the second association's closed January, version
+    # 1, made by the admin with the note "For the board."
+    board_packet_id: UUID
 
 
 @dataclass(frozen=True)
@@ -473,6 +476,18 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )
+    # M3 piece 2. A board packet, as the fixture's last command: the admin
+    # makes one for the second association's January 2025, which the
+    # fixture has closed, with a note. It posts nothing.
+    board_packet_id = executed(
+        "make_board_packet",
+        {
+            "association_id": closed_association_id,
+            "period": "2025-01",
+            "note": "For the board.",
+        },
+        admin,
+    )["board_packet_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -491,6 +506,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         bank_journal_line_id=matched_line_id,
         email_id=UUID(email_id),
         owner_email=owner_email,
+        board_packet_id=UUID(board_packet_id),
     )
 
 
@@ -534,6 +550,11 @@ def two_companies(db: None) -> TwoCompanies:
     password was set through portal/logins.py to PASSWORD. So each company
     holds one invite and one login, and that owner sees the first unit,
     which has 15,000 cents in credit.
+
+    Since M3 piece 2 the second association's closed January has a board
+    packet, version 1, made by the admin as the fixture's last command with
+    the note "For the board.": it holds that month's four statements, the
+    reconciliation of the one bank account, no payment and a summary.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

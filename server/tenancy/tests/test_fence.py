@@ -37,12 +37,14 @@ FENCED_TABLES = {
     # the owner's password is set outside the action layer, by
     # portal/logins.py, which writes its own.
     # M1 child 8 added the 37th, `adopt_budget`, the fixture's last.
+    # M3 piece 2 added the 38th, `make_board_packet`, now the fixture's last:
+    # one more stored result and one more audit entry.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 37),
-    "audit_entry": ("company_id", 39),
+    "command_result": ("company_id", 38),
+    "audit_entry": ("company_id", 40),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -97,6 +99,9 @@ FENCED_TABLES = {
     # with two accounts by twelve months.
     "ledger_budget": ("company_id", 1),
     "ledger_budget_line": ("company_id", 24),
+    # M3 piece 2. One more command, the fixture's last, on the second
+    # association: a board packet is made for its closed January.
+    "board_packet": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -179,6 +184,9 @@ SAME_COMPANY_REFERENCES = {
     ("ledger_budget_line", "association_id", "association"),
     ("ledger_budget_line", "budget_id", "ledger_budget"),
     ("ledger_budget_line", "account_id", "ledger_account"),
+    # M3 piece 2: the two references a board packet makes.
+    ("board_packet", "association_id", "association"),
+    ("board_packet", "period_id", "ledger_period"),
 }
 
 

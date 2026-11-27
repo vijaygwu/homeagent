@@ -87,6 +87,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/board-packets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Board Packets
+         * @description Every board packet of an association, the latest month first and
+         *     within a month the highest version first. An association with no
+         *     ledger, or with no packet, answers an empty list.
+         */
+        get: operations["packets_api_list_board_packets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/income-statement": {
         parameters: {
             query?: never;
@@ -308,6 +330,28 @@ export interface paths {
          *     latest reconciliation.
          */
         get: operations["ledger_api_reconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/board-packets/{board_packet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board Packet
+         * @description One board packet as it was saved: its month, its version and the
+         *     latest version of that month, its note, who made it and when, and its
+         *     content.
+         */
+        get: operations["packets_api_board_packet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -590,6 +634,26 @@ export interface paths {
          * @description Run the log_invoice_coding command as the signed-in staff user.
          */
         post: operations["command_log_invoice_coding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/make_board_packet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Make Board Packet
+         * @description Run the make_board_packet command as the signed-in staff user.
+         */
+        post: operations["command_make_board_packet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1765,6 +1829,55 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** BoardPacketItemOut */
+        BoardPacketItemOut: {
+            /** Has Note */
+            has_note: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Made At */
+            made_at: string;
+            made_by: components["schemas"]["BillActorOut"];
+            period: components["schemas"]["PacketMonthOut"];
+            /** Version */
+            version: number;
+        };
+        /** BoardPacketList */
+        BoardPacketList: {
+            association: components["schemas"]["AssociationRef"];
+            /** Items */
+            items: components["schemas"]["BoardPacketItemOut"][];
+        };
+        /** BoardPacketOut */
+        BoardPacketOut: {
+            association: components["schemas"]["AssociationRef"];
+            content: components["schemas"]["PacketContentOut"];
+            /** Content Version */
+            content_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Latest Id
+             * Format: uuid
+             */
+            latest_id: string;
+            /** Latest Version */
+            latest_version: number;
+            /** Made At */
+            made_at: string;
+            made_by: components["schemas"]["BillActorOut"];
+            /** Note */
+            note: string | null;
+            period: components["schemas"]["PacketPeriodOut"];
+            /** Version */
+            version: number;
+        };
         /** ClosePeriodPayload */
         ClosePeriodPayload: {
             /**
@@ -2095,6 +2208,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["LogInvoiceCodingResult"];
+        };
+        /** Command_make_board_packet_Body */
+        Command_make_board_packet_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MakeBoardPacketPayload"];
+        };
+        /** Command_make_board_packet_Response */
+        Command_make_board_packet_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MakeBoardPacketResult"];
         };
         /** Command_match_bank_line_Body */
         Command_match_bank_line_Body: {
@@ -2983,6 +3116,28 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MakeBoardPacketPayload */
+        MakeBoardPacketPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Note */
+            note?: string | null;
+            /** Period */
+            period: string;
+        };
+        /** MakeBoardPacketResult */
+        MakeBoardPacketResult: {
+            /**
+             * Board Packet Id
+             * Format: uuid
+             */
+            board_packet_id: string;
+            /** Version */
+            version: number;
+        };
         /** MatchBankLinePayload */
         MatchBankLinePayload: {
             /**
@@ -3101,6 +3256,166 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /**
+         * PacketBankAccountOut
+         * @description One bank account's reconciliation for the month. A closed month has
+         *     a statement, a difference and a reconciliation for every bank account,
+         *     so none of the three may be null here.
+         */
+        PacketBankAccountOut: {
+            account: components["schemas"]["CodeAndNameOut"];
+            bank_account: components["schemas"]["BankAccountRef"];
+            deposits_in_transit: components["schemas"]["UnaccountedOut"];
+            /** Difference Cents */
+            difference_cents: number;
+            fund: components["schemas"]["CodeAndNameOut"];
+            /** Ledger Balance Cents */
+            ledger_balance_cents: number;
+            outstanding_payments: components["schemas"]["UnaccountedOut"];
+            reconciliation: components["schemas"]["ReconciliationStateOut"];
+            statement: components["schemas"]["PacketStatementOut"];
+        };
+        /** PacketCashAccountOut */
+        PacketCashAccountOut: {
+            account: components["schemas"]["CodeAndNameOut"];
+            fund: components["schemas"]["CodeAndNameOut"];
+        };
+        /** PacketContentOut */
+        PacketContentOut: {
+            balance_sheet: components["schemas"]["BalanceSheetOut"];
+            /** Bank Accounts */
+            bank_accounts: components["schemas"]["PacketBankAccountOut"][];
+            /** Cash Accounts */
+            cash_accounts: components["schemas"]["PacketCashAccountOut"][];
+            income_statement: components["schemas"]["IncomeStatementOut"];
+            payables_aging: components["schemas"]["PayablesAgingOut"];
+            /** Payments */
+            payments: components["schemas"]["PacketPaymentOut"][];
+            receivables_aging: components["schemas"]["ReceivablesAgingOut"];
+            summary: components["schemas"]["PacketSummaryOut"];
+        };
+        /** PacketMonthOut */
+        PacketMonthOut: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /** Label */
+            label: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
+        /** PacketPaymentOut */
+        PacketPaymentOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Check Number */
+            check_number: number | null;
+            fund: components["schemas"]["CodeAndNameOut"];
+            /** Invoice Number */
+            invoice_number: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "check" | "ach";
+            /**
+             * Paid Date
+             * Format: date
+             */
+            paid_date: string;
+            /** Reference */
+            reference: string | null;
+            vendor: components["schemas"]["StatementVendorOut"];
+        };
+        /** PacketPeriodOut */
+        PacketPeriodOut: {
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /** Label */
+            label: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
+        /** PacketStatementOut */
+        PacketStatementOut: {
+            /** Closing Balance Cents */
+            closing_balance_cents: number;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+        };
+        /** PacketSummaryBankOut */
+        PacketSummaryBankOut: {
+            /** Accounts */
+            accounts: number;
+        };
+        /** PacketSummaryFundOut */
+        PacketSummaryFundOut: {
+            /** Budget Net Ytd Cents */
+            budget_net_ytd_cents: number | null;
+            /** Cash Cents */
+            cash_cents: number;
+            /** Code */
+            code: string;
+            /** Fund Balance Cents */
+            fund_balance_cents: number;
+            /** Name */
+            name: string;
+            /** Net Income Month Cents */
+            net_income_month_cents: number;
+            /** Net Income Ytd Cents */
+            net_income_ytd_cents: number;
+        };
+        /** PacketSummaryOut */
+        PacketSummaryOut: {
+            bank: components["schemas"]["PacketSummaryBankOut"];
+            /** Funds */
+            funds: components["schemas"]["PacketSummaryFundOut"][];
+            owners: components["schemas"]["PacketSummaryOwnersOut"];
+            payments: components["schemas"]["PacketSummaryPaymentsOut"];
+            vendors: components["schemas"]["PacketSummaryVendorsOut"];
+        };
+        /** PacketSummaryOwnersOut */
+        PacketSummaryOwnersOut: {
+            /** Over 90 Cents */
+            over_90_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            /** Prepaid Cents */
+            prepaid_cents: number;
+            /** Units In Credit */
+            units_in_credit: number;
+            /** Units Owing */
+            units_owing: number;
+        };
+        /** PacketSummaryPaymentsOut */
+        PacketSummaryPaymentsOut: {
+            /** Count */
+            count: number;
+            /** Total Cents */
+            total_cents: number;
+        };
+        /** PacketSummaryVendorsOut */
+        PacketSummaryVendorsOut: {
+            /** Over 90 Cents */
+            over_90_cents: number;
+            /** Owed Cents */
+            owed_cents: number;
+            /** Vendors Owed */
+            vendors_owed: number;
         };
         /** PageParams */
         PageParams: {
@@ -4132,6 +4447,37 @@ export interface operations {
             };
         };
     };
+    packets_api_list_board_packets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPacketList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     ledger_statements_api_income_statement: {
         parameters: {
             query: {
@@ -4489,6 +4835,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReconciliationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    packets_api_board_packet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_packet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPacketOut"];
                 };
             };
             /** @description Not Found */
@@ -5428,6 +5814,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_log_invoice_coding_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_make_board_packet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_make_board_packet_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_make_board_packet_Response"];
                 };
             };
             /** @description Forbidden */

@@ -162,6 +162,8 @@ def expected_counts(world: Json) -> dict[str, int]:
         "portal_invite": 0,
         "ledger_budget": 0,
         "ledger_budget_line": 0,
+        # The loader makes no board packet.
+        "board_packet": 0,
     }
 
 

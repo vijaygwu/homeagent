@@ -526,6 +526,8 @@ test("each association row links to its bank page, which the app shows at its ro
     ["Bills", `/associations/${ASSOCIATION_ID}/bills`],
     ["Bank", `/associations/${ASSOCIATION_ID}/bank`],
     ["Statements", `/associations/${ASSOCIATION_ID}/statements`],
+    // Since M3 piece 2 the Ledger cell ends with the link to the packets.
+    ["Packets", `/associations/${ASSOCIATION_ID}/board-packets`],
     // Since M3 piece 1 the row ends with the link to the owners page.
     ["Owners", `/associations/${ASSOCIATION_ID}/owners`],
   ]);

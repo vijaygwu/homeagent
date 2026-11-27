@@ -95,7 +95,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "townhome",
       "TX",
       "84",
-      "Trial balance · Bills · Bank · Statements",
+      "Trial balance · Bills · Bank · Statements · Packets",
       "Owners",
     ],
   ]);
@@ -109,7 +109,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "townhome",
       "TX",
       "84",
-      "Trial balance · Bills · Bank · Statements",
+      "Trial balance · Bills · Bank · Statements · Packets",
       "Owners",
     ],
     [
@@ -117,7 +117,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "condo",
       "FL",
       "212",
-      "Trial balance · Bills · Bank · Statements",
+      "Trial balance · Bills · Bank · Statements · Packets",
       "Owners",
     ],
   ]);
