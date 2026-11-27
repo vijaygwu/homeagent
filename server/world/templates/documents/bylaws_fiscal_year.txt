@@ -1,0 +1,2 @@
+For its accounts, {fiscal_year_start_month}. The books are closed at the end of each such year.
+The Association keeps its accounts by the year, and {fiscal_year_start_month}. The Board may change this only by amending these Bylaws.

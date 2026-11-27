@@ -1,0 +1,2 @@
+Measured against the cost of the wear to date, {percent_funded}. To stay on plan, the study sets {recommended_annual_contribution_cents} to the reserve fund.
+The study finds that {percent_funded}, and it calls for {recommended_annual_contribution_cents} so that money is on hand when each component comes due.

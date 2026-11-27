@@ -267,3 +267,10 @@ ARC_PROJECT_TYPES = ("paint", "fence", "roof", "solar", "landscaping", "addition
 # Template files hold at least this many texts each.
 SERVICE_REQUEST_TEMPLATE_MIN = 8
 OTHER_TEMPLATE_MIN = 3
+
+# The governing documents of every association and their answer key
+# (world/documents.py). Every draw there comes from a fifth stream,
+# random.Random(seed + DOCUMENTS_SEED_OFFSET), so that no draw of the first
+# four streams moves, and world.json, events.jsonl and the invoice agent's
+# golden set stay what they were.
+DOCUMENTS_SEED_OFFSET = 4_000_003

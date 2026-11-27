@@ -1,0 +1,2 @@
+This summary is drawn from {reserve_study_year} for {name}. The study lists the major shared components, estimates what each will cost to replace and sets out a funding plan.
+The figures here come from {reserve_study_year}, prepared for the Board of {name} in {city}. A study looks at each major component, its remaining life and the cost of replacing it.

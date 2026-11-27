@@ -1,0 +1,2 @@
+A breach of these Rules may be fined. The schedule is {fine_first_cents}, {fine_second_cents} and {fine_later_cents} of the same rule. Before any fine is imposed, the owner receives {hearing_notice_days} and may speak at the hearing.
+The Board may impose {fine_first_cents}, {fine_second_cents} and {fine_later_cents} of the same rule. No fine is final until the owner has had {hearing_notice_days} and the chance to be heard.

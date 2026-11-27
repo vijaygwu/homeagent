@@ -1,0 +1,2 @@
+The Association is managed by {board_size}, each of whom must be an owner. The Board acts by majority vote of the directors present at a meeting.
+The affairs of the Association are in the hands of {board_size}. Only an owner in good standing may serve as a director.

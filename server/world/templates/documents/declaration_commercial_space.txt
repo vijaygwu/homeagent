@@ -1,0 +1,3 @@
+The Property includes {commercial_space_percent}. Space used for business, where there is any, is bound by this Declaration in the same way as a home.
+As recorded, the community has {commercial_space_percent}. A change in how any part of the Property is used requires an amendment to this Declaration.
+The plat shows {commercial_space_percent} within the Property. The Board keeps a record of how each part of the Property is used.

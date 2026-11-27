@@ -1,0 +1,2 @@
+The name of the corporation is {name}. Its office is in {city}, {state}, at the place the Board chooses.
+These Bylaws govern {name}, a nonprofit association of owners. The Association keeps its office in {city}, {state}.

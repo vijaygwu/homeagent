@@ -1,0 +1,2 @@
+Business may be done at a meeting of owners only with {quorum_percent}, present in person or by proxy. Without it, the meeting is adjourned to a later day.
+A meeting of owners requires {quorum_percent}, counting those present and those represented by proxy. If too few attend, those present may adjourn the meeting.

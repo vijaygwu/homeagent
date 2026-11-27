@@ -1,0 +1,3 @@
+The community governed by this Declaration is known as {name}. The Property lies in {city}, {state}, and takes in the homes and the common areas shown on the recorded plat.
+This Declaration applies to the land and improvements of {name}, located in {city}, {state}. Every home and every common area within that land is part of the Property.
+{name} is a planned community in {city}, {state}. All land described in the recorded plat, with the homes and common areas built on it, makes up the Property.

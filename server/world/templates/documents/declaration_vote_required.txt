@@ -1,0 +1,3 @@
+This Declaration may be amended only with {amendment_vote_percent}. An amendment takes effect when it is signed by the Board and recorded.
+A change to this Declaration requires {amendment_vote_percent}, given in writing or at a meeting. The Board records the amendment once the vote is certified.
+The owners may amend this Declaration with {amendment_vote_percent}. Each amendment is recorded and kept with this Declaration.

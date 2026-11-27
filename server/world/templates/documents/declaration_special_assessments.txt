@@ -1,0 +1,3 @@
+For a cost the budget did not foresee, the Board may levy {special_assessment_board_limit_percent}. A larger special assessment needs the approval of the owners at a meeting.
+In any year the Board may levy {special_assessment_board_limit_percent}. Anything above that must first be approved by the owners.
+The Board has authority to levy {special_assessment_board_limit_percent}, counting everything levied in a single year. A special assessment beyond that authority takes effect only when the owners approve it.

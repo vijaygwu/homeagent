@@ -21,7 +21,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from world import generator, params
+from world import documents, generator, params
 from world.generator import (
     EVENTS_FILE,
     WORLD_FILE,
@@ -513,14 +513,15 @@ def test_money_parameters_are_the_specified_ones() -> None:
 PATH_JOINS = ("Path(__file__).parent", "TEMPLATE_DIR", "out_dir")
 
 
-def float_faults(source: str) -> list[str]:
+def float_faults(source: str, path_joins: tuple[str, ...] = ()) -> list[str]:
     """Each place `source` leaves whole numbers: a `/` that is not one of
     the path joins, a `/=`, a float literal, a call to float or round, or
-    an import of math."""
+    an import of math. `path_joins` names further path joins, allowed for
+    the one module the call is about and for no other."""
     faults = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            if ast.unparse(node.left) not in PATH_JOINS:
+            if ast.unparse(node.left) not in (*PATH_JOINS, *path_joins):
                 faults.append(f"divides: {ast.unparse(node)}")
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Div):
             faults.append(f"divides: {ast.unparse(node)}")
@@ -544,6 +545,32 @@ def test_generator_arithmetic_is_whole_numbers(module: Any) -> None:
     literal, calls float or round, or imports math, so every amount is
     worked out in whole numbers on every machine."""
     assert float_faults(Path(module.__file__).read_text()) == []
+
+
+# What a `/` in documents.py may have on its left besides the joins above:
+# the folder of its own templates, built in two steps, and the folder it
+# reads world.json from and writes its two files into.
+DOCUMENTS_PATH_JOINS = (
+    "Path(__file__).parent / 'templates'",
+    "DOCUMENT_TEMPLATE_DIR",
+    "folder",
+)
+
+
+def test_documents_arithmetic_is_whole_numbers() -> None:
+    """world/documents.py divides with `/` nowhere but in its own path
+    joins, writes no number with a point, calls neither float nor round and
+    does not import math (D1-8). Its joins are allowed for it alone: the
+    list the generator and the parameters are checked against is as it was."""
+    source = Path(documents.__file__).read_text()
+    assert float_faults(source, DOCUMENTS_PATH_JOINS) == []
+    # The module does join paths in each of those ways, so the argument is
+    # needed, and without it the same source is reported.
+    assert len(float_faults(source)) >= len(DOCUMENTS_PATH_JOINS)
+    assert float_faults("path = folder / name\n") != []
+    assert float_faults("path = folder / name\n", ("folder",)) == []
+    assert float_faults("cents = folder / 2.5\n", ("folder",)) != []
+    assert PATH_JOINS == ("Path(__file__).parent", "TEMPLATE_DIR", "out_dir")
 
 
 @pytest.mark.parametrize(
