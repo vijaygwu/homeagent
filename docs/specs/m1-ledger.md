@@ -46,6 +46,8 @@ A fourth slice, specified on 2026-11-26, is three pieces built at the same time 
 | M2 piece 1 | `docs/specs/m2-1-governing-documents.md` | `m2-1-governing-documents` | child 8 and M3 piece 1 merged | Every association of the world gets its written rules with an answer key, kept as numbered sections that staff can read and search. |
 | M3 piece 2 | `docs/specs/m3-2-board-packet.md` | `m3-2-board-packet` | child 8 merged | A staff member makes a board packet for a closed month, with a note, and it is saved as made and prints. |
 
+One more piece was specified on 2026-11-26, belongs to milestone M4 and follows the same conventions: `docs/specs/m4-6-lender-questionnaire.md`, branch `m4-6-lender-questionnaire`, built after all three pieces of the fourth slice are merged. It is the plan's agent 6: a staff member pastes a lender's questions about one home, and the agent drafts each answer from the governing documents, the books and the unit records, cited and labelled, for a person to finalize. Its criteria are numbered `A6-n`, the founder's choices for it are in decision log `0033`, its own choices go in `0034`, and its progress file is `docs/progress/m4-agent-6.md`. It raises the limit on model spend from 30 to 60 dollars.
+
 Later children of M1, each with its own spec when its turn comes. Nothing below is built now:
 
 | Later child | What it adds |
