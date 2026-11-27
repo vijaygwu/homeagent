@@ -30,9 +30,10 @@ from tenancy.context import set_company
 # The staff roles allowed to call each ledger command, copied by hand from
 # docs/specs/m1-2-ledger-core.md, docs/specs/m1-3-owner-vendor-ledgers.md,
 # docs/specs/m1-4-replay-close.md, docs/specs/m1-6-vendor-payments.md,
-# docs/specs/m1-7-bank-reconciliation.md and
-# docs/specs/m1-8-budgets-statements.md so that a change to a command's
-# permission_roles has to be made in two places.
+# docs/specs/m1-7-bank-reconciliation.md,
+# docs/specs/m1-8-budgets-statements.md and docs/specs/m1-9-year-end.md so
+# that a change to a command's permission_roles has to be made in two
+# places.
 LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "set_up_ledger": frozenset({"admin", "accountant"}),
     "post_journal_entry": frozenset({"admin", "accountant"}),
@@ -51,10 +52,13 @@ LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "transfer_between_funds": frozenset({"admin", "accountant"}),
     "reconcile_bank_account": frozenset({"admin", "accountant"}),
     "adopt_budget": frozenset({"admin", "accountant"}),
+    "open_next_year": frozenset({"admin", "accountant"}),
+    "close_fiscal_year": frozenset({"admin", "accountant"}),
 }
 
 # Which ledger commands move money, and so are held to the spend cap, copied
 # by hand from the same specs: `pay_vendor_bill` and `transfer_between_funds`.
+# Neither command of docs/specs/m1-9-year-end.md moves money.
 LEDGER_MOVES_MONEY: dict[str, bool] = {
     "set_up_ledger": False,
     "post_journal_entry": False,
@@ -73,6 +77,8 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
     "transfer_between_funds": True,
     "reconcile_bank_account": False,
     "adopt_budget": False,
+    "open_next_year": False,
+    "close_fiscal_year": False,
 }
 
 # Which ledger commands an agent may propose and never carry out, whatever
@@ -83,12 +89,17 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
 # Since docs/specs/m1-8-budgets-statements.md a command sets the flag for a
 # second reason as well: only a person may decide it. `adopt_budget` takes
 # no cash out; a budget is the board's to adopt.
+# `close_fiscal_year` of docs/specs/m1-9-year-end.md sets it for that second
+# reason: closing a year cannot be undone, and it is the accountant's
+# sign-off on the year. An agent may carry out `open_next_year` at `auto`,
+# as it may close a month.
 LEDGER_AGENT_MAY_NOT_EXECUTE = frozenset(
     {
         "post_journal_entry",
         "reverse_journal_entry",
         "record_bank_item",
         "adopt_budget",
+        "close_fiscal_year",
     }
 )
 
@@ -102,7 +113,7 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its seventeen commands and no other, each under
+    """The ledger registers its nineteen commands and no other, each under
     its own name, for the roles its spec gives it; exactly those its specs
     name move money, and exactly those its specs name are closed to
     agents."""
@@ -135,7 +146,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the seventeen ledger commands when
+    """A new Python process registers the nineteen ledger commands when
     Django starts, with and without TESTING. Checked in fresh processes,
     because this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
@@ -262,6 +273,29 @@ CROSS_COMPANY: dict[str, list[Build]] = {
             theirs.account_id("operating_assessment_revenue"),
             theirs.account_id("expense_landscaping"),
         ),
+    ],
+    # The two commands of child 9: the twelve months after B's last, and
+    # B's fiscal year 2025-01, for B's association that has a ledger and
+    # for the one that has none.
+    "open_next_year": [
+        lambda a, b, theirs, b_entry: {
+            "association_id": str(b.association_ids[0]),
+            "first_period": "2026-01",
+        },
+        lambda a, b, theirs, b_entry: {
+            "association_id": str(b.association_ids[1]),
+            "first_period": "2026-01",
+        },
+    ],
+    "close_fiscal_year": [
+        lambda a, b, theirs, b_entry: {
+            "association_id": str(b.association_ids[0]),
+            "fiscal_year": "2025-01",
+        },
+        lambda a, b, theirs, b_entry: {
+            "association_id": str(b.association_ids[1]),
+            "fiscal_year": "2025-01",
+        },
     ],
 }
 
@@ -483,7 +517,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 38
+    assert calls == 42
 
     set_company(b.id)
     assert table_rows() == b_before

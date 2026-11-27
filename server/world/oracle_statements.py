@@ -22,7 +22,13 @@ and a year so far earned and spent, how old what each unit owes is, and how
 old each vendor's unpaid invoices are.
 
 The world's fiscal year starts in January, so the year so far runs from the
-January of the period's year.
+January of the period's year. Every year that ended before the month is
+taken to be closed, from the calendar alone, as "The second oracle" in
+docs/specs/m1-9-year-end.md has it: the world's first year has nothing
+before it, and every later year follows a closed one. So each fund's result
+of earlier years is zero for every month, and the two fund balance roles,
+which come from the first oracle, hold what the closed years earned and
+spent.
 """
 
 import calendar
@@ -107,8 +113,10 @@ class ExpectedStatements:
     # By role: the natural balance as of the month's last day of each of
     # the ten asset, liability and equity roles.
     position: dict[str, int]
-    # By fund code: revenue less expenses before the fiscal year, and from
-    # its first day to the month's last.
+    # By fund code: revenue less expenses before the fiscal year that is
+    # not yet in a fund balance account, which is zero for every month,
+    # since every earlier year is closed; and revenue less expenses from
+    # the year's first day to the month's last.
     prior_years_net: dict[str, int]
     net_income_ytd: dict[str, int]
     # By unit key, for each unit that owes or is in credit.
@@ -284,9 +292,6 @@ def expected_statements(
 
     month = _activity(mine, first_day.isoformat(), last_day.isoformat())
     year_so_far = _activity(mine, year_start.isoformat(), last_day.isoformat())
-    # Everything before the fiscal year. No event is dated before the year
-    # 2000, and days compare as text.
-    before = _activity(mine, "0000-00-00", _day_before(year_start))
     monthly = budget(world, association_key, first_day.year)
     income: dict[str, IncomeFigures] = {
         role: (
@@ -306,12 +311,10 @@ def expected_statements(
         position={
             role: sign * books[role] for role, (_, sign) in POSITION_ROLES.items()
         },
-        prior_years_net=_net_by_fund(before),
+        # Every year before this one is closed: its result is in the fund
+        # balance roles above, which the first oracle gives, and not here.
+        prior_years_net=dict.fromkeys(FUNDS, 0),
         net_income_ytd=_net_by_fund(year_so_far),
         receivables=_receivables(mine, last_day),
         payables=_payables(mine, last_day),
     )
-
-
-def _day_before(day: date) -> str:
-    return date.fromordinal(day.toordinal() - 1).isoformat()

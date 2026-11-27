@@ -233,9 +233,11 @@ def test_adopt_budget_stores_twelve_months(
 
     # The state of the months does not matter: the fixture's second
     # association has a closed January, and adopts a budget for that year.
+    # Since M1 child 9 its fiscal year starts in February, so the year that
+    # holds that January is 2024-02, which is itself closed.
     closed = books_of(world.company.association_ids[1])
     assert closed.periods["2025-01"].status == "closed"
-    third = adopt(world.admin, closed, "2025-01")
+    third = adopt(world.admin, closed, "2024-02")
     assert Budget.objects.get(pk=third).association_id == closed.association_id
     assert (journal(association_id), document_rows(association_id)) == before
 

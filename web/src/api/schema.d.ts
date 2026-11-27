@@ -502,6 +502,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/close_fiscal_year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Close Fiscal Year
+         * @description Run the close_fiscal_year command as the signed-in staff user.
+         */
+        post: operations["command_close_fiscal_year"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/close_period": {
         parameters: {
             query?: never;
@@ -756,6 +776,26 @@ export interface paths {
          * @description Run the open_bank_account command as the signed-in staff user.
          */
         post: operations["command_open_bank_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/open_next_year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Open Next Year
+         * @description Run the open_next_year command as the signed-in staff user.
+         */
+        post: operations["command_open_next_year"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1961,6 +2001,40 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * CloseFiscalYearFund
+         * @description What one fund's balance took in: the year's revenue less its
+         *     expenses, a signed whole number of cents. Negative for a loss, and zero
+         *     for a fund with nothing to close.
+         */
+        CloseFiscalYearFund: {
+            /** Code */
+            code: string;
+            /** Net Cents */
+            net_cents: number;
+        };
+        /** CloseFiscalYearPayload */
+        CloseFiscalYearPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Fiscal Year */
+            fiscal_year: string;
+        };
+        /** CloseFiscalYearResult */
+        CloseFiscalYearResult: {
+            /** Closing Entry Id */
+            closing_entry_id: string | null;
+            /**
+             * Fiscal Year Close Id
+             * Format: uuid
+             */
+            fiscal_year_close_id: string;
+            /** Funds */
+            funds: components["schemas"]["CloseFiscalYearFund"][];
+        };
         /** ClosePeriodPayload */
         ClosePeriodPayload: {
             /**
@@ -2111,6 +2185,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["BillAssessmentResult"];
+        };
+        /** Command_close_fiscal_year_Body */
+        Command_close_fiscal_year_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["CloseFiscalYearPayload"];
+        };
+        /** Command_close_fiscal_year_Response */
+        Command_close_fiscal_year_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["CloseFiscalYearResult"];
         };
         /** Command_close_period_Body */
         Command_close_period_Body: {
@@ -2371,6 +2465,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["OpenBankAccountResult"];
+        };
+        /** Command_open_next_year_Body */
+        Command_open_next_year_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["OpenNextYearPayload"];
+        };
+        /** Command_open_next_year_Response */
+        Command_open_next_year_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["OpenNextYearResult"];
         };
         /** Command_pay_vendor_bill_Body */
         Command_pay_vendor_bill_Body: {
@@ -3412,6 +3526,26 @@ export interface components {
              * Format: uuid
              */
             bank_account_id: string;
+        };
+        /** OpenNextYearPayload */
+        OpenNextYearPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** First Period */
+            first_period: string;
+        };
+        /** OpenNextYearResult */
+        OpenNextYearResult: {
+            /**
+             * First Period Id
+             * Format: uuid
+             */
+            first_period_id: string;
+            /** Periods Created */
+            periods_created: number;
         };
         /** OwnerInviteOut */
         OwnerInviteOut: {
@@ -5578,6 +5712,75 @@ export interface operations {
             };
         };
     };
+    command_close_fiscal_year: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_close_fiscal_year_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_close_fiscal_year_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_close_period: {
         parameters: {
             query?: never;
@@ -6426,6 +6629,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_open_bank_account_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_open_next_year: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_open_next_year_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_open_next_year_Response"];
                 };
             };
             /** @description Forbidden */

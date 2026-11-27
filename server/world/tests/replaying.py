@@ -84,9 +84,13 @@ def loaded_dir(folder: Path, small_world: Written) -> Path:
 
 
 def copy_dir(folder: Path, target: Path) -> Path:
-    """A copy of every file of `folder` in the new folder `target`."""
+    """A copy of every file of `folder` in the new folder `target`. A folder
+    inside `folder`, such as the `years/` that `prove_years` writes, is
+    passed over."""
     target.mkdir()
     for path in folder.iterdir():
+        if path.is_dir():
+            continue
         shutil.copy(path, target / path.name)
     return target
 

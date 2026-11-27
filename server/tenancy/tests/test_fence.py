@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 40 commands per company: each leaves a stored
+    # Child 2. The fixture runs 41 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -41,12 +41,14 @@ FENCED_TABLES = {
     # and one more audit entry.
     # M2 piece 1 added the 39th and the 40th, the fixture's last: two calls of
     # `record_document`, a declaration and an amendment to it.
+    # M1 child 9 added the 41st, `close_fiscal_year`, on the second
+    # association, straight after its January is closed.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 40),
-    "audit_entry": ("company_id", 42),
+    "command_result": ("company_id", 41),
+    "audit_entry": ("company_id", 43),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -54,12 +56,14 @@ FENCED_TABLES = {
     # sets up a second ledger, on the second association, with no opening
     # entry: 2 more funds, 26 more accounts and 12 more periods. M1 child 6
     # adds the entry of one vendor payment, of 2 lines. M1 child 7 adds the
-    # entry of one bank item, of 2 lines, on the second association.
+    # entry of one bank item, of 2 lines, on the second association. M1
+    # child 9 adds the entry that closes that association's fiscal year
+    # 2024-02, of 2 lines: the interest and the reserve fund's balance.
     "ledger_fund": ("company_id", 4),
     "ledger_account": ("company_id", 52),
     "ledger_period": ("company_id", 24),
-    "journal_entry": ("company_id", 8),
-    "journal_line": ("company_id", 19),
+    "journal_entry": ("company_id", 9),
+    "journal_line": ("company_id", 21),
     # M1 child 3. Three more commands on the first association: an
     # assessment billed with no reserve share (an entry of 2 lines), a
     # payment larger than it (an entry of 3 lines, and one application), and
@@ -109,6 +113,10 @@ FENCED_TABLES = {
     # amendment to it of one section.
     "document": ("company_id", 2),
     "document_section": ("company_id", 3),
+    # M1 child 9. One more command, on the second association, whose fiscal
+    # year starts in February: its fiscal year 2024-02, which holds the
+    # closed January 2025 and nothing else, is closed.
+    "ledger_fiscal_year_close": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -199,6 +207,9 @@ SAME_COMPANY_REFERENCES = {
     ("document", "amends_id", "document"),
     ("document_section", "association_id", "association"),
     ("document_section", "document_id", "document"),
+    # M1 child 9: every reference a closed fiscal year makes.
+    ("ledger_fiscal_year_close", "association_id", "association"),
+    ("ledger_fiscal_year_close", "closing_entry_id", "journal_entry"),
 }
 
 

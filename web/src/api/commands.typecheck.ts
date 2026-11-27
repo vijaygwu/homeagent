@@ -6,6 +6,7 @@
 // M3 piece 1 and adopt_budget of M1 child 8
 // (and, since M3 piece 2, make_board_packet)
 // and record_document of M2 piece 1
+// and the 2 year-end commands of M1 child 9
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -938,6 +939,48 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // open_next_year, of M1 child 9. The caller names the month it expects
+  // to be the first new one.
+  const yearOpened = await api.POST("/api/commands/open_next_year", {
+    body: {
+      idempotency_key: key,
+      payload: { association_id: id, first_period: "2026-01" },
+    },
+  });
+  const periodsCreated: number | undefined =
+    yearOpened.data?.result.periods_created;
+  await api.POST("/api/commands/open_next_year", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error first_period is required
+      payload: { association_id: id },
+    },
+  });
+
+  // close_fiscal_year, of M1 child 9. A fiscal year is named by its first
+  // month, and the closing entry's id is null when the year had nothing
+  // to close.
+  const yearClosed = await api.POST("/api/commands/close_fiscal_year", {
+    body: {
+      idempotency_key: key,
+      payload: { association_id: id, fiscal_year: "2025-01" },
+    },
+  });
+  const closingEntryId: string | null | undefined =
+    yearClosed.data?.result.closing_entry_id;
+  const firstFundNetCents: number | undefined =
+    yearClosed.data?.result.funds[0]?.net_cents;
+  await api.POST("/api/commands/close_fiscal_year", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        // @ts-expect-error fiscal_year is a month written YYYY-MM
+        fiscal_year: 2025,
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -966,5 +1009,8 @@ export async function commandBodiesTypeCheck() {
     packetVersion,
     documentId,
     sectionCount,
+    periodsCreated,
+    closingEntryId,
+    firstFundNetCents,
   };
 }

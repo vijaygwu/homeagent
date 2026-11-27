@@ -24,5 +24,7 @@ for _module in (
     "transfer_between_funds",
     "reconcile_bank_account",
     "adopt_budget",
+    "open_next_year",
+    "close_fiscal_year",
 ):
     import_module(f"{__name__}.{_module}")

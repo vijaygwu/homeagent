@@ -6,7 +6,9 @@ account behind each cash account, its monthly statements and their lines,
 the journal lines each bank line accounts for, and the reconciliations. And,
 beside the books and posting nothing, the budget an association adopts for
 a fiscal year: an amount for each month, for each revenue and expense
-account it names.
+account it names. And the fiscal years an association has closed, each
+with the entry that carried its revenue and expenses into the fund
+balances.
 
 Every table here carries company_id and is fenced by row-level security in
 the migration that creates it. The same migration holds the ledger rules the
@@ -39,6 +41,9 @@ ENTRY_KINDS = [
     "vendor_payment",
     "interfund_transfer",
     "bank_item",
+    # The entry that closes a fiscal year. It is dated the first day of the
+    # next one, and a statement counts its lines as before that year.
+    "year_end",
 ]
 CHARGE_KINDS = ["assessment"]
 PAYMENT_METHODS = ["ach", "check", "card"]
@@ -768,5 +773,51 @@ class BudgetLine(models.Model):
                 condition=Q(amount_cents__gte=0)
                 & Q(amount_cents__lte=MAX_BUDGET_CENTS),
                 name="ledger_budget_line_amount_cents_check",
+            ),
+        )
+
+
+class FiscalYearClose(models.Model):
+    """An association closed a fiscal year.
+
+    The year is named by its first month: `first_month` is the first day of
+    that month, and `last_day` the day before the same day one year later.
+    `closing_entry` is the `year_end` entry that brought every revenue and
+    expense account to zero as of `last_day`, against the fund balance
+    account of the same fund; it is dated the day after `last_day`, and is
+    null when the year had nothing to close. The row's `created_at` is when
+    the year was closed. Years close in order, and a closed year never
+    reopens. Never edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    first_month = models.DateField()
+    last_day = models.DateField()
+    closing_entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, null=True)
+    # The actor that closed it. `closed_by_id` is null exactly when the type
+    # is `system`.
+    closed_by_type = models.TextField()
+    closed_by_id = models.UUIDField(null=True)
+
+    class Meta:
+        db_table = "ledger_fiscal_year_close"
+        constraints = (
+            # An association closes a fiscal year once.
+            models.UniqueConstraint(
+                fields=["company", "association", "first_month"],
+                name="ledger_fiscal_year_close_association_first_month_uniq",
+            ),
+            # An entry closes one year.
+            models.UniqueConstraint(
+                fields=["closing_entry"],
+                condition=Q(closing_entry__isnull=False),
+                name="ledger_fiscal_year_close_closing_entry_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(closed_by_type__in=ACTOR_TYPES),
+                name="ledger_fiscal_year_close_closed_by_type_check",
             ),
         )
