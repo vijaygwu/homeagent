@@ -100,6 +100,13 @@ export function Associations() {
                   >
                     Statements
                   </Link>
+                  {" · "}
+                  <Link
+                    className="row-link"
+                    to={`/associations/${association.id}/board-packets`}
+                  >
+                    Packets
+                  </Link>
                 </td>
                 <td>
                   <Link

@@ -1071,7 +1071,7 @@ test("each association row links to its statements, which the app shows at its r
   expect(row).not.toBeNull();
   const cells = within(row as HTMLElement).getAllByRole("cell");
   expect(cells[4]?.textContent).toBe(
-    "Trial balance · Bills · Bank · Statements",
+    "Trial balance · Bills · Bank · Statements · Packets",
   );
   const link = within(row as HTMLElement).getByRole("link", {
     name: "Statements",

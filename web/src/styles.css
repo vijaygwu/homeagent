@@ -503,3 +503,140 @@ button.link {
 .statement .subtotal td {
   font-weight: 600;
 }
+
+/* M3 piece 2: the board packets of an association, a packet, and print. */
+
+.packets {
+  margin-bottom: 1.5rem;
+}
+
+.packet-form-heading {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.packet-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 36rem;
+}
+
+.packet-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.packet-form select,
+.packet-form textarea {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.packet-form textarea {
+  resize: vertical;
+}
+
+.packet-form button {
+  justify-self: start;
+}
+
+.characters-left {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.board-packet > .page-links {
+  margin: 0 0 1rem;
+}
+
+.board-packet > h1 + .page-links {
+  margin-top: -0.5rem;
+}
+
+.print-button {
+  margin-bottom: 1.5rem;
+}
+
+.packet-cover {
+  margin-bottom: 2rem;
+}
+
+.packet-cover h1 {
+  margin-bottom: 0.5rem;
+}
+
+.packet-cover p {
+  margin: 0 0 0.25rem;
+}
+
+.packet-cover .packet-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.packet-cover .newer-version {
+  margin-top: 0.75rem;
+}
+
+.packet-cover .newer-version a {
+  color: var(--accent);
+}
+
+.packet-section {
+  margin-bottom: 2rem;
+}
+
+.packet-section > h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+
+/* A note is text, shown as it was written: its line breaks show. */
+.packet-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.packet-summary {
+  margin-bottom: 1rem;
+}
+
+/* The heading of a row reads as the row's label, not as a column's heading. */
+.row-heading {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+/* On paper: no header on any page, and of a board packet neither its links,
+   its Print button nor the line about a newer version, so that nothing
+   that prints is a link. Each section starts a new page, but for the note,
+   which follows the cover, and a table row is not cut in two. A table's
+   heading row repeats on each page by the browser's own default. */
+@media print {
+  header.app-header {
+    display: none;
+  }
+
+  .board-packet p.page-links,
+  .board-packet .print-button,
+  .board-packet .newer-version {
+    display: none;
+  }
+
+  .board-packet .packet-section:not(.packet-note-section) > h2 {
+    break-before: page;
+  }
+
+  .board-packet tr {
+    break-inside: avoid;
+  }
+}
