@@ -1,0 +1,684 @@
+{
+  "id": "01960000-0000-7000-8000-0000000000c1",
+  "association": {
+    "id": "01960000-0000-7000-8000-0000000000a1",
+    "name": "Abbott Townhomes"
+  },
+  "period": {
+    "label": "2025-02",
+    "first_day": "2025-02-01",
+    "last_day": "2025-02-28",
+    "closed_at": "2025-03-04T00:05:00.000000Z"
+  },
+  "version": 1,
+  "latest_version": 2,
+  "latest_id": "01960000-0000-7000-8000-0000000000c2",
+  "content_version": 1,
+  "note": "Dues are coming in on time: one home is behind and one has paid ahead.\nThe roof of the clubhouse was repaired from the reserve fund, which is why that fund shows a small loss this month.",
+  "made_at": "2025-03-05T23:59:59.999999Z",
+  "made_by": {
+    "type": "staff",
+    "id": "01960000-0000-7000-8000-000000000002",
+    "email": "manager@alder.example.com"
+  },
+  "content": {
+    "balance_sheet": {
+      "association": {
+        "id": "01960000-0000-7000-8000-0000000000a1",
+        "name": "Abbott Townhomes"
+      },
+      "period": {
+        "label": "2025-02",
+        "first_day": "2025-02-01",
+        "last_day": "2025-02-28",
+        "status": "closed",
+        "closed_at": "2025-03-04T00:05:00.000000Z"
+      },
+      "fiscal_year": {
+        "first_month": "2025-01",
+        "last_month": "2025-12"
+      },
+      "funds": [
+        {
+          "code": "operating",
+          "name": "Operating fund",
+          "assets": [
+            {
+              "code": "1000",
+              "name": "Operating cash",
+              "amount_cents": 631800
+            },
+            {
+              "code": "1200",
+              "name": "Assessments receivable",
+              "amount_cents": 25000
+            }
+          ],
+          "total_assets_cents": 656800,
+          "liabilities": [
+            {
+              "code": "2000",
+              "name": "Accounts payable",
+              "amount_cents": 2000
+            },
+            {
+              "code": "2100",
+              "name": "Prepaid assessments",
+              "amount_cents": 45000
+            },
+            {
+              "code": "2900",
+              "name": "Due to (from) reserve fund",
+              "amount_cents": 24000
+            }
+          ],
+          "total_liabilities_cents": 71000,
+          "fund_balance": {
+            "accounts": [
+              {
+                "code": "3000",
+                "name": "Operating fund balance",
+                "amount_cents": 500000
+              }
+            ],
+            "prior_years_net_cents": 0,
+            "net_income_ytd_cents": 85800,
+            "end_cents": 585800
+          },
+          "total_liabilities_and_fund_balance_cents": 656800
+        },
+        {
+          "code": "reserve",
+          "name": "Reserve fund",
+          "assets": [
+            {
+              "code": "1500",
+              "name": "Reserve cash",
+              "amount_cents": 291000
+            },
+            {
+              "code": "1900",
+              "name": "Due from (to) operating fund",
+              "amount_cents": 24000
+            }
+          ],
+          "total_assets_cents": 315000,
+          "liabilities": [
+            {
+              "code": "2500",
+              "name": "Accounts payable, reserve",
+              "amount_cents": 3300
+            }
+          ],
+          "total_liabilities_cents": 3300,
+          "fund_balance": {
+            "accounts": [
+              {
+                "code": "3500",
+                "name": "Replacement fund balance",
+                "amount_cents": 300000
+              }
+            ],
+            "prior_years_net_cents": 0,
+            "net_income_ytd_cents": 11700,
+            "end_cents": 311700
+          },
+          "total_liabilities_and_fund_balance_cents": 315000
+        }
+      ]
+    },
+    "income_statement": {
+      "association": {
+        "id": "01960000-0000-7000-8000-0000000000a1",
+        "name": "Abbott Townhomes"
+      },
+      "period": {
+        "label": "2025-02",
+        "first_day": "2025-02-01",
+        "last_day": "2025-02-28",
+        "status": "closed",
+        "closed_at": "2025-03-04T00:05:00.000000Z"
+      },
+      "fiscal_year": {
+        "first_month": "2025-01",
+        "last_month": "2025-12"
+      },
+      "budget": {
+        "first_month": "2025-01",
+        "adopted_on": "2025-01-01"
+      },
+      "funds": [
+        {
+          "code": "operating",
+          "name": "Operating fund",
+          "revenue_accounts": [
+            {
+              "month_actual_cents": 48000,
+              "month_budget_cents": 50000,
+              "ytd_actual_cents": 96000,
+              "ytd_budget_cents": 100000,
+              "annual_budget_cents": 600000,
+              "code": "4000",
+              "name": "Assessments"
+            }
+          ],
+          "expense_accounts": [
+            {
+              "month_actual_cents": 1200,
+              "month_budget_cents": 5000,
+              "ytd_actual_cents": 5200,
+              "ytd_budget_cents": 10000,
+              "annual_budget_cents": 60000,
+              "code": "6100",
+              "name": "Landscaping"
+            },
+            {
+              "month_actual_cents": 1700,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 1700,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6110",
+              "name": "Pool"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6120",
+              "name": "Janitorial"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6130",
+              "name": "Pest control"
+            },
+            {
+              "month_actual_cents": 3300,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 3300,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6200",
+              "name": "Plumbing"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6210",
+              "name": "Electrical"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6220",
+              "name": "Heating and cooling"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6230",
+              "name": "General repairs"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6240",
+              "name": "Tree service"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "6300",
+              "name": "Bank fees"
+            }
+          ],
+          "revenue": {
+            "month_actual_cents": 48000,
+            "month_budget_cents": 50000,
+            "ytd_actual_cents": 96000,
+            "ytd_budget_cents": 100000,
+            "annual_budget_cents": 600000
+          },
+          "expenses": {
+            "month_actual_cents": 6200,
+            "month_budget_cents": 5000,
+            "ytd_actual_cents": 10200,
+            "ytd_budget_cents": 10000,
+            "annual_budget_cents": 60000
+          },
+          "net": {
+            "month_actual_cents": 41800,
+            "month_budget_cents": 45000,
+            "ytd_actual_cents": 85800,
+            "ytd_budget_cents": 90000,
+            "annual_budget_cents": 540000
+          }
+        },
+        {
+          "code": "reserve",
+          "name": "Reserve fund",
+          "revenue_accounts": [
+            {
+              "month_actual_cents": 12000,
+              "month_budget_cents": 12000,
+              "ytd_actual_cents": 24000,
+              "ytd_budget_cents": 24000,
+              "annual_budget_cents": 144000,
+              "code": "4500",
+              "name": "Reserve assessments"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "4600",
+              "name": "Interest income"
+            }
+          ],
+          "expense_accounts": [
+            {
+              "month_actual_cents": 9000,
+              "month_budget_cents": 10000,
+              "ytd_actual_cents": 9000,
+              "ytd_budget_cents": 20000,
+              "annual_budget_cents": 120000,
+              "code": "7100",
+              "name": "Roofing"
+            },
+            {
+              "month_actual_cents": 3300,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 3300,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "7200",
+              "name": "Painting"
+            },
+            {
+              "month_actual_cents": 0,
+              "month_budget_cents": 0,
+              "ytd_actual_cents": 0,
+              "ytd_budget_cents": 0,
+              "annual_budget_cents": 0,
+              "code": "7300",
+              "name": "Paving"
+            }
+          ],
+          "revenue": {
+            "month_actual_cents": 12000,
+            "month_budget_cents": 12000,
+            "ytd_actual_cents": 24000,
+            "ytd_budget_cents": 24000,
+            "annual_budget_cents": 144000
+          },
+          "expenses": {
+            "month_actual_cents": 12300,
+            "month_budget_cents": 10000,
+            "ytd_actual_cents": 12300,
+            "ytd_budget_cents": 20000,
+            "annual_budget_cents": 120000
+          },
+          "net": {
+            "month_actual_cents": -300,
+            "month_budget_cents": 2000,
+            "ytd_actual_cents": 11700,
+            "ytd_budget_cents": 4000,
+            "annual_budget_cents": 24000
+          }
+        }
+      ]
+    },
+    "receivables_aging": {
+      "association": {
+        "id": "01960000-0000-7000-8000-0000000000a1",
+        "name": "Abbott Townhomes"
+      },
+      "period": {
+        "label": "2025-02",
+        "first_day": "2025-02-01",
+        "last_day": "2025-02-28",
+        "status": "closed",
+        "closed_at": "2025-03-04T00:05:00.000000Z"
+      },
+      "items": [
+        {
+          "days_0_30_cents": 25000,
+          "days_31_60_cents": 0,
+          "days_61_90_cents": 0,
+          "days_over_90_cents": 0,
+          "owed_cents": 25000,
+          "prepaid_cents": 0,
+          "unit": {
+            "id": "01960000-0000-7000-8000-0000000000d1",
+            "label": "101"
+          }
+        },
+        {
+          "days_0_30_cents": 0,
+          "days_31_60_cents": 0,
+          "days_61_90_cents": 0,
+          "days_over_90_cents": 0,
+          "owed_cents": 0,
+          "prepaid_cents": 45000,
+          "unit": {
+            "id": "01960000-0000-7000-8000-0000000000d2",
+            "label": "102"
+          }
+        }
+      ],
+      "totals": {
+        "days_0_30_cents": 25000,
+        "days_31_60_cents": 0,
+        "days_61_90_cents": 0,
+        "days_over_90_cents": 0,
+        "owed_cents": 25000,
+        "prepaid_cents": 45000
+      },
+      "units_owing": 1,
+      "units_in_credit": 1,
+      "receivable_account_cents": 25000,
+      "prepaid_account_cents": 45000
+    },
+    "payables_aging": {
+      "association": {
+        "id": "01960000-0000-7000-8000-0000000000a1",
+        "name": "Abbott Townhomes"
+      },
+      "period": {
+        "label": "2025-02",
+        "first_day": "2025-02-01",
+        "last_day": "2025-02-28",
+        "status": "closed",
+        "closed_at": "2025-03-04T00:05:00.000000Z"
+      },
+      "funds": [
+        {
+          "code": "operating",
+          "name": "Operating fund",
+          "items": [
+            {
+              "days_0_30_cents": 800,
+              "days_31_60_cents": 0,
+              "days_61_90_cents": 0,
+              "days_over_90_cents": 0,
+              "owed_cents": 800,
+              "vendor": {
+                "id": "01960000-0000-7000-8000-0000000000b1",
+                "name": "Alpha Plumbing"
+              }
+            },
+            {
+              "days_0_30_cents": 1200,
+              "days_31_60_cents": 0,
+              "days_61_90_cents": 0,
+              "days_over_90_cents": 0,
+              "owed_cents": 1200,
+              "vendor": {
+                "id": "01960000-0000-7000-8000-0000000000b2",
+                "name": "Beta Services"
+              }
+            }
+          ],
+          "totals": {
+            "days_0_30_cents": 2000,
+            "days_31_60_cents": 0,
+            "days_61_90_cents": 0,
+            "days_over_90_cents": 0,
+            "owed_cents": 2000
+          },
+          "payable_account_cents": 2000
+        },
+        {
+          "code": "reserve",
+          "name": "Reserve fund",
+          "items": [
+            {
+              "days_0_30_cents": 3300,
+              "days_31_60_cents": 0,
+              "days_61_90_cents": 0,
+              "days_over_90_cents": 0,
+              "owed_cents": 3300,
+              "vendor": {
+                "id": "01960000-0000-7000-8000-0000000000b2",
+                "name": "Beta Services"
+              }
+            }
+          ],
+          "totals": {
+            "days_0_30_cents": 3300,
+            "days_31_60_cents": 0,
+            "days_61_90_cents": 0,
+            "days_over_90_cents": 0,
+            "owed_cents": 3300
+          },
+          "payable_account_cents": 3300
+        }
+      ]
+    },
+    "cash_accounts": [
+      {
+        "fund": {
+          "code": "operating",
+          "name": "Operating fund"
+        },
+        "account": {
+          "code": "1000",
+          "name": "Operating cash"
+        }
+      },
+      {
+        "fund": {
+          "code": "reserve",
+          "name": "Reserve fund"
+        },
+        "account": {
+          "code": "1500",
+          "name": "Reserve cash"
+        }
+      }
+    ],
+    "bank_accounts": [
+      {
+        "bank_account": {
+          "id": "01960000-0000-7000-8000-0000000000e1",
+          "name": "Operating account"
+        },
+        "account": {
+          "code": "1000",
+          "name": "Operating cash"
+        },
+        "fund": {
+          "code": "operating",
+          "name": "Operating fund"
+        },
+        "statement": {
+          "opening_balance_cents": 556000,
+          "closing_balance_cents": 626800
+        },
+        "ledger_balance_cents": 631800,
+        "deposits_in_transit": {
+          "total_cents": 5000,
+          "items": [
+            {
+              "entry_date": "2025-02-28",
+              "memo": "Payment received",
+              "amount_cents": 5000
+            }
+          ]
+        },
+        "outstanding_payments": {
+          "total_cents": 0,
+          "items": []
+        },
+        "difference_cents": 0,
+        "reconciliation": {
+          "reconciled_at": "2025-03-04T00:00:00.000000Z",
+          "by": {
+            "type": "staff",
+            "id": "01960000-0000-7000-8000-000000000001",
+            "email": "admin@alder.example.com"
+          },
+          "current": true
+        }
+      },
+      {
+        "bank_account": {
+          "id": "01960000-0000-7000-8000-0000000000e2",
+          "name": "Reserve account"
+        },
+        "account": {
+          "code": "1500",
+          "name": "Reserve cash"
+        },
+        "fund": {
+          "code": "reserve",
+          "name": "Reserve fund"
+        },
+        "statement": {
+          "opening_balance_cents": 300000,
+          "closing_balance_cents": 300000
+        },
+        "ledger_balance_cents": 291000,
+        "deposits_in_transit": {
+          "total_cents": 0,
+          "items": []
+        },
+        "outstanding_payments": {
+          "total_cents": 9000,
+          "items": [
+            {
+              "entry_date": "2025-02-15",
+              "memo": "Payment of invoice ZR-001",
+              "amount_cents": 9000
+            }
+          ]
+        },
+        "difference_cents": 0,
+        "reconciliation": {
+          "reconciled_at": "2025-03-04T00:00:01.250000Z",
+          "by": {
+            "type": "system",
+            "id": null,
+            "email": null
+          },
+          "current": true
+        }
+      }
+    ],
+    "payments": [
+      {
+        "paid_date": "2025-02-15",
+        "vendor": {
+          "id": "01960000-0000-7000-8000-0000000000b3",
+          "name": "Alder Landscaping"
+        },
+        "invoice_number": "AL-100",
+        "fund": {
+          "code": "operating",
+          "name": "Operating fund"
+        },
+        "method": "check",
+        "check_number": 1002,
+        "reference": null,
+        "amount_cents": 1700
+      },
+      {
+        "paid_date": "2025-02-15",
+        "vendor": {
+          "id": "01960000-0000-7000-8000-0000000000b3",
+          "name": "Alder Landscaping"
+        },
+        "invoice_number": "AL-200",
+        "fund": {
+          "code": "operating",
+          "name": "Operating fund"
+        },
+        "method": "ach",
+        "check_number": null,
+        "reference": "ACH-FEB-1",
+        "amount_cents": 2500
+      },
+      {
+        "paid_date": "2025-02-15",
+        "vendor": {
+          "id": "01960000-0000-7000-8000-0000000000b4",
+          "name": "Zeta Roofing"
+        },
+        "invoice_number": "ZR-001",
+        "fund": {
+          "code": "reserve",
+          "name": "Reserve fund"
+        },
+        "method": "check",
+        "check_number": 2001,
+        "reference": null,
+        "amount_cents": 9000
+      }
+    ],
+    "summary": {
+      "funds": [
+        {
+          "code": "operating",
+          "name": "Operating fund",
+          "cash_cents": 631800,
+          "net_income_month_cents": 41800,
+          "net_income_ytd_cents": 85800,
+          "budget_net_ytd_cents": 90000,
+          "fund_balance_cents": 585800
+        },
+        {
+          "code": "reserve",
+          "name": "Reserve fund",
+          "cash_cents": 291000,
+          "net_income_month_cents": -300,
+          "net_income_ytd_cents": 11700,
+          "budget_net_ytd_cents": 4000,
+          "fund_balance_cents": 311700
+        }
+      ],
+      "owners": {
+        "units_owing": 1,
+        "owed_cents": 25000,
+        "over_90_cents": 0,
+        "units_in_credit": 1,
+        "prepaid_cents": 45000
+      },
+      "vendors": {
+        "vendors_owed": 2,
+        "owed_cents": 5300,
+        "over_90_cents": 0
+      },
+      "payments": {
+        "count": 3,
+        "total_cents": 13200
+      },
+      "bank": {
+        "accounts": 2
+      }
+    }
+  }
+}

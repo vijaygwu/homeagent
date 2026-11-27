@@ -13,6 +13,7 @@ from agents.api import router as agents_router
 from audit.api import router as audit_router
 from ledger.api import router as ledger_router
 from ledger.statements_api import router as statements_router
+from packets.api import router as packets_router
 from portal.api import router as portal_router
 from tenancy.api import router as tenancy_router
 
@@ -26,6 +27,7 @@ api.add_router("", ledger_router)
 api.add_router("", statements_router)
 api.add_router("", agents_router)
 api.add_router("", portal_router)
+api.add_router("", packets_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)
 # A command request with a bad body is audited before it is answered.
