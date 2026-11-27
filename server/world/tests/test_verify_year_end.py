@@ -21,13 +21,20 @@ from actions.actor import Actor
 from actions.tests.world import World, build_world
 from conftest import TwoCompanies
 from ledger.tests.actors import system_actor
-from ledger.tests.books import new_books
+from ledger.tests.books import (
+    books_of,
+    check_constraints_now,
+    insert_entry,
+    insert_line,
+    new_books,
+)
 from ledger.tests.closing import close
 from ledger.tests.reporting import general_entry
 from ledger.tests.year_end import (
     ONE_YEAR_CLOSING_LINES,
     close_months,
     close_year,
+    insert_year,
     one_year,
     open_year,
 )
@@ -205,6 +212,17 @@ def test_each_year_end_check_holds_and_fails_on_its_own(world: World) -> None:
         want = dataclasses.replace(WANT, december_balances=december_balances)
         assert _held(world, association_id, want) == _all_but("December balances")
 
+    # 3. The ledger's own check of its closed years: a `year_end` entry
+    # that closes no year, written by raw SQL and dated in February 2026,
+    # where it touches no figure of December or of January, fails the third
+    # check alone.
+    books = books_of(association_id)
+    stray = insert_entry(books, "2026-02-01", 2, kind="year_end")
+    insert_line(books, stray, 1, "operating_fund_balance", 5)
+    insert_line(books, stray, 2, "operating_fund_balance", -5)
+    check_constraints_now()
+    assert _held(world, association_id) == _all_but("year-end problems")
+
 
 @pytest.mark.django_db
 def test_year_end_checks_fail_for_books_that_are_not_ready(world: World) -> None:
@@ -279,3 +297,41 @@ def test_year_end_checks_fail_for_books_that_are_not_ready(world: World) -> None
     close(admin, other.association_id, "2025-12")
     close_year(system, other.association_id, "2025-01")
     assert _held(world, other.association_id) == _all_but()
+
+
+@pytest.mark.parametrize(
+    ("entry_date", "kind", "failed"),
+    [
+        # As the command writes it: all six hold.
+        ("2026-01-01", "year_end", ()),
+        # A day late. The lines are counted from their day, so the balance
+        # sheet of January is as it should be.
+        ("2026-01-02", "year_end", ("closing entry", "year-end problems")),
+        # The right day, in a general entry: its lines are then January's
+        # own, and not the year's that is closed.
+        (
+            "2026-01-01",
+            "general",
+            ("closing entry", "year-end problems", "next January"),
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_the_closing_entry_is_held_to_its_date_and_its_kind(
+    world: World, entry_date: str, kind: str, failed: tuple[str, ...]
+) -> None:
+    """A year closed by rows written by raw SQL, with the lines the oracle
+    gives: the second check holds when the entry is dated the first day of
+    the next year and is of the kind `year_end`, and fails for another date
+    and for another kind, whatever its lines."""
+    year = one_year(world)
+    association_id = year.association_id
+    open_year(world.admin, association_id, "2026-01")
+    close_months(world.admin, association_id, "2025-01", 12)
+    books = books_of(association_id)
+    entry_id = insert_entry(books, entry_date, len(ONE_YEAR_CLOSING_LINES), kind=kind)
+    for number, (_, role, cents) in enumerate(ONE_YEAR_CLOSING_LINES, start=1):
+        insert_line(books, entry_id, number, role, cents)
+    insert_year(books, "2025-01-01", closing_entry_id=entry_id)
+    check_constraints_now()
+    assert _held(world, association_id) == _all_but(*failed)

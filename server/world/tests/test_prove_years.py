@@ -20,10 +20,12 @@ from uuid import UUID
 
 import pytest
 
-from conftest import TwoCompanies
+from actions.execute import CommandOutcome
+from conftest import TwoCompanies, executed, staff_actor
 from ledger import statements
 from ledger.balances import account_balances
 from ledger.models import Account, FiscalYearClose, JournalEntry, Period
+from ledger.tests.books import new_books
 from tenancy.context import set_company
 from world import replay as replaying_module
 from world.generator import EVENTS_FILE, WORLD_FILE
@@ -302,6 +304,13 @@ def test_small_world_year_end(
     )
     assert _ok(close_year(folder, ANNUAL, 2025)).strip() == (
         f"{ANNUAL} 2025: close_fiscal_year ended executed (replayed)"
+    )
+    # 2026 is another year, closed under a key of its own: its months are
+    # open, and the command says so.
+    still_open = close_year(folder, ANNUAL, 2026)
+    assert still_open.exit_code == 1
+    assert still_open.output.splitlines()[0] == (
+        f"{ANNUAL} 2026: close_fiscal_year ended rejected_invalid (year_open)"
     )
     # The year end verifies: one line for each of the six checks, by name.
     verified = _ok(verify_year_end(folder, ANNUAL))
@@ -606,6 +615,40 @@ def test_summary_and_shards(tmp_path: Path, two_companies: TwoCompanies) -> None
     first = {"first": str(company.association_ids[0])}
     assert prove_years.database_problems(first, [], 0, 0) == []
     assert len(prove_years.database_problems(mine | first, ["2025-01"], 1, 1)) == 3
+    # A statement that is taken in and not reconciled is not one of the
+    # reconciled; once it is reconciled it is.
+    admin = staff_actor(company.admin_id)
+    third = new_books(admin)
+    account = executed(
+        "open_bank_account",
+        {
+            "association_id": str(third.association_id),
+            "account_role": "operating_cash",
+            "name": "An account of its own",
+            "opened_on": "2025-01-01",
+            "opening_balance_cents": 0,
+        },
+        admin,
+    )
+    statement = executed(
+        "import_bank_statement",
+        {
+            "bank_account_id": account["bank_account_id"],
+            "period": "2025-01",
+            "opening_balance_cents": 0,
+            "closing_balance_cents": 0,
+            "lines": [],
+        },
+        admin,
+    )
+    unreconciled = {"third": str(third.association_id)}
+    assert prove_years.database_problems(unreconciled, [], 0, 1) == [
+        "third: 1 bank statements, 0 of them reconciled, not 1 and all reconciled"
+    ]
+    executed(
+        "reconcile_bank_account", {"statement_id": statement["statement_id"]}, admin
+    )
+    assert prove_years.database_problems(unreconciled, [], 0, 1) == []
 
     # The shards. For the three keys of the small world and 1, 2 and 4
     # shards, every key is in exactly one shard.
@@ -1152,6 +1195,9 @@ def test_the_replay_takes_what_a_caller_has_read(folder: Path) -> None:
     assert (closed.outcome, opened.outcome) == ("executed", "executed")
     refused = replaying_module.close_year(folder, ANNUAL, 2025, target=target)
     assert (refused.outcome, refused.error_code) == ("rejected_invalid", "year_open")
+    # Another year is another call, under a key of its own.
+    refused = replaying_module.close_year(folder, ANNUAL, 2026, target=target)
+    assert (refused.outcome, refused.error_code) == ("rejected_invalid", "year_open")
     assert _closed_months(folder, ANNUAL) == ["2025-01"]
 
 
@@ -1178,3 +1224,333 @@ def test_open_year_and_close_year_refuse_what_is_no_month_or_year(
     assert verify_year_end(tmp_path, ANNUAL, 2099).output == (
         "2099 is not a year from 2000 to 2098"
     )
+
+
+# --- The order of the steps, and the one rule for a step that fails ---------------
+
+
+def _outcome(
+    outcome: str = "executed",
+    error_code: str | None = None,
+    detail: str | None = None,
+    replayed: bool = False,
+) -> CommandOutcome:
+    return CommandOutcome(
+        outcome=outcome,
+        result={},
+        audit_id=None,
+        error_code=error_code,
+        detail=detail,
+        replayed=replayed,
+    )
+
+
+class _Stubs:
+    """Stand-ins for the nine kinds of step, which note the order they are
+    called in and can be told to fail one step for one month, year or day."""
+
+    def __init__(self, patch: pytest.MonkeyPatch) -> None:
+        self.calls: list[tuple[str, str]] = []
+        # The step to fail, what it is for, and how: a refused command, an
+        # error raised, or a check that does not hold.
+        self.fail: tuple[str, str, Any] | None = None
+        # Whether every command but a matching is a replay, as on a second
+        # run, and whether the matchings are replays too, as on a third.
+        self.replayed = False
+        self.matchings_replayed = False
+        # What every step must be handed: the association and, where it
+        # reads them, its events and the name of the replays' report.
+        self.target: Any = None
+        self.events: list[Json] = []
+        for name in (
+            "replay",
+            "adopt_world_budget",
+            "reconcile_month",
+            "close_month",
+            "open_year",
+            "close_year",
+        ):
+            patch.setattr(prove_years, name, self._step(name))
+        for name in ("expected", "expected_statements", "oracle_budget"):
+            patch.setattr(prove_years, name, lambda *arguments: None)
+        patch.setattr(ledger_command, "ledger_checks", self._checks("verify_ledger"))
+        patch.setattr(
+            statements_command,
+            "statement_checks",
+            lambda target, period, *rest: (
+                self._checks("verify_statements")(target, period),
+                0.0,
+            ),
+        )
+        patch.setattr(year_end_command, "year_end_expected", lambda *arguments: None)
+        patch.setattr(
+            year_end_command, "year_end_checks", self._checks("verify_year_end")
+        )
+
+    def _failing(self, step: str, what_for: str) -> Any:
+        self.calls.append((step, what_for))
+        if self.fail is not None and self.fail[:2] == (step, what_for):
+            return self.fail[2]
+        return None
+
+    def _step(self, name: str) -> Callable[..., Any]:
+        def step(
+            folder: Path, key: str, what: Any, *arguments: Any, **keywords: Any
+        ) -> Any:
+            what_for = (
+                what.isoformat() if isinstance(what, datetime.date) else str(what)
+            )
+            # Every step is handed what was read once, by keyword.
+            handed: dict[str, Any] = {"target": self.target}
+            if name in ("replay", "reconcile_month"):
+                handed["events"] = self.events
+            if name == "replay":
+                handed["report_file"] = "x.json"
+            assert keywords == handed, (name, sorted(keywords))
+            assert keywords["target"] is self.target
+            failure = self._failing(name, what_for)
+            if isinstance(failure, Exception):
+                raise failure
+            if name == "replay":
+                return {"commands_executed": 0 if self.replayed else 40}
+            if name == "reconcile_month":
+                steps = [
+                    replaying_module.Step(
+                        f"{key} {what} {account}: {command} ended executed",
+                        True,
+                        command=command,
+                        replayed=(
+                            self.matchings_replayed
+                            if command == "match_bank_statement"
+                            else self.replayed
+                        ),
+                        lines_matched=0 if self.replayed else 3 * matched,
+                    )
+                    for account in ("operating", "reserve")
+                    for command, matched in (
+                        ("import_bank_statement", 0),
+                        ("match_bank_statement", 1),
+                        ("record_bank_item", 0),
+                        ("reconcile_bank_account", 0),
+                    )
+                ]
+                if failure is not None:
+                    steps[5] = replaying_module.Step(failure, False, command="x")
+                return steps
+            if failure is not None:
+                return _outcome("rejected_invalid", failure, failure)
+            return _outcome(replayed=self.replayed)
+
+        return step
+
+    def _checks(self, name: str) -> Callable[..., list[Check]]:
+        def checks(target: Any, what: Any, *arguments: Any) -> list[Check]:
+            failure = self._failing(name, str(what))
+            if isinstance(failure, Exception):
+                raise failure
+            return [
+                Check("the first", True, "", ""),
+                Check("the second", failure is None, "one thing", "another"),
+            ]
+
+        return checks
+
+
+def _expected_order(through: str | None = None) -> list[tuple[str, str]]:
+    """The steps of one association, in the order the spec gives them."""
+
+    def months(year: int) -> list[tuple[str, str]]:
+        return [
+            (step, f"{year}-{month:02d}")
+            for month in range(1, 13)
+            if through is None or f"{year}-{month:02d}" <= through
+            for step in (
+                "reconcile_month",
+                "close_month",
+                "verify_ledger",
+                "verify_statements",
+            )
+        ]
+
+    last_day = "2026-12-31" if through is None else f"{through}-31"
+    return [
+        ("replay", "2025-12-31"),
+        ("adopt_world_budget", "2025"),
+        *[(step, month) for step, month in months(2025) if month[:4] == "2025"],
+        ("open_year", "2026-01"),
+        ("adopt_world_budget", "2026"),
+        ("replay", last_day),
+        ("close_year", "2025"),
+        ("verify_year_end", "2025"),
+        *months(2026),
+        *(
+            [
+                ("open_year", "2027-01"),
+                ("close_year", "2026"),
+                ("verify_year_end", "2026"),
+            ]
+            if through is None
+            else []
+        ),
+    ]
+
+
+@pytest.mark.django_db
+def test_the_steps_of_an_association_in_order_and_the_rule_for_a_failed_one(
+    tmp_path: Path, two_companies: TwoCompanies
+) -> None:
+    """With a stand-in for each of the nine kinds of step, `prove_association`
+    runs them in the order the spec gives, for both years and for a run
+    stopped after a month of 2026, and counts what they did. Each kind of
+    step, failed once, stops the run there and is named with what it was
+    for: a command that does not end `executed`, a `ReplayError`, a key
+    that `id-map.json` lacks, and a check that does not hold."""
+    folder = _hand_written_folder(
+        tmp_path, {"assoc-001": str(two_companies.a.association_ids[0])}
+    )
+    write_json(
+        folder / ID_MAP_FILE,
+        {
+            "company": str(two_companies.a.id),
+            "associations": {"assoc-001": str(two_companies.a.association_ids[0])},
+        },
+    )
+    target = prove_years.target_of(
+        json.loads((folder / WORLD_FILE).read_bytes()),
+        json.loads((folder / ID_MAP_FILE).read_bytes()),
+        folder,
+        "assoc-001",
+    )
+    events: list[Json] = [{"type": "payment_received", "association": "assoc-001"}]
+    with pytest.MonkeyPatch.context() as patch:
+        stubs = _Stubs(patch)
+        stubs.target, stubs.events = target, events
+
+        def prove(through: str | None = None) -> Json:
+            stubs.calls.clear()
+            return prove_years.prove_association(
+                folder, target, events, through, "x.json"
+            )
+
+        # Both years: every step, in order, and what the entry counts.
+        entry = prove()
+        assert stubs.calls == _expected_order()
+        assert len(stubs.calls) == 2 + 48 + 3 + 2 + 48 + 3
+        assert entry["association"] == "assoc-001"
+        assert entry["months"] == ALL_MONTHS and entry["years"] == [2025, 2026]
+        assert entry["commands_executed"] == [40, 40]
+        assert entry["statements_reconciled"] == 48
+        # Two checks a step, for 24 months and 2 years.
+        assert entry["checks"] == {"ledger": 48, "statements": 48, "year_end": 4}
+        # Two matchings a month, three lines each; and outside the replays
+        # and the matchings: two adoptions, two openings, two closes of a
+        # year, and for each month six steps of a reconciliation and a close.
+        assert entry["matchings"] == {"executed": 48, "lines_matched": 144}
+        assert entry["other_commands_executed"] == 6 + 24 * 7
+        assert set(entry["step_seconds"]) == set(prove_years.STEPS)
+        assert prove_years.replay_problems(entry) != []
+
+        # A second run, on books where everything is done: the replays and
+        # every other command are replays but the matchings, which run
+        # again and match nothing.
+        stubs.replayed = True
+        again = prove()
+        assert again["commands_executed"] == [0, 0]
+        assert again["other_commands_executed"] == 0
+        assert again["matchings"] == {"executed": 48, "lines_matched": 0}
+        assert again["statements_reconciled"] == 48
+        assert prove_years.replay_problems(again) == []
+        # A third run: the matchings are replays as well.
+        stubs.matchings_replayed = True
+        third = prove()
+        assert third["matchings"] == {"executed": 0, "lines_matched": 0}
+        assert third["statements_reconciled"] == 48
+        assert prove_years.replay_problems(third) == []
+        stubs.replayed = stubs.matchings_replayed = False
+
+        # Stopped after March 2026: the second replay goes to that month's
+        # last day, three months of 2026 follow, and step 6 is left out.
+        entry = prove("2026-03")
+        assert stubs.calls == _expected_order("2026-03")
+        assert stubs.calls[-1] == ("verify_statements", "2026-03")
+        assert entry["months"] == ALL_MONTHS[:15] and entry["years"] == [2025]
+        assert entry["checks"] == {"ledger": 30, "statements": 30, "year_end": 2}
+
+        # Each kind of step, failed once: the run stops there, and names
+        # the step and what it was for.
+        refused = "ended rejected_invalid (not_ready): not_ready"
+        failures: list[tuple[str, str, Any, str]] = [
+            (
+                "replay",
+                "2025-12-31",
+                replaying_module.ReplayError("a command failed"),
+                "a command failed",
+            ),
+            (
+                "replay",
+                "2026-12-31",
+                KeyError("unit-001-0099"),
+                "unit-001-0099 is not in id-map.json",
+            ),
+            ("adopt_world_budget", "2025", "not_ready", f"adopt_budget {refused}"),
+            (
+                "adopt_world_budget",
+                "2026",
+                replaying_module.ReplayError("no figures"),
+                "no figures",
+            ),
+            (
+                "reconcile_month",
+                "2025-07",
+                "the reserve matching did not go through",
+                "the reserve matching did not go through",
+            ),
+            (
+                "reconcile_month",
+                "2026-02",
+                replaying_module.ReplayError("no statement"),
+                "no statement",
+            ),
+            ("close_month", "2025-12", "not_ready", f"close_period {refused}"),
+            (
+                "verify_ledger",
+                "2026-01",
+                True,
+                "1 of 2 checks failed, the first: FAILED  the second: expected one thing, found another",
+            ),
+            (
+                "verify_statements",
+                "2025-01",
+                True,
+                "1 of 2 checks failed, the first: FAILED  the second: expected one thing, found another",
+            ),
+            ("open_year", "2026-01", "not_ready", f"open_next_year {refused}"),
+            ("open_year", "2027-01", "not_ready", f"open_next_year {refused}"),
+            ("close_year", "2025", "not_ready", f"close_fiscal_year {refused}"),
+            ("close_year", "2026", replaying_module.ReplayError("gone"), "gone"),
+            (
+                "verify_year_end",
+                "2025",
+                True,
+                "1 of 2 checks failed, the first: FAILED  the second: expected one thing, found another",
+            ),
+            (
+                "verify_year_end",
+                "2026",
+                KeyError("vendor-009"),
+                "vendor-009 is not in id-map.json",
+            ),
+        ]
+        assert {step for step, _, _, _ in failures} == set(prove_years.STEPS)
+        for step, what_for, how, detail in failures:
+            stubs.fail = (step, what_for, how)
+            with pytest.raises(prove_years.StepFailed) as failure:
+                prove()
+            assert (
+                failure.value.step,
+                failure.value.what_for,
+                failure.value.detail,
+            ) == (step, what_for, detail)
+            # Nothing after the failed step was tried.
+            order = _expected_order()
+            assert stubs.calls == order[: order.index((step, what_for)) + 1], step
