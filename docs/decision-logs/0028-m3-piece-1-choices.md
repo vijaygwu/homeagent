@@ -1,7 +1,7 @@
 # 0028: Choices made while building M3 piece 1, the owner portal
 
 Date: 2026-11-26
-Decided by: the implementing agent, inside the room `docs/specs/m3-1-owner-portal.md` leaves. None of these items has been reviewed by the founder. Items 9 and 28 are the ones to look at first: each is something a reader of the spec could expect to be otherwise.
+Decided by: the implementing agent, inside the room `docs/specs/m3-1-owner-portal.md` leaves. The founder's session checked the branch on its own on 2026-11-26 (the record is in `docs/progress/m3.md`), and the founder had it merged that day; the items were not put to the founder one by one. Items 9 and 28 are the ones to look at first: each is something a reader of the spec could expect to be otherwise.
 
 ## Decision
 
