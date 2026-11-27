@@ -7,7 +7,7 @@ Spec: `docs/specs/h1-demo-hosting.md`. Branch: `h1-demo-hosting`, cut from `main
 - 2026-11-27: Read the brief, `CLAUDE.md`, the spec, decision logs `0035` and `0005`, the parent's conventions and rules 7 to 12, the M0 parent's rules 1 to 6 and shared conventions, `docs/specs/m0-3-synthetic-world.md`, the progress files of M2 and of M3 piece 2, and the code the spec cites: the settings and the routes, the two development images, the database's two set-up files, the four check scripts, the loader and the generator's `write_world`, the bootstrap functions, `execute()`, the nine commands the demo runs, the replay's and the documents' reports, sign-in and its forgery check, `staff_lookup`, and the two tests that read every file under `server/`. The spec's "Current State" holds on `9e4a1e6`.
 - 2026-11-27: No baseline of `make test` was run before the first change. `main` at `9e4a1e6` was gated by the founder's session; the whole suite was run on this branch once the code was written, and again in the gate.
 - 2026-11-27: The five settings, in `server/homeagent/settings.py`, with 13 tests in the new folder `server/homeagent/tests/` (H1-1). Five existing lines of the file changed; the rest is added.
-- 2026-11-27: `server/homeagent/screens.py`, the one view, and its two routes in `server/homeagent/urls.py`, with 57 tests (H1-3, H1-4). Two of the tests ask the API and are given the database; the other 55 are not, so a view that opened a connection would fail them.
+- 2026-11-27: `server/homeagent/screens.py`, the one view, and its two routes in `server/homeagent/urls.py`, with 57 tests (H1-3, H1-4). One of them asks the API and is given the database; the other 56 are not, so a view that opened a connection would fail them.
 - 2026-11-27: 6 tests of the hosted address (H1-2). Without the property that stands in for Django's kept lists, the second run of the sign-in test, with the two origins exchanged, fails: tried once with a throwaway copy of the test file, which was removed.
 - 2026-11-27: `server/homeagent/probe.py`, with 9 tests against a stand-in server in the test's own process (H1-9).
 - 2026-11-27: The three commands in `server/world/management/commands/` and `server/world/demo.py`, with 8, 28 and 48 tests in `server/world/tests/` (H1-5, H1-6, H1-7). The first run of the `release` tests showed that closing the owner's connection after a failed try, which the command does, stops every later query inside a test's transaction; those tests put a stand-in in place of that connection's `close`, as the spec has the tests of `wait_for_migrations` do.
@@ -18,6 +18,63 @@ Spec: `docs/specs/h1-demo-hosting.md`. Branch: `h1-demo-hosting`, cut from `main
 - 2026-11-27: `make test` on the branch, before the breaks: exit 0 in 22 minutes 58 seconds, `1661 passed in 1357.83s (0:22:37)` and 201 Vitest tests. Three more pytest cases were added after it.
 - 2026-11-27: The deliberate breaks, one at a time, each put back: see "Deliberate breaks". Two were caught by no test that existed when the list was written; a test was added for each.
 - 2026-11-27: With `wait_for_migrations` made to exit 0 at once, the app's container started at 21:50:23.575 and gunicorn listened at 21:50:24.636, by Docker's own timestamps: 1.06 seconds. The script's ten seconds is more than nine times that.
+- 2026-11-27: The merge gate from a clean state, on `42d5346`: `make check` exit 0 in 1,900 seconds, with 1,664 pytest tests, 201 Vitest tests and 9 Playwright tests. See "The two gates".
+- 2026-11-27: `make check-prod` from the same commit, with a clean working tree: exit 0 in 153 seconds. Then the figures of rule 17 were taken, the build was tried once more with a TypeScript error, and both stacks were stopped.
+- 2026-11-27: After the gates, with the production stack kept and its database stopped, the app was asked from the laptop: `/` and `/associations` answered 200 with the page and an asset answered 200, `/.env` answered 404, and `/api/auth/csrf` answered 500. The page is answered while the database is down, in the image a host would run.
+
+## The two gates
+
+Both ran on `42d5346`, with a clean working tree before and after. The commits after it change this file alone.
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-h1`, in this order and without `make reset`:
+
+1. `make down`: exit 0, in 3 seconds.
+2. `git clean -Xdf -- server web`: exit 0.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 34 seconds.
+4. `make up`: exit 0, in 16 seconds.
+5. `make check`: exit 0, in 1,900 seconds, which is 31 minutes 40 seconds.
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: no finding. mypy: `Success: no issues found in 354 source files`.
+- pytest: `1664 passed in 1651.85s (0:27:31)`. Before this piece there were 1,495; it adds 169.
+- Biome: 65 files checked, no fix applied. `tsc --noEmit`: no finding. Vitest: 201 passed in 17 files, as before this piece.
+- `scripts/check_full_world.sh`: 22,294 commands executed in 51.918 seconds, then 22,294 replayed in 10.351; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: 842 commands through 2025-01-31 and 1,507 through 2025-02-28; `adopt_budget ended executed` and, in the last pass, `(replayed)`; all 55 and all 37 checks hold for each month, and in the last pass all 55 and all 36.
+- `scripts/check_invoice_inbox.sh` and `scripts/check_documents.sh`: both files are the pinned ones; 268 documents executed and then 268 replayed; 268 documents and 3,083 sections found as written, both times.
+- Playwright: `9 passed (11.7s)`.
+
+**`make check-prod`**, from the committed, clean working tree, under `homeagent-h1-prod`: exit 0, in 153 seconds, which is 2 minutes 33 seconds. The script starts by removing its own project's containers and volumes and builds both images, so every run starts from an empty volume. What its lines showed:
+
+- The three `manage.py check` lines under `HA_HTTPS=1`: `System check identified no issues`, three times.
+- Ten seconds after the app was started with nothing migrated: `probe: ok: nothing listens on port 8080`, and the waiting line in the app's log.
+- The first release: `load_demo: all 12 steps ran; the company gained 24106 audit entries`. The app became healthy in the container it was started in.
+- In a new container: the second load gained 4 audit entries and the third 0, each with `--expect-replay`.
+- `verify_ledger --expect-replay`: all 55 checks hold for 2025-01 and for 2025-02. `verify_statements`: all 36 hold for each. `verify_documents --expect-replay`: 268 documents and 3,083 sections are in the database as written.
+- The probe's five lines, each `probe: ok`.
+- `web/e2e/smoke.spec.ts` against `http://prod-app:8080`: `1 passed (1.2s)`.
+- The development project had the same containers and volume afterwards, and the production stack was removed: no container and no volume of `homeagent-h1-prod` was left.
+
+`make check-prod` exited 0 four times in all, and never needed a second try: the first run, in 146 seconds; this one; and two kept with `KEEP=1`, the first in 141 seconds. The production images were also built once with `--no-cache`, with the script's build line, in 36 seconds.
+
+## The figures of rule 17
+
+Taken on `42d5346`, on the founder's laptop, in Docker's own Linux machine, which has 7.7 GiB.
+
+| What | Figure |
+|---|---|
+| `make check-prod` | 153 seconds |
+| The production image, as `docker image inspect` gives its size | 601,667,664 bytes, shown as 602MB |
+| The database image | 425,307,864 bytes |
+| The most memory a first `release` on an empty volume used | 316,153,856 bytes, about 302 MiB. The job took 71 seconds |
+| The most the running app used | 342,704,128 bytes, about 327 MiB |
+| The database's volume at the end of the run | 152 megabytes |
+| From the app container's start to its port listening, with the wait disabled | 1.06 seconds |
+
+- The release's figure was taken as rule 17 says: with the production stack down and its volume removed, `prod-db` was started and `prod-release` was run with `python manage.py release; s=$?; cat /sys/fs/cgroup/memory.peak; exit $s`.
+- The app's figure and the volume's were read at the end of a run kept with `KEEP=1`, after the browser test. The app's is the peak of everything that ran in its container, and the script runs a Django shell and the probe there, beside the three workers. At the moment it was read the container held 231,796,736 bytes, about 221 MiB.
+- A host should give `release` and `app` at least 512 MiB each, and the volume a gigabyte, to have room to spare. Whether the plan does is the runbook's to check at the first deploy.
 
 ## Test counts
 
@@ -43,7 +100,7 @@ Every test of the Cards table states its card in the spec's words, checked by a 
 - **Scratch files** (logs, the scripts that make the breaks) are in `var/scratch/` of this worktree, which git ignores.
 - **A temporary test file was written and removed**: `server/homeagent/tests/test_zz_scratch.py`, the copy named above. It was never committed.
 - **Railway's public documentation was read**, ten pages of it, through a tool that fetches a page and answers a question about it. No request named this project or anyone.
-- **The breaks of H1-9 were made before the two gates**, on the code the gates then ran.
+- **The breaks of H1-9 were made before the two gates**, on the code the gates then ran. The TypeScript error was tried before them and once more after them, where the brief puts it, with the same result.
 - **The app's health check in `docker-compose.prod.yml`** is given five seconds an ask and 150 tries two seconds apart. The spec says "every 2 seconds, for up to 300 seconds".
 - **Files the Files Reference does not name:** `server/homeagent/tests/__init__.py`, and the seven test files by name.
 
@@ -158,3 +215,29 @@ The two refusals were tried while the development stack was up. After them the d
   6. Nothing the product runs names a host, and the development stack's own files are not changed to make the production one easier. What a person does at the host is in `docs/hosting/railway.md`, which states nothing about the host that was not read in its documentation or tried.
   7. The view that serves the screens reads no database, runs outside the request's transaction and gives out nothing from outside the built screens.
   ```
+
+## Not verified
+
+- **Nothing on Railway.** No account, no tool of a host and no request to a host's API was used. Every step of `docs/hosting/railway.md` is met for the first time at the first deploy.
+- **HTTPS.** No request was made over HTTPS. Secure cookies in a browser, the edge's redirect and the host name the edge hands on are not tried. The settings under `HA_HTTPS=1` are loaded by tests and by the script's three `manage.py check` lines, and no stack ran under it.
+- **Another processor.** The images were built and run for the laptop's own.
+- **A migration or a load on data an earlier commit wrote.** Every run starts from an empty volume.
+- **The owner portal's three operations that carry `csrf_protect`** are not asked with a listed origin: by reading, as the spec's known limits say.
+- **A release that starts while the database is restarting**, and two releases at once, are tried by tests with imitated refusals and a lock held on a second connection, not by restarting a database.
+- **The first break of the two-slash path** was never seen uncaught, as "Deliberate breaks" says.
+
+Marked "to be checked" in the runbook, each with when:
+
+- At the first deploy: whether a change to a setting or a variable needs a deploy; how a volume is made and attached and where its mount path is entered; where the watch paths are entered, and that a push outside `/db` makes no deployment of `db`; the label of the start command's field and of the health check's field; where the restart policy is shown; that a service names its own variable as `${{NAME}}` and that `RAILWAY_PUBLIC_DOMAIN` is filled once the address exists; whether the plan gives each service the memory and the volume the figures above ask for; and whether `Host` reaches the app as the address in the browser.
+- The first time it happens: that the earlier `app` keeps serving while a new one fails its health check.
+- When it is first done: how a volume is removed, whether a new one can be attached at the same mount path within the 48 hours, how a service is deployed again, and where backups are turned on.
+
+## For the founder to decide
+
+1. **The text for `CLAUDE.md`** above, the new wording of the line on hosting among it.
+2. **Memory at the host.** The first release peaked at about 302 MiB and the app's container at about 327 MiB. A plan that gives a service less than that fails the first deploy.
+3. **The app listens on `0.0.0.0`, which is IPv4 only**, as the spec's command has it. What was read of Railway's documentation does not say how its edge and its health check reach a service. If the health check is never answered at the first deploy while the app's log shows it listening, this is the first thing to look at, with the target port. It is not in the runbook, which states nothing beyond the spec's list.
+4. **`/favicon.ico` answers the page.** The built screens hold no icon, so the path names no file and gets `index.html`, as the spec says of a path that names none. A browser that asks for it gets HTML, which harms nothing.
+5. **The choices of decision log `0036`**, items 7, 20, 26, 31 and 43 first.
+6. **A worktree whose `.env` has no `HA_PROD_PORT`** publishes the production app on 8010 when `make check-prod` runs there, which two worktrees cannot both use at once. No other worktree's file was read.
+
