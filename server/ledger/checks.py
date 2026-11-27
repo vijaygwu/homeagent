@@ -1,9 +1,12 @@
 """Checks that the owner and vendor documents agree with the journal, and
-the bank's statements, matches and reconciliations with the books.
+the bank's statements, matches and reconciliations with the books; and,
+apart from those, a check of an association's budgets.
 
-Each function takes one association and a date, and returns a list of
-problems as plain strings, empty when all is well. The close of a month runs
-all five.
+Each of the first five functions takes one association and a date, and
+returns a list of problems as plain strings, empty when all is well. The
+close of a month runs all five. The sixth, `budget_problems`, takes an
+association and no date, and the close does not run it: see the last
+paragraph.
 
 What a check reads is fixed by the date, the same way for all four. An entry
 is in scope if it is dated on or before `as_of`, and a line if its entry is;
@@ -30,6 +33,10 @@ The bank check examines what exists: a statement dated by `as_of`, the
 matches of its lines, and its reconciliation if it has one. A month with no
 statement, or a statement with no reconciliation, is not its business: that
 is the close's own rule.
+
+`budget_problems` stands apart from the five. A budget is a plan kept
+beside the books, not part of them: the check takes no date, and the close
+does not run it. `verify_statements` and the tests do.
 """
 
 from collections import Counter, defaultdict
@@ -42,12 +49,15 @@ from django.db.models import Sum
 from ledger import bank
 from ledger.balances import account_balances
 from ledger.models import (
+    BUDGET_MONTHS,
     Account,
     BankAccount,
     BankLine,
     BankMatch,
     BankReconciliation,
     BankStatement,
+    Budget,
+    BudgetLine,
     JournalEntry,
     JournalLine,
     OwnerApplication,
@@ -57,6 +67,7 @@ from ledger.models import (
     VendorBillApproval,
     VendorPayment,
 )
+from tenancy.models import Association
 
 # The kinds of entry that only a document command posts.
 DOCUMENT_KINDS = (
@@ -71,6 +82,9 @@ DOCUMENT_KINDS = (
 BANK_KINDS = ("interfund_transfer", "bank_item")
 PAYABLE_ROLES = ("operating_payable", "reserve_payable")
 CASH_ROLES = ("operating_cash", "reserve_cash")
+# The types of account a budget may name, written out again here and not
+# taken from the command that adopts one.
+BUDGETABLE_TYPES = ("revenue", "expense")
 
 # What is wrong with a match, in words.
 _MATCH_FLAWS = {
@@ -930,5 +944,59 @@ def bank_problems(association_id: UUID, as_of: date) -> list[str]:
                     f"{statement.closing_balance_cents} cents and the books give "
                     f"{now.bank_balance_cents} after deposits in transit and "
                     "outstanding payments"
+                )
+    return problems
+
+
+def budget_problems(association_id: UUID) -> list[str]:
+    """What is wrong with the association's budgets, one line of text each.
+
+    A budget's fiscal year starts in the association's own first month. A
+    budget has at least one line. Every account a budget names has exactly
+    twelve lines: the database keeps a line's month inside the budget's
+    twelve and allows one line for an account and a month, so twelve lines
+    are the twelve months. And every account a budget names is a revenue or
+    an expense account. The last two are reported once for a budget and an
+    account, however many lines the account has.
+
+    A budget is a plan kept beside the books, so this takes no date and is
+    not one of the checks the close of a month runs.
+    """
+    start_month = (
+        Association.objects.filter(pk=association_id)
+        .values_list("fiscal_year_start_month", flat=True)
+        .first()
+    )
+    problems: list[str] = []
+    for budget in Budget.objects.filter(association_id=association_id).order_by(
+        "first_month", "id"
+    ):
+        name = f"budget for the year from {budget.first_month.isoformat()[:7]}"
+        if budget.first_month.month != start_month:
+            problems.append(
+                f"{name}: its first month is month {budget.first_month.month} and "
+                f"the association's fiscal year starts in month {start_month}"
+            )
+        # Per account, in code order: (code, type, how many lines it has).
+        accounts: dict[UUID, tuple[str, str, int]] = {}
+        for account_id, code, account_type in (
+            BudgetLine.objects.filter(budget_id=budget.id)
+            .order_by("account__code", "account_id")
+            .values_list("account_id", "account__code", "account__type")
+        ):
+            lines = accounts.get(account_id, (code, account_type, 0))[2]
+            accounts[account_id] = (code, account_type, lines + 1)
+        if not accounts:
+            problems.append(f"{name}: it has no line at all")
+        for code, account_type, lines in accounts.values():
+            if lines != BUDGET_MONTHS:
+                problems.append(
+                    f"{name}: account {code} has {lines} of the {BUDGET_MONTHS} "
+                    "lines a budget holds for an account"
+                )
+            if account_type not in BUDGETABLE_TYPES:
+                problems.append(
+                    f"{name}: account {code} is of the type {account_type}, and a "
+                    "budget names only revenue and expense accounts"
                 )
     return problems

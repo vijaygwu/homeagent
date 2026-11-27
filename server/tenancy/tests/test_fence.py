@@ -31,17 +31,18 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 36 commands per company: each leaves a stored
+    # Child 2. The fixture runs 37 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
     # portal/logins.py, which writes its own.
+    # M1 child 8 added the 37th, `adopt_budget`, the fixture's last.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 36),
-    "audit_entry": ("company_id", 38),
+    "command_result": ("company_id", 37),
+    "audit_entry": ("company_id", 39),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -91,6 +92,11 @@ FENCED_TABLES = {
     # each company holds one invite and one login.
     "portal_user": ("company_id", 1),
     "portal_invite": ("company_id", 1),
+    # M1 child 8. One more command, the fixture's last, on the first
+    # association: a budget is adopted for the fiscal year from 2025-01,
+    # with two accounts by twelve months.
+    "ledger_budget": ("company_id", 1),
+    "ledger_budget_line": ("company_id", 24),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -168,6 +174,11 @@ SAME_COMPANY_REFERENCES = {
     ("portal_invite", "invited_by_id", "staff_user"),
     ("portal_user", "person_id", "person"),
     ("portal_user", "password_invite_id", "portal_invite"),
+    # M1 child 8: every reference the two budget tables make.
+    ("ledger_budget", "association_id", "association"),
+    ("ledger_budget_line", "association_id", "association"),
+    ("ledger_budget_line", "budget_id", "ledger_budget"),
+    ("ledger_budget_line", "account_id", "ledger_account"),
 }
 
 

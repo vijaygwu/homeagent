@@ -28,8 +28,10 @@ event file, matches them, records the fees and the interest on them, and
 reconciles each account, one command per transaction.
 
 This module is also the one place outside the loader and the tests that
-builds the system actor: `manage.py close_month` and `manage.py
-reconcile_month` get it here too.
+builds the system actor: `manage.py close_month`, `manage.py
+reconcile_month` and `manage.py adopt_world_budget` get it here too. The
+last runs `adopt_world_budget()`, which adopts the world's budget for one
+year in one `adopt_budget` call and is no part of `replay()`.
 """
 
 import calendar
@@ -58,6 +60,7 @@ from ledger.models import (
     VendorBill,
 )
 from tenancy.context import set_company
+from world.budget import world_budget
 from world.generator import EVENTS_FILE, SIDE_FILES
 from world.loader import (
     ID_MAP_FILE,
@@ -764,5 +767,61 @@ def close_month(folder: Path, association_key: str, period: str) -> CommandOutco
             idempotency_key(
                 target.world, "close_period", f"{association_key}:{period}"
             ),
+            system_actor(target.company_id),
+        )
+
+
+def adopt_world_budget(folder: Path, association_key: str, year: int) -> CommandOutcome:
+    """Run adopt_budget for one association of the world in `folder` and one
+    year, as the system actor: the world's budget for that year, which
+    `world.budget.world_budget` works out from world.json. The fiscal year
+    starts in January and is adopted on its first day; the sixteen accounts
+    are found by role and listed in account code order, each with twelve
+    equal amounts, so that a second call carries the same payload. A call
+    that has already succeeded is replayed and returns its stored result.
+
+    It is a step of its own, like reconciling and closing a month, and no
+    part of `replay()`: the replay's command counts do not include it.
+
+    Raises ReplayError when a file is missing or does not parse, the
+    association is not there, world.json holds no figures for that year, or
+    the association's ledger lacks an account the budget names.
+    """
+    target = read_target(folder, association_key)
+    try:
+        monthly = world_budget(target.world, association_key, year)
+    except KeyError as exc:
+        raise ReplayError(
+            f"world.json gives {association_key} no {exc.args[0]}: there is no "
+            f"budget to work out for {year}"
+        ) from exc
+    with transaction.atomic():
+        set_company(target.company_id)
+        accounts = list(
+            Account.objects.filter(
+                association_id=target.association_id, role__in=list(monthly)
+            ).order_by("code")
+        )
+        missing = sorted(set(monthly) - {account.role for account in accounts})
+        if missing:
+            raise ReplayError(
+                f"{association_key} has no account with the role {missing[0]}; run "
+                "replay_events first"
+            )
+        return execute(
+            "adopt_budget",
+            {
+                "association_id": target.association_id,
+                "first_month": f"{year:04d}-01",
+                "adopted_on": f"{year:04d}-01-01",
+                "lines": [
+                    {
+                        "account_id": str(account.id),
+                        "monthly_cents": [monthly[account.role]] * 12,
+                    }
+                    for account in accounts
+                ],
+            },
+            idempotency_key(target.world, "adopt_budget", f"{association_key}:{year}"),
             system_actor(target.company_id),
         )

@@ -450,6 +450,29 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
     # one, and not by a command. No link is taken.
     invited = executed("invite_owner", {"person_id": str(person_ids[0])}, admin)
     logins.set_password(company_id, UUID(invited["invite_id"]), PASSWORD)
+    # A budget, on the first association, as the last command: for the
+    # fiscal year that starts in January 2025, adopted on its first day,
+    # with 100,000 cents of assessments and 50,000 of landscaping in each
+    # of the twelve months. It posts nothing.
+    executed(
+        "adopt_budget",
+        {
+            "association_id": ledger_association_id,
+            "first_month": "2025-01",
+            "adopted_on": "2025-01-01",
+            "lines": [
+                {
+                    "account_id": str(account_ids["operating_assessment_revenue"]),
+                    "monthly_cents": [100_000] * 12,
+                },
+                {
+                    "account_id": str(account_ids["expense_landscaping"]),
+                    "monthly_cents": [50_000] * 12,
+                },
+            ],
+        },
+        admin,
+    )
     return CompanyData(
         id=company_id,
         name=name,
@@ -495,9 +518,12 @@ def two_companies(db: None) -> TwoCompanies:
     January statement has one line, 300 cents of interest posted 2025-01-31,
     which is recorded by the ledger's one entry, matched to it and
     reconciled, so two of the stored balances are 300 and the rest zero;
-    and one email of the invoice inbox, taken in by the admin, with the
+    one email of the invoice inbox, taken in by the admin, with the
     coding of it by the company's agent, logged by the system actor: it
-    names no association and needs a person.
+    names no association and needs a person; and, on the first
+    association again, a budget for the fiscal year from 2025-01, adopted
+    on 2025-01-01: 100,000 cents of assessments and 50,000 of landscaping
+    in each of its twelve months, which is 24 lines.
     Everything after the company and its admin is
     created through commands, with the admin as actor. The company setting is left empty, as it is at the start of a
     request.

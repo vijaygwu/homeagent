@@ -9,6 +9,7 @@ import { Bills } from "./pages/Bills";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
 import { SignIn } from "./pages/SignIn";
+import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
 import { SESSION_KEY, useSession } from "./session";
 
@@ -82,6 +83,10 @@ export function App() {
       <Route
         path="/associations/:associationId/owners"
         element={signedInPage(<Owners />)}
+      />
+      <Route
+        path="/associations/:associationId/statements"
+        element={signedInPage(<Statements />)}
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/invoices" element={signedInPage(<InvoiceInbox />)} />

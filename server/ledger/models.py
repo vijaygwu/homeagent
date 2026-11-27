@@ -3,7 +3,10 @@ journal, beside the journal the owner and vendor documents: charges,
 payments, applications and bills, the balances a closed month stores, the
 approval and the payment of a vendor's bill, and the bank's side: a bank
 account behind each cash account, its monthly statements and their lines,
-the journal lines each bank line accounts for, and the reconciliations.
+the journal lines each bank line accounts for, and the reconciliations. And,
+beside the books and posting nothing, the budget an association adopts for
+a fiscal year: an amount for each month, for each revenue and expense
+account it names.
 
 Every table here carries company_id and is fenced by row-level security in
 the migration that creates it. The same migration holds the ledger rules the
@@ -55,6 +58,10 @@ BANK_LINE_DIRECTIONS = ["in", "out"]
 MAX_BANK_NAME_LENGTH = 100
 MAX_BANK_REFERENCE_LENGTH = 100
 MAX_BANK_DESCRIPTION_LENGTH = 200
+# The months of a fiscal year, and so of a budget, and the largest amount a
+# budget gives one account for one month: the largest a payload's Cents is.
+BUDGET_MONTHS = 12
+MAX_BUDGET_CENTS = 10**12
 
 
 class Fund(models.Model):
@@ -691,5 +698,75 @@ class BankReconciliation(models.Model):
             models.CheckConstraint(
                 condition=Q(reconciled_by_type__in=ACTOR_TYPES),
                 name="bank_reconciliation_reconciled_by_type_check",
+            ),
+        )
+
+
+class Budget(models.Model):
+    """An association adopted a budget for a fiscal year.
+
+    The year is named by its first month: `first_month` is the first day of
+    that month. `adopted_on` is the day the adoption counts from, the way
+    `approved_on` is an approval's. A budget is a plan kept beside the
+    books: it posts nothing. Never edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    first_month = models.DateField()
+    adopted_on = models.DateField()
+    # The actor that adopted it. `adopted_by_id` is null exactly when the
+    # type is `system`.
+    adopted_by_type = models.TextField()
+    adopted_by_id = models.UUIDField(null=True)
+
+    class Meta:
+        db_table = "ledger_budget"
+        constraints = (
+            # An association adopts one budget for a fiscal year.
+            models.UniqueConstraint(
+                fields=["company", "association", "first_month"],
+                name="ledger_budget_association_first_month_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(adopted_by_type__in=ACTOR_TYPES),
+                name="ledger_budget_adopted_by_type_check",
+            ),
+        )
+
+
+class BudgetLine(models.Model):
+    """One account's amount for one month of a budget.
+
+    `first_month` repeats the budget's own, which a composite foreign key
+    requires, so that a check can keep `month` inside the budget's twelve
+    months. `month` is the first day of the month the amount is for. Never
+    edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    budget = models.ForeignKey(Budget, on_delete=models.PROTECT)
+    first_month = models.DateField()
+    account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    month = models.DateField()
+    amount_cents = models.BigIntegerField()
+
+    class Meta:
+        db_table = "ledger_budget_line"
+        constraints = (
+            # A budget holds one amount for an account and a month.
+            models.UniqueConstraint(
+                fields=["company", "budget", "account", "month"],
+                name="ledger_budget_line_budget_account_month_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_cents__gte=0)
+                & Q(amount_cents__lte=MAX_BUDGET_CENTS),
+                name="ledger_budget_line_amount_cents_check",
             ),
         )

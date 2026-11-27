@@ -99,7 +99,7 @@ class FigureTooLarge(Exception):
     """A figure of the response is above what a browser reads exactly."""
 
 
-def _period_out(
+def period_out(
     first_day: datetime.date,
     last_day: datetime.date,
     status: str,
@@ -123,7 +123,7 @@ def list_periods(request: StaffRequest, association_id: UUID) -> Status[dict[str
     """The periods of an association's ledger, in date order."""
     periods = Period.objects.filter(association_id=association_id).order_by("first_day")
     items = [
-        _period_out(period.first_day, period.last_day, period.status, period.closed_at)
+        period_out(period.first_day, period.last_day, period.status, period.closed_at)
         for period in periods
     ]
     # No period: the association is not this company's, or has no ledger.
@@ -246,7 +246,7 @@ def build_trial_balance(rows: Sequence[TrialBalanceRow]) -> dict[str, Any]:
         fund["closing_credit_cents"] += closing_credit
     body = {
         "association": {"id": head.association_id, "name": head.association_name},
-        "period": _period_out(
+        "period": period_out(
             head.first_day, head.last_day, head.status, head.closed_at
         ),
         "funds": list(funds.values()),
@@ -700,7 +700,7 @@ def build_reconciliation(view: ReconciliationView) -> dict[str, Any]:
     body = {
         "bank_account": {"id": view.bank_account_id, "name": view.bank_account_name},
         "association": {"id": view.association_id, "name": view.association_name},
-        "period": _period_out(
+        "period": period_out(
             view.first_day, view.last_day, view.status, view.closed_at
         ),
         "statement": statement,
@@ -710,20 +710,20 @@ def build_reconciliation(view: ReconciliationView) -> dict[str, Any]:
         "difference_cents": difference,
         "reconciliation": reconciliation,
     }
-    if _largest_magnitude(body) > MAX_SAFE_CENTS:
+    if largest_magnitude(body) > MAX_SAFE_CENTS:
         raise FigureTooLarge
     return body
 
 
-def _largest_magnitude(value: Any) -> int:
+def largest_magnitude(value: Any) -> int:
     """The largest absolute value of an integer anywhere in a response body;
     zero if it has none. The difference is signed, so the sign is dropped."""
     if isinstance(value, int) and not isinstance(value, bool):
         return abs(value)
     if isinstance(value, dict):
-        return max((_largest_magnitude(item) for item in value.values()), default=0)
+        return max((largest_magnitude(item) for item in value.values()), default=0)
     if isinstance(value, list):
-        return max((_largest_magnitude(item) for item in value), default=0)
+        return max((largest_magnitude(item) for item in value), default=0)
     return 0
 
 
