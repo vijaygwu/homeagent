@@ -22,12 +22,14 @@ from django.db import OperationalError, ProgrammingError, transaction
 
 from accounts.bootstrap import create_company
 from accounts.models import StaffUser
+from actions.actor import Actor
+from actions.execute import execute
 from actions.tests.world import table_counts
 from audit.models import AuditEntry
 from conftest import PASSWORD
 from tenancy.context import set_company
 from world import demo
-from world.loader import ID_MAP_FILE
+from world.loader import ID_MAP_FILE, entity_steps, idempotency_key, payload_for
 from world.management.commands import load_demo as command
 from world.tests.loading import (
     Ran,
@@ -469,6 +471,51 @@ def test_load_demo_finds_its_company_again(
     # Nothing in the database changed in any of the three runs.
     set_company(company)
     assert table_counts() == rows
+
+
+@pytest.mark.django_db
+def test_load_demo_continues_a_load_that_died_part_way(
+    stubs: Stubs, folder: Path
+) -> None:
+    """A load that died after its first command left a company with one
+    association and the stored result of that command and of no other: this
+    world was loaded here in part, so its id is written and the load goes
+    on there."""
+    world = tiny_world()
+    first = entity_steps(world)[0]
+    assert first.command == "create_association"
+    with transaction.atomic():
+        company_id, _ = create_company(world["company"]["name"], FIRST_EMAIL, PASSWORD)
+        outcome = execute(
+            first.command,
+            payload_for(first, {}, {}),
+            idempotency_key(world, first),
+            Actor.system(company_id),
+        )
+    assert outcome.outcome == "executed"
+    seen: list[Any] = []
+    stubs.during[2] = lambda: seen.append(read_json(folder / ID_MAP_FILE))
+    ran = run(folder, "--expect-entries", "0")
+    assert ran.exit_code == 0
+    assert seen == [{"company": str(company_id)}]
+    assert len(stubs.made) == 12
+
+
+@pytest.mark.django_db
+def test_load_demo_looks_the_email_up_as_the_loader_writes_it(
+    stubs: Stubs, folder: Path
+) -> None:
+    """The world's first staff email is looked up stripped and in lower
+    case, which is how the loader stores it."""
+    world = tiny_world()
+    world["staff"][0]["email"] = "  Admin@Example.COM "
+    write_world_file(folder, world)
+    with transaction.atomic():
+        company_id, _ = create_company("Died early", FIRST_EMAIL, PASSWORD)
+    seen: list[Any] = []
+    stubs.during[2] = lambda: seen.append(read_json(folder / ID_MAP_FILE))
+    assert run(folder).exit_code == 0
+    assert seen == [{"company": str(company_id)}]
 
 
 @pytest.mark.django_db

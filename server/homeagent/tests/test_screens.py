@@ -129,6 +129,13 @@ def test_screens_are_served(folder: Path, client: Client) -> None:
     for path in ("/a/..", "/favicon.ico/", f"/{LONG}", "/pages", "/apiary", "/API/"):
         assert_page(client.get(path))
     assert_page(raw_get(client, "//etc/passwd"))
+    # A path that begins with two slashes has an empty first segment: it
+    # names no file, not even one that is there under its other segments.
+    for path_info in ("//assets/app.js", "//favicon.ico", "//.hidden", "///"):
+        assert_page(raw_get(client, path_info))
+    # A carriage return is a character like any other.
+    for path in ("/a%0Db", "/%0D", "/associations%0D"):
+        assert_page(client.get(path))
 
     # An asset is kept for a year, at any depth, with a type from its name.
     assert_file(client.get("/assets/app.js"), APP_JS, JAVASCRIPT, KEPT)
@@ -206,6 +213,9 @@ NOT_FOUND = (
     "/%00",
     "/a%00b",
     f"/assets/{LONG}",
+    # A carriage return is a character like any other: here, of a name no
+    # asset has.
+    "/assets/app.js%0D",
     # Nothing hidden, whether or not it is there.
     "/.hidden",
     "/.nothing-of-this-name",
