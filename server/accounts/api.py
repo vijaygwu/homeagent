@@ -61,6 +61,12 @@ def login_view(request: HttpRequest, body: LoginIn) -> Status[dict[str, Any]]:
     # Normalized here so a differently capitalized address cannot get its own
     # lockout counter.
     email = body.email.strip().lower()
+    # A name that starts with `portal:` is the name an owner's sign-in is
+    # counted under. Refused here, once trimmed and lowercased and before
+    # authenticate() is called, so that nothing typed on the staff page,
+    # however it is typed, counts against an owner's login or reads its lock.
+    if email.startswith("portal:"):
+        return Status(401, {"error": "invalid_credentials"})
     user = authenticate(request, username=email, password=body.password)
     if getattr(request, "axes_locked_out", False):
         return Status(403, {"error": "locked"})

@@ -25,6 +25,7 @@ from actions.execute import CommandOutcome, execute
 from actions.models import Agent
 from ledger.models import Account, BankLine, BankMatch
 from ledger.tests.actors import system_actor
+from portal import logins
 from tenancy.context import set_company
 
 # Synthetic. Long enough and unusual enough to pass the password validators.
@@ -133,6 +134,9 @@ class CompanyData:
     bank_journal_line_id: UUID
     # The one email of the invoice inbox, whose coding needs a person.
     email_id: UUID
+    # The email of the first person, who owns the first unit and has a login
+    # to the owner portal with the password PASSWORD.
+    owner_email: str
 
 
 @dataclass(frozen=True)
@@ -154,6 +158,8 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
     unit_ids: list[UUID] = []
     person_ids: list[UUID] = []
     start = "2024-01-01"
+    # The first person's email: `owner` at the domain the admin has.
+    owner_email = f"owner@{prefix.lower()}.example.com"
     for number, (kind, state) in enumerate([("hoa", "TX"), ("condo", "FL")], start=1):
         association_id = executed(
             "create_association",
@@ -171,9 +177,12 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
             },
             admin,
         )["unit_id"]
-        person_id = executed(
-            "create_person", {"full_name": f"{prefix} Resident {number}"}, admin
-        )["person_id"]
+        person = {"full_name": f"{prefix} Resident {number}"}
+        if number == 1:
+            # The first of the two persons has an email, so that they can
+            # be invited to the owner portal.
+            person["email"] = owner_email
+        person_id = executed("create_person", person, admin)["person_id"]
         occupants = {"unit_id": unit_id, "person_ids": [person_id], "start_date": start}
         executed("set_ownership", occupants, admin)
         executed("set_residency", occupants, admin)
@@ -434,6 +443,13 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         system_actor(company_id),
     )
+    # The owner portal: the first person, who owns the first association's
+    # unit, is invited by the admin and is given a password, the one the
+    # staff have, so that both of the portal's tables hold a row. The
+    # password is set through portal/logins.py, as the use of a link sets
+    # one, and not by a command. No link is taken.
+    invited = executed("invite_owner", {"person_id": str(person_ids[0])}, admin)
+    logins.set_password(company_id, UUID(invited["invite_id"]), PASSWORD)
     return CompanyData(
         id=company_id,
         name=name,
@@ -451,6 +467,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         bank_line_id=interest_line_id,
         bank_journal_line_id=matched_line_id,
         email_id=UUID(email_id),
+        owner_email=owner_email,
     )
 
 
@@ -484,6 +501,13 @@ def two_companies(db: None) -> TwoCompanies:
     Everything after the company and its admin is
     created through commands, with the admin as actor. The company setting is left empty, as it is at the start of a
     request.
+
+    Since M3 piece 1 the first person of each company has an email,
+    `owner@alder.example.com` and `owner@birch.example.com`, and a login to
+    the owner portal: the admin invited them with `invite_owner`, and their
+    password was set through portal/logins.py to PASSWORD. So each company
+    holds one invite and one login, and that owner sees the first unit,
+    which has 15,000 cents in credit.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

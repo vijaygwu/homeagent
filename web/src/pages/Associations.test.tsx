@@ -78,6 +78,7 @@ test("shows the error state when the request fails", async () => {
 
 // Rows show name, kind, state, units and the links to the trial balance, the
 // bills and the bank; Load more appends the next page.
+// Since M3 piece 1 each row ends with the link to the association's owners.
 test("renders the loaded rows and appends the next page on Load more", async () => {
   const { seen } = stubFetch({
     "GET /api/associations": (request) =>
@@ -95,6 +96,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "TX",
       "84",
       "Trial balance · Bills · Bank",
+      "Owners",
     ],
   ]);
 
@@ -108,6 +110,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "TX",
       "84",
       "Trial balance · Bills · Bank",
+      "Owners",
     ],
     [
       "Baker Condominiums",
@@ -115,6 +118,7 @@ test("renders the loaded rows and appends the next page on Load more", async () 
       "FL",
       "212",
       "Trial balance · Bills · Bank",
+      "Owners",
     ],
   ]);
   // The last page has no cursor, so there is nothing more to load.

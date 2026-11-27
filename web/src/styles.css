@@ -372,3 +372,97 @@ button.link {
 .decision-message {
   flex-basis: 100%;
 }
+
+/* M3 piece 1: the owners page for staff, and the owner portal. */
+
+.owners tbody td {
+  vertical-align: top;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sign-up-link {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  min-width: 18rem;
+}
+
+.sign-up-link label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.sign-up-link input {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+}
+
+.sign-up-link button {
+  justify-self: start;
+}
+
+.sign-up-link p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.row-actions:not(:last-child),
+.sign-up-link:not(:last-child) {
+  margin-bottom: 0.5rem;
+}
+
+.signin ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.portal-unit {
+  margin-bottom: 2.5rem;
+}
+
+.portal-unit h1 {
+  margin-bottom: 0.25rem;
+}
+
+.portal-association {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+
+.portal-balance {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.portal-activity caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.portal-activity .brought-forward td {
+  border-top: 2px solid var(--line);
+  font-style: italic;
+}
+
+.owners-address,
+.portal-address {
+  color: var(--muted);
+}
+
+.owners-address span,
+.portal-address span {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

@@ -66,6 +66,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Owners
+         * @description An association's units and who owns each today, with the state of
+         *     each person's portal access: by unit label, then unit, then person, one
+         *     page at a time.
+         */
+        get: operations["portal_api_list_owners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/periods": {
         parameters: {
             query?: never;
@@ -430,6 +452,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/invite_owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Invite Owner
+         * @description Run the invite_owner command as the signed-in staff user.
+         */
+        post: operations["command_invite_owner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/log_invoice_coding": {
         parameters: {
             query?: never;
@@ -750,6 +792,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/set_portal_access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Portal Access
+         * @description Run the set_portal_access command as the signed-in staff user.
+         */
+        post: operations["command_set_portal_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/set_residency": {
         parameters: {
             query?: never;
@@ -911,6 +973,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal-invites/{invite_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Invite Link
+         * @description Take the link of a usable invite, to hand to the owner. A POST,
+         *     because each taking is recorded in the audit log under the staff
+         *     member's name.
+         */
+        post: operations["portal_api_take_invite_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate
+         * @description Set a password with a link, and sign its person in, whoever the
+         *     browser was signed in as before.
+         */
+        post: operations["portal_api_activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite Details
+         * @description Whose password a link sets, for a link that still works.
+         */
+        post: operations["portal_api_invite_details"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal Login
+         * @description Sign an owner in to one company's portal, with email and password.
+         */
+        post: operations["portal_api_portal_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal Logout
+         * @description End the owner's session.
+         */
+        post: operations["portal_api_portal_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal Me
+         * @description The signed-in owner and the company that manages their home.
+         */
+        get: operations["portal_api_portal_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal Units
+         * @description Every unit the signed-in person owns today, with what it owes or has
+         *     in credit: by association name, then unit label, both by code point,
+         *     then unit.
+         */
+        get: operations["portal_api_portal_units"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/units/{unit_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal Activity
+         * @description The charges and payments of a unit the signed-in person owns today,
+         *     from the day their ownership began to today, newest first, one page at
+         *     a time. What happened before that day is not listed: it is the one
+         *     figure the units list gives as brought forward.
+         */
+        get: operations["portal_api_portal_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/proposals": {
         parameters: {
             query?: never;
@@ -935,6 +1165,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivateIn */
+        ActivateIn: {
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /** ActivityItemOut */
+        ActivityItemOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Description */
+            description: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "charge" | "payment";
+        };
+        /** ActivityPage */
+        ActivityPage: {
+            /** Items */
+            items: components["schemas"]["ActivityItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** ApproveProposalPayload */
         ApproveProposalPayload: {
             /**
@@ -1574,6 +1835,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["ImportBankStatementResult"];
         };
+        /** Command_invite_owner_Body */
+        Command_invite_owner_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["InviteOwnerPayload"];
+        };
+        /** Command_invite_owner_Response */
+        Command_invite_owner_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["InviteOwnerResult"];
+        };
         /** Command_log_invoice_coding_Body */
         Command_log_invoice_coding_Body: {
             /** Idempotency Key */
@@ -1894,6 +2175,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["SetOwnershipResult"];
         };
+        /** Command_set_portal_access_Body */
+        Command_set_portal_access_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetPortalAccessPayload"];
+        };
+        /** Command_set_portal_access_Response */
+        Command_set_portal_access_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetPortalAccessResult"];
+        };
         /** Command_set_residency_Body */
         Command_set_residency_Body: {
             /** Idempotency Key */
@@ -2168,6 +2469,36 @@ export interface components {
              */
             statement_id: string;
         };
+        /** InviteDetailsOut */
+        InviteDetailsOut: {
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+        };
+        /** InviteOwnerPayload */
+        InviteOwnerPayload: {
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+        };
+        /** InviteOwnerResult */
+        InviteOwnerResult: {
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Invite Id
+             * Format: uuid
+             */
+            invite_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new" | "reset";
+        };
         /**
          * InvoiceCodedOut
          * @description An account or a fund, by code and name.
@@ -2301,6 +2632,11 @@ export interface components {
             status: "pending" | "approved" | "rejected";
             vendor: components["schemas"]["InvoiceNamedOut"];
         };
+        /** LinkOut */
+        LinkOut: {
+            /** Path */
+            path: string;
+        };
         /** LogInvoiceCodingPayload */
         LogInvoiceCodingPayload: {
             /**
@@ -2415,6 +2751,65 @@ export interface components {
              */
             bank_account_id: string;
         };
+        /** OwnerInviteOut */
+        OwnerInviteOut: {
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "new" | "reset";
+        };
+        /** OwnerOut */
+        OwnerOut: {
+            /** Access Changed At */
+            access_changed_at: string | null;
+            invite: components["schemas"]["OwnerInviteOut"] | null;
+            /** Last Invite Id */
+            last_invite_id: string | null;
+            person: components["schemas"]["OwnerPersonOut"];
+            /**
+             * Portal
+             * @enum {string}
+             */
+            portal: "none" | "invited" | "active" | "disabled";
+            unit: components["schemas"]["OwnerUnitRef"];
+        };
+        /** OwnerPage */
+        OwnerPage: {
+            /** Items */
+            items: components["schemas"]["OwnerOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** OwnerPersonOut */
+        OwnerPersonOut: {
+            /** Email */
+            email: string | null;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** OwnerUnitRef */
+        OwnerUnitRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** PageParams */
         PageParams: {
             /** Cursor */
@@ -2488,6 +2883,87 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "closed";
+        };
+        /** PortalAssociationRef */
+        PortalAssociationRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PortalLoginIn */
+        PortalLoginIn: {
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** PortalMeOut */
+        PortalMeOut: {
+            company: components["schemas"]["CompanyOut"];
+            /** Email */
+            email: string;
+            person: components["schemas"]["PortalPersonOut"];
+        };
+        /** PortalPersonOut */
+        PortalPersonOut: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** PortalUnitOut */
+        PortalUnitOut: {
+            association: components["schemas"]["PortalAssociationRef"];
+            /** Balance Cents */
+            balance_cents: number;
+            /** Brought Forward Cents */
+            brought_forward_cents: number;
+            /** Has Ledger */
+            has_ledger: boolean;
+            /**
+             * Owned Since
+             * Format: date
+             */
+            owned_since: string;
+            unit: components["schemas"]["PortalUnitRef"];
+        };
+        /** PortalUnitRef */
+        PortalUnitRef: {
+            /** City */
+            city: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Postal Code */
+            postal_code: string;
+            /** Street */
+            street: string;
+        };
+        /** PortalUnitsOut */
+        PortalUnitsOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["PortalUnitOut"][];
         };
         /**
          * PostJournalEntryLinePayload
@@ -2880,6 +3356,21 @@ export interface components {
             /** Ownership Ids */
             ownership_ids: string[];
         };
+        /** SetPortalAccessPayload */
+        SetPortalAccessPayload: {
+            /** Active */
+            active: boolean;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+        };
+        /** SetPortalAccessResult */
+        SetPortalAccessResult: {
+            /** Active */
+            active: boolean;
+        };
         /** SetResidencyPayload */
         SetResidencyPayload: {
             /** Person Ids */
@@ -2963,6 +3454,11 @@ export interface components {
              * @enum {string}
              */
             role: "admin" | "manager" | "accountant" | "read_only";
+        };
+        /** TokenIn */
+        TokenIn: {
+            /** Token */
+            token: string;
         };
         /** TransferBetweenFundsPayload */
         TransferBetweenFundsPayload: {
@@ -3089,6 +3585,16 @@ export interface components {
              */
             vendor_id: string;
         };
+        /** WeakPasswordOut */
+        WeakPasswordOut: {
+            /**
+             * Error
+             * @constant
+             */
+            error: "weak_password";
+            /** Messages */
+            messages: string[];
+        };
     };
     responses: never;
     parameters: never;
@@ -3174,6 +3680,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    portal_api_list_owners: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerPage"];
                 };
             };
             /** @description Not Found */
@@ -4116,6 +4656,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_import_bank_statement_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_invite_owner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_invite_owner_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_invite_owner_Response"];
                 };
             };
             /** @description Forbidden */
@@ -5269,6 +5878,75 @@ export interface operations {
             };
         };
     };
+    command_set_portal_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_portal_access_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_portal_access_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_set_residency: {
         parameters: {
             query?: never;
@@ -5685,6 +6363,273 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffUserOut"];
+                };
+            };
+        };
+    };
+    portal_api_take_invite_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    portal_api_activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMeOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeakPasswordOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    portal_api_invite_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDetailsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    portal_api_portal_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalLoginIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    portal_api_portal_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portal_api_portal_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMeOut"];
+                };
+            };
+        };
+    };
+    portal_api_portal_units: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalUnitsOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    portal_api_portal_activity: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

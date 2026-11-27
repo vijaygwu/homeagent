@@ -157,6 +157,9 @@ def expected_counts(world: Json) -> dict[str, int]:
         # The loader takes in no email.
         "inbound_email": 0,
         "invoice_coding": 0,
+        # The loader makes no login to the owner portal and invites nobody.
+        "portal_user": 0,
+        "portal_invite": 0,
     }
 
 

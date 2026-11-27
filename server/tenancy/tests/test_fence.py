@@ -31,14 +31,17 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 35 commands per company: each leaves a stored
+    # Child 2. The fixture runs 36 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
+    # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
+    # the owner's password is set outside the action layer, by
+    # portal/logins.py, which writes its own.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 35),
-    "audit_entry": ("company_id", 36),
+    "command_result": ("company_id", 36),
+    "audit_entry": ("company_id", 38),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -83,6 +86,11 @@ FENCED_TABLES = {
     # proposal comes of it.
     "inbound_email": ("company_id", 1),
     "invoice_coding": ("company_id", 1),
+    # M3 piece 1. One more command, and one use of a link: the first person
+    # is invited to the owner portal by the admin and sets a password, so
+    # each company holds one invite and one login.
+    "portal_user": ("company_id", 1),
+    "portal_invite": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -155,6 +163,11 @@ SAME_COMPANY_REFERENCES = {
     ("invoice_coding", "email_id", "inbound_email"),
     ("invoice_coding", "agent_id", "agent"),
     ("invoice_coding", "proposal_id", "proposal"),
+    # M3 piece 1: every reference the two portal tables make.
+    ("portal_invite", "person_id", "person"),
+    ("portal_invite", "invited_by_id", "staff_user"),
+    ("portal_user", "person_id", "person"),
+    ("portal_user", "password_invite_id", "portal_invite"),
 }
 
 

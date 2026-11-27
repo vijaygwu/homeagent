@@ -82,5 +82,6 @@ def test_no_axes_middleware_and_no_admin() -> None:
     assert module.AUTHENTICATION_BACKENDS == [
         "axes.backends.AxesStandaloneBackend",
         "accounts.backends.StaffBackend",
+        "portal.backends.PortalBackend",
     ]
     assert module.PASSWORD_HASHERS[0].endswith("Argon2PasswordHasher")
