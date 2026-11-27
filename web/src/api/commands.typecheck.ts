@@ -4,6 +4,7 @@
 // 2 vendor payment commands of M1 child 6, the 7 bank commands of M1
 // child 7, the 2 commands of the invoice agent, the 2 portal commands of
 // M3 piece 1 and adopt_budget of M1 child 8
+// and record_document of M2 piece 1
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -865,6 +866,52 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // record_document. A document is recorded whole, as numbered sections; an
+  // amendment names the document it amends, and no other kind does.
+  const recordedDocument = await api.POST("/api/commands/record_document", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        kind: "amendment",
+        title: "First Amendment to Declaration of Abbott Townhomes",
+        effective_date: "2023-01-01",
+        amends_document_id: id,
+        sections: [
+          {
+            number: "4.3",
+            heading: "Assessments: Late Fees",
+            body: "Section 4.3 of the Declaration is replaced in full.",
+          },
+        ],
+      },
+    },
+  });
+  const documentId: string | undefined =
+    recordedDocument.data?.result.document_id;
+  const sectionCount: number | undefined =
+    recordedDocument.data?.result.section_count;
+  await api.POST("/api/commands/record_document", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        // @ts-expect-error kind is one of the six kinds of document
+        kind: "policy",
+        title: "Declaration of Abbott Townhomes",
+        effective_date: "2020-01-01",
+        amends_document_id: null,
+        sections: [
+          {
+            number: "1.1",
+            heading: "Definitions: Terms",
+            body: "What the words mean.",
+          },
+        ],
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -890,5 +937,7 @@ export async function commandBodiesTypeCheck() {
     inviteKind,
     accessActive,
     budgetId,
+    documentId,
+    sectionCount,
   };
 }

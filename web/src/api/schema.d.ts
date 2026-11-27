@@ -87,6 +87,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/document-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Documents
+         * @description Up to twenty sections of one association's documents that match the
+         *     text asked for, best first, each with a part of its body.
+         */
+        get: operations["documents_api_search_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Documents
+         * @description Every document of one association, with the amendments of each. Not
+         *     paged: an association has few.
+         */
+        get: operations["documents_api_list_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/income-statement": {
         parameters: {
             query?: never;
@@ -756,6 +798,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Document
+         * @description Run the record_document command as the signed-in staff user.
+         */
+        post: operations["command_record_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_owner_payment": {
         parameters: {
             query?: never;
@@ -1010,6 +1072,27 @@ export interface paths {
          * @description Run the update_vendor command as the signed-in staff user.
          */
         post: operations["command_update_vendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Document
+         * @description One document with its sections in order, each with the amendment
+         *     that now stands in its place, if one does.
+         */
+        get: operations["documents_api_read_document"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2256,6 +2339,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["RecordBankItemResult"];
         };
+        /** Command_record_document_Body */
+        Command_record_document_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordDocumentPayload"];
+        };
+        /** Command_record_document_Response */
+        Command_record_document_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordDocumentResult"];
+        };
         /** Command_record_owner_payment_Body */
         Command_record_owner_payment_Body: {
             /** Idempotency Key */
@@ -2631,6 +2734,118 @@ export interface components {
         DetailOut: {
             /** Detail */
             detail: string;
+        };
+        /** DocumentHitOut */
+        DocumentHitOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Heading */
+            heading: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment";
+            /** Number */
+            number: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Snippet */
+            snippet: string;
+            /** Title */
+            title: string;
+        };
+        /** DocumentItemOut */
+        DocumentItemOut: {
+            /** Amended By */
+            amended_by: string[];
+            /** Amends Document Id */
+            amends_document_id: string | null;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment";
+            /** Recorded At */
+            recorded_at: string;
+            /** Section Count */
+            section_count: number;
+            /** Title */
+            title: string;
+        };
+        /** DocumentListOut */
+        DocumentListOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Items */
+            items: components["schemas"]["DocumentItemOut"][];
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /** Amended By */
+            amended_by: string[];
+            /** Amends Document Id */
+            amends_document_id: string | null;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment";
+            /** Recorded At */
+            recorded_at: string;
+            /** Section Count */
+            section_count: number;
+            /** Sections */
+            sections: components["schemas"]["DocumentSectionOut"][];
+            /** Title */
+            title: string;
+        };
+        /** DocumentSearchOut */
+        DocumentSearchOut: {
+            /** Items */
+            items: components["schemas"]["DocumentHitOut"][];
+        };
+        /** DocumentSearchParams */
+        DocumentSearchParams: {
+            /** Q */
+            q: string;
+        };
+        /** DocumentSectionOut */
+        DocumentSectionOut: {
+            /** Body */
+            body: string;
+            /** Heading */
+            heading: string;
+            /** Number */
+            number: string;
+            replaced_by: components["schemas"]["ReplacedByOut"] | null;
         };
         /** ErrorOut */
         ErrorOut: {
@@ -3528,6 +3743,53 @@ export interface components {
              */
             entry_id: string;
         };
+        /** RecordDocumentPayload */
+        RecordDocumentPayload: {
+            /** Amends Document Id */
+            amends_document_id?: string | null;
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "declaration" | "bylaws" | "rules" | "insurance_summary" | "reserve_study" | "amendment";
+            /** Sections */
+            sections: components["schemas"]["RecordDocumentSectionPayload"][];
+            /** Title */
+            title: string;
+        };
+        /** RecordDocumentResult */
+        RecordDocumentResult: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Section Count */
+            section_count: number;
+        };
+        /**
+         * RecordDocumentSectionPayload
+         * @description One section. Each text is stripped of surrounding white space, as
+         *     every payload string is, and what is inside it is kept as given.
+         */
+        RecordDocumentSectionPayload: {
+            /** Body */
+            body: string;
+            /** Heading */
+            heading: string;
+            /** Number */
+            number: string;
+        };
         /** RecordOwnerPaymentPayload */
         RecordOwnerPaymentPayload: {
             /** Amount Cents */
@@ -3631,6 +3893,16 @@ export interface components {
              * @constant
              */
             status: "rejected";
+        };
+        /** ReplacedByOut */
+        ReplacedByOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Title */
+            title: string;
         };
         /** ReverseJournalEntryPayload */
         ReverseJournalEntryPayload: {
@@ -4119,6 +4391,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    documents_api_search_documents: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    documents_api_list_documents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentListOut"];
                 };
             };
             /** @description Not Found */
@@ -6029,6 +6365,75 @@ export interface operations {
             };
         };
     };
+    command_record_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_document_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_document_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_owner_payment: {
         parameters: {
             query?: never;
@@ -6922,6 +7327,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    documents_api_read_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };
