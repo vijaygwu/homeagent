@@ -52,7 +52,7 @@ For the board packet:
 19. **Versions, never replacement.**
 20. **The summary is worked out from the parts saved beside it,** so it cannot disagree with them.
 21. **An agent may make a packet.** It moves no money and changes nothing in the books, and making it is the plan's agent 4.
-22. **Print from the browser.** A print style gives a new page per section and keeps a table row whole; a table's heading repeats on each page by the browser's own default. A PDF file needs a renderer on the server, which is a dependency for later.
+22. **Print from the browser.** A print style gives a new page per section, but for the note, which follows the cover, and keeps a table row whole; a table's heading repeats on each page by the browser's own default. A PDF file needs a renderer on the server, which is a dependency for later.
 23. **Money only.** Violations, work orders and requests join when those modules exist.
 
 For building in parallel:
