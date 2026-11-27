@@ -40,6 +40,18 @@ check:
 	scripts/check_invoice_inbox.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 
+# The proof that every association of the world closes all 24 months and
+# both fiscal years (docs/specs/m1-9-year-end.md). It is not part of
+# `make check`: at full scale it issues some 250,000 commands. It wipes the
+# development database of the project it runs in. SCALE is `full` or
+# `small`, and JOBS the number of shards run side by side; the two defaults
+# are for this target alone.
+.PHONY: check-years
+check-years: SCALE ?= full
+check-years: JOBS ?= 4
+check-years:
+	SCALE=$(SCALE) JOBS=$(JOBS) scripts/check_all_months.sh
+
 .PHONY: world
 world: build
 	$(COMPOSE) run --rm server uv run manage.py generate_world --seed $(SEED) --scale $(SCALE) --out /repo/var/world/seed-$(SEED)-$(SCALE)

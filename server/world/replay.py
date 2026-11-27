@@ -1,5 +1,6 @@
 """Runs one association's money events through the ledger's commands,
-reconciles a month's bank statements for it, and closes a month for it.
+reconciles a month's bank statements for it, closes a month for it, opens
+its next twelve months and closes a fiscal year for it.
 
 `replay()` reads world.json, id-map.json and events.jsonl from a folder,
 sets up the association's ledger, opens a bank account behind each of its
@@ -29,9 +30,23 @@ reconciles each account, one command per transaction.
 
 This module is also the one place outside the loader and the tests that
 builds the system actor: `manage.py close_month`, `manage.py
-reconcile_month` and `manage.py adopt_world_budget` get it here too. The
-last runs `adopt_world_budget()`, which adopts the world's budget for one
-year in one `adopt_budget` call and is no part of `replay()`.
+reconcile_month`, `manage.py adopt_world_budget`, `manage.py open_year`,
+`manage.py close_year` and `manage.py prove_years` get it here too. The
+third runs `adopt_world_budget()`, which adopts the world's budget for one
+year in one `adopt_budget` call and is no part of `replay()`. `open_year()`
+and `close_year()` each run one command of the year end, `open_next_year`
+and `close_fiscal_year`, as the system actor, as `close_month()` closes a
+month: see "The world: replay, oracles and `verify_year_end`" in
+docs/specs/m1-9-year-end.md.
+
+Each function reads the files it needs from the folder. A caller that has
+read them already, such as `manage.py prove_years`, which takes one
+association through 24 months in one process, hands them over by keyword
+instead: a `Target`, and for the two functions that read events.jsonl the
+association's events as a list in file order. `replay()` also takes the
+name of the report file it writes, so that two replays running at once
+need never write one file. Called without those keywords, every function
+behaves as it did before they existed.
 """
 
 import calendar
@@ -181,11 +196,13 @@ def read_target(folder: Path, association_key: str) -> Target:
     )
 
 
-def read_replay_report(folder: Path) -> list[Json]:
-    """The runs recorded in replay-report.json, oldest first; none when
-    there is no such file. A file that is not a JSON array of objects raises
-    ReplayError naming its path."""
-    path = folder / REPLAY_REPORT_FILE
+def read_replay_report(
+    folder: Path, report_file: str | Path = REPLAY_REPORT_FILE
+) -> list[Json]:
+    """The runs recorded in replay-report.json, or in the report file named,
+    oldest first; none when there is no such file. A file that is not a
+    JSON array of objects raises ReplayError naming its path."""
+    path = folder / report_file
     if not path.exists():
         return []
     try:
@@ -221,6 +238,20 @@ def association_events(
             # Dates are written YYYY-MM-DD, so they compare as text.
             if event["association"] == association_key and event["date"] <= last_day:
                 yield event
+
+
+def _events_through(
+    events: list[Json] | None, path: Path, association_key: str, through: date
+) -> Iterator[Json]:
+    """The events of one association dated on or before `through`, in file
+    order: from the list a caller has already read, or from the file."""
+    if events is None:
+        yield from association_events(path, association_key, through)
+        return
+    last_day = through.isoformat()
+    for event in events:
+        if event["association"] == association_key and event["date"] <= last_day:
+            yield event
 
 
 # The commands
@@ -418,10 +449,19 @@ def replay(
     association_key: str,
     through: date,
     batch_size: int = DEFAULT_BATCH_SIZE,
+    *,
+    report_file: str | Path = REPLAY_REPORT_FILE,
+    target: Target | None = None,
+    events: list[Json] | None = None,
 ) -> Json:
     """Record every money event of one association dated on or before
     `through`, or finish recording them. Returns the entry this run added
-    to replay-report.json.
+    to replay-report.json, or to the file `report_file` names inside the
+    folder.
+
+    `target` and `events` are what a caller has already read: the
+    association as `read_target` gives it, and its events in file order,
+    of any date. Without them the files are read here.
 
     Raises ReplayError when the replay cannot go on: a command that ends
     in anything but `executed`, an approval or a payment of a bill that is
@@ -432,10 +472,11 @@ def replay(
         raise ReplayError("the batch size must be at least 1")
     # 1. Read the files before anything changes: one that is missing or does
     # not parse stops the replay here.
-    target = read_target(folder, association_key)
-    report = read_replay_report(folder)
+    if target is None:
+        target = read_target(folder, association_key)
+    report = read_replay_report(folder, report_file)
     events_path = folder / EVENTS_FILE
-    if not events_path.exists():
+    if events is None and not events_path.exists():
         raise ReplayError(f"{events_path} does not exist; run generate_world first")
     actor = system_actor(target.company_id)
     staff: dict[str, Actor] = {}
@@ -453,7 +494,7 @@ def replay(
     # command are counted and take no place in one.
     def money_events() -> Iterator[Json]:
         nonlocal skipped
-        for event in association_events(events_path, association_key, through):
+        for event in _events_through(events, events_path, association_key, through):
             if event["type"] in EVENT_COMMANDS:
                 yield event
             else:
@@ -494,7 +535,7 @@ def replay(
         "events_skipped": skipped,
         "elapsed_seconds": round(elapsed, 3),
     }
-    write_json(folder / REPLAY_REPORT_FILE, [*report, entry])
+    write_json(folder / report_file, [*report, entry])
     return entry
 
 
@@ -508,6 +549,14 @@ class Step:
     text: str
     # Whether the command ended `executed`, replayed or not.
     executed: bool
+    # The command's name.
+    command: str = ""
+    # Whether the command was a replay: it returned a stored result and
+    # changed nothing.
+    replayed: bool = False
+    # For a matching, the number of bank lines it matched; zero for every
+    # other command.
+    lines_matched: int = 0
 
 
 def month_span(period: str) -> tuple[date, date]:
@@ -557,7 +606,14 @@ def _statement_payload(
     }
 
 
-def reconcile_month(folder: Path, association_key: str, period: str) -> list[Step]:
+def reconcile_month(
+    folder: Path,
+    association_key: str,
+    period: str,
+    *,
+    target: Target | None = None,
+    events: list[Json] | None = None,
+) -> list[Step]:
     """Reconcile one month of one association's two bank accounts, or
     finish reconciling it: for `operating` and then `reserve`, take in the
     month's statement, match it, record each fee and each interest line
@@ -578,15 +634,19 @@ def reconcile_month(folder: Path, association_key: str, period: str) -> list[Ste
     the other account is still tried. Raises ReplayError when a file is
     missing or does not parse, the association is not there, an account
     has no bank account or the file no statement for the month.
+
+    `target` and `events` are what a caller has already read, as `replay`
+    takes them. Without them the files are read here.
     """
-    target = read_target(folder, association_key)
+    if target is None:
+        target = read_target(folder, association_key)
     events_path = folder / EVENTS_FILE
-    if not events_path.exists():
+    if events is None and not events_path.exists():
         raise ReplayError(f"{events_path} does not exist; run generate_world first")
     first_day, last_day = month_span(period)
     events = [
         event
-        for event in association_events(events_path, association_key, last_day)
+        for event in _events_through(events, events_path, association_key, last_day)
         if event["type"] in ("bank_statement", "bank_transaction")
         and event["date"] >= first_day.isoformat()
     ]
@@ -611,9 +671,11 @@ def reconcile_month(folder: Path, association_key: str, period: str) -> list[Ste
         outcome: CommandOutcome,
         about: str = "",
         after: str = "",
+        lines_matched: int = 0,
     ) -> None:
         """Add the step of a command that ended: `about` names what it was
-        run on, and `after` is what it found or did."""
+        run on, `after` is what it found or did, and `lines_matched` the
+        number of bank lines a matching matched."""
         replayed = " (replayed)" if outcome.replayed else ""
         detail = f": {outcome.detail}" if outcome.detail else ""
         steps.append(
@@ -621,6 +683,9 @@ def reconcile_month(folder: Path, association_key: str, period: str) -> list[Ste
                 f"{association_key} {period} {account}: {command}{about} "
                 f"{_ended(outcome)}{replayed}{detail}{after}",
                 outcome.outcome == "executed",
+                command=command,
+                replayed=outcome.replayed,
+                lines_matched=lines_matched,
             )
         )
 
@@ -688,6 +753,7 @@ def reconcile_month(folder: Path, association_key: str, period: str) -> list[Ste
                 f": matched {matching.result['matched']} lines, "
                 f"{matching.result['unmatched']} left unmatched"
             ),
+            lines_matched=matching.result["matched"],
         )
 
         # 3. Record each fee and each interest line that has no match. One
@@ -753,12 +819,16 @@ def reconcile_month(folder: Path, association_key: str, period: str) -> list[Ste
     return steps
 
 
-def close_month(folder: Path, association_key: str, period: str) -> CommandOutcome:
+def close_month(
+    folder: Path, association_key: str, period: str, *, target: Target | None = None
+) -> CommandOutcome:
     """Run close_period for one association of the world in `folder`, as the
     system actor. A call that has already succeeded is replayed and returns
     its stored result. Raises ReplayError when a file is missing or does not
-    parse, or the association is not there."""
-    target = read_target(folder, association_key)
+    parse, or the association is not there. `target` is the association as
+    a caller has already read it; without it the files are read here."""
+    if target is None:
+        target = read_target(folder, association_key)
     with transaction.atomic():
         set_company(target.company_id)
         return execute(
@@ -771,7 +841,9 @@ def close_month(folder: Path, association_key: str, period: str) -> CommandOutco
         )
 
 
-def adopt_world_budget(folder: Path, association_key: str, year: int) -> CommandOutcome:
+def adopt_world_budget(
+    folder: Path, association_key: str, year: int, *, target: Target | None = None
+) -> CommandOutcome:
     """Run adopt_budget for one association of the world in `folder` and one
     year, as the system actor: the world's budget for that year, which
     `world.budget.world_budget` works out from world.json. The fiscal year
@@ -785,9 +857,12 @@ def adopt_world_budget(folder: Path, association_key: str, year: int) -> Command
 
     Raises ReplayError when a file is missing or does not parse, the
     association is not there, world.json holds no figures for that year, or
-    the association's ledger lacks an account the budget names.
+    the association's ledger lacks an account the budget names. `target` is
+    the association as a caller has already read it; without it the files
+    are read here.
     """
-    target = read_target(folder, association_key)
+    if target is None:
+        target = read_target(folder, association_key)
     try:
         monthly = world_budget(target.world, association_key, year)
     except KeyError as exc:
@@ -823,5 +898,60 @@ def adopt_world_budget(folder: Path, association_key: str, year: int) -> Command
                 ],
             },
             idempotency_key(target.world, "adopt_budget", f"{association_key}:{year}"),
+            system_actor(target.company_id),
+        )
+
+
+def open_year(
+    folder: Path,
+    association_key: str,
+    first_period: str,
+    *,
+    target: Target | None = None,
+) -> CommandOutcome:
+    """Run open_next_year for one association of the world in `folder`, as
+    the system actor: the twelve months from `first_period`, written
+    YYYY-MM, which must be the month after the ledger's last. A call that
+    has already succeeded is replayed and returns its stored result.
+
+    It is a step of its own, like closing a month, and no part of
+    `replay()`. Raises ReplayError when a file is missing or does not
+    parse, or the association is not there. `target` is the association as
+    a caller has already read it; without it the files are read here."""
+    if target is None:
+        target = read_target(folder, association_key)
+    with transaction.atomic():
+        set_company(target.company_id)
+        return execute(
+            "open_next_year",
+            {"association_id": target.association_id, "first_period": first_period},
+            idempotency_key(
+                target.world, "open_next_year", f"{association_key}:{first_period}"
+            ),
+            system_actor(target.company_id),
+        )
+
+
+def close_year(
+    folder: Path, association_key: str, year: int, *, target: Target | None = None
+) -> CommandOutcome:
+    """Run close_fiscal_year for one association of the world in `folder`
+    and the fiscal year that starts in January of `year`, as the system
+    actor, as `close_month` closes a month. A call that has already
+    succeeded is replayed and returns its stored result.
+
+    Raises ReplayError when a file is missing or does not parse, or the
+    association is not there. `target` is the association as a caller has
+    already read it; without it the files are read here."""
+    if target is None:
+        target = read_target(folder, association_key)
+    with transaction.atomic():
+        set_company(target.company_id)
+        return execute(
+            "close_fiscal_year",
+            {"association_id": target.association_id, "fiscal_year": f"{year:04d}-01"},
+            idempotency_key(
+                target.world, "close_fiscal_year", f"{association_key}:{year}"
+            ),
             system_actor(target.company_id),
         )

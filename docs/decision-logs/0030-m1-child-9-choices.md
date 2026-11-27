@@ -54,6 +54,38 @@ Each item is a place where the spec is silent, or where the spec and the code as
 28. **The tests of the two commands share one module of helpers,** `server/ledger/tests/year_end.py`, with the books of one year whose closing entry is written out by hand.
 29. **`web/src/api/commands.typecheck.ts` gained its four calls and three results and nothing else.** Its header comment, which counts the commands the file calls, was left as it is: the spec's table names the calls and the results, and the other two branches add to the same header.
 
+### The replay
+
+30. **`replay` names its report file by `report_file`,** a name inside the folder, `replay-report.json` unless given; `read_replay_report` takes the same name. `prove_years` gives `years/<name>-replay.json`.
+31. **The events a caller hands over are the association's events in file order, of any date.** Each function takes from them what it took from the file: `replay` the events dated by its day, `reconcile_month` the bank's events of its month. One small function, `_events_through`, reads from the list or from the file. `close_month`, `adopt_world_budget`, `open_year` and `close_year` read no event and take a `Target` alone.
+32. **`Step`'s three fields have defaults,** `command=""`, `replayed=False` and `lines_matched=0`, and stand after the two it had, so that a `Step` built as before is what it was. `lines_matched` is the `matched` of a matching's result and zero for every other command.
+33. **`manage.py open_year` and `manage.py close_year` print the three forms `adopt_world_budget` prints** and exit 1 through a `CommandError` that repeats the line, as it does. `--first-period` must be a month written `YYYY-MM` and `--year` a year from 2000 to 2099; neither takes `--expect-replay`, which the spec does not give them.
+
+### `verify_year_end`
+
+34. **Its checks are one function, `year_end_checks(target, year, want)`,** and what the oracles give is one frozen dataclass, `YearEndExpected`, built by `year_end_expected(world, events, association_key, year)`: the closing entry's lines, each fund balance account's amount once the year is closed, December's statements with the oracle's budget, and the balances as of the year's last day. `prove_years` calls both with what it has read.
+35. **`year closed`** holds when the association has a row for `<year>-01` whose actor is the system.
+36. **`closing entry`** compares the entry's date, its kind and its lines as a sorted list of role and signed cents, so a role with two lines fails whatever they add up to. A year for which the oracle gives no line needs no entry: the check then holds when the row has none.
+37. **`next January`** reads the balance sheet through the statement function `verify_statements` uses, compares each fund's result of earlier years with zero and its fund balance accounts, by role, with the first oracle's balance of that role as of the next first of January, sign turned.
+38. **`December statements`** is one check: every check of `statement_checks` for `<year>-12` holds, and December's balance sheet shows each fund ending at the amount the oracle gives its fund balance account once the year is closed. The oracle's amount is used and not the one check 4 found, so that the check does not lean on another's reading.
+39. **`December balances`** compares the stored closing balance of every account role of `<year>-12` with the first oracle's balance as of the year's last day.
+40. **A unit or a vendor of the events that `id-map.json` does not hold ends the command with a `CommandError` naming it,** as `verify_statements` does. Books that are not ready, with no row, entry, period or stored balance, fail their checks and raise nothing. `--year` is from 2000 to 2098.
+
+### `prove_years`
+
+41. **The line for an association that went through:** `<key>: <n> months and <m> years closed and verified; <a> ledger checks, <b> statement checks and <c> year-end checks hold; the replays executed <x> commands; in <s> seconds`.
+42. **The line for a failure,** which is also the command's error: `<key>: <step> for <what it was for> failed: <why>`. For a command, why is how it ended, with its code and detail; for a `ReplayError`, its reason; for checks, how many of how many failed and the first failed check's line.
+43. **The summary prints every problem on a line of its own, then one line of totals,** `<N> shards: <a> associations, <b> months closed, <c> years closed, <d> statements reconciled, <e> ledger checks, <f> statement checks, <g> year-end checks, <h> commands executed by the replays`, and then `the summary holds`, or exits 1 with `the summary does not hold: <k> problems`. Numbers are written without separators, as every other command of the world writes them.
+44. **The summary also requires `id-map.json` to hold every association of `world.json`.** The spec's database half reads "every association of `id-map.json`"; an id map that left one out would let that association pass unread.
+45. **`--summary` with `--through` or with `--expect-replay` is refused.** A shard not written `I/N` with `I` from 1 to `N`, a `--through` that is not a month of 2026 and a `--summary` that is not a number from 1 are refused by the argument parser itself, so they end as any bad argument does: exit 2 from the command line, and a `CommandError` that starts `Error:` in process.
+46. **An association is in shard `I` of `N` when its place in key order, counted from 1, and `I` leave the same remainder divided by `N`.** So shard `N` holds the places that `N` divides.
+47. **`prove_years` builds each association's `Target` itself,** from the `world.json` and `id-map.json` it read once, with `target_of`: the spec's row for `server/world/replay.py` names no such helper there. It reads `events.jsonl` once for each association with the replay's `association_events`.
+48. **What the entry counts.** `statements_reconciled`: the `reconcile_bank_account` steps that ended `executed`, replayed or not. `matchings.executed`: the `match_bank_statement` steps that were not replays, and `lines_matched` what those matched. `other_commands_executed`: every other command outside the two replays that was not a replay: the two adoptions, the openings, the closes of months and years, and the steps of a reconciliation.
+49. **A key that `id-map.json` lacks, met inside a step, fails that step,** with the key named.
+50. **The numbers the summary requires of an association are written out in `prove_years.py`:** 52 and 36 checks a month, 6 a year, 2 statements a month, 3 commands of set-up and the six types of money event. None is imported from the replay or counted from the checks.
+51. **The tests stub through the modules.** `prove_years` and `verify_year_end` call `ledger_checks`, `statement_checks`, `year_end_checks`, `year_end_problems` and the statement functions as attributes of the modules that hold them, and `prove_years` calls `prove_association` as its own module's, so that a test can put a stub in place of each.
+52. **The time of `test_small_world_year_end` is printed by the test and not asserted,** as the amended L9-18 has it.
+
 ## Why
 
 The spec fixes what is built and what must hold. These are the choices it left to the builder, written down so that the next reader does not have to work them out from the code.

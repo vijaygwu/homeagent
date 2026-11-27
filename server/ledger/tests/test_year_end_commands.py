@@ -1145,6 +1145,9 @@ def test_fiscal_year_from_july(world: World, clients: dict[str, ApiClient]) -> N
         close_year_payload(association_id, "2025-07"), "year_open", "close_fiscal_year"
     )
     close(admin, association_id, "2026-06")
+    # July 2026, the first month of the third year in the books, waits for
+    # the second year, though the first is closed.
+    refused(close_payload(association_id, "2026-07"), "prior_year_open", "close_period")
 
     # With the twelve months to June 2026 closed, the year closes with an
     # entry dated 2026-07-01 that carries only those twelve months' result.
