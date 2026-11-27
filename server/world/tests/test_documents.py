@@ -1224,6 +1224,47 @@ def test_an_added_minimum_lease_prohibits_short_stays(small_world: Written) -> N
         assert found_any_case("term of a lease", old["body"])
 
 
+def test_a_superseded_section_is_no_source_of_a_widespread_fact(
+    small_world: Written,
+) -> None:
+    """A section the key lists as superseded is no longer in force, and is
+    not listed as a source of `name`, `city`, `state` or `kind`, though
+    their text is found in it. In the six folders no superseded section
+    holds such a text, so this world gives every association a city whose
+    name is a word of the templates, and amends every late fee: a
+    deliberate break that kept the superseded section was caught by no
+    other test."""
+    world = json.loads(json.dumps(small_world.world))
+    for association in world["associations"]:
+        association["city"] = "Association"
+    script = scripted(amended=0, amended_fact=1)
+    built = build(world, Stream(script * len(world["associations"])))
+    for line in built.facts:
+        key = line["association"]
+        own = [d for d in built.documents if d["association"] == key]
+        sections = sections_of(own)
+        (old,) = line["facts"]["late_fee"]["superseded"]
+        replaced = (old["document"], old["section"])
+        assert replaced[0] == f"{key}:declaration"
+        # The text is found in the superseded section, and in others.
+        assert found("Association", sections[replaced]["body"])
+        city = line["facts"]["city"]
+        assert city["value"] == "Association"
+        cited = [(source["document"], source["section"]) for source in city["sources"]]
+        assert replaced not in cited
+        assert cited == [
+            place
+            for place, section in sections.items()
+            if found("Association", section["body"]) and place != replaced
+        ]
+        assert len(cited) > 10
+        # The amendment's own section, which is in force, is a source when
+        # it holds the text.
+        amendment = (f"{key}:amendment", old["section"])
+        assert found("Association", sections[amendment]["body"])
+        assert amendment in cited
+
+
 # --- D1-4 --------------------------------------------------------------------------
 
 
