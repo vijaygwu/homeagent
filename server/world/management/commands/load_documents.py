@@ -3,6 +3,7 @@ layer."""
 
 from argparse import ArgumentParser
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
@@ -20,8 +21,8 @@ class Command(BaseCommand):
         "Exits 1 at the first command that ends in anything but executed, "
         "with the documents before it recorded and no report written. "
         "Otherwise prints how many commands it issued, executed and "
-        "replayed, and writes documents-report.json. Running it again "
-        "executes nothing."
+        "replayed, and how long that took, and writes "
+        "documents-report.json. Running it again executes nothing."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -29,11 +30,15 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         folder: Path = options["dir"]
+        started = monotonic()
         try:
             report = load_documents(folder)
         except DocumentsLoadError as exc:
             raise CommandError(exc.reason) from exc
+        # The time is printed and not kept: the report holds what the spec
+        # gives it and nothing else.
         self.stdout.write(
             f"{folder}: issued {report['commands_issued']} commands, executed "
-            f"{report['commands_executed']}, replayed {report['commands_replayed']}"
+            f"{report['commands_executed']}, replayed {report['commands_replayed']}, "
+            f"in {monotonic() - started:.3f} seconds"
         )
