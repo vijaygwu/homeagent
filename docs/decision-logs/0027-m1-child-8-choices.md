@@ -1,7 +1,7 @@
 # 0027: Choices made while building M1 child 8, budgets and statements
 
 Date: 2026-11-26
-Decided by: the implementing agent, inside the room `docs/specs/m1-8-budgets-statements.md` leaves. None of these items has been reviewed by the founder. The items under "Where the spec and the existing code did not fit" are the ones to look at first: each is an edit to an existing test that the spec's tables named only in part when it was made. The spec's last amendment names all three.
+Decided by: the implementing agent, inside the room `docs/specs/m1-8-budgets-statements.md` leaves. The founder's session checked the branch on its own on 2026-11-26 (the record is in `docs/progress/m1-child-8.md`), and the founder had it merged that day; the items were not put to the founder one by one. The items under "Where the spec and the existing code did not fit" are the ones to look at first: each is an edit to an existing test that the spec's tables named only in part when it was made. The spec's last amendment names all three.
 
 ## Decision
 
