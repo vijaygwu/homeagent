@@ -1,0 +1,602 @@
+"""manage.py load_demo: the demo's twelve commands in order, the company
+found again on a new disk, and the two flags the check script holds a
+load to (H1-7).
+
+The twelve commands are stubs here: each is recorded and not run, and a
+test says what one of them does in its place. scripts/check_prod.sh runs
+the real ones. The folder holds the tiny world of the loader's tests, of
+one association and two staff members.
+"""
+
+import json
+from collections.abc import Callable
+from io import StringIO
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import OperationalError, ProgrammingError, transaction
+
+from accounts.bootstrap import create_company
+from accounts.models import StaffUser
+from actions.tests.world import table_counts
+from audit.models import AuditEntry
+from conftest import PASSWORD
+from tenancy.context import set_company
+from world import demo
+from world.loader import ID_MAP_FILE
+from world.management.commands import load_demo as command
+from world.tests.loading import (
+    Ran,
+    load,
+    read_json,
+    tiny_dir,
+    tiny_world,
+    write_world_file,
+)
+
+# The first staff email of the tiny world, as of the full one.
+FIRST_EMAIL = "admin@example.com"
+LOAD_REPORT = "load-report.json"
+REPLAY_REPORT = "replay-report.json"
+DOCUMENTS_REPORT = "documents-report.json"
+# The steps that say in a report how many commands they executed.
+REPORTING = (2, 3, 7, 12)
+
+
+def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
+    """The twelve commands as the spec lists them, written out here and not
+    taken from the code."""
+    d = str(folder)
+    month = ["--dir", d, "--association", "assoc-001"]
+    return [
+        ("generate_world", ["--seed", "1", "--scale", "full", "--out", d]),
+        ("load_world", ["--dir", d]),
+        ("replay_events", [*month, "--through", "2025-01-31"]),
+        ("adopt_world_budget", [*month, "--year", "2025"]),
+        ("reconcile_month", [*month, "--period", "2025-01"]),
+        ("close_month", [*month, "--period", "2025-01"]),
+        ("replay_events", [*month, "--through", "2025-02-28"]),
+        ("reconcile_month", [*month, "--period", "2025-02"]),
+        ("close_month", [*month, "--period", "2025-02"]),
+        ("seed_invoice_inbox", ["--dir", d]),
+        ("build_documents", ["--dir", d]),
+        ("load_documents", ["--dir", d]),
+    ]
+
+
+class Stubs:
+    """Stands in for `call_command`: each of the twelve commands is
+    recorded and not run. `during` holds what a step does in its place, by
+    its number from 1: raise, write a file, or add an audit entry."""
+
+    def __init__(self) -> None:
+        self.made: list[tuple[str, list[str]]] = []
+        self.during: dict[int, Callable[[], None]] = {}
+
+    def __call__(self, name: str, *arguments: str, **options: Any) -> None:
+        # The command hands its own output on, and nothing else.
+        assert set(options) == {"stdout", "stderr"}
+        self.made.append((name, list(arguments)))
+        number = len(self.made)
+        if number in self.during:
+            self.during[number]()
+
+
+@pytest.fixture
+def stubs(monkeypatch: pytest.MonkeyPatch) -> Stubs:
+    stubs = Stubs()
+    monkeypatch.setattr(command, "call_command", stubs)
+    return stubs
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    """A folder that holds the tiny world's world.json and nothing else: a
+    new disk after the first step."""
+    return tiny_dir(tmp_path)
+
+
+def run(folder: Path, *flags: str) -> Ran:
+    """Run the command as `manage.py` does: the exit status, and what it
+    printed, the error's line included."""
+    out = StringIO()
+    try:
+        call_command("load_demo", "--dir", str(folder), *flags, stdout=out, stderr=out)
+    except CommandError as exc:
+        return Ran(exc.returncode, out.getvalue() + str(exc))
+    return Ran(0, out.getvalue())
+
+
+def fail_with(error: BaseException) -> Callable[[], None]:
+    def fail() -> None:
+        raise error
+
+    return fail
+
+
+def write_reports(
+    stubs: Stubs, folder: Path, executed: dict[int, int] | None = None
+) -> None:
+    """Make the stubs of steps 2, 3, 7 and 12 write what the real commands
+    write: a run added to load-report.json, two to replay-report.json, and
+    documents-report.json. Each says it executed nothing, but for the steps
+    `executed` names."""
+    counts = {number: 0 for number in REPORTING} | (executed or {})
+
+    def add_run(name: str, number: int) -> Callable[[], None]:
+        def add() -> None:
+            path = folder / name
+            runs = read_json(path) if path.exists() else []
+            run = {
+                "run": len(runs) + 1,
+                "commands_issued": 13,
+                "commands_executed": counts[number],
+                "commands_replayed": 13 - counts[number],
+            }
+            path.write_text(dump(runs + [run]))
+
+        return add
+
+    def write_documents() -> None:
+        report = {
+            "commands_issued": 5,
+            "commands_executed": counts[12],
+            "commands_replayed": 5 - counts[12],
+            "documents": {},
+        }
+        (folder / DOCUMENTS_REPORT).write_text(dump(report))
+
+    stubs.during[2] = add_run(LOAD_REPORT, 2)
+    stubs.during[3] = add_run(REPLAY_REPORT, 3)
+    stubs.during[7] = add_run(REPLAY_REPORT, 7)
+    stubs.during[12] = write_documents
+
+
+def dump(value: Any) -> str:
+    return json.dumps(value)
+
+
+def add_audit_entries(company_id: UUID, count: int) -> None:
+    """What a command that is executed leaves in the audit log, `count`
+    times, for one company."""
+    with transaction.atomic():
+        set_company(company_id)
+        for _ in range(count):
+            AuditEntry.objects.create(
+                company_id=company_id,
+                actor_type="system",
+                actor_id=None,
+                command_name="stand_in",
+                payload={},
+                outcome="executed",
+                request_id=uuid4(),
+            )
+
+
+def gained_line(count: int) -> str:
+    return f"load_demo: all 12 steps ran; the company gained {count} audit entries"
+
+
+@pytest.mark.django_db
+def test_load_demo_runs_its_steps_in_order(stubs: Stubs, folder: Path) -> None:
+    """protects=the demo is loaded by the same commands the gate runs;
+    fails_when=a step is skipped, reordered or run after a failure,
+    `--expect-replay` passes with a command executed, or `--expect-entries`
+    passes with another number of audit entries added;
+    no_claim=the commands are stubs.
+    """
+    steps = expected_steps(folder)
+    # The twelve commands, in order, with the folder it was given. No
+    # company is in the database and the stubs make none, so none is
+    # counted and none gained.
+    ran = run(folder)
+    assert ran.exit_code == 0
+    assert stubs.made == steps
+    assert ran.output.splitlines()[-1] == gained_line(0)
+    assert not (folder / ID_MAP_FILE).exists()
+
+    # It stops at the first that fails and names it.
+    stubs.made.clear()
+    stubs.during[5] = fail_with(CommandError("2 of 9 commands did not end executed"))
+    ran = run(folder)
+    assert ran.exit_code == 1
+    assert stubs.made == steps[:5]
+    last = ran.output.splitlines()[-1]
+    assert last.startswith("load_demo: step 5 (reconcile_month) failed: ")
+    assert "2 of 9 commands did not end executed" in last
+    assert "audit entries" not in ran.output
+    del stubs.during[5]
+
+    # --expect-replay: step 4 is run with that flag, and no other is.
+    # Nothing was loaded when the four reports say that nothing was
+    # executed.
+    stubs.made.clear()
+    write_reports(stubs, folder)
+    ran = run(folder, "--expect-replay")
+    assert ran.exit_code == 0
+    with_flag = [*steps]
+    with_flag[3] = (steps[3][0], [*steps[3][1], "--expect-replay"])
+    assert stubs.made == with_flag
+
+    # It does not pass with a command executed.
+    for name in (LOAD_REPORT, REPLAY_REPORT, DOCUMENTS_REPORT):
+        (folder / name).unlink()
+    stubs.made.clear()
+    write_reports(stubs, folder, {7: 1})
+    ran = run(folder, "--expect-replay")
+    assert ran.exit_code == 1
+    assert stubs.made == with_flag
+    assert ran.output.splitlines()[-2] == gained_line(0)
+    last = ran.output.splitlines()[-1]
+    assert last == "load_demo: --expect-replay: replay_events executed 1 commands"
+
+    # --expect-entries: it passes when the company gained that many audit
+    # entries, here none, and with no other number.
+    stubs.made.clear()
+    stubs.during.clear()
+    assert run(folder, "--expect-entries", "0").exit_code == 0
+    assert stubs.made == steps
+    ran = run(folder, "--expect-entries", "4")
+    assert ran.exit_code == 1
+    assert ran.output.splitlines()[-1] == (
+        "load_demo: --expect-entries 4: the company gained 0 audit entries"
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "error, shown",
+    (
+        (CommandError("it did not work"), "CommandError: it did not work"),
+        # A database's error, as much as a CommandError.
+        (
+            ProgrammingError('relation "document" does not exist'),
+            'ProgrammingError: relation "document" does not exist',
+        ),
+        (
+            OperationalError("server closed\nthe connection"),
+            "server closed the connection",
+        ),
+        (LookupError("no such thing"), "LookupError: no such thing"),
+        # Should a command ever exit that way.
+        (SystemExit(2), "exited with 2"),
+    ),
+    ids=("CommandError", "ProgrammingError", "OperationalError", "LookupError", "exit"),
+)
+@pytest.mark.parametrize("number", (1, 2, 7, 12))
+def test_load_demo_stops_at_the_first_step_that_fails(
+    stubs: Stubs, folder: Path, number: int, error: BaseException, shown: str
+) -> None:
+    """Whatever a step raised, `load_demo` exits 1 with one line that names
+    the step and the error, and runs no later step, with and without the
+    two flags."""
+    steps = expected_steps(folder)
+    stubs.during[number] = fail_with(error)
+    for flags in ((), ("--expect-entries", "0")):
+        stubs.made.clear()
+        ran = run(folder, *flags)
+        assert ran.exit_code == 1
+        assert stubs.made == steps[:number]
+        last = ran.output.splitlines()[-1]
+        assert last.startswith(
+            f"load_demo: step {number} ({steps[number - 1][0]}) failed: "
+        )
+        assert shown in last
+        assert "audit entries" not in ran.output
+
+
+@pytest.mark.django_db
+def test_load_demo_goes_on_after_a_step_that_exits_with_0(
+    stubs: Stubs, folder: Path
+) -> None:
+    """Only an exit with a code other than 0 is a failure."""
+    stubs.during[3] = fail_with(SystemExit(0))
+    ran = run(folder)
+    assert ran.exit_code == 0
+    assert stubs.made == expected_steps(folder)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("number", REPORTING)
+def test_expect_replay_fails_when_any_report_says_a_command_was_executed(
+    stubs: Stubs, folder: Path, number: int
+) -> None:
+    """With `--expect-replay`, all twelve steps run and `load_demo` then
+    exits 1 when any one of the four reports says a command was executed.
+    Without the flag the same reports stop nothing."""
+    write_reports(stubs, folder, {number: 3})
+    ran = run(folder, "--expect-replay")
+    assert ran.exit_code == 1
+    assert len(stubs.made) == 12
+    name = expected_steps(folder)[number - 1][0]
+    last = ran.output.splitlines()[-1]
+    assert last == f"load_demo: --expect-replay: {name} executed 3 commands"
+
+    for report in (LOAD_REPORT, REPLAY_REPORT, DOCUMENTS_REPORT):
+        (folder / report).unlink()
+    assert run(folder).exit_code == 0
+
+
+@pytest.mark.django_db
+def test_expect_replay_stops_where_a_step_fails(stubs: Stubs, folder: Path) -> None:
+    """With `--expect-replay` a step that fails still stops the run where it
+    is. That is what happens at step 4 on a database that had no budget:
+    `adopt_world_budget --expect-replay` adopts it and then fails."""
+    write_reports(stubs, folder)
+    line = "assoc-001 2025: adopt_budget ended executed"
+    stubs.during[4] = fail_with(CommandError(line))
+    ran = run(folder, "--expect-replay", "--expect-entries", "0")
+    assert ran.exit_code == 1
+    assert len(stubs.made) == 4
+    assert stubs.made[3][1][-1] == "--expect-replay"
+    last = ran.output.splitlines()[-1]
+    assert last.startswith("load_demo: step 4 (adopt_world_budget) failed: ")
+    assert line in last
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("number", REPORTING)
+def test_expect_replay_never_reads_an_older_run(
+    stubs: Stubs, folder: Path, number: int
+) -> None:
+    """A step that wrote no run in its report fails the load at that step:
+    a run an earlier load left there is not read in its place."""
+    write_reports(stubs, folder)
+    assert run(folder, "--expect-replay").exit_code == 0
+    # The reports of that run are still there. Now one step writes none.
+    del stubs.during[number]
+    if number == 12:
+        (folder / DOCUMENTS_REPORT).unlink()
+    stubs.made.clear()
+    ran = run(folder, "--expect-replay")
+    assert ran.exit_code == 1
+    assert len(stubs.made) == number
+    assert f"load_demo: step {number} (" in ran.output.splitlines()[-1]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "added, expected, exit_code",
+    ((0, 0, 0), (1, 0, 1), (4, 4, 0), (3, 4, 1), (5, 4, 1), (4, 0, 1)),
+)
+def test_expect_entries_holds_the_load_to_a_number_of_audit_entries(
+    stubs: Stubs, folder: Path, added: int, expected: int, exit_code: int
+) -> None:
+    """With `--expect-entries N` it exits 0 when all twelve steps ran and
+    its company has exactly N more audit entries after the last step than
+    before the second, and 1 otherwise. An entry added to another company
+    changes neither the count nor the exit code. It prints how many the
+    company gained."""
+    with transaction.atomic():
+        company_id, _ = create_company("The demo's own", "first@example.com", PASSWORD)
+        other_id, _ = create_company("Another", "second@example.com", PASSWORD)
+    # The loader's file names the company, and no step removes it here.
+    (folder / ID_MAP_FILE).write_text(dump({"company": str(company_id)}))
+    # An entry before the second step is not one the load gained.
+    stubs.during[1] = lambda: add_audit_entries(company_id, 2)
+    stubs.during[5] = lambda: add_audit_entries(company_id, added)
+    stubs.during[6] = lambda: add_audit_entries(other_id, 3)
+
+    ran = run(folder, "--expect-entries", str(expected))
+    assert ran.exit_code == exit_code
+    assert len(stubs.made) == 12
+    lines = ran.output.splitlines()
+    assert gained_line(added) in lines
+    if exit_code:
+        assert lines[-1] == (
+            f"load_demo: --expect-entries {expected}: the company gained "
+            f"{added} audit entries"
+        )
+    else:
+        assert lines[-1] == gained_line(added)
+
+    # Both flags together, and each holds: here a replay that executed two
+    # commands fails the load whatever the count of entries is.
+    stubs.made.clear()
+    write_reports(stubs, folder, {3: 2})
+    ran = run(folder, "--expect-replay", "--expect-entries", str(expected))
+    assert ran.exit_code == 1
+    assert len(stubs.made) == 12
+    last = ran.output.splitlines()[-1]
+    assert "--expect-replay: replay_events executed 2 commands" in last
+    assert ("--expect-entries" in last) == bool(exit_code)
+
+
+@pytest.mark.django_db
+def test_load_demo_finds_its_company_again(
+    stubs: Stubs, folder: Path, staff_password: str
+) -> None:
+    """protects=a deploy on a new disk continues the load that is there, and
+    never loads into a company that holds something else;
+    fails_when=the company's id is not written, it is written for a company
+    with another world's data, or an existing file is overwritten;
+    no_claim=the commands are stubs.
+    """
+    # The tiny world is loaded for real, and its disk is then lost: the
+    # database holds the company, and the folder only world.json again.
+    assert load(folder).exit_code == 0
+    company = read_json(folder / ID_MAP_FILE)["company"]
+    (folder / ID_MAP_FILE).unlink()
+    (folder / LOAD_REPORT).unlink()
+    set_company(company)
+    rows = table_counts()
+    assert rows["association"] == 1
+
+    # The first staff member's company holds a stored result under the
+    # loader's key for the world's first entity command: its id is written
+    # for the loader, with no other key, before step 2.
+    seen: list[Any] = []
+    stubs.during[2] = lambda: seen.append(read_json(folder / ID_MAP_FILE))
+    ran = run(folder, "--expect-entries", "0")
+    assert ran.exit_code == 0
+    assert seen == [{"company": company}]
+    assert len(stubs.made) == 12
+    assert read_json(folder / ID_MAP_FILE) == {"company": company}
+    # The company's entries were counted, before and after: 13 commands and
+    # two staff members, and none gained.
+    assert gained_line(0) in ran.output.splitlines()
+
+    # With a file already there it leaves it, whatever it holds.
+    stubs.made.clear()
+    seen.clear()
+    other = {"company": str(uuid4()), "staff": {"staff-admin": "kept"}}
+    (folder / ID_MAP_FILE).write_text(dump(other))
+    assert run(folder).exit_code == 0
+    assert seen == [other]
+    assert read_json(folder / ID_MAP_FILE) == other
+
+    # The same emails, and the company holds another world: here the same
+    # seed at another scale, whose keys are others. It has an association
+    # and no stored result of this world's first command, so nothing is
+    # written and no further step is run. The loader alone would have
+    # refused here too.
+    (folder / ID_MAP_FILE).unlink()
+    write_world_file(folder, tiny_world() | {"scale": "full"})
+    stubs.made.clear()
+    seen.clear()
+    ran = run(folder)
+    assert ran.exit_code == 1
+    assert [name for name, _ in stubs.made] == ["generate_world"]
+    assert not (folder / ID_MAP_FILE).exists()
+    last = ran.output.splitlines()[-1]
+    assert last.startswith("load_demo: find company failed: ")
+    assert "something other than this world" in last
+    # Nothing in the database changed in any of the three runs.
+    set_company(company)
+    assert table_counts() == rows
+
+
+@pytest.mark.django_db
+def test_load_demo_continues_in_a_company_with_no_association(
+    stubs: Stubs, folder: Path
+) -> None:
+    """A load that died before its first command left a company with the
+    world's first staff email and no association: its id is written, and
+    the load goes on there."""
+    with transaction.atomic():
+        company_id, _ = create_company("Died early", FIRST_EMAIL, PASSWORD)
+    seen: list[Any] = []
+    stubs.during[2] = lambda: seen.append(read_json(folder / ID_MAP_FILE))
+    ran = run(folder, "--expect-entries", "0")
+    assert ran.exit_code == 0
+    assert seen == [{"company": str(company_id)}]
+    assert len(stubs.made) == 12
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("member", ("none", "another email", "not active"))
+def test_load_demo_goes_on_when_no_active_staff_member_has_the_email(
+    stubs: Stubs, folder: Path, member: str
+) -> None:
+    """With no staff member of the world's first email, and with one who is
+    not active, `load_demo` writes nothing and goes on: the loader's step
+    is then a first load, or the loader's own refusal."""
+    if member != "none":
+        email = FIRST_EMAIL if member == "not active" else "someone-else@example.com"
+        with transaction.atomic():
+            company_id, admin_id = create_company("A company", email, PASSWORD)
+            if member == "not active":
+                set_company(company_id)
+                StaffUser.objects.filter(pk=admin_id).update(is_active=False)
+    seen: list[bool] = []
+    stubs.during[2] = lambda: seen.append((folder / ID_MAP_FILE).exists())
+    ran = run(folder, "--expect-entries", "0")
+    assert ran.exit_code == 0
+    assert seen == [False]
+    assert len(stubs.made) == 12
+    assert not (folder / ID_MAP_FILE).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "error",
+    (OperationalError("the connection is gone"), ProgrammingError("no such function")),
+    ids=("OperationalError", "ProgrammingError"),
+)
+def test_load_demo_names_find_company_when_the_database_fails_there(
+    monkeypatch: pytest.MonkeyPatch, stubs: Stubs, folder: Path, error: BaseException
+) -> None:
+    """A database's error while it finds the company exits 1 and names
+    `find company`; step 2 is not run."""
+
+    def no_answer(folder: Path) -> None:
+        raise error
+
+    monkeypatch.setattr(command, "find_company", no_answer)
+    ran = run(folder)
+    assert ran.exit_code == 1
+    assert [name for name, _ in stubs.made] == ["generate_world"]
+    last = ran.output.splitlines()[-1]
+    assert last.startswith("load_demo: find company failed: ")
+    assert str(error) in last
+
+
+@pytest.mark.django_db
+def test_find_company_needs_the_worlds_file(stubs: Stubs, tmp_path: Path) -> None:
+    """With no world.json after step 1, `find company` fails and says which
+    file is missing."""
+    ran = run(tmp_path)
+    assert ran.exit_code == 1
+    assert len(stubs.made) == 1
+    last = ran.output.splitlines()[-1]
+    assert last.startswith("load_demo: find company failed: ")
+    assert "world.json" in last
+
+
+def test_the_demos_steps_are_the_commands_the_check_scripts_run() -> None:
+    """`DEMO_STEPS` holds the twelve commands of the spec, and each is run
+    by one of the four scripts of `make check`, directly or through a
+    Makefile target, with the arguments it has there."""
+    folder = Path("/repo/var/world/seed-1-full")
+    assert demo.DEFAULT_DIR == folder
+    lines = [
+        (step.command, step.command_line(folder, expect_replay=False))
+        for step in demo.DEMO_STEPS
+    ]
+    assert lines == expected_steps(folder)
+    assert [step.report for step in demo.DEMO_STEPS] == [
+        None,
+        LOAD_REPORT,
+        REPLAY_REPORT,
+        None,
+        None,
+        None,
+        REPLAY_REPORT,
+        None,
+        None,
+        None,
+        None,
+        DOCUMENTS_REPORT,
+    ]
+    repository = Path(__file__).resolve().parents[3]
+    scripts = "".join(
+        (repository / "scripts" / name).read_text()
+        for name in (
+            "check_full_world.sh",
+            "check_month_close.sh",
+            "check_invoice_inbox.sh",
+            "check_documents.sh",
+        )
+    )
+    makefile = (repository / "Makefile").read_text()
+    # The three the scripts run through a target of the Makefile.
+    targets = {
+        "generate_world": "make world SEED=1 SCALE=full",
+        "load_world": "make load-world SEED=1 SCALE=full",
+        "build_documents": "make documents SEED=1 SCALE=full",
+        "load_documents": "make load-documents SEED=1 SCALE=full",
+    }
+    for name, arguments in lines:
+        if name in targets:
+            assert targets[name] in scripts
+            assert f"manage.py {name} " in makefile
+        elif name == "replay_events":
+            through = arguments[arguments.index("--through") + 1]
+            assert f"make replay ASSOC=assoc-001 THROUGH={through} SEED=1" in scripts
+            assert "manage.py replay_events " in makefile
+        else:
+            assert f"manage.py {name} {' '.join(arguments)}\n" in scripts

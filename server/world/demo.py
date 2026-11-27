@@ -1,0 +1,241 @@
+"""The demo a hosted copy shows: the made-up company as the four scripts of
+`make check` leave it, and how a load on a new disk finds its company again.
+
+`DEMO_STEPS` are the commands that leave data in
+scripts/check_full_world.sh, scripts/check_month_close.sh,
+scripts/check_invoice_inbox.sh and scripts/check_documents.sh, without
+their checks and second passes. `manage.py load_demo` runs them in this
+order. Run again on a database that holds the demo they load nothing: every
+command of the loader, the two replays, the adoption of the budget and the
+recording of the documents is a replay. No step calls a model: the invoice
+emails are coded by the stand-in.
+
+A host's disk is new on every deploy, and the first step removes the
+loader's files in any case. The loader continues a load only from
+id-map.json, and stops rather than guess when that file is gone and the
+world's staff emails are in use. `find_company` is what stands between the
+two: it asks the database which company the world's first staff member
+belongs to and writes that one id for the loader to continue from, but only
+when that company holds this very world's first stored command or holds no
+association yet. The loader itself is not changed, and what it kept shut
+stays shut.
+
+Nothing here builds an actor: the company is counted and looked at with
+`set_company`, as the loader sets it.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import UUID
+
+from django.db import connection, transaction
+
+from actions.models import CommandResult
+from audit.models import AuditEntry
+from tenancy.context import set_company
+from tenancy.models import Association
+from world.documents import REPORT_FILE as DOCUMENTS_REPORT_FILE
+from world.loader import (
+    ID_MAP_FILE,
+    LOAD_REPORT_FILE,
+    Json,
+    entity_steps,
+    idempotency_key,
+    read_id_map,
+    read_world,
+    write_json,
+)
+from world.replay import REPLAY_REPORT_FILE
+
+# Where the release job writes the world: inside the image, on a disk that
+# is new each time.
+DEFAULT_DIR = Path("/repo/var/world/seed-1-full")
+SEED = "1"
+SCALE = "full"
+# The one association with closed months.
+ASSOCIATION = "assoc-001"
+
+
+# Stands in a step's arguments for the folder the demo is written in.
+FOLDER = "<folder>"
+
+
+@dataclass(frozen=True)
+class DemoStep:
+    """One command of the demo, as `manage.py` would be given it."""
+
+    command: str
+    # The arguments after the command's name, with `FOLDER` for the folder.
+    arguments: tuple[str, ...] = ("--dir", FOLDER)
+    # The file the command adds a run to, or writes, that says how many
+    # commands it executed; None when it writes none.
+    report: str | None = None
+    # Whether the command is given --expect-replay when load_demo is.
+    takes_expect_replay: bool = False
+
+    def command_line(self, folder: Path, expect_replay: bool) -> list[str]:
+        """The arguments after the command's name, for `folder`."""
+        arguments = [str(folder) if word == FOLDER else word for word in self.arguments]
+        if expect_replay and self.takes_expect_replay:
+            arguments.append("--expect-replay")
+        return arguments
+
+
+def _month(command: str, period: str) -> DemoStep:
+    return DemoStep(
+        command, ("--dir", FOLDER, "--association", ASSOCIATION, "--period", period)
+    )
+
+
+def _replay(through: str) -> DemoStep:
+    return DemoStep(
+        "replay_events",
+        ("--dir", FOLDER, "--association", ASSOCIATION, "--through", through),
+        report=REPLAY_REPORT_FILE,
+    )
+
+
+DEMO_STEPS: tuple[DemoStep, ...] = (
+    DemoStep("generate_world", ("--seed", SEED, "--scale", SCALE, "--out", FOLDER)),
+    DemoStep("load_world", report=LOAD_REPORT_FILE),
+    _replay("2025-01-31"),
+    DemoStep(
+        "adopt_world_budget",
+        ("--dir", FOLDER, "--association", ASSOCIATION, "--year", "2025"),
+        takes_expect_replay=True,
+    ),
+    _month("reconcile_month", "2025-01"),
+    _month("close_month", "2025-01"),
+    _replay("2025-02-28"),
+    _month("reconcile_month", "2025-02"),
+    _month("close_month", "2025-02"),
+    DemoStep("seed_invoice_inbox"),
+    DemoStep("build_documents"),
+    DemoStep("load_documents", report=DOCUMENTS_REPORT_FILE),
+)
+# The step the company is found before: the loader's.
+LOADER_COMMAND = "load_world"
+
+
+class DemoError(Exception):
+    """The demo cannot be loaded, for a reason the caller prints."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def find_company(folder: Path) -> UUID | None:
+    """Write id-map.json with the id of the company this world was loaded
+    into, when `folder` holds no such file and the database holds such a
+    company. Returns that id, or None when nothing was written: a file was
+    there already, or no active staff member has the world's first email,
+    and the loader's run is then a first load.
+
+    Raises DemoError when that email belongs to a company that holds
+    something else, such as the world of another scale, whose staff have
+    the same emails. Nothing is written then.
+    """
+    if (folder / ID_MAP_FILE).exists():
+        return None
+    world = read_world(folder)
+    # Written as the loader writes it.
+    email = str(world["staff"][0]["email"]).strip().lower()
+    # Through the function sign-in uses: no company is set yet, and the app
+    # role sees no staff member without one.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT company_id FROM staff_lookup(%s)", [email])
+        row = cursor.fetchone()
+    if row is None:
+        return None
+    company_id: UUID = row[0]
+    steps = entity_steps(world)
+    with transaction.atomic():
+        set_company(company_id)
+        # This world was loaded here, in whole or in part.
+        loaded_here = (
+            bool(steps)
+            and CommandResult.objects.filter(
+                company_id=company_id, idempotency_key=idempotency_key(world, steps[0])
+            ).exists()
+        )
+        # A load died before its first command.
+        empty = not Association.objects.filter(company_id=company_id).exists()
+    if not loaded_here and not empty:
+        raise DemoError(
+            f"the staff email {email} belongs to a company that holds "
+            "something other than this world: it has an association, and no "
+            f"stored result of the first command of seed {world['seed']} at "
+            f"scale {world['scale']}; nothing was loaded"
+        )
+    write_json(folder / ID_MAP_FILE, {"company": str(company_id)})
+    return company_id
+
+
+def audit_entry_count(folder: Path) -> int:
+    """The audit entries of the company id-map.json in `folder` names, as
+    the app role sees them through the fence; 0 when there is no such
+    file. A replayed command writes none, so over a run in which no command
+    was refused the count grows by the commands the run executed and the
+    staff members it made."""
+    id_map = read_id_map(folder)
+    if id_map is None:
+        return 0
+    company_id = UUID(id_map["company"])
+    with transaction.atomic():
+        set_company(company_id)
+        return AuditEntry.objects.filter(company_id=company_id).count()
+
+
+def _read_report(folder: Path, report: str) -> list[Json] | Json | None:
+    """A report file of `folder` as its command wrote it: the list of runs
+    of load-report.json or replay-report.json, or the one object of
+    documents-report.json. None when there is no such file. Raises
+    DemoError when the file is neither."""
+    path = folder / report
+    if not path.exists():
+        return None
+    try:
+        content = json.loads(path.read_bytes())
+    except ValueError as exc:
+        raise DemoError(f"{path} does not parse: {exc}") from exc
+    if isinstance(content, dict):
+        return content
+    if isinstance(content, list) and all(isinstance(run, dict) for run in content):
+        return content
+    raise DemoError(f"{path} does not parse: it holds something other than runs")
+
+
+def runs_recorded(folder: Path, report: str) -> int:
+    """How many runs a report that is a list holds; 0 for one that is
+    missing, and for one that is a single object, which its command
+    writes anew each time."""
+    content = _read_report(folder, report)
+    return len(content) if isinstance(content, list) else 0
+
+
+def run_recorded(folder: Path, report: str, runs_before: int) -> Json:
+    """What the step that has just run wrote in its report: the one run it
+    added to a list that held `runs_before`, or the single object. Raises
+    DemoError when it wrote none, so that an older run is never read for
+    it."""
+    content = _read_report(folder, report)
+    path = folder / report
+    if content is None:
+        raise DemoError(f"{path} was not written")
+    if isinstance(content, dict):
+        return content
+    if len(content) != runs_before + 1:
+        raise DemoError(
+            f"{path} holds {len(content)} runs where {runs_before + 1} were "
+            "expected: the step did not add exactly one"
+        )
+    return content[-1]
+
+
+def commands_executed(run: Json) -> int | None:
+    """How many commands a run says it executed, or None when it does not
+    say."""
+    executed = run.get("commands_executed")
+    return executed if isinstance(executed, int) else None

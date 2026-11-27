@@ -1,0 +1,149 @@
+"""manage.py load_demo: load the demo a hosted copy shows, or find it
+loaded (docs/specs/h1-demo-hosting.md).
+
+It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
+process, and stops at the first that fails. Before the loader's step it
+finds the company this world was loaded into, since a host's disk is new
+on every deploy (`world.demo.find_company`), and it counts the audit
+entries of its company before that step and after the last.
+"""
+
+from argparse import ArgumentParser
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+
+from world.demo import (
+    DEFAULT_DIR,
+    DEMO_STEPS,
+    LOADER_COMMAND,
+    audit_entry_count,
+    commands_executed,
+    find_company,
+    run_recorded,
+    runs_recorded,
+)
+from world.management.commands.wait_for_migrations import one_line
+
+# What is done between two steps, as a failure's line names it.
+FIND_COMPANY = "find company"
+COUNT_ENTRIES = "count audit entries"
+
+
+class Command(BaseCommand):
+    help = (
+        "Write the made-up company for seed 1 at full scale into a folder "
+        "and load it as the four scripts of `make check` leave it: the "
+        "world, January and February 2025 of assoc-001 replayed, "
+        "reconciled and closed with the budget for 2025 adopted, three "
+        "invoice emails coded by the stand-in, and every association's "
+        "governing documents. On a database that holds the demo it loads "
+        "nothing. Exits 1 at the first step that fails, with one line that "
+        "names the step and the error. Prints how many audit entries its "
+        "company gained. --expect-replay also exits 1 unless the loader, "
+        "the two replays, the adoption of the budget and the documents "
+        "executed no command. --expect-entries N also exits 1 unless the "
+        "company gained exactly N audit entries."
+    )
+
+    def add_arguments(self, parser: ArgumentParser) -> None:
+        parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+        parser.add_argument("--expect-replay", action="store_true")
+        parser.add_argument("--expect-entries", type=int, default=None)
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        folder: Path = options["dir"]
+        expect_replay: bool = options["expect_replay"]
+        expect_entries: int | None = options["expect_entries"]
+        entries_before = 0
+        # What each step that writes a report said it executed.
+        executed: list[tuple[str, int | None]] = []
+
+        for number, step in enumerate(DEMO_STEPS, start=1):
+            if step.command == LOADER_COMMAND:
+                # Between the generator's step, which removes the loader's
+                # files, and the loader's: the company, and its entries
+                # before anything is loaded.
+                with self._guarded(FIND_COMPANY):
+                    company_id = find_company(folder)
+                if company_id is not None:
+                    self._say(
+                        f"this world's company is in the database, as "
+                        f"{company_id}: the load continues there"
+                    )
+                with self._guarded(COUNT_ENTRIES):
+                    entries_before = audit_entry_count(folder)
+            name = f"step {number} ({step.command})"
+            arguments = step.command_line(folder, expect_replay)
+            self._say(f"{name} of {len(DEMO_STEPS)}: {' '.join(arguments)}")
+            # A step's report is read only when it must say that nothing
+            # was executed.
+            report = step.report if expect_replay else None
+            with self._guarded(name):
+                runs_before = 0 if report is None else runs_recorded(folder, report)
+                self._run(step.command, arguments)
+                if report is not None:
+                    run = run_recorded(folder, report, runs_before)
+                    executed.append((step.command, commands_executed(run)))
+
+        # All the steps have run, so no command was refused: the difference
+        # is the commands this run executed and the staff members it made.
+        with self._guarded(COUNT_ENTRIES):
+            gained = audit_entry_count(folder) - entries_before
+        self._say(
+            f"all {len(DEMO_STEPS)} steps ran; the company gained {gained} "
+            "audit entries"
+        )
+
+        # Each flag holds by itself, and both when both are given.
+        failures = []
+        loaded = [
+            f"{command} executed "
+            f"{'a number it does not say' if count is None else count} commands"
+            for command, count in executed
+            if count != 0
+        ]
+        if loaded:
+            failures.append(f"--expect-replay: {', '.join(loaded)}")
+        if expect_entries is not None and gained != expect_entries:
+            failures.append(
+                f"--expect-entries {expect_entries}: the company gained "
+                f"{gained} audit entries"
+            )
+        if failures:
+            raise CommandError(f"load_demo: {'; '.join(failures)}")
+
+    def _say(self, text: str) -> None:
+        self.stdout.write(f"load_demo: {text}")
+        self.stdout.flush()
+
+    def _run(self, command: str, arguments: list[str]) -> None:
+        """Run one command of the demo, as `manage.py` would. One that
+        exits with 0 has ended well."""
+        try:
+            call_command(command, *arguments, stdout=self.stdout, stderr=self.stderr)
+        except SystemExit as stopped:
+            if stopped.code not in (0, None):
+                raise
+
+    @contextmanager
+    def _guarded(self, name: str) -> Iterator[None]:
+        """A step, or what is done between two. It fails when it raises an
+        exception of any kind, a database's error as much as a
+        CommandError, or exits with a code other than 0: load_demo then
+        exits 1 with one line that names it and the error, and no later
+        step is run."""
+        try:
+            yield
+        except SystemExit as stopped:
+            raise CommandError(
+                f"load_demo: {name} failed: it exited with {stopped.code!r}"
+            ) from stopped
+        except Exception as error:
+            raise CommandError(
+                f"load_demo: {name} failed: {type(error).__name__}: {one_line(error)}"
+            ) from error
