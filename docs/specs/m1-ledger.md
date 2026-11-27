@@ -38,6 +38,14 @@ A third slice, specified on 2026-11-26, is two pieces built at the same time in 
 | Child 8 | `docs/specs/m1-8-budgets-statements.md` | `m1-8-budgets-statements` | child 7 merged | A budget per fiscal year, and a balance sheet, an income statement against the budget and two aging statements, read on one page. |
 | M3 piece 1 | `docs/specs/m3-1-owner-portal.md` | `m3-1-owner-portal` | child 7 merged | An owner gets a login from an invite link and reads the balance and history of each home they own. |
 
+A fourth slice, specified on 2026-11-26, is three pieces built at the same time in three worktrees. What they share is under "Fourth slice" below.
+
+| Piece | File | Branch | Depends on | One sentence |
+|---|---|---|---|---|
+| Child 9 | `docs/specs/m1-9-year-end.md` | `m1-9-year-end` | child 8 merged | A ledger gets its next twelve months, a fiscal year is closed into the fund balances, and the whole made-up company closes all 24 months in a check of its own. |
+| M2 piece 1 | `docs/specs/m2-1-governing-documents.md` | `m2-1-governing-documents` | child 8 and M3 piece 1 merged | Every association of the world gets its written rules with an answer key, kept as numbered sections that staff can read and search. |
+| M3 piece 2 | `docs/specs/m3-2-board-packet.md` | `m3-2-board-packet` | child 8 merged | A staff member makes a board packet for a closed month, with a note, and it is saved as made and prints. |
+
 Later children of M1, each with its own spec when its turn comes. Nothing below is built now:
 
 | Later child | What it adds |
@@ -46,8 +54,6 @@ Later children of M1, each with its own spec when its turn comes. Nothing below 
 | Corrections | Voiding a charge, reversing a payment, undoing a bank match, reopening a month. |
 | Reserve policies | The two other ways of recording reserve assessments seen in real statements, as a setting per association. |
 | Month-end adjustments | Accruals with reversal, prepaid expenses, allowance for doubtful accounts, write-offs approved by the board. |
-| Year end | Closing revenue and expense into fund balances, opening the next twelve months, prior-period adjustments, fiscal years that do not start in January. |
-| All 24 months | The whole synthetic company closes every month, which is the plan's success criterion for M1. |
 
 ## Current State
 
@@ -302,6 +308,48 @@ Each of the two specs has its own table "Shared files this child may change" or 
 |---|---|---|
 | Child 8 | 12.5 days | about 13.5 hours |
 | M3 piece 1 | 14.5 days | about 15 hours |
+
+These are estimates, not measurements.
+
+## Fourth slice: year end, governing documents and the board packet
+
+Everything above still applies to child 9, to the first piece of M2 and to the second piece of M3, with these additions. The reasons are in `docs/decision-logs/0029`.
+
+### Decisions made by the founder on 2026-11-26 (do not reopen)
+
+| Decision | Choice |
+|---|---|
+| What is built in parallel | All three pieces, each in its own worktree. None uses anything from another's branch. |
+| The proof that all 24 months close | For all 50 associations, in a check of its own, `make check-years`, run by the founder's session before it merges anything that touches the books. Not part of `make check`. |
+| Governing documents | Written for every association of the world, saved in the database, with a staff page to read and search them. Not yet in the owner portal. |
+| The board packet | Made for a closed month and saved as made; a newer version can be made and old ones stay. With a written note from a staff member. |
+
+### Conventions added
+
+- Table names: `ledger_fiscal_year_close` (child 9); `document`, `document_section` (M2 piece 1); `board_packet` (M3 piece 2).
+- A journal entry has an eleventh kind, `year_end`. A line of such an entry counts, in a statement, as before the fiscal year it is dated in.
+- Two more command packages: `documents.commands.` and `packets.commands.`.
+- Error codes this slice adds, each answering 409: those listed in the three specs.
+- Acceptance criteria are numbered `L9-n`, `D1-n` and `P2-n`.
+- Decision logs for the pieces' own choices: `0030`, `0031` and `0032`.
+- Progress files: `docs/progress/m1-child-9.md`, `docs/progress/m2.md` and `docs/progress/m3-piece-2.md`, one per branch.
+
+### Shared files
+
+Each of the three specs has its own table of shared files it may change. Those tables are the founder's sign-off for exactly those changes, and the same rule holds: a change to an existing test may add rows, names and counts, and may not remove an assertion or make one weaker. All three add a command to the fixture and so raise the same two counts in `server/tenancy/tests/test_fence.py`; each states its own count from the 37 and 39 of `main`, and the founder's session adds them up when it merges. Where two branches add to the same file, each adds lines and leaves what is there in its place.
+
+### Known limits that this slice ends, and those it adds
+
+- Ends: a ledger having twelve months and no more; revenue and expenses never being carried into the fund balances; the world having no written rules; nothing saying what a board was given for a month.
+- Adds: a closed year cannot be reopened; a year is opened and closed through commands, with no page; a document cannot be changed once recorded and is recorded only through the command; the world's documents are made up and follow no state's law; a packet holds money only and is printed from the browser.
+
+### Effort
+
+| Piece | Human team | Coding agents |
+|---|---|---|
+| Child 9 | 13.5 days | about 14.5 hours |
+| M2 piece 1 | 16 days | about 16.5 hours |
+| M3 piece 2 | 12.5 days | about 13 hours |
 
 These are estimates, not measurements.
 
