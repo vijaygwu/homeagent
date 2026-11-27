@@ -63,9 +63,6 @@ class Steps:
 
     def __call__(self, name: str, *args: Any, **options: Any) -> None:
         assert args == ()
-        # The command hands its own output on to each step.
-        assert options.pop("stdout") is not None
-        assert options.pop("stderr") is not None
         self.made.append((name, options))
         if name in self.during:
             self.during[name]()

@@ -123,9 +123,11 @@ class Command(BaseCommand):
 
     def _run(self, command: str, arguments: list[str]) -> None:
         """Run one command of the demo, as `manage.py` would. One that
-        exits with 0 has ended well."""
+        exits with 0 has ended well. It prints where this one prints:
+        handing it this command's own output would end each of its lines
+        twice."""
         try:
-            call_command(command, *arguments, stdout=self.stdout, stderr=self.stderr)
+            call_command(command, *arguments)
         except SystemExit as stopped:
             if stopped.code not in (0, None):
                 raise

@@ -123,7 +123,10 @@ class Command(BaseCommand):
         self.stdout.flush()
 
     def _call(self, command: str, **options: Any) -> None:
-        call_command(command, stdout=self.stdout, stderr=self.stderr, **options)
+        """Run a command in this process. It prints where this one prints;
+        handing it this command's own output would end each of its lines
+        twice."""
+        call_command(command, **options)
 
     def _step(self, name: str, run: Callable[[], None]) -> None:
         """Run one step. It fails when it raises an exception of any kind,

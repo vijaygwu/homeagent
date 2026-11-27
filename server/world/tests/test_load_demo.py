@@ -78,8 +78,9 @@ class Stubs:
         self.during: dict[int, Callable[[], None]] = {}
 
     def __call__(self, name: str, *arguments: str, **options: Any) -> None:
-        # The command hands its own output on, and nothing else.
-        assert set(options) == {"stdout", "stderr"}
+        # A command is given its arguments as `manage.py` would give them,
+        # and nothing else.
+        assert options == {}
         self.made.append((name, list(arguments)))
         number = len(self.made)
         if number in self.during:
