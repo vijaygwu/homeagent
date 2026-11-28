@@ -14,7 +14,8 @@ Spec: `docs/specs/m3-3-vendor-page.md`. Branch: `m3-3-vendor-page`, cut from `ma
 - 2026-11-28: After that run the server was asked for the page of "Gonzalez, King and Dodson": one association, Taylor Homeowners Association, two bills, one paid after 26 days, and one open of 125,000 cents, which is `DEMO-0001`, under waiting; and a search for "gonzalez" found two vendors. That is what the spec says the founder should see.
 - 2026-11-28: Decision log `0045`, and this file. Committed as `92f06c7`.
 - 2026-11-28: The deliberate breaks, one at a time, each put back: 48. One was caught by no test, and a test of the style sheet and a browser test were added for it, as `ed027b4`: see "Deliberate breaks". The two pages were then looked at under print media in a scratch photograph.
-- 2026-11-28: The two gates: see "The two gates".
+- 2026-11-28: The merge gate from a clean state, on `c403a40`: `make check` exit 0 in 2,344 seconds, with 1,721 pytest tests, 283 Vitest tests and 22 Playwright tests. `make check-prod` from the same commit, with a clean working tree: exit 0 in 230 seconds. See "The two gates".
+- 2026-11-28: The sixteen photographs of the gate's own run were looked at where this piece changed a screen: `21-vendors`, `22-vendor` and `04-bills`. See "The photographs". Then `make down`.
 
 ## Where the code differed from the spec's Current State
 
@@ -161,7 +162,33 @@ Not broken on purpose, because they are held by a command and not by a test: a d
 
 ## The two gates
 
-Not yet run when this was written. Filled in after them.
+Both were run once, on `c403a40`, the last commit that changes anything but this file. The working tree was clean before and after each. The commits after `c403a40` change this file alone.
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-m3-3`, in this order and without `make reset`:
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 4 seconds |
+| `git clean -Xdf -- server web` | exit 0 |
+| `docker compose --profile tools build --no-cache` | exit 0, in 34 seconds |
+| `make up` | exit 0, in 17 seconds |
+| `make check` | exit 0, in 2,344 seconds, which is 39 minutes 4 seconds |
+
+Three other builds' containers were running on the machine when the run began. What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!`, 361 files already formatted. mypy: `Success: no issues found in 361 source files`.
+- pytest: `1721 passed in 2014.28s (0:33:34)`; 1,705 before this piece.
+- Biome: `Checked 83 files in 96ms. No fixes applied.`, with no warning. `tsc --noEmit`: no finding. Vitest: 283 passed in 23 files; 259 in 21 before this piece.
+- `scripts/check_full_world.sh`: all 12 checks hold, after the first load and after the second.
+- `scripts/check_month_close.sh`: the first replay issued 842 commands in 7.766 seconds; `adopt_budget ended executed` and, in the last pass, `(replayed)`; all 55 and all 37 checks hold for each month, and in the last pass all 55 and all 36.
+- `scripts/check_invoice_inbox.sh` and `scripts/check_documents.sh`: the file is the pinned one, and both files are the pinned ones.
+- Playwright: `22 passed (24.9s)`: the 18 that existed, the three of `zz-vendors.spec.ts` and the new one of `zz-look.spec.ts`. No timing check failed, so none was run a second time.
+- The run left sixteen photographs in `var/look/`, each written at its end, and the working tree as committed.
+
+**`make check-prod`**, from the same commit and a clean working tree, under `homeagent-m3-3-prod`: exit 0, in 230 seconds. The three loads gained 25,110, 28 and 0 audit entries; `verify_ledger` and `verify_statements` held for the two months of `assoc-001` and for December 2025 of `assoc-002`, and `verify_documents` for 268 documents and 3,083 sections; the database held what the script asks; the probe's five lines each said `probe: ok`; and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (1.2s)`. Afterwards no container and no volume of `homeagent-m3-3-prod` was left, and the development project's three containers were running.
+
+Then `make down`.
 
 ## Proposed text for `CLAUDE.md`
 
@@ -226,4 +253,10 @@ Not yet run when this was written. Filled in after them.
 
 ## The photographs
 
-Filled in after the gate's own run.
+The sixteen are in `var/look/`, which git ignores, written by the gate's own run of `web/e2e/zz-look.spec.ts`, on `c403a40`. Each is the window, 1440 by 960, from the top of the page. The browser that takes them has one weight of its font, so nothing in them is bold. Looked at after the gate: the two this piece adds, and the one of a page it changes.
+
+- `21-vendors.png`. The navigation at the left with **Vendors** filled and a toolbox for its icon. The title, then the search in a card, a field and a filled button, then one table in a card: a vendor's name as a link, its trade in words, "Active" on green, the number of its bills, and what was billed, paid and waits, with an empty cell for a zero. Fifteen of the first fifty rows are in the window. It reads as the associations page does, with the search where that page has its links.
+- `22-vendor.png`. The vendor the helper chooses, Salazar and Sons. Its name as the title, "Vendors" under it, then "Landscaping · vendor-005@example.com · 555-0175" and "Active" on green. The four figures in one card, 4,214.04, 1,665.95, 2,548.09 and 17, each with its small text, drawn as the bank's four. Then "By association" with its one row and the association's name as a link, "By month" with its one month, the **Status** filter, and "Bills" with both bills on two lines each, "Approved" on blue and "Paid" on green, and an empty cell where the first has no payment. The foot of that card is at the foot of the window.
+- `04-bills.png`. As it was, but that each vendor's name is now a link; a name of three words still takes two lines.
+
+Of the other thirteen, `13-invoice-inbox.png` was looked at, and shows the fourth link in the navigation, as `04-bills.png` does. The rest were not looked at after the gate: this piece changes nothing of theirs but that link.
