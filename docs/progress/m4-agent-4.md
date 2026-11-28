@@ -698,6 +698,7 @@ Nothing was changed after looking. The other nineteen photographs of the gate's 
 ### Not verified
 
 - **The gates on the commits that record them.** Both gates ran on `c38326f`. The commits after it change records alone and were not gated.
+- **`main` after `2f429c4`.** While the join was made, `main` gained one commit more, `59f9679`, which changes three files of text: a new spec and a new decision log of the lender agent's second piece, and six lines of that agent's spec. It is not merged here: the join was asked for `main` at `2f429c4`. A trial with `git merge-tree`, which touches no file, shows that it merges into this branch with no conflict. The gates did not run with it.
 - **`make check-years`.** Not run. The join changes no module that touches the books.
 - **The hosted demo.** Nothing was pushed, and the host was not touched. A push of `main` with this piece deploys it.
 - **The other photographs of the gate's run** than those named above were not looked at.
