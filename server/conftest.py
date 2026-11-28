@@ -2,14 +2,25 @@
 
 Tests run as the app role against homeagent_test, which scripts/test_db.sh
 rebuilds as the owner role before every run. Each test runs in a transaction
-that is rolled back, except the three that commit: test_real_commit_flow,
-test_real_commit_command and test_concurrent_same_key.
+that is rolled back, except those that take `django_db_blocker` and commit.
+
+Side by side (docs/specs/g1-server-tests-side-by-side.md), each worker of
+pytest-xdist runs on a copy of that database, which the same script makes:
+the worker `gw0` on homeagent_test_gw0, and so on. A worker finds its copy
+in `pytest_configure` below: xdist names the worker in PYTEST_XDIST_WORKER,
+and the hook points every alias of `settings.DATABASES`, and HA_DB_NAME in
+the environment, at the copy, before any test and any connection. It is a
+hook and not the fixture `django_db_setup` because the tests that commit do
+not ask for that fixture. In a process that is no worker the hook does
+nothing, and the tests run on homeagent_test.
 
 From child 2 on, fixtures create data through commands. Companies and staff
 users still come from the two bootstrap functions, which are the only code
 that creates them.
 """
 
+import os
+import re
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
@@ -31,15 +42,54 @@ from tenancy.context import set_company
 # Synthetic. Long enough and unusual enough to pass the password validators.
 PASSWORD = "synthetic-staff-pass-2026"
 
+# The database scripts/test_db.sh builds from the migrations, and the
+# template of every worker's copy.
+TEST_DATABASE = "homeagent_test"
+
+
+def required_database() -> str:
+    """The database this process must use: homeagent_test, or in a worker of
+    pytest-xdist the worker's own copy, homeagent_test_gw0 and so on."""
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if worker is None:
+        return TEST_DATABASE
+    if re.fullmatch(r"gw[0-9]+", worker) is None:
+        raise RuntimeError(
+            f"PYTEST_XDIST_WORKER is {worker!r}, which is not `gw` and digits"
+        )
+    return f"{TEST_DATABASE}_{worker}"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """In a worker of pytest-xdist, point every alias, and HA_DB_NAME for a
+    child process, at the worker's own copy of the test database. Nothing is
+    connected yet, and every later connection of every thread reads the name
+    from the dictionaries changed here. Outside a worker nothing is done."""
+    if os.environ.get("PYTEST_XDIST_WORKER") is None:
+        return
+    name = required_database()
+    for alias, database in settings.DATABASES.items():
+        if database["NAME"] != TEST_DATABASE:
+            raise RuntimeError(
+                f"a worker must start from {TEST_DATABASE}, not "
+                f"{database['NAME']!r} (the alias {alias!r}); use `make test`"
+            )
+    for database in settings.DATABASES.values():
+        database["NAME"] = name
+    os.environ["HA_DB_NAME"] = name
+
 
 @pytest.fixture(scope="session")
 def django_db_setup() -> None:
-    """Create nothing: the database already exists, built by the owner role."""
-    name = settings.DATABASES["default"]["NAME"]
-    if name != "homeagent_test":
-        raise RuntimeError(
-            f"tests must run against homeagent_test, not {name!r}; use `make test`"
-        )
+    """Create nothing: the database already exists, built by the owner role.
+    Refuse unless every alias names the database this process must use."""
+    required = required_database()
+    for alias, database in settings.DATABASES.items():
+        if database["NAME"] != required:
+            raise RuntimeError(
+                f"tests must run against {required}, not {database['NAME']!r} "
+                f"(the alias {alias!r}); use `make test`"
+            )
 
 
 class ApiClient:
