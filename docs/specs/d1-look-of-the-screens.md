@@ -79,7 +79,7 @@ The first block of the stylesheet names these and the rest of the stylesheet use
 | `--ink` | `#13233f` | headings, names, totals |
 | `--text` | `#2a3950` | everything read |
 | `--muted` | `#5d6b80` | a column's heading, a label, a quiet link's surroundings |
-| `--faint` | `#97a3b4` | things that are not text |
+| `--faint` | `#97a3b4` | things that are not text, and the shade at an edge of the row of links |
 | `--line` | `#e3e8ef` | a card's border, a table's heading rule |
 | `--line-soft` | `#eef1f6` | the rule between two rows, a grey pill's ground |
 | `--primary` | `#2f5fd0` | the button that acts, a link, the current place |
@@ -102,7 +102,7 @@ Outside the first block the stylesheet writes no colour: no `#` followed by hexa
 
 The type is `Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif` at 15px. No font file is added: Inter is used where a machine has it. Figures in a table are set with `font-variant-numeric: tabular-nums`.
 
-These pairs of text and ground each have a contrast of at least 4.5 to 1, worked out by a test from the stylesheet's own values: `--text`, `--ink`, `--muted` and `--primary` each on `--surface` and on `--page`; `--muted` on `--head` and on `--line-soft`; `--on-primary` on `--primary`; `--primary-ink` on `--primary-tint`; `--green-ink` on `--green-tint`; `--amber-ink` on `--amber-tint`; `--red` on `--red-tint` and on `--surface`. If one fails, its ink is made darker until it passes and the value is recorded in the choices.
+These pairs of text and ground each have a contrast of at least 4.5 to 1, worked out by a test from the stylesheet's own values: `--text`, `--ink`, `--muted` and `--primary` each on `--surface` and on `--page`; `--muted` on `--head` and on `--line-soft`; `--on-primary` on `--primary`; `--primary-ink` on `--primary-tint`; `--green-ink` on `--green-tint`; `--amber-ink` on `--amber-tint`; `--red` on `--red-tint` and on `--surface`; and `--text` on `--faint`, where a link's words stand over the shade at an edge of the row of links (amended 2026-11-28 by `docs/specs/c1-agents-in-view-and-small-repairs.md`). If one fails, its ink is made darker until it passes and the value is recorded in the choices.
 
 ### The shell of the staff's screens
 
@@ -153,13 +153,24 @@ A page's markup changes only where the stylesheet alone cannot give the look, an
 | Owners | Active | green |
 | Owners | Disabled, No login | grey |
 | Owners | a sentence that begins "Invited" | none |
+| Lender questionnaires | New, Drafted | blue |
+| Lender questionnaires | Needs a person | amber |
+| Lender questionnaires | Finalized | green |
+| Lender questionnaires | an answer's label: Supported | green |
+| Lender questionnaires | an answer's label: Needs confirmation | amber |
+| Lender questionnaires | an answer's label: Not found | grey |
+| Drafted reports | Waiting, Needs a person | amber |
+| Drafted reports | Made as drafted | green |
+| Drafted reports | Not used | grey |
+| Agents | a run's outcome | the pill its agent's own page gives that state |
 | Anywhere | any other state | grey |
 
 Blue is `--primary-ink` on `--primary-tint`, green `--green-ink` on `--green-tint`, amber `--amber-ink` on `--amber-tint`, grey `--muted` on `--line-soft`. Where a page shows one of these words in another case, the table means that page's own text, which is not changed. Where a page shows the word inside a sentence, there is no pill.
 
 ### Small windows and print
 
-- Below 900px the side navigation becomes a bar across the top with the brand, the same three links, the email and **Sign out**, and nothing is lost. The tabs of an association scroll sideways in their own row.
+- Below 900px the side navigation becomes a bar across the top with the brand, the same links, the email and **Sign out**, and nothing is lost. The tabs of an association scroll sideways in their own row.
+- Below 900px the links of **Main** stand in one row that scrolls sideways and shows no scrollbar. The row opens with the marked link wholly in view and moves to it when the address changes; only the row moves, never the page. Where the row goes on past one of its edges, a shade stands at that edge behind the links: `--faint` at the edge, fading to nothing over 12px. At an end of the row there is no shade (amended 2026-11-28 by `docs/specs/c1-agents-in-view-and-small-repairs.md`).
 - At 390 by 844, the staff's sign-in, the associations and the owner's home have a document no wider than the window.
 - Every link, button, field and select shows where the keyboard is, with an outline in `--primary`.
 - In print: `header.app-header` and `nav` named **Association** are not shown; `main` is as wide as the paper; a card has no shadow, no ground, no border and no round corners; the page has no washes; and nothing scrolls: every element that scrolls sideways on screen, a packet's `section` among them, has `overflow: visible`, so that a wide table is not cut off. The rules that hide the page links, the Print button and the notice of a newer version, and that begin a section on a page of its own, do what they do today. A printed packet differs from today's only in its type, its colours and its width.
