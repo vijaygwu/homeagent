@@ -251,6 +251,19 @@ That run took ten questionnaires in. So that the database is left exactly as the
 
 What the database then held, read with a query: 50 associations, each with six closed months of which the latest is June 2025; 268 documents; and no lender questionnaire. The stack was then stopped with `make down`; the database volume holds the prepared books.
 
+## Four tests added after the founder's check
+
+The founder's session checked `3244de7` apart from this build: the gate, the golden file worked out again line by line with the same hash, the edits to existing tests, and twenty deliberate breaks of its own, of which seventeen were caught. Three changed what the code does and no test failed, and a fourth was caught only by `world/tests/test_prepare_lender_eval.py`. The code was right in all four and a test was missing. Each test below passes on the code as it is and failed when its break was applied again, alone, after which the code was restored with `git checkout`.
+
+1. *A figure's name is no longer stripped before the to-be-confirmed lookup* (`label_of` in `server/agents/questionnaire.py`): a reply citing `" units_rented "` passes the checks, which strip, and is proposed as `supported`. → `test_a_spaced_figure_name_is_labelled_as_its_figure` in `test_lender_runner.py`.
+2. *The list's `drafted` filter no longer leaves out a finalized questionnaire* (`_of_status` in `server/agents/api.py`): one finalized directly while its proposal still waits is listed under Drafted. → `test_a_questionnaire_finalized_past_its_pending_proposal_is_finalized_only` in `test_lender_api.py`.
+3. *Replaced citations are counted once for a questionnaire* (`score_of` in `server/agents/lender_eval.py`): two in one questionnaire count as one, and a set that breaks the "at most 1" bar passes. → `test_replaced_citations_are_counted_by_answer_over_the_set` in `test_lender_eval.py`: 498 right, 2 wrong and two replaced citations do not pass, in one questionnaire or in two.
+4. *A home more than 90 days behind is not counted among those more than 60* (`server/agents/datasheet.py`). → `test_a_home_over_90_days_behind_is_among_those_over_60` in `test_datasheet.py`, which also fails when the amounts over 90 days are left out of what is more than 60 days overdue.
+
+The eleven lender test files then held 193 tests, all passing, with ruff and mypy clean. Committed as `4512931`, before any live call.
+
+Two things that check found are the founder's to place and were not changed here: a question can hold the text `</untrusted_questionnaire>`, as an invoice email can hold its own closing tag, and a document recorded during the model call is not flagged. The request's layout and the frame of the fixed text are as they were.
+
 ## Text proposed for `CLAUDE.md`
 
 `CLAUDE.md` is changed only by the founder's session. Proposed, in the order of the file:
