@@ -4175,6 +4175,11 @@ export interface components {
             /** Cache Write Tokens */
             cache_write_tokens: number;
             /**
+             * Calls
+             * @default 1
+             */
+            calls: number;
+            /**
              * Disposition
              * @enum {string}
              */
