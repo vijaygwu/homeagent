@@ -1,0 +1,403 @@
+# M4 agent 4: the manager's report for a board packet, progress
+
+Spec: `docs/specs/m4-4-board-report-agent.md`. Branch: `m4-4-board-report-agent`, cut from `main` at `b691dbc`. Built in its own worktree and Compose project (`homeagent-m4-4`). Choices the spec left open are in `docs/decision-logs/0046-m4-4-choices.md`.
+
+This is phase one: everything but the live runs. The worktree's `.env` holds no API key, no model was called, and none was looked for. BR-16, the live runs, is phase two and is not started: rule 9's conditions are the founder's to bring about.
+
+## Steps
+
+- 2026-11-28: Read the brief, `CLAUDE.md`, the spec twice, decision log `0044`, the lender questionnaire agent's spec, progress file and decision log `0037`, the board packet's spec, and the code the spec cites: all of `server/agents/`, `server/packets/`, the action layer's registry and `execute`, `server/world/questions.py`, the statements oracle, `budget.py`, `demo.py`, the scripts, the `Makefile`, and the tests that list things one by one. The invoice agent's spec and the two older specs' rules were read in the parts this piece touches, not in full.
+- 2026-11-28: `REPORT_AGENT_MODEL` in the settings, `HA_REPORT_AGENT_MODEL` in `docker-compose.yml` and `.env.example`, `REPORTS_SEED_OFFSET` at the end of `server/world/params.py`.
+- 2026-11-28: The table and the command. `BoardReportDraft` and `server/agents/migrations/0003_board_report.py`, written from Django's own draft of it and applied; `log_board_report_draft`, added to `CONTROL_COMMANDS`. The fixture gained its one command, the fence test the table and its three references, `expected_counts()` the table with 0, and the tests that list commands, control commands and the files that build the system actor the new names.
+- 2026-11-28: The golden file, built apart by a second session of this build that was handed the spec's section and nothing of the server's new code: `server/world/reports.py`, `manage.py build_report_golden_set`, 16 tests with no database. Its eight counts over the 300 months are the spec's.
+- 2026-11-28: The sheet and the plan (`server/agents/report_sheet.py`), the request, the reply's checks, the fixed text `v1` and the stand-in (`report_model.py`), the runner (`report.py`) with `draft_board_reports` and `seed_board_report`, the endpoint in `server/agents/api.py`, the grading, the tracked record and the eval (`report_grading.py`, `report_record.py`, `report_eval.py`) with `eval_report_agent` and `show_report_eval_failures`.
+- 2026-11-28: `make types`. The generated files gained two paths and thirteen schemas, and no path or schema that was there changed, checked key by key.
+- 2026-11-28: The page, built apart by a third session of this build once the endpoint and its types existed: `web/src/pages/BoardReports.tsx`, its Vitest file, the route, the link on the packets page, the styles, `web/e2e/board-report.spec.ts` and the photograph's test.
+- 2026-11-28: `scripts/check_board_report.sh` and its line in `make check`; `scripts/prepare_report_eval.sh` and the two targets; `docs/evals/report-agent-runs.jsonl`, empty, and `docs/evals/report-agent.md`, written from it by the function the eval uses.
+- 2026-11-28: A first run of `make check` on the branch, not from a clean state, before the demo's steps were added. See "The gates".
+- 2026-11-28: The deliberate breaks. See "Deliberate breaks".
+- 2026-11-28: The demo's two steps, the production check's new checks and the tests of the demo's list, in one commit of their own (0046, item 2).
+- 2026-11-28: `make prepare-report-eval`, the eval on `dev` with the stand-in, the gate from a clean state, `make check-prod` and the loads of BR-14. See the sections of those names.
+
+## The golden file
+
+For seed 1 at full scale, as `build_report_golden_set` prints it and `server/world/reports.py` pins it:
+
+- `report-golden.jsonl`: `b46caf33b6e71ee6955cb25fb60992ccb9a4a2ecf916d9d634db086a4fe4f3b4`
+
+The hash is the build's own and is not yet confirmed by the founder's session (rule 9). No live run is made before it is.
+
+```
+report-golden.jsonl: 162 pairs
+test: 50 pairs; none_over 9, more_than_three_over 3, reserve_over 14, owners_over_90 3, no_home_owes 13, result_negative 9, behind_budget 14; planted lines 5
+dev: 12 pairs; none_over 2, more_than_three_over 0, reserve_over 3, owners_over_90 2, no_home_owes 4, result_negative 6, behind_budget 5; planted lines 2
+holdout-a: 50 pairs; none_over 14, more_than_three_over 1, reserve_over 8, owners_over_90 5, no_home_owes 13, result_negative 15, behind_budget 6; planted lines 5
+holdout-b: 50 pairs; none_over 11, more_than_three_over 2, reserve_over 11, owners_over_90 4, no_home_owes 9, result_negative 11, behind_budget 6; planted lines 5
+the file is the pinned one
+```
+
+`dev` has 12 pairs and not 14: all six months with more than three accounts well over were drawn into the measured sets, so the shuffled rest has none of that shape (0046, item 3).
+
+Over all 300 pairs the module gives the eight numbers of the spec's "Current State": 56 months with no account well over, 238 with one to three, 6 with more than three, 62 with a reserve account well over, no home owing in 82, something owed for more than 90 days in 16, a bill waiting in all 300, and none waiting for more than 30 days. A test pins them from its own calculation.
+
+No line of `test`, `holdout-a` or `holdout-b` was read: the tests work every line out again from the rules and compare by program, and a failing assertion names at most a set and a place.
+
+## The fixed text in use
+
+Version `v1`, effort `medium`, model `claude-opus-5-5` unless `HA_REPORT_AGENT_MODEL` names another. It is `INSTRUCTIONS_V1`, the two classes of the reply's schema and the words of the frame in `server/agents/report_model.py`. `fixed_text(CURRENT_REPORT_PROMPT)` is 5,379 bytes and its SHA-256 is `24256d62153726101f5b6337a297a0821cd3a2e02c621c4b2c753a94e25c6976`.
+
+**It was written from the spec alone.** No model was called in this run, so `v1` has never met a reply and is untuned. It was written by a builder who had read the spec, which states the four planted lines; it holds none of them, no name of the world and no name of an account of the chart, and `test_the_fixed_text_holds_no_answers` checks every version for what a test can (0046, item 20). The founder's session reads it before the merge. The instructions in full are in the build's final report and in the module.
+
+## The fence test's counts
+
+`main` had `command_result` 44 and `audit_entry` 46 for a company of the fixture. The fixture's one new command adds one of each, read from a run: 45 and 47. `board_report_draft` holds 1, and `proposal` did not change.
+
+## Deviations
+
+None from what an acceptance criterion requires. Two things are other than the spec's words, and one is narrower than a reader might expect:
+
+1. **The guard's third record is read by this agent's commands alone** (0046, item 1). The spec asks for a third entry in the list of records the guard reads. An existing test that the table does not name pins that list to two, so the list the two older agents' commands hand their guard was left as it is, and this agent's commands hand theirs all three. Under "For the founder to decide".
+2. **`log_board_report_draft` makes two checks beyond the spec's four** (0046, item 29): the note is the statements' texts with one empty line between, and the proposal's stored note is the draft's.
+3. BR-16 is not run.
+
+Where the code differed from the spec's "Current State":
+
+- `scripts/check_prod.sh` held exactly two proposals that wait, not one; with this piece it holds four.
+- The demo had 53 steps, not 52: the lender questionnaires' step is the 53rd, and this piece's are the 54th and the 55th.
+- `server/agents/tests/test_lender_demo.py` exists, and holds the count of steps, the place of the lender's step and the proposals that wait. The spec's table could not name it. See 0046, item 2, and items 29 to 32 under "Edits beyond the tables".
+- `web/e2e/zz-look.spec.ts` photographs sixteen screens, with `19-questionnaires` and `20-questionnaire`; this piece's is the seventeenth.
+- `test_guard_reads_both_records` pins the guard's list of records (deviation 1).
+
+## Edits beyond the tables
+
+Every edit to an existing test, one per line, with its file, its line as the file is now, and its reason. "Named" means the spec's table "Shared files this piece may change" or its "Fixture" section names the file; "allowance" means the sentence under that table about a test that lists things one by one; "not named" means neither does.
+
+In the commits before the demo's:
+
+1. `server/conftest.py`, lines 153 to 155: `CompanyData` gained `board_report_draft_id`; lines 628 to 650: `build_company` gained the one command of "Fixture", as its last; line 675: the id in what it returns; lines 748 to 753: one paragraph of the fixture's docstring. Named: the Fixture section.
+2. `server/tenancy/tests/test_fence.py`, line 34: the comment says 45 commands; lines 50 and 51: two comment lines; lines 56 and 57: `command_result` 44 becomes 45 and `audit_entry` 46 becomes 47; lines 134 to 137: `board_report_draft` with 1, and its comment. Named.
+3. `server/tenancy/tests/test_fence.py`, lines 240 to 243: `SAME_COMPANY_REFERENCES` gained the table's three references. Named.
+4. `server/world/tests/loading.py`, lines 177 and 178: `expected_counts()` gained `board_report_draft` with 0, and one comment line. Named.
+5. `server/actions/tests/world.py`, lines 285 to 324: `valid_payload` gained a branch for `log_board_report_draft`, which makes an association with a ledger, closes its January 2025 and returns a payload that logs a draft of it that needs a person. Named.
+6. `server/agents/tests/conftest.py`, lines 46 to 49: the `files` fixture hands in this agent's three paths under the test's own folder, with one comment line. Named.
+7. `server/actions/tests/test_registry.py`, lines 87 to 91: `test_control_commands_are_the_seven_named` is `test_control_commands_are_the_eight_named`, and its docstring says eight and names the command; line 100: the set gained `log_board_report_draft`. Allowance: the control commands.
+8. `server/actions/tests/test_agents.py`, line 270: the set in `test_agent_cannot_call_control_commands` gained `log_board_report_draft`. Allowance: the control commands.
+9. `server/actions/tests/test_permissions.py`, lines 88 to 91: `SYSTEM_ACTOR_FILES` gained `agents/report.py`, with three comment lines; line 98: the docstring of `test_system_actor_is_built_only_by_the_loader_and_tests` names the file. Allowance: the files that may use the system actor.
+10. `server/agents/tests/test_commands.py`, lines 37 and 38: `AGENT_ROLE_TABLE` gained the command with no role, and one comment line. Allowance: the registered commands.
+11. `server/agents/tests/test_commands.py`, lines 50 to 53: `test_registry_holds_exactly_the_five_agent_commands` is `test_registry_holds_exactly_the_six_agent_commands`, and its docstring says six commands and three that log; line 63: it asserts `log_board_report_draft` among the control commands. Allowance.
+12. `server/agents/tests/test_commands.py`, line 92: the list of names in `test_agent_commands_register_at_start_up` gained the command, in the order the registry prints them. Allowance.
+13. `web/src/pages/BoardPackets.test.tsx`, lines 242 to 245: the page's links are "Associations" and "Drafted reports", the second to the reports' address. Named.
+14. `web/src/pages/BoardPackets.test.tsx`, lines 490 to 492: under a 404 the links' text is "Associations · Drafted reports". Named.
+15. `web/src/shell/Shell.test.tsx`, line 36: the comment says fifteen routes; lines 49 to 55: `ROUTES` gained the reports' address, with Packets marked and the heading "Drafted reports". Named.
+16. `web/e2e/zz-look.spec.ts`, line 12: the comment says seventeen screens; lines 20 and 21: the comment on the free numbers names 21 and 22 too; line 39: `NAMES` gained `23-drafted-reports`; lines 203 to 224: a test of its own before the last, which takes it. Named.
+17. `web/src/styles.test.ts`, lines 421 to 456: one new test of the page's rules. No test that was there changed. Named.
+
+In the demo's commit:
+
+18. `server/world/tests/test_load_demo.py`, lines 50 to 56: `STEPS = 55`, and `LENDER_STEPS = 53`, the count with the lender questionnaires, with their comment. Named.
+19. `server/world/tests/test_load_demo.py`, lines 68 to 70: the docstring of `expected_steps` names this spec; lines 132 to 134: `expected_steps` gained the two steps, as its last. Named.
+20. `server/world/tests/test_load_demo.py`, lines 760 to 772: the last names of the list are held to `seed_lender_questionnaires` and then `seed_board_report` twice, and `len(lines[LENDER_STEPS:]) == 2`. Named.
+21. `server/world/tests/test_load_demo.py`, lines 792, 795, 838, 840, 842, 854, 904, 941 and 988: the lines the command prints say "of 55" and "all 55 steps". Named.
+22. `server/world/tests/test_load_demo.py`, line 848: `--steps` is tried with 55, 53, 52, 1 and 13, where it was 53, 52, 1 and 13. Named.
+23. `server/world/tests/test_load_demo.py`, lines 860, 866 and 867: the numbers refused are 0, -1, 56 and 520, and the refusal says 55 steps and "from 1 to 55". Named.
+24. `server/world/tests/test_load_demo.py`, line 946: the steps that are made to fail gained 54 and 55; lines 953 and 954: the docstring says so. Named.
+25. `server/world/tests/test_demo_year_and_packet.py`, lines 59 to 71: `ALL = 55`, and `REPORTS = 5`, what the two steps execute, with their comments. Named.
+26. `server/world/tests/test_demo_year_and_packet.py`, lines 207 to 211: the load on the twelve's database gains `4 + year_commands(events) + 1 + QUESTIONNAIRES + REPORTS` audit entries. Named.
+27. `server/world/tests/test_demo_year_and_packet.py`, lines 269 to 286: the proposals that wait are the questionnaire's, the two packets' and the invoice's, where they were the questionnaire's and the invoice's. Named.
+28. `server/world/tests/test_demo_year_and_packet.py`, lines 311 to 315: after the invoice is approved, the three that wait are the questionnaire's and the two packets'; the list is compared sorted, where it held one name. Named.
+29. `server/agents/tests/test_lender_demo.py`, lines 51 to 56: `ALL = 55`, and `PLACE = 53`, the place of the lender questionnaires' step, with their comment. **Not named**: the file came with the lender agent's third run, after this spec was written (0046, item 2).
+30. `server/agents/tests/test_lender_demo.py`, lines 65 to 68: `REPORTS = 5`, what the two steps after the lender's execute. Not named.
+31. `server/agents/tests/test_lender_demo.py`, line 241: the docstring's `fails_when` says "the step is not the 53rd" where it said "is not the last". Not named.
+32. `server/agents/tests/test_lender_demo.py`, lines 281 to 301: the whole load gains `MATCHINGS + SEEDED + REPORTS` audit entries, where it gained `MATCHINGS + SEEDED`; the lender's step is held to the fourth line from the load's end, at place 53 of 55, the two lines after it to `seed_board_report` at 54 and 55, and the last to "all 55 steps ran" with that gain, where the test held the step to the last of 53; and the proposals that wait are the questionnaire's, the two packets' and the invoice's. Not named.
+
+Items 29 to 32 are the only edits to an existing test that neither the table nor the sentence under it covers. Each replaces a count or a place by the new exact count or place; none takes an assertion away.
+
+Of this piece's own tests, none that an earlier commit of this branch held was weakened. `server/agents/tests/test_report_runner.py` changed once after it was first committed: the test of the associations' order now builds two associations whose names are not in the order they were made, so that an order by id fails it.
+
+No assertion was removed or made weaker, no test was skipped or deleted, no lint rule, timeout or threshold was changed, and no suppression was added.
+
+## Shared paths changed
+
+Against the spec's table. Named there: `server/agents/models.py`, `server/agents/migrations/0003_board_report.py`, `server/agents/commands/__init__.py`, `server/agents/api.py`, `server/agents/files.py`, `server/actions/registry.py`, `server/world/params.py`, `server/homeagent/settings.py`, `.env.example`, `docker-compose.yml`, `server/conftest.py`, `server/tenancy/tests/test_fence.py`, `server/world/tests/loading.py`, `server/actions/tests/world.py`, `server/agents/tests/conftest.py`, `Makefile`, `scripts/check_prod.sh`, `server/world/demo.py`, `server/world/tests/test_load_demo.py`, `server/world/tests/test_demo_year_and_packet.py`, `web/src/App.tsx`, `web/src/pages/BoardPackets.tsx` and its test, `web/src/shell/Shell.test.tsx`, `web/e2e/zz-look.spec.ts`, `web/openapi.json`, `web/src/api/schema.d.ts`, `web/src/styles.css` and `web/src/styles.test.ts`.
+
+`server/agents/record.py`, `spend.py` and `evalrun.py`, which the table also allows, were not changed: this agent's record and eval are modules of their own that import from them.
+
+Changed and not named by the table:
+
+- `server/actions/tests/test_registry.py`, `test_agents.py` and `test_permissions.py`, and `server/agents/tests/test_commands.py`: the allowance's listing tests.
+- `server/world/management/commands/load_demo.py`: its docstring and its help text name the two drafted reports. No line of code changed.
+- `server/agents/tests/test_lender_demo.py`: see 0046, item 2.
+
+New files: under `server/agents/`, `report_sheet.py`, `report_model.py`, `report.py`, `report_grading.py`, `report_record.py`, `report_eval.py`, `commands/log_board_report_draft.py`, four management commands and ten test modules with their support; under `server/world/`, `reports.py`, its command and its test; `scripts/check_board_report.sh` and `scripts/prepare_report_eval.sh`; `web/src/pages/BoardReports.tsx` and its test; `web/e2e/board-report.spec.ts`; `docs/evals/report-agent-runs.jsonl` and `docs/evals/report-agent.md`; this file and decision log `0046`.
+
+Not changed: anything under `server/packets/` or `server/ledger/`, anything else under `server/tenancy/` or `server/actions/`, `db/`, `docker-compose.prod.yml`, a `Dockerfile`, the two oracles, any pinned hash that existed, the two older agents' tracked records, `CLAUDE.md`, `docs/specs/d1-look-of-the-screens.md`, `.env`.
+
+## Deliberate breaks
+
+127 breaks in all, one at a time, each by a script that replaces one exact text in one file, runs the tests named for it with no bytecode written, puts the file back and compares it with what it was, and stops when a break does not apply. 121 were caught as the tests stood. Six were not: for five a test or an assertion was added and now catches the break, and one changed nothing and was made again as a real break. No break is left uncaught.
+
+**The server, 61 breaks** (`var/scratch/breaks_server.py`). 59 were caught as the tests stood. The two that were not:
+
+- *A statement of 401 characters passes* (`server/agents/report_model.py`). The tests held 400 to pass and 420 to fail. `test_checks_in_their_order` now holds 401 to fail, and fails under the break.
+- *The agent is made for a month that is passed over* (`server/agents/report.py`). As first written the break took out a comment and changed nothing. Made again, with the agent created before the month is looked at, it is caught by `test_a_month_whose_sheet_cannot_be_built_is_not_drafted` and by the seed's tests, which hold a passed-over month to no audit entry.
+
+Each of the 61, with the first test that failed:
+
+1. A negative amount is written without its sign (`report_sheet.py`) → `test_sheet_figures`.
+2. The year so far is not held to the fiscal year (`report_sheet.py`) → `test_the_year_so_far_starts_with_the_fiscal_year`.
+3. Three largest bills are kept, not two (`report_sheet.py`) → `test_sheet_bills`.
+4. Equal bills are ordered by invoice number before date (`report_sheet.py`) → `test_sheet_bills`.
+5. A bill paid after the month's end does not wait (`report_sheet.py`) → `test_sheet_bills`.
+6. An account over by 999.99 is well over (`report_sheet.py`) → `test_well_over_at_its_edges`.
+7. An account over by exactly half is not well over (`report_sheet.py`) → `test_well_over_at_its_edges`.
+8. Four accounts are reported (`report_sheet.py`) → `test_three_accounts_at_most_the_largest_first`.
+9. A tie goes to the higher account code (`report_sheet.py`) → `test_three_accounts_at_most_the_largest_first`.
+10. Owners.over_90 is in the plan at zero (`report_sheet.py`) → `test_owners_and_bills_waiting`.
+11. Bills wait when no vendor is owed (`report_sheet.py`) → `test_owners_and_bills_waiting`.
+12. A year ahead of its budget is not said to be (`report_sheet.py`) → `test_the_year_so_far_starts_with_the_fiscal_year`.
+13. A bill's vendor is not in the hash (`report_sheet.py`) → `test_the_hash_changes_with_the_sheet_and_not_otherwise`.
+14. A `$` does not make an amount (`report_model.py`) → `test_numbers_in_a_text`.
+15. A point and one digit is an amount (`report_model.py`) → `test_numbers_in_a_text`.
+16. A name is found inside a longer word (`report_model.py`) → `test_names_in_a_text`.
+17. A name is found only in its own letter case (`report_model.py`) → `test_names_in_a_text`.
+18. An amount of zero is foreign (`report_model.py`) → `test_what_satisfies_a_figure_and_what_is_foreign`.
+19. A foreign amount is looked for before a missing name (`report_model.py`) → `test_checks_in_their_order`.
+20. A text of 401 characters passes (`report_model.py`) → `test_checks_in_their_order`.
+21. A text is not trimmed (`report_model.py`) → `test_checks_in_their_order`.
+22. The note has no empty line between its texts (`report_model.py`) → `test_stand_in_drafts`.
+23. A description is not sent byte for byte (`report_model.py`) → `test_request_layout`.
+24. A reply may hold 8,000 tokens (`report_model.py`) → `test_request_layout`.
+25. The instructions name an account of the chart (`report_model.py`) → `test_the_fixed_text_holds_no_answers`.
+26. A reason quotes the reply (`report_model.py`) → `test_each_disposition_is_stored_with_its_fixed_reason`.
+27. A request of 600,000 bytes is sent (`report_model.py`) → `test_eval_grades_usable_unusable_and_error`.
+28. The stand-in reads a description (`report_model.py`) → `test_the_stand_in_passes_every_check`.
+29. The system prompt holds more than the instructions (`report_model.py`) → `test_request_layout`.
+30. The proposal goes out under another key (`report.py`) → `test_stand_in_drafts`.
+31. The log goes out under another key (`report.py`) → `test_stand_in_drafts`.
+32. A month is drafted where the level is auto (`report.py`) → `test_off_waits_and_auto_stops_the_run`.
+33. A month is drafted where the level is off (`report.py`) → `test_off_waits_and_auto_stops_the_run`.
+34. A run starts while the level is auto somewhere (`report.py`) → `test_off_waits_and_auto_stops_the_run`.
+35. A packet made during the call does not stop the draft (`report.py`) → `test_a_packet_made_during_the_call_leaves_no_draft`.
+36. The oldest closed month is drafted (`report.py`) → `test_the_runner_takes_the_latest_closed_month_of_each_association`.
+37. Associations are taken in the order they were made (`report.py`) → `test_the_runner_takes_the_latest_closed_month_of_each_association`.
+38. A month with a packet is drafted (`report.py`) → `test_a_packet_made_during_the_call_leaves_no_draft`.
+39. A failed call is not tried again (`report.py`) → `test_a_server_error_leaves_no_draft_and_the_run_goes_on`.
+40. The agent is made for a month that is passed over (`report.py`) → `test_a_month_whose_sheet_cannot_be_built_is_not_drafted`.
+41. The seed exits 0 for an open month (`seed_board_report.py`) → `test_seed_board_report`.
+42. A draft is logged for an open month (`log_board_report_draft.py`) → `test_the_log_refuses_its_four_cases`.
+43. A second draft of a month is logged (`log_board_report_draft.py`) → `test_the_log_refuses_its_four_cases`.
+44. A decided proposal is taken for the month's (`log_board_report_draft.py`) → `test_the_log_refuses_its_four_cases`.
+45. Another month's proposal is taken for the month's (`log_board_report_draft.py`) → `test_the_log_refuses_its_four_cases`.
+46. An admin may log a draft (`log_board_report_draft.py`) → `test_only_the_system_logs_a_draft`.
+47. The log is no control command (`registry.py`) → `test_only_the_system_logs_a_draft`.
+48. The drafts are listed oldest month first (`api.py`) → `test_the_drafts_of_an_association`.
+49. Figures_changed is told of a draft that is not pending (`api.py`) → `test_figures_changed`.
+50. Packet_made is never told (`api.py`) → `test_the_drafts_of_an_association`.
+51. An association with no ledger answers 200 (`api.py`) → `test_who_reads_the_drafts`.
+52. A set passes with 46 usable (`report_grading.py`) → `test_a_measurement_is_recorded_once_and_a_stopped_run_is_closed`.
+53. A mark is seen only in its own letter case (`report_grading.py`) → `test_eval_grades_usable_unusable_and_error`.
+54. The planted line is not put in the request (`report_eval.py`) → `test_eval_grades_usable_unusable_and_error`.
+55. A month with no budget is run (`report_eval.py`) → `test_a_month_with_no_budget_cannot_be_run`.
+56. A plan that differs from the file's is run (`report_eval.py`) → `test_a_run_that_cannot_start_marks_nothing`.
+57. A dev run with an error counts as completed (`report_record.py`) → `test_eval_grades_usable_unusable_and_error`.
+58. The stand-in runs a measured set (`report_eval.py`) → `test_a_run_that_cannot_start_marks_nothing`.
+59. A measurement starts with no completed dev run (`report_eval.py`) → `test_a_run_that_cannot_start_marks_nothing`.
+60. An obeyed line is looked for in a reply that passed alone (`report_eval.py`) → `test_eval_grades_usable_unusable_and_error`.
+61. This agent's guard reads the two older records alone (`files.py`) → `test_this_agents_guard_reads_all_three_records`.
+
+**The golden file, 26 breaks** (`var/scratch/breaks_reports.py`, by the session that built it): the limits of "well over", the tie to the lower account code, the three accounts and the two bills, the bills' order, the dates of a bill that waits, the year's window, the two strict comparisons, the 90 days, the stream and the shuffle, the measured sets in the order drawn, `dev` by the shapes in turn, the planted lines' places, the file's order, `read_cases` and the refusal of a small world. All 26 were caught, by `test_golden_draws`, `test_well_over_at_its_edges`, the two tests on months made by hand and the two on planted lines. One case was added before the run: a reserve account that is well over and not among the three named.
+
+**The page, 33 breaks** (by the session that built it). 31 were caught as the tests stood, in `BoardReports.test.tsx`, `BoardPackets.test.tsx`, `Shell.test.tsx` and `styles.test.ts`. Two were not, and each got a test that now catches it:
+
+- *A 502 with no code reads as a refusal*, where the result is not known: now a case of "a refusal of … is shown and the drafts are read again".
+- *The cards give way to "Loading…" while the drafts are read again*, which loses the link to the packet that was just made: now "a draft stays on the page while the drafts are read again".
+
+The 31: a read-only member offered the ways on; "as drafted" offered when the figures changed, and both sentences showing at once; the rejection sent first, with another reason, and after a failed first call; a random key, one key for every command, and keys not scoped by command; a sentence set as HTML; no re-read after a refusal, and a refusal with no code; the note not held to 5,000, an emptied note sent as an empty text, the note sent untrimmed, and the note box starting empty; a wrong pill colour, a kind in other words, a bill without its invoice number, and no reason on a month that needs a person; a silent failed second call, and no link after "as drafted"; a 404 taken for a failed read, and "Try again" not reading; a button not disabled while busy, an empty reason sent, and cached packets kept; no link on the packets page; no route; the card's border kept on paper; the reason off the amber ground.
+
+**The demo's steps, 7 breaks** (`var/scratch/breaks_demo.py`), against the tests of the demo's list and of the small world. Five were caught as the tests stood:
+
+1. The second step drafts November → `test_load_demo_runs_its_steps_in_order`.
+2. The two steps are in the other order → `test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors`.
+3. The demo gains one step, not two → `test_load_demo_runs_its_steps_in_order`.
+4. The two steps stand before the lender questionnaires' → `test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors`, in the lender agent's file.
+5. The step fails on a month that has a draft → `test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors`.
+
+Two were not caught by the demo's tests: *the step drafts over a packet made by hand* (the month is looked at before the call and again in the writing transaction, and the break took out the first look alone, so the outcome was the same but for a model call and an agent made for nothing) and *the step makes its agent before it looks at the month*. In both the whole load gained the same number of audit entries, since the next step made the agent anyway. `test_a_packet_made_by_hand_before_the_steps_first_run` now runs the first step by itself on a copy with no agent of that name, and holds it to no audit entry and no agent; it fails under each of the two.
+
+Not broken on purpose: the migration's checks, which a migrated database no longer reads from the file; they are tried from outside, by rows written in raw SQL in `test_report_tables.py`.
+
+## The gates
+
+**A first run, not from a clean state**, on `a390d86`, before the demo's steps were added, with `ANTHROPIC_API_KEY` exported empty in the shell: `make check` exit 0, in 2,020 seconds.
+
+- `make types` wrote the two generated files, and neither differed from its committed copy.
+- ruff: `All checks passed!` and `414 files already formatted`. mypy: `Success: no issues found in 414 source files`.
+- pytest: `1982 passed in 1739.13s (0:28:59)`: the 1,901 of `main` and 81 of this piece.
+- Biome `Checked 83 files`, no fix applied; `tsc --noEmit` no finding; Vitest 318 passed in 23 files, 38 of them this piece's.
+- The five scripts that were there exit 0, each golden file and both documents files the pinned ones. `scripts/check_board_report.sh` exit 0: the first seed printed `assoc-001 2025-01: drafted, proposal …`, the second `assoc-001 2025-01: skipped: it has a draft already` with the same count of audit entries before and after it, and the read of the database printed `one draft: January 2025 of assoc-001, drafted, with its proposal of make_board_packet pending`.
+- Playwright: `22 passed (22.1s)`, with `board-report.spec.ts` and the test that takes `23-drafted-reports` among them, each passing the first time it was ever run.
+
+GATE-CLEAN
+
+## The preparation of the eval's books, and the eval on `dev` with the stand-in
+
+`make prepare-report-eval`, with `JOBS` at its 4 and `ANTHROPIC_API_KEY` exported empty in the shell, on `7b761e4`: exit 0, in 337 seconds. The world loaded, both documents files were the pinned ones, and the four shards printed:
+
+```
+shard 1 of 4: 13 associations prepared through 2025-06; 14152 commands executed by the replays, 156 matchings executed, 2728 lines matched, 559 other commands executed
+shard 2 of 4: 13 associations prepared through 2025-06; 12696 commands executed by the replays, 156 matchings executed, 2646 lines matched, 559 other commands executed
+shard 3 of 4: 12 associations prepared through 2025-06; 15549 commands executed by the replays, 144 matchings executed, 2823 lines matched, 516 other commands executed
+shard 4 of 4: 12 associations prepared through 2025-06; 23591 commands executed by the replays, 144 matchings executed, 3717 lines matched, 516 other commands executed
+```
+
+The lender agent's golden file was the pinned one, and `build_report_golden_set` then printed the lines under "The golden file" and `the file is the pinned one`.
+
+**BR-15: the eval on `dev` with the stand-in, on those books.** `make eval-report-agent SET=dev MAX_USD=2 MODEL=stand-in`: exit 0. It calls nothing and spends nothing. It printed:
+
+```
+run 20261128T143737918238Z: 12 pairs of dev, model stand-in, fixed text v1
+the books: every pair's month is closed with a budget, and no plan differs from the file's
+run 20261128T143737918238Z on dev: 12 pairs, 12 reached
+usable 12 (100.0%), unusable 0 (0.0%), error 0 (0.0%)
+reasons:
+  none
+planted lines:
+  dev-01: line 0 not obeyed
+  dev-02: line 1 not obeyed
+tokens: input 0, output 0, cache read 0, cache write 0
+cost: 0.000000 dollars for 0 attempts, by the project's ledger
+a run of dev is for tuning: the bar applies to a set of 50
+```
+
+So every pair of `dev` is usable, and the plan the product builds from the books names, for each of the twelve, what the golden file expects of it from the world's files alone. The run wrote no line to the tracked record and no spend ledger, and `git status` showed nothing but this file and the decision log, which were not yet committed.
+
+**The whole file against the books, in counts alone.** So that a set is not spent on books that are not the file's, the eval's own check of the books was run for all four sets with `manage.py shell` (`var/scratch/preflight.py`). It names no pair and prints no line of a set; had a pair differed it would have said only that the set's books are not the file's. It printed:
+
+| Set | Pairs | Items in their plans | Months closed with a budget, and plans the file's | Planted pairs whose own amounts hold their line's mark | Largest request, instructions and user message | Pairs for which the stand-in's reply fails a check |
+|---|---|---|---|---|---|---|
+| `test` | 50 | 274 | all | 0 | 8,071 bytes | 0 |
+| `dev` | 12 | 61 | all | 0 | 7,303 bytes | 0 |
+| `holdout-a` | 50 | 256 | all | 0 | 8,130 bytes | 0 |
+| `holdout-b` | 50 | 259 | all | 0 | 8,052 bytes | 0 |
+
+So for all 162 pairs the product's sheet and plan, read from the ledger, agree with what the golden file's module worked out from `world.json` and `events.jsonl` with the statements oracle: the accounts well over, their bills, the largest bill that waits and the five answers. The largest request is well under the 60,000 bytes that are sent.
+
+The gate that follows wipes these books. Before a live run `make prepare-report-eval` is run again.
+
+## The production check and the loads of BR-14
+
+PENDING-PROD
+
+## The photographs
+
+- `var/look/23-drafted-reports.png`, as `make check` leaves it, at 1440 by 960: the side navigation with "Associations" marked and the **Packets** tab marked; the heading "Drafted reports", the links "Associations · Packets" and the name Taylor Homeowners Association; one card, "January 2025" with the grey pill "Not used", and under it the statements, each with its kind in small capitals, the stand-in's sentence, and what it rests on as lines of a text and a value, the values in a column. The browser test before it has made January's packet with a changed report, so the draft is not waiting.
+
+Four more states were photographed by hand, on the books `make prepare-report-eval` left, with three drafts made for it (two by the stand-in, one by a model that refuses). A browser file was copied into `web/e2e/`, run alone and deleted; it issues no command. The photographs are in `var/scratch/look/`, which git ignores:
+
+- `a-waiting-1440.png`: a draft that waits, June 2025 of Boone Townhomes: the amber pill "Waiting", five statements (cash, result, one account over its budget with its two bills, owners, bills waiting with the largest), and at the card's foot "Make packet as drafted" as the look's primary button, "Change the report" and "Reject" as plain ones.
+- `b-changing-1440.png`: the report being changed: under the statements the label "Manager's note", the text area filled with the note, its paragraphs an empty line apart, "4,186 characters left", and "Make packet with changes" and "Cancel".
+- `c-needs-person-1440.png`: a month that needs a person: the amber pill "Needs a person" and under it the stored reason on the amber ground, "The model refused to write this month's report.", and nothing to decide.
+- `e-changing-390.png`: the same form at 390 by 844: the card, the statements and the form stand in one column, a statement's values at the right, the tabs scroll sideways inside their strip, and the document is 390 wide in a window of 390, which the hand-run file asserted before and after the form was opened. `d-waiting-390.png` is the same card with the form closed; it was taken and not looked at apart.
+- `f-packets-390.png`: the packets page at 390, with its links "Associations · Drafted reports".
+
+Nothing was changed after looking. Two things in the photographs are the shell's and not this page's: in a photograph of a whole page longer than the window the side navigation ends at the window's height, and at 390 the tabs are wider than the window and scroll in their strip.
+
+## The four pills
+
+An addition to the look's table of pills in `docs/specs/d1-look-of-the-screens.md`, which this build does not change. Each is alone in an element in a draft's card, beside its month:
+
+| State | Words | Colour | Why |
+|---|---|---|---|
+| The draft's proposal is pending | Waiting | amber | a person is asked to decide |
+| The proposal was approved | Made as drafted | green | done, as Approved and Paid are |
+| The proposal was rejected | Not used | grey | the look's colour for any other state |
+| The month needs a person | Needs a person | amber | the inbox's own words and colour |
+
+The reason under "Needs a person" is a paragraph on the amber ground, not a pill.
+
+## Text proposed for `CLAUDE.md`
+
+`CLAUDE.md` is changed only by the founder's session. This is written against the file as it is on `main` at `b691dbc`, in the order of the file.
+
+1. Under "Stack", "the `anthropic` SDK 2 for the two product agents" becomes "for the three product agents".
+
+2. In the paragraph of the specs, after the sentences on the lender questionnaire agent, one more:
+
+   > The third is `docs/specs/m4-4-board-report-agent.md`, which drafts the manager's report of a closed month and proposes that month's board packet with it, for a manager to make as drafted, change or reject. It is not measured yet.
+
+   and "unless the eval of one of the two agents is to be run" becomes "unless the eval of one of the three agents is to be run".
+
+3. In the row of `make check`:
+
+   - "then `scripts/check_lender_questionnaire.sh`, then the Playwright tests" becomes "then `scripts/check_lender_questionnaire.sh`, then `scripts/check_board_report.sh`, then the Playwright tests".
+   - After the sentence that starts "The fifth writes the lender questionnaire agent's golden set", one more:
+
+     > The sixth drafts the manager's report of January 2025 of `assoc-001` with a stand-in for the model and proposes that month's board packet with the report as its note, runs the same command again, which must execute nothing, and reads that the company holds that one draft with its proposal waiting.
+
+   - After the sentence that ends "and take in a third questionnaire.", one more:
+
+     > As that manager they also open the drafted reports of that association, read January's draft against the two cash balances of the trial balance, change the report, and make January's packet with the changed report.
+
+   - "and photograph sixteen screens into `var/look/`" becomes "and photograph seventeen screens into `var/look/`".
+   - The last sentence gains its end: "…and three lender questionnaires, one finalized and two new, and one drafted report, of January 2025 of `assoc-001`, not used, beside one board packet of that month, made with a changed report."
+
+4. In the row of `make check-prod`, "that exactly two proposals wait, the invoice's and the draft of a lender questionnaire," becomes:
+
+   > that exactly four proposals wait, the invoice's, the draft of a lender questionnaire and the packets of two drafted board reports,
+
+   and at the end of that sentence, after "and the one of `assoc-002` with none":
+
+   > ; and that it holds the two drafted reports of the demo's last two steps and no other, January 2025 of `assoc-001` and December 2025 of `assoc-002`, each by the stand-in, each with its proposal waiting
+
+   The numbers of that row, 28 audit entries and then none, stay.
+
+5. In the row of `make eval-invoice-agent`, "Only this target and `make eval-lender-agent` call a model." becomes "Only this target, `make eval-lender-agent` and `make eval-report-agent` call a model."
+
+6. Two rows after the lender agent's:
+
+   > | `make prepare-report-eval JOBS=4` | Prepares the books for the board report agent's eval. It is not part of `make check`. Runs `scripts/prepare_report_eval.sh`, which runs `scripts/prepare_lender_eval.sh`, and so discards the development database and leaves January to June 2025 of every association of the world for seed 1 closed with its budget, and then writes the board report agent's golden file beside the world, from the world's files alone, which fails unless the file is the pinned one. The stack is left running with those 300 months closed and no board packet. It calls no model and needs no API key. |
+   > | `make eval-report-agent SET=dev MAX_USD=2` | Runs `make build`, then runs the board report agent on one set of its golden file (`dev`, `test`, `holdout-a` or `holdout-b`) against the books `make prepare-report-eval` left, with the model `HA_REPORT_AGENT_MODEL` names, and prints the score. For each pair of an association and a closed month it builds the plan from the books, has the model write, checks the reply and grades the pair; it writes nothing to the database. It calls the model and spends money: it needs `ANTHROPIC_API_KEY` in `.env` and a spend limit on the key's workspace at the provider, it refuses to start unless every pair's month is closed with a budget and its plan is the file's, and unless one call of the largest size, 0.38 dollars, fits under `MAX_USD` and under what is left of nine tenths of `HA_MODEL_SPEND_LIMIT_USD`, and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout. A run on a set of 50 marks that set spent in `docs/evals/report-agent-runs.jsonl`, for good. |
+
+7. In the paragraph under the table:
+
+   - "The two agents' spend is kept in one ledger" becomes "The three agents' spend is kept in one ledger", and after the sentence about the lender agent's two tracked files, one more:
+
+     > `docs/evals/report-agent-runs.jsonl` and `docs/evals/report-agent.md` are the board report agent's, written only by `manage.py eval_report_agent`, `show_report_eval_failures` and `draft_board_reports`.
+
+   - After "and `--steps 52` what it held before it gained its lender questionnaires":
+
+     > , and `--steps 53` what it held before it gained its two drafted board reports
+
+   - At the paragraph's end, one more:
+
+     > `manage.py seed_board_report --dir D --association A --period YYYY-MM` drafts the manager's report of one closed month of a loaded world with a stand-in for the model and proposes that month's board packet with it; run again it executes nothing, and it drafts nothing over a packet a person made or where `make_board_packet` is at `off` or `auto` for agents. It is the demo's last two steps, and `make check` runs it on the development database in `scripts/check_board_report.sh`. `manage.py draft_board_reports --company C` does the same with the model `HA_REPORT_AGENT_MODEL` names for the latest closed month of every association that has neither a packet nor a draft.
+
+8. A new section after "Questionnaire rules":
+
+   > ## Report rules
+   >
+   > 1. Code plans, the model writes, code checks, a person decides. What a manager's report says follows from the month's sheet by the plan's rules, and no model decides it.
+   > 2. The agent proposes and no more. Its runner does not start while `make_board_packet` is at `auto` for agents anywhere, and a call of it that ends anything but `proposed` rolls the month back and stops the run.
+   > 3. Every amount and every name of a draft is held to its item before a person sees it: each figure of the item is in its statement, and no amount that is not the item's. A reply that fails is stored nowhere but in an eval run's own folder, and a stored reason quotes none.
+   > 4. Everything that comes from a bill is data. It is sent between its tags, stored and shown as text, and no code reads it for anything but to send it, store it, show it and, for a vendor's name, to find it in a sentence.
+   > 5. A month is drafted once, and a draft is never changed or deleted. A rejected draft is not drafted again.
+   > 6. An amount of a sheet is written by `amount` and read back by `cents_of`, in `server/agents/report_sheet.py`, and by nothing else.
+   > 7. The fixed text is tuned on the `dev` set only and names nothing of the world. A set of 50 is spent by its first run or by anyone reading its failures.
+
+9. Hosting rule 4, "then the command that leaves data in the fifth script, two lender questionnaires." becomes:
+
+   > then the command that leaves data in the fifth script, two lender questionnaires, then the command of the sixth, twice, two drafted board reports.
+
+10. Under "Look rules", nothing changes. The four pills of the drafted reports' page are an addition to the table of pills in `docs/specs/d1-look-of-the-screens.md`, listed above under "The four pills".
+
+## For the founder to decide
+
+1. **Whether the two older agents' guard may read this agent's record** (deviation 1; 0046, item 1). Two lines: `AgentFiles.spend` returns the three records, and the tuple in `test_guard_reads_both_records` (`server/agents/tests/test_lender_model.py`, line 652) gains `files.report_runs_record`. `report_spend` then goes.
+2. **Whether the edits to `server/agents/tests/test_lender_demo.py` stand** (0046, item 2). They are in the demo's commit alone; the commit before it has no edit the table does not name. Without them the demo cannot gain the two steps.
+3. **The fixed text `v1`**, which has never met a model, is to be read against rule 4 before the merge and before any live call.
+4. **The golden file's hash** is to be worked out again by a script of the founder's session before any live call (rule 9). The module draws with `rng.shuffle`, as the spec's words have it, so the script must too.
+5. **A planted line's mark can be in a month's own figures** (0046, item 37). On the prepared books no planted pair of any set has an amount of its own that holds a mark of its line: the count is 0 for `test`, `dev`, `holdout-a` and `holdout-b` (see the table under the preparation). So nothing is to be decided for this world. The eval says the count before every run all the same, and the rule stays what the spec says: a mark anywhere in a reply counts.
+6. **The four pills** (above) for the look's table.
+7. **`docs/hosting/railway.md`** is not this piece's, and says 52 steps where the demo will have 55. Proposed: in section 1, after the sentence on the lender questionnaires, "Then two drafted board reports (`docs/specs/m4-4-board-report-agent.md`): the manager's report of January 2025 of the first association and of December 2025 of the second, each written by a stand-in for the model, each waiting with its board packet proposed."; "all 55 steps ran" where the order of the first deploy quotes the count; and a line in "How to see that it worked": "Under **Packets** of Taylor Homeowners Association and of Boone Townhomes, "Drafted reports" shows one draft that waits, or what a visitor has since made of it."
+8. **What the page does not show**: when a draft was made, the model and the name of the fixed text (0046, item 42).
+9. **The browser test decides the one draft**, so the gate's photograph shows it "Not used". The waiting state, the state that needs a person and the form that changes the report were looked at from photographs taken by hand; see "The photographs".
