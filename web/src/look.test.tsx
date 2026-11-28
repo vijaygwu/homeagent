@@ -68,7 +68,7 @@ test("the associations page says what it said before the look", async () => {
   expect(mainText()).toBe(
     [
       "Associations",
-      "Audit log · Invoice inbox",
+      "Audit log · Invoice inbox · Lender questionnaires",
       "Name",
       "Kind",
       "State",

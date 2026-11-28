@@ -49,7 +49,12 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   await expectNoSidewaysScroll(page, "the associations");
   const header = page.locator("header.app-header");
   const main = page.getByRole("navigation", { name: "Main", exact: true });
-  for (const words of ["Associations", "Invoice inbox", "Audit log"]) {
+  for (const words of [
+    "Associations",
+    "Invoice inbox",
+    "Lender questionnaires",
+    "Audit log",
+  ]) {
     const link = main.getByRole("link", { name: words, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toBeInViewport({ ratio: 1 });

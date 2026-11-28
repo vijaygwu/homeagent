@@ -1821,6 +1821,104 @@ test("each refusal has its message", async () => {
   );
 });
 
+// protects=the page has the look of the others: a state is a pill of the look's colours only where an element holds nothing else, the list's table stands in a card that scrolls sideways, and the button that finalizes is the one that acts;
+// fails_when=a status, a label or a mark has no pill or another colour, a state inside a sentence is a pill, the table stands outside `div.table-card`, or a button other than the one that finalizes is filled;
+// no_claim=the classes alone: the colours are the style sheet's, read by styles.test.ts, and how the page looks is judged from the photographs.
+test("the page's states are pills, and its table stands in a card", async () => {
+  const answers = draftAnswers();
+  answers[0] = {
+    ...(answers[0] as DraftAnswer),
+    sources: [{ ...RESERVE, changed: true }],
+  };
+  answers[1] = {
+    ...(answers[1] as DraftAnswer),
+    sources: [{ ...PETS, replaced: true }],
+  };
+  stub({
+    [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draftOf(answers))),
+    [detailOf(HANDED)]: () => json(200, DETAILS[HANDED.id]?.()),
+    [detailOf(FINALIZED)]: () => json(200, DETAILS[FINALIZED.id]?.()),
+  });
+  let view = await open(staff("manager"), DRAFTED);
+
+  // The list: one table, in a card, and each status a pill that is all
+  // its cell holds.
+  const table = screen.getByRole("table");
+  expect(table.parentElement?.tagName).toBe("DIV");
+  expect(table.parentElement?.className).toBe("table-card");
+  const pills = Array.from(table.querySelectorAll("tbody tr")).map((row) => {
+    const cell = row.lastElementChild as HTMLElement;
+    expect(cell.children).toHaveLength(1);
+    const pill = cell.firstElementChild as HTMLElement;
+    expect(cell.textContent).toBe(pill.textContent);
+    return [pill.tagName, pill.textContent, pill.className];
+  });
+  expect(pills).toEqual([
+    ["SPAN", "New", "pill blue"],
+    ["SPAN", "Drafted", "pill blue"],
+    ["SPAN", "Needs a person", "pill amber"],
+    ["SPAN", "Needs a person", "pill amber"],
+    ["SPAN", "Finalized", "pill green"],
+  ]);
+
+  // The open questionnaire: its status in the head, each answer's label,
+  // and the marks of a source that no longer holds.
+  const classes = (selector: string) =>
+    Array.from(shown().querySelectorAll(selector)).map((element) => [
+      element.textContent,
+      element.className,
+    ]);
+  expect(classes(".questionnaire-head dd.pill")).toEqual([
+    ["Drafted", "pill blue"],
+  ]);
+  expect(classes(".answer-label")).toEqual([
+    ["Supported", "answer-label pill green"],
+    ["Supported", "answer-label pill green"],
+    ["Needs confirmation", "answer-label pill amber"],
+    ["Not found", "answer-label pill grey"],
+  ]);
+  expect(classes(".answer-sources .pill")).toEqual([
+    ["Changed since the draft", "changed pill amber"],
+    ["Replaced", "replaced pill amber"],
+  ]);
+  // The button that finalizes is the one that acts; the others are not.
+  expect(
+    Array.from(shown().querySelectorAll("button")).map((one) => [
+      one.textContent,
+      one.className,
+    ]),
+  ).toEqual([
+    ["Change", ""],
+    ["Change", ""],
+    ["Change", ""],
+    ["Change", ""],
+    ["Finalize with changes", "primary"],
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // A state inside a sentence is not a pill: the reason a draft needs a
+  // person, and who finalized a sheet and when.
+  view = await open(staff("read_only"), HANDED);
+  expect(classes(".questionnaire-head dd.pill")).toEqual([
+    ["Needs a person", "pill amber"],
+  ]);
+  expect(shown().querySelector(".needs-person")?.className).toBe(
+    "needs-person",
+  );
+  expect(shown().querySelectorAll(".pill")).toHaveLength(1);
+  view.unmount();
+  queryClient.clear();
+  await open(staff("read_only"), FINALIZED);
+  expect(classes(".questionnaire-head dd.pill")).toEqual([
+    ["Finalized", "pill green"],
+  ]);
+  expect(shown().querySelector(".finalized-line")?.className).toBe(
+    "finalized-line",
+  );
+  expect(button("Print").className).toBe("print-button");
+});
+
 // The associations page links to the questionnaires after the inbox, both
 // routes are signed-in pages, and without a session they lead to sign-in.
 test("the associations page links to the questionnaires at their route", async () => {
@@ -1832,7 +1930,10 @@ test("the associations page links to the questionnaires at their route", async (
     [detailOf(FINALIZED)]: () => json(200, DETAILS[FINALIZED.id]?.()),
   });
   let view = renderAt("/associations", <App />);
-  const link = await screen.findByRole("link", {
+  // The page's own link, in `main`: the side navigation has one of the
+  // same name.
+  const main = await screen.findByRole("main");
+  const link = await within(main).findByRole("link", {
     name: "Lender questionnaires",
   });
   expect(link.parentElement?.textContent).toBe(
@@ -1842,12 +1943,27 @@ test("the associations page links to the questionnaires at their route", async (
   expect(
     await screen.findByRole("heading", { name: "Lender questionnaires" }),
   ).toBeTruthy();
-  await userEvent.click(await screen.findByRole("link", { name: LENDER }));
+  // The place is marked in the side navigation, at the list and at a
+  // questionnaire under it.
+  const marked = () =>
+    within(screen.getByRole("navigation", { name: "Main" }))
+      .getAllByRole("link")
+      .filter((one) => one.getAttribute("aria-current") === "page")
+      .map((one) => one.textContent);
+  expect(marked()).toEqual(["Lender questionnaires"]);
+  await userEvent.click(
+    await within(screen.getByRole("main")).findByRole("link", { name: LENDER }),
+  );
   await screen.findByRole("heading", { name: LENDER, level: 2 });
+  expect(marked()).toEqual(["Lender questionnaires"]);
   expect(detailButtons()).toEqual(["Print"]);
   expect(seen()).toContain("GET /api/lender-questionnaires?limit=50");
   expect(seen()).toContain(`GET ${LIST_PATH}/${FINALIZED.id}`);
-  await userEvent.click(screen.getByRole("link", { name: "Associations" }));
+  await userEvent.click(
+    within(screen.getByRole("main")).getByRole("link", {
+      name: "Associations",
+    }),
+  );
   expect(
     await screen.findByRole("heading", { name: "Associations" }),
   ).toBeTruthy();

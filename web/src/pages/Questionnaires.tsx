@@ -55,6 +55,23 @@ const LABEL_TEXT: Record<Label, string> = {
 };
 const LABELS = Object.keys(LABEL_TEXT) as Label[];
 
+// The colour of the pill a status is shown in, by the look's table: what
+// waits for a person's reading is blue, as a new or a proposed email is;
+// what an agent could not finish is amber; what is done is green.
+const STATUS_PILL: Record<Status, string> = {
+  new: "pill blue",
+  drafted: "pill blue",
+  needs_person: "pill amber",
+  finalized: "pill green",
+};
+// And of an answer's label: one that stands on a source is green, one a
+// person is to confirm amber, and one that found nothing the quiet pill.
+const LABEL_PILL: Record<Label, string> = {
+  supported: "pill green",
+  needs_confirmation: "pill amber",
+  not_found: "pill grey",
+};
+
 // The roles the server lets take a questionnaire in, and finalize one. The
 // server decides; these only choose what a person is shown.
 const MAY_RECEIVE: readonly Role[] = ["admin", "manager", "accountant"];
@@ -296,7 +313,7 @@ function Sources({ associationId, sources }: SourcesProps) {
           <li key={key}>
             {"replaced" in source && source.replaced && (
               <>
-                <span className="replaced">Replaced</span>{" "}
+                <span className="replaced pill amber">Replaced</span>{" "}
               </>
             )}
             <Link
@@ -312,7 +329,9 @@ function Sources({ associationId, sources }: SourcesProps) {
             {"changed" in source && source.changed && (
               <>
                 {" "}
-                <span className="changed">Changed since the draft</span>
+                <span className="changed pill amber">
+                  Changed since the draft
+                </span>
               </>
             )}
           </li>
@@ -329,7 +348,7 @@ type AnswerTextProps = { label: Label; answer: string; value: string | null };
 function AnswerText({ label, answer, value }: AnswerTextProps) {
   return (
     <>
-      <p className="answer-label">{LABEL_TEXT[label]}</p>
+      <p className={`answer-label ${LABEL_PILL[label]}`}>{LABEL_TEXT[label]}</p>
       <p className="answer-sentence">{answer}</p>
       {value !== null && (
         <p className="answer-value">
@@ -669,7 +688,6 @@ function Editor({
                 {row.drafted !== undefined && row.rule === undefined && (
                   <button
                     type="button"
-                    className="quiet"
                     onClick={() =>
                       change(index, startingEdit(basis, row.number))
                     }
@@ -683,7 +701,6 @@ function Editor({
                 <AnswerText {...row.sent} />
                 <button
                   type="button"
-                  className="quiet"
                   onClick={() => change(index, { open: true })}
                 >
                   Change
@@ -701,7 +718,7 @@ function Editor({
       </ol>
       {recordedSince && (
         <div className="recorded-since">
-          <p className="error">{RECORDED_SINCE}</p>
+          <p>{RECORDED_SINCE}</p>
           <label>
             <input
               type="checkbox"
@@ -716,6 +733,7 @@ function Editor({
         {asDrafted && basis !== null ? (
           <button
             type="button"
+            className="primary"
             disabled={blocked}
             onClick={() => onApprove({ proposal_id: basis.proposalId })}
           >
@@ -724,6 +742,7 @@ function Editor({
         ) : (
           <button
             type="button"
+            className="primary"
             disabled={blocked || waits.length > 0 || asOfLabel === undefined}
             onClick={finalize}
           >
@@ -919,7 +938,9 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
         <dt>Received</dt>
         <dd>{shown.received_date}</dd>
         <dt>Status</dt>
-        <dd>{STATUS_TEXT[shown.status]}</dd>
+        <dd className={STATUS_PILL[shown.status]}>
+          {STATUS_TEXT[shown.status]}
+        </dd>
       </dl>
     </>
   );
@@ -1016,7 +1037,7 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
             unusable={basis?.draft.unusable ?? []}
           />
           {basis?.pending && basis.draft.documents_recorded_since && (
-            <p className="error">{RECORDED_SINCE}</p>
+            <p className="recorded-since">{RECORDED_SINCE}</p>
           )}
         </>
       );
@@ -1187,7 +1208,7 @@ function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
   }
 
   return (
-    <form className="row-form questionnaire-form" onSubmit={submit}>
+    <form className="questionnaire-form" onSubmit={submit}>
       <h2>New questionnaire</h2>
       <label>
         Association
@@ -1403,45 +1424,51 @@ export function Questionnaires() {
     }
     return (
       <>
-        <table className="questionnaire-table">
-          <thead>
-            <tr>
-              <th scope="col">Received</th>
-              <th scope="col">Lender</th>
-              <th scope="col">Association</th>
-              <th scope="col">Home</th>
-              <th scope="col" className="number">
-                Questions
-              </th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((item) => (
-              <tr
-                key={item.id}
-                className={item.id === questionnaireId ? "chosen" : undefined}
-              >
-                <td>{item.received_date}</td>
-                <td>
-                  <Link
-                    className="row-link"
-                    to={pathOf(item.id)}
-                    aria-current={
-                      item.id === questionnaireId ? "page" : undefined
-                    }
-                  >
-                    {item.lender_name}
-                  </Link>
-                </td>
-                <td>{item.association.name}</td>
-                <td>{item.unit.label}</td>
-                <td className="number">{item.question_count}</td>
-                <td>{STATUS_TEXT[item.status]}</td>
+        <div className="table-card">
+          <table className="questionnaire-table">
+            <thead>
+              <tr>
+                <th scope="col">Received</th>
+                <th scope="col">Lender</th>
+                <th scope="col">Association</th>
+                <th scope="col">Home</th>
+                <th scope="col" className="number">
+                  Questions
+                </th>
+                <th scope="col">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((item) => (
+                <tr
+                  key={item.id}
+                  className={item.id === questionnaireId ? "chosen" : undefined}
+                >
+                  <td>{item.received_date}</td>
+                  <td>
+                    <Link
+                      className="row-link"
+                      to={pathOf(item.id)}
+                      aria-current={
+                        item.id === questionnaireId ? "page" : undefined
+                      }
+                    >
+                      {item.lender_name}
+                    </Link>
+                  </td>
+                  <td>{item.association.name}</td>
+                  <td>{item.unit.label}</td>
+                  <td className="number">{item.question_count}</td>
+                  <td>
+                    <span className={STATUS_PILL[item.status]}>
+                      {STATUS_TEXT[item.status]}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {questionnaires.hasNextPage && (
           <button
             type="button"

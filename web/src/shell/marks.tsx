@@ -1,4 +1,4 @@
-// The mark of homeagent and the three icons of the side navigation, drawn
+// The mark of homeagent and the four icons of the side navigation, drawn
 // here as SVG for this product: no font, image or icon file is used. Each
 // is decoration: it is hidden from assistive technology and holds no text,
 // so a link's name is its words. Their colours come from the style sheet.
@@ -56,6 +56,19 @@ export function InboxIcon() {
     <Icon>
       <path d="M4 13.5 6.2 6h11.6L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z" />
       <path d="M4 13.5h4.5l1 2.5h5l1-2.5H20" />
+    </Icon>
+  );
+}
+
+/** A clipboard with a question on it, drawn and not written: the lender
+ * questionnaires. */
+export function QuestionnairesIcon() {
+  return (
+    <Icon>
+      <path d="M9 5.5H7A1.5 1.5 0 0 0 5.5 7v11.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V7A1.5 1.5 0 0 0 17 5.5h-2" />
+      <rect x="9" y="3.5" width="6" height="4" rx="1.2" />
+      <path d="M10.2 11.9a1.9 1.9 0 1 1 2.8 1.7c-.6.3-1 .7-1 1.4" />
+      <path d="M12 17.3v.01" />
     </Icon>
   );
 }
