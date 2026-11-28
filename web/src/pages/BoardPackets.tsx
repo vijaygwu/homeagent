@@ -113,37 +113,39 @@ function PacketTable({
     return <p className="status">No packet yet.</p>;
   }
   return (
-    <table className="packets" aria-label="Board packets">
-      <thead>
-        <tr>
-          <th scope="col">Month</th>
-          <th scope="col" className="number">
-            Version
-          </th>
-          <th scope="col">Made</th>
-          <th scope="col">By</th>
-          <th scope="col">Note</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <tr key={item.id}>
-            <td>
-              <Link
-                className="row-link"
-                to={packetPath(associationId, item.id)}
-              >
-                {monthInWords(item.period.label)}
-              </Link>
-            </td>
-            <td className="number">{item.version}</td>
-            <td>{utcDay(item.made_at)}</td>
-            <td>{makerText(item.made_by)}</td>
-            <td>{item.has_note ? "With a note" : ""}</td>
+    <div className="table-card">
+      <table className="packets" aria-label="Board packets">
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col" className="number">
+              Version
+            </th>
+            <th scope="col">Made</th>
+            <th scope="col">By</th>
+            <th scope="col">Note</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td>
+                <Link
+                  className="row-link"
+                  to={packetPath(associationId, item.id)}
+                >
+                  {monthInWords(item.period.label)}
+                </Link>
+              </td>
+              <td className="number">{item.version}</td>
+              <td>{utcDay(item.made_at)}</td>
+              <td>{makerText(item.made_by)}</td>
+              <td>{item.has_note ? "With a note" : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -252,7 +254,12 @@ function PacketForm({
       </label>
       <p className="characters-left">{charactersLeft(note.length)}</p>
       {unanswered !== null ? (
-        <button type="button" disabled={busy} onClick={tryAgain}>
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={tryAgain}
+        >
           Try again
         </button>
       ) : (

@@ -54,83 +54,87 @@ export function Associations() {
     }
     return (
       <>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Kind</th>
-              <th scope="col">State</th>
-              <th scope="col" className="number">
-                Units
-              </th>
-              <th scope="col">Ledger</th>
-              <th scope="col">People</th>
-              <th scope="col">Records</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((association) => (
-              <tr key={association.id}>
-                <td>{association.name}</td>
-                <td>{association.kind}</td>
-                <td>{association.state}</td>
-                <td className="number">{association.unit_count}</td>
-                <td>
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/trial-balance`}
-                  >
-                    Trial balance
-                  </Link>
-                  {" · "}
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/bills`}
-                  >
-                    Bills
-                  </Link>
-                  {" · "}
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/bank`}
-                  >
-                    Bank
-                  </Link>
-                  {" · "}
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/statements`}
-                  >
-                    Statements
-                  </Link>
-                  {" · "}
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/board-packets`}
-                  >
-                    Packets
-                  </Link>
-                </td>
-                <td>
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/owners`}
-                  >
-                    Owners
-                  </Link>
-                </td>
-                <td>
-                  <Link
-                    className="row-link"
-                    to={`/associations/${association.id}/documents`}
-                  >
-                    Documents
-                  </Link>
-                </td>
+        <div className="table-card">
+          <table className="associations">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Kind</th>
+                <th scope="col">State</th>
+                <th scope="col" className="number">
+                  Units
+                </th>
+                <th scope="col">Ledger</th>
+                <th scope="col">People</th>
+                <th scope="col">Records</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((association) => (
+                <tr key={association.id}>
+                  <td>{association.name}</td>
+                  <td>
+                    <span className="pill grey kind">{association.kind}</span>
+                  </td>
+                  <td>{association.state}</td>
+                  <td className="number">{association.unit_count}</td>
+                  <td>
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/trial-balance`}
+                    >
+                      Trial balance
+                    </Link>
+                    {" · "}
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/bills`}
+                    >
+                      Bills
+                    </Link>
+                    {" · "}
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/bank`}
+                    >
+                      Bank
+                    </Link>
+                    {" · "}
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/statements`}
+                    >
+                      Statements
+                    </Link>
+                    {" · "}
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/board-packets`}
+                    >
+                      Packets
+                    </Link>
+                  </td>
+                  <td>
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/owners`}
+                    >
+                      Owners
+                    </Link>
+                  </td>
+                  <td>
+                    <Link
+                      className="row-link"
+                      to={`/associations/${association.id}/documents`}
+                    >
+                      Documents
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {associations.hasNextPage && (
           <button
             type="button"

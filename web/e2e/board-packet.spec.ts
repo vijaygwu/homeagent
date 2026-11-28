@@ -275,7 +275,10 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   // Version 2, with the same note.
-  await page.getByRole("link", { name: "Packets", exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Packets", exact: true })
+    .click();
   await expect(
     page.getByRole("table", { name: "Board packets" }),
   ).toBeVisible();
@@ -286,7 +289,10 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await expect(section(page, "Manager's note")).toBeVisible();
 
   // Version 3, with no note: the section is not there.
-  await page.getByRole("link", { name: "Packets", exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Packets", exact: true })
+    .click();
   await expect(
     page.getByRole("table", { name: "Board packets" }),
   ).toBeVisible();
@@ -299,7 +305,10 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   const latest = page.url();
 
   // The list holds the three, the highest version first. Open version 1.
-  await page.getByRole("link", { name: "Packets", exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Packets", exact: true })
+    .click();
   const listed = page
     .getByRole("table", { name: "Board packets" })
     .locator("tbody tr");

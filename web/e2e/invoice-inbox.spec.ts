@@ -62,7 +62,10 @@ test("a manager approves the agent's coding and finds the bill", async ({
   await page.getByLabel("Password").fill(process.env.HA_STAFF_PASSWORD ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
-  await page.getByRole("link", { name: "Invoice inbox" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Invoice inbox" })
+    .click();
   await expect(page).toHaveURL(/\/invoices$/);
   await expect(
     page.getByRole("heading", { name: "Invoice inbox" }),
@@ -109,7 +112,10 @@ test("a manager approves the agent's coding and finds the bill", async ({
   expect(posted).toEqual(["approve_proposal"]);
 
   // The bills page of `assoc-001` lists that invoice as Open.
-  await page.getByRole("link", { name: "Associations" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Associations" })
+    .click();
   await expect(page).toHaveURL(/\/associations$/);
   const row = page.locator("tbody tr").filter({
     has: page.getByRole("cell", { name: association, exact: true }),

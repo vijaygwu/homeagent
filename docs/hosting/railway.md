@@ -2,13 +2,13 @@
 
 What a person does on Railway to run a hosted copy of the demo, step by step. The spec is `docs/specs/h1-demo-hosting.md` and the reasons are in `docs/decision-logs/0035`.
 
-Nothing in this file has been tried on Railway. It was written on 2026-11-27 from what Railway's public documentation said on 2026-11-26 and 2026-11-27, as the spec lists it, and from nothing else. A field's name is the one the documentation gave it on 2026-11-27. Where the documentation does not say how something is done, or does not name a field or a place in the dashboard, this file says **to be checked**, with when, and does not guess. Whoever follows it for the first time writes down what they found at each of those marks.
+This file was written on 2026-11-27 from what Railway's public documentation said on 2026-11-26 and 2026-11-27, as the spec lists it. The demo was deployed for the first time that evening by following it, and what was seen then is written in, each time as **found on 2026-11-27**. What the dashboard showed is known from the pictures and logs the person at the dashboard passed on, and what the address answered was asked from a laptop. Nothing else about Railway is claimed. A field's name is the one the documentation gave it on 2026-11-27. Where neither the documentation nor that deploy says how something is done, or names a field or a place in the dashboard, this file says **to be checked**, with when, and does not guess. Whoever meets one of those marks writes down what they found.
 
 This file holds no password, no key and no real address. `example.com` and `<name>.up.railway.app` stand for addresses.
 
 ## 1. What the hosted copy is
 
-A demo, to show the product to the owner of a management firm. It holds the made-up management company that `make check` loads on a laptop: 50 made-up associations, with two closed months of one of them, three invoice emails and every association's governing documents.
+A demo, to show the product to the owner of a management firm. It holds the made-up management company that `manage.py load_demo` loads. First what `make check` loads on a laptop: 50 made-up associations, with two closed months of one of them, three invoice emails and every association's governing documents. Then two things more (`docs/specs/h2-demo-year-and-packet.md`, `docs/decision-logs/0042`): the whole fiscal year 2025 of a second association, its twelve months reconciled and closed and the year closed, and one board packet, of February 2025 of the first.
 
 - It holds made-up data only. It must never hold a real association's data, a real person's name, a real address or a real account number.
 - It holds no API key. `ANTHROPIC_API_KEY` is never set on any of its services, and the app refuses to start if it is. The invoice inbox shows what the stand-in drafted, not a model.
@@ -39,15 +39,25 @@ Five long random values, made on the person's own machine and entered only in Ra
 | `HA_STAFF_PASSWORD` | What a person types to sign in to the demo. Every made-up staff member has it. |
 
 - None may be a value from `.env.example` or from the laptop's `.env`. A value that begins `dev-only-` stops `release` and `app` at their start.
-- Each is at least 32 characters of letters and digits. One way to make one: `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40`.
+- Each is at least 32 characters of letters and digits. One way to make one: `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40`. On a Mac, `| pbcopy` at its end puts the value on the clipboard and prints nothing.
+- Each is a value of its own: the command is run again before each one is pasted. Found on 2026-11-27: one value was pasted into all three of `db`'s variables at first. With three equal passwords the app, which holds the app role's, would hold the owner's and the superuser's too. They were replaced before the volume was first filled.
+- A deployment's **Details** tab lists every variable of its service with the value in the clear (found on 2026-11-27, when a picture of it showed a password, which was then replaced). No picture of that tab or of the Variables tab is passed on. The project's canvas, the volume's Settings and the build and deploy logs of the three services showed no secret that day.
 - `HA_STAFF_PASSWORD` must pass the four password validators of `server/homeagent/settings.py`: not like the staff member's email, at least twelve characters, not a common password, and not digits alone. A long random value of letters and digits passes. One of digits alone does not.
-- `HA_STAFF_PASSWORD` is set when the made-up staff are first loaded. Changing the variable later changes nobody's password. A new demo password means starting afresh (see 9).
+- `HA_STAFF_PASSWORD` is set when the made-up staff are first loaded. Changing the variable later changes nobody's password. A new demo password means starting afresh (see 9). Whoever signs in reads it among `release`'s variables.
 
 ## 4. The three services
 
-One project on Railway, with three services, each from this repository and its `main` branch. Railway's documentation names a service's **Settings** tab and its **Variables** tab; a variable is added there with **New Variable**. Whether a change to a setting or a variable takes effect at once or only with a deploy is to be checked at the first deploy.
+One project on Railway, with three services, each from this repository and its `main` branch. Railway's documentation names a service's **Settings** tab and its **Variables** tab; a variable is added there with **New Variable**.
 
-A service uses another service's variable as `${{service.NAME}}` and its own as `${{NAME}}`.
+Found on 2026-11-27:
+
+- A service is made from the canvas's menu **What would you like to create?**, with **GitHub Repository** and then the repository. The menu's other entries are Database, Template, Docker Image, Function, Bucket, Volume and Empty Service.
+- A new service is named after the repository, `homeagent`. It is given its name of this file before another service names it in a variable: the job was renamed to `release` before `app` was made, whose `HA_SECRET_KEY` is `${{release.HA_SECRET_KEY}}`.
+- A service's panel has the tabs Deployments, Variables, Metrics, Console and Settings, and Backups once it has a volume. A deployment's own page has Details, Build Logs, Deploy Logs and Network Logs.
+- Each set of changes was followed by a press of **Deploy**. Whether a change to a setting or a variable takes effect without one was not tried.
+- The canvas draws an arrow from a service to each service whose variable it uses.
+
+A service uses another service's variable as `${{service.NAME}}`. Found on 2026-11-27: `${{db.RAILWAY_PRIVATE_DOMAIN}}`, `${{db.HA_DB_OWNER_PASSWORD}}`, `${{db.HA_DB_APP_PASSWORD}}` and `${{release.HA_SECRET_KEY}}` were filled as written.
 
 ### `db`
 
@@ -61,10 +71,12 @@ A service uses another service's variable as `${{service.NAME}}` and its own as 
 | Public address | none |
 | Watch Paths | `/db/**` |
 
-- With the Root Directory `/db`, Railway pulls only that folder and builds its `Dockerfile`: Postgres 18 with the product's two set-up files inside.
-- All three passwords are set **before the first deploy**. The image creates the two roles once, on an empty volume, from the passwords it is given then. A password set or changed afterwards is not the role's password.
-- How a volume is made and attached, and where its mount path is entered, are to be checked at the first deploy. The documentation read on 2026-11-27 speaks of the command palette, of a right-click on the project's canvas, and of being asked which service the volume is for.
-- The watch paths are there so that a change elsewhere in the repository does not restart the database: a service with a volume is down for a short while each time it is deployed again. Watch paths are written from the repository's root. That a push which changes nothing under `/db` then makes no deployment of `db` is to be checked at the first deploy, and so is where in the service's settings the watch paths are entered.
+- With the Root Directory `/db`, Railway pulls only that folder and builds its `Dockerfile`: Postgres 18 with the product's two set-up files inside. Found on 2026-11-27: the build took three seconds and the whole deploy sixteen.
+- All three passwords are set **before the first deploy that has the volume**. The image creates the two roles once, on an empty volume, from the passwords it is given then. A password set or changed afterwards is not the role's password.
+- The volume is a thing of its own, not a variable. Found on 2026-11-27: it is made from the same menu as a service, with **Volume**, for the service `db`, with the mount path `/var/lib/postgresql` and nothing after it. A variable named `Volume` was entered at first, which attaches nothing: the database then ran on storage that a restart empties, and its log lacked only the first line a volume gives it. The documentation read on 2026-11-27 also speaks of the command palette and of a right-click on the project's canvas, which were not tried.
+- How to see that the volume is there (found on 2026-11-27): `db`'s box on the canvas has a strip named `db-volume` along its bottom; `db`'s panel has a Backups tab; and the Deploy Logs begin with `Mounting volume on:`. None of the three says at which path. A click on the strip opens the volume, whose Settings show **Mount Path**, a **Volume Size** of 5 GB and the region.
+- What the Deploy Logs of the first start on the volume show (found on 2026-11-27): `running /docker-entrypoint-initdb.d/00-roles.sh`, `CREATE ROLE` twice, `CREATE DATABASE`, `ALTER DEFAULT PRIVILEGES` twice, `PostgreSQL init process complete; ready for start up.` and, last, `database system is ready to accept connections`. No password is in them. The two lines about `locale` are the image's and harm nothing.
+- The watch paths are there so that a change elsewhere in the repository does not restart the database: a service with a volume is down for a short while each time it is deployed again. Watch paths are written from the repository's root. That a push which changes nothing under `/db` then makes no deployment of `db` is to be checked at the first push after 2026-11-27, and so is where in the service's settings the watch paths are entered.
 
 ### `release`
 
@@ -82,9 +94,10 @@ A service uses another service's variable as `${{service.NAME}}` and its own as 
 | Public address | none |
 
 - With the Root Directory `/`, Railway builds the `Dockerfile` in the top folder: the server's code and the built screens.
-- The start command is in the form of Railway's own example of one that needs a shell. A start command is run in place of the image's `ENTRYPOINT`, and the documentation does not say what becomes of the image's own command then. This form runs the job either way: a shell given `-c` passes over any further arguments. The exact label of the field in the service's settings is to be checked at the first deploy.
-- The job waits for the database, migrates it as the owner role, loads the demo and exits with 0. Railway then shows the deployment as Completed.
-- On Failure is the default restart policy, with ten restarts by default, so nothing may need to be chosen. Where in the service's settings the policy is shown is to be checked at the first deploy.
+- The start command is in the form of Railway's own example of one that needs a shell. A start command is run in place of the image's `ENTRYPOINT`, and the documentation does not say what becomes of the image's own command then. This form runs the job either way: a shell given `-c` passes over any further arguments. Found on 2026-11-27: entered as written, it ran the job. The label of its field was not noted.
+- The job waits for the database, migrates it as the owner role, loads the demo and exits with 0. Railway then shows the deployment as Completed. Found on 2026-11-27: the job's box on the canvas read **Completed** some ten minutes after the deploy began. The log began `release: the database takes a connection as the owner role`, applied 43 migrations, and loaded the company's 22,294 commands in 250 seconds, the longest of the twelve steps. It ended `load_demo: all 12 steps ran; the company gained 24106 audit entries`, `release: done` and `Stopping VM for replica 1`. 24,106 is the figure `make check-prod` gives on a laptop.
+- On Failure is the default restart policy, with ten restarts by default, so nothing may need to be chosen. Nothing was chosen on 2026-11-27, and where in the service's settings the policy is shown was not looked at.
+- A deploy that starts before all six variables are there does no harm, by the code: without `HA_DB_OWNER_PASSWORD` the job migrates nothing, without `HA_STAFF_PASSWORD` the load stops before it writes to the database, and without `HA_DEMO_DATA` the job migrates and loads nothing.
 
 ### `app`
 
@@ -97,22 +110,24 @@ A service uses another service's variable as `${{service.NAME}}` and its own as 
 | Variable `HA_DB_HOST` | `${{db.RAILWAY_PRIVATE_DOMAIN}}` |
 | Variable `HA_DB_APP_PASSWORD` | `${{db.HA_DB_APP_PASSWORD}}` |
 | Variable `HA_SECRET_KEY` | `${{release.HA_SECRET_KEY}}` |
-| Variable `HA_PUBLIC_HOSTS` | first `healthcheck.railway.app`; after the address exists, `${{RAILWAY_PUBLIC_DOMAIN}},healthcheck.railway.app` |
-| Variable `HA_PUBLIC_ORIGINS` | first not set; after the address exists, `https://${{RAILWAY_PUBLIC_DOMAIN}}` |
+| Variable `HA_PUBLIC_HOSTS` | first `healthcheck.railway.app`; after the address exists, the address typed out, a comma and `healthcheck.railway.app` |
+| Variable `HA_PUBLIC_ORIGINS` | first not set; after the address exists, `https://` and the address typed out |
 | Public address | generated after the first deploy, with the target port `8080` |
 
 - `app` is not given `HA_DB_OWNER_PASSWORD`, `HA_STAFF_PASSWORD` or `HA_DEMO_DATA`. Given the owner's password, it refuses to start.
 - `PORT` is set by hand so that the port the app listens on, and Railway asks the health check on, is one known number.
-- Railway asks the health check with the host name `healthcheck.railway.app`, which is why that name is among the hosts. It takes any 2xx answer as healthy and waits up to 300 seconds by default. The exact label of the health check's field in the service's settings is to be checked at the first deploy.
-- The app's own command first waits, up to 240 seconds, until `release` has migrated the database, and only then serves.
+- Railway asks the health check with the host name `healthcheck.railway.app`, which is why that name is among the hosts. It takes any 2xx answer as healthy and waits up to 300 seconds by default. Found on 2026-11-27: with the path set, the Build Logs end with `Starting Healthcheck`, `Path: /api/auth/csrf` and `Retry window: 5m0s`, then a few attempts that fail with `service unavailable` while the app starts, then `Healthcheck succeeded!`. The check was made to the replica's private address on port 8080, and the app, which listens on `0.0.0.0`, answered it. The label of the path's field was not noted.
+- The app's own command first waits, up to 240 seconds, until `release` has migrated the database, and only then serves. Found on 2026-11-27: the Deploy Logs read `wait_for_migrations: every migration is applied`, then gunicorn `Listening at: http://0.0.0.0:8080` with three workers, then `replica 1: healthcheck succeeded`. The image was built and pushed in about twenty seconds.
 
 Its address comes after its first deploy, as in Railway's own walkthrough, so the two variables that name the address are set in two steps:
 
-1. **First deploy.** `HA_PUBLIC_HOSTS` is `healthcheck.railway.app` alone and `HA_PUBLIC_ORIGINS` is not set. The app starts and the health check is answered. Every visitor is refused with 400, since the app answers to no other name yet.
-2. **The address.** In the service's Settings, under Networking and then Public Networking, choose **Generate Domain**. The address has the form `<name>.up.railway.app` and is served over HTTPS. Its target port must be `8080`: Railway sets it to the port it finds the deployed app listening on, and where it has not, it is set by hand with the edit icon next to the address.
-3. **Second deploy.** Set `HA_PUBLIC_HOSTS` to `${{RAILWAY_PUBLIC_DOMAIN}},healthcheck.railway.app` and `HA_PUBLIC_ORIGINS` to `https://${{RAILWAY_PUBLIC_DOMAIN}}`, and deploy `app` again.
+1. **First deploy.** `HA_PUBLIC_HOSTS` is `healthcheck.railway.app` alone and `HA_PUBLIC_ORIGINS` is not set. The app starts and the health check is answered. Every visitor is refused with 400, since the app answers to no other name yet. Found on 2026-11-27: the box on the canvas read **Online**, and the address, once it existed, answered 400.
+2. **The address.** In the service's Settings, under Networking and then Public Networking, choose **Generate Domain**. The address is served over HTTPS. Its target port must be `8080`: Railway sets it to the port it finds the deployed app listening on, and where it has not, it is set by hand with the edit icon next to the address. Found on 2026-11-27: the address has the form `<service>-<environment>-<eight characters>.up.railway.app`, its requests reached the app on 8080, and plain HTTP is answered with a 301 to HTTPS. Whether the port was asked for was not noted.
+3. **Second deploy.** With the address as `<address>`, set `HA_PUBLIC_HOSTS` to `<address>,healthcheck.railway.app` and `HA_PUBLIC_ORIGINS` to `https://<address>`, and deploy `app` again. Both are typed out in lower case, with no space, no quote and nothing after the address.
 
-The two are not given those values before the address exists: an origin with no host stops the settings, and the app would not start. That a service names its own variable as `${{NAME}}`, and that `RAILWAY_PUBLIC_DOMAIN` is filled once the address exists, are to be checked at the first deploy. Whether an address can be generated before a first deploy is not in the documentation, and this order does not need it.
+The two are not given those values before the address exists: an origin with no host stops the settings, and the app would not start.
+
+The address is typed out and not named by a variable. Found on 2026-11-27: with `${{RAILWAY_PUBLIC_DOMAIN}},healthcheck.railway.app` and `https://${{RAILWAY_PUBLIC_DOMAIN}}` in the two variables, the second deploy failed, the settings refusing `HA_PUBLIC_ORIGINS` as no origin. That is what an address that is not filled gives, since `https://` alone is refused and an empty host is passed over. Whether the address had been generated before that deploy began was not established, so nothing is said here of whether the variable works. With the address typed out, the next deploy served. An address that is generated again has another name, and the two variables are then typed again. Whether an address can be generated before a first deploy is not in the documentation, and this order does not need it.
 
 ### `HA_HTTPS`
 
@@ -129,22 +144,23 @@ When the repository was first connected to Railway on 2026-11-26, the build fail
 **The order of the first deploy:**
 
 1. `db`, with its volume and its three passwords.
-2. `release`. Its log ends with the demo loaded, in the lines `load_demo: all 12 steps ran` and `release: done`, and its status is then Completed.
+2. `release`. Its log ends with the demo loaded, in the lines `load_demo: all 52 steps ran` and `release: done`, and its status is then Completed. The number is how many steps the demo has, and grows when a piece adds to it.
 3. `app`, in its two steps (see 4).
 
-**What each service needs.** `docs/progress/h1-hosting.md` records what was measured on the laptop:
+**What each service needs.** `docs/progress/h1-hosting.md` records what was measured on the laptop, and `docs/progress/h2-demo.md` records the same figures for the demo as it is since it gained its closed year and its packet, which are the ones to go by:
 
-- The first `release` writes the whole made-up company and needs the memory that file records for it.
-- `app` needs what that file records for the running app.
-- `db`'s volume must hold the megabytes that file records for the database, with room to spare.
+- The first `release` writes the whole made-up company and needs the memory the second file records for it.
+- `app` needs what the first file records for the running app.
+- `db`'s volume must hold the megabytes the second file records for the database, with room to spare.
 
-Whether the plan gives each service that much memory, and whether the plan's volume is large enough, are to be checked at the first deploy.
+Found on 2026-11-27, on the plan the project was on that day: the first `release` ran to its end, `app` serves, and the volume is 5 GB, against the megabytes that file records.
 
 **When something goes wrong:**
 
 - A `release` that fails is run again by Railway, up to ten times by default. So the failure to read is the first one in its log.
 - If `release` cannot connect as the owner, its log says `waiting for the database` with a refused password. The roles were made with other passwords. Remove `db`'s volume, set the three passwords and deploy `db` again (see 9).
-- If every request to `app` still answers 400 after its second deploy, the host name is not reaching the app as the address in the browser. Railway's edge adds `X-Forwarded-Host` to a request, and its documentation does not say in words that `Host` reaches the service unchanged. This is to be checked at the first deploy. If it does not, the settings need a change that this version does not make.
+- If every request to `app` still answers 400 after its second deploy, `HA_PUBLIC_HOSTS` does not hold the address as the browser's bar shows it. Found on 2026-11-27: Railway's edge hands the address on to the app as `Host`, unchanged. With the two variables typed out, the page, the health check and a sign-in were answered.
+- If `app`'s log ends in `HA_PUBLIC_ORIGINS holds an item that is not an origin`, that variable is not `https://` and the address, in lower case, with nothing after it. Found on 2026-11-27: Railway started the app eleven times in a minute, each with the same traceback of some fifty lines, of which the last is the one to read; no value is in it. The earlier deployment went on answering meanwhile.
 - If the sign-in page does not come while `app`'s log shows it listening on 8080, look first at the address's target port, which must be `8080`.
 - If `app`'s log says `wait_for_migrations: waiting` and then gives up, `release` has not migrated: read `release`'s log first.
 
@@ -153,11 +169,20 @@ Whether the plan gives each service that much memory, and whether the plan's vol
 1. The address shows the sign-in page.
 2. `admin@example.com` signs in with the staff password.
 3. 50 associations are listed.
-4. Open Taylor Homeowners Association. It is `assoc-001`, the one association with closed months. The list is in order of name, so it is not the first row. A made-up association's name is not a person's name.
+4. Open Taylor Homeowners Association. It is `assoc-001`, the association with two closed months, January and February 2025, and with the invoice that waits in the inbox. The list is in order of name, so it is not the first row. A made-up association's name is not a person's name.
 5. Its trial balance for February 2025 opens.
 6. Its documents page lists five documents.
+7. Its packets list at least one packet of February 2025. The demo's own is made by the manager the made-up company gives that association. It is version 1, or the next version where a visitor had made a packet of that month before.
+8. Open Boone Townhomes. It is `assoc-002`, the association whose whole fiscal year 2025 is closed. Its trial balance for December 2025 opens.
 
 When sign-in answers that the address is locked, someone has tried it five times. Wait fifteen minutes, or sign in as `manager1@example.com`.
+
+Found on 2026-11-27, when this list ended with its sixth line: all six held. Lines 7 and 8 came with the closed year and the packet, and are to be checked after the first release that carries them. Before the sign-in, the address was asked from a laptop as a visitor with no session:
+
+- `GET /api/auth/csrf` answered 204 and set `csrftoken` with `Secure` and `SameSite=Lax`.
+- `POST /api/auth/login` with the address as its origin and a made-up person answered 401, and with an origin listed nowhere 403 `csrf_failed`.
+- `/` and `/signin` answered the page, with `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-cache`. An asset answered with a year's `Cache-Control`.
+- `/.env`, `/.git/config` and an asset that is not there answered 404. `/api/associations` and `/api/audit` answered 401. `POST /` answered 405 with `Allow: GET, HEAD`.
 
 Whoever is given the staff password is told to enter made-up data only.
 
@@ -169,7 +194,9 @@ A service linked to the repository deploys when a commit is pushed to its branch
 - `release` waits for the database, migrates, and finds the demo there: it loads nothing.
 - `app` waits for the migrations and then serves.
 
-When a push carries a migration and `app`'s deploy fails because the migration was not applied in time, deploy `app` again once `release`'s log shows it applied. Until then the earlier `app` keeps serving, since Railway makes an earlier deployment inactive only once the new one is healthy. That the earlier one does keep serving is to be checked the first time it happens.
+One release is not like the others: the first one after the demo gained its closed year and its packet (`docs/specs/h2-demo-year-and-packet.md`). The database then holds what the first twelve steps loaded. That release finds those twelve there and executes the forty new steps, once: the year 2025 of Boone Townhomes, month by month, and the packet of Taylor Homeowners Association. Its log ends `load_demo: all 52 steps ran`, with the audit entries the company gained, and `release: done`. The earlier `app` keeps serving meanwhile, and nothing is taken away from what the demo held. Every later release issues the forty again as replays, which load nothing. `docs/progress/h2-demo.md` records how long that load took on a laptop and how many entries it gained there; how long it takes on Railway is to be checked at that release. The same load, tried on a laptop on the image a host runs, is in that file too.
+
+When a push carries a migration and `app`'s deploy fails because the migration was not applied in time, deploy `app` again once `release`'s log shows it applied. Until then the earlier `app` keeps serving, since Railway makes an earlier deployment inactive only once the new one is healthy. Found on 2026-11-27, for a deploy whose app never started: the earlier deployment went on answering. For one that starts and then fails its health check it is to be checked the first time it happens.
 
 A push that carries a migration is migrated while the earlier `app` is still serving. For that while the old code runs on the new schema.
 
@@ -199,7 +226,7 @@ Until the copy is started afresh, the migrations have run and the app keeps serv
 
 ## 10. Backups
 
-Railway can back up a volume on a daily, weekly or monthly schedule. For made-up data this is optional: starting afresh brings the whole demo back. Turn it on for `db`'s volume if what visitors typed is worth keeping between deploys. Where it is turned on is to be checked when it is first done.
+Railway can back up a volume on a daily, weekly or monthly schedule. For made-up data this is optional: starting afresh brings the whole demo back. Turn it on for `db`'s volume if what visitors typed is worth keeping between deploys. Found on 2026-11-27: `db`'s panel has a Backups tab once the volume is attached. It was not opened, so what it offers is to be checked when a backup is first turned on.
 
 ## 11. Leaving
 

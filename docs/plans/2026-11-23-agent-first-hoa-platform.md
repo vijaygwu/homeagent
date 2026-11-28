@@ -61,14 +61,14 @@ Effort figures are estimates, not measurements.
 | # | Milestone | What ships | Human team | Coding agents |
 |---|---|---|---|---|
 | M0 | Foundations | Repo, CI, sign-in, tenancy (firm, association, unit, owner, vendor, board), action layer and audit log, synthetic world v1 | 2 weeks | 2 days |
-| M1 | Ledger core | Chart of accounts with operating and reserve funds, journal, owner ledgers, assessments and late fees, payment application, vendor bills and payments, bank statement import and reconciliation, period close, budgets, financial statements | 4 months | 3 weeks |
-| M2 | Workflows and operations | Configurable workflow engine, violations, architectural requests, work orders, vendor records, documents, email and mailed letters, delinquency steps up to attorney handoff. Added 2026-11-25: billing of the firm's own fees, workload and overdue-work reports | 4 months | 3 weeks |
-| M3 | Portals | Homeowner (balance, pay, requests, documents), board (approvals, financials, packets), vendor (submit invoices). Payments through a processor; never hold funds. Added 2026-11-25: announcements and events, amenity booking, resident offers, a vendor spend dashboard, an editor for community emails and websites, a mobile app for managers | 9 months | 7.5 weeks |
-| M4 | Agents | Agents 1-9, 11 (voice) and 12 (maintenance coordinator) in the order below. Built alongside M1-M3. Added 2026-11-25: text messages to homeowners and Microsoft Teams, as channels for these agents | 10.5 months | 10 weeks |
-| M5 | Migration and integrations | Importers for CINC, Enumerate, AppFolio and QuickBooks exports, the association onboarding agent (agent 10), resale-ordering integration, bank feeds, public API | 3.5 months | 4 weeks, plus real exports |
+| M1 | Ledger core | Chart of accounts with operating and reserve funds, journal, owner ledgers, assessments and late fees, payment application, vendor bills and payments, bank statement import and reconciliation, period close, budgets, financial statements. Added 2026-11-27: a budget worksheet, year-end tax forms for vendors | 4 months | 3 weeks, and 6 days for the additions of 2026-11-27 |
+| M2 | Workflows and operations | Configurable workflow engine, violations, architectural requests, work orders, vendor records, documents, email and mailed letters, delinquency steps up to attorney handoff. Added 2026-11-25: billing of the firm's own fees, workload and overdue-work reports. Added 2026-11-27: a board of every association for the day, a staff member's own work queue, the firm's contract with each association, a ranking of associations by what they earn the firm, reports of activity, a clean-up list for vendor records | 4 months | 3 weeks, and 3 weeks for the additions of 2026-11-27 |
+| M3 | Portals | Homeowner (balance, pay, requests, documents), board (approvals, financials, packets), vendor (submit invoices). Payments through a processor; never hold funds. Added 2026-11-25: announcements and events, amenity booking, resident offers, a vendor spend dashboard, an editor for community emails and websites, a mobile app for managers. Added 2026-11-27: a vendor's choice of how to be paid and a vendor's own page, and more for the owner (charges to come, automatic payment, several homes, a directory, questions and answers, an inbox by kind) | 9 months | 7.5 weeks, and 3.5 weeks for the additions of 2026-11-27 |
+| M4 | Agents | Agents 1-9, 11 (voice) and 12 (maintenance coordinator) in the order below. Built alongside M1-M3. Added 2026-11-25: text messages to homeowners and Microsoft Teams, as channels for these agents. Added 2026-11-27: a page that shows an agent's run, a daily watch on each fund and a second look at a bank item (with agent 5), a manager's brief before a board meeting and the financial packages of all associations in one run (with agent 4) | 10.5 months | 10 weeks, and 4 weeks for the additions of 2026-11-27 |
+| M5 | Migration and integrations | Importers for CINC, Enumerate, AppFolio and QuickBooks exports, the association onboarding agent (agent 10), resale-ordering integration, bank feeds, public API. Added 2026-11-27: what the onboarding agent sets up beyond the books (the firm's own fields, groups of settings, service contracts, a standard chart of accounts for the firm) | 3.5 months | 4 weeks, plus real exports, and 1.5 weeks for the additions of 2026-11-27 |
 | M6 | Launch readiness | Security review, SOC 2, backups, terms, pricing, legal review of handling client funds and of call-recording and AI-voice rules in the launch states | 4 months | Calendar time does not compress |
 
-M0-M4 on synthetic data: roughly 23-25 weeks of focused solo work with coding agents, up from 14-16 before the additions of 2026-11-25. No more agents go into M4 after agent 12.
+M0-M4 on synthetic data: roughly 35-37 weeks of focused solo work with coding agents, up from 23-25 before the additions of 2026-11-27 and from 14-16 before those of 2026-11-25. The human-team column was not worked out again for the additions of 2026-11-27. No more agents go into M4 after agent 12.
 
 ### Added on 2026-11-25
 
@@ -90,6 +90,32 @@ The founder added ten items after reading the competitor's public product pages 
 Text messages and Teams are channels for agents already listed. They are not new agents.
 
 Build order, decided by the founder on 2026-11-25: everything the demo month needs is built first. The ten additions are built after it. Each still belongs to the milestone named above and is specified with it. The check on 2027-03-28 keeps its date.
+
+### Added on 2026-11-27
+
+The founder added seventeen items after passing on 31 pictures of the competitor's public pages and product videos (`docs/research/2026-11-27-competitor-pictures.md`, `docs/decision-logs/0040`). The effort of each is the session's estimate, in coding-agent time. None is a new agent: where an agent does the work, it is one already listed.
+
+| # | Item | Milestone | Estimate | Note |
+|---|---|---|---|---|
+| 1 | A board of every association for the day | M2 | 2 days | One square for each association: done, in progress or needs a person, worked out from what the product already holds. |
+| 2 | A staff member's own work queue | M2 | 2 days | Counts by kind of work, and the items under each. |
+| 3 | A page that shows an agent's run | M4 | 3 days | What started it, each task and its result, how far it is, and what it left for a person. |
+| 4 | A daily watch on each fund | M4 | 1 week | With agent 5. It finds the entry coded to the wrong fund and proposes the correction; whether it may post one by itself, and under what amount, is decided with its spec, inside design rule 2. Needs something that runs every day, which the product does not have. |
+| 5 | A second look at a bank item after a set time | M4 | 3 days | With agent 5 and the lockbox files of the backlog. Needs the same thing that runs by itself. |
+| 6 | A manager's brief before a board meeting | M4 | 6 days | With agent 4. What each board member is likely to ask comes from earlier minutes, so minutes and a calendar of meetings are part of the estimate. |
+| 7 | The financial packages of all associations in one run | M4 | 4 days | With agent 4. As files, sent by email with a cover page. Making a file from a packet needs a choice of how. |
+| 8 | A budget worksheet | M1 | 3 days | Accounts by month, by fund and year; proposed, then adopted; exported. Today a budget is adopted by a command and cannot be changed. |
+| 9 | Year-end tax forms for vendors | M1 | 3 days | Made, reviewed and exported. Filing them needs a filing service and a review of the form's rules. |
+| 10 | A vendor's choice of how to be paid | M3 | 1.5 weeks | Ordinary transfer, same day for a fee, card or mailed check, with a code by email before bank details change. All of it goes through the processor (design rule 5) and is tested against a simulated one. |
+| 11 | A vendor's own page | M3 | 2 days | Earned, paid, waiting, and how long payment takes. |
+| 12 | A clean-up list for vendor records | M2 | 3 days | Records with no email or a bad address, how many vendors were invited and joined, and staff seeing the portal as a vendor does. |
+| 13 | Associations ranked by what they earn the firm | M2 | 3 days | With homes and associations under management over time. Needs the billing of the firm's fees. |
+| 14 | The firm's contract with each association | M2 | 3 days | Administrative and management fees billed apart, and the share paid. Specified with the billing of the firm's fees. |
+| 15 | What onboarding sets up beyond the books | M5 | 1.5 weeks | With agent 10: the firm's own fields on an association and an owner, groups of settings, a vendor's service contracts, a standard chart of accounts for the firm, and an association that is not live yet. |
+| 16 | More for the owner | M3 | 1.5 weeks | Charges to come, automatic payment, several homes, a directory, questions and answers, an inbox by kind. |
+| 17 | Reports of activity | M2 | 2 days | What staff, homeowners and vendors did, read from the audit log. |
+
+Build order, decided by the founder on 2026-11-27: items 1 to 3 are specified next and built once the screens have their new look (`docs/specs/d1-look-of-the-screens.md`). The other fourteen are built after the demo month, with the ten of 2026-11-25, and each is specified with its milestone. The check on 2027-03-28 keeps its date.
 
 ### Agent order
 
@@ -138,6 +164,8 @@ Backlog, no dates: statutory compliance desk (deadline calendar, required postin
 - Which state rule packs first (Florida, Texas, California are the candidates).
 - Whether handling association funds triggers licensing in the launch states.
 - Pricing: per door (incumbents charge about $0.50-1.50 a month) or tied to labor saved.
+- Added 2026-11-27: what runs work by itself at a set time. The product has no job queue (`CLAUDE.md`), and the daily watch on each fund and the second look at a bank item need one, or a command that a host runs on a schedule. Settled with the spec of the first of the two.
+- Added 2026-11-27: how a packet becomes a file. The financial packages of all associations in one run need one, and no library that makes a file from a page is in the product.
 
 ## Success Criteria
 

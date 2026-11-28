@@ -719,18 +719,26 @@ test("the associations page links to the inbox at its route", async () => {
     [LIST]: () => json(200, page([HANDED])),
   });
   renderAt("/associations", <App />);
-  const links = (await screen.findByRole("link", { name: "Invoice inbox" }))
-    .parentElement;
+  const main = await screen.findByRole("main");
+  const links = (
+    await within(main).findByRole("link", { name: "Invoice inbox" })
+  ).parentElement;
   expect(links?.textContent).toBe(
     "Audit log · Invoice inbox · Lender questionnaires",
   );
-  await userEvent.click(screen.getByRole("link", { name: "Invoice inbox" }));
+  await userEvent.click(
+    within(main).getByRole("link", { name: "Invoice inbox" }),
+  );
   expect(
     await screen.findByRole("heading", { name: "Invoice inbox" }),
   ).toBeTruthy();
   expect(await screen.findByText("Invoice GW-1003")).toBeTruthy();
   expect(seen()).toContain("GET /api/invoice-emails?limit=50");
-  await userEvent.click(screen.getByRole("link", { name: "Associations" }));
+  await userEvent.click(
+    within(screen.getByRole("main")).getByRole("link", {
+      name: "Associations",
+    }),
+  );
   expect(
     await screen.findByRole("heading", { name: "Associations" }),
   ).toBeTruthy();
