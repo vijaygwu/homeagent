@@ -1470,7 +1470,24 @@ main.signin {
   font-size: 12px;
 }
 
-/* A kind of work: its name and how many items it has are the card's head. */
+/* A page with no line of links under its title: what follows the title
+   stands off from it. */
+.runs-card {
+  margin-top: 18px;
+}
+
+h1 + .association-name {
+  margin-top: 4px;
+}
+
+/* A kind of work: its name and how many items it has are the card's head.
+   The four parts of a row stand in the same places in every card, and in
+   a narrow window the table keeps its width and scrolls inside its card. */
+.work {
+  min-width: 46rem;
+  table-layout: fixed;
+}
+
 .work caption .count {
   margin-left: 6px;
   font-weight: 600;
@@ -1478,12 +1495,32 @@ main.signin {
   color: var(--muted);
 }
 
+/* What an item is: a long name takes a second line, and does not run
+   into the detail beside it. */
 .work-what {
-  width: 34%;
+  width: 28%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .work td:nth-child(3) {
+  width: 8.5rem;
   white-space: nowrap;
+}
+
+.work td:nth-child(4) {
+  width: 26%;
+}
+
+/* A row's heading follows its row: under the pointer, and at the foot of
+   the card. */
+.work tr:hover .row-heading {
+  background: var(--head);
+}
+
+.work tr:last-child .row-heading,
+.run-steps tr:last-child .row-heading {
+  border-bottom: 0;
 }
 
 /* "and N more": the items a card does not show. */
@@ -1491,6 +1528,18 @@ main.signin {
   color: var(--muted);
 }
 
+/* An invoice number and an amount stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The runs: in a narrow window the table keeps its width and scrolls
+   inside its card. */
+.runs {
+  min-width: 40rem;
+}
+
+.runs td:first-child,
 .runs td:last-child {
   white-space: nowrap;
 }
@@ -1676,14 +1725,16 @@ table[aria-label="Payments made"] td:first-child {
   }
 
   /* The links take a row of their own, under the brand, and scroll
-     sideways in it where they do not fit: the page never does. */
+     sideways in it where they do not fit: the page never does. The row
+     keeps a little room around its links, so that the last one comes
+     wholly into view and the keyboard's outline is not cut off. */
   .app-header.side nav {
     order: 1;
-    flex-basis: 100%;
+    flex-basis: calc(100% + 8px);
     flex-direction: row;
     gap: 4px;
-    margin: 0;
-    padding: 0;
+    margin: -4px;
+    padding: 4px;
     overflow-x: auto;
     border-bottom: 0;
     scrollbar-width: none;
@@ -1700,6 +1751,13 @@ table[aria-label="Payments made"] td:first-child {
   /* A shadow under the link would be cut off by the row that scrolls. */
   .places a[aria-current="page"] {
     box-shadow: none;
+  }
+
+  /* The squares of the board are narrower, so that two stand side by side
+     on a telephone. */
+  .board {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
   }
 
   .app-header.side .who {

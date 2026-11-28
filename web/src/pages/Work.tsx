@@ -68,10 +68,11 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "bill_to_approve":
     case "bill_to_pay":
       return (
+        // Neither the number nor the amount is broken in two lines.
         <>
-          {item.invoice_number}
+          <span className="nowrap">{item.invoice_number}</span>
           {" · "}
-          {formatCents(item.amount_cents ?? 0)}
+          <span className="nowrap">{formatCents(item.amount_cents ?? 0)}</span>
         </>
       );
     case "bank_to_reconcile":

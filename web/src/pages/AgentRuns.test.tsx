@@ -171,7 +171,7 @@ test("the list shows each run with its agent, subject, outcome and time", async 
     "Agents",
   );
   const table = main.querySelector("table.runs");
-  expect(table?.parentElement?.className).toBe("table-card");
+  expect(table?.parentElement?.className).toBe("table-card runs-card");
   expect(headingsOf(table)).toEqual(["Agent", "Subject", "Outcome", "When"]);
   expect(rowsOf(table)).toEqual([
     [

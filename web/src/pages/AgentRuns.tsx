@@ -260,7 +260,7 @@ function RunList() {
   }
   return (
     <>
-      <div className="table-card">
+      <div className="table-card runs-card">
         <table className="runs">
           <thead>
             <tr>
