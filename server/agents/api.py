@@ -10,7 +10,7 @@ import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from ninja import Field, Query, Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
@@ -102,7 +102,13 @@ class InvoiceEmailDetailOut(Schema):
     coding: InvoiceCodingOut | None
 
 
-def _status(coding_outcome: str | None, proposal_status: str | None) -> str:
+def email_status(coding_outcome: str | None, proposal_status: str | None) -> str:
+    """An email's status, from the outcome of its coding, or None when it
+    has none, and the status of that coding's proposal, or None when it has
+    none: `new` with no coding, `needs_person`, or the status of its
+    proposal. The inbox, the runs of the invoice agent and the work items
+    of docs/specs/m2-2-work-in-view.md all read an email's status from
+    here."""
     if coding_outcome is None:
         return "new"
     if coding_outcome == "needs_person" or proposal_status is None:
@@ -110,16 +116,21 @@ def _status(coding_outcome: str | None, proposal_status: str | None) -> str:
     return _PROPOSAL_STATUS[proposal_status]
 
 
-def _codings_of_status(status: str) -> Exists:
-    """The same rule as a condition on an email that has a coding, so that
-    a page can be filtered by it: whether the coding gives that status."""
+def emails_with_status(status: str) -> Q:
+    """The same rule as a condition on an email, for where a page of
+    emails is filtered by a status or the emails of one are counted.
+    `work/tests/test_one_rule.py` holds it to `email_status` for emails in
+    every state."""
     codings = InvoiceCoding.objects.filter(email_id=OuterRef("pk"))
+    if status == "new":
+        # No coding at all.
+        return ~Q(Exists(codings))
     if status == "needs_person":
-        return Exists(codings.filter(outcome="needs_person"))
+        return Q(Exists(codings.filter(outcome="needs_person")))
     of_proposal = next(
         key for key, value in _PROPOSAL_STATUS.items() if value == status
     )
-    return Exists(codings.filter(proposal__status=of_proposal))
+    return Q(Exists(codings.filter(proposal__status=of_proposal)))
 
 
 @router.get("/invoice-emails", auth=StaffSessionAuth(), response=InvoiceEmailPage)
@@ -128,13 +139,8 @@ def list_invoice_emails(
 ) -> dict[str, Any]:
     """The company's invoice emails, newest first, one page at a time."""
     emails = InboundEmail.objects.all()
-    if params.status == "new":
-        # No coding at all.
-        emails = emails.filter(
-            ~Exists(InvoiceCoding.objects.filter(email_id=OuterRef("pk")))
-        )
-    elif params.status is not None:
-        emails = emails.filter(_codings_of_status(params.status))
+    if params.status is not None:
+        emails = emails.filter(emails_with_status(params.status))
     page, next_cursor = page_newest_first(
         emails, "created_at", params.cursor, params.limit
     )
@@ -162,7 +168,7 @@ def list_invoice_emails(
                 "received_date": email.received_date,
                 "from_address": email.from_address,
                 "subject": email.subject,
-                "status": params.status or _status(outcome, proposal_status),
+                "status": params.status or email_status(outcome, proposal_status),
             }
         )
     return {"items": items, "next_cursor": next_cursor}
@@ -221,7 +227,7 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
             "from_address": email.from_address,
             "subject": email.subject,
             "body": email.body,
-            "status": _status(
+            "status": email_status(
                 None if coding is None else coding.outcome,
                 None if proposal is None else proposal.status,
             ),
