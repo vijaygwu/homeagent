@@ -118,23 +118,34 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
     first, an outcome is not the email's status, an email with no subject
     has one, a page holds more than its limit, or a cursor skips or
     repeats a run;
-    no_claim=five runs, four made by the runner with the stand-in model
-    and the fixture's own; all are of the one kind there is.
+    no_claim=seven runs: four codings made by the runner with the stand-in
+    model, and the fixture's three, one of each kind; the runs of the two
+    newer kinds are held by test_runs_kinds.py.
     """
     emails = _runs_in_every_state(inbox)
     company = inbox.world.company
     invoice_agent = Agent.objects.get(name=AGENT_NAME)
+    # The fixture's two other runs: its board report draft, which needs a
+    # person, and its questionnaire's draft, which the admin finalized.
+    fixture_report = f"board-report-draft:{company.board_report_draft_id}"
+    fixture_answers = f"questionnaire-draft:{company.questionnaire_draft_id}"
     client = inbox.world.client("read_only")
 
     body = _listed(client)
 
     # Newest first: the four in the opposite of the order they were coded
-    # in, then the fixture's coding, which is older than all of them.
+    # in, then the fixture's three, which are older than all of them: its
+    # board report draft, its questionnaire's draft and its coding.
     order = ["rejected", "approved", "needs_person", "proposed"]
     assert [item["id"] for item in body["items"]] == [
         _run_id(emails[state]) for state in order
-    ] + [_run_id(company.email_id)]
-    assert [item["outcome"] for item in body["items"]] == [*order, "needs_person"]
+    ] + [fixture_report, fixture_answers, _run_id(company.email_id)]
+    assert [item["outcome"] for item in body["items"]] == [
+        *order,
+        "needs_person",
+        "finalized",
+        "needs_person",
+    ]
     assert body["next_cursor"] is None
     proposed = _coding(emails["proposed"])
     assert body["items"][3] == {
@@ -146,7 +157,7 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         "started_at": iso_utc(proposed.created_at),
     }
     # The fixture's coding was logged for the fixture's own agent.
-    assert body["items"][4] == {
+    assert body["items"][6] == {
         "id": _run_id(company.email_id),
         "kind": "invoice_coding",
         "agent": {"id": str(company.agent_id), "name": "Alder Agent"},
@@ -164,9 +175,9 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
     newest = _listed(client)["items"][0]
     assert (newest["id"], newest["subject"]) == (_run_id(bare), None)
 
-    # Paged: six runs, two to a page, each once and in the same order.
+    # Paged: eight runs, two to a page, each once and in the same order.
     everything = [item["id"] for item in _listed(client)["items"]]
-    assert len(everything) == 6
+    assert len(everything) == 8
     seen: list[str] = []
     cursor = None
     pages = 0
@@ -181,7 +192,7 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         cursor = page["next_cursor"]
         if cursor is None:
             break
-    assert (seen, pages) == (everything, 3)
+    assert (seen, pages) == (everything, 4)
     assert len(_listed(client, limit=5)["items"]) == 5
     assert _listed(client, limit=200)["next_cursor"] is None
     for refused in ({"limit": 0}, {"limit": 201}, {"cursor": "not-a-cursor"}):
@@ -430,7 +441,7 @@ def test_who_may_read_the_runs_and_what_is_not_one(
 
     for role in ROLES:
         client = inbox.world.client(role)
-        assert len(_listed(client)["items"]) == 5, role
+        assert len(_listed(client)["items"]) == 7, role
         assert _run(client, run_id)["outcome"] == "approved", role
 
     client = inbox.world.client("read_only")
@@ -464,7 +475,9 @@ def test_who_may_read_the_runs_and_what_is_not_one(
     as_b = ApiClient()
     assert as_b.login(two_companies.b.admin_email).status_code == 200
     assert [item["id"] for item in _listed(as_b)["items"]] == [
-        f"invoice-coding:{other}"
+        f"board-report-draft:{two_companies.b.board_report_draft_id}",
+        f"questionnaire-draft:{two_companies.b.questionnaire_draft_id}",
+        f"invoice-coding:{other}",
     ]
     assert as_b.get(f"{LIST}/{run_id}").status_code == 404
 
