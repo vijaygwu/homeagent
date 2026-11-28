@@ -1,0 +1,489 @@
+"""The seven kinds of work item (W-1, W-2): each kind holds exactly the
+items its row of the spec defines, with the association and the date the
+row gives, and an email with a pending proposal is counted once.
+
+The items are read through `GET /api/work/queue`, as a page reads them.
+"""
+
+from uuid import UUID
+
+import pytest
+
+from actions.actor import Actor
+from actions.tests.world import World
+from agents.invoice import code_emails
+from agents.model import StandInInvoiceModel
+from agents.models import InvoiceCoding
+from agents.tests.support import Inbox
+from conftest import executed
+from ledger.models import BankStatement, VendorBill
+from ledger.tests.banking import (
+    insert_bank_account,
+    insert_statement,
+    reconcile,
+)
+from ledger.tests.books import new_association, new_books
+from ledger.tests.closing import close
+from ledger.tests.documents import new_vendor
+from ledger.tests.payments import approve, new_bill, pay_bill, raw_vendor_payment
+from packets.tests.support import make_packet
+from tenancy.models import Association, Vendor
+from work.tests.support import (
+    banked_books,
+    board,
+    counts_of,
+    emails_in_every_state,
+    item,
+    items_of,
+    late_entry,
+    proposed_on,
+    queue,
+    quiet_statement,
+    square,
+    target,
+)
+
+# What company A holds before a test adds anything: its agent's proposal to
+# create a vendor, which names no association, and the one email of its
+# inbox, which needs a person.
+FIXTURE_COUNTS = {"proposal": 1, "invoice_email": 1}
+
+
+@pytest.mark.django_db
+def test_a_pending_proposal_is_an_item(world: World) -> None:
+    """protects=a proposal that waits for a decision is in a person's work,
+    under its association or under none, dated the day it was proposed;
+    fails_when=a pending proposal is missing, an approved or a rejected one
+    is listed, or an item's association, date, title, agent or target
+    differs from the proposal's;
+    no_claim=the fixture's agent proposes; a proposal of an invoice coding
+    is in the test of W-2.
+    """
+    company = world.company
+    association = (world.association_id, "Alder Association 1")
+    for_association = world.propose("create_unit", world.valid_payload("create_unit"))
+    approved = world.pending_proposal()
+    executed("approve_proposal", {"proposal_id": str(approved)}, world.admin)
+    rejected = world.pending_proposal()
+    executed("reject_proposal", {"proposal_id": str(rejected)}, world.admin)
+
+    body = queue(world.client("admin"), scope="all")
+
+    # Oldest first: the fixture's, then the one made here.
+    assert items_of(body, "proposal") == [
+        item(
+            None,
+            proposed_on(company.proposal_id),
+            title="create_vendor",
+            agent="Alder Agent",
+            target=target("audit"),
+        ),
+        item(
+            association,
+            proposed_on(for_association),
+            title="create_unit",
+            agent="Alder Agent",
+            target=target("audit"),
+        ),
+    ]
+    assert counts_of(body) == {**FIXTURE_COUNTS, "proposal": 2}
+    # On the board the one with an association is that association's, and
+    # the other belongs to none.
+    shown = board(world.client("admin"), scope="all")
+    assert square(shown, world.association_id)["kinds"] == {"proposal": 1}
+    assert shown["unplaced"] == 2
+
+    # Deciding it takes it out of the work.
+    executed("reject_proposal", {"proposal_id": str(for_association)}, world.admin)
+    after = queue(world.client("admin"), scope="all")
+    assert [entry["title"] for entry in items_of(after, "proposal")] == [
+        "create_vendor"
+    ]
+    assert counts_of(after) == FIXTURE_COUNTS
+
+
+@pytest.mark.django_db
+def test_an_email_that_is_new_or_needs_a_person_is_an_item(inbox: Inbox) -> None:
+    """protects=an invoice email nobody has dealt with is in everybody's
+    work, under no association, dated the day it was received, with the
+    reason the agent gave;
+    fails_when=a new email or one that needs a person is missing, an email
+    that is proposed, approved or rejected is listed as an email, an email
+    with no subject has a title, or a reason is shown for an email that was
+    not coded;
+    no_claim=the stand-in model codes the emails.
+    """
+    emails_in_every_state(inbox)
+    # An email with no subject, not coded, received before all the others.
+    inbox.take_in(number="GW-0", subject="", received_date="2025-02-01")
+
+    body = queue(inbox.world.client("read_only"))
+
+    # Oldest received date first, then by id: the one with no subject, the
+    # fixture's of March 1, then the two of March 10 in the order they were
+    # taken in.
+    assert items_of(body, "invoice_email") == [
+        item(None, "2025-02-01", target=target("invoices")),
+        item(
+            None,
+            "2025-03-01",
+            title="Invoice Alder-0002",
+            reason="no association is named",
+            target=target("invoices"),
+        ),
+        item(None, "2025-03-10", title="Invoice GW-N", target=target("invoices")),
+        item(
+            None,
+            "2025-03-10",
+            title="Invoice GW-H",
+            reason="no association has the name on the Bill to line",
+            target=target("invoices"),
+        ),
+    ]
+    assert counts_of(body)["invoice_email"] == 4
+
+
+@pytest.mark.django_db
+def test_an_email_with_a_pending_proposal_is_counted_once(inbox: Inbox) -> None:
+    """protects=W-2: an email whose coding is a pending proposal is one
+    piece of work, the proposal's, under the proposal's association, and
+    leads to the inbox;
+    fails_when=the email is also listed as an email, the proposal is
+    missing, it is under no association, or it leads to the audit log;
+    no_claim=the stand-in model codes the email.
+    """
+    email_id = inbox.take_in(number="GW-P")
+    code_emails(inbox.company_id, [email_id], StandInInvoiceModel())
+    proposal_id = InvoiceCoding.objects.values_list("proposal_id", flat=True).get(
+        email_id=email_id
+    )
+
+    body = queue(inbox.world.client("manager"), scope="all")
+
+    assert items_of(body, "proposal")[1:] == [
+        item(
+            (inbox.association_id, inbox.association_name),
+            proposed_on(proposal_id),
+            title="record_vendor_invoice",
+            agent="Invoice agent",
+            target=target("invoices"),
+        )
+    ]
+    # The email itself is no item: the one email listed is the fixture's.
+    assert [entry["title"] for entry in items_of(body, "invoice_email")] == [
+        "Invoice Alder-0002"
+    ]
+    assert counts_of(body) == {"proposal": 2, "invoice_email": 1}
+    # Counted once on the board as well: one item of the association, and
+    # the two of no association that the fixture holds.
+    shown = board(inbox.world.client("manager"), scope="all")
+    assert square(shown, inbox.association_id)["waiting"] == 1
+    assert square(shown, inbox.association_id)["kinds"] == {"proposal": 1}
+    assert shown["unplaced"] == 2
+
+
+@pytest.mark.django_db
+def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> None:
+    """protects=a vendor bill waits for its approval while it is open and
+    for its payment once it is approved, under its association, dated its
+    invoice date;
+    fails_when=an approved bill is listed as to approve, a paid bill is
+    listed at all, an open bill is listed as to pay, or an item's vendor,
+    invoice number, amount, date or target differs from the bill's;
+    no_claim=one association; a payment with no approval is written by raw
+    SQL, around the commands.
+    """
+    books = new_books(world.admin, operating=100_000)
+    association_id = books.association_id
+    plumber = new_vendor(world.admin)
+    names = dict(Vendor.objects.values_list("id", "name"))
+    still_open = new_bill(world.admin, books, plumber, 4_100, "2025-03-12")
+    approved = new_bill(world.admin, books, plumber, 12_500, "2025-03-10")
+    approve(world.actors["manager"], approved, "2025-03-11")
+    paid = new_bill(world.admin, books, plumber, 700, "2025-01-15")
+    approve(world.admin, paid, "2025-01-16")
+    pay_bill(world.actors["accountant"], paid, "2025-01-20", 700)
+    # A payment written around the commands, for a bill with no approval:
+    # the bill is paid, and waits for nobody.
+    unapproved = new_bill(world.admin, books, plumber, 300, "2025-03-20")
+    raw_vendor_payment(books, unapproved, plumber, "2025-03-21", 300)
+
+    def number(bill_id: UUID) -> str:
+        return str(
+            VendorBill.objects.values_list("invoice_number", flat=True).get(pk=bill_id)
+        )
+
+    body = queue(world.client("accountant"), scope="all")
+    association = (association_id, _name(association_id))
+
+    assert items_of(body, "bill_to_approve") == [
+        item(
+            association,
+            "2025-03-12",
+            title=names[plumber],
+            invoice_number=number(still_open),
+            amount_cents=4_100,
+            target=target("bills", association_id=association_id, status="open"),
+        )
+    ]
+    assert items_of(body, "bill_to_pay") == [
+        item(
+            association,
+            "2025-03-10",
+            title=names[plumber],
+            invoice_number=number(approved),
+            amount_cents=12_500,
+            target=target("bills", association_id=association_id, status="approved"),
+        )
+    ]
+    assert counts_of(body) == {**FIXTURE_COUNTS, "bill_to_approve": 1, "bill_to_pay": 1}
+    # The fixture's own bill, on another association, is paid: no item.
+    assert square(board(world.client("admin")), world.association_id)["waiting"] == 0
+
+    # Approving the open one moves it from the one kind to the other.
+    approve(world.admin, still_open, "2025-03-13")
+    after = queue(world.client("accountant"), scope="all")
+    assert items_of(after, "bill_to_approve") == []
+    assert [entry["invoice_number"] for entry in items_of(after, "bill_to_pay")] == [
+        number(approved),
+        number(still_open),
+    ]
+
+
+def _name(association_id: UUID) -> str:
+    return str(
+        Association.objects.values_list("name", flat=True).get(pk=association_id)
+    )
+
+
+@pytest.mark.django_db
+def test_a_statement_of_an_open_month_that_is_not_reconciled_is_an_item(
+    world: World,
+) -> None:
+    """protects=a bank statement of an open month waits to be reconciled
+    while it has no reconciliation, and again once its latest one no longer
+    holds the books' figures, under the account's association, dated the
+    month's first day;
+    fails_when=a statement that is reconciled and current is listed, an
+    unreconciled or a stale one is missing or is called the other, or a
+    statement of a closed month is listed;
+    no_claim=statements with no line; the bank account of the closed month
+    and its statement are written by raw SQL, since no command opens an
+    account after the ledger's first day.
+    """
+    admin = world.admin
+    books, accounts = banked_books(world, "operating_cash", "reserve_cash")
+    association_id = books.association_id
+    association = (association_id, _name(association_id))
+    operating, reserve = accounts["operating_cash"], accounts["reserve_cash"]
+    quiet_statement(admin, operating, "operating_cash")
+    client = world.client("accountant")
+
+    def bank_item(account_id: UUID, role: str, state: str) -> dict[str, object]:
+        return item(
+            association,
+            "2025-01-01",
+            title=f"Bank account behind {role}",
+            period="2025-01",
+            reconciliation=state,
+            target=target(
+                "bank",
+                association_id=association_id,
+                period="2025-01",
+                bank_account_id=account_id,
+            ),
+        )
+
+    # Taken in and not reconciled.
+    body = queue(client, association_id=association_id)
+    assert items_of(body, "bank_to_reconcile") == [
+        bank_item(operating, "operating_cash", "none")
+    ]
+    # An account with no statement for the month gives no item.
+    assert counts_of(body) == {"bank_to_reconcile": 1}
+
+    # Reconciled: nothing waits at the bank. The other account's statement
+    # is taken in after it, so it is the later of the two.
+    statement_id = _only_statement(operating)
+    reconcile(admin, statement_id)
+    quiet_statement(admin, reserve, "reserve_cash")
+    body = queue(client, association_id=association_id)
+    assert items_of(body, "bank_to_reconcile") == [
+        bank_item(reserve, "reserve_cash", "none")
+    ]
+
+    # A late entry on the operating account: its reconciliation no longer
+    # holds the books' figures.
+    late_entry(admin, books)
+    body = queue(client, association_id=association_id)
+    assert items_of(body, "bank_to_reconcile") == [
+        bank_item(operating, "operating_cash", "stale"),
+        bank_item(reserve, "reserve_cash", "none"),
+    ]
+    assert counts_of(body) == {"bank_to_reconcile": 2}
+    # Reconciled again, it is current again: the latest one counts.
+    reconcile(admin, statement_id)
+    body = queue(client, association_id=association_id)
+    assert items_of(body, "bank_to_reconcile") == [
+        bank_item(reserve, "reserve_cash", "none")
+    ]
+
+    # A statement of a closed month is no item, reconciled or not: books
+    # with no bank account close their January, and an account with an
+    # unreconciled January statement is then written behind them.
+    closed = new_books(admin)
+    close(admin, closed.association_id, "2025-01")
+    raw_account = insert_bank_account(closed, "operating_cash")
+    insert_statement(closed, raw_account, "2025-01", 0, 0)
+    body = queue(client, association_id=closed.association_id)
+    assert items_of(body, "bank_to_reconcile") == []
+    # The same statement in the open February is one.
+    insert_statement(closed, raw_account, "2025-02", 0, 0)
+    body = queue(client, association_id=closed.association_id)
+    assert [
+        (entry["period"], entry["reconciliation"])
+        for entry in items_of(body, "bank_to_reconcile")
+    ] == [("2025-02", "none")]
+
+
+def _only_statement(bank_account_id: UUID) -> UUID:
+    statement_id: UUID = BankStatement.objects.values_list("id", flat=True).get(
+        bank_account_id=bank_account_id
+    )
+    return statement_id
+
+
+@pytest.mark.django_db
+def test_a_month_is_ready_to_close_when_every_bank_account_is_reconciled(
+    world: World,
+) -> None:
+    """protects=an association's earliest open month is offered for closing
+    once each of its bank accounts has a statement for it that is
+    reconciled and current, and not before;
+    fails_when=a month is called ready with one bank account not
+    reconciled, with a stale reconciliation, with a bank account that has
+    no statement, or for an association with no bank account; or a later
+    open month is offered; or the item's association, date, period or
+    target is wrong;
+    no_claim=statements with no line; `close_period` still decides, and
+    may refuse for a reason the item does not look at.
+    """
+    admin = world.admin
+    books, accounts = banked_books(world, "operating_cash", "reserve_cash")
+    association_id = books.association_id
+    client = world.client("manager")
+
+    def ready() -> list[dict[str, object]]:
+        return items_of(queue(client, association_id=association_id), "month_to_close")
+
+    january = item(
+        (association_id, _name(association_id)),
+        "2025-01-01",
+        period="2025-01",
+        target=target("trial-balance", association_id=association_id, period="2025-01"),
+    )
+
+    # No statement at all, then one account's taken in, then that one
+    # reconciled: the other account still has none.
+    assert ready() == []
+    operating = quiet_statement(admin, accounts["operating_cash"], "operating_cash")
+    assert ready() == []
+    reconcile(admin, operating)
+    assert ready() == []
+    # The second account's statement, taken in and not reconciled.
+    reserve = quiet_statement(admin, accounts["reserve_cash"], "reserve_cash")
+    assert ready() == []
+    # Both reconciled: January looks ready.
+    reconcile(admin, reserve)
+    assert ready() == [january]
+    # A late entry makes one reconciliation stale: not ready.
+    late_entry(admin, books)
+    assert ready() == []
+    reconcile(admin, operating)
+    assert ready() == [january]
+
+    # February's statements are reconciled as well, while January is still
+    # open: the earliest open month is the one offered, and no other.
+    for role in ("operating_cash", "reserve_cash"):
+        statement_id = _february(admin, accounts[role], role)
+        reconcile(admin, statement_id)
+    assert ready() == [january]
+    # Closing January makes February the earliest open month.
+    close(admin, association_id, "2025-01")
+    assert [entry["period"] for entry in ready()] == ["2025-02"]
+    close(admin, association_id, "2025-02")
+    # March has no statement: a month with no statement gives no item.
+    assert ready() == []
+
+    # An association with no bank account has no month to close, though its
+    # months are open and `close_period` would close them: the fixture's
+    # first association.
+    fixtures = queue(client, association_id=world.association_id)
+    assert items_of(fixtures, "month_to_close") == []
+    # Nor has an association with no books.
+    bare = new_association(admin)
+    assert counts_of(queue(client, association_id=bare)) == {}
+
+
+def _february(actor: Actor, bank_account_id: UUID, role: str) -> UUID:
+    """February's statement of an account of `banked_books`, with no line.
+    The late entry of the test took 500 cents out of operating cash in
+    January, and the bank never saw it, so the statement still opens with
+    the opening cash."""
+    return quiet_statement(actor, bank_account_id, role, "2025-02")
+
+
+@pytest.mark.django_db
+def test_the_latest_closed_month_with_no_packet_is_an_item(world: World) -> None:
+    """protects=an association's latest closed month waits for its board
+    packet until one exists, under the association, dated the month's
+    first day;
+    fails_when=a closed month that has a packet is listed, an earlier
+    closed month is listed, the latest closed month with no packet is
+    missing, or an association with no closed month has an item;
+    no_claim=only the latest closed month is looked at: an earlier month
+    with no packet is no item, by the spec's known limits.
+    """
+    admin = world.admin
+    client = world.client("admin")
+    second = world.company.association_ids[1]
+
+    def waiting(association_id: UUID) -> list[dict[str, object]]:
+        return items_of(queue(client, association_id=association_id), "packet_to_make")
+
+    # The fixture's second association: its January is closed and has a
+    # packet. Its first has no closed month.
+    assert waiting(second) == []
+    assert waiting(world.association_id) == []
+
+    books = new_books(admin)
+    association_id = books.association_id
+    association = (association_id, _name(association_id))
+    assert waiting(association_id) == []
+    close(admin, association_id, "2025-01")
+    assert waiting(association_id) == [
+        item(
+            association,
+            "2025-01-01",
+            period="2025-01",
+            target=target("board-packets", association_id=association_id),
+        )
+    ]
+    # February closes: it is the latest, and January, which still has no
+    # packet, is no longer looked at.
+    close(admin, association_id, "2025-02")
+    assert waiting(association_id) == [
+        item(
+            association,
+            "2025-02-01",
+            period="2025-02",
+            target=target("board-packets", association_id=association_id),
+        )
+    ]
+    # A packet for January does not help February.
+    make_packet(admin, association_id, "2025-01")
+    assert [entry["period"] for entry in waiting(association_id)] == ["2025-02"]
+    # A packet for February: nothing waits.
+    make_packet(admin, association_id, "2025-02")
+    assert waiting(association_id) == []
+    assert counts_of(queue(client, association_id=association_id)) == {}

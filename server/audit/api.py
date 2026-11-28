@@ -4,6 +4,7 @@ import base64
 import binascii
 import datetime
 import json
+from collections.abc import Iterable
 from typing import Any, Literal
 from uuid import UUID
 
@@ -124,18 +125,32 @@ class AuditPage(Schema):
     next_cursor: str | None
 
 
-def _actor_labels(entries: list[AuditEntry]) -> dict[UUID, str]:
-    """Staff emails and agent names for the actors on one page."""
+def actor_labels(entries: Iterable[AuditEntry]) -> dict[UUID, str]:
+    """What each of these entries calls its actor, by the entry's id: a
+    staff member's email, an agent's name, and `system` for the system
+    actor. The audit log and the trail of an agent's run both name an actor
+    by this, and by nothing else.
+
+    The system has no row to name it; neither has an actor whose row is
+    gone, which M0 has no command to cause, and that one is called by its
+    type.
+    """
+    entries = list(entries)
     staff_ids = {e.actor_id for e in entries if e.actor_type == "staff" and e.actor_id}
     agent_ids = {e.actor_id for e in entries if e.actor_type == "agent" and e.actor_id}
-    labels: dict[UUID, str] = {}
+    names: dict[UUID, str] = {}
     if staff_ids:
-        labels.update(
+        names.update(
             StaffUser.objects.filter(pk__in=staff_ids).values_list("id", "email")
         )
     if agent_ids:
-        labels.update(Agent.objects.filter(pk__in=agent_ids).values_list("id", "name"))
-    return labels
+        names.update(Agent.objects.filter(pk__in=agent_ids).values_list("id", "name"))
+    return {
+        entry.id: names.get(entry.actor_id, entry.actor_type)
+        if entry.actor_id
+        else "system"
+        for entry in entries
+    }
 
 
 @router.get("/audit", auth=StaffSessionAuth(), response=AuditPage)
@@ -152,7 +167,7 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
         entries, "occurred_at", params.cursor, params.limit
     )
 
-    labels = _actor_labels(page)
+    labels = actor_labels(page)
     association_names = dict(
         Association.objects.filter(
             pk__in={e.association_id for e in page if e.association_id}
@@ -168,11 +183,7 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
             else None,
             "actor_type": entry.actor_type,
             "actor_id": entry.actor_id,
-            # The system has no row to name it; neither has an actor whose
-            # row is gone, which M0 has no command to cause.
-            "actor_label": labels.get(entry.actor_id, entry.actor_type)
-            if entry.actor_id
-            else "system",
+            "actor_label": labels[entry.id],
             "command_name": entry.command_name,
             "payload": entry.payload,
             "outcome": entry.outcome,

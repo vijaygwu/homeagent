@@ -6,23 +6,36 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import {
+  AgentsIcon,
   AssociationsIcon,
   AuditIcon,
   InboxIcon,
   Mark,
   QuestionnairesIcon,
+  TodayIcon,
+  VendorsIcon,
+  WorkIcon,
 } from "./marks";
 
-/** The four places of the side navigation, in its order. A place is
- * marked at its own address and at every address under it. */
+/**
+ * The eight places of the side navigation, in its order. A place is marked
+ * on its own address and on every address under it: the run of an agent is
+ * under `/agents`, as the pages of an association are under
+ * `/associations`. A vendor belongs to the company and to no association,
+ * so a vendor's page is under `/vendors` and has no tabs.
+ */
 const PLACES = [
+  { to: "/today", label: "Today", Icon: TodayIcon },
+  { to: "/work", label: "Work", Icon: WorkIcon },
   { to: "/associations", label: "Associations", Icon: AssociationsIcon },
+  { to: "/vendors", label: "Vendors", Icon: VendorsIcon },
   { to: "/invoices", label: "Invoice inbox", Icon: InboxIcon },
   {
     to: "/questionnaires",
     label: "Lender questionnaires",
     Icon: QuestionnairesIcon,
   },
+  { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
 ];
 

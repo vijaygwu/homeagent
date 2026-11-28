@@ -1,0 +1,515 @@
+// The list of the firm's vendors (docs/specs/m3-3-vendor-page.md, VP-6,
+// and the link of the side navigation of VP-8). Requests are stubbed: a
+// request the test does not list fails the test by itself.
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes, useLocation } from "react-router";
+import { expect, test, vi } from "vitest";
+import { App } from "../App";
+import type { components } from "../api/schema";
+import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  activePill,
+  activeText,
+  askedSearch,
+  MAX_SEARCH_LENGTH,
+  tradeText,
+  Vendors,
+} from "./Vendors";
+
+type VendorItem = components["schemas"]["VendorListOut"];
+
+const LIST = "GET /api/vendors";
+
+function vendor(number: number, more: Partial<VendorItem> = {}): VendorItem {
+  return {
+    id: `01960000-0000-7000-8000-0000000000e${number}`,
+    name: `Vendor ${number}`,
+    trade: "plumbing",
+    is_active: true,
+    bill_count: 0,
+    billed_cents: 0,
+    paid_cents: 0,
+    waiting_cents: 0,
+    ...more,
+  };
+}
+
+const EVERGREEN = vendor(1, {
+  name: "Evergreen Landscaping",
+  trade: "landscaping",
+  bill_count: 12,
+  billed_cents: 1250000,
+  paid_cents: 1000000,
+  waiting_cents: 250000,
+});
+// Every bill paid: nothing waits.
+const SUMMIT = vendor(2, {
+  name: "Summit Roofing",
+  trade: "roofing",
+  bill_count: 1,
+  billed_cents: 90000000,
+  paid_cents: 90000000,
+});
+// No bill, and no longer active.
+const IDLE = vendor(3, {
+  name: "Idle Pest Control",
+  trade: "pest_control",
+  is_active: false,
+});
+
+function page(items: VendorItem[], next_cursor: string | null = null) {
+  return { items, next_cursor };
+}
+
+/** The address the page is at, as the router holds it. */
+function Address() {
+  const location = useLocation();
+  return (
+    <output data-testid="address">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
+}
+
+function address(): string {
+  return screen.getByTestId("address").textContent ?? "";
+}
+
+function renderPage(path = "/vendors") {
+  return renderAt(
+    path,
+    <>
+      <Routes>
+        <Route path="/vendors" element={<Vendors />} />
+      </Routes>
+      <Address />
+    </>,
+  );
+}
+
+function rowTexts(): string[][] {
+  const [, ...bodyRows] = screen.getAllByRole("row");
+  return bodyRows.map((row) =>
+    within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent ?? ""),
+  );
+}
+
+function searchField(): HTMLInputElement {
+  return screen.getByLabelText("Search vendors") as HTMLInputElement;
+}
+
+async function searchFor(text: string) {
+  await userEvent.clear(searchField());
+  if (text !== "") {
+    await userEvent.type(searchField(), text);
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+}
+
+// protects=the list shows each vendor with its trade in words, whether it is active, how many bills it has and what was billed, paid and still waits, in one table in a card that scrolls sideways;
+// fails_when=a column or a word differs from the spec's, a zero amount is written out or a count of zero left empty, the name does not link to the vendor's page, the status is not a pill of its colour, or the table stands outside a `div.table-card`;
+// no_claim=three vendors, answered by the test; how the table looks is judged from the photographs.
+test("lists the vendors in a table in a card, with their words", async () => {
+  const { seen } = stubFetch({
+    [LIST]: () => json(200, page([EVERGREEN, IDLE, SUMMIT])),
+  });
+  const { container } = renderPage();
+
+  expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Vendors" }),
+  ).toBeTruthy();
+  expect(
+    screen.getAllByRole("columnheader").map((header) => header.textContent),
+  ).toEqual(["Name", "Trade", "Status", "Bills", "Billed", "Paid", "Waiting"]);
+  expect(rowTexts()).toEqual([
+    [
+      "Evergreen Landscaping",
+      "Landscaping",
+      "Active",
+      "12",
+      "12,500.00",
+      "10,000.00",
+      "2,500.00",
+    ],
+    // A zero amount is an empty cell, and a count of zero is written.
+    ["Idle Pest Control", "Pest control", "Inactive", "0", "", "", ""],
+    [
+      "Summit Roofing",
+      "Roofing",
+      "Active",
+      "1",
+      "900,000.00",
+      "900,000.00",
+      "",
+    ],
+  ]);
+
+  // One table, in a card that scrolls sideways.
+  const tables = screen.getAllByRole("table");
+  expect(tables).toHaveLength(1);
+  expect(tables[0]?.parentElement?.tagName).toBe("DIV");
+  expect(tables[0]?.parentElement?.className).toBe("table-card");
+  expect(container.querySelectorAll("div.table-card")).toHaveLength(1);
+
+  // The name is a link to the vendor's page, and the row's only link.
+  const [, ...rows] = screen.getAllByRole("row");
+  for (const [index, item] of [EVERGREEN, IDLE, SUMMIT].entries()) {
+    const links = within(rows[index] as HTMLElement).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toBe(item.name);
+    expect(links[0]?.getAttribute("href")).toBe(`/vendors/${item.id}`);
+  }
+
+  // The status is a pill and nothing else: green when active, grey when not.
+  const pills = rows.map((row) => {
+    const cell = within(row).getAllByRole("cell")[2];
+    expect(cell?.children).toHaveLength(1);
+    expect(cell?.firstElementChild?.tagName).toBe("SPAN");
+    expect(cell?.firstElementChild?.textContent).toBe(cell?.textContent);
+    return cell?.firstElementChild?.className;
+  });
+  expect(pills).toEqual(["pill green", "pill grey", "pill green"]);
+
+  // Nothing more is offered, and one request was made, with no search.
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(seen()).toEqual([`${LIST}?limit=50`]);
+});
+
+// protects=a trade is shown in the spec's words, and a vendor's state as Active on green or Inactive on grey;
+// fails_when=one of the twelve trades has another word, or a state another word or colour;
+// no_claim=the functions are called alone; the pages that use them are drawn in other tests.
+test("the words of a trade and of a vendor's state", () => {
+  expect(
+    [
+      "landscaping",
+      "pool",
+      "roofing",
+      "plumbing",
+      "electrical",
+      "hvac",
+      "painting",
+      "paving",
+      "pest_control",
+      "janitorial",
+      "tree_service",
+      "general_handyman",
+    ].map(tradeText),
+  ).toEqual([
+    "Landscaping",
+    "Pool",
+    "Roofing",
+    "Plumbing",
+    "Electrical",
+    "HVAC",
+    "Painting",
+    "Paving",
+    "Pest control",
+    "Janitorial",
+    "Tree service",
+    "General handyman",
+  ]);
+  expect([activeText(true), activePill(true)]).toEqual([
+    "Active",
+    "pill green",
+  ]);
+  expect([activeText(false), activePill(false)]).toEqual([
+    "Inactive",
+    "pill grey",
+  ]);
+});
+
+// protects=a search is sent to the server as `q`, with its ends trimmed, and is kept in the address, so that the page can be opened again at the same search; an empty field is no search;
+// fails_when=the search is not sent, is sent untrimmed, is not in the address, an empty field sends `q` or leaves it in the address, or a search that finds none says anything but "No vendor matches.";
+// no_claim=the server's own search is tested on the server; here it is answered by the test.
+test("a search asks with q, keeps it in the address and leaves it out when empty", async () => {
+  const { seen } = stubFetch({
+    [LIST]: (request) => {
+      const q = new URL(request.url).searchParams.get("q");
+      if (q === null) {
+        return json(200, page([EVERGREEN, IDLE, SUMMIT]));
+      }
+      return json(200, page(q === "summit" ? [SUMMIT] : []));
+    },
+  });
+  renderPage();
+  expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
+  expect(address()).toBe("/vendors");
+  expect(searchField().value).toBe("");
+
+  // The ends are trimmed before the search is asked for and kept.
+  await searchFor("  summit ");
+  expect(await screen.findByText("Summit Roofing")).toBeTruthy();
+  expect(screen.queryByText("Evergreen Landscaping")).toBeNull();
+  expect(address()).toBe("/vendors?q=summit");
+  expect(searchField().value).toBe("summit");
+
+  // A search that finds none.
+  await searchFor("nothing like it");
+  expect(await screen.findByText("No vendor matches.")).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByText("No vendors yet.")).toBeNull();
+  expect(address()).toBe("/vendors?q=nothing+like+it");
+
+  // An empty field, and one of spaces alone, is no search: `q` is left
+  // out of the address and of the request.
+  await searchFor("   ");
+  expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
+  expect(address()).toBe("/vendors");
+  expect(searchField().value).toBe("");
+
+  // Each search was asked for once, with `q` where there was one. The list
+  // with no search is shown at once from what was read before, and is read
+  // again behind it.
+  await vi.waitFor(() => expect(seen()).toHaveLength(4));
+  expect(seen()).toEqual([
+    `${LIST}?limit=50`,
+    `${LIST}?q=summit&limit=50`,
+    `${LIST}?q=nothing%20like%20it&limit=50`,
+    `${LIST}?limit=50`,
+  ]);
+});
+
+// protects=the search field takes 100 characters and no more, and a page opened at an address with a search asks for it and shows it in the field;
+// fails_when=the field takes a longer text, the address's search is not asked for, is asked for untrimmed or longer than the server takes, or the field starts empty;
+// no_claim=the address is given by the test; a browser's own handling of `maxLength` on pasted text is not tried.
+test("the field takes 100 characters, and the address's search is asked for", async () => {
+  const { seen } = stubFetch({
+    [LIST]: () => json(200, page([SUMMIT])),
+  });
+  renderPage("/vendors?q=%20Summit%20Roof%20");
+
+  expect(await screen.findByText("Summit Roofing")).toBeTruthy();
+  expect(searchField().value).toBe("Summit Roof");
+  expect(searchField().maxLength).toBe(100);
+  expect(MAX_SEARCH_LENGTH).toBe(100);
+  expect(searchField().type).toBe("search");
+  expect(seen()).toEqual([`${LIST}?q=Summit%20Roof&limit=50`]);
+
+  // Typing more than the field takes leaves the first 100 characters.
+  await userEvent.clear(searchField());
+  await userEvent.type(searchField(), "x".repeat(105));
+  expect(searchField().value).toBe("x".repeat(100));
+
+  // An address is read as the field would hold it.
+  expect(askedSearch(null)).toBe("");
+  expect(askedSearch("   ")).toBe("");
+  expect(askedSearch("  king and  ")).toBe("king and");
+  expect(askedSearch("y".repeat(140))).toBe("y".repeat(100));
+  expect(askedSearch(`${"y".repeat(99)} z`)).toBe("y".repeat(99));
+});
+
+// protects=while there is another page of vendors the list offers "Load more", which asks for the next page with the cursor the server gave, under the same search;
+// fails_when=the button shows when there is no further page, the cursor or the search is not sent, or the rows of the first page are lost;
+// no_claim=two pages, answered by the test.
+test("Load more asks with the cursor and appends the next page", async () => {
+  const { seen } = stubFetch({
+    [LIST]: (request) => {
+      const query = new URL(request.url).searchParams;
+      return query.get("cursor") === "after-idle"
+        ? json(200, page([SUMMIT]))
+        : json(200, page([EVERGREEN, IDLE], "after-idle"));
+    },
+  });
+  renderPage("/vendors?q=e");
+
+  expect(await screen.findByText("Idle Pest Control")).toBeTruthy();
+  expect(rowTexts()).toHaveLength(2);
+  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(await screen.findByText("Summit Roofing")).toBeTruthy();
+  expect(rowTexts().map((row) => row[0])).toEqual([
+    "Evergreen Landscaping",
+    "Idle Pest Control",
+    "Summit Roofing",
+  ]);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(seen()).toEqual([
+    `${LIST}?q=e&limit=50`,
+    `${LIST}?q=e&limit=50&cursor=after-idle`,
+  ]);
+});
+
+// protects=the page says what is going on: that it is loading, that the company has no vendor, or that the list could not be loaded, with a way to try again;
+// fails_when=one of the three says other words than the spec's, an empty company is shown the words of a search, a failure is shown as an empty list, or "Try again" does not ask again;
+// no_claim=answers are given by the test.
+test("says that it is loading, that there is no vendor, and that it failed", async () => {
+  let answer: ((response: Response) => void) | undefined;
+  let failures = 0;
+  const { seen } = stubFetch({
+    [LIST]: () => {
+      if (answer === undefined) {
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      }
+      failures += 1;
+      return failures === 1
+        ? json(500, { detail: "Server error" })
+        : json(200, page([EVERGREEN]));
+    },
+  });
+  const first = renderPage();
+
+  expect(screen.getByText("Loading vendors…")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Vendors" })).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
+  // The request is sent a tick after render; answer it once it is waiting.
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  answer?.(json(200, page([])));
+  expect(await screen.findByText("No vendors yet.")).toBeTruthy();
+  expect(screen.queryByText("Loading vendors…")).toBeNull();
+  expect(screen.queryByText("No vendor matches.")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  first.unmount();
+  const { queryClient } = await import("../api/client");
+  queryClient.clear();
+
+  // A failure is said, and "Try again" asks again.
+  renderPage();
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("Could not load the vendors. Try again");
+  expect(alert.className).toBe("error");
+  expect(screen.queryByText("No vendors yet.")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Try again" }),
+  );
+  expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(seen()).toEqual([
+    `${LIST}?limit=50`,
+    `${LIST}?limit=50`,
+    `${LIST}?limit=50`,
+  ]);
+});
+
+// protects=nothing the server sends is set as HTML: a vendor's name that holds markup is shown as the text it is;
+// fails_when=a `<b>` in a name becomes an element of the page;
+// no_claim=one name; the server stores a name as text and sends it as text.
+test("a name that holds markup is shown as text", async () => {
+  const name = "Bold <b>Brothers</b> & Sons";
+  stubFetch({
+    [LIST]: () => json(200, page([vendor(4, { name })])),
+  });
+  const { container } = renderPage();
+
+  const link = await screen.findByRole("link", { name });
+  expect(link.textContent).toBe(name);
+  expect(link.children).toHaveLength(0);
+  expect(container.querySelector("b")).toBeNull();
+});
+
+// protects=a person reaches the vendors from the side navigation: the link of Main leads to the list, and is the one marked there;
+// fails_when=the link leads elsewhere, the list is not drawn in the shell, another link stays marked, or tabs of an association show;
+// no_claim=requests are stubbed; the browser test follows the same link against the real server.
+test("the Vendors link of the side navigation leads to the list", async () => {
+  const { seen } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    "GET /api/associations": () => json(200, { items: [], next_cursor: null }),
+    [LIST]: () => json(200, page([EVERGREEN])),
+  });
+  renderAt("/associations", <App />);
+  const side = await screen.findByRole("navigation", { name: "Main" });
+  const marked = () =>
+    within(side)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page")
+      .map((link) => link.textContent);
+  expect(marked()).toEqual(["Associations"]);
+
+  const link = within(side).getByRole("link", { name: "Vendors" });
+  expect(link.getAttribute("href")).toBe("/vendors");
+  await userEvent.click(link);
+
+  const main = screen.getByRole("main");
+  expect(
+    await within(main).findByRole("link", { name: "Evergreen Landscaping" }),
+  ).toBeTruthy();
+  expect(
+    within(main).getByRole("heading", { level: 1, name: "Vendors" }),
+  ).toBeTruthy();
+  expect(marked()).toEqual(["Vendors"]);
+  expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
+  expect(seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/associations?limit=50",
+    `${LIST}?limit=50`,
+  ]);
+});
+
+/**
+ * The style sheet as the file holds it, without its comments. It is read
+ * from the disk, as styles.test.ts reads it: Vitest gives a test that
+ * imports a style sheet an empty text. The tests run in Node, whose types
+ * the screens do not have, so the two functions used are described here.
+ */
+function styleSheet(): string {
+  type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
+  const node = globalThis as unknown as {
+    process: {
+      cwd(): string;
+      getBuiltinModule(name: "node:fs"): FileSystem;
+    };
+  };
+  return node.process
+    .getBuiltinModule("node:fs")
+    .readFileSync(`${node.process.cwd()}/src/styles.css`, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+// protects=on paper the search of the vendors and the four figures of a vendor are not cards, and the head of the bills' card stands at the edge of the paper, as the look's rule for paper asks of every card;
+// fails_when=the block for paper does not name the search, the figures or the head, or leaves one of them a border, a ground, round corners, a shadow or its padding;
+// no_claim=the style sheet is read as text; the browser test reads what a browser makes of it under print media. Found by a deliberate break that no test caught.
+test("on paper the cards of the two pages are not cards", () => {
+  const sheet = styleSheet();
+  const start = sheet.indexOf("@media print");
+  expect(start).toBeGreaterThan(-1);
+  // The block for paper is the last of the file.
+  expect(sheet.indexOf("@media", start + 1)).toBe(-1);
+  const paper = sheet.slice(start);
+
+  /** What the rules for paper that name `selector` declare for it. */
+  function declared(selector: string): Record<string, string> {
+    const found: Record<string, string> = {};
+    for (const [, selectors, body] of paper.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const list = (selectors ?? "").split(",").map((entry) => entry.trim());
+      if (!list.includes(selector)) {
+        continue;
+      }
+      for (const declaration of (body ?? "").split(";")) {
+        const colon = declaration.indexOf(":");
+        if (colon > 0) {
+          found[declaration.slice(0, colon).trim()] = declaration
+            .slice(colon + 1)
+            .trim();
+        }
+      }
+    }
+    return found;
+  }
+
+  for (const card of [".vendor-search", ".vendor-figures"]) {
+    expect(declared(card), card).toEqual({
+      overflow: "visible",
+      border: "0",
+      "border-radius": "0",
+      background: "none",
+      "box-shadow": "none",
+      padding: "0",
+    });
+  }
+  expect(declared(".vendor-heading")).toEqual({
+    "padding-right": "0",
+    "padding-left": "0",
+    "border-bottom": "0",
+  });
+  // A table of either page stands in the card every table stands in,
+  // which the block names as well.
+  expect(declared(".table-card").overflow).toBe("visible");
+});

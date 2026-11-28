@@ -37,17 +37,33 @@ function summaryCents(cents: number): string {
 }
 
 /**
+ * What a statement is called while it waits to be reconciled: with no
+ * reconciliation at all, and with one whose figures are no longer the
+ * books'. The work page says the same of it, and takes the words from here.
+ */
+export const RECONCILIATION_TEXT = {
+  none: "Not reconciled",
+  stale: "Needs reconciling again",
+} as const;
+
+/**
  * Whether the month is reconciled. A reconciliation whose figures are no
  * longer the books' does not count, even when the difference is still zero.
  */
 function ReconciliationState({ data }: { data: Reconciliation }) {
   const reconciliation = data.reconciliation;
   if (!reconciliation) {
-    return <p className="reconciliation-state pill amber">Not reconciled</p>;
+    return (
+      <p className="reconciliation-state pill amber">
+        {RECONCILIATION_TEXT.none}
+      </p>
+    );
   }
   if (!reconciliation.current) {
     return (
-      <p className="reconciliation-state pill amber">Needs reconciling again</p>
+      <p className="reconciliation-state pill amber">
+        {RECONCILIATION_TEXT.stale}
+      </p>
     );
   }
   return (

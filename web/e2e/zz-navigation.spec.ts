@@ -24,11 +24,16 @@ const TABS: [string, string, string][] = [
   ["Documents", "documents", "Documents"],
 ];
 
-// The four links of the side navigation, in order.
+// The eight links of the side navigation, in order: the words of each, its
+// address and the heading of the page it leads to.
 const PLACES: [string, string, string][] = [
+  ["Today", "/today", "Today"],
+  ["Work", "/work", "Work"],
   ["Associations", "/associations", "Associations"],
+  ["Vendors", "/vendors", "Vendors"],
   ["Invoice inbox", "/invoices", "Invoice inbox"],
   ["Lender questionnaires", "/questionnaires", "Lender questionnaires"],
+  ["Agents", "/agents", "Agents"],
   ["Audit log", "/audit", "Audit log"],
 ];
 
@@ -67,8 +72,8 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   const name = associationName();
   const under = await associationPath(page);
 
-  // The associations: the side navigation, with its first link marked, and
-  // no tabs.
+  // The associations: the side navigation, with the link of the
+  // associations marked, and no tabs.
   await expect(heading(page, "Associations")).toBeVisible();
   await expect(side(page).getByRole("link")).toHaveText(
     PLACES.map(([words]) => words),
