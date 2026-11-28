@@ -2099,6 +2099,7 @@ table[aria-label="Payments made"] td:first-child {
     overflow-x: auto;
     border-bottom: 0;
     scrollbar-width: none;
+    scroll-padding-inline: 4px;
   }
 
   .places a {
