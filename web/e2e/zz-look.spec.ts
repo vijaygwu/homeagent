@@ -11,7 +11,8 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// twenty-three screens at 1440 by 960, written to var/look/ at the top of the
+// twenty-seven screens, the last two in a window of 390 by 844 and the
+// others at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
 // test compares pictures. Of a screen this file checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -45,6 +46,10 @@ const NAMES = [
   "21-vendors",
   "22-vendor",
   "23-drafted-reports",
+  "24-agent-run-questionnaire",
+  "25-agent-run-report",
+  "26-links-start",
+  "27-links-end",
 ];
 
 // The photographs this run has taken, by name.
@@ -316,6 +321,63 @@ test("photographs the drafted reports", async ({ page }) => {
   ).toBeVisible();
   await page.locator(".report-draft .report-statement").first().waitFor();
   await photograph(page, "23-drafted-reports");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=the founder can look at the runs of the two newer agents as they are drawn, with the world's data in them, and at the row of links on a telephone, where it starts and where it ends (docs/specs/c1-agents-in-view-and-small-repairs.md, C1-21);
+// fails_when=a run does not show its trail's heading or its steps, the board or the audit log does not show its heading at 390 by 844, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here: whether the shade at an edge of the row reads as a shade, and whether the marked link stands whole, are seen in the last two photographs alone; Chromium only; each run is photographed whole at 1440 wide, and the row of links as the window shows it; both drafts are decided by the time this runs, so a run whose proposal waits is not photographed.
+test("photographs the runs of the two newer agents and the row of links", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  await signInAsAdmin(page);
+  const runs = page.locator("table.runs tbody tr");
+
+  // The run of the lender questionnaire agent, with its steps and its
+  // trail.
+  await page.goto("/agents");
+  await expect(heading("Agents")).toBeVisible();
+  await runs
+    .filter({ hasText: "Lender questionnaire agent" })
+    .first()
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(/\/agents\/questionnaire-draft:[0-9a-f-]{36}$/);
+  await expect(heading("Trail", 3)).toBeVisible();
+  await page.locator("table.run-steps tbody tr").first().waitFor();
+  await page.locator("table.audit tbody tr").first().waitFor();
+  await photographWhole(page, "24-agent-run-questionnaire");
+
+  // The run of the board report agent.
+  await page.goto("/agents");
+  await runs
+    .filter({ hasText: "Board report agent" })
+    .first()
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(/\/agents\/board-report-draft:[0-9a-f-]{36}$/);
+  await expect(heading("Trail", 3)).toBeVisible();
+  await page.locator("table.run-steps tbody tr").first().waitFor();
+  await page.locator("table.audit tbody tr").first().waitFor();
+  await photographWhole(page, "25-agent-run-report");
+
+  // The row of links on a telephone. On the board the row stands at its
+  // start, where it goes on to the right; on the audit log at its end,
+  // where it goes on to the left.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/today");
+  await expect(heading("Today")).toBeVisible();
+  await page.locator("a.square").first().waitFor();
+  await photograph(page, "26-links-start");
+
+  await page.goto("/audit");
+  await expect(heading("Audit log")).toBeVisible();
+  await page.locator("tbody tr").first().waitFor();
+  await photograph(page, "27-links-end");
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });
