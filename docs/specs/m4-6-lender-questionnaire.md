@@ -647,7 +647,7 @@ This piece does not change `server/world/generator.py`, `server/world/mail.py`, 
 16. `docs/evals/lender-agent-runs.jsonl` is only ever appended to, and only by the commands this spec names.
 17. The API key is in the `.env` of one checkout only, the one this piece is built in, and nothing else uses that workspace's key while it is being built.
 18. The fixed text of A6-16, which is the instructions, the schema's descriptions and every word the build puts around the documents, the figures and the questions, is tuned on the `dev` set only. It names no association, no home, no lender, no value of the world and no figure of the data sheet. It holds no question of the golden set in any wording, no planted line, no section's number or heading, and no table or list that says where a subject is found or which subjects have no answer. It says how to read documents and figures, not where these documents keep things. Outside the stand-in, no code reads a question's text for anything but to store it, send it and show it: nothing takes a planted line out, sorts questions by their words, or picks a source or a label from them. A6-16 checks what a test can; the founder's session reads every version of the fixed text before it merges.
-19. Progress goes in `docs/progress/m4-agent-6.md`, with a "Deviations" list, an "Edits beyond the tables" list, the golden file's hash and counts, the fixed text in use, and the text proposed for `CLAUDE.md`. Choices this spec left open go in `docs/decision-logs/0034-m4-agent-6-choices.md`.
+19. Progress goes in `docs/progress/m4-agent-6.md`, with a "Deviations" list, an "Edits beyond the tables" list, the golden file's hash and counts, the fixed text in use, and the text proposed for `CLAUDE.md`. Choices this spec left open go in `docs/decision-logs/0037-m4-agent-6-choices.md`.
 20. Break your own code on purpose in at least twenty places. No new dependency, in Python or in Node. There is no deadline: what is not done is reported as not done.
 
 ## Known limits accepted for this piece
@@ -712,7 +712,7 @@ About 22 days for a human team and 23 hours with a coding agent. These are estim
 | `scripts/check_lender_questionnaire.sh`, `scripts/prepare_lender_eval.sh`, `server/world/management/commands/prepare_lender_eval.py`, `Makefile` | The gate's new step, the eval's preparation and its two targets |
 | `web/src/pages/Questionnaires.tsx`, `Questionnaires.test.tsx`, `web/e2e/lender-questionnaire.spec.ts` | The page and its tests |
 | `docs/evals/lender-agent-runs.jsonl`, `docs/evals/lender-agent.md` | The tracked record of runs |
-| `docs/decision-logs/0034-m4-agent-6-choices.md`, `docs/progress/m4-agent-6.md` | Choices and progress |
+| `docs/decision-logs/0037-m4-agent-6-choices.md`, `docs/progress/m4-agent-6.md` | Choices and progress |
 
 ## Out of Scope
 
