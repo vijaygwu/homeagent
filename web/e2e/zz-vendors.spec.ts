@@ -240,3 +240,108 @@ test("at 390 by 844 the vendors and a vendor's page fit the window", async ({
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });
+
+type CardStyle = {
+  overflowX: string;
+  boxShadow: string;
+  background: string;
+  borderTop: string;
+  radius: string;
+};
+
+/** What a browser makes of a card: how it overflows, and what it is drawn
+ * with. */
+function styleOf(card: Locator): Promise<CardStyle> {
+  return card.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      overflowX: style.overflowX,
+      boxShadow: style.boxShadow,
+      background: style.backgroundColor,
+      borderTop: style.borderTopWidth,
+      radius: style.borderTopLeftRadius,
+    };
+  });
+}
+
+const NO_CARD: CardStyle = {
+  overflowX: "visible",
+  boxShadow: "none",
+  background: "rgba(0, 0, 0, 0)",
+  borderTop: "0px",
+  radius: "0px",
+};
+
+/** Under print media: no navigation, and `main` as wide as the page. */
+async function expectPaper(page: Page, where: string) {
+  await expect(page.locator("header.app-header"), where).toBeHidden();
+  await expect(page.getByRole("navigation"), where).toHaveCount(0);
+  const main = await page.getByRole("main").evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return {
+      left: box.left,
+      width: box.width,
+      page: document.documentElement.clientWidth,
+    };
+  });
+  expect(main.left, where).toBe(0);
+  expect(main.width, where).toBe(main.page);
+}
+
+// protects=on paper the vendors and a vendor's page have no navigation and fill the paper, no card is a card and nothing scrolls, so that a wide table is not cut off;
+// fails_when=under print media the side navigation shows, `main` is narrower than the page, or the search, the four figures or the card of a table keeps a border, a ground, round corners, a shadow or its scrolling;
+// no_claim=Chromium only; print is checked by the styles a browser computes under print media, not on paper. Found by a deliberate break that no test caught.
+test("on paper the vendors and a vendor's page have no navigation and no card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const made = watchRequests(page);
+  const chosen = chooseVendor();
+  await signInAsAdmin(page);
+
+  // The list. On a screen the search and the table's card are cards, and
+  // the card scrolls sideways when its table is too wide.
+  await page.goto("/vendors");
+  await expect(page.locator("table.vendors tbody tr")).toHaveCount(50);
+  const search = page.locator("form.vendor-search");
+  const list = page.locator(".table-card");
+  await expect(list).toHaveCount(1);
+  for (const card of [search, list]) {
+    const onScreen = await styleOf(card);
+    expect(onScreen.boxShadow).not.toBe("none");
+    expect(onScreen.background).toBe("rgb(255, 255, 255)");
+    expect(onScreen.borderTop).toBe("1px");
+    expect(onScreen.radius).toBe("16px");
+  }
+  expect((await styleOf(list)).overflowX).toBe("auto");
+  await page.emulateMedia({ media: "print" });
+  await expectPaper(page, "the vendors");
+  expect(await styleOf(search), "the search").toEqual(NO_CARD);
+  expect(await styleOf(list), "the list").toEqual(NO_CARD);
+  await page.emulateMedia({ media: "screen" });
+
+  // A vendor's page: the four figures and the three cards of its tables.
+  await openVendor(page, chosen.name);
+  await expect(
+    page.getByRole("table", { name: "Bills", exact: true }).locator("tbody tr"),
+  ).toHaveCount(chosen.billCount);
+  const figures = page.locator(".vendor-figures");
+  const cards = page.locator(".table-card");
+  await expect(cards).toHaveCount(3);
+  expect((await styleOf(figures)).boxShadow).not.toBe("none");
+  expect((await styleOf(figures)).radius).toBe("16px");
+  await page.emulateMedia({ media: "print" });
+  await expectPaper(page, "a vendor's page");
+  expect(await styleOf(figures), "the four figures").toEqual(NO_CARD);
+  for (let index = 0; index < 3; index += 1) {
+    expect(await styleOf(cards.nth(index)), `card ${index}`).toEqual(NO_CARD);
+  }
+  // What prints is still there.
+  await expect(figures).toBeVisible();
+  await expect(heading(page, chosen.name)).toBeVisible();
+  await expect(page.getByRole("table", { name: "By month" })).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.locator("header.app-header")).toBeVisible();
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});

@@ -442,3 +442,74 @@ test("the Vendors link of the side navigation leads to the list", async () => {
     `${LIST}?limit=50`,
   ]);
 });
+
+/**
+ * The style sheet as the file holds it, without its comments. It is read
+ * from the disk, as styles.test.ts reads it: Vitest gives a test that
+ * imports a style sheet an empty text. The tests run in Node, whose types
+ * the screens do not have, so the two functions used are described here.
+ */
+function styleSheet(): string {
+  type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
+  const node = globalThis as unknown as {
+    process: {
+      cwd(): string;
+      getBuiltinModule(name: "node:fs"): FileSystem;
+    };
+  };
+  return node.process
+    .getBuiltinModule("node:fs")
+    .readFileSync(`${node.process.cwd()}/src/styles.css`, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+// protects=on paper the search of the vendors and the four figures of a vendor are not cards, and the head of the bills' card stands at the edge of the paper, as the look's rule for paper asks of every card;
+// fails_when=the block for paper does not name the search, the figures or the head, or leaves one of them a border, a ground, round corners, a shadow or its padding;
+// no_claim=the style sheet is read as text; the browser test reads what a browser makes of it under print media. Found by a deliberate break that no test caught.
+test("on paper the cards of the two pages are not cards", () => {
+  const sheet = styleSheet();
+  const start = sheet.indexOf("@media print");
+  expect(start).toBeGreaterThan(-1);
+  // The block for paper is the last of the file.
+  expect(sheet.indexOf("@media", start + 1)).toBe(-1);
+  const paper = sheet.slice(start);
+
+  /** What the rules for paper that name `selector` declare for it. */
+  function declared(selector: string): Record<string, string> {
+    const found: Record<string, string> = {};
+    for (const [, selectors, body] of paper.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const list = (selectors ?? "").split(",").map((entry) => entry.trim());
+      if (!list.includes(selector)) {
+        continue;
+      }
+      for (const declaration of (body ?? "").split(";")) {
+        const colon = declaration.indexOf(":");
+        if (colon > 0) {
+          found[declaration.slice(0, colon).trim()] = declaration
+            .slice(colon + 1)
+            .trim();
+        }
+      }
+    }
+    return found;
+  }
+
+  for (const card of [".vendor-search", ".vendor-figures"]) {
+    expect(declared(card), card).toEqual({
+      overflow: "visible",
+      border: "0",
+      "border-radius": "0",
+      background: "none",
+      "box-shadow": "none",
+      padding: "0",
+    });
+  }
+  expect(declared(".vendor-heading")).toEqual({
+    "padding-right": "0",
+    "padding-left": "0",
+    "border-bottom": "0",
+  });
+  // A table of either page stands in the card every table stands in,
+  // which the block names as well.
+  expect(declared(".table-card").overflow).toBe("visible");
+});
