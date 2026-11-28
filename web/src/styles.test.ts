@@ -576,7 +576,7 @@ function layersOf(background: string): string[] {
 }
 
 // protects=C1-16 and the look's rule for the row of links: below 900px the row shows that it goes on, by a shade at each edge that stays there and a cover over each that moves with the links, made of the faint value and the header's ground and of nothing else; in a wide window the row has no background at all;
-// fails_when=the row's backgrounds are missing below 900px or stand outside that block, a cover is listed after its shade or does not move with the links, a shade does not stay at its edge, is wider or narrower than 12px or repeats, a named value other than --surface and --faint is used, or the header's ground is no longer --surface;
+// fails_when=the row's backgrounds are missing below 900px or stand outside that block, a cover is listed after its shade or does not move with the links, a shade does not stay at its edge, is wider or narrower than 12px, is as tall as its cover or taller, or repeats, a named value other than --surface and --faint is used, or the header's ground is no longer --surface;
 // no_claim=the style sheet is read as text; the browser test reads what a browser makes of it, and how the shade looks is judged from two photographs.
 test("the row of links has its shades and covers below 900px, and nowhere else", () => {
   const row = ".app-header.side nav";
@@ -589,12 +589,15 @@ test("the row of links has its shades and covers below 900px, and nowhere else",
   // Four layers. The covers come first, so they are drawn on top: each a
   // gradient of the header's own ground, which moves with the links. Then
   // the shades: the faint value at the edge, fading to nothing, which stay.
-  // Each is 12px wide, as tall as the row, and not repeated.
+  // Each is 12px wide and not repeated. A cover is as tall as the row, and
+  // a shade a pixel short of the row's top and of its foot, so that a row
+  // which is not a whole number of pixels tall leaves no hairline of a
+  // shade under its cover.
   expect(layersOf(background)).toEqual([
     "linear-gradient(var(--surface), var(--surface)) left center / 12px 100% no-repeat local",
     "linear-gradient(var(--surface), var(--surface)) right center / 12px 100% no-repeat local",
-    "linear-gradient(to right, var(--faint), transparent) left center / 12px 100% no-repeat scroll",
-    "linear-gradient(to left, var(--faint), transparent) right center / 12px 100% no-repeat scroll",
+    "linear-gradient(to right, var(--faint), transparent) left center / 12px calc(100% - 2px) no-repeat scroll",
+    "linear-gradient(to left, var(--faint), transparent) right center / 12px calc(100% - 2px) no-repeat scroll",
   ]);
   // The two values it names, and no other.
   const namedValues = [...background.matchAll(/var\(\s*--([a-z0-9-]+)\s*\)/g)]
