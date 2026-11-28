@@ -326,6 +326,10 @@ export function BoardPackets() {
       <h1>Board packets</h1>
       <p className="page-links">
         <Link to="/associations">Associations</Link>
+        {" · "}
+        <Link to={`/associations/${associationId}/board-packets/reports`}>
+          Drafted reports
+        </Link>
       </p>
       {content()}
     </section>

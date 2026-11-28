@@ -8,6 +8,7 @@ import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
 import { BoardPacket } from "./pages/BoardPacket";
 import { BoardPackets } from "./pages/BoardPackets";
+import { BoardReports } from "./pages/BoardReports";
 import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
@@ -89,6 +90,11 @@ export function App() {
       <Route
         path="/associations/:associationId/board-packets"
         element={signedInPage(<BoardPackets />)}
+      />
+      {/* Before the route of a packet: "reports" is no packet's id. */}
+      <Route
+        path="/associations/:associationId/board-packets/reports"
+        element={signedInPage(<BoardReports />)}
       />
       <Route
         path="/associations/:associationId/board-packets/:packetId"
