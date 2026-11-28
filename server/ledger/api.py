@@ -362,6 +362,18 @@ _BILL_STATUS_SQL = {
     "paid": " AND p.id IS NOT NULL",
 }
 
+
+def bill_status(approved: bool, paid: bool) -> BillStatus:
+    """The state of one bill, by the rule above, from whether it has an
+    approval and whether it has a payment. The bills of an association and
+    the bills of a vendor both give a row its state with this."""
+    if paid:
+        return "paid"
+    if approved:
+        return "approved"
+    return "open"
+
+
 # One statement gives each bill with its approval and its payment, so a row
 # of the response is one moment of the database: a bill is never listed as
 # open beside an approval that committed while the page was built.
@@ -432,12 +444,6 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
             "reference": reference,
             "by": {"type": paid_by_type, "id": paid_by_id, "email": payer_email},
         }
-    if payment is not None:
-        status = "paid"
-    elif approval is not None:
-        status = "approved"
-    else:
-        status = "open"
     return {
         "id": bill_id,
         "vendor": {"id": vendor_id, "name": vendor_name},
@@ -446,7 +452,7 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
         "description": description,
         "amount_cents": amount_cents,
         "fund": fund_code,
-        "status": status,
+        "status": bill_status(approval is not None, payment is not None),
         "approval": approval,
         "payment": payment,
     }

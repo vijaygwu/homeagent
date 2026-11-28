@@ -1452,6 +1452,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vendors
+         * @description The company's vendors by name and then id, those with no bill among
+         *     them, each with what it was billed, one page at a time.
+         */
+        get: operations["ledger_vendors_api_list_vendors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{vendor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Detail
+         * @description One vendor of the company: who it is, its eleven figures, five of
+         *     them for each association it has a bill in, and what it was billed and
+         *     paid month by month.
+         */
+        get: operations["ledger_vendors_api_vendor_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{vendor_id}/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vendor Bills
+         * @description One vendor's bills in every association of the company, newest
+         *     invoice date first, each with its association, its fund, its status
+         *     and the days it was approved and paid, one page at a time.
+         */
+        get: operations["ledger_vendors_api_list_vendor_bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4702,6 +4767,159 @@ export interface components {
              * Format: uuid
              */
             vendor_id: string;
+        };
+        /** VendorAssociationOut */
+        VendorAssociationOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Bill Count */
+            bill_count: number;
+            /** Billed Cents */
+            billed_cents: number;
+            /** Days To Pay */
+            days_to_pay: number | null;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Waiting Cents */
+            waiting_cents: number;
+        };
+        /** VendorBillOut */
+        VendorBillOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Approved On */
+            approved_on: string | null;
+            association: components["schemas"]["AssociationRef"];
+            /** Description */
+            description: string;
+            /**
+             * Fund
+             * @enum {string}
+             */
+            fund: "operating" | "reserve";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Paid Date */
+            paid_date: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "approved" | "paid";
+        };
+        /** VendorBillPage */
+        VendorBillPage: {
+            /** Items */
+            items: components["schemas"]["VendorBillOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** VendorDetailOut */
+        VendorDetailOut: {
+            /** By Association */
+            by_association: components["schemas"]["VendorAssociationOut"][];
+            /** By Month */
+            by_month: components["schemas"]["VendorMonthOut"][];
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            totals: components["schemas"]["VendorTotalsOut"];
+            /** Trade */
+            trade: string;
+        };
+        /** VendorListOut */
+        VendorListOut: {
+            /** Bill Count */
+            bill_count: number;
+            /** Billed Cents */
+            billed_cents: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Trade */
+            trade: string;
+            /** Waiting Cents */
+            waiting_cents: number;
+        };
+        /** VendorListParams */
+        VendorListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Q */
+            q?: string | null;
+        };
+        /** VendorMonthOut */
+        VendorMonthOut: {
+            /** Billed Cents */
+            billed_cents: number;
+            /** Month */
+            month: string;
+            /** Paid Cents */
+            paid_cents: number;
+        };
+        /** VendorPage */
+        VendorPage: {
+            /** Items */
+            items: components["schemas"]["VendorListOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** VendorTotalsOut */
+        VendorTotalsOut: {
+            /** Approved Cents */
+            approved_cents: number;
+            /** Approved Count */
+            approved_count: number;
+            /** Bill Count */
+            bill_count: number;
+            /** Billed Cents */
+            billed_cents: number;
+            /** Days To Pay */
+            days_to_pay: number | null;
+            /** Open Cents */
+            open_cents: number;
+            /** Open Count */
+            open_count: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Paid Count */
+            paid_count: number;
+            /** Waiting Cents */
+            waiting_cents: number;
+            /** Waiting Count */
+            waiting_count: number;
         };
         /** WeakPasswordOut */
         WeakPasswordOut: {
@@ -8451,6 +8669,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+        };
+    };
+    ledger_vendors_api_list_vendors: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPage"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_vendors_api_vendor_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_vendors_api_list_vendor_bills: {
+        parameters: {
+            query?: {
+                status?: ("open" | "approved" | "paid") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorBillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

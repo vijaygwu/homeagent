@@ -7771,6 +7771,442 @@
         "title": "UpdateVendorResult",
         "type": "object"
       },
+      "VendorAssociationOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "bill_count": {
+            "title": "Bill Count",
+            "type": "integer"
+          },
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Pay"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "waiting_cents": {
+            "title": "Waiting Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "association",
+          "bill_count",
+          "billed_cents",
+          "paid_cents",
+          "waiting_cents",
+          "days_to_pay"
+        ],
+        "title": "VendorAssociationOut",
+        "type": "object"
+      },
+      "VendorBillOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "approved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved On"
+          },
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fund": {
+            "enum": [
+              "operating",
+              "reserve"
+            ],
+            "title": "Fund",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "paid_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Date"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "approved",
+              "paid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "association",
+          "invoice_number",
+          "invoice_date",
+          "description",
+          "amount_cents",
+          "fund",
+          "status",
+          "approved_on",
+          "paid_date"
+        ],
+        "title": "VendorBillOut",
+        "type": "object"
+      },
+      "VendorBillPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorBillOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "VendorBillPage",
+        "type": "object"
+      },
+      "VendorDetailOut": {
+        "properties": {
+          "by_association": {
+            "items": {
+              "$ref": "#/components/schemas/VendorAssociationOut"
+            },
+            "title": "By Association",
+            "type": "array"
+          },
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/VendorMonthOut"
+            },
+            "title": "By Month",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/VendorTotalsOut"
+          },
+          "trade": {
+            "title": "Trade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "trade",
+          "email",
+          "phone",
+          "is_active",
+          "totals",
+          "by_association",
+          "by_month"
+        ],
+        "title": "VendorDetailOut",
+        "type": "object"
+      },
+      "VendorListOut": {
+        "properties": {
+          "bill_count": {
+            "title": "Bill Count",
+            "type": "integer"
+          },
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "trade": {
+            "title": "Trade",
+            "type": "string"
+          },
+          "waiting_cents": {
+            "title": "Waiting Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "trade",
+          "is_active",
+          "bill_count",
+          "billed_cents",
+          "paid_cents",
+          "waiting_cents"
+        ],
+        "title": "VendorListOut",
+        "type": "object"
+      },
+      "VendorListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          }
+        },
+        "title": "VendorListParams",
+        "type": "object"
+      },
+      "VendorMonthOut": {
+        "properties": {
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "billed_cents",
+          "paid_cents"
+        ],
+        "title": "VendorMonthOut",
+        "type": "object"
+      },
+      "VendorPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorListOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "VendorPage",
+        "type": "object"
+      },
+      "VendorTotalsOut": {
+        "properties": {
+          "approved_cents": {
+            "title": "Approved Cents",
+            "type": "integer"
+          },
+          "approved_count": {
+            "title": "Approved Count",
+            "type": "integer"
+          },
+          "bill_count": {
+            "title": "Bill Count",
+            "type": "integer"
+          },
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Pay"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "open_count": {
+            "title": "Open Count",
+            "type": "integer"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "paid_count": {
+            "title": "Paid Count",
+            "type": "integer"
+          },
+          "waiting_cents": {
+            "title": "Waiting Cents",
+            "type": "integer"
+          },
+          "waiting_count": {
+            "title": "Waiting Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bill_count",
+          "billed_cents",
+          "paid_count",
+          "paid_cents",
+          "approved_count",
+          "approved_cents",
+          "open_count",
+          "open_cents",
+          "waiting_count",
+          "waiting_cents",
+          "days_to_pay"
+        ],
+        "title": "VendorTotalsOut",
+        "type": "object"
+      },
       "WeakPasswordOut": {
         "properties": {
           "error": {
@@ -12863,6 +13299,239 @@
           }
         ],
         "summary": "List Proposals"
+      }
+    },
+    "/api/vendors": {
+      "get": {
+        "description": "The company's vendors by name and then id, those with no bill among\nthem, each with what it was billed, one page at a time.",
+        "operationId": "ledger_vendors_api_list_vendors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Vendors"
+      }
+    },
+    "/api/vendors/{vendor_id}": {
+      "get": {
+        "description": "One vendor of the company: who it is, its eleven figures, five of\nthem for each association it has a bill in, and what it was billed and\npaid month by month.",
+        "operationId": "ledger_vendors_api_vendor_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Detail"
+      }
+    },
+    "/api/vendors/{vendor_id}/bills": {
+      "get": {
+        "description": "One vendor's bills in every association of the company, newest\ninvoice date first, each with its association, its fund, its status\nand the days it was approved and paid, one page at a time.",
+        "operationId": "ledger_vendors_api_list_vendor_bills",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "approved",
+                    "paid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorBillPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Vendor Bills"
       }
     }
   },
