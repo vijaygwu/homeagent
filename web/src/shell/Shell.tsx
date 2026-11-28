@@ -66,11 +66,10 @@ const ROW_ROOM = 4;
  * it, with `room` on each side: the nearest such place to where it stands.
  * `left` is how far the row is scrolled and `width` how much of it shows;
  * `start` and `end` are the link's two edges, measured from the start of
- * what the row scrolls. The link's start is brought in first, so a link
- * wider than the row shows its beginning. The values are compared as they
- * are given, and only an answer that moves the row is rounded: down for a
- * move towards the start, which never goes below 0, and up for a move
- * towards the end.
+ * what the row scrolls. The link's start is looked at first, and then its
+ * end. The values are compared as they are given, and only an answer that
+ * moves the row is rounded: down for a move towards the start, which never
+ * goes below 0, and up for a move towards the end.
  */
 export function rowPositionFor(
   left: number,

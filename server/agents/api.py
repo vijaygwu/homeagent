@@ -965,7 +965,8 @@ def report_run_outcome(draft_outcome: str, proposal_status: str | None) -> str:
     status of the draft's proposal, `pending`, `approved` or `rejected`.
     Both endpoints for runs read it from here. The drafted reports'
     endpoint gives the same two fields apart, and its page puts them
-    together; a test holds the three to one answer."""
+    together; a test holds this function to that endpoint's answer for a
+    draft in every state."""
     if draft_outcome == "needs_person" or proposal_status is None:
         return "needs_person"
     return proposal_status

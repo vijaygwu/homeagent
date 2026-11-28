@@ -564,6 +564,10 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     assert items[5:] == before[1:]
     assert _run(client, f"board-report-draft:{february.id}")["agent"] == report_agent
     assert _run(client, f"board-report-draft:{january.id}")["agent"] == report_agent
+    # A page that holds that month alone names the agent as well: the agent
+    # is found by the runner's name, and not only where another run of the
+    # page happens to name it.
+    assert _listed(client, limit=1)["items"] == [items[0]]
 
     # Company B has no agent of that name: its report has none.
     as_b = ApiClient()
