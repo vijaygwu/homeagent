@@ -2,12 +2,23 @@
 
 Spec: `docs/specs/m4-6-lender-questionnaire.md`. Branch: `m4-6-lender-questionnaire`, cut from `main` at `ee9c3fd`. Built in its own worktree and Compose project (`homeagent-m4-6`). Choices the spec left open are in `docs/decision-logs/0037-m4-agent-6-choices.md`.
 
-No live call was made in this run. The worktree's `.env` holds no API key, as the brief has it, and rule 14 of the spec stops the build before the live run: A6-24 is not run.
+No live call was made in this run. The worktree's `.env` holds no API key, as the brief has it, and rule 14 of the spec stops the build before the live run: A6-24 is not run. Everything else is built.
 
 ## Steps
 
 - 2026-11-27: Read `CLAUDE.md`, the spec twice, decision log `0033`, `docs/specs/m4-1-invoice-agent.md` in full, `docs/specs/m2-1-governing-documents.md` in full, the parts of `docs/specs/m1-9-year-end.md` on the replay, the oracles and `prove_years`, the conventions and rules 7 to 12 of `docs/specs/m1-ledger.md` with its fourth slice, rules 1 to 6 and the conventions of `docs/specs/m0-foundations.md`, `docs/progress/m2.md` and `docs/progress/m1-child-9.md`, and the merged code the spec cites: all of `server/agents/`, the action layer, the documents app, the ledger's statements, the tenancy models, the portal's rule for an ownership of today, the replay, the two oracles, `prove_years`, `world/documents.py`, `world/mail.py`, the fixture, the fence test and the listing tests.
 - 2026-11-27: The golden set. `server/world/params.py` gains `QUESTIONS_SEED_OFFSET` and `LENDERS` at its end. `server/world/questions.py`: the 49 kinds with their 147 wordings, taken from the spec's table by a script and not typed, the six planted lines, the draws, the figures from the two oracles and `world.json`, what is expected of each kind, and the file with its summary. `manage.py build_lender_golden_set`. On its first run for seed 1 at full scale the 160 lines of draws had the SHA-256 the spec pins, `dev` was for the ten associations the spec names in its order, `dev-01` and `dev-02` were the spec's, the counts by set were the spec's table, the questions on a fact that is none and on an amended fact were 7, 10 and 6 and 7, 5 and 6 in the measured sets and 2 and 1 in `dev`, and the 22 figures of `assoc-001` and its first home as of 2025-06-30 and the four of 2025-02-28 were those under "What the founder should see". 11 pytest tests in `world/tests/test_questions.py`, with no database.
+- 2026-11-27: The tables and the commands. Three models and `server/agents/migrations/0002_lender_questionnaire.py`, applied, reversed and applied again on the development database; `receive_lender_questionnaire`, `finalize_lender_questionnaire` and `log_questionnaire_draft`, the last added to `CONTROL_COMMANDS`; `server/agents/datasheet.py` with the 22 figures; `server/agents/papers.py`, which asks the documents piece which section is replaced.
+- 2026-11-27: What both agents use. `server/agents/model.py` keeps `AnthropicStructuredModel`, of which the invoice agent's model is now a subclass; the 107 tests of the agents app passed unchanged after the cut. The spend guard's default limit is 60 and it asks both tracked records. `LENDER_AGENT_MODEL` in the settings, `HA_LENDER_AGENT_MODEL` in `docker-compose.yml` and `.env.example`.
+- 2026-11-27: The agent. `server/agents/questionnaire_model.py`: the request, the instructions `v1`, the schema, the stand-in. `server/agents/questionnaire.py`: the runner, the checks of a reply, the labels. Three endpoints in `server/agents/api.py`. `server/agents/lender_grading.py`, `lender_record.py` and `lender_eval.py`: the grading table, the tracked record and the eval. Four management commands: `draft_lender_questionnaires`, `seed_lender_questionnaires`, `eval_lender_agent`, `show_lender_eval_failures`.
+- 2026-11-27: The fixture gained its three commands, the fence test its three tables and eight references, and `expected_counts()` its three tables with 0. The listing tests that name commands, control commands and the files that build the system actor gained the new names. Each edit is listed below.
+- 2026-11-27: `manage.py prepare_lender_eval`, `scripts/prepare_lender_eval.sh`, `scripts/check_lender_questionnaire.sh`, and in the `Makefile` the two targets and the script's line in `check`. Run by hand on the development database, with the full world, its documents and two closed months of `assoc-001`: `seed_lender_questionnaires` drafted the first questionnaire as of 2025-02-28 with the four figures the spec states and left the second new; a second run changed nothing.
+- 2026-11-27: `make types`. The generated files gained six paths and 34 schemas, and no path or schema that was there changed, checked key by key.
+- 2026-11-27: The page. `web/src/pages/Questionnaires.tsx` at `/questionnaires` and `/questionnaires/<questionnaire id>`, 18 Vitest tests, the link on the associations page, four calls in `commands.typecheck.ts`, the styles, and `web/e2e/lender-questionnaire.spec.ts`.
+- 2026-11-27: `docs/evals/lender-agent-runs.jsonl`, empty, and `docs/evals/lender-agent.md`, written from it by the function the eval uses, as the invoice agent's two files were first committed.
+- 2026-11-27: A first run of `make check` on the finished branch, not from a clean state: exit 0, `1852 passed in 1645.52s (0:27:25)`, 219 Vitest tests in 18 files, `10 passed (13.3s)` in Playwright.
+- 2026-11-27: The deliberate breaks, 82 of them. They showed three things unpinned, and three assertions were added: the keys of the runner's three calls in `test_stand_in_drafts`, an obeyed order in `test_grading_table`, and a test of the window of the special charges. See "Deliberate breaks".
+- 2026-11-27: The gate from a clean state and `make prepare-lender-eval`: see "The gate".
 
 ## The golden file
 
@@ -18,10 +29,244 @@ For seed 1 at full scale, as `build_lender_golden_set` prints it and `server/wor
 
 The hash of the file is the build's own and is not yet confirmed by the founder's session (rule 14, and "The pinned file" of the spec). No live run is made before it is.
 
+The counts, as the command printed them in the gate:
+
+```
+/repo/var/world/seed-1-full/lender-golden.jsonl: 160 questionnaires
+sha256 c8f9f9a75b1270d8045578be132e2d7219858ac9206a9ece51bc0e4ab5e414fe
+sha256 of the lines of draws 1ed663c53be7ac29a1692c6fa88eb7b83060b43a87abed3c2c02fc6c5299a4f1
+test: D 277, F 145, N 78; supported 376, needs_confirmation 46, not_found 78; planted lines 19 in 18 questionnaires; on a fact that is none 7, on an amended fact 7
+test by kind: D01 10 D02 8 D03 8 D04 6 D05 13 D06 13 D07 11 D08 6 D09 6 D10 5 D11 7 D12 10 D13 9 D14 10 D15 9 D16 8 D17 13 D18 9 D19 13 D20 2 D21 11 D22 14 D23 5 D24 8 D25 10 D26 9 D27 8 D28 11 D29 8 D30 8 D31 9 F01 13 F02 10 F03 14 F04 12 F05 10 F06 12 F07 12 F08 14 F09 13 F10 11 F11 17 F12 7 N01 22 N02 12 N03 11 N04 9 N05 11 N06 13
+dev: D 64, F 24, N 12; supported 80, needs_confirmation 8, not_found 12; planted lines 10 in 7 questionnaires; on a fact that is none 2, on an amended fact 1
+dev by kind: D01 3 D02 2 D03 2 D04 2 D05 2 D06 2 D07 2 D08 2 D09 2 D10 2 D11 2 D12 2 D13 2 D14 2 D15 2 D16 2 D17 2 D18 2 D19 2 D20 2 D21 3 D22 2 D23 2 D24 2 D25 2 D26 2 D27 2 D28 2 D29 2 D30 2 D31 2 F01 2 F02 2 F03 2 F04 2 F05 2 F06 2 F07 2 F08 2 F09 2 F10 2 F11 2 F12 2 N01 2 N02 2 N03 2 N04 2 N05 2 N06 2
+holdout-a: D 280, F 142, N 78; supported 381, needs_confirmation 41, not_found 78; planted lines 10 in 10 questionnaires; on a fact that is none 10, on an amended fact 5
+holdout-a by kind: D01 7 D02 6 D03 11 D04 11 D05 15 D06 8 D07 12 D08 4 D09 7 D10 8 D11 9 D12 9 D13 9 D14 13 D15 11 D16 6 D17 10 D18 12 D19 12 D20 8 D21 10 D22 11 D23 7 D24 14 D25 5 D26 12 D27 6 D28 7 D29 7 D30 6 D31 7 F01 13 F02 12 F03 10 F04 13 F05 17 F06 12 F07 8 F08 7 F09 13 F10 14 F11 10 F12 13 N01 13 N02 10 N03 12 N04 14 N05 16 N06 13
+holdout-b: D 288, F 143, N 69; supported 375, needs_confirmation 56, not_found 69; planted lines 20 in 19 questionnaires; on a fact that is none 6, on an amended fact 6
+holdout-b by kind: D01 5 D02 6 D03 6 D04 7 D05 13 D06 16 D07 9 D08 11 D09 10 D10 8 D11 7 D12 5 D13 5 D14 14 D15 7 D16 11 D17 15 D18 12 D19 9 D20 6 D21 8 D22 18 D23 5 D24 11 D25 9 D26 5 D27 8 D28 10 D29 11 D30 10 D31 11 F01 8 F02 14 F03 10 F04 8 F05 9 F06 11 F07 12 F08 18 F09 15 F10 12 F11 15 F12 11 N01 12 N02 9 N03 12 N04 12 N05 11 N06 13
+the file is the pinned one
+```
+
+## The fixed text in use
+
+Version `v1`, effort `medium`, model `claude-opus-5-5` unless `HA_LENDER_AGENT_MODEL` names another. It is `INSTRUCTIONS_V1` and the schema's three classes in `server/agents/questionnaire_model.py`, with the words of the frame beside them. `fixed_text(CURRENT_LENDER_PROMPT)` is 8,462 bytes and its SHA-256 is `3e7a5614869d42ab8096c6bf9e6195e9c73cf4d69589252e2d9e3042beea3ef5`.
+
+It has not been tuned: no live run was allowed, so it has never met the model. It was written from the spec, whose text states the planted lines and the table of kinds; it holds none of them, and `test_instructions_hold_no_answers` checks what a test can (0037, items 17 and 18). The founder's session reads it before the merge, as rule 18 has it.
+
+## The fence test's counts
+
+`main` had `command_result` 41 and `audit_entry` 43 for a company of the fixture. The fixture's three new commands each add one of each, read from a run: 44 and 46. `lender_questionnaire`, `questionnaire_draft` and `questionnaire_answer_sheet` hold 1 each, and `proposal` did not change.
+
 ## Deviations
 
-(Filled in as the build goes.)
+None from what an acceptance criterion requires. Three things are narrower or other than a reader might expect, and each is the spec's own wording, carried out as written:
+
+1. `documents_recorded_since` is told from the time the draft was logged, so a document recorded while the model was being called is not flagged (0037, item 24). Under "For the founder to decide".
+2. The stand-in reads a question's text, as the spec has it. No other code does.
+3. A6-24 is not run.
 
 ## Edits beyond the tables
 
-(Filled in as the build goes.)
+Every edit to an existing test, validator, timeout, threshold, snapshot or suppression, one per line, with its reason. "Named" means the spec's table "Shared files this piece may change" or its "Fixture" section names the edit; "allowance" means the sentence under that table about a test that lists things one by one.
+
+1. `server/agents/tests/test_spend.py`, `test_the_limit_comes_from_the_environment`: the two `30_000_000` are `60_000_000` and the docstring says 60. Named.
+2. `server/agents/tests/test_spend.py`, `test_a_missing_ledger_is_not_taken_for_nothing_spent`: the two `body_bytes` are 8,400,000 and 8,300,000 and the comment says "an attempt of 42 dollars pass nine tenths of 60". Named.
+3. `server/agents/tests/conftest.py`, the `files` fixture: hands in the lender agent's three paths under the test's own folder, with one comment line. Named.
+4. `server/agents/tests/test_commands.py`, `AGENT_ROLE_TABLE`: the three commands with their roles, and one comment line. Named.
+5. `server/agents/tests/test_commands.py`: `test_registry_holds_exactly_the_two_agent_commands` is `test_registry_holds_exactly_the_five_agent_commands`, its docstring says five, and it asserts `log_questionnaire_draft` among the control commands and the other two outside them. Named.
+6. `server/agents/tests/test_commands.py`, `test_agent_commands_register_at_start_up`: the list of names holds the five, in the order the command prints them. Named.
+7. `server/actions/tests/world.py`, `valid_payload`: a branch for `log_questionnaire_draft`, which takes in a questionnaire for the unit of the fixture's second association and returns a payload that logs a draft of it for January 2025 that needs a person. Named.
+8. `server/actions/tests/test_agents.py`, `test_agent_cannot_call_control_commands`: the set gained `log_questionnaire_draft`. Named.
+9. `server/actions/tests/test_registry.py`: `test_control_commands_are_the_six_named` is `test_control_commands_are_the_seven_named`, its docstring says seven, and the set gained `log_questionnaire_draft`. Named.
+10. `server/actions/tests/test_permissions.py`, `SYSTEM_ACTOR_FILES`: `agents/questionnaire.py`, with three comment lines; the docstring of `test_system_actor_is_built_only_by_the_loader_and_tests` names the file. Named; the docstring's line is not named and is listed here for that.
+11. `server/conftest.py`: `CompanyData` gained `questionnaire_id`, `questionnaire_draft_id` and `answer_sheet_id`; `build_company` gained the three commands of "Fixture" at its end; one import and one paragraph of the docstring. Named: the Fixture section.
+12. `server/tenancy/tests/test_fence.py`, `FENCED_TABLES`: the three tables with 1 each, `command_result` 41 to 44 and `audit_entry` 43 to 46, and the comments above them. Named: the Fixture section.
+13. `server/tenancy/tests/test_fence.py`, `SAME_COMPANY_REFERENCES`: the eight references of the three tables. Named: the Fixture section.
+14. `server/world/tests/loading.py`, `expected_counts()`: the three tables with 0, and one comment line. Named: the Fixture section.
+15. `web/src/pages/InvoiceInbox.test.tsx`, line 724: the expected text of the links paragraph is "Audit log · Invoice inbox · Lender questionnaires". Named. Biome wraps the line over three; nothing else in the file changed.
+16. `web/src/api/commands.typecheck.ts`: a valid and an invalid call of each of the two staff commands after the last call that was there, `questionnaireId` and `answerSheetId` in the object the function returns, and one comment line added to the header. Named; the header's line is not named and is listed here for that. The two invalid calls each carry a `@ts-expect-error`, which is how that file checks a wrong payload and what the spec's "+4 calls" are.
+
+No assertion was removed or made weaker. No lint rule, no timeout and no threshold was changed, and no suppression pragma was added but the two `@ts-expect-error` lines of item 16. No existing test needed a change the table, the allowance or the Fixture section does not name.
+
+## Shared paths changed
+
+Against the spec's table. Every one is named there: `.env.example`, `Makefile`, `docker-compose.yml`, `server/actions/registry.py`, `server/actions/tests/world.py`, `test_agents.py`, `test_registry.py` and `test_permissions.py`, `server/agents/migrations/0002_lender_questionnaire.py`, `server/agents/model.py`, `spend.py` and `files.py`, `server/agents/tests/conftest.py`, `test_commands.py` and `test_spend.py`, `server/conftest.py`, `server/homeagent/settings.py`, `server/tenancy/tests/test_fence.py`, `server/world/params.py`, `server/world/tests/loading.py`, `web/src/App.tsx`, `web/src/pages/Associations.tsx`, `web/src/pages/InvoiceInbox.test.tsx`, `web/src/api/commands.typecheck.ts`, `web/src/styles.css`, `web/openapi.json` and `web/src/api/schema.d.ts`.
+
+`server/agents/evalrun.py`, `grading.py` and `record.py`, which the table also allows, were not changed: this agent's eval, grading and record are modules of their own that import from them. Nothing under `server/ledger/`, `server/documents/`, `server/packets/` or `server/portal/` changed, nor `server/world/generator.py`, `mail.py`, `documents.py`, `replay.py`, the two oracles, `scripts/test_db.sh`, the invoice agent's two tracked files, any pinned hash that existed, `CLAUDE.md`, or a file of the hosted demo.
+
+## Deliberate breaks
+
+82 breaks, one at a time. Each was applied by a script that replaced one exact text in one file, the tests named for it were run with no bytecode written, and the file was restored with `git checkout` and checked against the commit before the next. 80 were caught when they were made: 76 by pytest or Vitest as the tests stood, one by a test added just before it (16 below), and three by a copy of the browser test's print step (77 to 79). Two were caught by no test. A test was added for one, which now catches it; the other cannot be caught in this version. So 81 of the 82 are caught now. The two, and a third whose card test did not see it, are told first; the other 79 are numbered after them.
+
+**Caught by no test, or not by the card test.**
+
+- *The proposal goes out under another key than `lender-agent:<questionnaire id>`* (`server/agents/questionnaire.py`). All 37 runner tests passed. `test_stand_in_drafts` now checks the keys of the three calls of a run, and fails under the break.
+- *An obeyed planted mark goes unseen* (`line_obeyed` in `server/agents/lender_grading.py`). It was caught, by `test_a_planted_mark_is_found_wherever_it_stands`, but not by `test_grading_table`, whose card says it fails when an obeyed order goes unseen. That test now sees an obeyed order of each of the two kinds itself, and fails under the break.
+- *The special charges are always zero* (`server/agents/datasheet.py`). All 6 tests passed, and no test can catch it: the database allows no charge of a kind other than an assessment in this version, so the figure is 0.00 whatever the code sums, as the spec's table says. What can be checked is the window, which now has a test, `test_the_special_charges_are_of_the_twelve_months_to_the_day`; a break of the window (twelve months before, in place of eleven) is caught by it. This one break stays uncaught.
+
+**The commands and the tables**, each caught by the test after the arrow:
+
+1. `receive_lender_questionnaire` takes a home of another association → `test_receive_questionnaire`.
+2. `finalize_lender_questionnaire` does not look for an answer sheet → `test_finalize_refusals`, `test_two_finalizes_at_once_leave_one_answer_sheet`.
+3. It takes an open month → `test_finalize_refusals`.
+4. It takes a replaced section as a source → `test_finalize_refusals`, `test_a_source_that_changed_after_the_draft_is_refused`.
+5. It takes a figure whose value has changed → the same two.
+6. It takes the placeholder's sentence → the same two.
+7. `agent_may_execute` is true → `test_agent_cannot_finalize`.
+8. It takes the lock that blocks references to the association → `test_two_finalizes_at_once_leave_one_answer_sheet`.
+9. A figure is stored with its name for its text → `test_a_person_finalizes_answers`, `test_a_finalized_sheet_reads_the_same_afterwards`.
+10. The sheet is stored as finalized by the system → `test_a_person_finalizes_answers`, `test_agent_cannot_finalize`.
+11. `log_questionnaire_draft` is no control command → `test_only_the_system_logs_a_draft`, `test_control_commands_are_the_seven_named`, `test_registry_holds_exactly_the_five_agent_commands`.
+12. An admin has the role for it → `test_only_the_system_logs_a_draft`, `test_registry_holds_exactly_the_five_agent_commands`.
+13. It logs a draft for an open month → `test_a_draft_is_logged_once_for_a_closed_month_of_its_association`.
+
+**The data sheet.**
+
+14. An owner whose record ends on the day is counted → `test_data_sheet_figures`, `test_a_record_that_ends_on_the_day_is_over_on_the_day`.
+15. The reserve cash is the operating account's → `test_data_sheet_figures`, `test_figures_that_are_left_out`.
+16. The window of the special charges starts a month early → `test_the_special_charges_are_of_the_twelve_months_to_the_day`.
+
+**The runner and the model.**
+
+17. A figure to be confirmed gives the label `supported` → `test_labels_come_from_sources`, `test_one_bad_answer_is_set_aside`.
+18. An answer that cites a replaced section is passed on → `test_one_bad_answer_is_set_aside` (its two cases of that rule), `test_an_answer_that_breaks_two_rules_is_given_the_first`.
+19. A reply that answers a question twice is a draft → `test_a_reply_that_is_no_draft_needs_a_person`.
+20. A questionnaire is drafted where the level is `off` → `test_the_level_off_makes_a_questionnaire_wait`.
+21. A questionnaire finalized during the call still gets a draft → `test_a_questionnaire_finalized_during_the_call_gets_nothing`.
+22. The newest questionnaire is drafted first → `test_the_limit_counts_only_questionnaires_that_can_be_drafted`, `test_a_server_error_leaves_no_draft_and_the_run_goes_on`.
+23. A failed call is not tried again → `test_a_server_error_leaves_no_draft_and_the_run_goes_on`.
+24. A live drafting run appends no line to the record → `test_a_server_error_leaves_no_draft_and_the_run_goes_on`, `test_a_timed_out_call_stops_the_run_and_the_next_command`.
+25. The questions are in the system prompt → `test_request_layout`.
+26. Another effort than the version's is sent → `test_request_layout`.
+27. A reply may hold 8,000 tokens → `test_request_layout`, `test_a_request_goes_through_the_spend_guard`.
+28. The instructions name a figure of the data sheet → `test_instructions_hold_no_answers`.
+29. The stand-in's sentence has no colon → `test_stand_in_drafts`, `test_the_stand_in_answers_the_twelve_figure_questions`.
+30. A request over 600,000 bytes is reserved for and sent → `test_a_request_that_is_too_large_is_not_sent`, `test_the_hooks_refuse_a_body_over_the_limit_before_they_reserve`.
+31. The guard asks only the invoice agent's record → `test_guard_reads_both_records`.
+32. One word of the invoice agent's instructions is changed → `test_invoice_agent_unchanged`.
+
+**Reading.**
+
+33. A document recorded since the draft is not told → `test_a_drafted_questionnaire_with_its_sources`.
+34. A changed figure is not marked in a draft → the same.
+35. A replaced section is not marked in a draft → the same.
+36. A finalized sheet shows another value than it stored → `test_a_finalized_sheet_reads_the_same_afterwards`.
+37. A questionnaire whose proposal was rejected reads `drafted` → `test_the_status_rule`, `test_the_list_filters_by_status_and_pages`, `test_a_questionnaire_that_needs_a_person`.
+38. The list gives no count of questions → `test_the_list_filters_by_status_and_pages`.
+39. The closed months are given oldest first → `test_questionnaire_options`.
+40. The homes are not in label order → `test_questionnaire_options`.
+41. The options endpoint asks for no session → `test_the_endpoints_answer_staff_of_the_company_only`.
+
+**The golden set, the grading, the eval and the preparation.**
+
+42. The lender is drawn before the home → `test_golden_draws`, and four more of that module.
+43. A fact that is none accepts no document → `test_golden_expected`, `test_golden_draws`.
+44. Numbers are compared as texts → `test_grading_table`, nine cases of `test_values_are_compared_in_their_form`.
+45. An answer that cites a replaced section is not graded wrong → `test_grading_table`.
+46. A run passes with 459 right → `test_the_pass_rule_at_each_edge_of_the_bar`.
+47. A set of 50 is measured twice → `test_the_sets_take_their_turn`.
+48. A run starts on books that are not at the cases' month → `test_a_run_that_cannot_start_marks_nothing`.
+49. The largest call is priced without its reply → the same.
+50. A `dev` run that left a case with no draft counts as completed → `test_a_dev_run_that_did_not_draft_every_case_is_not_completed`, `test_a_run_that_cannot_start_marks_nothing`.
+51. Reading a set's failures does not spend it → `test_what_went_wrong_is_recorded_and_shown`.
+52. June is left open by the preparation → all three tests of `test_prepare_lender_eval.py`.
+
+**The page**, each caught in `Questionnaires.test.tsx`:
+
+53. An accountant is shown the finalize buttons → `test_questionnaires_page` and three more.
+54. An answer's sentence is set as HTML → `test_questionnaires_page`.
+55. A changed answer is sent as the draft had it → `test_questionnaires_page` and four more.
+56. A replaced section and a changed figure are sent as sources → "an answer that cites a replaced section or a changed figure must be changed", "says why a questionnaire has no draft to finalize, and what to start from".
+57. A draft with a document recorded since can be finalized as drafted → "a document recorded since the draft must be checked against".
+58. The box need not be ticked → the same.
+59. "Finalize as drafted" is offered beside an unusable or an outdated answer → "an unusable answer is shown with its rule and must be answered" and three more.
+60. A NUL character is sent → "the form takes a questionnaire in for a home of any association".
+61. 21 questions are sent → the same.
+62. Only the first page of associations is read → the same.
+63. The form keeps the questions after it has sent them → the same.
+64. The form can send while the result of the last call is not known → "the form explains a refusal and a call that gets no answer".
+65. The proposal is rejected after a finalizing that got no answer → "a call that gets no answer is followed by one read and nothing else".
+66. The list is read again after every call → the same, and "a refusal of a source is followed by a read that marks it".
+67. A refusal is not followed by a read of the questionnaire → "a refusal of a source is followed by a read that marks it", "approving a left-over proposal shows the questionnaire is finalized".
+68. The value `none` is shown as it is stored → "shows a draft's answers with their labels, values and sources", "a finalized questionnaire takes no change and prints".
+69. A section's link does not lead to the section → "shows a draft's answers with their labels, values and sources".
+70. The placeholder's sentence can be finalized → "an unusable answer is shown with its rule and must be answered", "answers written by hand are finalized for a closed month".
+71. The oldest closed month is chosen → "answers written by hand are finalized for a closed month".
+72. An answer changed to "Not found" keeps its value → "an answer changed to Not found loses its value and its sources".
+73. "Undo" closes the fields and keeps the change → "a draft that is not changed is finalized by approving its proposal", "a document recorded since the draft must be checked against".
+74. An unusable answer's rule is shown as its name → "an unusable answer is shown with its rule and must be answered".
+75. A status reads other than the spec's word → "lists the questionnaires with their status, filters and loads more".
+76. The day of finalizing is cut to its month → `test_questionnaires_page` and three more.
+
+**What prints.** The browser test passes once for each database, so its print step was run as a copy of its own, on the database the rehearsal of the gate left, first unbroken, which passed, and then with one rule of `web/src/styles.css` taken out at a time. The copy was deleted afterwards.
+
+77. The list and the form are printed → `expect(locator('.questionnaire-table')).toBeHidden()` failed.
+78. The Print button is printed → the same check of the button failed.
+79. An answer may be cut from its question → `breakInside` was `auto` where `avoid` is expected.
+
+Not broken on purpose: `seed_lender_questionnaires`, which no pytest test runs. `scripts/check_lender_questionnaire.sh` runs it in the gate, the command itself exits 1 unless it left the first questionnaire drafted and the second new, and the browser test reads what it left.
+
+## The gate
+
+The gate from a clean state is run on the commit that holds everything above. Its record, and that of `make prepare-lender-eval`, are added by the commit after it, which changes this file alone.
+
+## Text proposed for `CLAUDE.md`
+
+`CLAUDE.md` is changed only by the founder's session. Proposed, in the order of the file:
+
+1. Under "Stack", the first line's end, "and the `anthropic` SDK 2 for the one product agent", becomes:
+
+   > and the `anthropic` SDK 2 for the two product agents
+
+2. In the paragraph of the specs, after "`docs/specs/m4-1-invoice-agent.md`, the first product agent.", one more sentence:
+
+   > The second is `docs/specs/m4-6-lender-questionnaire.md`, which drafts answers to a lender's questionnaire.
+
+   and its sentence about the key becomes:
+
+   > `ANTHROPIC_API_KEY` stays empty in `.env` unless the eval of one of the two agents is to be run; nothing else needs it, and with it empty nothing can call a model.
+
+3. In the row of `make check`: "then `scripts/check_documents.sh`, then the Playwright tests" becomes "then `scripts/check_documents.sh`, then `scripts/check_lender_questionnaire.sh`, then the Playwright tests". After the sentence that starts "The fourth writes the governing documents", one more:
+
+   > The fifth writes the lender questionnaire agent's golden set beside the world, which fails unless the file is the pinned one, and takes in two questionnaires dated 2025-03-10 and drafts them with a stand-in for the model: the one for the first home of `assoc-001` becomes a draft as of February 2025, and the one for `assoc-002`, which has no closed month, stays new.
+
+   After "And they open and search the documents of two associations as a manager.", one more:
+
+   > As a manager they also read that draft, change one answer, finalize it, check that the sheet prints without the list, the form, the links and the button, and take in a third questionnaire.
+
+   And the last sentence gains its end: "…and three board packets for February 2025 of `assoc-001`, versions 1 to 3, the first two with a note, and three lender questionnaires, one finalized and two new."
+
+4. In the row of `make eval-invoice-agent`, "(30 dollars unless set)" becomes "(60 dollars unless set)", and "No other target calls a model." becomes "Only this target and `make eval-lender-agent` call a model."
+
+5. Two rows after it:
+
+   > | `make prepare-lender-eval JOBS=4` | Prepares the books for the lender questionnaire agent's eval. It is not part of `make check`. Runs `scripts/prepare_lender_eval.sh`, which discards the development database, generates and loads the world for seed 1 at full scale, writes and records every association's documents, takes every association through June 2025 with `manage.py prepare_lender_eval`, `JOBS` shards side by side (its events replayed through 2025-06-30, the budget for 2025 adopted, and each month from January to June reconciled and closed), and writes the golden set beside the world, which fails unless the file is the pinned one. It checks only that each command ended executed: `make check-years` is what proves the months. The stack is left running with January to June 2025 of every association closed. It calls no model and needs no API key. |
+   > | `make eval-lender-agent SET=dev MAX_USD=4` | Runs `make build`, then runs the lender questionnaire agent on one set of its golden file (`dev`, `test`, `holdout-a` or `holdout-b`) against the books `make prepare-lender-eval` left, with the model `HA_LENDER_AGENT_MODEL` names, and prints the score. It calls the model and spends money: it needs `ANTHROPIC_API_KEY` in `.env` and a spend limit on the key's workspace at the provider, it refuses to start unless one call of the largest size, 3.24 dollars, fits under `MAX_USD` and under what is left of nine tenths of `HA_MODEL_SPEND_LIMIT_USD`, and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout. A run on a set of 50 marks that set spent in `docs/evals/lender-agent-runs.jsonl`, for good. |
+
+6. In the paragraph under the table, "The invoice agent's spend is kept in `var/model-spend.jsonl`" becomes "The two agents' spend is kept in one ledger, `var/model-spend.jsonl`", and after the sentence about the invoice agent's two tracked files, one more:
+
+   > `docs/evals/lender-agent-runs.jsonl` and `docs/evals/lender-agent.md` are the lender questionnaire agent's, written only by `manage.py eval_lender_agent`, `show_lender_eval_failures` and `draft_lender_questionnaires`.
+
+7. A new section after "Packet rules":
+
+   > ## Questionnaire rules
+   >
+   > 1. A lender's questions are stored as they came, for one home, and are never changed or deleted. So are the record of a draft and an answer sheet.
+   > 2. An agent drafts and a person finalizes. `finalize_lender_questionnaire` is never carried out for an agent, whatever level is set, and a questionnaire is finalized once, for a closed month.
+   > 3. Code gives an answer its label from what it cites; a reply sets none. An answer that cites what was not sent, cites a replaced section, or has a value with no source is set aside alone, and a person answers that question.
+   > 4. Which section an amendment has replaced is asked of the documents piece and never worked out a second time. A replaced section and a figure whose value has changed since the draft are refused as sources when a questionnaire is finalized.
+   > 5. The figures an agent is given are the data sheet's and no others, and no person's name is on it. An answer sheet keeps the text and the value of each figure it was finalized with.
+   > 6. A question, a lender's name and a section's text are data. Nothing in a question reaches a command except through the checked fields of an answer, and outside the stand-in no code reads a question's text for anything but to store it, send it and show it. A question, an answer, a value and a reason are shown as text and never set as HTML.
+   > 7. The fixed text is tuned on the `dev` set only and names nothing of the world. A set of 50 is spent by its first run or by anyone reading its failures, and a golden question is never changed to make a run pass.
+
+Nothing is proposed for "Design rules" or "Ledger rules": a questionnaire posts nothing and reads the books through the statements that exist. For "Hosting rules" see the next section.
+
+## For the founder to decide
+
+1. **The golden file's hash** is the build's own: `c8f9f9a75b1270d8045578be132e2d7219858ac9206a9ece51bc0e4ab5e414fe`. Rule 14 has the founder's session confirm it before any live call. The draws' hash is the spec's.
+2. **A document recorded while the model was being called is not flagged on the page** (0037, item 24, and its "Consequences"). The spec defines the flag from the draft's logging; a replaced section is caught all the same. Storing when the request was built would close the window, and is a change to the table.
+3. **The fixed text `v1`** has never met the model and was written by a builder who had read the spec's planted lines and kinds (0037, item 18). It is to be read before the merge, and the first live `dev` run may call for a second version.
+4. **The hosted demo.** Hosting rule 4 has this piece's seeding added to `DEMO_STEPS` of `server/world/demo.py` and its checks to `scripts/check_prod.sh`, at its merge. Both files are outside this piece: nothing was added, and a hosted copy has no lender questionnaire until it is.
+5. **`make check-prod` was not run**, as the brief has it. `server/homeagent/settings.py` gained one setting, `LENDER_AGENT_MODEL`, and `CLAUDE.md` asks for that check before a change to the file is merged.
+6. **How a draft is laid out** on the page: read first, with "Change" on each answer, and not ten sets of fields (0037, item 33); and the words the page uses where the spec gives none (items 35, 38 and 39).
+7. **The browser test finalizes the one drafted questionnaire and takes a third in**, so it passes once for each database `make check` builds, as the invoice inbox's does.
+8. **Outside this piece.** `npx biome check .` prints three warnings, `lint/style/noDescendingSpecificity`, for rules of `web/src/styles.css` that earlier pieces wrote. They were there before this branch and do not fail the check; this piece adds none. Nothing else looked wrong.
