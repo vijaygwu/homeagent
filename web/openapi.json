@@ -211,6 +211,178 @@
         "title": "AgedOut",
         "type": "object"
       },
+      "AgentRunDetailOut": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/RunAgentOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "invoice_coding",
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "proposed",
+              "needs_person",
+              "approved",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "trail": {
+            "items": {
+              "$ref": "#/components/schemas/RunTrailEntryOut"
+            },
+            "title": "Trail",
+            "type": "array"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RunTriggerOut"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "agent",
+          "outcome",
+          "trigger",
+          "model",
+          "prompt_version",
+          "started_at",
+          "steps",
+          "trail"
+        ],
+        "title": "AgentRunDetailOut",
+        "type": "object"
+      },
+      "AgentRunListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "AgentRunListParams",
+        "type": "object"
+      },
+      "AgentRunOut": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/RunAgentOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "invoice_coding",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "proposed",
+              "needs_person",
+              "approved",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "agent",
+          "subject",
+          "outcome",
+          "started_at"
+        ],
+        "title": "AgentRunOut",
+        "type": "object"
+      },
+      "AgentRunPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AgentRunPage",
+        "type": "object"
+      },
       "ApproveProposalPayload": {
         "additionalProperties": false,
         "properties": {
@@ -1255,6 +1427,106 @@
         "title": "BillVendorOut",
         "type": "object"
       },
+      "BoardItemOut": {
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "closed_through": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Through"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "proposal",
+                "invoice_email",
+                "bill_to_approve",
+                "bill_to_pay",
+                "bank_to_reconcile",
+                "month_to_close",
+                "packet_to_make"
+              ]
+            },
+            "title": "Kinds",
+            "type": "object"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "no_books",
+              "clear"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "association_id",
+          "name",
+          "mine",
+          "state",
+          "waiting",
+          "kinds",
+          "closed_through"
+        ],
+        "title": "BoardItemOut",
+        "type": "object"
+      },
+      "BoardOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BoardItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "mine",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "unplaced": {
+            "title": "Unplaced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scope",
+          "items",
+          "unplaced"
+        ],
+        "title": "BoardOut",
+        "type": "object"
+      },
       "BoardPacketItemOut": {
         "properties": {
           "has_note": {
@@ -1380,37 +1652,14 @@
         "title": "BoardPacketOut",
         "type": "object"
       },
-      "BoardReportDraftList": {
+      "BoardParams": {
         "properties": {
-          "association": {
-            "$ref": "#/components/schemas/AssociationRef"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/BoardReportDraftOut"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "association",
-          "items"
-        ],
-        "title": "BoardReportDraftList",
-        "type": "object"
-      },
-      "BoardReportDraftOut": {
-        "properties": {
-          "disposition": {
+          "scope": {
             "anyOf": [
               {
                 "enum": [
-                  "invalid_report",
-                  "too_large",
-                  "refused",
-                  "truncated",
-                  "unparsed"
+                  "mine",
+                  "all"
                 ],
                 "type": "string"
               },
@@ -1418,119 +1667,10 @@
                 "type": "null"
               }
             ],
-            "title": "Disposition"
-          },
-          "drafted_at": {
-            "title": "Drafted At",
-            "type": "string"
-          },
-          "figures_changed": {
-            "title": "Figures Changed",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "outcome": {
-            "enum": [
-              "drafted",
-              "needs_person"
-            ],
-            "title": "Outcome",
-            "type": "string"
-          },
-          "packet_made": {
-            "title": "Packet Made",
-            "type": "boolean"
-          },
-          "period": {
-            "$ref": "#/components/schemas/ReportMonthOut"
-          },
-          "prompt_version": {
-            "title": "Prompt Version",
-            "type": "string"
-          },
-          "proposal_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Proposal Id"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "statements": {
-            "items": {
-              "$ref": "#/components/schemas/ReportStatementOut"
-            },
-            "title": "Statements",
-            "type": "array"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "pending",
-                  "approved",
-                  "rejected"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
+            "title": "Scope"
           }
         },
-        "required": [
-          "id",
-          "period",
-          "outcome",
-          "disposition",
-          "reason",
-          "drafted_at",
-          "model",
-          "prompt_version",
-          "note",
-          "statements",
-          "proposal_id",
-          "status",
-          "packet_made",
-          "figures_changed"
-        ],
-        "title": "BoardReportDraftOut",
+        "title": "BoardParams",
         "type": "object"
       },
       "CloseFiscalYearFund": {
@@ -2354,49 +2494,6 @@
           "result"
         ],
         "title": "Command_invite_owner_Response",
-        "type": "object"
-      },
-      "Command_log_board_report_draft_Body": {
-        "properties": {
-          "idempotency_key": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Idempotency Key",
-            "type": "string"
-          },
-          "payload": {
-            "$ref": "#/components/schemas/LogBoardReportDraftPayload"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "payload"
-        ],
-        "title": "Command_log_board_report_draft_Body",
-        "type": "object"
-      },
-      "Command_log_board_report_draft_Response": {
-        "properties": {
-          "audit_id": {
-            "format": "uuid",
-            "title": "Audit Id",
-            "type": "string"
-          },
-          "outcome": {
-            "const": "executed",
-            "title": "Outcome",
-            "type": "string"
-          },
-          "result": {
-            "$ref": "#/components/schemas/LogBoardReportDraftResult"
-          }
-        },
-        "required": [
-          "outcome",
-          "audit_id",
-          "result"
-        ],
-        "title": "Command_log_board_report_draft_Response",
         "type": "object"
       },
       "Command_log_invoice_coding_Body": {
@@ -5224,163 +5321,6 @@
         "title": "LinkOut",
         "type": "object"
       },
-      "LogBoardReportDraftPayload": {
-        "additionalProperties": false,
-        "properties": {
-          "association_id": {
-            "format": "uuid",
-            "title": "Association Id",
-            "type": "string"
-          },
-          "cache_read_tokens": {
-            "maximum": 1000000000000,
-            "minimum": 0,
-            "title": "Cache Read Tokens",
-            "type": "integer"
-          },
-          "cache_write_tokens": {
-            "maximum": 1000000000000,
-            "minimum": 0,
-            "title": "Cache Write Tokens",
-            "type": "integer"
-          },
-          "disposition": {
-            "anyOf": [
-              {
-                "enum": [
-                  "invalid_report",
-                  "too_large",
-                  "refused",
-                  "truncated",
-                  "unparsed"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disposition"
-          },
-          "figures_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Figures Sha256",
-            "type": "string"
-          },
-          "input_tokens": {
-            "maximum": 1000000000000,
-            "minimum": 0,
-            "title": "Input Tokens",
-            "type": "integer"
-          },
-          "model": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Model",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 5000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "outcome": {
-            "enum": [
-              "drafted",
-              "needs_person"
-            ],
-            "title": "Outcome",
-            "type": "string"
-          },
-          "output_tokens": {
-            "maximum": 1000000000000,
-            "minimum": 0,
-            "title": "Output Tokens",
-            "type": "integer"
-          },
-          "period": {
-            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
-            "title": "Period",
-            "type": "string"
-          },
-          "prompt_version": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Prompt Version",
-            "type": "string"
-          },
-          "proposal_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Proposal Id"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "statements": {
-            "items": {
-              "$ref": "#/components/schemas/ReportStatementPayload"
-            },
-            "maxItems": 7,
-            "title": "Statements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "association_id",
-          "period",
-          "outcome",
-          "statements",
-          "figures_sha256",
-          "model",
-          "prompt_version",
-          "input_tokens",
-          "output_tokens",
-          "cache_read_tokens",
-          "cache_write_tokens"
-        ],
-        "title": "LogBoardReportDraftPayload",
-        "type": "object"
-      },
-      "LogBoardReportDraftResult": {
-        "properties": {
-          "draft_id": {
-            "format": "uuid",
-            "title": "Draft Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "draft_id"
-        ],
-        "title": "LogBoardReportDraftResult",
-        "type": "object"
-      },
       "LogInvoiceCodingPayload": {
         "additionalProperties": false,
         "properties": {
@@ -7560,6 +7500,75 @@
         "title": "QuestionnaireUnitOut",
         "type": "object"
       },
+      "QueueOut": {
+        "properties": {
+          "association": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkAssociationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/WorkKindOut"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "mine",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "association",
+          "kinds"
+        ],
+        "title": "QueueOut",
+        "type": "object"
+      },
+      "QueueParams": {
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mine",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "title": "QueueParams",
+        "type": "object"
+      },
       "ReceivablesAgingOut": {
         "properties": {
           "association": {
@@ -8320,235 +8329,6 @@
         "title": "ReplacedByOut",
         "type": "object"
       },
-      "ReportBillOut": {
-        "description": "One bill a statement rests on.",
-        "properties": {
-          "amount": {
-            "title": "Amount",
-            "type": "string"
-          },
-          "invoice_date": {
-            "format": "date",
-            "title": "Invoice Date",
-            "type": "string"
-          },
-          "invoice_number": {
-            "title": "Invoice Number",
-            "type": "string"
-          },
-          "vendor": {
-            "title": "Vendor",
-            "type": "string"
-          }
-        },
-        "required": [
-          "vendor",
-          "invoice_number",
-          "invoice_date",
-          "amount"
-        ],
-        "title": "ReportBillOut",
-        "type": "object"
-      },
-      "ReportBillPayload": {
-        "additionalProperties": false,
-        "description": "One bill a statement rests on.",
-        "properties": {
-          "amount": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Amount",
-            "type": "string"
-          },
-          "invoice_date": {
-            "format": "date",
-            "title": "Invoice Date",
-            "type": "string"
-          },
-          "invoice_number": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Invoice Number",
-            "type": "string"
-          },
-          "vendor": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Vendor",
-            "type": "string"
-          }
-        },
-        "required": [
-          "vendor",
-          "invoice_number",
-          "invoice_date",
-          "amount"
-        ],
-        "title": "ReportBillPayload",
-        "type": "object"
-      },
-      "ReportFigureOut": {
-        "description": "One figure a statement rests on, as the month's sheet gave it.",
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "value": {
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "text",
-          "value"
-        ],
-        "title": "ReportFigureOut",
-        "type": "object"
-      },
-      "ReportFigurePayload": {
-        "additionalProperties": false,
-        "description": "One figure a statement rests on, as the sheet gave it.",
-        "properties": {
-          "name": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          },
-          "value": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "text",
-          "value"
-        ],
-        "title": "ReportFigurePayload",
-        "type": "object"
-      },
-      "ReportMonthOut": {
-        "properties": {
-          "first_day": {
-            "format": "date",
-            "title": "First Day",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "first_day"
-        ],
-        "title": "ReportMonthOut",
-        "type": "object"
-      },
-      "ReportStatementOut": {
-        "properties": {
-          "bills": {
-            "items": {
-              "$ref": "#/components/schemas/ReportBillOut"
-            },
-            "title": "Bills",
-            "type": "array"
-          },
-          "figures": {
-            "items": {
-              "$ref": "#/components/schemas/ReportFigureOut"
-            },
-            "title": "Figures",
-            "type": "array"
-          },
-          "kind": {
-            "enum": [
-              "cash",
-              "result",
-              "over_budget",
-              "owners",
-              "bills_waiting"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "text",
-          "figures",
-          "bills"
-        ],
-        "title": "ReportStatementOut",
-        "type": "object"
-      },
-      "ReportStatementPayload": {
-        "additionalProperties": false,
-        "description": "One statement of a report: its kind, its sentence, and what the\nsentence rests on.",
-        "properties": {
-          "bills": {
-            "items": {
-              "$ref": "#/components/schemas/ReportBillPayload"
-            },
-            "maxItems": 2,
-            "title": "Bills",
-            "type": "array"
-          },
-          "figures": {
-            "items": {
-              "$ref": "#/components/schemas/ReportFigurePayload"
-            },
-            "maxItems": 20,
-            "title": "Figures",
-            "type": "array"
-          },
-          "kind": {
-            "enum": [
-              "cash",
-              "result",
-              "over_budget",
-              "owners",
-              "bills_waiting"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 400,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "text",
-          "figures",
-          "bills"
-        ],
-        "title": "ReportStatementPayload",
-        "type": "object"
-      },
       "ReverseJournalEntryPayload": {
         "additionalProperties": false,
         "properties": {
@@ -8589,6 +8369,156 @@
           "entry_id"
         ],
         "title": "ReverseJournalEntryResult",
+        "type": "object"
+      },
+      "RunAgentOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RunAgentOut",
+        "type": "object"
+      },
+      "RunStepOut": {
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "waiting",
+              "flagged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "task": {
+            "enum": [
+              "read_email",
+              "find_association",
+              "find_vendor",
+              "choose_account",
+              "read_invoice",
+              "propose_bill",
+              "code_invoice"
+            ],
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "result",
+          "state"
+        ],
+        "title": "RunStepOut",
+        "type": "object"
+      },
+      "RunTrailEntryOut": {
+        "properties": {
+          "actor_label": {
+            "title": "Actor Label",
+            "type": "string"
+          },
+          "command_name": {
+            "title": "Command Name",
+            "type": "string"
+          },
+          "occurred_at": {
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "executed",
+              "proposed",
+              "held_over_cap",
+              "blocked_off",
+              "denied_permission",
+              "rejected_invalid",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_at",
+          "actor_label",
+          "command_name",
+          "outcome"
+        ],
+        "title": "RunTrailEntryOut",
+        "type": "object"
+      },
+      "RunTriggerOut": {
+        "properties": {
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "kind": {
+            "const": "invoice_email",
+            "title": "Kind",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "kind",
+          "from_address",
+          "subject",
+          "received_date"
+        ],
+        "title": "RunTriggerOut",
         "type": "object"
       },
       "SectionSourcePayload": {
@@ -9207,6 +9137,82 @@
         "title": "StatementVendorOut",
         "type": "object"
       },
+      "TargetOut": {
+        "description": "Where an item is worked: a page, and what its address needs. Null\nfor what it has not.",
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "bank_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Account Id"
+          },
+          "page": {
+            "enum": [
+              "invoices",
+              "audit",
+              "bills",
+              "bank",
+              "trial-balance",
+              "board-packets"
+            ],
+            "title": "Page",
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "approved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "page",
+          "association_id",
+          "period",
+          "bank_account_id",
+          "status"
+        ],
+        "title": "TargetOut",
+        "type": "object"
+      },
       "TokenIn": {
         "properties": {
           "token": {
@@ -9616,6 +9622,442 @@
         "title": "UpdateVendorResult",
         "type": "object"
       },
+      "VendorAssociationOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "bill_count": {
+            "title": "Bill Count",
+            "type": "integer"
+          },
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Pay"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "waiting_cents": {
+            "title": "Waiting Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "association",
+          "bill_count",
+          "billed_cents",
+          "paid_cents",
+          "waiting_cents",
+          "days_to_pay"
+        ],
+        "title": "VendorAssociationOut",
+        "type": "object"
+      },
+      "VendorBillOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "approved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved On"
+          },
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fund": {
+            "enum": [
+              "operating",
+              "reserve"
+            ],
+            "title": "Fund",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "paid_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Date"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "approved",
+              "paid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "association",
+          "invoice_number",
+          "invoice_date",
+          "description",
+          "amount_cents",
+          "fund",
+          "status",
+          "approved_on",
+          "paid_date"
+        ],
+        "title": "VendorBillOut",
+        "type": "object"
+      },
+      "VendorBillPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorBillOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "VendorBillPage",
+        "type": "object"
+      },
+      "VendorDetailOut": {
+        "properties": {
+          "by_association": {
+            "items": {
+              "$ref": "#/components/schemas/VendorAssociationOut"
+            },
+            "title": "By Association",
+            "type": "array"
+          },
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/VendorMonthOut"
+            },
+            "title": "By Month",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/VendorTotalsOut"
+          },
+          "trade": {
+            "title": "Trade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "trade",
+          "email",
+          "phone",
+          "is_active",
+          "totals",
+          "by_association",
+          "by_month"
+        ],
+        "title": "VendorDetailOut",
+        "type": "object"
+      },
+      "VendorListOut": {
+        "properties": {
+          "bill_count": {
+            "title": "Bill Count",
+            "type": "integer"
+          },
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "trade": {
+            "title": "Trade",
+            "type": "string"
+          },
+          "waiting_cents": {
+            "title": "Waiting Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "trade",
+          "is_active",
+          "bill_count",
+          "billed_cents",
+          "paid_cents",
+          "waiting_cents"
+        ],
+        "title": "VendorListOut",
+        "type": "object"
+      },
+      "VendorListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          }
+        },
+        "title": "VendorListParams",
+        "type": "object"
+      },
+      "VendorMonthOut": {
+        "properties": {
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "billed_cents",
+          "paid_cents"
+        ],
+        "title": "VendorMonthOut",
+        "type": "object"
+      },
+      "VendorPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorListOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "VendorPage",
+        "type": "object"
+      },
+      "VendorTotalsOut": {
+        "properties": {
+          "approved_cents": {
+            "title": "Approved Cents",
+            "type": "integer"
+          },
+          "approved_count": {
+            "title": "Approved Count",
+            "type": "integer"
+          },
+          "bill_count": {
+            "title": "Bill Count",
+            "type": "integer"
+          },
+          "billed_cents": {
+            "title": "Billed Cents",
+            "type": "integer"
+          },
+          "days_to_pay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Pay"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "open_count": {
+            "title": "Open Count",
+            "type": "integer"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "paid_count": {
+            "title": "Paid Count",
+            "type": "integer"
+          },
+          "waiting_cents": {
+            "title": "Waiting Cents",
+            "type": "integer"
+          },
+          "waiting_count": {
+            "title": "Waiting Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bill_count",
+          "billed_cents",
+          "paid_count",
+          "paid_cents",
+          "approved_count",
+          "approved_cents",
+          "open_count",
+          "open_cents",
+          "waiting_count",
+          "waiting_cents",
+          "days_to_pay"
+        ],
+        "title": "VendorTotalsOut",
+        "type": "object"
+      },
       "WeakPasswordOut": {
         "properties": {
           "error": {
@@ -9636,6 +10078,178 @@
           "messages"
         ],
         "title": "WeakPasswordOut",
+        "type": "object"
+      },
+      "WorkAssociationOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WorkAssociationOut",
+        "type": "object"
+      },
+      "WorkItemOut": {
+        "description": "One thing that waits for a person: names and values, and no\nsentence.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "association": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkAssociationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "stale"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reconciliation"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TargetOut"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "association",
+          "date",
+          "title",
+          "agent",
+          "reason",
+          "invoice_number",
+          "amount_cents",
+          "period",
+          "reconciliation",
+          "target"
+        ],
+        "title": "WorkItemOut",
+        "type": "object"
+      },
+      "WorkKindOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "proposal",
+              "invoice_email",
+              "bill_to_approve",
+              "bill_to_pay",
+              "bank_to_reconcile",
+              "month_to_close",
+              "packet_to_make"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count",
+          "items"
+        ],
+        "title": "WorkKindOut",
         "type": "object"
       }
     },
@@ -9659,6 +10273,105 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/agent-runs": {
+      "get": {
+        "description": "The runs of the company's agents, newest first, one page at a time.",
+        "operationId": "agents_api_list_agent_runs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Agent Runs"
+      }
+    },
+    "/api/agent-runs/{run_id}": {
+      "get": {
+        "description": "One run, with its steps and its trail. An id of another shape, a run\nof another company and an id that is no run's all answer 404.",
+        "operationId": "agents_api_get_agent_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Get Agent Run"
+      }
+    },
     "/api/associations": {
       "get": {
         "description": "The company's associations by name then id, one page at a time.",
@@ -9964,52 +10677,6 @@
           }
         ],
         "summary": "List Board Packets"
-      }
-    },
-    "/api/associations/{association_id}/board-report-drafts": {
-      "get": {
-        "description": "What the board report agent made of an association's closed months,\nthe newest month first. An association that is not the company's, or\nhas no ledger, answers 404. Nothing is written.",
-        "operationId": "agents_api_list_board_report_drafts",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "association_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Association Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BoardReportDraftList"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DetailOut"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        },
-        "security": [
-          {
-            "StaffSessionAuth": []
-          }
-        ],
-        "summary": "List Board Report Drafts"
       }
     },
     "/api/associations/{association_id}/document-search": {
@@ -12133,91 +12800,6 @@
           }
         ],
         "summary": "Command Invite Owner"
-      }
-    },
-    "/api/commands/log_board_report_draft": {
-      "post": {
-        "description": "Run the log_board_report_draft command as the signed-in staff user.",
-        "operationId": "command_log_board_report_draft",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Command_log_board_report_draft_Body"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Command_log_board_report_draft_Response"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandErrorOut"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandErrorOut"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandErrorOut"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandErrorOut"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandErrorOut"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "security": [
-          {
-            "StaffSessionAuth": []
-          }
-        ],
-        "summary": "Command Log Board Report Draft"
       }
     },
     "/api/commands/log_invoice_coding": {
@@ -15262,6 +15844,358 @@
           }
         ],
         "summary": "List Proposals"
+      }
+    },
+    "/api/vendors": {
+      "get": {
+        "description": "The company's vendors by name and then id, those with no bill among\nthem, each with what it was billed, one page at a time.",
+        "operationId": "ledger_vendors_api_list_vendors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Vendors"
+      }
+    },
+    "/api/vendors/{vendor_id}": {
+      "get": {
+        "description": "One vendor of the company: who it is, its eleven figures, five of\nthem for each association it has a bill in, and what it was billed and\npaid month by month.",
+        "operationId": "ledger_vendors_api_vendor_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Vendor Detail"
+      }
+    },
+    "/api/vendors/{vendor_id}/bills": {
+      "get": {
+        "description": "One vendor's bills in every association of the company, newest\ninvoice date first, each with its association, its fund, its status\nand the days it was approved and paid, one page at a time.",
+        "operationId": "ledger_vendors_api_list_vendor_bills",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "approved",
+                    "paid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorBillPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Vendor Bills"
+      }
+    },
+    "/api/work/board": {
+      "get": {
+        "description": "Every association of the scope, each with what waits there.",
+        "operationId": "work_api_board",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mine",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Board"
+      }
+    },
+    "/api/work/queue": {
+      "get": {
+        "description": "What waits for a person, by kind: each kind's count and its first\n20 items. An id that is not an association of the company answers\n404.",
+        "operationId": "work_api_work_queue",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mine",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "association_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Association Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Work Queue"
       }
     }
   },

@@ -534,6 +534,8 @@ p.in-balance {
 .document-shown,
 .questionnaire-form,
 .questionnaire-detail,
+.vendor-search,
+.vendor-figures,
 .portal-balance,
 main.signin {
   border: 1px solid var(--line);
@@ -556,6 +558,7 @@ main.signin {
 .statement-fund,
 .statement-receivables,
 .reconciliation-summary,
+.vendor-figures,
 .packet-cover,
 .packet-section {
   margin-bottom: 22px;
@@ -569,6 +572,7 @@ table {
 /* A caption, a fund's name and the heading of a card: the head of the card. */
 caption,
 .bank-heading,
+.vendor-heading,
 .statement-fund h3,
 .packet-section > h2,
 .inbox-detail h2,
@@ -657,6 +661,10 @@ tfoot td {
   padding: 16px 22px;
 }
 
+.table-card > .error {
+  margin: 16px 22px;
+}
+
 /* --- Sign-in, and the owner's sign-in and sign-up ----------------------- */
 
 /* One card in the middle of the page, never wider than the window. */
@@ -708,7 +716,8 @@ main.signin {
 
 /* --- The associations, the audit log ------------------------------------ */
 
-.associations td {
+.associations td,
+.vendors td {
   white-space: nowrap;
 }
 
@@ -735,13 +744,15 @@ main.signin {
   margin: 0 0 6px;
 }
 
-.reconciliation-summary dt {
+.reconciliation-summary dt,
+.vendor-figures dt {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
 
-.reconciliation-summary dd {
+.reconciliation-summary dd,
+.vendor-figures dd {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
@@ -821,6 +832,80 @@ main.signin {
 .row-actions:not(:last-child),
 .sign-up-link:not(:last-child) {
   margin-bottom: 8px;
+}
+
+/* --- The vendors, a vendor ------------------------------------------------ */
+
+/* The list has no links under its title: the search stands apart from it. */
+.vendor-search {
+  margin-top: 18px;
+}
+
+/* What a vendor does and how it is reached: a quiet line under the page's
+   link, and whether it is active under that. */
+.vendor-line {
+  margin: 0 0 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+p.vendor-status {
+  margin-bottom: 20px;
+}
+
+/* The four figures of a vendor, as the bank's four are drawn, each with a
+   line of small text under it. On a telephone they stand two by two. */
+.vendor-figures {
+  padding: 20px 22px;
+}
+
+.vendor-figures dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.vendor-figures .figure-note {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* A vendor's bills have nine columns: a cell is set a little smaller and
+   closer than elsewhere, as in the inbox's list, and stands at the top of
+   its row, as on the bills page. */
+.vendor-bills th,
+.vendor-bills td {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.vendor-bills th:first-child,
+.vendor-bills td:first-child {
+  padding-left: 22px;
+}
+
+.vendor-bills th:last-child,
+.vendor-bills td:last-child {
+  padding-right: 22px;
+}
+
+.vendor-bills td {
+  font-size: 14px;
+  vertical-align: top;
+}
+
+/* The association and what the bill is for break where they must, and
+   keep room enough that neither stands a word to a line. */
+.vendor-bills td:nth-child(2) {
+  min-width: 9.5rem;
+}
+
+.vendor-bills td:nth-child(4) {
+  min-width: 12rem;
 }
 
 /* --- The invoice inbox: the list in one card, the email in a second ------ */
@@ -1324,7 +1409,8 @@ main.signin {
 
 /* --- The documents: the list, the search and the document, in cards ------ */
 
-.document-search {
+.document-search,
+.vendor-search {
   display: flex;
   align-items: end;
   gap: 10px;
@@ -1332,7 +1418,8 @@ main.signin {
   padding: 16px 22px;
 }
 
-.document-search label {
+.document-search label,
+.vendor-search label {
   flex: 1;
   max-width: 28rem;
 }
@@ -1730,6 +1817,291 @@ main.signin {
   font-size: 13px;
 }
 
+/* --- Today, the work and the agents' runs --------------------------------- */
+
+/* Words for a screen reader, which are not drawn: "Yours" on a square, and
+   the state of a step beside its sign. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Mine and All: two links side by side, the one in use filled. */
+.scope-links {
+  display: inline-flex;
+  gap: 4px;
+  margin: 8px 0 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.scope-links a {
+  padding: 5px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scope-links a:hover {
+  background: var(--line-soft);
+  text-decoration: none;
+}
+
+.scope-links a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The items that belong to no association: a line that leads to them. */
+.unplaced {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  font-weight: 500;
+  color: var(--amber-ink);
+}
+
+.unplaced a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* How many associations are in each state, in the colours of the squares. */
+.board-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+/* The board: one square for each association, as many in a row as fit. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.square {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  height: 100%;
+  min-height: 92px;
+  padding: 12px 14px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--line-soft);
+  color: var(--muted);
+}
+
+.square:hover {
+  box-shadow: var(--shadow);
+  text-decoration: none;
+}
+
+.square.waiting {
+  background: var(--amber-tint);
+  color: var(--amber-ink);
+}
+
+.square.clear {
+  background: var(--green-tint);
+  color: var(--green-ink);
+}
+
+/* Under All, an association that is the asker's own has a rule around it. */
+.square.mine {
+  border-color: var(--primary);
+}
+
+.square-name {
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.square-state {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.square-closed {
+  font-size: 12px;
+}
+
+/* A page with no line of links under its title: what follows the title
+   stands off from it. */
+.runs-card {
+  margin-top: 18px;
+}
+
+h1 + .association-name {
+  margin-top: 4px;
+}
+
+/* A kind of work: its name and how many items it has are the card's head.
+   The four parts of a row stand in the same places in every card, and in
+   a narrow window the table keeps its width and scrolls inside its card. */
+.work {
+  min-width: 46rem;
+  table-layout: fixed;
+}
+
+.work caption .count {
+  margin-left: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* What an item is: a long name takes a second line, and does not run
+   into the detail beside it. */
+.work-what {
+  width: 28%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.work td:nth-child(3) {
+  width: 8.5rem;
+  white-space: nowrap;
+}
+
+.work td:nth-child(4) {
+  width: 26%;
+}
+
+/* A row's heading follows its row: under the pointer, and at the foot of
+   the card. */
+.work tr:hover .row-heading {
+  background: var(--head);
+}
+
+.work tr:last-child .row-heading,
+.run-steps tr:last-child .row-heading {
+  border-bottom: 0;
+}
+
+/* "and N more": the items a card does not show. */
+.work .more td {
+  color: var(--muted);
+}
+
+/* An invoice number and an amount stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The runs: in a narrow window the table keeps its width and scrolls
+   inside its card. */
+.runs {
+  min-width: 40rem;
+}
+
+.runs td:first-child,
+.runs td:last-child {
+  white-space: nowrap;
+}
+
+/* What set a run off: a tinted box. */
+.run-trigger {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--primary);
+  border-radius: 12px;
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+
+.run-trigger p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-trigger-title,
+.run-trigger-subject {
+  font-weight: 650;
+}
+
+/* The outcome of a run stands between the box and the steps. */
+.run-trigger + .pill {
+  margin-bottom: 16px;
+}
+
+/* A step: its sign and its task, and what it established on the tint of
+   its state. The sign is drawn, and is not text. */
+.step-task {
+  width: 38%;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.step-sign {
+  flex: none;
+  margin-right: 10px;
+  vertical-align: -4px;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.step-sign.waiting {
+  stroke: var(--primary);
+}
+
+.step-sign.flagged {
+  stroke: var(--amber-ink);
+}
+
+.step .step-result {
+  background: var(--green-tint);
+  font-weight: 600;
+  color: var(--green-ink);
+  overflow-wrap: anywhere;
+}
+
+.step.waiting .step-result {
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+
+.step.flagged .step-result {
+  background: var(--amber-tint);
+  color: var(--amber-ink);
+}
+
+/* The steps are worked out from the record: the line that says so. */
+.run-note {
+  margin: -10px 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.run-trail-heading {
+  margin: 0 0 10px;
+}
+
 /* --- Rules that outrank others of their kind ----------------------------- */
 
 /* Each of these names its element more closely than the rules of a page
@@ -1749,6 +2121,12 @@ main.signin {
 .packets td:nth-child(3),
 .questionnaire-table td:first-child,
 .portal-activity td:first-child,
+.vendor-associations td:first-child,
+.vendor-months td:first-child,
+.vendor-bills td:first-child,
+.vendor-bills td:nth-child(3),
+.vendor-bills td:nth-child(8),
+.vendor-bills td:nth-child(9),
 table[aria-label="Payments made"] td:first-child {
   white-space: nowrap;
 }
@@ -1813,7 +2191,7 @@ table[aria-label="Payments made"] td:first-child {
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
-   the four links, who is signed in and Sign out: nothing is lost. */
+   the eight links, who is signed in and Sign out: nothing is lost. */
 @media (max-width: 900px) {
   .shell {
     display: block;
@@ -1841,22 +2219,41 @@ table[aria-label="Payments made"] td:first-child {
     padding: 0;
   }
 
-  /* The links take a row of their own, under the brand. */
+  /* The links take a row of their own, under the brand, and scroll
+     sideways in it where they do not fit: the page never does. The row
+     keeps a little room around its links, so that the last one comes
+     wholly into view and the keyboard's outline is not cut off. */
   .app-header.side nav {
     order: 1;
-    flex-basis: 100%;
+    flex-basis: calc(100% + 8px);
     flex-direction: row;
-    flex-wrap: wrap;
     gap: 4px;
-    margin: 0;
-    padding: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow-x: auto;
     border-bottom: 0;
+    scrollbar-width: none;
+    scroll-padding-inline: 4px;
   }
 
   .places a {
+    flex: none;
     gap: 8px;
     padding: 7px 10px;
     font-size: 14px;
+    white-space: nowrap;
+  }
+
+  /* A shadow under the link would be cut off by the row that scrolls. */
+  .places a[aria-current="page"] {
+    box-shadow: none;
+  }
+
+  /* The squares of the board are narrower, so that two stand side by side
+     on a telephone. */
+  .board {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
   }
 
   .app-header.side .who {
@@ -1885,7 +2282,8 @@ table[aria-label="Payments made"] td:first-child {
   }
 }
 
-/* On a telephone the four links are set smaller, and stand in two rows. */
+/* On a telephone the links are set smaller, so that more of their row
+   shows at once. */
 @media (max-width: 480px) {
   .places a {
     gap: 6px;
@@ -1947,6 +2345,8 @@ table[aria-label="Payments made"] td:first-child {
   .document-shown,
   .questionnaire-form,
   .questionnaire-detail,
+  .vendor-search,
+  .vendor-figures,
   .portal-balance,
   main.signin {
     overflow: visible;
@@ -1963,12 +2363,15 @@ table[aria-label="Payments made"] td:first-child {
   .document-search,
   .documents-list,
   .document-shown,
+  .vendor-search,
+  .vendor-figures,
   .portal-balance {
     padding: 0;
   }
 
   caption,
   .bank-heading,
+  .vendor-heading,
   .statement-fund h3,
   .packet-section > h2,
   .inbox-detail h2,

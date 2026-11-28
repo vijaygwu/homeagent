@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    "/api/agent-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agent Runs
+         * @description The runs of the company's agents, newest first, one page at a time.
+         */
+        get: operations["agents_api_list_agent_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Run
+         * @description One run, with its steps and its trail. An id of another shape, a run
+         *     of another company and an id that is no run's all answer 404.
+         */
+        get: operations["agents_api_get_agent_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations": {
         parameters: {
             query?: never;
@@ -101,28 +142,6 @@ export interface paths {
          *     ledger, or with no packet, answers an empty list.
          */
         get: operations["packets_api_list_board_packets"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/associations/{association_id}/board-report-drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Board Report Drafts
-         * @description What the board report agent made of an association's closed months,
-         *     the newest month first. An association that is not the company's, or
-         *     has no ledger, answers 404. Nothing is written.
-         */
-        get: operations["agents_api_list_board_report_drafts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -741,26 +760,6 @@ export interface paths {
          * @description Run the invite_owner command as the signed-in staff user.
          */
         post: operations["command_invite_owner"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/commands/log_board_report_draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Command Log Board Report Draft
-         * @description Run the log_board_report_draft command as the signed-in staff user.
-         */
-        post: operations["command_log_board_report_draft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1620,6 +1619,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vendors
+         * @description The company's vendors by name and then id, those with no bill among
+         *     them, each with what it was billed, one page at a time.
+         */
+        get: operations["ledger_vendors_api_list_vendors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{vendor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendor Detail
+         * @description One vendor of the company: who it is, its eleven figures, five of
+         *     them for each association it has a bill in, and what it was billed and
+         *     paid month by month.
+         */
+        get: operations["ledger_vendors_api_vendor_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{vendor_id}/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vendor Bills
+         * @description One vendor's bills in every association of the company, newest
+         *     invoice date first, each with its association, its fund, its status
+         *     and the days it was approved and paid, one page at a time.
+         */
+        get: operations["ledger_vendors_api_list_vendor_bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board
+         * @description Every association of the scope, each with what waits there.
+         */
+        get: operations["work_api_board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Work Queue
+         * @description What waits for a person, by kind: each kind's count and its first
+         *     20 items. An id that is not an association of the company answers
+         *     404.
+         */
+        get: operations["work_api_work_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1716,6 +1822,70 @@ export interface components {
             days_over_90_cents: number;
             /** Owed Cents */
             owed_cents: number;
+        };
+        /** AgentRunDetailOut */
+        AgentRunDetailOut: {
+            agent: components["schemas"]["RunAgentOut"];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "invoice_coding";
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person" | "approved" | "rejected";
+            /** Prompt Version */
+            prompt_version: string;
+            /** Started At */
+            started_at: string;
+            /** Steps */
+            steps: components["schemas"]["RunStepOut"][];
+            /** Trail */
+            trail: components["schemas"]["RunTrailEntryOut"][];
+            trigger: components["schemas"]["RunTriggerOut"];
+        };
+        /** AgentRunListParams */
+        AgentRunListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+        };
+        /** AgentRunOut */
+        AgentRunOut: {
+            agent: components["schemas"]["RunAgentOut"];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "invoice_coding";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person" | "approved" | "rejected";
+            /** Started At */
+            started_at: string;
+            /** Subject */
+            subject: string | null;
+        };
+        /** AgentRunPage */
+        AgentRunPage: {
+            /** Items */
+            items: components["schemas"]["AgentRunOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** ApproveProposalPayload */
         ApproveProposalPayload: {
@@ -2120,6 +2290,43 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** BoardItemOut */
+        BoardItemOut: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Closed Through */
+            closed_through: string | null;
+            /** Kinds */
+            kinds: {
+                [key: string]: number;
+            };
+            /** Mine */
+            mine: boolean;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "no_books" | "clear";
+            /** Waiting */
+            waiting: number;
+        };
+        /** BoardOut */
+        BoardOut: {
+            /** Items */
+            items: components["schemas"]["BoardItemOut"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "mine" | "all";
+            /** Unplaced */
+            unplaced: number;
+        };
         /** BoardPacketItemOut */
         BoardPacketItemOut: {
             /** Has Note */
@@ -2169,47 +2376,10 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** BoardReportDraftList */
-        BoardReportDraftList: {
-            association: components["schemas"]["AssociationRef"];
-            /** Items */
-            items: components["schemas"]["BoardReportDraftOut"][];
-        };
-        /** BoardReportDraftOut */
-        BoardReportDraftOut: {
-            /** Disposition */
-            disposition: ("invalid_report" | "too_large" | "refused" | "truncated" | "unparsed") | null;
-            /** Drafted At */
-            drafted_at: string;
-            /** Figures Changed */
-            figures_changed: boolean;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Model */
-            model: string;
-            /** Note */
-            note: string | null;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "drafted" | "needs_person";
-            /** Packet Made */
-            packet_made: boolean;
-            period: components["schemas"]["ReportMonthOut"];
-            /** Prompt Version */
-            prompt_version: string;
-            /** Proposal Id */
-            proposal_id: string | null;
-            /** Reason */
-            reason: string | null;
-            /** Statements */
-            statements: components["schemas"]["ReportStatementOut"][];
-            /** Status */
-            status: ("pending" | "approved" | "rejected") | null;
+        /** BoardParams */
+        BoardParams: {
+            /** Scope */
+            scope?: ("mine" | "all") | null;
         };
         /**
          * CloseFiscalYearFund
@@ -2595,26 +2765,6 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["InviteOwnerResult"];
-        };
-        /** Command_log_board_report_draft_Body */
-        Command_log_board_report_draft_Body: {
-            /** Idempotency Key */
-            idempotency_key: string;
-            payload: components["schemas"]["LogBoardReportDraftPayload"];
-        };
-        /** Command_log_board_report_draft_Response */
-        Command_log_board_report_draft_Response: {
-            /**
-             * Audit Id
-             * Format: uuid
-             */
-            audit_id: string;
-            /**
-             * Outcome
-             * @constant
-             */
-            outcome: "executed";
-            result: components["schemas"]["LogBoardReportDraftResult"];
         };
         /** Command_log_invoice_coding_Body */
         Command_log_invoice_coding_Body: {
@@ -3810,53 +3960,6 @@ export interface components {
             /** Path */
             path: string;
         };
-        /** LogBoardReportDraftPayload */
-        LogBoardReportDraftPayload: {
-            /**
-             * Association Id
-             * Format: uuid
-             */
-            association_id: string;
-            /** Cache Read Tokens */
-            cache_read_tokens: number;
-            /** Cache Write Tokens */
-            cache_write_tokens: number;
-            /** Disposition */
-            disposition?: ("invalid_report" | "too_large" | "refused" | "truncated" | "unparsed") | null;
-            /** Figures Sha256 */
-            figures_sha256: string;
-            /** Input Tokens */
-            input_tokens: number;
-            /** Model */
-            model: string;
-            /** Note */
-            note?: string | null;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "drafted" | "needs_person";
-            /** Output Tokens */
-            output_tokens: number;
-            /** Period */
-            period: string;
-            /** Prompt Version */
-            prompt_version: string;
-            /** Proposal Id */
-            proposal_id?: string | null;
-            /** Reason */
-            reason?: string | null;
-            /** Statements */
-            statements: components["schemas"]["ReportStatementPayload"][];
-        };
-        /** LogBoardReportDraftResult */
-        LogBoardReportDraftResult: {
-            /**
-             * Draft Id
-             * Format: uuid
-             */
-            draft_id: string;
-        };
         /** LogInvoiceCodingPayload */
         LogInvoiceCodingPayload: {
             /**
@@ -4728,6 +4831,24 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** QueueOut */
+        QueueOut: {
+            association: components["schemas"]["WorkAssociationOut"] | null;
+            /** Kinds */
+            kinds: components["schemas"]["WorkKindOut"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "mine" | "all";
+        };
+        /** QueueParams */
+        QueueParams: {
+            /** Association Id */
+            association_id?: string | null;
+            /** Scope */
+            scope?: ("mine" | "all") | null;
+        };
         /** ReceivablesAgingOut */
         ReceivablesAgingOut: {
             association: components["schemas"]["AssociationRef"];
@@ -5057,106 +5178,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /**
-         * ReportBillOut
-         * @description One bill a statement rests on.
-         */
-        ReportBillOut: {
-            /** Amount */
-            amount: string;
-            /**
-             * Invoice Date
-             * Format: date
-             */
-            invoice_date: string;
-            /** Invoice Number */
-            invoice_number: string;
-            /** Vendor */
-            vendor: string;
-        };
-        /**
-         * ReportBillPayload
-         * @description One bill a statement rests on.
-         */
-        ReportBillPayload: {
-            /** Amount */
-            amount: string;
-            /**
-             * Invoice Date
-             * Format: date
-             */
-            invoice_date: string;
-            /** Invoice Number */
-            invoice_number: string;
-            /** Vendor */
-            vendor: string;
-        };
-        /**
-         * ReportFigureOut
-         * @description One figure a statement rests on, as the month's sheet gave it.
-         */
-        ReportFigureOut: {
-            /** Name */
-            name: string;
-            /** Text */
-            text: string;
-            /** Value */
-            value: string;
-        };
-        /**
-         * ReportFigurePayload
-         * @description One figure a statement rests on, as the sheet gave it.
-         */
-        ReportFigurePayload: {
-            /** Name */
-            name: string;
-            /** Text */
-            text: string;
-            /** Value */
-            value: string;
-        };
-        /** ReportMonthOut */
-        ReportMonthOut: {
-            /**
-             * First Day
-             * Format: date
-             */
-            first_day: string;
-            /** Label */
-            label: string;
-        };
-        /** ReportStatementOut */
-        ReportStatementOut: {
-            /** Bills */
-            bills: components["schemas"]["ReportBillOut"][];
-            /** Figures */
-            figures: components["schemas"]["ReportFigureOut"][];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "cash" | "result" | "over_budget" | "owners" | "bills_waiting";
-            /** Text */
-            text: string;
-        };
-        /**
-         * ReportStatementPayload
-         * @description One statement of a report: its kind, its sentence, and what the
-         *     sentence rests on.
-         */
-        ReportStatementPayload: {
-            /** Bills */
-            bills: components["schemas"]["ReportBillPayload"][];
-            /** Figures */
-            figures: components["schemas"]["ReportFigurePayload"][];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "cash" | "result" | "over_budget" | "owners" | "bills_waiting";
-            /** Text */
-            text: string;
-        };
         /** ReverseJournalEntryPayload */
         ReverseJournalEntryPayload: {
             /**
@@ -5179,6 +5200,62 @@ export interface components {
              * Format: uuid
              */
             entry_id: string;
+        };
+        /** RunAgentOut */
+        RunAgentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** RunStepOut */
+        RunStepOut: {
+            /** Result */
+            result: string | (string | number)[] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "waiting" | "flagged";
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice";
+        };
+        /** RunTrailEntryOut */
+        RunTrailEntryOut: {
+            /** Actor Label */
+            actor_label: string;
+            /** Command Name */
+            command_name: string;
+            /** Occurred At */
+            occurred_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "executed" | "proposed" | "held_over_cap" | "blocked_off" | "denied_permission" | "rejected_invalid" | "failed";
+        };
+        /** RunTriggerOut */
+        RunTriggerOut: {
+            /** From Address */
+            from_address: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "invoice_email";
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Subject */
+            subject: string | null;
         };
         /**
          * SectionSourcePayload
@@ -5453,6 +5530,26 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * TargetOut
+         * @description Where an item is worked: a page, and what its address needs. Null
+         *     for what it has not.
+         */
+        TargetOut: {
+            /** Association Id */
+            association_id: string | null;
+            /** Bank Account Id */
+            bank_account_id: string | null;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets";
+            /** Period */
+            period: string | null;
+            /** Status */
+            status: ("open" | "approved") | null;
+        };
         /** TokenIn */
         TokenIn: {
             /** Token */
@@ -5604,6 +5701,159 @@ export interface components {
              */
             vendor_id: string;
         };
+        /** VendorAssociationOut */
+        VendorAssociationOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Bill Count */
+            bill_count: number;
+            /** Billed Cents */
+            billed_cents: number;
+            /** Days To Pay */
+            days_to_pay: number | null;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Waiting Cents */
+            waiting_cents: number;
+        };
+        /** VendorBillOut */
+        VendorBillOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Approved On */
+            approved_on: string | null;
+            association: components["schemas"]["AssociationRef"];
+            /** Description */
+            description: string;
+            /**
+             * Fund
+             * @enum {string}
+             */
+            fund: "operating" | "reserve";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Paid Date */
+            paid_date: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "approved" | "paid";
+        };
+        /** VendorBillPage */
+        VendorBillPage: {
+            /** Items */
+            items: components["schemas"]["VendorBillOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** VendorDetailOut */
+        VendorDetailOut: {
+            /** By Association */
+            by_association: components["schemas"]["VendorAssociationOut"][];
+            /** By Month */
+            by_month: components["schemas"]["VendorMonthOut"][];
+            /** Email */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            totals: components["schemas"]["VendorTotalsOut"];
+            /** Trade */
+            trade: string;
+        };
+        /** VendorListOut */
+        VendorListOut: {
+            /** Bill Count */
+            bill_count: number;
+            /** Billed Cents */
+            billed_cents: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Trade */
+            trade: string;
+            /** Waiting Cents */
+            waiting_cents: number;
+        };
+        /** VendorListParams */
+        VendorListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Q */
+            q?: string | null;
+        };
+        /** VendorMonthOut */
+        VendorMonthOut: {
+            /** Billed Cents */
+            billed_cents: number;
+            /** Month */
+            month: string;
+            /** Paid Cents */
+            paid_cents: number;
+        };
+        /** VendorPage */
+        VendorPage: {
+            /** Items */
+            items: components["schemas"]["VendorListOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** VendorTotalsOut */
+        VendorTotalsOut: {
+            /** Approved Cents */
+            approved_cents: number;
+            /** Approved Count */
+            approved_count: number;
+            /** Bill Count */
+            bill_count: number;
+            /** Billed Cents */
+            billed_cents: number;
+            /** Days To Pay */
+            days_to_pay: number | null;
+            /** Open Cents */
+            open_cents: number;
+            /** Open Count */
+            open_count: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Paid Count */
+            paid_count: number;
+            /** Waiting Cents */
+            waiting_cents: number;
+            /** Waiting Count */
+            waiting_count: number;
+        };
         /** WeakPasswordOut */
         WeakPasswordOut: {
             /**
@@ -5614,6 +5864,56 @@ export interface components {
             /** Messages */
             messages: string[];
         };
+        /** WorkAssociationOut */
+        WorkAssociationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkItemOut
+         * @description One thing that waits for a person: names and values, and no
+         *     sentence.
+         */
+        WorkItemOut: {
+            /** Agent */
+            agent: string | null;
+            /** Amount Cents */
+            amount_cents: number | null;
+            association: components["schemas"]["WorkAssociationOut"] | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Period */
+            period: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reconciliation */
+            reconciliation: ("none" | "stale") | null;
+            target: components["schemas"]["TargetOut"];
+            /** Title */
+            title: string | null;
+        };
+        /** WorkKindOut */
+        WorkKindOut: {
+            /** Count */
+            count: number;
+            /** Items */
+            items: components["schemas"]["WorkItemOut"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make";
+        };
     };
     responses: never;
     parameters: never;
@@ -5623,6 +5923,60 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agents_api_list_agent_runs: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunPage"];
+                };
+            };
+        };
+    };
+    agents_api_get_agent_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     tenancy_api_list_associations: {
         parameters: {
             query?: {
@@ -5772,37 +6126,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardPacketList"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetailOut"];
-                };
-            };
-        };
-    };
-    agents_api_list_board_report_drafts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                association_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoardReportDraftList"];
                 };
             };
             /** @description Not Found */
@@ -7316,75 +7639,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_invite_owner_Response"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandErrorOut"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandErrorOut"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandErrorOut"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandErrorOut"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandErrorOut"];
-                };
-            };
-        };
-    };
-    command_log_board_report_draft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Command_log_board_report_draft_Body"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Command_log_board_report_draft_Response"];
                 };
             };
             /** @description Forbidden */
@@ -9745,6 +9999,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+        };
+    };
+    ledger_vendors_api_list_vendors: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPage"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_vendors_api_vendor_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_vendors_api_list_vendor_bills: {
+        parameters: {
+            query?: {
+                status?: ("open" | "approved" | "paid") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorBillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    work_api_board: {
+        parameters: {
+            query?: {
+                scope?: ("mine" | "all") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+        };
+    };
+    work_api_work_queue: {
+        parameters: {
+            query?: {
+                scope?: ("mine" | "all") | null;
+                association_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };

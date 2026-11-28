@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { api, type StaffUser } from "./api/client";
+import { AgentRuns } from "./pages/AgentRuns";
 import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
 import { Bank } from "./pages/Bank";
@@ -15,7 +16,11 @@ import { Owners } from "./pages/Owners";
 import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
 import { Statements } from "./pages/Statements";
+import { Today } from "./pages/Today";
 import { TrialBalance } from "./pages/TrialBalance";
+import { Vendor } from "./pages/Vendor";
+import { Vendors } from "./pages/Vendors";
+import { Work } from "./pages/Work";
 import { SESSION_KEY, useSession } from "./session";
 import { Shell } from "./shell/Shell";
 
@@ -118,7 +123,13 @@ export function App() {
         path="/questionnaires/:questionnaireId"
         element={signedInPage(<Questionnaires />)}
       />
+      <Route path="/vendors" element={signedInPage(<Vendors />)} />
+      <Route path="/vendors/:vendorId" element={signedInPage(<Vendor />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />
+      <Route path="/today" element={signedInPage(<Today />)} />
+      <Route path="/work" element={signedInPage(<Work />)} />
+      <Route path="/agents" element={signedInPage(<AgentRuns />)} />
+      <Route path="/agents/:runId" element={signedInPage(<AgentRuns />)} />
     </Routes>
   );
 }

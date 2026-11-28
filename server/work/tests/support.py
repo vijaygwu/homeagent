@@ -1,0 +1,204 @@
+"""Test support for the work items: the two endpoints as a test asks them,
+an item and a target as a test writes one, and books with bank accounts.
+
+Not a test module.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from actions.actor import Actor
+from actions.models import Proposal
+from actions.tests.world import World
+from agents.invoice import code_emails
+from agents.model import StandInInvoiceModel
+from agents.models import InvoiceCoding
+from agents.tests.support import Inbox
+from conftest import ApiClient, executed
+from ledger.tests.banking import import_statement, open_account, reconcile
+from ledger.tests.books import Books, new_books
+
+BOARD = "/api/work/board"
+QUEUE = "/api/work/queue"
+
+# The seven kinds, in the order of the spec's table, written out here and
+# not imported.
+KINDS = [
+    "proposal",
+    "invoice_email",
+    "bill_to_approve",
+    "bill_to_pay",
+    "bank_to_reconcile",
+    "month_to_close",
+    "packet_to_make",
+]
+
+# The cash the opening entry gives each of the two cash accounts of
+# `banked_books`.
+OPENING = {"operating_cash": 100_000, "reserve_cash": 50_000}
+
+MISSING = UUID("01960000-0000-7000-8000-00000000dead")
+
+
+def board(client: ApiClient, **query: Any) -> dict[str, Any]:
+    """The board, which must answer 200 with its three keys."""
+    response = client.get(BOARD, query)
+    assert response.status_code == 200, response.content
+    body: dict[str, Any] = response.json()
+    assert set(body) == {"scope", "items", "unplaced"}
+    return body
+
+
+def queue(client: ApiClient, **query: Any) -> dict[str, Any]:
+    """The queue, which must answer 200 with the seven kinds in order."""
+    response = client.get(QUEUE, query)
+    assert response.status_code == 200, response.content
+    body: dict[str, Any] = response.json()
+    assert set(body) == {"scope", "association", "kinds"}
+    assert [kind["kind"] for kind in body["kinds"]] == KINDS
+    for kind in body["kinds"]:
+        assert set(kind) == {"kind", "count", "items"}
+    return body
+
+
+def items_of(body: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+    """The items the queue gives for one kind."""
+    (found,) = [entry for entry in body["kinds"] if entry["kind"] == kind]
+    items: list[dict[str, Any]] = found["items"]
+    return items
+
+
+def counts_of(body: dict[str, Any]) -> dict[str, int]:
+    """The count of each kind that has any item."""
+    return {entry["kind"]: entry["count"] for entry in body["kinds"] if entry["count"]}
+
+
+def square(body: dict[str, Any], association_id: UUID) -> dict[str, Any]:
+    """The board's one item for an association."""
+    (found,) = [
+        item for item in body["items"] if item["association_id"] == str(association_id)
+    ]
+    square_: dict[str, Any] = found
+    return square_
+
+
+def target(page: str, **fields: Any) -> dict[str, Any]:
+    """A target as the queue writes one: null for what it has not."""
+    return {
+        "page": page,
+        "association_id": None,
+        "period": None,
+        "bank_account_id": None,
+        "status": None,
+        **{name: _text(value) for name, value in fields.items()},
+    }
+
+
+def item(
+    association: tuple[UUID, str] | None, date: str, **fields: Any
+) -> dict[str, Any]:
+    """An item as the queue writes one: null for what it has not."""
+    return {
+        "association": None
+        if association is None
+        else {"id": str(association[0]), "name": association[1]},
+        "date": date,
+        "title": None,
+        "agent": None,
+        "reason": None,
+        "invoice_number": None,
+        "amount_cents": None,
+        "period": None,
+        "reconciliation": None,
+        **fields,
+    }
+
+
+def _text(value: Any) -> Any:
+    return str(value) if isinstance(value, UUID) else value
+
+
+def proposed_on(proposal_id: UUID) -> str:
+    """The day a proposal was proposed, in UTC, as the queue writes it."""
+    created_at = Proposal.objects.values_list("created_at", flat=True).get(
+        pk=proposal_id
+    )
+    return str(created_at.date())
+
+
+def emails_in_every_state(inbox: Inbox) -> dict[str, UUID]:
+    """An email in each of the five states, as the inbox's own tests make
+    them: new, proposed, needing a person, approved and rejected. The
+    stand-in model codes them, and two staff members decide two."""
+    emails = {
+        "new": inbox.take_in(number="GW-N"),
+        "proposed": inbox.take_in(number="GW-P"),
+        "needs_person": inbox.take_in(number="GW-H", bill_to="Property Manager"),
+        "approved": inbox.take_in(number="GW-A"),
+        "rejected": inbox.take_in(number="GW-R"),
+    }
+    code_emails(
+        inbox.company_id,
+        [emails[state] for state in emails if state != "new"],
+        StandInInvoiceModel(),
+    )
+    proposals = dict(InvoiceCoding.objects.values_list("email_id", "proposal_id"))
+    executed(
+        "approve_proposal",
+        {"proposal_id": str(proposals[emails["approved"]])},
+        inbox.world.actors["accountant"],
+    )
+    executed(
+        "reject_proposal",
+        {"proposal_id": str(proposals[emails["rejected"]])},
+        inbox.world.actors["manager"],
+    )
+    return emails
+
+
+def banked_books(world: World, *roles: str) -> tuple[Books, dict[str, UUID]]:
+    """A new association with a ledger for 2025, 100,000 cents of operating
+    cash and 50,000 of reserve cash, and a bank account behind each of the
+    cash accounts named, by role."""
+    books = new_books(
+        world.admin,
+        operating=OPENING["operating_cash"],
+        reserve=OPENING["reserve_cash"],
+    )
+    accounts = {
+        role: open_account(world.admin, books, role, OPENING[role]) for role in roles
+    }
+    return books, accounts
+
+
+def quiet_statement(
+    actor: Actor, bank_account_id: UUID, role: str, period: str = "2025-01"
+) -> UUID:
+    """Take in a statement with no line for a month in which the account
+    did not move: it opens and closes with the account's opening cash."""
+    return import_statement(actor, bank_account_id, period, OPENING[role], [])
+
+
+def reconciled_statement(
+    actor: Actor, bank_account_id: UUID, role: str, period: str = "2025-01"
+) -> UUID:
+    """A statement with no line, taken in and reconciled."""
+    statement_id = quiet_statement(actor, bank_account_id, role, period)
+    reconcile(actor, statement_id)
+    return statement_id
+
+
+def late_entry(actor: Actor, books: Books, entry_date: str = "2025-01-20") -> None:
+    """Post an entry that takes 500 cents out of operating cash on a day of
+    a month whose statement is already reconciled, so that the
+    reconciliation no longer holds the books' figures."""
+    executed(
+        "post_journal_entry",
+        books.entry(
+            ("expense_plumbing", "debit", 500),
+            ("operating_cash", "credit", 500),
+            entry_date=entry_date,
+            memo="A late entry",
+        ),
+        actor,
+    )
