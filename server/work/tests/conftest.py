@@ -1,0 +1,43 @@
+"""Fixtures shared by the tests of the work items."""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from actions.tests.world import World, build_world
+from agents.files import AgentFiles, use_files
+from agents.tests.support import Inbox, build_inbox
+from conftest import TwoCompanies
+
+
+@pytest.fixture(autouse=True)
+def files(tmp_path: Path) -> Iterator[AgentFiles]:
+    """Files of the test's own in place of the checkout's, as the invoice
+    agent's tests have them: the runner is used here with the stand-in
+    model, and no test writes to the tracked record or the spend ledger."""
+    handed_in = AgentFiles(
+        spend_ledger=tmp_path / "var" / "model-spend.jsonl",
+        spend_lock=tmp_path / "var" / "model-spend.lock",
+        runs_record=tmp_path / "docs" / "invoice-agent-runs.jsonl",
+        runs_document=tmp_path / "docs" / "invoice-agent.md",
+        eval_runs=tmp_path / "var" / "evals" / "invoice-agent",
+    )
+    use_files(handed_in)
+    yield handed_in
+    use_files(None)
+
+
+@pytest.fixture
+def world(two_companies: TwoCompanies) -> World:
+    """Company A of two_companies with a staff user in every role. The
+    company is left set to A. Its admin is assigned both associations; the
+    manager, the accountant and the read-only user are assigned none."""
+    return build_world(two_companies.a)
+
+
+@pytest.fixture
+def inbox(world: World) -> Inbox:
+    """Company A with an association that has a ledger, one that has none,
+    and a vendor with an email address."""
+    return build_inbox(world)
