@@ -846,18 +846,24 @@ main.signin {
 }
 
 .emails th,
-.emails td {
+.emails td,
+.questionnaire-table th,
+.questionnaire-table td {
   padding-right: 14px;
   padding-left: 14px;
 }
 
 .emails th:first-child,
-.emails td:first-child {
+.emails td:first-child,
+.questionnaire-table th:first-child,
+.questionnaire-table td:first-child {
   padding-left: 22px;
 }
 
 .emails th:last-child,
-.emails td:last-child {
+.emails td:last-child,
+.questionnaire-table th:last-child,
+.questionnaire-table td:last-child {
   padding-right: 22px;
 }
 
@@ -1348,15 +1354,51 @@ main.signin {
 /* --- The lender questionnaires: the list and the form that takes one in,
    and beside them the questionnaire that is open ------------------------- */
 
+/* The list with the form under it, and the open questionnaire beside
+   both. In the page the questionnaire comes before the form, so that in a
+   narrow window, where the three stand one above the other, it is under
+   the row that opened it. */
 .questionnaire-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "list open"
+    "form open";
   gap: 20px;
   align-items: start;
 }
 
+.questionnaire-list {
+  grid-area: list;
+  min-width: 0;
+}
+
+.questionnaire-list > .table-card {
+  margin-bottom: 0;
+}
+
+.questionnaire-list > .load-more {
+  margin: 14px 0 0;
+}
+
+/* Whose home it is about is quieter than who asks. Each of the two keeps
+   a width at which a name takes two lines, and the list scrolls inside
+   its card where the window leaves less. */
+.questionnaire-table td:nth-child(2) {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.questionnaire-table td:nth-child(3) {
+  min-width: 9rem;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* The form that takes a questionnaire in. */
 .questionnaire-form {
+  grid-area: form;
   display: grid;
   gap: 12px;
   padding: 18px 22px 20px;
@@ -1381,6 +1423,7 @@ main.signin {
 
 /* The questionnaire that is open. */
 .questionnaire-detail {
+  grid-area: open;
   overflow: hidden;
 }
 
@@ -1536,6 +1579,11 @@ main.signin {
   justify-self: start;
 }
 
+.answer button {
+  padding: 5px 11px;
+  font-size: 13px;
+}
+
 .value-reading {
   font-size: 13px;
   color: var(--muted);
@@ -1620,6 +1668,14 @@ table[aria-label="Payments made"] td:first-child {
   .questionnaire-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .questionnaire-columns {
+    grid-template-rows: none;
+    grid-template-areas:
+      "list"
+      "open"
+      "form";
+  }
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
@@ -1695,7 +1751,7 @@ table[aria-label="Payments made"] td:first-child {
   }
 }
 
-/* On a telephone the three links still stand in one row. */
+/* On a telephone the four links are set smaller, and stand in two rows. */
 @media (max-width: 480px) {
   .places a {
     gap: 6px;
@@ -1823,6 +1879,7 @@ table[aria-label="Payments made"] td:first-child {
   .questionnaires > .page-links,
   .questionnaires > .filters,
   .questionnaires .questionnaire-list,
+  .questionnaires .questionnaire-form,
   .questionnaires .print-button {
     display: none;
   }

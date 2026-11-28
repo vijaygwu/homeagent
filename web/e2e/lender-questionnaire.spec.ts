@@ -85,7 +85,12 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await page.getByLabel("Password").fill(process.env.HA_STAFF_PASSWORD ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
-  await page.getByRole("link", { name: "Lender questionnaires" }).click();
+  // The page's own link, in `main`: the side navigation has one of the
+  // same name.
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Lender questionnaires" })
+    .click();
   await expect(page).toHaveURL(/\/questionnaires$/);
   await expect(
     page.getByRole("heading", { name: "Lender questionnaires" }),

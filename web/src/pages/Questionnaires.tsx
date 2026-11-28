@@ -697,21 +697,22 @@ function Editor({
                 )}
               </div>
             ) : (
-              <>
-                <AnswerText {...row.sent} />
-                <button
-                  type="button"
-                  onClick={() => change(index, { open: true })}
-                >
-                  Change
-                </button>
-              </>
+              <AnswerText {...row.sent} />
             )}
             {row.drafted !== undefined && row.sent.label !== "not_found" && (
               <Sources
                 associationId={questionnaire.association.id}
                 sources={row.drafted.sources}
               />
+            )}
+            {/* Under what the answer rests on: the answer is read first. */}
+            {!row.edit.open && (
+              <button
+                type="button"
+                onClick={() => change(index, { open: true })}
+              >
+                Change
+              </button>
             )}
           </li>
         ))}
@@ -1373,19 +1374,10 @@ export function Questionnaires() {
         </label>
       </div>
       <div className="questionnaire-columns">
-        <div className="questionnaire-list">
-          {list()}
-          {user !== null && MAY_RECEIVE.includes(user.role) && (
-            <NewQuestionnaire
-              user={user}
-              onReceived={async (id) => {
-                await refreshList();
-                navigate(pathOf(id));
-              }}
-              onRefresh={async () => !(await questionnaires.refetch()).isError}
-            />
-          )}
-        </div>
+        <div className="questionnaire-list">{list()}</div>
+        {/* Before the form in the page: in a narrow window the three stand
+            one above the other, and the questionnaire is then under the row
+            that opened it. */}
         <div className="questionnaire-detail">
           {questionnaireId === undefined ? (
             <p className="status">Choose a questionnaire to see it here.</p>
@@ -1400,6 +1392,16 @@ export function Questionnaires() {
             />
           )}
         </div>
+        {user !== null && MAY_RECEIVE.includes(user.role) && (
+          <NewQuestionnaire
+            user={user}
+            onReceived={async (id) => {
+              await refreshList();
+              navigate(pathOf(id));
+            }}
+            onRefresh={async () => !(await questionnaires.refetch()).isError}
+          />
+        )}
       </div>
     </section>
   );
