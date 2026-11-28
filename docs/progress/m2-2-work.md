@@ -18,6 +18,8 @@ Spec: `docs/specs/m2-2-work-in-view.md`. Branch: `m2-2-work-in-view`, cut from `
 - 2026-11-28: The deliberate breaks, one at a time, each put back: 55. One was caught by no test, and a test was added for it: see "Deliberate breaks". Commit `748fc04`.
 - 2026-11-28: The demo was loaded into this worktree's development database and the four endpoints were asked what they answer there: see "The demo".
 - 2026-11-28: Decision log `0041`, and this file.
+- 2026-11-28: The two gates from a clean state, on `243411b`: `make check` exit 0 in 2,288 seconds, with 1,730 pytest tests, 288 Vitest tests and 21 Playwright tests; `make check-prod` exit 0 in 226 seconds. See "The two gates".
+- 2026-11-28: The four photographs of that run were looked at, one by one, and one of the fourteen for the six links: see "The photographs". Then `make down`.
 
 ## What the photographs changed
 
@@ -114,7 +116,33 @@ Not changed: `web/package.json`, `web/package-lock.json`, `server/pyproject.toml
 
 ## The two gates
 
-Not yet run on the last commit. This section is written when they have been.
+Both were run once, from a clean state, on `243411b`. The last commit that changes anything but this file and the decision log is `748fc04`; `8fa54f9` changes the decision log alone and `243411b` this file alone. The working tree was clean before the first step and after each gate. The commit after `243411b` changes this file alone: it adds this section and "The photographs".
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-m2-2`, in this order and without `make reset`:
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 4 seconds |
+| `git clean -Xdf -- server web` | exit 0 |
+| `docker compose --profile tools build --no-cache` | exit 0, in 34 seconds |
+| `make up` | exit 0, in 24 seconds |
+| `make check` | exit 0, in 2,288 seconds, which is 38 minutes 8 seconds |
+
+Other builds' containers were running on the machine throughout. What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!`, `373 files already formatted`. mypy: `Success: no issues found in 373 source files`.
+- pytest: `1730 passed in 1970.57s (0:32:50)`.
+- Biome: `Checked 84 files in 191ms. No fixes applied.`, with no warning. `tsc --noEmit`: no finding. Vitest: 288 passed in 24 files.
+- `scripts/check_full_world.sh`: all 12 checks hold, after the first load and after the second.
+- `scripts/check_month_close.sh`: `adopt_budget ended executed` and, in the last pass, `(replayed)`; all 55 and all 37 checks hold for each month, and in the last pass all 55 and all 36.
+- `scripts/check_invoice_inbox.sh` and `scripts/check_documents.sh`: the file is the pinned one, and both files are the pinned ones; 268 documents and 3,083 sections are in the database as written, both times.
+- Playwright: `21 passed (24.8s)`: the nine files that existed before the look, the four of the look, and `zz-work.spec.ts`. No timing check failed, so none was run a second time.
+- The run left eighteen photographs in `var/look/`, each written at its end, and the working tree as committed.
+
+**`make check-prod`**, from the same commit and a clean working tree, under `homeagent-m2-2-prod`: exit 0, in 226 seconds. The three loads gained 25,110, 28 and 0 audit entries, each with `all 52 steps ran`; `verify_ledger` and `verify_statements` held for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`, `verify_year_end` for 2025 of `assoc-002`, and `verify_documents` for 268 documents; the database held the one packet, an open March and one pending proposal, as it must; the probe's lines each said `probe: ok`; and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (1.2s)`. Afterwards no container and no volume of `homeagent-m2-2-prod` was left, and the development project's three containers were running as before.
+
+Then `make down`.
 
 ## Test counts
 
@@ -238,19 +266,20 @@ So the spec's line differs in a detail: in the demo `assoc-001` has 26 items and
 - **The trailer of the commits** is the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`, as the brief and rule 10 of `docs/specs/m1-ledger.md` say. The harness the agent ran in suggested a trailer that names a model; the project's rule was followed.
 - **Commands run on the host.** The brief allows git, docker, make and a shell. `grep`, `sed`, `awk`, `cut`, `sort`, `uniq`, `wc`, `head`, `tail`, `cat`, `ls`, `rm`, `mv`, `cp`, `mkdir`, `chmod`, `date` and `sleep` were used there to read files and command output, to move a scratch test in and out of `web/e2e/`, and to wait.
 - **Scratch files** are in `var/scratch/` of this worktree, which git ignores: logs, the scripts of replacements and of the breaks, and photographs of the pages at 390 by 844, at 820 wide and as whole pages, in the world and with made-up answers.
-- **One temporary file was written under `web/e2e/` and removed, never committed**: `zz-scratch-m22.spec.ts`, which took those photographs. It issued no command. It signed out through the page six times, which ends a session and changes nothing else.
-- **The development database was built outside the gate**: once by the four check scripts of `make check`, to have the world to photograph and to run the browser tests against, and once by `manage.py load_demo`, to read what the demo's board holds (see "The demo"). Both times every check of the scripts held.
+- **One temporary file was written under `web/e2e/` and removed, never committed**: `zz-scratch-m22.spec.ts`, which took those photographs. It issued no command. It signed out through the page at the end of each pass, which ends a session and changes nothing else.
+- **The development database was built outside the gate**: once by the four check scripts of `make check`, to have the world to photograph and to run the browser tests against, and once by `manage.py load_demo`, to read what the demo's board holds (see "The demo"). The first time every check of the scripts held; the second, `load_demo` ended with exit 0.
 - **The three imports of `web/src/App.tsx` stand where Biome's order of imports puts them**, among the others by name, and not after them. The four routes stand after the others, as the spec's table says.
 - **The four photographs of this piece are of the whole page**, where design piece 1's fourteen are of the window (decision log `0041`, item 41).
 
 ## Not verified
 
 - **What was read in part.** Read whole before the first change: the brief, `CLAUDE.md`, the spec, decision log `0040`, `docs/specs/m0-foundations.md`, `docs/specs/d1-look-of-the-screens.md`, `docs/progress/d1-look.md` and `docs/specs/m4-1-invoice-agent.md`; of the server, `agents/api.py`, `agents/models.py`, `agents/tests/test_api.py`, `support.py` and `conftest.py`; `ledger/api.py`, `ledger/bank.py`, the tests' support files `books.py`, `banking.py`, `payments.py` and `closing.py`, and `ledger/tests/test_bills_api.py`; `audit/api.py` and `audit/models.py`; `actions/models.py`, `actions/api.py`, `actions/execute.py`, `actions/actor.py`, the two commands that decide a proposal, and `actions/tests/world.py`; `tenancy/models.py`, `tenancy/api.py`, `tenancy/context.py` and `tenancy/rls.py`; `packets/models.py`; `conftest.py`; `homeagent/api.py`, `urls.py` and `screens.py`; of the screens, `App.tsx`, `shell/Shell.tsx`, `shell/marks.tsx`, `shell/Shell.test.tsx`, `styles.css`, `styles.test.ts`, `pages/InvoiceInbox.tsx`, `pages/Bank.tsx`, `pages/AuditLog.tsx`, `pages/Associations.tsx`, `test/helpers.tsx`, `test/setup.ts`, `api/client.ts`, `money.ts` and `session.ts`; and of the browser tests the four `zz-…` files, `zz-staff.ts`, `invoice-inbox.spec.ts` and the Playwright settings. Read in part: `docs/specs/m1-ledger.md` (its conventions, its three later slices and its rules), `agents/invoice.py` (its head and the half that writes), `ledger/checks.py` (the bank's part), `ledger/models.py` (its tables and their columns), `packets/api.py`, `actions/registry.py` and `homeagent/settings.py` (their heads), `web/src/look.test.tsx`, `pages/Bills.tsx` and `web/e2e/bills.spec.ts` (their heads), and the two tests that walk every operation of the schema. Not read: the rest of `server/agents/` (the model's client, the spend guard, the eval), `packets/content.py`, the other pages and their tests, `web/src/portal/`, and the other browser tests. None of those is changed, and every test of them passes. The brief asks for all of `server/actions/`, `server/agents/`, `server/packets/`, `server/tenancy/`, `web/src/` and `web/e2e/` before the first change; that was not done.
-- **The four addresses no item of the world leads to.** A target's address for the bank, the trial balance, the packets and the audit log is held by a Vitest test against the address each page reads; in the browser only the links to the bills and to the inbox were followed, since the world as `make check` leaves it holds no item of the other four kinds.
+- **The four addresses no item of the world leads to.** A target's address for the bank, the trial balance, the packets and the audit log is held by a Vitest test against the address each page reads; in the browser only a link to the bills was followed, and the address of a link to the inbox was read, since the world as `make check` leaves it holds no item that leads to the other four.
 - **A company larger than the made-up one.** The number of queries is held; how long the board takes with hundreds of associations, or the queue with tens of thousands of bills, was not measured.
 - **`make check-years`** was not run. This piece changes no command, no oracle and nothing of the replay; it moves two rules of `server/ledger/api.py`, which only reads, into `server/ledger/status.py`.
 - **Paper.** No rule for paper was added for the three pages, and none of them was looked at under print media.
 - **Another browser than Chromium**, and the look with a font that has weights: the browser of the photographs has one weight of its own font, so nothing in them is bold.
+- **A manager's Mine in the browser.** The browser test signs in as the admin, who is assigned no association, so its Mine has no square. A manager's was read over HTTP on the demo, and is drawn from a made-up answer in Vitest.
 - **A screen reader.** The words "Yours", "Done", "Waiting" and "Needs a person" are held to be in the page and not drawn; none was listened to.
 - **The keyboard.** The outline is the style sheet's own rule for every link; the row of links was given room so that it is not cut off, which was not photographed with a link in focus.
 - **The lender questionnaire's branch, and the piece that adds Vendors**, which were not read, and the merges with them.
@@ -259,7 +288,7 @@ So the spec's line differs in a detail: in the demo `assoc-001` has 26 items and
 ## For the founder to decide
 
 1. **The text for `CLAUDE.md`** above.
-2. **What a target holds for a page of the company** (decision log `0041`, item 6). A proposal of an invoice coding belongs to an association and is decided in the inbox. Its target names the page `invoices` and no association; the item's own `association` names its link. If a target is to carry the association whenever the item has one, that is one line of `server/work/api.py` and one expectation of two tests.
+2. **What a target holds for a page of the company** (decision log `0041`, item 6). A proposal of an invoice coding belongs to an association and is decided in the inbox. Its target names the page `invoices` and no association; the item's own `association` names its link. If a target is to carry the association whenever the item has one, that is one line of `server/work/api.py`, and the tests' expectation with it.
 3. **The words a page says while it loads and when it fails** (item 23): "Loading the board…", "Could not load the board." and **Try again**, and the same for the work, the runs and a run. The spec gives none; the other pages have such words.
 4. **A kind's card has no column headings** (item 25), since the spec gives no words for the four parts of a row.
 5. **The joining words of a step's result** (item 33): " · " between an invoice's number, date and amount, and "on" before the day in "Approved by … on …".
@@ -274,4 +303,11 @@ So the spec's line differs in a detail: in the demo `assoc-001` has 26 items and
 
 ## The photographs
 
-Written when the gate's own run has taken them.
+The eighteen are in `var/look/`, which git ignores, written by the gate's own run of `web/e2e/zz-look.spec.ts` on `243411b`. The first fourteen are design piece 1's, each the window, 1440 by 960, from the top of the page; in each the side navigation now holds the six links, with the right one filled. `02-associations.png` was looked at again for that. The four of this piece are each the whole page, 1440 wide and as long as the page is, and all four were looked at after the gate. The browser that takes them has no Inter and one weight of its own font, so nothing in them is bold.
+
+- `15-today.png`. The board with **All** filled: the line of 2 items that belong to no association on the amber tint, the three counts as pills, and fifty squares in rows of five, forty-nine of them grey with "No books yet" and Taylor Homeowners Association, the forty-seventh, on the amber tint with "25 waiting" and "Closed through 2025-02".
+- `16-work.png`. The work of Taylor Homeowners Association: "All work" under the title, the association's name, a card "Bills to approve 1" with the bill recorded from the inbox, and a card "Bills to pay 24" with twenty rows, oldest first, and "and 4 more" at its foot, the four parts of a row in the same places in both cards.
+- `17-agents.png`. The agents' list: one table in a card, three runs of the invoice agent, two with an amber "Needs a person" and one with a green "Approved".
+- `18-agent-run.png`. The approved run: the agent's name under the title, the box of the email on the primary tint with a rule at its left, a green "Approved", six steps each with a tick and its result on the green tint, the last "Approved by manager1@example.com on 2026-11-28", the line that says the steps are worked out from the record, and the trail of four entries.
+
+Not in `var/look/`, and looked at in scratch photographs with made-up answers: a board with squares in all three states and the rule around the asker's own; the work with a card of each of the seven kinds; a run whose proposal waits, with the clock and the primary tint; a run whose proposal was rejected and one that needs a person, with the warning sign and the amber tint; and each of the pages at 390 by 844 and at 820 wide.
