@@ -174,6 +174,67 @@ test("under All the board shows a square for each association, and marks the ask
   expect(squares[0]?.contains(yours[0] ?? null)).toBe(true);
 });
 
+// protects=W-10: each of the three counts is the number of squares in its own state;
+// fails_when=a count is of another state than its words say, or is the number of all the squares;
+// no_claim=two answers, in which no two states have the same number of squares. A deliberate break that swapped two counts passed every test while the first test's answer, with one square in each state, was the only one that held them.
+test("each of the three counts is of its own state", async () => {
+  const square = (state: Square["state"], number: number): Square => ({
+    ...NO_BOOKS,
+    association_id: `01960000-0000-7000-8000-0000000001${state.length}${number}`,
+    name: `${state} ${number}`,
+    state,
+    waiting: state === "waiting" ? number : 0,
+  });
+  const fetched = stubFetch({
+    ...SESSION,
+    "GET /api/work/board": (request) =>
+      json(
+        200,
+        new URL(request.url).searchParams.get("scope") === "mine"
+          ? board({
+              scope: "mine",
+              items: [1, 2, 3, 4]
+                .map((number) => square("waiting", number))
+                .concat([square("no_books", 1), square("no_books", 2)]),
+            })
+          : board({
+              items: [
+                square("waiting", 1),
+                square("clear", 1),
+                square("clear", 2),
+                square("no_books", 1),
+                square("no_books", 2),
+                square("no_books", 3),
+              ],
+            }),
+      ),
+  });
+  renderAt("/today?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("clear 2");
+  const counts = () =>
+    Array.from(main.querySelectorAll(".board-counts span")).map(
+      (count) => count.textContent,
+    );
+  expect(counts()).toEqual([
+    "1 waiting",
+    "2 with nothing waiting",
+    "3 with no books yet",
+  ]);
+
+  await userEvent.click(within(main).getByRole("link", { name: "Mine" }));
+  await within(main).findByText("waiting 4");
+  expect(counts()).toEqual([
+    "4 waiting",
+    "0 with nothing waiting",
+    "2 with no books yet",
+  ]);
+  expect(fetched.seen().slice(2)).toEqual([
+    "GET /api/work/board?scope=all",
+    "GET /api/work/board?scope=mine",
+  ]);
+});
+
 // protects=W-10: with no scope in the address the page asks for none, so that the server chooses, and marks the scope the answer names; under Mine every square is the asker's and none is marked as theirs; the line of unplaced items is in the singular for one and is not shown for none;
 // fails_when=the page sends a scope the address did not hold, marks the link the address would suggest and not the answer's, draws a rule or says "Yours" under Mine, writes "1 items", or shows the line for no item;
 // no_claim=the answers are stubbed.
