@@ -150,6 +150,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/board-report-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Board Report Drafts
+         * @description What the board report agent made of an association's closed months,
+         *     the newest month first. An association that is not the company's, or
+         *     has no ledger, answers 404. Nothing is written.
+         */
+        get: operations["agents_api_list_board_report_drafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/document-search": {
         parameters: {
             query?: never;
@@ -760,6 +782,26 @@ export interface paths {
          * @description Run the invite_owner command as the signed-in staff user.
          */
         post: operations["command_invite_owner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/log_board_report_draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Board Report Draft
+         * @description Run the log_board_report_draft command as the signed-in staff user.
+         */
+        post: operations["command_log_board_report_draft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2381,6 +2423,48 @@ export interface components {
             /** Scope */
             scope?: ("mine" | "all") | null;
         };
+        /** BoardReportDraftList */
+        BoardReportDraftList: {
+            association: components["schemas"]["AssociationRef"];
+            /** Items */
+            items: components["schemas"]["BoardReportDraftOut"][];
+        };
+        /** BoardReportDraftOut */
+        BoardReportDraftOut: {
+            /** Disposition */
+            disposition: ("invalid_report" | "too_large" | "refused" | "truncated" | "unparsed") | null;
+            /** Drafted At */
+            drafted_at: string;
+            /** Figures Changed */
+            figures_changed: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "drafted" | "needs_person";
+            /** Packet Made */
+            packet_made: boolean;
+            period: components["schemas"]["ReportMonthOut"];
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Statements */
+            statements: components["schemas"]["ReportStatementOut"][];
+            /** Status */
+            status: ("pending" | "approved" | "rejected") | null;
+        };
         /**
          * CloseFiscalYearFund
          * @description What one fund's balance took in: the year's revenue less its
@@ -2765,6 +2849,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["InviteOwnerResult"];
+        };
+        /** Command_log_board_report_draft_Body */
+        Command_log_board_report_draft_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogBoardReportDraftPayload"];
+        };
+        /** Command_log_board_report_draft_Response */
+        Command_log_board_report_draft_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogBoardReportDraftResult"];
         };
         /** Command_log_invoice_coding_Body */
         Command_log_invoice_coding_Body: {
@@ -3959,6 +4063,53 @@ export interface components {
         LinkOut: {
             /** Path */
             path: string;
+        };
+        /** LogBoardReportDraftPayload */
+        LogBoardReportDraftPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Disposition */
+            disposition?: ("invalid_report" | "too_large" | "refused" | "truncated" | "unparsed") | null;
+            /** Figures Sha256 */
+            figures_sha256: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "drafted" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Period */
+            period: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Statements */
+            statements: components["schemas"]["ReportStatementPayload"][];
+        };
+        /** LogBoardReportDraftResult */
+        LogBoardReportDraftResult: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
         };
         /** LogInvoiceCodingPayload */
         LogInvoiceCodingPayload: {
@@ -5178,6 +5329,106 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * ReportBillOut
+         * @description One bill a statement rests on.
+         */
+        ReportBillOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Vendor */
+            vendor: string;
+        };
+        /**
+         * ReportBillPayload
+         * @description One bill a statement rests on.
+         */
+        ReportBillPayload: {
+            /** Amount */
+            amount: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Vendor */
+            vendor: string;
+        };
+        /**
+         * ReportFigureOut
+         * @description One figure a statement rests on, as the month's sheet gave it.
+         */
+        ReportFigureOut: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * ReportFigurePayload
+         * @description One figure a statement rests on, as the sheet gave it.
+         */
+        ReportFigurePayload: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /** ReportMonthOut */
+        ReportMonthOut: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /** Label */
+            label: string;
+        };
+        /** ReportStatementOut */
+        ReportStatementOut: {
+            /** Bills */
+            bills: components["schemas"]["ReportBillOut"][];
+            /** Figures */
+            figures: components["schemas"]["ReportFigureOut"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cash" | "result" | "over_budget" | "owners" | "bills_waiting";
+            /** Text */
+            text: string;
+        };
+        /**
+         * ReportStatementPayload
+         * @description One statement of a report: its kind, its sentence, and what the
+         *     sentence rests on.
+         */
+        ReportStatementPayload: {
+            /** Bills */
+            bills: components["schemas"]["ReportBillPayload"][];
+            /** Figures */
+            figures: components["schemas"]["ReportFigurePayload"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cash" | "result" | "over_budget" | "owners" | "bills_waiting";
+            /** Text */
+            text: string;
+        };
         /** ReverseJournalEntryPayload */
         ReverseJournalEntryPayload: {
             /**
@@ -6126,6 +6377,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardPacketList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    agents_api_list_board_report_drafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardReportDraftList"];
                 };
             };
             /** @description Not Found */
@@ -7639,6 +7921,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_invite_owner_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_log_board_report_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_board_report_draft_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_board_report_draft_Response"];
                 };
             };
             /** @description Forbidden */
