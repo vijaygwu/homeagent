@@ -66,9 +66,19 @@ SENDER = "the lender questionnaire agent"
 
 # --- What the model returns --------------------------------------------------------
 
+# The docstring of each of the three classes below, and the description of
+# each field, is sent to the model with the schema: they are part of the
+# fixed text, and are written for the model, within the rules of the fixed
+# text. What a developer needs to know is in comments like this one.
+#
+# The schema holds no length, so that one long text does not lose the whole
+# reply; code checks the lengths. It has no field for a label: code gives
+# each answer its label from what it cites.
+
 
 class SourceRef(BaseModel):
-    """One source of an answer: a section of a document, or a figure."""
+    """One source of an answer: a section of a document, or an entry of
+    the sheet."""
 
     kind: Literal["section", "figure"]
     document: str | None = Field(
@@ -97,10 +107,7 @@ class DraftAnswer(BaseModel):
 
 
 class QuestionnaireDraft(BaseModel):
-    """What the model returns for one questionnaire. The schema holds no
-    length, so that one long text does not lose the whole reply; code
-    checks the lengths. It has no field for a label: code gives each answer
-    its label from what it cites."""
+    """One answer for each question of the questionnaire."""
 
     answers: list[DraftAnswer]
 

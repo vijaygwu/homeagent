@@ -32,7 +32,7 @@ from actions.registry import (
     register,
 )
 from agents import papers
-from agents.datasheet import data_sheet, sheet_values
+from agents.datasheet import Figure, data_sheet, sheet_values
 from agents.models import (
     MAX_ANSWER_LENGTH,
     MAX_QUESTIONS,
@@ -198,7 +198,7 @@ class FinalizeLenderQuestionnaire(Command):
         }
         # The data sheet for that home and month, as it is now. It is read
         # only for a sheet that cites a figure.
-        sheet = (
+        sheet: dict[str, Figure] = (
             sheet_values(data_sheet(association_id, questionnaire.unit_id, period))
             if figures
             else {}
@@ -230,46 +230,57 @@ class FinalizeLenderQuestionnaire(Command):
         # 6. A person has answered every question the draft could not.
         if any(answer.answer == PLACEHOLDER_ANSWER for answer in payload.answers):
             raise CommandError("placeholder_left")
-        # 7. The sheet, with the caller as the one who finalized it. Each
-        # figure is stored with its text and its value, so that the sheet
-        # reads the same whatever is recorded later.
-        answers: list[dict[str, Any]] = []
-        for answer in payload.answers:
-            sources: list[dict[str, Any]] = []
-            for given in answer.sources:
-                if isinstance(given, SectionSourcePayload):
-                    sources.append(
-                        {
-                            "kind": "section",
-                            "document_id": str(given.document_id),
-                            "section": given.section,
-                        }
-                    )
-                else:
-                    figure = sheet[given.figure]
-                    sources.append(
-                        {
-                            "kind": "figure",
-                            "figure": figure.name,
-                            "text": figure.text,
-                            "value": figure.value,
-                        }
-                    )
-            answers.append(
-                {
-                    "question": answer.question,
-                    "label": answer.label,
-                    "answer": answer.answer,
-                    "value": answer.value,
-                    "sources": sources,
-                }
-            )
-        answer_sheet = QuestionnaireAnswerSheet.objects.create(
-            company_id=ctx.company_id,
-            questionnaire_id=questionnaire.id,
-            as_of_period_id=period.id,
-            answers=answers,
-            finalized_by_type=ctx.actor.type,
-            finalized_by_id=ctx.actor.id,
-        )
+        # 7. The sheet, with the caller as the one who finalized it.
+        answer_sheet = insert_answer_sheet(payload, ctx, period, sheet)
         return FinalizeLenderQuestionnaireResult(answer_sheet_id=answer_sheet.id)
+
+
+def insert_answer_sheet(
+    payload: FinalizeLenderQuestionnairePayload,
+    ctx: CommandContext,
+    period: Period,
+    sheet: dict[str, Figure],
+) -> QuestionnaireAnswerSheet:
+    """Insert the answer sheet, with the caller as the one who finalized
+    it. Each figure source is stored with the figure's text and with its
+    value, which the command has found to be the data sheet's, so that the
+    sheet reads the same whatever is recorded later."""
+    answers: list[dict[str, Any]] = []
+    for answer in payload.answers:
+        sources: list[dict[str, Any]] = []
+        for given in answer.sources:
+            if isinstance(given, SectionSourcePayload):
+                sources.append(
+                    {
+                        "kind": "section",
+                        "document_id": str(given.document_id),
+                        "section": given.section,
+                    }
+                )
+            else:
+                figure = sheet[given.figure]
+                sources.append(
+                    {
+                        "kind": "figure",
+                        "figure": figure.name,
+                        "text": figure.text,
+                        "value": figure.value,
+                    }
+                )
+        answers.append(
+            {
+                "question": answer.question,
+                "label": answer.label,
+                "answer": answer.answer,
+                "value": answer.value,
+                "sources": sources,
+            }
+        )
+    return QuestionnaireAnswerSheet.objects.create(
+        company_id=ctx.company_id,
+        questionnaire_id=payload.questionnaire_id,
+        as_of_period_id=period.id,
+        answers=answers,
+        finalized_by_type=ctx.actor.type,
+        finalized_by_id=ctx.actor.id,
+    )
