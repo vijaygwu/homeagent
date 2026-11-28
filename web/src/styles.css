@@ -2234,6 +2234,22 @@ table[aria-label="Payments made"] td:first-child {
     border-bottom: 0;
     scrollbar-width: none;
     scroll-padding-inline: 4px;
+    /* The row shows that it goes on. At each of its edges a shade stands
+       behind the links, 12px wide, the faint value at the edge fading to
+       nothing, and stays there. Over each shade lies a cover of the
+       header's own ground, which moves with the links: where the row
+       stands at its start the left cover hides the left shade, at its end
+       the right cover hides the right one, and between them both shades
+       show. The covers are listed first, so they are drawn on top. */
+    background:
+      linear-gradient(var(--surface), var(--surface)) left center / 12px 100%
+      no-repeat local,
+      linear-gradient(var(--surface), var(--surface)) right center / 12px 100%
+      no-repeat local,
+      linear-gradient(to right, var(--faint), transparent) left center / 12px
+      100% no-repeat scroll,
+      linear-gradient(to left, var(--faint), transparent) right center / 12px
+      100% no-repeat scroll;
   }
 
   .places a {
