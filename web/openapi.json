@@ -1380,6 +1380,159 @@
         "title": "BoardPacketOut",
         "type": "object"
       },
+      "BoardReportDraftList": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BoardReportDraftOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association",
+          "items"
+        ],
+        "title": "BoardReportDraftList",
+        "type": "object"
+      },
+      "BoardReportDraftOut": {
+        "properties": {
+          "disposition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "invalid_report",
+                  "too_large",
+                  "refused",
+                  "truncated",
+                  "unparsed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposition"
+          },
+          "drafted_at": {
+            "title": "Drafted At",
+            "type": "string"
+          },
+          "figures_changed": {
+            "title": "Figures Changed",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "drafted",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "packet_made": {
+            "title": "Packet Made",
+            "type": "boolean"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ReportMonthOut"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/ReportStatementOut"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "approved",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "id",
+          "period",
+          "outcome",
+          "disposition",
+          "reason",
+          "drafted_at",
+          "model",
+          "prompt_version",
+          "note",
+          "statements",
+          "proposal_id",
+          "status",
+          "packet_made",
+          "figures_changed"
+        ],
+        "title": "BoardReportDraftOut",
+        "type": "object"
+      },
       "CloseFiscalYearFund": {
         "description": "What one fund's balance took in: the year's revenue less its\nexpenses, a signed whole number of cents. Negative for a loss, and zero\nfor a fund with nothing to close.",
         "properties": {
@@ -2201,6 +2354,49 @@
           "result"
         ],
         "title": "Command_invite_owner_Response",
+        "type": "object"
+      },
+      "Command_log_board_report_draft_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogBoardReportDraftPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_board_report_draft_Body",
+        "type": "object"
+      },
+      "Command_log_board_report_draft_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogBoardReportDraftResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_board_report_draft_Response",
         "type": "object"
       },
       "Command_log_invoice_coding_Body": {
@@ -5026,6 +5222,163 @@
           "path"
         ],
         "title": "LinkOut",
+        "type": "object"
+      },
+      "LogBoardReportDraftPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "cache_read_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "invalid_report",
+                  "too_large",
+                  "refused",
+                  "truncated",
+                  "unparsed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposition"
+          },
+          "figures_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Figures Sha256",
+            "type": "string"
+          },
+          "input_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "drafted",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "prompt_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/ReportStatementPayload"
+            },
+            "maxItems": 7,
+            "title": "Statements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association_id",
+          "period",
+          "outcome",
+          "statements",
+          "figures_sha256",
+          "model",
+          "prompt_version",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "LogBoardReportDraftPayload",
+        "type": "object"
+      },
+      "LogBoardReportDraftResult": {
+        "properties": {
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id"
+        ],
+        "title": "LogBoardReportDraftResult",
         "type": "object"
       },
       "LogInvoiceCodingPayload": {
@@ -7967,6 +8320,235 @@
         "title": "ReplacedByOut",
         "type": "object"
       },
+      "ReportBillOut": {
+        "description": "One bill a statement rests on.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor",
+          "invoice_number",
+          "invoice_date",
+          "amount"
+        ],
+        "title": "ReportBillOut",
+        "type": "object"
+      },
+      "ReportBillPayload": {
+        "additionalProperties": false,
+        "description": "One bill a statement rests on.",
+        "properties": {
+          "amount": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Amount",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "vendor": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor",
+          "invoice_number",
+          "invoice_date",
+          "amount"
+        ],
+        "title": "ReportBillPayload",
+        "type": "object"
+      },
+      "ReportFigureOut": {
+        "description": "One figure a statement rests on, as the month's sheet gave it.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "value"
+        ],
+        "title": "ReportFigureOut",
+        "type": "object"
+      },
+      "ReportFigurePayload": {
+        "additionalProperties": false,
+        "description": "One figure a statement rests on, as the sheet gave it.",
+        "properties": {
+          "name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "value"
+        ],
+        "title": "ReportFigurePayload",
+        "type": "object"
+      },
+      "ReportMonthOut": {
+        "properties": {
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "first_day"
+        ],
+        "title": "ReportMonthOut",
+        "type": "object"
+      },
+      "ReportStatementOut": {
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/ReportBillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/ReportFigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "cash",
+              "result",
+              "over_budget",
+              "owners",
+              "bills_waiting"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "figures",
+          "bills"
+        ],
+        "title": "ReportStatementOut",
+        "type": "object"
+      },
+      "ReportStatementPayload": {
+        "additionalProperties": false,
+        "description": "One statement of a report: its kind, its sentence, and what the\nsentence rests on.",
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/ReportBillPayload"
+            },
+            "maxItems": 2,
+            "title": "Bills",
+            "type": "array"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/ReportFigurePayload"
+            },
+            "maxItems": 20,
+            "title": "Figures",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "cash",
+              "result",
+              "over_budget",
+              "owners",
+              "bills_waiting"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "figures",
+          "bills"
+        ],
+        "title": "ReportStatementPayload",
+        "type": "object"
+      },
       "ReverseJournalEntryPayload": {
         "additionalProperties": false,
         "properties": {
@@ -9382,6 +9964,52 @@
           }
         ],
         "summary": "List Board Packets"
+      }
+    },
+    "/api/associations/{association_id}/board-report-drafts": {
+      "get": {
+        "description": "What the board report agent made of an association's closed months,\nthe newest month first. An association that is not the company's, or\nhas no ledger, answers 404. Nothing is written.",
+        "operationId": "agents_api_list_board_report_drafts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardReportDraftList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Board Report Drafts"
       }
     },
     "/api/associations/{association_id}/document-search": {
@@ -11505,6 +12133,91 @@
           }
         ],
         "summary": "Command Invite Owner"
+      }
+    },
+    "/api/commands/log_board_report_draft": {
+      "post": {
+        "description": "Run the log_board_report_draft command as the signed-in staff user.",
+        "operationId": "command_log_board_report_draft",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_board_report_draft_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_board_report_draft_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Board Report Draft"
       }
     },
     "/api/commands/log_invoice_coding": {

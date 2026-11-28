@@ -11,6 +11,11 @@ what the form that takes one in offers for an association. A
 questionnaire's status is worked out too: `finalized` with an answer
 sheet; otherwise `new` with no draft, `drafted` while its draft's proposal
 is pending, and `needs_person` in every other case.
+
+And one read endpoint for the board report agent: what it made of an
+association's closed months, each draft with its statements and what they
+rest on, the status of its proposal, whether the month has a packet by
+now, and whether the month's figures have changed since the draft.
 """
 
 import datetime
@@ -27,16 +32,20 @@ from actions.models import Agent, Proposal
 from agents import papers
 from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
 from agents.models import (
+    BoardReportDraft,
     InboundEmail,
     InvoiceCoding,
     LenderQuestionnaire,
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.report_sheet import report_sheet
 from audit.api import iso_utc, page_newest_first
 from documents.models import Document
 from ledger.api import AssociationRef, DetailOut
 from ledger.models import Account, Fund, Period
+from packets.content import PacketContentError
+from packets.models import BoardPacket
 from tenancy.models import Association, Unit, Vendor
 
 router = Router()
@@ -763,3 +772,129 @@ def questionnaire_options(
             "closed_months": [_month(period) for period in months],
         },
     )
+
+
+# --- The board report agent ---------------------------------------------------------
+
+
+class ReportFigureOut(Schema):
+    """One figure a statement rests on, as the month's sheet gave it."""
+
+    name: str
+    text: str
+    value: str
+
+
+class ReportBillOut(Schema):
+    """One bill a statement rests on."""
+
+    vendor: str
+    invoice_number: str
+    invoice_date: datetime.date
+    amount: str
+
+
+class ReportStatementOut(Schema):
+    kind: Literal["cash", "result", "over_budget", "owners", "bills_waiting"]
+    text: str
+    figures: list[ReportFigureOut]
+    bills: list[ReportBillOut]
+
+
+class ReportMonthOut(Schema):
+    # Written YYYY-MM.
+    label: str
+    first_day: datetime.date
+
+
+class BoardReportDraftOut(Schema):
+    id: UUID
+    period: ReportMonthOut
+    outcome: Literal["drafted", "needs_person"]
+    disposition: (
+        Literal["invalid_report", "too_large", "refused", "truncated", "unparsed"]
+        | None
+    )
+    reason: str | None
+    # ISO 8601 in UTC with six microsecond digits.
+    drafted_at: str
+    model: str
+    prompt_version: str
+    note: str | None
+    statements: list[ReportStatementOut]
+    proposal_id: UUID | None
+    # The proposal's status; null for a month that needs a person.
+    status: Literal["pending", "approved", "rejected"] | None
+    # Whether the month has a packet now, however it was made.
+    packet_made: bool
+    # For a pending draft, whether the month's sheet built now is another
+    # than the one the draft was made from. False for any other draft.
+    figures_changed: bool
+
+
+class BoardReportDraftList(Schema):
+    association: AssociationRef
+    items: list[BoardReportDraftOut]
+
+
+def _figures_changed(draft: BoardReportDraft) -> bool:
+    """Whether the sheet of a draft's month, built now, has another hash
+    than the draft keeps. A sheet that can no longer be built has changed."""
+    try:
+        now = report_sheet(draft.association_id, draft.period).figures_sha256
+    except PacketContentError:
+        return True
+    return now != draft.figures_sha256
+
+
+@router.get(
+    "/associations/{association_id}/board-report-drafts",
+    auth=StaffSessionAuth(),
+    response={200: BoardReportDraftList, 404: DetailOut},
+)
+def list_board_report_drafts(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """What the board report agent made of an association's closed months,
+    the newest month first. An association that is not the company's, or
+    has no ledger, answers 404. Nothing is written."""
+    association = Association.objects.values("id", "name").filter(pk=association_id)
+    found = association.first()
+    if found is None or not Fund.objects.filter(association_id=association_id).exists():
+        return Status(404, _NOT_FOUND)
+    drafts = list(
+        BoardReportDraft.objects.filter(association_id=association_id)
+        .select_related("period", "proposal")
+        .order_by("-period__first_day")
+    )
+    with_packet = set(
+        BoardPacket.objects.filter(
+            association_id=association_id,
+            period_id__in=[draft.period_id for draft in drafts],
+        ).values_list("period_id", flat=True)
+    )
+    items = []
+    for draft in drafts:
+        status = None if draft.proposal is None else draft.proposal.status
+        items.append(
+            {
+                "id": draft.id,
+                "period": {
+                    "label": draft.period.first_day.isoformat()[:7],
+                    "first_day": draft.period.first_day,
+                },
+                "outcome": draft.outcome,
+                "disposition": draft.disposition,
+                "reason": draft.reason,
+                "drafted_at": iso_utc(draft.created_at),
+                "model": draft.model,
+                "prompt_version": draft.prompt_version,
+                "note": draft.note,
+                "statements": draft.statements,
+                "proposal_id": draft.proposal_id,
+                "status": status,
+                "packet_made": draft.period_id in with_packet,
+                "figures_changed": status == "pending" and _figures_changed(draft),
+            }
+        )
+    return Status(200, {"association": found, "items": items})
