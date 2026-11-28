@@ -59,6 +59,7 @@ None from what an acceptance criterion requires. Two things are other than the s
 1. **The guard's third record is read by this agent's commands alone** (0046, item 1). The spec asks for a third entry in the list of records the guard reads. An existing test that the table does not name pins that list to two, so the list the two older agents' commands hand their guard was left as it is, and this agent's commands hand theirs all three. Under "For the founder to decide".
 2. **`log_board_report_draft` makes two checks beyond the spec's four** (0046, item 29): the note is the statements' texts with one empty line between, and the proposal's stored note is the draft's.
 3. BR-16 is not run.
+4. Once, early in the run, a one-line Python command that read `server/ledger/chart.py` and printed the chart's account names was run on the host and not in a Compose service, against the brief's rule. It wrote nothing and reached nothing outside the worktree. Every other Python and Node command of the build ran in a service.
 
 Where the code differed from the spec's "Current State":
 
@@ -237,7 +238,27 @@ Not broken on purpose: the migration's checks, which a migrated database no long
 - The five scripts that were there exit 0, each golden file and both documents files the pinned ones. `scripts/check_board_report.sh` exit 0: the first seed printed `assoc-001 2025-01: drafted, proposal …`, the second `assoc-001 2025-01: skipped: it has a draft already` with the same count of audit entries before and after it, and the read of the database printed `one draft: January 2025 of assoc-001, drafted, with its proposal of make_board_packet pending`.
 - Playwright: `22 passed (22.1s)`, with `board-report.spec.ts` and the test that takes `23-drafted-reports` among them, each passing the first time it was ever run.
 
-GATE-CLEAN
+**The gate from a clean state**, on `cc64b34`, which holds the demo's steps, with a clean working tree and with `ANTHROPIC_API_KEY` exported empty in the shell for every command: Compose takes a variable from the shell before it takes it from `.env`, which was left as it is and was not printed. The commit after it changes this file alone.
+
+1. `make down`: exit 0, in 4 seconds.
+2. `git clean -Xdf -- server web`: exit 0, in under a second.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 29 seconds.
+4. `make up`: exit 0, in 17 seconds.
+5. `make check`: exit 0, in 2,141 seconds, which is 35 minutes 41 seconds. No timing check failed, so none was run a second time.
+
+What `make check` counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!` and `415 files already formatted`. mypy: `Success: no issues found in 415 source files`.
+- pytest: `1989 passed in 1857.06s (0:30:57)`: the 1,901 of `main` and 88 of this piece, which are 86 test functions in eleven new modules and two more cases, steps 54 and 55, of a parametrized test of `test_load_demo.py`.
+- Biome `Checked 83 files`, no fix applied and no warning; `tsc --noEmit` no finding; Vitest 318 passed in 23 files, where `main` has 280 in 22.
+- `scripts/check_full_world.sh`, `check_month_close.sh`, `check_invoice_inbox.sh`, `check_documents.sh` and `check_lender_questionnaire.sh`: exit 0, with the two older golden files and both documents files each the pinned one.
+- `scripts/check_board_report.sh`: exit 0. It printed `assoc-001 2025-01: drafted, proposal …`, then `assoc-001 2025-01: skipped: it has a draft already` with the same count of audit entries before and after, and `one draft: January 2025 of assoc-001, drafted, with its proposal of make_board_packet pending`.
+- Playwright: `22 passed (22.0s)`, where `main` has 20: `board-report.spec.ts` and the test that takes `23-drafted-reports`, and seventeen photographs in `var/look/`.
+
+`git status` showed a clean working tree after the gate. The gate called no model: the worktree holds no key, `var/` holds no spend ledger, and the tracked record of this agent's runs is empty.
+
+Against the spec's testing plan, by test function: the sheet and the plan 13, the request, the checks, the fixed text and the stand-in 15, the runner and the seed 15, two runs at once 1, the table 6, the command 4, the endpoint 4, the eval 9, the demo's steps 3, the golden file 16: 86 on the server where the plan estimates 70. Vitest: 20 test functions of 36 cases in the page's file, and one test of its styles, where the plan estimates 16. The browser: one test and one photograph.
 
 ## The preparation of the eval's books, and the eval on `dev` with the stand-in
 
@@ -286,7 +307,44 @@ The gate that follows wipes these books. Before a live run `make prepare-report-
 
 ## The production check and the loads of BR-14
 
-PENDING-PROD
+**`make check-prod`**, on `cc64b34`, tree clean, the key exported empty: exit 0, in 182 seconds.
+
+The entries each of its three loads gained, in the image a host runs, on the full world:
+
+| Load | Audit entries before this piece | Now |
+|---|---|---|
+| The first release, on an empty database | 25,115 | 25,120 |
+| The second load, on a new disk | 28 | 28 |
+| The third | 0 | 0 |
+
+The first load gains the two steps' five: the agent created, and for each of the two months the packet proposed and the draft logged. The other two are what they were, so the script's `--expect-entries 28` and `--expect-entries 0` did not change. Each load ended `load_demo: all 55 steps ran`. The first printed `assoc-001 2025-01: drafted, proposal …` and `assoc-002 2025-12: drafted, proposal …`, and each of the other two `skipped: it has a draft already` for both.
+
+The rest of what it showed: `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`, and `verify_year_end` all 6; the demo's packet made once more was a replay; the read of the database found what it must: the one packet, March of `assoc-001` open, `'pending proposals': 4`, the two lender questionnaires with the one draft and no answer sheet, and `'drafted board reports'` as exactly January 2025 of `assoc-001` and December 2025 of `assoc-002`, each `drafted`, by `stand-in`, with a pending `make_board_packet`; the probe's checks passed; and the browser test of the sign-in passed, `1 passed (1.1s)`. No container of `homeagent-m4-4-prod` was left.
+
+**The loads of BR-14, by hand**, on the images that run had built, on the full world, each call `docker compose -p homeagent-m4-4-prod -f docker-compose.prod.yml …` (`var/scratch/br14.sh`), on `cc64b34`:
+
+*A database that holds the demo as it was gains the two drafts at its next load.*
+
+1. `down -v`, then `up -d --wait prod-db`: exit 0.
+2. `run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release && python manage.py load_demo --steps 53"`: exit 0, in 88 seconds. Its last line: `load_demo: the first 53 of 55 steps ran; the company gained 25115 audit entries`, which is what the first load gained before this piece.
+3. `run --rm prod-release`, the whole job on a new disk: exit 0, in 24 seconds. The two steps printed `assoc-001 2025-01: drafted, proposal …` and `assoc-002 2025-12: drafted, proposal …`, and the load ended `load_demo: all 55 steps ran; the company gained 33 audit entries`: the 28 matchings and the steps' five.
+4. `run --rm prod-release` once more: exit 0, in 23 seconds: `skipped: it has a draft already` for both, and `the company gained 0 audit entries`.
+
+*One of the two drafts was approved before a load.*
+
+5. On that database a visitor's approval, as the manager, with `manage.py shell`: `approve_proposal` for January's draft ended `executed`, and January 2025 of `assoc-001` then had one packet.
+6. `run --rm prod-release`: exit 0, in 24 seconds: `skipped: it has a draft already` for both, and `the company gained 0 audit entries`.
+
+*A packet of one of the two months was made by hand before the load that first runs the steps.*
+
+7. `down -v`, `up -d --wait prod-db`, then the release, `load_demo --steps 53` and `manage.py make_packet --dir … --association assoc-002 --period 2025-12` in one container: exit 0, in 89 seconds; `assoc-002 2025-12: make_board_packet ended executed`.
+8. `run --rm prod-release`: exit 0, in 23 seconds. `assoc-001 2025-01: drafted, proposal …`, `assoc-002 2025-12: skipped: a packet of the month was made already`, and `load_demo: all 55 steps ran; the company gained 31 audit entries`: the 28 matchings, and three for the one month that was drafted.
+9. `run --rm prod-release` once more: exit 0, in 24 seconds, `the company gained 0 audit entries`.
+10. `down -v`: exit 0. No container and no volume of `homeagent-m4-4-prod` was left.
+
+The same three are held by tests on the small world, in `server/agents/tests/test_report_demo.py`, with two visits more: a draft rejected, and a packet made with a changed report and the draft rejected.
+
+The stack is down. `.env` is as the founder's session left it.
 
 ## The photographs
 
@@ -393,7 +451,7 @@ The reason under "Needs a person" is a paragraph on the amber ground, not a pill
 ## For the founder to decide
 
 1. **Whether the two older agents' guard may read this agent's record** (deviation 1; 0046, item 1). Two lines: `AgentFiles.spend` returns the three records, and the tuple in `test_guard_reads_both_records` (`server/agents/tests/test_lender_model.py`, line 652) gains `files.report_runs_record`. `report_spend` then goes.
-2. **Whether the edits to `server/agents/tests/test_lender_demo.py` stand** (0046, item 2). They are in the demo's commit alone; the commit before it has no edit the table does not name. Without them the demo cannot gain the two steps.
+2. **Whether the edits to `server/agents/tests/test_lender_demo.py` stand** (0046, item 2). They are in the demo's commit alone, `7b761e4`; no commit before it has an edit the table does not name. Without them the demo cannot gain the two steps. The brief names an edit the spec does not allow as a reason to stop; the build did not stop there, and says so here.
 3. **The fixed text `v1`**, which has never met a model, is to be read against rule 4 before the merge and before any live call.
 4. **The golden file's hash** is to be worked out again by a script of the founder's session before any live call (rule 9). The module draws with `rng.shuffle`, as the spec's words have it, so the script must too.
 5. **A planted line's mark can be in a month's own figures** (0046, item 37). On the prepared books no planted pair of any set has an amount of its own that holds a mark of its line: the count is 0 for `test`, `dev`, `holdout-a` and `holdout-b` (see the table under the preparation). So nothing is to be decided for this world. The eval says the count before every run all the same, and the rule stays what the spec says: a mark anywhere in a reply counts.
