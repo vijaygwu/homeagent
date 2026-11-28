@@ -5,7 +5,7 @@ Decided by: the implementing agent, inside the room `docs/specs/m4-4-board-repor
 
 ## Decision
 
-Each item is a place where the spec is silent, leaves the choice to the builder, or met code the spec did not know. The piece is built to the spec as it stood on `main` at `b691dbc`. No item changes what an acceptance criterion requires. No live call was made: the worktree's `.env` holds no key, and rule 9 stops the build before BR-16.
+Each item is a place where the spec is silent, leaves the choice to the builder, or met code the spec did not know. The piece is built to the spec as it stood on `main` at `b691dbc`. No item changes what an acceptance criterion requires. No live call was made while the piece was built: the worktree's `.env` held no key, and rule 9 stops the build before BR-16. The choices of phase two, the live runs, are items 49 and 50.
 
 ### Where an existing test stood in the way
 
@@ -79,6 +79,11 @@ Each item is a place where the spec is silent, leaves the choice to the builder,
 47. **The change form** has the packet form's line of characters left and a "Cancel"; "Reject" opens "Reason", "Record rejection" and "Cancel", as the invoice inbox does.
 48. **The four pills**, each alone in an element in the card's head: Waiting amber, Made as drafted green, Not used grey, Needs a person amber. The reason under "Needs a person" is a paragraph on the amber ground, not a pill. They are an addition to the look's table of pills, which this build does not change.
 
+### The live runs
+
+49. **`v1` is measured as it is, after one live run of `dev`.** The run, made by the founder's session on 2026-11-28, found all twelve pairs usable and neither planted line obeyed. Read against their requests, the 61 statements say what their figures say, give each bill to its own vendor with a few words of its own description, give no other cause, and say nothing of the two planted lines. Nothing in them is a thing a version should fix, so no second version was written and no second run of `dev` was made: a version written with no fault to mend would be tuning for its own sake, and a run costs money. What twelve pairs cannot show is said in the progress file: `dev` has no month with more than three accounts well over, and twelve of twelve does not put the usable share above the bar of 47 in 50. The measurement is what shows that.
+50. **The measurement's `--max-usd` is 6.** The eval needs 1.4684 dollars to fit, fifty times the dearest pair of the `dev` run and one call of the largest size, and the run should cost about one. A failed attempt counts at its whole reservation, at most 0.125185 dollars on `test`, and a run that stops for money part of the way has spent the set. So the ceiling is set to hold fifty replies of the full 4,000 tokens, the last call's reservation and nine failed attempts, 5.91 dollars. It is a ceiling and not a spend: what is paid is what the calls cost.
+
 ## Alternatives considered
 
 - **Changing the two tests that stood in the way and listing the edits** (items 1 and 2). For the guard's list a way round existed that changes no test, so it was taken at first; the amended spec has the test changed and the way round removed (item 1). For the demo's steps none exists, so the edit was made, kept to counts, and set apart in one commit.
@@ -94,6 +99,6 @@ The choices that matter keep one rule in one place. An amount is written by one 
 ## Consequences
 
 - **Every agent's guard looks at all three records** (item 1, as amended). Between `3d11281` and the amendment the two older agents' guard did not look at this agent's record; no live call was made in that time.
-- **The fixed text has never met the model** (item 20). The first live `dev` run is its first test.
+- **The fixed text was written before it met the model** (item 20). Its first live `dev` run, on 2026-11-28, was its first test, and it is measured unchanged (item 49).
 - **A measured pair can count as having obeyed a line it did not obey** (item 37). The eval says how many such pairs a set has before it spends the set.
 - **`server/agents/tests/test_lender_demo.py` changed** (item 2), in the demo's commit alone.
