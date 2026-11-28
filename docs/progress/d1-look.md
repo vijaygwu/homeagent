@@ -21,7 +21,8 @@ Spec: `docs/specs/d1-look-of-the-screens.md`. Branch: `d1-look`, cut from `main`
 - 2026-11-27: More states of pages were photographed in scratch, each request they need answered by the scratch test itself: sign-up and its refusal, a proposal with its buttons, a refusal and the form that rejects it, a sign-up link in an owner's row, a page that could not be loaded, a replaced section. The screens were also looked at 1280, 1024 and 820 wide, and where the keyboard is.
 - 2026-11-27: The merge gate from a clean state, on `9054726`: `make check` exit 0 in 2,188 seconds, with 1,664 pytest tests, 259 Vitest tests and 18 Playwright tests. See "The two gates".
 - 2026-11-27: `make check-prod` from the same commit, with a clean working tree: exit 0 in 163 seconds.
-- 2026-11-27: The fourteen photographs of the gate's own run were looked at, one by one: see "The photographs". Then `make down`.
+- 2026-11-27: The fourteen photographs of that run were looked at, one by one: see "The photographs".
+- 2026-11-27: One new test had no comment above it that says what it protects. The comment was added, as `6768889`, and both gates were run again from a clean state on that commit: `make check` exit 0 in 2,139 seconds, with the same counts, and `make check-prod` exit 0 in 176 seconds. Twelve of the fourteen photographs of this run are the same files, byte for byte in size, as those looked at; the two that differ, the owners and the audit log, hold another company's id and other times, and were looked at again. Then `make down`.
 
 ## What the photographs changed
 
@@ -119,29 +120,31 @@ Not changed, by `git diff --name-only 63ea868`: `web/src/pages/BoardPacket.tsx`,
 
 ## The two gates
 
-Both ran on `9054726`, with a clean working tree before and after. The commits after it change this file alone.
+Both were run twice, each time from a clean state. The run that counts is the second, on `6768889`, the last commit that changes anything but this file. The first was on `9054726`; after it one comment was added above a test of `web/src/styles.test.ts`, which had none, and both gates were run again so that they stand for the last code. The working tree was clean before and after each. The commits after `6768889` change this file alone.
 
 **`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-d1`, in this order and without `make reset`:
 
-1. `make down`: exit 0, in 3 seconds.
-2. `git clean -Xdf -- server web`: exit 0.
-3. `docker compose --profile tools build --no-cache`: exit 0, in 56 seconds.
-4. `make up`: exit 0, in 18 seconds.
-5. `make check`: exit 0, in 2,188 seconds, which is 36 minutes 28 seconds. Another build's containers were running on the machine throughout.
+| Step | On `6768889` | On `9054726` |
+|---|---|---|
+| `make down` | exit 0, in 4 seconds | exit 0, in 3 seconds |
+| `git clean -Xdf -- server web` | exit 0 | exit 0 |
+| `docker compose --profile tools build --no-cache` | exit 0, in 48 seconds | exit 0, in 56 seconds |
+| `make up` | exit 0, in 17 seconds | exit 0, in 18 seconds |
+| `make check` | exit 0, in 2,139 seconds, which is 35 minutes 39 seconds | exit 0, in 2,188 seconds |
 
-What `make check` ran and counted:
+Another build's containers were running on the machine throughout both. What `make check` ran and counted on `6768889`, with the first run's figure where it differs:
 
 - `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
 - ruff: `All checks passed!`, 354 files already formatted. mypy: `Success: no issues found in 354 source files`.
-- pytest: `1664 passed in 1910.40s (0:31:50)`, as before this piece.
-- Biome: `Checked 77 files in 70ms. No fixes applied.`, with no warning; on `63ea868` it reported three for the style sheet. `tsc --noEmit`: no finding. Vitest: 259 passed in 21 files; 201 in 17 before this piece.
+- pytest: `1664 passed in 1860.45s (0:31:00)`, as before this piece; `1910.40s` in the first run.
+- Biome: `Checked 77 files in 65ms. No fixes applied.`, with no warning; on `63ea868` it reported three for the style sheet. `tsc --noEmit`: no finding. Vitest: 259 passed in 21 files; 201 in 17 before this piece.
 - `scripts/check_full_world.sh`: all 12 checks hold, after the first load and after the second.
 - `scripts/check_month_close.sh`: `adopt_budget ended executed` and, in the last pass, `(replayed)`; all 55 and all 37 checks hold for each month, and in the last pass all 55 and all 36.
 - `scripts/check_invoice_inbox.sh` and `scripts/check_documents.sh`: the file is the pinned one; 268 documents and 3,083 sections found as written, both times.
-- Playwright: `18 passed (18.6s)`: the nine files that existed, and the four of the look with nine tests. No timing check failed, so none was run a second time.
+- Playwright: `18 passed (19.7s)`: the nine files that existed, and the four of the look with nine tests; `18.6s` in the first run. No timing check failed in either run, so none was run a second time.
 - The run left fourteen photographs in `var/look/`, each written at its end, and the working tree as committed.
 
-**`make check-prod`**, from the same commit and a clean working tree, under `homeagent-d1-prod`: exit 0, in 163 seconds. The three loads gained 24,106, 4 and 0 audit entries; `verify_ledger` and `verify_statements` held for both months and `verify_documents` for 268 documents; the probe's five lines each said `probe: ok`; and `web/e2e/smoke.spec.ts`, with its one narrowed line, signed in through Chromium against the production image's built screens: `1 passed (1.1s)`. Afterwards no container and no volume of `homeagent-d1-prod` was left, and the development project's three containers were running as before.
+**`make check-prod`**, from the same commit and a clean working tree, under `homeagent-d1-prod`: exit 0, in 176 seconds on `6768889` and in 163 on `9054726`. Each time the three loads gained 24,106, 4 and 0 audit entries; `verify_ledger` and `verify_statements` held for both months and `verify_documents` for 268 documents; the probe's five lines each said `probe: ok`; and `web/e2e/smoke.spec.ts`, with its one narrowed line, signed in through Chromium against the production image's built screens: `1 passed (1.1s)`. Afterwards no container and no volume of `homeagent-d1-prod` was left, and the development project's three containers were running as before.
 
 Then `make down`.
 
@@ -246,7 +249,7 @@ Not broken on purpose, because they are held by a command and not by a test: a d
 
 ## The photographs
 
-The fourteen are in `var/look/`, which git ignores, written by the gate's own run of `web/e2e/zz-look.spec.ts`. Each is the window, 1440 by 960, from the top of the page. All fourteen were looked at after that run. The browser that takes them has no Inter and one weight of its own font, so nothing in them is bold, neither in the drawing photographed in the same container.
+The fourteen are in `var/look/`, which git ignores, written by the last gate's own run of `web/e2e/zz-look.spec.ts`, on `6768889`. Each is the window, 1440 by 960, from the top of the page. All fourteen were looked at after the first gate's run, and the two that the second run wrote otherwise were looked at again. The browser that takes them has no Inter and one weight of its own font, so nothing in them is bold, neither in the drawing photographed in the same container.
 
 Five are screens the drawing has. How each differs from it, and why:
 
