@@ -941,3 +941,26 @@ def test_load_demo_stops_at_a_step_of_the_year_or_the_packet_that_fails(
         f"CommandError: {line}"
     )
     assert "audit entries" not in ran.output
+
+
+@pytest.mark.django_db
+def test_steps_finds_the_company_again_as_a_whole_load_does(
+    stubs: Stubs, folder: Path, staff_password: str
+) -> None:
+    """Under `--steps N` the company this world was loaded into is found
+    again on a new disk, before the loader's step, as in a whole load: the
+    first steps alone also continue a load."""
+    assert load(folder).exit_code == 0
+    company = read_json(folder / ID_MAP_FILE)["company"]
+    (folder / ID_MAP_FILE).unlink()
+    (folder / LOAD_REPORT).unlink()
+
+    seen: list[Any] = []
+    stubs.during[2] = lambda: seen.append(read_json(folder / ID_MAP_FILE))
+    ran = run(folder, "--steps", "2", "--expect-entries", "0")
+    assert ran.exit_code == 0, ran.output
+    assert seen == [{"company": company}]
+    assert [name for name, _ in stubs.made] == ["generate_world", "load_world"]
+    assert ran.output.splitlines()[-1] == (
+        "load_demo: the first 2 of 52 steps ran; the company gained 0 audit entries"
+    )
