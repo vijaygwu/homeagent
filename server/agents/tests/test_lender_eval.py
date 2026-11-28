@@ -1658,10 +1658,15 @@ def test_a_measured_set_opens_only_after_a_dev_run_of_this_runner(
     old_dev_run(files, "20261128T100000000000Z", reply_calls=4)
     refused(4, 8)
 
-    # A run of `dev` with this runner: its lines hold `reply_calls` 3, and
-    # a measured set opens after it.
+    # A run of `dev` with this runner, in which the second questionnaire's
+    # reply is asked for twice: its lines hold `reply_calls` 3, its closing
+    # line says what was asked again, and its dearest case is the one with
+    # two calls, both in its cost.
+    good = right_answers()
+    api.replies = [by_call(world, {"dev-02": [good[:1], good]})[0]]
     ran = run(world, "dev")
     assert ran.exit_code == 0, ran.output
+    assert len(api.requests) == 3
     opened, closed = jsonl(files.lender_runs_record)[-2:]
     assert (opened["kind"], opened.get("event"), opened["reply_calls"]) == (
         "tuning",
@@ -1669,8 +1674,25 @@ def test_a_measured_set_opens_only_after_a_dev_run_of_this_runner(
         3,
     )
     assert (closed["event"], closed["reply_calls"]) == ("closed", 3)
-    assert (closed["asked_again"], closed["later_stood"]) == (0, 0)
-    ran = run(world, "test")
+    assert (closed["cases"], closed["drafted"]) == (2, 2)
+    assert (closed["asked_again"], closed["later_stood"]) == (1, 1)
+    assert closed["dearest_case_microusd"] == 2 * CALL_MICRO
+    api.replies = [world.oracle()]
+
+    # The test of money before a measured set keeps its sum: fifty times
+    # that run's dearest case, which held two calls, and one call of the
+    # largest size. One millionth of a dollar under it, nothing is opened.
+    lines_before = len(jsonl(files.lender_runs_record))
+    ran = run(world, "test", **{"--max-usd": "3.465999"})
+    assert ran.exit_code == 1, ran.output
+    assert (
+        f"50 times the dearest case of run {closed['run']} and one call of the "
+        "largest size can cost 3.466000 dollars"
+    ) in ran.output
+    assert len(jsonl(files.lender_runs_record)) == lines_before
+    assert len(api.requests) == 3
+    # With room for it, a measured set opens after that run.
+    ran = run(world, "test", **{"--max-usd": "3.466"})
     assert ran.output.splitlines()[0] == (
         f"run {run_id_of(ran)}: 4 questionnaires of test, model {MODEL}, fixed "
         f"text {CURRENT_LENDER_PROMPT.version}"
@@ -1682,7 +1704,7 @@ def test_a_measured_set_opens_only_after_a_dev_run_of_this_runner(
     page = files.lender_runs_document.read_text()
     assert (
         f"- Tuning run {closed['run']} on `dev`, with up to 3 calls for a reply: "
-        "asked again 0 questionnaires, a later reply stood for 0\n"
+        "asked again 1 questionnaires, a later reply stood for 1\n"
     ) in page
     assert "- Tuning runs on `dev`: 5, of which 5 reached the end" in page
     assert page.count("- Tuning run ") == 1

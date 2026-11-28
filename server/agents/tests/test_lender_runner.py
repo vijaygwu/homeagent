@@ -2117,26 +2117,32 @@ def test_a_questionnaire_finalized_between_two_calls_gets_nothing(desk: Desk) ->
     nothing between its calls to find that out;
     fails_when=the second call is not made, a proposal or a draft is
     written beside the person's answer sheet, or the run stops;
-    no_claim=the person's finalize is made by the scripted model, in the
-    test's own transaction. (S2-10)
+    no_claim=the person's finalize is made by the scripted model as its
+    first call returns, in the test's own transaction. (S2-10)
     """
     questionnaire_id = desk.take_in(TEN)
     manager = desk.world.actors["manager"]
 
     def finalizes(request: QuestionnaireRequest) -> Any:
-        """The second call: a manager finalizes just before it returns."""
+        """The first call: a manager finalizes as it returns a reply that
+        leaves questions out, so the questionnaire is finalized before the
+        second call is made."""
         answers = [not_found(number) for number in ALL]
         assert desk.finalize(questionnaire_id, answers, manager).outcome == "executed"
-        return reply_to(*ALL, said="Second")
+        return reply_to(1, 2, said="First")
 
-    model = ScriptedQuestionnaireModel(reply_to(1, 2, said="First"), finalizes)
+    model = ScriptedQuestionnaireModel(finalizes, reply_to(*ALL, said="Second"))
     before = table_counts()
     audit_before = AuditEntry.objects.count()
 
     (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
 
-    # The second call is made, and nothing of the run is kept.
+    # The second call is made all the same: the runner looks at nothing
+    # between its calls. The write finds the answer sheet, and nothing of
+    # the run is kept.
     assert len(model.requests) == 2
+    assert done.reply is not None and done.reply.draft is not None
+    assert len(done.reply.draft.answers) == 10
     assert (done.state, done.why) == (
         "finalized",
         "a person finalized it while the model was being called",
