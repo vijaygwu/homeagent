@@ -5,10 +5,14 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+import httpx2
 import pytest
 
 from actions.models import Agent, CommandResult
 from actions.tests.world import World, table_counts
+from agents import model as model_module
+from agents import report
+from agents.files import AgentFiles
 from agents.invoice import RETRY_PAUSES, RunStopped
 from agents.model import ModelNoAnswer, ModelRetryable
 from agents.models import BoardReportDraft
@@ -34,8 +38,16 @@ from agents.report_model import (
     ReportRequest,
     StandInReportModel,
     stand_in_reply,
+    stand_in_text,
 )
-from agents.report_sheet import BILLS_WAITING, CASH, OVER_BUDGET, OWNERS, RESULT
+from agents.report_sheet import (
+    BILLS_WAITING,
+    CASH,
+    OVER_BUDGET,
+    OWNERS,
+    RESULT,
+    report_sheet,
+)
 from agents.tests.report_support import (
     Office,
     Scripted,
@@ -46,15 +58,17 @@ from agents.tests.report_support import (
     record_bill,
     statements,
 )
-from agents.tests.support import manage
+from agents.tests.support import CannedTransport, jsonl, manage, message
 from conftest import agent_actor, executed, run_command
 from ledger.tests.closing import close
+from packets.content import PacketContentError
 from packets.models import BoardPacket
 from tenancy.models import Association
 from world.generator import dump_line
 from world.reports import PLANTED_LINES
 
 JANUARY = "2025-01"
+MODEL = "claude-opus-5-5"
 
 
 def _draft(office: Office, model: Any, month: str = JANUARY, **options: Any) -> Any:
@@ -250,10 +264,17 @@ def test_the_runner_takes_the_latest_closed_month_of_each_association(
     no_claim=the stand-in model; the fixture's two associations and two
     built here.
     """
-    one, two = build_office(world), build_office(world)
+    # Made in an order that is not the order of their names.
+    number = world.number()
+    one = build_office(world, name=f"Zebra Office {number}")
+    two = build_office(world, name=f"Alpha Office {number}")
+    assert str(one.association_id) < str(two.association_id)
     # The first office's latest closed month is February.
     close(one.admin, one.association_id, "2025-02")
-    offices = sorted((one, two), key=lambda office: _name(office))
+    offices = [two, one]
+    assert [_name(office) for office in offices] == sorted(
+        _name(office) for office in offices
+    )
     months = {one.association_id: "2025-02", two.association_id: JANUARY}
     fixture = world.company
 
@@ -541,6 +562,31 @@ def test_a_packet_made_during_the_call_leaves_no_draft(world: World) -> None:
 
 
 @pytest.mark.django_db
+def test_a_month_whose_sheet_cannot_be_built_is_not_drafted(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A closed month no packet could be made of is not drafted: the run
+    says why, calls no model, executes nothing and goes on."""
+    broken, fine = build_office(world), build_office(world)
+
+    def sheet(association_id: UUID, period: Any) -> Any:
+        if association_id == broken.association_id:
+            raise PacketContentError("the Operating account is out of balance")
+        return report_sheet(association_id, period)
+
+    monkeypatch.setattr(report, "report_sheet", sheet)
+    before = table_counts()
+    never = ScriptedReportModel()
+    waits = _draft(broken, never)
+    assert (waits.state, waits.why) == (
+        WAITING,
+        "the month's figures cannot be read (the Operating account is out of balance)",
+    )
+    assert never.requests == [] and table_counts() == before
+    assert _draft(fine, StandInReportModel()).outcome == "drafted"
+
+
+@pytest.mark.django_db
 def test_a_month_that_is_open_or_no_month_is_not_drafted(world: World) -> None:
     """A month that is not closed, and one the ledger does not have, are
     not drafted; an association of another company stops the run."""
@@ -629,6 +675,98 @@ def test_a_bill_cannot_act(world: World) -> None:
     new = set(CommandResult.objects.values_list("idempotency_key", flat=True)) - before
     assert {key.split(":")[1] for key in new} == {"create_agent", "log"}
     assert _stored(office) == {"drafts": 1, "proposals": 0, "packets": 0}
+
+
+@pytest.mark.django_db
+def test_a_live_run_goes_through_the_guard_and_leaves_its_line(
+    world: World,
+    files: AgentFiles,
+    marker_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """protects=a run with a real model is paid for through the spend guard
+    and leaves its line in this agent's tracked record before its first
+    request, and the reply's token counts are kept with the draft;
+    fails_when=a live run writes no `inbox` line, calls outside the guard,
+    or a run with the stand-in writes one;
+    no_claim=a canned transport stands in for the API; no live call.
+    """
+    office = build_office(world)
+    texts = [stand_in_text(item) for item in office.plan()]
+    lines_at_request: list[int] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        lines_at_request.append(len(jsonl(files.report_runs_record)))
+        return message(
+            {
+                "statements": [
+                    {"item": number, "text": text}
+                    for number, text in enumerate(texts, start=1)
+                ]
+            }
+        )
+
+    transport = CannedTransport(reply)
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+    ran = manage(
+        "draft_board_reports", "--company", str(world.company.id), "--model", MODEL
+    )
+    assert ran.exit_code == 0, ran.output
+    assert f"{_name(office)} {JANUARY}: drafted, proposal" in ran.output
+    assert len(transport.requests) == 1
+    # The line was there before the request was sent.
+    assert lines_at_request == [1]
+    (line,) = jsonl(files.report_runs_record)
+    assert line == {
+        "kind": "inbox",
+        "at": line["at"],
+        "model": MODEL,
+        "prompt_version": CURRENT_REPORT_PROMPT.version,
+    }
+    assert "Runs of `draft_board_reports` with a real model: 1" in (
+        files.report_runs_document.read_text()
+    )
+    # One attempt in the ledger, reserved and settled, for this month.
+    reserved, settled = jsonl(files.spend_ledger)
+    assert (reserved["type"], reserved["max_tokens"]) == ("reserved", 4_000)
+    assert reserved["for"] == {
+        "association": str(office.association_id),
+        "month": JANUARY,
+    }
+    assert settled["attempt"] == reserved["attempt"]
+    draft = office.draft_of()
+    assert draft is not None
+    assert (draft.model, draft.prompt_version) == (MODEL, CURRENT_REPORT_PROMPT.version)
+    assert (
+        draft.input_tokens,
+        draft.output_tokens,
+        draft.cache_read_tokens,
+        draft.cache_write_tokens,
+    ) == (120, 80, 900, 0)
+    assert draft.note == "\n\n".join(texts)
+
+    # A run with the stand-in writes no line, and a live id with no key
+    # stops before any line is written.
+    other = build_office(world)
+    assert (
+        manage(
+            "draft_board_reports",
+            "--company",
+            str(world.company.id),
+            "--model",
+            "stand-in",
+        ).exit_code
+        == 0
+    )
+    assert other.draft_of() is not None
+    assert len(jsonl(files.report_runs_record)) == 1
+    third = build_office(world)
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    no_key = manage(
+        "draft_board_reports", "--company", str(world.company.id), "--model", MODEL
+    )
+    assert no_key.exit_code == 1 and "ANTHROPIC_API_KEY is not set" in no_key.output
+    assert len(jsonl(files.report_runs_record)) == 1 and third.draft_of() is None
 
 
 # --- BR-10: the seeding command ------------------------------------------------------

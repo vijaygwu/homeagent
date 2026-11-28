@@ -66,6 +66,7 @@ from agents.report_model import (
 from agents.report_sheet import Item, Sheet, report_plan, report_sheet
 from ledger.models import Fund, Period
 from packets.commands.make_board_packet import first_day_of
+from packets.content import PacketContentError
 from packets.models import BoardPacket
 from tenancy.context import set_company
 from tenancy.models import Association
@@ -85,8 +86,8 @@ ALREADY_DRAFTED_CODES = ("already_drafted", "duplicate", "key_reuse_mismatch")
 # logged, a report or a month that needs a person. `skipped`: the month has
 # a draft or a packet, so nothing is done. `waiting`: the level of
 # `make_board_packet` there is `off` or `auto`, so nothing is done until it
-# is changed. `open`: the month is not closed, or is no month of the
-# ledger. `left`: the model call failed three times, the month has no draft
+# is changed, or the month's sheet cannot be built. `open`: the month is
+# not closed, or is no month of the ledger. `left`: the model call failed three times, the month has no draft
 # and a later run takes it up again.
 DRAFTED = "drafted"
 SKIPPED = "skipped"
@@ -99,6 +100,7 @@ HAS_PACKET = "a packet of the month was made already"
 LEVEL_OFF = f"agents are switched off for {MAKE_COMMAND} there"
 LEVEL_AUTO = f"the level of {MAKE_COMMAND} is auto there, and this agent only proposes"
 NO_CLOSED_MONTH = "it has no closed month yet"
+NO_SHEET = "the month's figures cannot be read"
 
 
 def system_actor(company_id: UUID) -> Actor:
@@ -351,9 +353,15 @@ def _draft_one(
         refused = why_not(association_id, period)
         if refused is not None:
             return Drafted(association_id, month, refused[0], name, why=refused[1])
+        try:
+            sheet = report_sheet(association_id, period)
+        except PacketContentError as exc:
+            # A month no packet could be made of: nothing to draft from.
+            return Drafted(
+                association_id, month, WAITING, name, why=f"{NO_SHEET} ({exc})"
+            )
         # Only now, so that a month that is passed over executes nothing.
         agent = _agent(company_id)
-        sheet = report_sheet(association_id, period)
         items = report_plan(sheet)
         purpose = (
             {"association": str(association_id), "month": month}

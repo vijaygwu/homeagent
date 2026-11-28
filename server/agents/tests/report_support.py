@@ -38,7 +38,7 @@ from agents.spend import Clock, SpendGuard
 from agents.tests.support import HELD
 from conftest import executed
 from ledger.models import Period
-from ledger.tests.books import Books, new_books
+from ledger.tests.books import Books, books_of, new_association, set_up_payload
 from ledger.tests.closing import close
 from ledger.tests.documents import bill, invoice_payload, pay
 from ledger.tests.payments import approve, pay_bill
@@ -226,11 +226,22 @@ def record_bill(
 
 
 def build_office(
-    world: World, *, budget: bool = True, close_january: bool = True
+    world: World,
+    *,
+    budget: bool = True,
+    close_january: bool = True,
+    name: str | None = None,
 ) -> Office:
-    """Build the office's association through commands, as the admin."""
+    """Build the office's association through commands, as the admin,
+    under a name of its own unless one is given."""
     admin = world.admin
-    books = new_books(admin, operating=500_000, reserve=900_000)
+    association_id = new_association(admin, name)
+    executed(
+        "set_up_ledger",
+        set_up_payload(association_id, "2025-01", 500_000, 900_000),
+        admin,
+    )
+    books = books_of(association_id)
     units = (
         world.fresh_unit(books.association_id),
         world.fresh_unit(books.association_id),

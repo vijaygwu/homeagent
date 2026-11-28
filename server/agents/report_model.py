@@ -614,13 +614,13 @@ class AnthropicReportModel(AnthropicStructuredModel):
 STAND_IN_SENTENCES = {
     CASH: "What the funds held.",
     RESULT: "How the operating fund came out.",
-    OVER_BUDGET: "{account} is well over its budget of the year so far.",
+    OVER_BUDGET: "{account} is well over its budget.",
     OWNERS: "What owners owe.",
     BILLS_WAITING: "The bills that wait.",
 }
 STAND_IN_NO_HOME_OWES = "No home owes anything."
 STAND_IN_BILLS = {
-    OVER_BUDGET: "Its largest bills of the year so far came from {vendors}.",
+    OVER_BUDGET: "Its largest bills came from {vendors}.",
     BILLS_WAITING: "The largest bill that waits came from {vendors}.",
 }
 

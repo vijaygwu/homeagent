@@ -664,10 +664,10 @@ def test_the_stand_in_passes_every_check() -> None:
     )
     assert result.startswith("How the operating fund came out. Text of result_month")
     assert over == (
-        "Plumbing is well over its budget of the year so far. "
+        "Plumbing is well over its budget. "
         "Text of spent_ytd.6200: 6,000.00. Text of budget_ytd.6200: 1,000.00. "
-        "Text of over_ytd.6200: 5,000.00. Its largest bills of the year so far "
-        "came from Robinson Group and Lee, Hall and Sons."
+        "Text of over_ytd.6200: 5,000.00. Its largest bills came from Robinson "
+        "Group and Lee, Hall and Sons."
     )
     assert owners == (
         "What owners owe. Text of owners.units_owing: 1. Text of owners.owed: 300.00."
@@ -710,8 +710,8 @@ def test_the_stand_in_passes_on_real_books(world: World) -> None:
         "What the funds held. Cash of the Operating fund at the month's end: "
         "4,900.00. Cash of the Reserve fund at the month's end: 6,000.00."
     )
-    assert texts[2].startswith("Roofing is well over its budget of the year so far.")
-    assert texts[3].startswith("Plumbing is well over its budget of the year so far.")
+    assert texts[2].startswith("Roofing is well over its budget. Roofing, spent")
+    assert texts[3].startswith("Plumbing is well over its budget. Plumbing, spent")
     assert any(
         name.startswith(ROBINSON) and name in texts[3] for name in office.vendors
     )
