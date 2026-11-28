@@ -7,9 +7,10 @@ import {
   signInAsAdmin,
   watchRequests,
 } from "./zz-staff";
+import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13):
-// fourteen screens at 1440 by 960, written to var/look/ at the top of the
+// sixteen screens at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
 // test compares pictures. Of a screen this file checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -17,7 +18,7 @@ import {
 // and it issues no command.
 const LOOK_DIR = "/repo/var/look";
 
-// The fourteen photographs, in the order they are taken.
+// The sixteen photographs, in the order they are taken.
 const NAMES = [
   "01-sign-in",
   "02-associations",
@@ -33,6 +34,8 @@ const NAMES = [
   "12-audit-log",
   "13-invoice-inbox",
   "14-owner-home",
+  "21-vendors",
+  "22-vendor",
 ];
 
 // The photographs this run has taken, by name.
@@ -163,10 +166,48 @@ test("photographs an owner's home", async ({ page }) => {
   await photograph(page, "14-owner-home");
 });
 
-// protects=a run leaves all fourteen photographs, so that none the founder looks at is an older run's;
+// protects=the founder can look at the list of the vendors and at one vendor's page as they are drawn, with the world's data in them;
+// fails_when=a screen does not show its heading or its table, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only, at one size of window; the vendor is the one zz-vendor-choice.ts chooses from the world's files, and a page longer than the window is photographed from its top.
+test("photographs the vendors and one vendor's page", async ({ page }) => {
+  const made = watchRequests(page);
+  const chosen = chooseVendor();
+  expect(chosen.name).toBeTruthy();
+  const heading = (text: string) =>
+    page.getByRole("heading", { name: text, exact: true, level: 1 });
+
+  await signInAsAdmin(page);
+  await page.goto("/vendors");
+  await expect(heading("Vendors")).toBeVisible();
+  await page.locator("table.vendors tbody tr").first().waitFor();
+  await photograph(page, "21-vendors");
+
+  // The vendor the helper chooses, found by its name and opened by its
+  // link, with its three tables shown.
+  await page.getByLabel("Search vendors").fill(chosen.name);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .locator("table.vendors")
+    .getByRole("link", { name: chosen.name, exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/vendors\/[0-9a-f-]{36}$/);
+  await expect(heading(chosen.name)).toBeVisible();
+  await page.getByRole("table", { name: "By association" }).waitFor();
+  await page.getByRole("table", { name: "By month" }).waitFor();
+  await page
+    .getByRole("table", { name: "Bills", exact: true })
+    .locator("tbody tr")
+    .first()
+    .waitFor();
+  await photograph(page, "22-vendor");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=a run leaves all sixteen photographs, so that none the founder looks at is an older run's;
 // fails_when=a photograph was not taken in this run, was taken out of order or twice, or its file is missing or empty;
 // no_claim=what a photograph shows is not looked at.
-test("leaves the fourteen photographs in var/look", () => {
+test("leaves the sixteen photographs in var/look", () => {
   expect(taken).toEqual(NAMES);
   for (const name of NAMES) {
     expect(statSync(`${LOOK_DIR}/${name}.png`).size, name).toBeGreaterThan(0);

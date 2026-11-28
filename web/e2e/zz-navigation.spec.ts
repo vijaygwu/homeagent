@@ -24,9 +24,10 @@ const TABS: [string, string, string][] = [
   ["Documents", "documents", "Documents"],
 ];
 
-// The three links of the side navigation, in order.
+// The four links of the side navigation, in order.
 const PLACES: [string, string, string][] = [
   ["Associations", "/associations", "Associations"],
+  ["Vendors", "/vendors", "Vendors"],
   ["Invoice inbox", "/invoices", "Invoice inbox"],
   ["Audit log", "/audit", "Audit log"],
 ];

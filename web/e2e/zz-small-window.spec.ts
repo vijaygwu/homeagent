@@ -25,7 +25,7 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
 }
 
 // protects=a person can use the staff's sign-in and the associations on a telephone: nothing is cut off sideways, and the navigation is all there;
-// fails_when=at 390 by 844 the document is wider than the window on sign-in or on the associations, the sign-in card is wider than the window, one of the three links, the brand, the email or Sign out is not shown, or the tabs push the page sideways;
+// fails_when=at 390 by 844 the document is wider than the window on sign-in or on the associations, the sign-in card is wider than the window, one of the four links, the brand, the email or Sign out is not shown, or the tabs push the page sideways;
 // no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is not tried by hand here.
 test("at 390 by 844 the staff's sign-in and the associations fit the window", async ({
   page,
@@ -43,13 +43,18 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   expect((card?.x ?? 0) + (card?.width ?? 0)).toBeLessThanOrEqual(SMALL.width);
 
   // The associations: the navigation is a bar across the top, with the
-  // brand, the three links, who is signed in and Sign out.
+  // brand, the four links, who is signed in and Sign out.
   await signInAsAdmin(page);
   const under = await associationPath(page);
   await expectNoSidewaysScroll(page, "the associations");
   const header = page.locator("header.app-header");
   const main = page.getByRole("navigation", { name: "Main", exact: true });
-  for (const words of ["Associations", "Invoice inbox", "Audit log"]) {
+  for (const words of [
+    "Associations",
+    "Vendors",
+    "Invoice inbox",
+    "Audit log",
+  ]) {
     const link = main.getByRole("link", { name: words, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toBeInViewport({ ratio: 1 });
