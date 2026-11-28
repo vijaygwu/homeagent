@@ -445,6 +445,22 @@ test("main is held to no width, and sign-in is a card of at most 380px", () => {
 test("on paper nothing of the navigation shows, no card is a card and nothing scrolls", () => {
   const paper = printRules();
   expect(ruleOf("header.app-header", paper).get("display")).toBe("none");
+  // The header is named with each class a rule lays it out by on a screen:
+  // a rule that names fewer would be outranked, and the header would print.
+  const laidOut = [...screenRules().matchAll(/([^{}]+)\{[^{}]*\}/g)]
+    .flatMap(([, selectors]) => (selectors ?? "").split(","))
+    .map((selector) => selector.trim())
+    .filter((selector) => /^\.app-header(\.[a-z-]+)*$/.test(selector));
+  expect([...new Set(laidOut)].sort()).toEqual([
+    ".app-header",
+    ".app-header.side",
+    ".app-header.top",
+  ]);
+  for (const selector of laidOut) {
+    expect(ruleOf(`header${selector}`, paper).get("display"), selector).toBe(
+      "none",
+    );
+  }
   expect(ruleOf("nav.tabs", paper).get("display")).toBe("none");
   expect(ruleOf("body", paper).get("background")).toBe("none");
 
