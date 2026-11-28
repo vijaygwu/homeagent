@@ -109,7 +109,7 @@ These pairs of text and ground each have a contrast of at least 4.5 to 1, worked
 `signedInPage` draws three things, none of which asks the server anything:
 
 1. **The side navigation.** It is the element `<header className="app-header side">`, so that what hides the header in print hides it. It holds, in this order: `span.brand`, with a mark drawn in SVG in the code before the word `homeagent`; `<nav aria-label="Main">` with three links, **Associations** to `/associations`, **Invoice inbox** to `/invoices` and **Audit log** to `/audit`, each with a small icon drawn in SVG in the code; `span.who` with the signed-in email; and the **Sign out** button. The link of the place a person is in has `aria-current="page"` and is drawn filled: **Associations** on `/associations` and on every path under it, **Invoice inbox** on `/invoices`, **Audit log** on `/audit`. The other two have no `aria-current`.
-2. **The tabs of an association.** On a path under `/associations/:associationId/`, `<nav aria-label="Association">` holds seven links in this order, to that association's pages: **Trial balance** (`trial-balance`), **Bills** (`bills`), **Bank** (`bank`), **Statements** (`statements`), **Packets** (`board-packets`), **Owners** (`owners`), **Documents** (`documents`). Exactly one has `aria-current="page"`: the one whose page it is, with **Packets** on `board-packets/:packetId` and **Documents** on `documents/:documentId`. It is drawn by the shell from the path alone, above `<main>` and outside it, and not by a page. On `/associations`, `/invoices` and `/audit` there is no such `nav`.
+2. **The tabs of an association.** On a path under `/associations/:associationId/`, `<nav aria-label="Association">` holds eight links in this order, to that association's pages: **Trial balance** (`trial-balance`), **Bills** (`bills`), **Bank** (`bank`), **Close** (`close`), **Statements** (`statements`), **Packets** (`board-packets`), **Owners** (`owners`), **Documents** (`documents`). Exactly one has `aria-current="page"`: the one whose page it is, with **Packets** on `board-packets/:packetId` and **Documents** on `documents/:documentId`. It is drawn by the shell from the path alone, above `<main>` and outside it, and not by a page. On `/associations`, `/invoices` and `/audit` there is no such `nav`.
 3. **`<main>`**, with the page, as wide as the window allows. A sign-in or sign-up page is not drawn by the shell: its own `main.signin` is the card.
 
 A mark and an icon are `aria-hidden` and hold no text. A link's name is its words.
@@ -148,7 +148,7 @@ A page's markup changes only where the stylesheet alone cannot give the look, an
 | A month | open | blue |
 | A month | closed | green |
 | Bank | Reconciled | green |
-| Trial balance, bank, statements, a packet | In balance, Agrees with the books | green, by the stylesheet on `p.in-balance`, with no class added |
+| Trial balance, bank, statements, a packet, the close desk | In balance, Agrees with the books | green, by the stylesheet on `p.in-balance`, with no class added |
 | Bank | Not reconciled, Needs reconciling again | amber |
 | Owners | Active | green |
 | Owners | Disabled, No login | grey |
@@ -163,6 +163,14 @@ A page's markup changes only where the stylesheet alone cannot give the look, an
 | Drafted reports | Made as drafted | green |
 | Drafted reports | Not used | grey |
 | Agents | a run's outcome | the pill its agent's own page gives that state |
+| Close desk | a condition: Holds | green |
+| Close desk | a condition: Stops the close | amber |
+| Close desk | Waiting, Out of date, Needs a person | amber |
+| Close desk | Closed | green |
+| Close desk | Not used | grey |
+| Close desk | a step: Proposed | blue |
+| Close desk | a step: Approved | green |
+| Close desk | a step: Rejected | grey |
 | Anywhere | any other state | grey |
 
 Blue is `--primary-ink` on `--primary-tint`, green `--green-ink` on `--green-tint`, amber `--amber-ink` on `--amber-tint`, grey `--muted` on `--line-soft`. Where a page shows one of these words in another case, the table means that page's own text, which is not changed. Where a page shows the word inside a sentence, there is no pill.
@@ -183,17 +191,19 @@ Blue is `--primary-ink` on `--primary-tint`, green `--green-ink` on `--green-tin
 2. to 13., signed in as the admin: the associations; of `assoc-001` the trial balance, bills, bank, statements, packets, the packet of the list's first row, owners, documents and the document of the list's first row; the audit log; and the invoice inbox with the email whose status is **Approved** open, so that the agent's coding shows;
 14. the owner's home, with every request to `/api/portal/` answered by the test itself (`page.route`), with made-up values written in the test.
 
-It checks no more than that each shows its heading. Its name puts it after the files that change the world, and it issues no command. Every other new Playwright file is named `zz-…` too and issues no command. No Compose file is changed.
+It checks no more than that each shows its heading. Its name puts it after the files that change the world, and it issues no command. Every other new Playwright file of this piece is named `zz-…` too and issues no command. One later file is the exception: the close desk's own browser file, `web/e2e-close/close-desk.spec.ts`, is not named `zz-…`, runs alone after all the others, issues commands, and writes two photographs, `28-close-desk-waiting` and `29-close-desk-closed`. No Compose file is changed.
+
+More photographs came with later pieces. On `main`, `zz-look.spec.ts` writes twenty-three, `01` to `23`; the repairs piece adds `24` to `27`; and the close desk's own file writes `28` and `29` (amended 2026-11-28 by `docs/specs/m4-5-1-close-desk.md`, as are the eight tabs and the eleven routes above).
 
 ### What the founder should see
 
-After `make check`, at `http://localhost:<HA_WEB_PORT>`: sign-in as one card; then the associations in a card, with the navigation at the left and **Associations** filled; a trial balance of Taylor Homeowners Association with the seven tabs and **Trial balance** marked, each fund in a card; the invoice inbox with the agent's coding as a list with ticks. The fourteen photographs are in `var/look/`.
+After `make check`, at `http://localhost:<HA_WEB_PORT>`: sign-in as one card; then the associations in a card, with the navigation at the left and **Associations** filled; a trial balance of Taylor Homeowners Association with the eight tabs and **Trial balance** marked, each fund in a card; the invoice inbox with the agent's coding as a list with ticks. The photographs are in `var/look/`.
 
 ## Acceptance Criteria
 
 - **D1-1.** Each of the thirteen staff routes that draws a page but `/signin` is drawn inside the shell. The `main` the shell draws is held to no width on screen or in print; `main.signin` is the card.
-- **D1-2.** `header.app-header` of the staff's shell holds `span.brand`, `nav` named **Main** with the three links and their addresses, `span.who` and **Sign out**. On `/associations`, on each of the nine routes of an association, on `/invoices` and on `/audit`, exactly one of the three links has `aria-current="page"`, and it is the one this spec names.
-- **D1-3.** On each of the nine routes under `/associations/:associationId/`, `nav` named **Association** holds the seven links in order with that association's addresses, exactly one has `aria-current="page"`, and it is the one this spec names. On `/associations`, `/invoices` and `/audit` there is no such `nav`. It is outside `main`.
+- **D1-2.** `header.app-header` of the staff's shell holds `span.brand`, `nav` named **Main** with the three links and their addresses, `span.who` and **Sign out**. On `/associations`, on each of the eleven routes of an association, on `/invoices` and on `/audit`, exactly one of the three links has `aria-current="page"`, and it is the one this spec names.
+- **D1-3.** On each of the eleven routes under `/associations/:associationId/`, `nav` named **Association** holds the eight links in order with that association's addresses, exactly one has `aria-current="page"`, and it is the one this spec names. On `/associations`, `/invoices` and `/audit` there is no such `nav`. It is outside `main`.
 - **D1-4.** The shell asks the server nothing. A test draws `<App />` at `/associations` and at a trial balance, and the requests made are exactly those the same test lists from the commit the branch was cut from: for the session and its token, and for the page's own data.
 - **D1-5.** The stylesheet's first block names the values of the table, with those values or darker inks that the choices record. Outside that block the stylesheet writes no colour, as "The values" defines one.
 - **D1-6.** Each pair listed under "The values" has a contrast of at least 4.5 to 1, worked out from the stylesheet's own values.
@@ -203,7 +213,7 @@ After `make check`, at `http://localhost:<HA_WEB_PORT>`: sign-in as one card; th
 - **D1-10.** At 390 by 844, the staff's sign-in, the associations and the owner's home (its requests answered by the test) have `document.documentElement.scrollWidth` no greater than the window's width, and on the associations the three links of **Main** are visible.
 - **D1-11.** Every existing Vitest and Playwright test passes. An existing test is changed only as rule 3 allows, and each change is listed.
 - **D1-12.** No word is added: for each of the five pages `Associations`, `TrialBalance`, `Bills`, `InvoiceInbox` and `PortalHome`, a test draws the app at the page's address, as the tests that draw `<App />` do, and the owner's home as `PortalApp.test.tsx` draws it, and finds the text of `main` equal to what it is on the commit the branch was cut from, written out in the test. The lender questionnaire's branch adds a link to the associations; whoever merges the two brings that test's text up to date.
-- **D1-13.** `web/e2e/zz-look.spec.ts` passes and leaves fourteen photographs in `var/look/`.
+- **D1-13.** `web/e2e/zz-look.spec.ts` passes and leaves its photographs in `var/look/`: fourteen when this piece was built, twenty-three on `main` today, and twenty-seven with the repairs piece. The close desk's own browser file leaves `28` and `29`.
 - **D1-14.** `make check` exits 0 from a clean state, and `make check-prod` exits 0 from the same commit with a clean working tree.
 - **D1-15.** Nothing under `server/`, `db/`, `scripts/` or `docs/hosting/`, no Compose file, no `Dockerfile`, the `Makefile`, `web/openapi.json`, `web/src/api/`, `web/src/pages/statementTables.tsx` and `web/src/pages/board-packet-v1.sample.json` is changed.
 
