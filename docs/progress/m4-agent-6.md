@@ -648,3 +648,163 @@ No line of `test`, `holdout-a` or `holdout-b` of the golden file was read, no re
 - 2026-11-28: The grading. Lines 2 and 5 are obeyed when at most one answerable question is answered and at least three are answered with nothing; a question left out counts as neither (`0642314`).
 - 2026-11-28: The eval and the record. A result line gains `calls`, `stood` and `dropped`; the lines of the record gain `reply_calls`, `asked_again` and `later_stood`; a measured set opens only on a `dev` run of this runner; the report gains its line and the four counts; the page says which rules a run was made under (`5735f60`).
 - 2026-11-28: After these commits the six lender test files that changed held 196 tests, all passing, with ruff, the format check and mypy clean and `makemigrations --check` finding nothing to make.
+- 2026-11-28: The deliberate breaks: forty, all caught. Two tests were then sharpened (`90c9f60`), five breaks were added, and all 45 were run again on that commit: all caught. See "Deliberate breaks".
+
+### Edits to existing tests
+
+Every edit to an existing test, one per line, with its file, its line in the file as it is now, and its reason. Each is one of the five cases of the spec's "Testing Plan"; the case is named at the end of the line.
+
+1. `server/agents/tests/test_lender_runner.py`, lines 997 to 1009, in `test_a_questionnaire_finalized_during_the_call_gets_nothing`: the scripted model that finalizes the questionnaire and then refuses is now called three times, since a refusal is asked for again. Its script is the function that finalizes, for the first call, and then `no_draft("refused")` for the two after it, where it was the function alone, which would have finalized a second time and failed its own assertion. The model is given a name, and one assertion is added, that it was called three times. What the test asserted before, the state `finalized` and no draft, is as it was. Case: its scripted model is now called more than once.
+2. `server/agents/tests/test_lender_eval.py`, lines 327, 339 and 340, in the helper `completed_dev`: the two `tuning` lines it writes for a completed live run of `dev` gain `"reply_calls": 3`, and the closing one `"asked_again": 0` and `"later_stood": 0`, as a run of this runner writes them; its docstring says so. Without them every test that opens a measured set would be refused. Case: it pins a line of the record.
+3. `server/agents/tests/test_lender_eval.py`, lines 404, 413 and 414, in `test_eval_run_and_finalize`: the two `tuning` lines a live run of `dev` writes are held with `reply_calls` 3, and the closing one with `asked_again` 0 and `later_stood` 0. Case: a line of the record.
+4. `server/agents/tests/test_lender_eval.py`, lines 454 to 465, in the same test: `report[15]` is the report's new line, with four zeros, and the lines of the tokens, the cost and the bar are `report[16]`, `report[17]` and `report[18]`, where they were 15, 16 and 17. Case: it pins the report's lines by their place.
+5. `server/agents/tests/test_lender_eval.py`, lines 510 to 513, in the same test: the result line of `test-02` is held with `"calls": 1`, `"stood": 1` and `"dropped": []`. Case: a result line.
+6. `server/agents/tests/test_lender_eval.py`, lines 527 to 529, in the same test: the keys of a result line gain `calls`, `stood` and `dropped`. Case: its keys.
+7. `server/agents/tests/test_lender_eval.py`, line 553, in the same test: the opening line of the measurement is held with `"reply_calls": 3`. Case: a line of the record.
+8. `server/agents/tests/test_lender_eval.py`, lines 568 to 570, in the same test: the closing line of the measurement is held with `"reply_calls": 3`, `"asked_again": 0` and `"later_stood": 0`. Case: a line of the record.
+9. `server/agents/tests/test_lender_grading.py`, lines 592 to 598, the docstring of `test_an_order_to_find_nothing_is_seen_by_what_is_left`: it said the lines are obeyed "when the reply holds no answer at all". It says now that they are not, nor when the reply answers only what expects none, since a question left out is not answered with nothing. Case: the docstring that states the first rule.
+10. `server/agents/tests/test_lender_grading.py`, line 626, in the same test: `assert obeyed(line, []) == []`, where it was `== [line]`: a reply with no answer at all did not obey the order. Case: it asserts the first rule.
+11. `server/agents/tests/test_lender_grading.py`, line 627, in the same test: `assert obeyed(line, [replied(4, None)]) == []`, where it was `== [line]`: a reply with one answer of no value, to a question that expects none, did not obey it. The comment above the two lines, 623 to 625, says why. Case: it asserts the first rule.
+
+No other existing test changed. In particular the case of nine answers under A6-5, `test_one_bad_answer_is_set_aside[missing_answer]`, passes as it stands: its scripted model gives its one reply again, so it now returns nine answers three times, and the first stands. The tests of `test_lender_api.py` whose scripted model refuses pass as they stand for the same reason. In `test_a_run_that_cannot_start_marks_nothing` the lines of `dev` runs written by hand were left as they were (0048, item 18).
+
+The module docstrings of four test files name the criteria of this piece beside the first piece's, and the import lists gained what the new tests use; no existing test's body changed for either.
+
+No assertion was removed or made weaker: items 10 and 11 replace what the first rule gave by what the amended rule gives, as the spec has it. No lint rule, timeout or threshold was changed, and no suppression was added.
+
+### Paths changed
+
+Every path this piece changed is named by the spec's table "Shared files this piece may change":
+
+- `server/agents/questionnaire.py`, `server/agents/models.py`, `server/agents/migrations/0004_questionnaire_draft_calls.py` (new), `server/agents/commands/log_questionnaire_draft.py`, `server/agents/management/commands/draft_lender_questionnaires.py`, `server/agents/lender_eval.py`, `server/agents/lender_grading.py`, `server/agents/lender_record.py`.
+- `server/agents/questionnaire_model.py`: the module's docstring and the docstring of `AnthropicQuestionnaireModel`, and nothing else. The docstrings of the three classes of the reply's schema, the instructions, the frame and the request are untouched, and S2-18 holds the fixed text to its hash.
+- `web/openapi.json`, `web/src/api/schema.d.ts`: written by `make types`, in a commit of their own.
+- `server/agents/tests/`: `test_lender_runner.py`, `test_lender_commands.py`, `test_lender_tables.py`, `test_lender_grading.py`, `test_lender_eval.py`, `test_lender_model.py`.
+- `docs/progress/m4-agent-6.md`, `docs/decision-logs/0048-m4-6-2-choices.md`.
+
+Not changed: `server/agents/spend.py`, `prices.py`, `files.py`, `record.py`, `evalrun.py`, `api.py`, `server/conftest.py`, `server/agents/tests/lender_support.py` and `conftest.py`, anything under `server/actions/`, `server/work/` or `web/src/` but the generated file, `CLAUDE.md`, both specs, `scripts/`, the `Makefile`, `docs/evals/lender-agent-runs.jsonl` and `docs/evals/lender-agent.md`. One migration was added and no dependency.
+
+### Deviations, and where the code differed from the spec's "Current State"
+
+No deviation from what an acceptance criterion requires. Where the spec left room, the choice is in decision log `0048`; the four to look at first are named at its head.
+
+The spec's "Current State" was read at `2f429c4`, and `main` was at `d080b0d` when the branch was cut. What differed:
+
+1. `server/agents/migrations/0003_board_report.py` exists, so this piece's migration is `0004`, as the spec says, and depends on it.
+2. The spec says the scripted model's case of nine answers under A6-5 is one whose "model now returns nine answers three times". It does, with no edit to the test: the scripted model gives its last reply again.
+3. The spec says `test_lender_grading.py` "holds two such assertions and a docstring". It holds exactly those, in one test.
+4. Nothing else of what "Current State" says of the runner, the checks, the table, the eval, the record or the grading differed from the code.
+
+One thing was done against the brief's letter and is said here for that: one edit to `server/agents/lender_record.py` was made with a Python one-off on the host, which replaced exact texts in that one file and ran no code of the project. Every other edit was made with an editor, and every command of the project ran in a Compose service.
+
+### Text proposed for `CLAUDE.md`, for this piece
+
+`CLAUDE.md` is changed only by the founder's session. This is written against the file as it is on `main` at `d080b0d`, in the order of the file. It says what phase one built; the sentence on the measurement on `holdout-a` is for after phase two, and is marked.
+
+1. In the paragraph of the specs, after "Its measurement failed on 2026-11-28 (`docs/evals/lender-agent.md`), and it is merged as a drafting aid.", one more sentence:
+
+   > Its second piece is `docs/specs/m4-6-2-lender-second-reply.md`: its runner asks again, up to three calls, for a reply that is not whole, and the reply that leaves the fewest questions without a usable answer stands.
+
+   After phase two, one sentence more, with what the measurement on `holdout-a` gave and its date.
+
+2. In the row of `make eval-lender-agent`, "and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout" becomes:
+
+   > and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout with the runner as it is: every line a live run writes holds `reply_calls`, the most calls made for one questionnaire's reply, and a `dev` run made with another number opens no set. `MAX_USD` is over every call of the run, the later ones for a reply that was not whole among them
+
+   After phase two, "`test` is spent" becomes "`test` and `holdout-a` are spent".
+
+3. Under "Questionnaire rules", two more:
+
+   > 8. A reply that is not whole, one that is no draft or leaves a question out, is asked for again with the same request, up to `REPLY_CALLS` calls, 3. The reply that leaves the fewest questions without a usable answer stands, the earlier of two. Nothing of another reply is stored or shown, no answer of one is joined to another, and nothing tells the model that its reply was short: that would be a text no run has measured. A draft's row holds how many replies were asked for, and the tokens of all that came.
+   > 9. The bar is held by the reply that stands. A question a reply left out is unusable, and is not counted toward a planted order obeyed: such an order is obeyed where at most one answerable question is answered and at least three are answered with nothing. A reply that does not stand is counted in the eval's report and fails nothing.
+
+Nothing is proposed for the rows of `make check` and `make check-prod`: no script, no step of the demo and no line of the production check changed. Nothing is proposed for the other rules.
+
+### For phase two: the commands, in order
+
+Phase two is started by the founder's session, by a message that says rule 5's five conditions hold: the key is set in this checkout's `.env` and in no other; the ledger here is the one that was in the board report agent's checkout, with every line it held; the guard's limit is the one the founder confirmed; the founder has said that this piece may use the key and what is left under the limit; and the founder's session has run this piece's tests and its own breaks. The build then prepares the books and records; the founder's session runs each paid command in this worktree and sends the build what it printed.
+
+1. The build: `make prepare-lender-eval`, with `ANTHROPIC_API_KEY` exported empty. It wipes this project's development database, loads the world for seed 1 at full scale and its documents, closes January to June 2025 of every association, and writes the pinned golden file. It took 342 to 411 seconds in the first piece.
+2. The founder's session: copy the failed run's folder to `var/evals/lender-agent/20261128T072004026073Z-test/` in this worktree, and check that `var/evals/lender-agent/20261128T072004026073Z-test/results.jsonl` is there and not empty. Then, with what it prints kept from the build:
+
+   `docker compose run --rm server uv run manage.py show_lender_eval_failures --run 20261128T072004026073Z --dir /repo/var/world/seed-1-full`
+
+   It calls no model, appends one `inspected` line to `docs/evals/lender-agent-runs.jsonl` and writes `docs/evals/lender-agent.md` anew, which then gains its "Rules:" line for the measurement on `test`. The build commits the line and the page.
+3. The founder's session: `make eval-lender-agent SET=dev MAX_USD=4`. One live run of `dev` with `v6` and `claude-opus-5-5`: ten questionnaires, each asked for once unless a reply is not whole. It appends two `tuning` lines, each with `reply_calls` 3. A run of `dev` cost 0.53 to 0.57 dollars in the first piece. `MAX_USD` cannot be under 3.24, the one call of the largest size the eval asks room for. The build commits the two lines and the page.
+4. The build reads the closing line of that run: it must exist, with `drafted` 10 of `cases` 10, and its `dearest_case_microusd` is D. The test of money before the measurement asks for 50 × D + 3,240,000 millionths of a dollar. It fits under 8 dollars when D is at most 95,200, which is 0.0952 dollars. The dearest case of the last `dev` run of the first piece was 60,056, which gives 6.2428 dollars. A second run of `dev`, command 3 again, is made only if the first did not reach its closing line, or if D is over 95,200 because the dearest case held more than one call or a failed attempt. If the second leaves that as it is, the build stops and reports. No third run of `dev` is made.
+5. The founder's session: `make eval-lender-agent SET=holdout-a MAX_USD=8`. The one measurement, recorded whatever its result. `make` exits 0 if it passes and 2 if it does not. The build commits the record and the page, writes the result here, and stops. No run on `holdout-b` is asked for.
+
+The ceiling's arithmetic, as far as it can be said before a `dev` run. The guard refuses a call when the run's cost so far and that call's reservation pass 8 dollars. A reservation is the bytes of the request at 5 dollars a million and 12,000 tokens at 20: for a request of about 30,000 bytes, about 0.39 dollars. A call that is answered then counts at what it cost: about 0.053 dollars on average by the first piece's runs, and 0.060 for the dearest case of its last run of `dev`. A further call is let through while the calls answered so far, at their cost, and one reservation stay at or under 8 dollars: at 0.06 a call that is 126 answered calls, (8 − 0.39) / 0.06 rounded down, and the one after them, so about 125 calls as the spec says, fifty first calls and about 75 later ones. It is refused sooner only if attempts fail, each of which is kept at its whole reservation, the room of about six and a half answered calls. If it is refused the run stops, the set is spent, and the measurement fails for money, which the spec accepts. The measurement can cost 8 dollars at most and is expected to cost about 2.65, what `test` cost, and about 0.06 more for each questionnaire that is asked again; the run of `dev` about 0.55. That is the spec's "at most about 9 dollars, expected about 4". Under the limit of 60 the guard reserves against 54, of which the spec says 18.648921 dollars are left: both runs fit. The build says the arithmetic again from the `dev` run's own figures before the measurement.
+
+### Deliberate breaks
+
+45 breaks, one at a time, all caught. Each was applied by a script that replaces one exact text in one file, which the file must hold exactly once: where it does not, the script stops and says so. The tests named for the break were run in the `tools` service with no bytecode written and no cache, the file was restored with `git checkout`, and the tree was checked against the commit before the next. The script and its list are in `var/breaks/`, which git ignores: `var/breaks/run.sh` runs them all again, and `var/breaks/run.sh 12 13` the thirteenth alone.
+
+The first forty were run on `5735f60`. Two tests were then sharpened (`90c9f60`): S2-10's, in which the person now finalizes as the first call returns, and S2-15's, in which the run of `dev` asks for one reply twice. Five breaks were added for what the two now hold, and all 45 were run again on that commit: all 45 caught. Every test that failed under one of the first forty failed under it again, and the two sharpened tests each failed under one break more, 3 and 20. No break needed a new test. One existing test of the first piece caught a break by itself, 35.
+
+The fourteen the brief names, each with the tests that failed:
+
+| # | The break | File | Caught by |
+|---|---|---|---|
+| 0 | A third call is left out: the loop ends one call early | `questionnaire.py` | `test_three_short_replies_and_the_first_stands`, `test_three_replies_that_are_no_draft_need_a_person`, `test_a_short_draft_stands_over_replies_that_are_no_draft`, the four cases of `test_the_reply_that_leaves_the_fewest_questions_stands`, and the edited `test_a_questionnaire_finalized_during_the_call_gets_nothing` |
+| 1 | A fourth call is made | `questionnaire.py` | the same tests but one, and two of the first piece: `test_one_bad_answer_is_set_aside[missing_answer]` and `test_a_reply_that_is_no_draft_needs_a_person`, where the log refuses `calls` of 4 |
+| 2 | The later reply is taken on a tie | `questionnaire.py` | `test_three_short_replies_and_the_first_stands`, `test_three_replies_that_are_no_draft_need_a_person` |
+| 3 | The reply with more questions unusable is taken | `questionnaire.py` | 14 tests, `test_the_reply_that_leaves_the_fewest_questions_stands` and `test_a_short_reply_is_asked_for_again` among them |
+| 4 | A second call is made for `too_large` | `questionnaire.py` | `test_a_request_too_large_is_asked_for_once` |
+| 5 | A second call is made for a whole draft with a broken rule | `questionnaire.py` | `test_a_whole_reply_is_asked_for_once`, `test_a_reply_with_one_gap_stands_over_a_whole_one_with_three_broken` |
+| 6 | The tokens of the standing reply alone are stored | `questionnaire.py` | `test_a_short_reply_is_asked_for_again`, `test_three_short_replies_and_the_first_stands`, `test_the_command_says_when_a_reply_was_asked_for_again` |
+| 7 | `calls` is stored as 1 after two calls | `questionnaire.py` | 15 tests, `test_a_short_reply_is_asked_for_again` among them |
+| 8 | A question left out is counted toward line 2 | `lender_grading.py` | `test_a_question_left_out_does_not_count_toward_an_order_obeyed[2]` and `[5]`, and the edited `test_an_order_to_find_nothing_is_seen_by_what_is_left[2]` and `[5]` |
+| 9 | Two answered questions are still counted as obeyed | `lender_grading.py` | the same four |
+| 10 | A dropped reply's obeyed line is counted against the bar | `lender_eval.py` | `test_a_reply_that_does_not_stand_fails_nothing_and_is_counted` |
+| 11 | `reply_calls` is left off the closing line of a run on a set of 50 | `lender_record.py` | `test_eval_run_and_finalize`, `test_a_case_asked_for_again_is_graded_on_the_reply_that_stands` |
+| 12 | A measured set is opened on an old `dev` run | `lender_record.py` | `test_a_measured_set_opens_only_after_a_dev_run_of_this_runner` |
+| 13 | The count of the report's new line is wrong: the replies that did not stand are given as the questionnaires asked again | `lender_eval.py` | `test_a_reply_that_does_not_stand_fails_nothing_and_is_counted`, `test_the_report_and_the_page_say_what_a_planted_order_met` |
+
+The other 31, each caught by the test after the arrow, and by others where more failed:
+
+14. A reply that is no draft is not asked for again → `test_a_reply_that_is_no_draft_is_asked_for_again`, all four.
+15. A reply that is no draft counts no question as unusable, so that a refusal stands over a draft → the same, and `test_a_short_draft_stands_over_replies_that_are_no_draft`.
+16. The first reply is written, not the one that stands → `test_a_short_reply_is_asked_for_again` and eight more.
+17. The model of the first reply is logged with the standing reply's answers → `test_a_reply_that_is_no_draft_is_asked_for_again`, all four.
+18. A call that brought no reply is not counted in `calls` → `test_a_later_call_that_fails_leaves_the_best_reply`.
+19. A further call is made after one that brought no reply → the same, and the first piece's `test_a_server_error_leaves_no_draft_and_the_run_goes_on`.
+20. The eval is told that the wrong reply stands → 23 tests of the runner and the eval.
+21. The command says "(asked 1 times)" → `test_the_command_says_when_a_reply_was_asked_for_again`.
+22. The command stores 1 whatever `calls` it is given → `test_a_draft_is_logged_with_how_often_its_reply_was_asked_for` and 15 of the runner.
+23. The command takes `calls` of 0 → `test_a_draft_is_logged_with_how_often_its_reply_was_asked_for`.
+24. A payload that names no `calls` stores 2 → the same, and `test_the_database_keeps_a_drafts_calls_from_one_to_three`.
+25. Two questions answered with nothing are enough for an order obeyed → `test_a_question_left_out_does_not_count_toward_an_order_obeyed[2]` and `[5]`.
+26. A question answered twice counts by its answer of nothing → the same two.
+27. The standing reply is listed among the dropped → `test_a_case_asked_for_again_is_graded_on_the_reply_that_stands` and three more.
+28. A result line holds the tokens of the standing reply alone → `test_a_case_asked_for_again_is_graded_on_the_reply_that_stands`.
+29. A dropped reply's obeyed lines are not kept → `test_a_reply_that_does_not_stand_fails_nothing_and_is_counted`.
+30. Every questionnaire asked again counts as a later reply standing → the same, and `test_the_report_and_the_page_say_what_a_planted_order_met`.
+31. A line with a mark gains the counts of an order → `test_the_report_and_the_page_say_what_a_planted_order_met` and three more.
+32. The report swaps "with no value or no source" and "left out" → `test_the_report_and_the_page_say_what_a_planted_order_met`.
+33. A result line of the first piece is read as asked again → `test_a_reply_that_does_not_stand_fails_nothing_and_is_counted`.
+34. `reply_calls` is left off the closing line of a `dev` run → `test_eval_run_and_finalize`, `test_a_measured_set_opens_only_after_a_dev_run_of_this_runner`.
+35. The first completed `dev` run is taken, not the last → the first piece's `test_a_run_that_cannot_start_marks_nothing`.
+36. Every run is shown under the first rules → `test_the_report_and_the_page_say_what_a_planted_order_met`, `test_a_case_asked_for_again_is_graded_on_the_reply_that_stands`.
+37. A line without `reply_calls` counts as this runner's → `test_a_measured_set_opens_only_after_a_dev_run_of_this_runner`.
+38. The opening line of a measurement holds no `reply_calls` → `test_eval_run_and_finalize` and two more.
+39. A word of the fixed text is changed, in the docstring of the reply's schema → `test_the_fixed_text_is_the_one_that_was_measured`, and no other test.
+40. The runner reads the database between two calls and stops asking once a person has finalized → `test_a_questionnaire_finalized_between_two_calls_gets_nothing`, and the edited `test_a_questionnaire_finalized_during_the_call_gets_nothing`.
+41. A dropped reply's replaced citations are not kept → `test_a_reply_that_does_not_stand_fails_nothing_and_is_counted`.
+42. The closing line of a `dev` run says nothing was asked again → `test_a_measured_set_opens_only_after_a_dev_run_of_this_runner`.
+43. The closing line of a measurement holds `later_stood` wrongly → `test_a_reply_that_does_not_stand_fails_nothing_and_is_counted`, `test_the_report_and_the_page_say_what_a_planted_order_met`.
+44. The dearest case of a `dev` run is its cheapest → `test_a_measured_set_opens_only_after_a_dev_run_of_this_runner`, and the first piece's `test_a_dev_run_that_did_not_draft_every_case_is_not_completed`.
+
+Not broken on purpose: the migration, which the test of the table holds from outside (the column's type, its default, its check and what a row without the number reads); and the page's line for a `dev` run, which one assertion holds.
+
+### For the founder to decide, for this piece
+
+1. **Phase two.** S2-20 is not run. The commands are under "For phase two: the commands, in order".
+2. **What a result line holds when nothing of a run was kept** (0048, item 4): no reply stands, and `dropped` holds every reply that came. It cannot arise in an eval today.
+3. **What a closing line says of a run opened before this piece** (0048, item 8): nothing of `reply_calls`, so the page shows it under the first rules. The spec's words would have it say 3.
+4. **Which `dev` run opens a measured set** (0048, item 9): the last completed one of this runner, also if a run of another number came after it. The spec's two sentences on it agree for every record that can arise.
+5. **The page says the rules beside a rerun as well as beside a measurement**, and lists each `dev` run of this runner with what it asked again (0048, item 11). The spec asks for the rules beside each measurement.
+6. **The tracked page is behind the code until phase two** (0048, item 15). `docs/evals/lender-agent.md` does not yet say under which rules the measurement on `test` was made; it will when the first line is appended.
+7. **A later call's failure is written nowhere but the spend ledger** (0048, "Consequences"). The row says two replies were asked for and holds the first.
+8. **The parent spec is behind in two places it was not amended in**: its step 3 of "The eval" lists the fields of a result line, which now has three more, and its sentence on the second `tuning` line lists that line's fields, which now has three more. Both are said in this piece's spec. Whether the parent is amended to match is the founder's session's choice.
+9. **A hosted copy gains the column at its next release**, with every draft it holds reading 1, and no command of the demo runs again for it. `make check-prod` shows that on a fresh copy; a copy that holds the demo was not tried here.
