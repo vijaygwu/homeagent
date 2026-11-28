@@ -1,7 +1,8 @@
 """manage.py load_demo: load the demo a hosted copy shows, or find it
 loaded (docs/specs/h1-demo-hosting.md,
-docs/specs/h2-demo-year-and-packet.md; its last step is
-docs/specs/m4-6-lender-questionnaire.md's).
+docs/specs/h2-demo-year-and-packet.md; then the step of
+docs/specs/m4-6-lender-questionnaire.md and the two of
+docs/specs/m4-4-board-report-agent.md).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -51,7 +52,9 @@ class Command(BaseCommand):
         "of 2026 opened and the year closed; and the board packet of "
         "February 2025 of assoc-001. Then two lender questionnaires, the "
         "one of assoc-001 drafted by the stand-in and the one of assoc-002 "
-        "left new. On a database that holds the demo it "
+        "left new. Then two drafted board reports, of January 2025 of "
+        "assoc-001 and of December 2025 of assoc-002, each by the stand-in "
+        "and waiting for a person. On a database that holds the demo it "
         "loads nothing. Exits 1 at the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "

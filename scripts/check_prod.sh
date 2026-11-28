@@ -29,8 +29,8 @@
 # commands, for the two closed months of assoc-001 and for December 2025
 # and the year end of assoc-002; the demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
-# its open March, the two proposals that wait and the two lender
-# questionnaires; the probe asks the
+# its open March, the four proposals that wait, the two lender
+# questionnaires and the two drafted board reports; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
@@ -40,13 +40,15 @@
 # protects=the image a host would run loads its settings as a host gives
 # them, migrates, loads the demo once, with the closed year of a second
 # association and one board packet that a later load does not make again,
-# leaves the invoice in the inbox to be approved and one lender
-# questionnaire drafted and one new, serves the screens, lets
+# leaves the invoice in the inbox to be approved, one lender
+# questionnaire drafted and one new, and two board reports drafted, each
+# with its packet proposed, serves the screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
 # check cannot touch the development stack;
 # fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3, or the
-# lender questionnaires are not what the demo's last step leaves;
+# lender questionnaires or the drafted board reports are not what the
+# demo's last three steps leave;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -54,8 +56,11 @@
 # server/world/tests/test_demo_year_and_packet.py's, on the small world,
 # and that of one that holds the first 52, and of one whose questionnaires
 # a visitor has finalized, changed or rejected, is
-# server/agents/tests/test_lender_demo.py's;
-# the two proposals that wait are not decided here, since that would use up
+# server/agents/tests/test_lender_demo.py's; that of one that holds the
+# first 53, and of one where a visitor made a packet of one of the two
+# months or decided one of the two drafts, is
+# server/agents/tests/test_report_demo.py's;
+# the four proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
 # for the laptop's processor; gunicorn takes the body off a `HEAD` answer
@@ -137,9 +142,11 @@ $C up -d --wait prod-app
 # executes the four matchings of assoc-001, the commands of the forty new
 # steps and the packet, the second the 24 matchings of assoc-002, the third
 # nothing. The numbers were measured by a run of this script
-# (docs/progress/h2-demo.md). The last step, of the lender questionnaires,
+# (docs/progress/h2-demo.md). The step of the lender questionnaires
 # executes five commands at the first load and none after it, so the 28 and
-# the 0 are what they were (docs/progress/m4-agent-6.md).
+# the 0 are what they were (docs/progress/m4-agent-6.md); and so do the two
+# steps of the drafted board reports, five between them
+# (docs/progress/m4-agent-4.md).
 #
 # Then, in the same container: the books and the statements of the two
 # closed months of assoc-001, the documents, the books and the statements
@@ -148,14 +155,18 @@ $C up -d --wait prod-app
 # with the company set, which must hold exactly one packet, that of
 # assoc-001 for 2025-02, version 1, with no note, made by the staff member
 # the world assigns that association, an open March 2025 of assoc-001, and
-# exactly two proposals that wait: the invoice's and the draft of a lender
-# questionnaire. Neither is decided here: they are what a visitor is to
-# find. And the two lender questionnaires of the demo's last step, each
+# exactly four proposals that wait: the invoice's, the draft of a lender
+# questionnaire, and the packets of the two drafted board reports. None is
+# decided here: they are what a visitor is to find. And the two lender
+# questionnaires of the demo's fifty-third step, each
 # from the same lender, received on 2025-03-10, with five questions, taken
 # in by the system, for the first home of assoc-001 and of assoc-002: the
 # first has one draft, by the stand-in, as of February 2025, whose proposal
 # to finalize it waits; the second has no draft, although its association
-# has closed months; and there is no answer sheet.
+# has closed months; and there is no answer sheet. And the two drafts of
+# the demo's last two steps and no other: January 2025 of assoc-001 and
+# December 2025 of assoc-002, each drafted by the stand-in, each with a
+# pending proposal of make_board_packet.
 $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py load_demo --expect-replay --expect-entries 28 \
   && python manage.py load_demo --expect-replay --expect-entries 0 \
@@ -175,7 +186,7 @@ import json, sys
 from uuid import UUID
 from django.db import transaction
 from actions.models import Proposal
-from agents.models import LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
+from agents.models import BoardReportDraft, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
 from ledger.models import Period
 from packets.models import BoardPacket
 from tenancy.context import set_company
@@ -203,17 +214,25 @@ with transaction.atomic():
         for draft in QuestionnaireDraft.objects.select_related('questionnaire', 'as_of_period', 'proposal')
     ]
     sheets = QuestionnaireAnswerSheet.objects.count()
-found = {'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets}
+    reports = [
+        (str(report.association_id), str(report.period.first_day), report.outcome, report.model, report.proposal.command_name if report.proposal else None, report.proposal.status if report.proposal else None)
+        for report in BoardReportDraft.objects.select_related('period', 'proposal').order_by('period__first_day')
+    ]
+found = {'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports}
 wanted = {
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
-    'pending proposals': 2,
+    'pending proposals': 4,
     'lender questionnaires': [
         (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system'),
         (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system'),
     ],
     'their drafts': [(association, 'proposed', '2025-02-01', 'stand-in', 'finalize_lender_questionnaire', 'pending')],
     'answer sheets': 0,
+    'drafted board reports': [
+        (association, '2025-01-01', 'drafted', 'stand-in', 'make_board_packet', 'pending'),
+        (second, '2025-12-01', 'drafted', 'stand-in', 'make_board_packet', 'pending'),
+    ],
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)

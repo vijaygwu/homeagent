@@ -48,10 +48,12 @@ LENDER = "Larkmoor Home Loans"
 RECEIVED = datetime.date(2025, 3, 10)
 AGENT = "Lender questionnaire agent"
 FINALIZE = "finalize_lender_questionnaire"
-# The steps a hosted copy had run before this piece, and the list's length
-# with it.
+# The steps a hosted copy had run before this piece, the place of this
+# piece's step, and the list's length today: the two steps of the drafted
+# board reports (docs/specs/m4-4-board-report-agent.md) come after it.
 BEFORE = 52
-ALL = 53
+PLACE = 53
+ALL = 55
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -60,6 +62,10 @@ SEEDED = 5
 # What a whole load executes after the first, apart from the step: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
+# What the two steps after this piece's execute on a database that does
+# not hold them: the board report agent created, and for each of two months
+# a packet proposed and a draft logged.
+REPORTS = 5
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -232,7 +238,7 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     its association has closed months; and no release after that fails at
     the step because of what a visitor did with them: run again it
     executes nothing and exits 0, and so does the whole load;
-    fails_when=the step is not the last, fails on the 52's database,
+    fails_when=the step is not the 53rd, fails on the 52's database,
     drafts the second questionnaire, drafts the first from another month,
     with another model or with no proposal, or executes another number of
     commands than five; or the step, run again, takes a questionnaire in
@@ -272,21 +278,27 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     assert len(closed_months(ids["associations"][SECOND])) == 12
 
     # 2. The next release: the whole list on that database. The 52 are
-    # found there, but for the matchings; the last step executes.
+    # found there, but for the matchings; this piece's step executes, and
+    # the two steps of the drafted board reports after it.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + SEEDED
-    # The step is the last, and the load says so.
-    assert ran.output.splitlines()[-2:] == [
-        f"load_demo: step {ALL} ({STEP}) of {ALL}: --dir {folder}",
-        (
-            f"load_demo: all {ALL} steps ran; the company gained "
-            f"{MATCHINGS + SEEDED} audit entries"
-        ),
+    assert gained(ran) == MATCHINGS + SEEDED + REPORTS
+    # The step is the 53rd, the two after it are the board reports', and
+    # the load says so.
+    assert ran.output.splitlines()[-4] == (
+        f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
+    )
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-3:-1]] == [
+        f"load_demo: step {PLACE + 1} (seed_board_report)",
+        f"load_demo: step {ALL} (seed_board_report)",
     ]
+    assert ran.output.splitlines()[-1] == (
+        f"load_demo: all {ALL} steps ran; the company gained "
+        f"{MATCHINGS + SEEDED + REPORTS} audit entries"
+    )
     first, second = assert_seeded(folder)
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
-    ) == [FINALIZE, "record_vendor_invoice"]
+    ) == [FINALIZE, "make_board_packet", "make_board_packet", "record_vendor_invoice"]
 
     # 3. The release after that executes nothing at all, and the two are
     # as they were; and so does the step by itself.
