@@ -274,3 +274,23 @@ OTHER_TEMPLATE_MIN = 3
 # four streams moves, and world.json, events.jsonl and the invoice agent's
 # golden set stay what they were.
 DOCUMENTS_SEED_OFFSET = 4_000_003
+
+# The lender questionnaires and the golden set of the lender questionnaire
+# agent (world/questions.py). Every draw there comes from a sixth stream,
+# random.Random(seed + QUESTIONS_SEED_OFFSET), so that no draw of the first
+# five streams moves, and world.json, events.jsonl, the invoice agent's
+# golden set and the governing documents stay what they were.
+QUESTIONS_SEED_OFFSET = 5_000_003
+# The eight lenders a questionnaire can come from, in the order a draw from
+# randrange(8) reads them. All are made up: none is in the world, and none
+# is a lender the founder's session could find on 2026-11-26.
+LENDERS = (
+    "Larkmoor Home Loans",
+    "Tessway Mortgage",
+    "Quillhaven Lending",
+    "Brackenfield Bank",
+    "Odell Ridge Mortgage",
+    "Pennerly Home Finance",
+    "Santry Vale Lending",
+    "Wexcombe Mortgage",
+)
