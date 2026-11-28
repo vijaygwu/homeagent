@@ -1,6 +1,14 @@
 """manage.py seed_lender_questionnaires: give the questionnaires page two
 known questionnaires, the first drafted by the stand-in model. For the
-browser test; it calls no model."""
+browser test and for the demo a hosted copy shows; it calls no model.
+
+It is a step of `world.demo.DEMO_STEPS`, so a release runs it on a database
+that people have used. Run again it executes nothing, whatever a person has
+done with the two since: a questionnaire is taken in under a key of its
+own, and one that has a draft or an answer sheet is never drafted again.
+The questions, the lender and the date are part of what was stored under
+the two keys, so they are not to change.
+"""
 
 from argparse import ArgumentParser
 from pathlib import Path
@@ -10,8 +18,6 @@ from uuid import UUID
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from actions.models import Proposal
-from agents.api import questionnaire_status
 from agents.invoice import RunStopped
 from agents.lender_eval import Company, EvalError, company_of
 from agents.management.commands.draft_lender_questionnaires import drafted_line
@@ -30,14 +36,13 @@ DEMO_LENDER = params.LENDERS[0]
 DEMO_DATE = "2025-03-10"
 # The two associations, in the order of the keys `demo:lender:1` and
 # `demo:lender:2`. The first has a closed month once the month-close check
-# has run; the second has no ledger.
+# has run, and its questionnaire is drafted. The second one's is left new:
+# under `make check` its association has no ledger, and in the demo, where
+# its whole year is closed, a visitor finds one to answer by hand.
 DEMO_ASSOCIATIONS = ("assoc-001", "assoc-002")
 # Wording A of four questions about a figure and of one that nothing
 # answers.
 DEMO_KINDS = ("F01", "F03", "F07", "F10", "N01")
-# The month the first is drafted from: the latest the month-close check
-# leaves closed.
-DEMO_AS_OF = "2025-02"
 
 
 def demo_questions() -> list[str]:
@@ -53,37 +58,25 @@ def first_unit(company: Company, association: str) -> str:
     return units[0]
 
 
-def statuses(company_id: UUID, questionnaire_ids: list[UUID]) -> list[str]:
-    """Each questionnaire's status, by the rule the endpoints read it by,
-    and for a drafted one the month it was drafted from: `new`,
-    `finalized`, `needs_person` or `drafted YYYY-MM`."""
-    found = []
+def what_the_first_came_to(company_id: UUID, questionnaire_id: UUID) -> str | None:
+    """What the drafting made of the first questionnaire, as it is stored,
+    which nothing a person does afterwards changes: its draft's outcome,
+    `proposed` or `needs_person`; `finalized` when it has no draft and a
+    person has finalized it by hand; None when it has neither."""
     with transaction.atomic():
         set_company(company_id)
-        for questionnaire_id in questionnaire_ids:
-            draft = (
-                QuestionnaireDraft.objects.filter(questionnaire_id=questionnaire_id)
-                .select_related("as_of_period")
-                .first()
-            )
-            proposal_status = (
-                None
-                if draft is None or draft.proposal_id is None
-                else Proposal.objects.values_list("status", flat=True).get(
-                    pk=draft.proposal_id
-                )
-            )
-            status = questionnaire_status(
-                QuestionnaireAnswerSheet.objects.filter(
-                    questionnaire_id=questionnaire_id
-                ).exists(),
-                None if draft is None else draft.outcome,
-                proposal_status,
-            )
-            if status == "drafted" and draft is not None:
-                status = f"drafted {draft.as_of_period.first_day.isoformat()[:7]}"
-            found.append(status)
-    return found
+        outcome: str | None = (
+            QuestionnaireDraft.objects.filter(questionnaire_id=questionnaire_id)
+            .values_list("outcome", flat=True)
+            .first()
+        )
+        if outcome is not None:
+            return outcome
+        if QuestionnaireAnswerSheet.objects.filter(
+            questionnaire_id=questionnaire_id
+        ).exists():
+            return "finalized"
+    return None
 
 
 class Command(BaseCommand):
@@ -91,11 +84,12 @@ class Command(BaseCommand):
         "Take in two questionnaires dated 2025-03-10 from one made-up lender "
         "for the company of the loaded world in a folder, each of five "
         "questions, for the first unit of assoc-001 and of assoc-002, and "
-        "draft them with the stand-in model, which calls nothing. The first "
-        "becomes a pending draft as of February 2025, the month the "
-        "month-close check leaves closed; the second, whose association has "
-        "no closed month, stays new. The command exits 1 if they came to "
-        "anything else. Run again, it changes nothing."
+        "draft the first with the stand-in model, which calls nothing: it "
+        "becomes a draft that waits for a person, as of the latest closed "
+        "month of assoc-001. The second is left new. The command exits 1 if "
+        "a questionnaire is refused or the first came to no such draft. Run "
+        "again it executes nothing and exits 0, whatever a person has done "
+        "with the two since."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -129,29 +123,29 @@ class Command(BaseCommand):
                     f"{outcome.outcome}"
                 )
             questionnaire_ids.append(UUID(outcome.result["questionnaire_id"]))
-        # A questionnaire that a person has since finalized, or whose draft
-        # was set aside, is left as it is.
         with transaction.atomic():
             set_company(company.id)
             known = LenderQuestionnaire.objects.filter(pk__in=questionnaire_ids).count()
         if known != len(questionnaire_ids):
             raise CommandError("the two questionnaires are not in the database")
+        # The first alone is drafted. One that has a draft or an answer
+        # sheet is passed over, so a person's work on it is left as it is.
+        first, second = questionnaire_ids
         try:
             done = draft_questionnaires(
-                company.id, questionnaire_ids, StandInQuestionnaireModel()
+                company.id, [first], StandInQuestionnaireModel()
             )
         except RunStopped as exc:
             raise CommandError(exc.reason) from None
         for drafted in done:
             self.stdout.write(drafted_line(drafted))
+        self.stdout.write(f"{second}: not drafted: it is left for a person")
         # Whether this run drafted the first or an earlier one did, and
-        # whatever a person has done with it since: the first has a draft
-        # of that month or is finalized, and the second is new. The browser
-        # test is written for that.
-        found = statuses(company.id, questionnaire_ids)
-        first_ok = found[0] in (f"drafted {DEMO_AS_OF}", "finalized")
-        if not first_ok or found[1] != "new":
+        # whatever a person has done with it since: its draft was a
+        # proposal, or a person finalized it before any draft was made.
+        found = what_the_first_came_to(company.id, first)
+        if found not in ("proposed", "finalized"):
             raise CommandError(
-                f"the two questionnaires did not come to a draft as of "
-                f"{DEMO_AS_OF} and one that is new: {', '.join(found)}"
+                "the first questionnaire did not come to a draft that waits "
+                f"for a person: {'it has no draft' if found is None else found}"
             )
