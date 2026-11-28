@@ -11,12 +11,18 @@ import {
   InboxIcon,
   Mark,
   QuestionnairesIcon,
+  VendorsIcon,
 } from "./marks";
 
-/** The four places of the side navigation, in its order. A place is
- * marked at its own address and at every address under it. */
+/**
+ * The five places of the side navigation, in its order. A place is marked
+ * at its own address and at every address under it. A vendor belongs to
+ * the company and to no association, so a vendor's page is under
+ * `/vendors` and has no tabs.
+ */
 const PLACES = [
   { to: "/associations", label: "Associations", Icon: AssociationsIcon },
+  { to: "/vendors", label: "Vendors", Icon: VendorsIcon },
   { to: "/invoices", label: "Invoice inbox", Icon: InboxIcon },
   {
     to: "/questionnaires",

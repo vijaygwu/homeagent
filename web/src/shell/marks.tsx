@@ -50,6 +50,17 @@ export function AssociationsIcon() {
   );
 }
 
+/** A toolbox: the vendors. */
+export function VendorsIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="8.5" width="17" height="11" rx="1.6" />
+      <path d="M9 8.5V6.6A1.6 1.6 0 0 1 10.6 5h2.8A1.6 1.6 0 0 1 15 6.6v1.9" />
+      <path d="M3.5 13h17M12 11.5v3" />
+    </Icon>
+  );
+}
+
 /** A tray: the invoice inbox. */
 export function InboxIcon() {
   return (

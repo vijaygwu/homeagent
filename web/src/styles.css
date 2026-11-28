@@ -533,6 +533,8 @@ p.in-balance {
 .document-shown,
 .questionnaire-form,
 .questionnaire-detail,
+.vendor-search,
+.vendor-figures,
 .portal-balance,
 main.signin {
   border: 1px solid var(--line);
@@ -555,6 +557,7 @@ main.signin {
 .statement-fund,
 .statement-receivables,
 .reconciliation-summary,
+.vendor-figures,
 .packet-cover,
 .packet-section {
   margin-bottom: 22px;
@@ -568,6 +571,7 @@ table {
 /* A caption, a fund's name and the heading of a card: the head of the card. */
 caption,
 .bank-heading,
+.vendor-heading,
 .statement-fund h3,
 .packet-section > h2,
 .inbox-detail h2,
@@ -656,6 +660,10 @@ tfoot td {
   padding: 16px 22px;
 }
 
+.table-card > .error {
+  margin: 16px 22px;
+}
+
 /* --- Sign-in, and the owner's sign-in and sign-up ----------------------- */
 
 /* One card in the middle of the page, never wider than the window. */
@@ -707,7 +715,8 @@ main.signin {
 
 /* --- The associations, the audit log ------------------------------------ */
 
-.associations td {
+.associations td,
+.vendors td {
   white-space: nowrap;
 }
 
@@ -734,13 +743,15 @@ main.signin {
   margin: 0 0 6px;
 }
 
-.reconciliation-summary dt {
+.reconciliation-summary dt,
+.vendor-figures dt {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
 
-.reconciliation-summary dd {
+.reconciliation-summary dd,
+.vendor-figures dd {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
@@ -820,6 +831,80 @@ main.signin {
 .row-actions:not(:last-child),
 .sign-up-link:not(:last-child) {
   margin-bottom: 8px;
+}
+
+/* --- The vendors, a vendor ------------------------------------------------ */
+
+/* The list has no links under its title: the search stands apart from it. */
+.vendor-search {
+  margin-top: 18px;
+}
+
+/* What a vendor does and how it is reached: a quiet line under the page's
+   link, and whether it is active under that. */
+.vendor-line {
+  margin: 0 0 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+p.vendor-status {
+  margin-bottom: 20px;
+}
+
+/* The four figures of a vendor, as the bank's four are drawn, each with a
+   line of small text under it. On a telephone they stand two by two. */
+.vendor-figures {
+  padding: 20px 22px;
+}
+
+.vendor-figures dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.vendor-figures .figure-note {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* A vendor's bills have nine columns: a cell is set a little smaller and
+   closer than elsewhere, as in the inbox's list, and stands at the top of
+   its row, as on the bills page. */
+.vendor-bills th,
+.vendor-bills td {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.vendor-bills th:first-child,
+.vendor-bills td:first-child {
+  padding-left: 22px;
+}
+
+.vendor-bills th:last-child,
+.vendor-bills td:last-child {
+  padding-right: 22px;
+}
+
+.vendor-bills td {
+  font-size: 14px;
+  vertical-align: top;
+}
+
+/* The association and what the bill is for break where they must, and
+   keep room enough that neither stands a word to a line. */
+.vendor-bills td:nth-child(2) {
+  min-width: 9.5rem;
+}
+
+.vendor-bills td:nth-child(4) {
+  min-width: 12rem;
 }
 
 /* --- The invoice inbox: the list in one card, the email in a second ------ */
@@ -1190,7 +1275,8 @@ main.signin {
 
 /* --- The documents: the list, the search and the document, in cards ------ */
 
-.document-search {
+.document-search,
+.vendor-search {
   display: flex;
   align-items: end;
   gap: 10px;
@@ -1198,7 +1284,8 @@ main.signin {
   padding: 16px 22px;
 }
 
-.document-search label {
+.document-search label,
+.vendor-search label {
   flex: 1;
   max-width: 28rem;
 }
@@ -1615,6 +1702,12 @@ main.signin {
 .packets td:nth-child(3),
 .questionnaire-table td:first-child,
 .portal-activity td:first-child,
+.vendor-associations td:first-child,
+.vendor-months td:first-child,
+.vendor-bills td:first-child,
+.vendor-bills td:nth-child(3),
+.vendor-bills td:nth-child(8),
+.vendor-bills td:nth-child(9),
 table[aria-label="Payments made"] td:first-child {
   white-space: nowrap;
 }
@@ -1679,7 +1772,7 @@ table[aria-label="Payments made"] td:first-child {
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
-   the four links, who is signed in and Sign out: nothing is lost. */
+   the five links, who is signed in and Sign out: nothing is lost. */
 @media (max-width: 900px) {
   .shell {
     display: block;
@@ -1751,7 +1844,8 @@ table[aria-label="Payments made"] td:first-child {
   }
 }
 
-/* On a telephone the four links are set smaller, and stand in two rows. */
+/* On a telephone the links are set smaller, and the five of them stand in
+   rows. */
 @media (max-width: 480px) {
   .places a {
     gap: 6px;
@@ -1812,6 +1906,8 @@ table[aria-label="Payments made"] td:first-child {
   .document-shown,
   .questionnaire-form,
   .questionnaire-detail,
+  .vendor-search,
+  .vendor-figures,
   .portal-balance,
   main.signin {
     overflow: visible;
@@ -1828,12 +1924,15 @@ table[aria-label="Payments made"] td:first-child {
   .document-search,
   .documents-list,
   .document-shown,
+  .vendor-search,
+  .vendor-figures,
   .portal-balance {
     padding: 0;
   }
 
   caption,
   .bank-heading,
+  .vendor-heading,
   .statement-fund h3,
   .packet-section > h2,
   .inbox-detail h2,

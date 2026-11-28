@@ -15,6 +15,8 @@ import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
 import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
+import { Vendor } from "./pages/Vendor";
+import { Vendors } from "./pages/Vendors";
 import { SESSION_KEY, useSession } from "./session";
 import { Shell } from "./shell/Shell";
 
@@ -112,6 +114,8 @@ export function App() {
         path="/questionnaires/:questionnaireId"
         element={signedInPage(<Questionnaires />)}
       />
+      <Route path="/vendors" element={signedInPage(<Vendors />)} />
+      <Route path="/vendors/:vendorId" element={signedInPage(<Vendor />)} />
       <Route path="/" element={<Navigate to="/associations" replace />} />
     </Routes>
   );
