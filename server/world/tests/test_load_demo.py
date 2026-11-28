@@ -46,10 +46,12 @@ FIRST_EMAIL = "admin@example.com"
 LOAD_REPORT = "load-report.json"
 REPLAY_REPORT = "replay-report.json"
 DOCUMENTS_REPORT = "documents-report.json"
-# How many steps the demo has, and how many it had before the year and the
-# packet: written out here, not taken from the code.
-STEPS = 52
+# How many steps the demo has, how many it had before the year and the
+# packet, and how many with them, before the lender questionnaires: written
+# out here, not taken from the code.
+STEPS = 53
 FIRST_STEPS = 12
+YEAR_STEPS = 52
 # The steps that say in a report how many commands they executed: the
 # loader, the first association's two replays, the documents, and the
 # second association's twelve replays.
@@ -60,8 +62,9 @@ REPLAYS = (3, 7, 13, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47)
 
 def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
     """The commands as the two specs list them, written out here and not
-    taken from the code: the twelve of docs/specs/h1-demo-hosting.md, and
-    after them the forty of docs/specs/h2-demo-year-and-packet.md."""
+    taken from the code: the twelve of docs/specs/h1-demo-hosting.md,
+    after them the forty of docs/specs/h2-demo-year-and-packet.md, and
+    after those the one of docs/specs/m4-6-lender-questionnaire.md."""
     d = str(folder)
     month = ["--dir", d, "--association", "assoc-001"]
     year = ["--dir", d, "--association", "assoc-002"]
@@ -121,6 +124,8 @@ def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
         ("close_year", [*year, "--year", "2025"]),
         # The board packet of the first association's February: one step.
         ("make_packet", [*month, "--period", "2025-02"]),
+        # The two lender questionnaires: one step.
+        ("seed_lender_questionnaires", ["--dir", d]),
     ]
 
 
@@ -724,7 +729,7 @@ def test_the_demo_gains_the_year_and_the_packet_after_its_twelve() -> None:
         for step in demo.DEMO_STEPS
     ]
     assert lines[FIRST_STEPS:] == expected_steps(folder)[FIRST_STEPS:]
-    assert len(lines[FIRST_STEPS:]) == 40
+    assert len(lines[FIRST_STEPS:YEAR_STEPS]) == 40
     assert lines == expected_steps(folder)
     # A replay says in its report how many commands it executed, and no
     # other of the forty writes one.
@@ -746,9 +751,15 @@ def test_the_demo_gains_the_year_and_the_packet_after_its_twelve() -> None:
         ["--dir", str(folder), "--association", "assoc-002", "--year", "2025"],
     )
     # The year is closed only once its twelve months are, and the months of
-    # the next year are open; the packet is the last step.
+    # the next year are open; the packet is the last step of the forty, and
+    # the lender questionnaires' step comes after it.
     names = [name for name, _ in lines]
-    assert names[-3:] == ["open_year", "close_year", "make_packet"]
+    assert names[YEAR_STEPS - 3 :] == [
+        "open_year",
+        "close_year",
+        "make_packet",
+        "seed_lender_questionnaires",
+    ]
     assert names.index("open_year") > max(
         at for at, name in enumerate(names) if name == "close_month"
     )
@@ -768,10 +779,10 @@ def test_load_demo_says_each_step_and_the_count_of_the_list(
     assert ran.exit_code == 0
     assert ran.output.splitlines() == [
         *(
-            f"load_demo: step {number} ({name}) of 52: {' '.join(arguments)}"
+            f"load_demo: step {number} ({name}) of 53: {' '.join(arguments)}"
             for number, (name, arguments) in enumerate(steps, start=1)
         ),
-        "load_demo: all 52 steps ran; the company gained 0 audit entries",
+        "load_demo: all 53 steps ran; the company gained 0 audit entries",
     ]
 
     # Another list, another count.
@@ -814,36 +825,36 @@ def test_steps_runs_the_first_steps_and_no_more(stubs: Stubs, folder: Path) -> N
     assert stubs.made == steps[:12]
     lines = ran.output.splitlines()
     assert lines[0] == (
-        f"load_demo: step 1 (generate_world) of 52: {' '.join(steps[0][1])}"
+        f"load_demo: step 1 (generate_world) of 53: {' '.join(steps[0][1])}"
     )
-    assert lines[-2] == f"load_demo: step 12 (load_documents) of 52: --dir {folder}"
+    assert lines[-2] == f"load_demo: step 12 (load_documents) of 53: --dir {folder}"
     assert lines[-1] == (
-        "load_demo: the first 12 of 52 steps ran; the company gained 0 audit entries"
+        "load_demo: the first 12 of 53 steps ran; the company gained 0 audit entries"
     )
     assert len(lines) == 13
 
     # The whole list, asked for by its number, and one step.
     del stubs.during[13]
-    for first in (52, 1, 13):
+    for first in (53, 52, 1, 13):
         stubs.made.clear()
         ran = run(folder, "--steps", str(first))
         assert ran.exit_code == 0
         assert stubs.made == steps[:first]
         assert ran.output.splitlines()[-1] == (
-            f"load_demo: the first {first} of 52 steps ran; the company gained "
+            f"load_demo: the first {first} of 53 steps ran; the company gained "
             "0 audit entries"
         )
 
     # A number below 1 or above the list's length is refused, and nothing
     # is run.
-    for refused in (0, -1, 53, 520):
+    for refused in (0, -1, 54, 520):
         stubs.made.clear()
         ran = run(folder, "--steps", str(refused))
         assert ran.exit_code == 1
         assert stubs.made == []
         assert ran.output == (
-            f"load_demo: --steps {refused}: the demo has 52 steps, and the "
-            "number must be from 1 to 52; nothing was run"
+            f"load_demo: --steps {refused}: the demo has 53 steps, and the "
+            "number must be from 1 to 53; nothing was run"
         )
 
     # A step among the first N that fails still stops the run there.
@@ -880,7 +891,7 @@ def test_steps_holds_with_the_two_flags(stubs: Stubs, folder: Path) -> None:
     with_flag[3] = (steps[3][0], [*steps[3][1], "--expect-replay"])
     assert stubs.made == with_flag
     assert ran.output.splitlines()[-1] == (
-        "load_demo: the first 12 of 52 steps ran; the company gained 4 audit entries"
+        "load_demo: the first 12 of 53 steps ran; the company gained 4 audit entries"
     )
 
     # One step more, and both flags fail the load.
@@ -917,18 +928,19 @@ def test_a_run_that_stops_before_the_loader_counts_no_company(
     assert ran.exit_code == 0, ran.output
     assert [name for name, _ in stubs.made] == ["generate_world"]
     assert ran.output.splitlines()[-1] == (
-        "load_demo: the first 1 of 52 steps ran; the company gained 0 audit entries"
+        "load_demo: the first 1 of 53 steps ran; the company gained 0 audit entries"
     )
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("number", (13, 14, 16, 49, 50, 51, 52))
+@pytest.mark.parametrize("number", (13, 14, 16, 49, 50, 51, 52, 53))
 def test_load_demo_stops_at_a_step_of_the_year_or_the_packet_that_fails(
     stubs: Stubs, folder: Path, number: int
 ) -> None:
     """A step of the forty that fails stops the load where it is, as one of
     the first twelve does: `load_demo` exits 1 with one line that names the
-    step and the error, and no later step is run."""
+    step and the error, and no later step is run. So does the step of the
+    lender questionnaires, the list's last."""
     steps = expected_steps(folder)
     line = "assoc-002 2025: close_fiscal_year ended rejected_invalid (year_open)"
     stubs.during[number] = fail_with(CommandError(line))
@@ -962,5 +974,5 @@ def test_steps_finds_the_company_again_as_a_whole_load_does(
     assert seen == [{"company": company}]
     assert [name for name, _ in stubs.made] == ["generate_world", "load_world"]
     assert ran.output.splitlines()[-1] == (
-        "load_demo: the first 2 of 52 steps ran; the company gained 0 audit entries"
+        "load_demo: the first 2 of 53 steps ran; the company gained 0 audit entries"
     )
