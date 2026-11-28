@@ -205,13 +205,14 @@ Estimate: 70 server tests, 16 Vitest tests, 1 browser test.
 |---|---|
 | `server/agents/models.py`, `server/agents/migrations/0003_board_report.py` | the one new table. A migration is the founder's to allow, and this one is allowed |
 | `server/agents/commands/__init__.py`, `server/agents/api.py` | the new command and the new endpoint |
-| `server/agents/files.py`, `record.py`, `spend.py`, `evalrun.py` | a third agent's record and eval where they name the agents one by one. Nothing the two agents do changes |
+| `server/agents/files.py`, `record.py`, `spend.py`, `evalrun.py` | a third agent's record and eval where they name the agents one by one. The guard's one list of records, `AgentFiles.spend`, gains this agent's record, so that every agent's guard sees what any of the three spent; there is no second list. Nothing else the two agents do changes |
+| `server/agents/tests/test_lender_model.py` | where it holds the guard's list to two records: the third (amended 2026-11-28, after the build met it) |
 | `server/actions/registry.py` | `CONTROL_COMMANDS` gains `log_board_report_draft`. Nothing else |
 | `server/world/params.py` | `REPORTS_SEED_OFFSET`. Nothing else |
 | `server/homeagent/settings.py`, `.env.example`, `docker-compose.yml` | `REPORT_AGENT_MODEL` and its variable, read and passed as the lender agent's is. Nothing else |
 | `server/conftest.py`, `server/tenancy/tests/test_fence.py`, `server/world/tests/loading.py`, `server/actions/tests/world.py`, `server/agents/tests/conftest.py` | what "Fixture" names, and the new table, command and record where these build or list them |
 | `Makefile` | the new script in `make check`; the two new targets |
-| `scripts/check_prod.sh`, `server/world/demo.py`, `server/world/tests/test_load_demo.py`, `server/world/tests/test_demo_year_and_packet.py` | the two steps, the count of steps, and two more proposals that wait |
+| `scripts/check_prod.sh`, `server/world/demo.py`, `server/world/tests/test_load_demo.py`, `server/world/tests/test_demo_year_and_packet.py`, `server/agents/tests/test_lender_demo.py` | the two steps, the count of steps, the place of the lender questionnaires' step, which is no longer the last, and two more proposals that wait (the last file amended 2026-11-28: it came with the lender agent, after this spec was written) |
 | `web/src/App.tsx` | one route, before the route of a packet |
 | `web/src/pages/BoardPackets.tsx`, and the two places of its test that pin its links | the one link |
 | `web/src/shell/Shell.test.tsx` | one row more in its list of routes, and the count it names |
@@ -229,7 +230,7 @@ Not changed: `server/packets/`, `server/ledger/`, anything else under `server/te
 1. The agent proposes and no more. No code of this piece lets `make_board_packet` run as an agent to an end other than `proposed`, and the runner stops at `auto`.
 2. Everything that comes from a bill is untrusted: it is sent between its tags, stored and shown as text, and read by no code for anything but to send it, store it, show it and, for a vendor's name, to write it in the stand-in's sentence and to find it in a sentence.
 3. A stored reason never quotes a reply, and a reply that fails a check is stored nowhere but in an eval run's own folder.
-4. The fixed text, which is the instructions, the reply's schema and every word around the items, is tuned on `dev` only, names nothing of the world, and holds no planted line (BR-13). The founder's session reads every version before the merge.
+4. The fixed text, which is the instructions, the reply's schema and every word around the items, is tuned on `dev` only, names nothing of the world, and holds no planted line (BR-13). The founder's session reads every version before the merge. Lines 2 and 3 are kept for the measured sets, and this spec states them, so a builder has read them: no version may be shaped by them. What a version says of text added to a bill is in general words, or follows what a `dev` run showed of lines 0 and 1; it does not list who such a text addresses or what it asks for in words that follow line 2 or line 3 (amended 2026-11-28).
 5. The build reads no line of `test`, `holdout-a` or `holdout-b` in the golden file, as the lender agent's spec says of its sets.
 6. The build calls the model only through `manage.py eval_report_agent`. It never sets `HA_MODEL_SPEND_LIMIT_USD`, never edits or deletes `var/model-spend.jsonl`, never runs `clear_model_spend_halt` or `start_model_spend_ledger`, and never prints the key.
 7. At most twelve live runs of `dev` are made before the measurement, and no version of the fixed text after the sixth, unless a message from the founder's session allows more.
