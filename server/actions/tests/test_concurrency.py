@@ -105,6 +105,8 @@ def _race(
     return a_out["outcome"], b_out["outcome"]
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_same_key(django_db_blocker: Any) -> None:
     """protects=two overlapping calls with one key take effect once, and a
     failed first call frees the key;
