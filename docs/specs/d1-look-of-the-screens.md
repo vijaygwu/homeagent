@@ -162,7 +162,7 @@ Blue is `--primary-ink` on `--primary-tint`, green `--green-ink` on `--green-tin
 - Below 900px the side navigation becomes a bar across the top with the brand, the same three links, the email and **Sign out**, and nothing is lost. The tabs of an association scroll sideways in their own row.
 - At 390 by 844, the staff's sign-in, the associations and the owner's home have a document no wider than the window.
 - Every link, button, field and select shows where the keyboard is, with an outline in `--primary`.
-- In print: `header.app-header` and `nav` named **Association** are not shown; `main` is as wide as the paper; a card has no shadow, no ground, no border and no round corners; the page has no washes; a wrapper around a table does not cut it off. The rules that hide the page links, the Print button and the notice of a newer version, and that begin a section on a page of its own, do what they do today. A printed packet differs from today's only in its type, its colours and its width.
+- In print: `header.app-header` and `nav` named **Association** are not shown; `main` is as wide as the paper; a card has no shadow, no ground, no border and no round corners; the page has no washes; and nothing scrolls: every element that scrolls sideways on screen, a packet's `section` among them, has `overflow: visible`, so that a wide table is not cut off. The rules that hide the page links, the Print button and the notice of a newer version, and that begin a section on a page of its own, do what they do today. A printed packet differs from today's only in its type, its colours and its width.
 
 ### Photographs of the look
 
@@ -188,7 +188,7 @@ After `make check`, at `http://localhost:<HA_WEB_PORT>`: sign-in as one card; th
 - **D1-6.** Each pair listed under "The values" has a contrast of at least 4.5 to 1, worked out from the stylesheet's own values.
 - **D1-7.** `web/index.html` and the stylesheet name no other origin: no `@import`, no `url(` but a `data:` one, no `<link>` or `<script>` to another host. No font, image or icon file is added to `web/`.
 - **D1-8.** `web/package.json`, `web/package-lock.json`, `server/pyproject.toml` and `server/uv.lock` are as they were.
-- **D1-9.** In print, a packet shows no `header.app-header` and no `nav` named **Association**, `main` is as wide as the page, and everything `e2e/board-packet.spec.ts` checks today still holds.
+- **D1-9.** In print, a packet shows no `header.app-header` and no `nav` named **Association**, `main` is as wide as the page, a `section` of the packet has a computed `overflow-x` of `visible`, and everything `e2e/board-packet.spec.ts` checks today still holds.
 - **D1-10.** At 390 by 844, the staff's sign-in, the associations and the owner's home (its requests answered by the test) have `document.documentElement.scrollWidth` no greater than the window's width, and on the associations the three links of **Main** are visible.
 - **D1-11.** Every existing Vitest and Playwright test passes. An existing test is changed only as rule 3 allows, and each change is listed.
 - **D1-12.** No word is added: for each of the five pages `Associations`, `TrialBalance`, `Bills`, `InvoiceInbox` and `PortalHome`, a test draws the app at the page's address, as the tests that draw `<App />` do, and the owner's home as `PortalApp.test.tsx` draws it, and finds the text of `main` equal to what it is on the commit the branch was cut from, written out in the test. The lender questionnaire's branch adds a link to the associations; whoever merges the two brings that test's text up to date.
