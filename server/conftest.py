@@ -150,6 +150,9 @@ class CompanyData:
     questionnaire_id: UUID
     questionnaire_draft_id: UUID
     answer_sheet_id: UUID
+    # What the board report agent made of the second association's closed
+    # January 2025, as the system logged it: it needs a person.
+    board_report_draft_id: UUID
 
 
 @dataclass(frozen=True)
@@ -622,6 +625,29 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )["answer_sheet_id"]
+    # M4 agent 4. The board report agent's draft of the second
+    # association's closed January 2025, as the fixture's last command: the
+    # system actor logs that the month needs a person. It makes no
+    # proposal and no packet.
+    board_report_draft_id = executed(
+        "log_board_report_draft",
+        {
+            "association_id": closed_association_id,
+            "period": "2025-01",
+            "outcome": "needs_person",
+            "disposition": "refused",
+            "reason": "The model refused to write this month's report.",
+            "statements": [],
+            "figures_sha256": "0" * 64,
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system_actor(company_id),
+    )["draft_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -646,6 +672,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         questionnaire_id=UUID(questionnaire_id),
         questionnaire_draft_id=UUID(questionnaire_draft_id),
         answer_sheet_id=UUID(answer_sheet_id),
+        board_report_draft_id=UUID(board_report_draft_id),
     )
 
 
@@ -718,6 +745,12 @@ def two_companies(db: None) -> TwoCompanies:
     came of it. And the admin finalized it as of that month with two
     answers that found nothing. So each company holds one questionnaire,
     one draft and one answer sheet, and the questionnaire is finalized.
+
+    Since M4 agent 4 the second association's closed January 2025 has one
+    draft of the board report agent, logged by the system actor as the
+    fixture's last command: it needs a person, with the disposition
+    `refused` and a `figures_sha256` of sixty-four zeros. No proposal and
+    no packet came of it.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

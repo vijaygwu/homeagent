@@ -85,13 +85,17 @@ SYSTEM_ACTOR_FILES = {
     # records what that agent did. The seeding command and the eval get the
     # actor from it.
     "agents/questionnaire.py",
+    # M4 agent 4: the board report agent's runner, where the system
+    # records what that agent did. The seeding command and the eval get
+    # the actor from it.
+    "agents/report.py",
 }
 
 
 def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     """`Actor.system(` appears in no file under server/ outside
     world/loader.py, world/replay.py, agents/invoice.py, world/documents_load.py,
-    agents/questionnaire.py and tests/ folders."""
+    agents/questionnaire.py, agents/report.py and tests/ folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0

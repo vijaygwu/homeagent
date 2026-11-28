@@ -239,7 +239,10 @@ test("test_packets_list_page", async () => {
     Array.from(heading.nextElementSibling?.querySelectorAll("a") ?? []).map(
       (link) => [link.textContent, link.getAttribute("href")],
     ),
-  ).toEqual([["Associations", "/associations"]]);
+  ).toEqual([
+    ["Associations", "/associations"],
+    ["Drafted reports", `${PAGE}/reports`],
+  ]);
   expect(
     screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
   ).toEqual(["Abbott Townhomes", "Make a packet"]);
@@ -484,7 +487,9 @@ test.each([
     // Under the heading and the link, and nothing else.
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toBe("Board packets");
-    expect(heading.nextElementSibling?.textContent).toBe("Associations");
+    expect(heading.nextElementSibling?.textContent).toBe(
+      "Associations · Drafted reports",
+    );
     expect(heading.nextElementSibling?.nextElementSibling).toBe(said);
     expect(said.nextElementSibling).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();

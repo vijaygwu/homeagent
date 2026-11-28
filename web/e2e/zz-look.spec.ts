@@ -11,7 +11,7 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// twenty-two screens at 1440 by 960, written to var/look/ at the top of the
+// twenty-three screens at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
 // test compares pictures. Of a screen this file checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -44,6 +44,7 @@ const NAMES = [
   "20-questionnaire",
   "21-vendors",
   "22-vendor",
+  "23-drafted-reports",
 ];
 
 // The photographs this run has taken, by name.
@@ -293,6 +294,28 @@ test("photographs the vendors and one vendor's page", async ({ page }) => {
     .first()
     .waitFor();
   await photograph(page, "22-vendor");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=the founder can look at the drafted reports of an association as they are drawn: a card for the month, with its pill, its statements and what each rests on;
+// fails_when=the screen does not show its heading or a statement, the photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how the screen looks is judged by eye, not here; Chromium only, at one size of window; the draft is the one board-report.spec.ts made a packet from with a changed report, so a draft that waits, with its three ways on, is not photographed.
+test("photographs the drafted reports", async ({ page }) => {
+  const made = watchRequests(page);
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  await page.goto(`${under}/board-packets/reports`);
+  await expect(
+    page.getByRole("heading", {
+      name: "Drafted reports",
+      exact: true,
+      level: 1,
+    }),
+  ).toBeVisible();
+  await page.locator(".report-draft .report-statement").first().waitFor();
+  await photograph(page, "23-drafted-reports");
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });

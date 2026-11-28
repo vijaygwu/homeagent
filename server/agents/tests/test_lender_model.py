@@ -649,7 +649,11 @@ def test_guard_reads_both_records(files: AgentFiles) -> None:
     """
     assert DEFAULT_LIMIT_USD == "60"
     assert SpendGuard(files.spend).limit_micro == 60_000_000
-    assert files.spend.runs_records == (files.runs_record, files.lender_runs_record)
+    assert files.spend.runs_records == (
+        files.runs_record,
+        files.lender_runs_record,
+        files.report_runs_record,
+    )
     line = {"kind": "tuning", "at": "2026-11-27T00:00:00+00:00"}
 
     # With no line in either record, the guard creates the ledger.
@@ -664,7 +668,11 @@ def test_guard_reads_both_records(files: AgentFiles) -> None:
     held(files).unlock()
 
     # With a line in either agent's record and no ledger, it refuses.
-    for record_path in (files.lender_runs_record, files.runs_record):
+    for record_path in (
+        files.lender_runs_record,
+        files.runs_record,
+        files.report_runs_record,
+    ):
         files.spend_ledger.unlink()
         files.lender_runs_record.unlink(missing_ok=True)
         files.runs_record.unlink(missing_ok=True)

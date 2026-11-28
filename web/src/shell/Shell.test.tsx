@@ -38,7 +38,7 @@ const TAB_LINKS = [
   ["Documents", `${UNDER}/documents`],
 ];
 
-// The sixteen routes of the staff app that draw a page inside the shell:
+// The seventeen routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -51,6 +51,13 @@ const ROUTES: [string, string, string | null, string][] = [
   [`${UNDER}/owners`, "Associations", "Owners", "Owners"],
   [`${UNDER}/statements`, "Associations", "Statements", "Statements"],
   [`${UNDER}/board-packets`, "Associations", "Packets", "Board packets"],
+  // The drafted reports are under the packets' address, and have their tab.
+  [
+    `${UNDER}/board-packets/reports`,
+    "Associations",
+    "Packets",
+    "Drafted reports",
+  ],
   [
     `${UNDER}/board-packets/${PACKET_ID}`,
     "Associations",

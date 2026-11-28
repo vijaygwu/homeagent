@@ -418,6 +418,42 @@ test("the rules give the parts the look the spec names", () => {
   expect(ruleOf(".email-body").get("white-space")).toBe("pre-wrap");
 });
 
+// protects=a drafted report is drawn as a card of the look: what a person must act on stands on the amber ground, a long text breaks and does not widen the page, the amounts a sentence rests on stand in line, and on paper the card is no card;
+// fails_when=the card loses its ground, corners or shadow, the reason or the line that says why a packet cannot be made as drafted is not amber on its tint, a sentence or a name cannot break, or the card keeps its border on paper;
+// no_claim=the style sheet is read as text: that a browser draws it so is judged from the photographs; the card does not scroll, so it is not in the list of what scrolls.
+test("a drafted report is a card of the look, and no card on paper", () => {
+  const card = ruleOf(".report-draft");
+  expect(card.get("border-radius")).toBe("var(--radius)");
+  expect(card.get("box-shadow")).toBe("var(--shadow)");
+  expect(card.get("background")).toBe("var(--surface)");
+  expect(card.get("border")).toBe("1px solid var(--line)");
+  expect(card.has("overflow-x")).toBe(false);
+  for (const selector of [".report-reason", ".report-since"]) {
+    expect(ruleOf(selector).get("background"), selector).toBe(
+      "var(--amber-tint)",
+    );
+    expect(ruleOf(selector).get("color"), selector).toBe("var(--amber-ink)");
+  }
+  for (const selector of [
+    ".report-reason",
+    ".statement-text",
+    ".statement-rests dt",
+  ]) {
+    expect(ruleOf(selector).get("overflow-wrap"), selector).toBe("anywhere");
+  }
+  expect(ruleOf(".statement-rests dd").get("font-variant-numeric")).toBe(
+    "tabular-nums",
+  );
+  // The buttons of a draft wrap, so that three of them fit a narrow window.
+  expect(ruleOf(".report-buttons").get("flex-wrap")).toBe("wrap");
+
+  const paper = ruleOf(".report-draft", printRules());
+  expect(paper.get("box-shadow")).toBe("none");
+  expect(paper.get("background")).toBe("none");
+  expect(paper.get("border")).toBe("0");
+  expect(paper.get("border-radius")).toBe("0");
+});
+
 // protects=the page is as wide as the window allows, on a screen and on paper, and sign-in is one card no wider than the window;
 // fails_when=`main` is held to a width again, the card is wider than 380px or than the window, or the page on paper keeps a width or a padding;
 // no_claim=the style sheet is read as text; the browser tests measure the page itself.
