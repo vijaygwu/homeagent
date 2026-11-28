@@ -293,6 +293,34 @@ INSTRUCTIONS_V3 = _replaced(
     _replaced(INSTRUCTIONS_V2, _EVERY_V2, _EVERY_V3), _CHECK_V2, _CHECK_V3
 )
 
+# Version 5, of 2026-11-28, after one live run of `dev` with version 4,
+# which was worse than version 3: one reply was a refusal and one ended
+# after its second answer, 18 questions of 100 with no usable answer. The
+# effort goes back to `medium`. Every reply that ended early did so just
+# after an answer where a second source lay near at hand: twice after the
+# one answer of `dev` that comes from an amendment, whose section has the
+# number of the section it replaces, and once after the answer that
+# version 1 had given a second section to. Two places now say that one
+# source, and an amendment's section cited alone, is a whole answer, after
+# which the next question is taken up. Nothing else is changed from the
+# words of version 3.
+_AMENDED_V3 = "not even beside the section that replaced it.\n"
+_AMENDED_V5 = (
+    "not even beside the section that replaced it. The amendment's section "
+    "has the same number as the section it replaces and is cited under the "
+    "amendment's own reference: cited so, and alone, it is a whole and "
+    "correct source.\n"
+)
+_ONE_V3 = "you may cite both; otherwise cite one.\n"
+_ONE_V5 = (
+    "you may cite both; otherwise cite one. One source is the usual case "
+    "and is enough: once an answer has its source, go on to the next "
+    "question.\n"
+)
+INSTRUCTIONS_V5 = _replaced(
+    _replaced(INSTRUCTIONS_V3, _AMENDED_V3, _AMENDED_V5), _ONE_V3, _ONE_V5
+)
+
 LENDER_PROMPTS: dict[str, LenderPrompt] = {
     "v1": LenderPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
     "v2": LenderPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
@@ -305,8 +333,9 @@ LENDER_PROMPTS: dict[str, LenderPrompt] = {
     # The words are version 3's; the effort is `high`, to see whether a
     # reply worked on harder is one that is finished.
     "v4": LenderPrompt(version="v4", effort="high", instructions=INSTRUCTIONS_V3),
+    "v5": LenderPrompt(version="v5", effort="medium", instructions=INSTRUCTIONS_V5),
 }
-CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v4"]
+CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v5"]
 
 
 # --- The request ---------------------------------------------------------------------
