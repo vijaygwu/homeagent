@@ -321,6 +321,26 @@ INSTRUCTIONS_V5 = _replaced(
     _replaced(INSTRUCTIONS_V3, _AMENDED_V3, _AMENDED_V5), _ONE_V3, _ONE_V5
 )
 
+# Version 6, of 2026-11-28, after ten live runs of `dev` with version 5:
+# 991 of the 1,000 questions right and none wrong, and again one reply
+# that held one answer and ended, this time for another questionnaire. At
+# effort medium that is three replies in 250 calls, each of them with
+# exactly one answer, to the first question. The instructions began "Reply
+# with exactly one answer for each question", and a reply of exactly one
+# answer is what those three were. The sentence now says how many answers
+# the one reply holds, in words that cannot be read that way. Nothing else
+# is changed.
+_REPLY_V5 = (
+    "Reply with exactly one answer for each question, under the question's "
+    "own number, in the order of the questions."
+)
+_REPLY_V6 = (
+    "Answer every question of the questionnaire in the one reply: it holds "
+    "as many answers as there are questions, each under its question's own "
+    "number, in the order of the questions."
+)
+INSTRUCTIONS_V6 = _replaced(INSTRUCTIONS_V5, _REPLY_V5, _REPLY_V6)
+
 LENDER_PROMPTS: dict[str, LenderPrompt] = {
     "v1": LenderPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
     "v2": LenderPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
@@ -334,8 +354,9 @@ LENDER_PROMPTS: dict[str, LenderPrompt] = {
     # reply worked on harder is one that is finished.
     "v4": LenderPrompt(version="v4", effort="high", instructions=INSTRUCTIONS_V3),
     "v5": LenderPrompt(version="v5", effort="medium", instructions=INSTRUCTIONS_V5),
+    "v6": LenderPrompt(version="v6", effort="medium", instructions=INSTRUCTIONS_V6),
 }
-CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v5"]
+CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v6"]
 
 
 # --- The request ---------------------------------------------------------------------
