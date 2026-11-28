@@ -1,7 +1,7 @@
 # 0043: Choices made while building hosting piece 2
 
 Date: 2026-11-27
-Decided by: the implementing agent, inside the room `docs/specs/h2-demo-year-and-packet.md` leaves. Nothing here was put to the founder item by item. Items 6, 9, 14 and 17 are the ones to look at first: what `make_packet` sends under its key, which is fixed for good once a host has run it, who makes the packet when a world assigns an association twice, what the long test asks of the three loads, and what the check script reads in the database.
+Decided by: the implementing agent, inside the room `docs/specs/h2-demo-year-and-packet.md` leaves. Nothing here was put to the founder item by item. Items 6, 9, 10, 14 and 20 are the ones to look at first: what a run that stops before the loader's step counts, what `make_packet` sends under its key, which is fixed for good once a host has run it, who makes the packet when a world assigns an association twice, what the long test asks of the three loads, and what the check script reads in the database.
 
 ## Decision
 
