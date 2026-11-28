@@ -254,7 +254,7 @@ def test_request_layout(desk: Desk, files: AgentFiles, marker_key: str) -> None:
     # sampling parameter, no thinking setting and no tool.
     assert one["model"] == MODEL
     assert one["max_tokens"] == MAX_TOKENS == 12_000
-    assert one["output_config"]["effort"] == CURRENT_LENDER_PROMPT.effort == "medium"
+    assert one["output_config"]["effort"] == CURRENT_LENDER_PROMPT.effort
     sent_schema = json.dumps(one["output_config"]["format"])
     for name in ("answers", "question", "answer", "value", "sources", "kind"):
         assert f'"{name}"' in sent_schema
@@ -857,7 +857,10 @@ def test_the_instructions_say_what_the_spec_requires() -> None:
         ):
             assert phrase in text, phrase
         assert prompt.effort in ("low", "medium", "high", "xhigh", "max")
-    assert CURRENT_LENDER_PROMPT.effort == "medium"
+    # The effort started at medium, and belongs to the version: a later
+    # version may have another, and the request sends the one of the
+    # version in use, which test_request_layout checks.
+    assert LENDER_PROMPTS["v1"].effort == "medium"
 
 
 # --- The stand-in --------------------------------------------------------------------

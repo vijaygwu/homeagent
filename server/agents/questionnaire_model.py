@@ -297,8 +297,16 @@ LENDER_PROMPTS: dict[str, LenderPrompt] = {
     "v1": LenderPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
     "v2": LenderPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
     "v3": LenderPrompt(version="v3", effort="medium", instructions=INSTRUCTIONS_V3),
+    # Version 4, of 2026-11-28, after ten live runs of `dev` with version
+    # 3: 991 of the 1,000 questions right and none wrong, and once more one
+    # reply that ended after its first answer, for the same questionnaire
+    # as before: twice in the fifteen calls made for it, never in the 135
+    # for the nine others. Telling the model not to stop did not end it.
+    # The words are version 3's; the effort is `high`, to see whether a
+    # reply worked on harder is one that is finished.
+    "v4": LenderPrompt(version="v4", effort="high", instructions=INSTRUCTIONS_V3),
 }
-CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v3"]
+CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v4"]
 
 
 # --- The request ---------------------------------------------------------------------
