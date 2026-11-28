@@ -230,3 +230,7 @@ After each of the four the stack was left up, as the script leaves it on a failu
 4. **The volume.** The database now holds 172 megabytes after a load, against 152. The hosted volume was 5 GB on 2026-11-27.
 5. **The choices of decision log `0043`**, items 6, 9, 10, 14 and 20 first.
 6. **Outside this piece.** Biome prints three warnings of `noDescendingSpecificity` for `web/src/styles.css` in every run of `make test`. They do not fail the gate and are not this piece's to change.
+
+## Merged
+
+- 2026-11-28: merged to `main` as `d8bd90a`, after design piece 1 (`e28e7fc`), with the text proposed above in `CLAUDE.md` as `1424933`. Before the merge the founder's session ran its own gate on `eac98f5` from a clean state (exit 0 in 2,168 s; 1,705 pytest, 201 Vitest, 9 Playwright), `make check-prod` (exit 0 in 196 s; loads of 25,110, 28 and 0 entries), three breaks of its own, each caught, and a rehearsal of what the host does: a database loaded twice by the image of the commit the host ran (24,106 and 4 entries), then this piece's release on it (exit 0 in 34 s, all 52 steps, 1,004 entries), then a load of 24 entries and one of none, with every check of the books holding for both associations. On `1424933`, with both pieces: the gate exit 0 in 2,482 s and `make check-prod` exit 0 in 222 s, with loads of 25,110, 28 and 0 entries. What the hosted database held when the push went out was not seen.

@@ -270,3 +270,7 @@ Nine are screens the drawing does not have. Each is built from the drawing's par
 12. `10-documents.png`. The search in a card, the list in a card with the shown document marked, and the document in a card.
 13. `11-document.png`. The same page at a document's own address: the first of the list, so it reads as the one before.
 14. `12-audit-log.png`. Two filters, and one table in a card with each outcome as a quiet pill.
+
+## Merged
+
+- 2026-11-28: merged to `main` as `e28e7fc`, with hosting piece 2 as `d8bd90a` and the text proposed above in `CLAUDE.md` as `1424933`. Before the merge the founder's session ran its own gate on `f703af3` from a clean state (exit 0 in 2,081 s; 1,664 pytest, 259 Vitest, 18 Playwright), `make check-prod` (exit 0 in 180 s) and ten breaks of its own, each caught, and looked at the fourteen photographs. On `1424933`, with both pieces: the gate from a clean state exit 0 in 2,482 s (1,705 pytest, 259 Vitest, 18 Playwright) and `make check-prod` exit 0 in 222 s.
