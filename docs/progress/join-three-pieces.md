@@ -10,7 +10,7 @@ Three pieces that were built and gated apart are joined here, in this order:
 
 The join adds no feature, no word on a page and no dependency, and changes no migration, command, fixed text, eval record, pinned hash or script.
 
-**The join is not done. It stopped at one browser check.** The three merges and the four commits after them are made, and everything else that `make check` runs passes on the joined branch. One check of `web/e2e/zz-small-window.spec.ts` fails: at 390 by 844, when the last of the eight links is brought into view in the bar's row, 0.375 of a pixel of it stays cut off. Making it pass means changing the three screens' rule for the bar or the way their test brings a link into view, and the brief keeps both as they are. That is the founder's to decide, so the join stopped there, as the brief says. The gates were not run from a clean state. See "Stopped at one browser check" and "For the founder to decide".
+**The join is not done. It stopped at one browser check.** The three merges and the four commits after them are made, and everything else that `make check` runs passes on the joined branch. One check of `web/e2e/zz-small-window.spec.ts` fails: at 390 by 844, when the last of the eight links is brought into view in the bar's row, 0.375 of a pixel of it stays cut off. Making it pass means changing the three screens' rule for the bar or the way their test brings a link into view, and the brief keeps both as they are. That is the founder's to decide, so the join stopped there, as the brief says. `make check` was not run from a clean state; `make check-prod` was run once and exits 0. See "Stopped at one browser check" and "For the founder to decide".
 
 ## What the joined product holds
 
@@ -303,7 +303,13 @@ Not the gates. Each part of `make check` was run by itself, in this worktree's o
 | The Playwright tests, in `e2e` | exit 1: `26 passed (33.5s)`, `1 failed`, the check told above. 27 tests in 16 files |
 | The photographs | twenty-two in `var/look/`, `01` to `22`, each written by that run |
 
-**`make check-prod`** is run next, on the commit that first holds this file, for what it shows of the production image with the three pieces together. The commit after that one adds its result here.
+**`make check-prod`** was run once, on `6f71435`, the commit that first holds this file, with a clean working tree, under `homeagent-join-prod`: exit 0, in 181 seconds. It is not the gate of a finished join: it was run for what it shows of the production image with the three pieces together, and it is run again with `make check` once the join is done.
+
+- The three loads gained 25,115, 28 and 0 audit entries, each ending `load_demo: all 53 steps ran`.
+- `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`; `verify_year_end` held all 6 for 2025 of `assoc-002`; 268 documents and 3,083 sections were in the database as written; the packet made once more was a replay.
+- The database held what the script asks: the one packet, March 2025 of `assoc-001` open, two proposals that wait, the two lender questionnaires, the one draft and no answer sheet.
+- The probe's five lines each said `probe: ok`, and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (956ms)`.
+- Afterwards no container and no volume of `homeagent-join-prod` was left, the development project's three containers were running, and the working tree was clean.
 
 **Not run:** `make down`, `git clean -Xdf -- server web`, `docker compose --profile tools build --no-cache` and `make check` as one command, from a clean state. A gate that is known to fail at one check, and that has to be run again after the founder decides, was not started on a machine where other gates were running.
 
@@ -337,7 +343,7 @@ Two things a person will meet on a telephone, both of the kept rule and not chan
 
 ## Not verified
 
-- **The two gates from a clean state.** Not run, as told above.
+- **The two gates from a clean state.** `make check` was not run, as told above. `make check-prod` was run once, without `git clean` and the build with `--no-cache` before it.
 - **`make check-years`.** Not run. The join changes one module that reads, `server/ledger/vendors_api.py`, in what it imports.
 - **The demo's board.** That the square of `assoc-001` counts 27 on a hosted copy, and that the draft's proposal is listed with a link to the audit log, is read from the code and was not run.
 - **The hosted demo.** Nothing was pushed and the host was not touched.
