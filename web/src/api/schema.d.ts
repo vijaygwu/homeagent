@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    "/api/agent-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agent Runs
+         * @description The runs of the company's agents, newest first, one page at a time.
+         */
+        get: operations["agents_api_list_agent_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Run
+         * @description One run, with its steps and its trail. An id of another shape, a run
+         *     of another company and an id that is no run's all answer 404.
+         */
+        get: operations["agents_api_get_agent_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations": {
         parameters: {
             query?: never;
@@ -1452,6 +1493,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/work/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board
+         * @description Every association of the scope, each with what waits there.
+         */
+        get: operations["work_api_board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Work Queue
+         * @description What waits for a person, by kind: each kind's count and its first
+         *     20 items. An id that is not an association of the company answers
+         *     404.
+         */
+        get: operations["work_api_work_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1548,6 +1631,70 @@ export interface components {
             days_over_90_cents: number;
             /** Owed Cents */
             owed_cents: number;
+        };
+        /** AgentRunDetailOut */
+        AgentRunDetailOut: {
+            agent: components["schemas"]["RunAgentOut"];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "invoice_coding";
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person" | "approved" | "rejected";
+            /** Prompt Version */
+            prompt_version: string;
+            /** Started At */
+            started_at: string;
+            /** Steps */
+            steps: components["schemas"]["RunStepOut"][];
+            /** Trail */
+            trail: components["schemas"]["RunTrailEntryOut"][];
+            trigger: components["schemas"]["RunTriggerOut"];
+        };
+        /** AgentRunListParams */
+        AgentRunListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+        };
+        /** AgentRunOut */
+        AgentRunOut: {
+            agent: components["schemas"]["RunAgentOut"];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "invoice_coding";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person" | "approved" | "rejected";
+            /** Started At */
+            started_at: string;
+            /** Subject */
+            subject: string | null;
+        };
+        /** AgentRunPage */
+        AgentRunPage: {
+            /** Items */
+            items: components["schemas"]["AgentRunOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** ApproveProposalPayload */
         ApproveProposalPayload: {
@@ -1952,6 +2099,43 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** BoardItemOut */
+        BoardItemOut: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Closed Through */
+            closed_through: string | null;
+            /** Kinds */
+            kinds: {
+                [key: string]: number;
+            };
+            /** Mine */
+            mine: boolean;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "no_books" | "clear";
+            /** Waiting */
+            waiting: number;
+        };
+        /** BoardOut */
+        BoardOut: {
+            /** Items */
+            items: components["schemas"]["BoardItemOut"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "mine" | "all";
+            /** Unplaced */
+            unplaced: number;
+        };
         /** BoardPacketItemOut */
         BoardPacketItemOut: {
             /** Has Note */
@@ -2000,6 +2184,11 @@ export interface components {
             period: components["schemas"]["PacketPeriodOut"];
             /** Version */
             version: number;
+        };
+        /** BoardParams */
+        BoardParams: {
+            /** Scope */
+            scope?: ("mine" | "all") | null;
         };
         /**
          * CloseFiscalYearFund
@@ -4054,6 +4243,24 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** QueueOut */
+        QueueOut: {
+            association: components["schemas"]["WorkAssociationOut"] | null;
+            /** Kinds */
+            kinds: components["schemas"]["WorkKindOut"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "mine" | "all";
+        };
+        /** QueueParams */
+        QueueParams: {
+            /** Association Id */
+            association_id?: string | null;
+            /** Scope */
+            scope?: ("mine" | "all") | null;
+        };
         /** ReceivablesAgingOut */
         ReceivablesAgingOut: {
             association: components["schemas"]["AssociationRef"];
@@ -4376,6 +4583,62 @@ export interface components {
              */
             entry_id: string;
         };
+        /** RunAgentOut */
+        RunAgentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** RunStepOut */
+        RunStepOut: {
+            /** Result */
+            result: string | (string | number)[] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "waiting" | "flagged";
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice";
+        };
+        /** RunTrailEntryOut */
+        RunTrailEntryOut: {
+            /** Actor Label */
+            actor_label: string;
+            /** Command Name */
+            command_name: string;
+            /** Occurred At */
+            occurred_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "executed" | "proposed" | "held_over_cap" | "blocked_off" | "denied_permission" | "rejected_invalid" | "failed";
+        };
+        /** RunTriggerOut */
+        RunTriggerOut: {
+            /** From Address */
+            from_address: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "invoice_email";
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Subject */
+            subject: string | null;
+        };
         /** SetAutonomyLevelPayload */
         SetAutonomyLevelPayload: {
             /** Association Id */
@@ -4573,6 +4836,26 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * TargetOut
+         * @description Where an item is worked: a page, and what its address needs. Null
+         *     for what it has not.
+         */
+        TargetOut: {
+            /** Association Id */
+            association_id: string | null;
+            /** Bank Account Id */
+            bank_account_id: string | null;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets";
+            /** Period */
+            period: string | null;
+            /** Status */
+            status: ("open" | "approved") | null;
+        };
         /** TokenIn */
         TokenIn: {
             /** Token */
@@ -4713,6 +4996,56 @@ export interface components {
             /** Messages */
             messages: string[];
         };
+        /** WorkAssociationOut */
+        WorkAssociationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkItemOut
+         * @description One thing that waits for a person: names and values, and no
+         *     sentence.
+         */
+        WorkItemOut: {
+            /** Agent */
+            agent: string | null;
+            /** Amount Cents */
+            amount_cents: number | null;
+            association: components["schemas"]["WorkAssociationOut"] | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Period */
+            period: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reconciliation */
+            reconciliation: ("none" | "stale") | null;
+            target: components["schemas"]["TargetOut"];
+            /** Title */
+            title: string | null;
+        };
+        /** WorkKindOut */
+        WorkKindOut: {
+            /** Count */
+            count: number;
+            /** Items */
+            items: components["schemas"]["WorkItemOut"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make";
+        };
     };
     responses: never;
     parameters: never;
@@ -4722,6 +5055,60 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agents_api_list_agent_runs: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunPage"];
+                };
+            };
+        };
+    };
+    agents_api_get_agent_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     tenancy_api_list_associations: {
         parameters: {
             query?: {
@@ -8451,6 +8838,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+        };
+    };
+    work_api_board: {
+        parameters: {
+            query?: {
+                scope?: ("mine" | "all") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+        };
+    };
+    work_api_work_queue: {
+        parameters: {
+            query?: {
+                scope?: ("mine" | "all") | null;
+                association_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
                 };
             };
         };
