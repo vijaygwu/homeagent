@@ -723,7 +723,9 @@ test("the associations page links to the inbox at its route", async () => {
   const links = (
     await within(main).findByRole("link", { name: "Invoice inbox" })
   ).parentElement;
-  expect(links?.textContent).toBe("Audit log · Invoice inbox");
+  expect(links?.textContent).toBe(
+    "Audit log · Invoice inbox · Lender questionnaires",
+  );
   await userEvent.click(
     within(main).getByRole("link", { name: "Invoice inbox" }),
   );

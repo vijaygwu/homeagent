@@ -235,6 +235,9 @@ SILENCED_SYSTEM_CHECKS = ["axes.W002", "axes.W006"]
 # can be rerun on another model. `stand-in` names the stand-in, which calls
 # nothing; it is never the default.
 INVOICE_AGENT_MODEL = os.environ.get("HA_INVOICE_AGENT_MODEL") or "claude-opus-5-5"
+# The model the lender questionnaire agent calls, kept as a setting for the
+# same reason. `stand-in` is never the default here either.
+LENDER_AGENT_MODEL = os.environ.get("HA_LENDER_AGENT_MODEL") or "claude-opus-5-5"
 
 LOGGING = {
     "version": 1,

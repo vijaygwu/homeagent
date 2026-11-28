@@ -30,6 +30,10 @@ from tenancy.context import set_company
 AGENT_ROLE_TABLE: dict[str, frozenset[str]] = {
     "receive_invoice_email": frozenset({"admin", "manager", "accountant"}),
     "log_invoice_coding": frozenset(),
+    # M4 agent 6, from docs/specs/m4-6-lender-questionnaire.md.
+    "receive_lender_questionnaire": frozenset({"admin", "manager", "accountant"}),
+    "finalize_lender_questionnaire": frozenset({"admin", "manager"}),
+    "log_questionnaire_draft": frozenset(),
 }
 
 
@@ -41,11 +45,11 @@ def _agent_commands() -> dict[str, Any]:
     }
 
 
-def test_registry_holds_exactly_the_two_agent_commands() -> None:
-    """The agents app registers its two commands and no other, each under
-    its own name and for the roles the spec gives it. Neither moves money.
-    The one that logs a coding is a control command, which keeps every
-    agent out; the one that takes an email in is not."""
+def test_registry_holds_exactly_the_five_agent_commands() -> None:
+    """The agents app registers its five commands and no other, each under
+    its own name and for the roles the spec gives it. None moves money.
+    The two that log what an agent did are control commands, which keeps
+    every agent out; the other three are not."""
     commands = _agent_commands()
     assert set(commands) == set(AGENT_ROLE_TABLE)
     for name, command in commands.items():
@@ -53,7 +57,10 @@ def test_registry_holds_exactly_the_two_agent_commands() -> None:
         assert command.moves_money is False
         assert command.permission_roles == AGENT_ROLE_TABLE[name]
     assert "log_invoice_coding" in CONTROL_COMMANDS
+    assert "log_questionnaire_draft" in CONTROL_COMMANDS
     assert "receive_invoice_email" not in CONTROL_COMMANDS
+    assert "receive_lender_questionnaire" not in CONTROL_COMMANDS
+    assert "finalize_lender_questionnaire" not in CONTROL_COMMANDS
 
 
 @pytest.mark.parametrize("testing", [False, True])
@@ -77,7 +84,13 @@ def test_agent_commands_register_at_start_up(testing: bool) -> None:
         text=True,
         check=True,
     )
-    assert done.stdout.split() == ["log_invoice_coding", "receive_invoice_email"]
+    assert done.stdout.split() == [
+        "finalize_lender_questionnaire",
+        "log_invoice_coding",
+        "log_questionnaire_draft",
+        "receive_invoice_email",
+        "receive_lender_questionnaire",
+    ]
 
 
 # --- A1-1: receive_invoice_email -------------------------------------------------

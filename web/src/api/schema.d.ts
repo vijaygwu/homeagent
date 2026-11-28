@@ -235,6 +235,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/questionnaire-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Questionnaire Options
+         * @description What the form that takes a questionnaire in offers for an
+         *     association: every unit, by label by code point and then by id, and the
+         *     closed months, newest first, which are none for an association with no
+         *     ledger. Not paged: an association has a few hundred units at most.
+         */
+        get: operations["agents_api_questionnaire_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/receivables-aging": {
         parameters: {
             query?: never;
@@ -642,6 +665,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/finalize_lender_questionnaire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Finalize Lender Questionnaire
+         * @description Run the finalize_lender_questionnaire command as the signed-in staff user.
+         */
+        post: operations["command_finalize_lender_questionnaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/import_bank_statement": {
         parameters: {
             query?: never;
@@ -696,6 +739,26 @@ export interface paths {
          * @description Run the log_invoice_coding command as the signed-in staff user.
          */
         post: operations["command_log_invoice_coding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/log_questionnaire_draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Questionnaire Draft
+         * @description Run the log_questionnaire_draft command as the signed-in staff user.
+         */
+        post: operations["command_log_questionnaire_draft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -856,6 +919,26 @@ export interface paths {
          * @description Run the receive_invoice_email command as the signed-in staff user.
          */
         post: operations["command_receive_invoice_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/receive_lender_questionnaire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Receive Lender Questionnaire
+         * @description Run the receive_lender_questionnaire command as the signed-in staff user.
+         */
+        post: operations["command_receive_lender_questionnaire"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1236,6 +1319,49 @@ export interface paths {
          *     is no email's both answer 404.
          */
         get: operations["agents_api_get_invoice_email"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lender-questionnaires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Lender Questionnaires
+         * @description The company's lender questionnaires, newest first, one page at a
+         *     time.
+         */
+        get: operations["agents_api_list_lender_questionnaires"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lender-questionnaires/{questionnaire_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Lender Questionnaire
+         * @description One questionnaire with its draft and its answer sheet. A
+         *     questionnaire of another company and an id that is no questionnaire's
+         *     both answer 404.
+         */
+        get: operations["agents_api_get_lender_questionnaire"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2326,6 +2452,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["CreateVendorResult"];
         };
+        /** Command_finalize_lender_questionnaire_Body */
+        Command_finalize_lender_questionnaire_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["FinalizeLenderQuestionnairePayload"];
+        };
+        /** Command_finalize_lender_questionnaire_Response */
+        Command_finalize_lender_questionnaire_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["FinalizeLenderQuestionnaireResult"];
+        };
         /** Command_import_bank_statement_Body */
         Command_import_bank_statement_Body: {
             /** Idempotency Key */
@@ -2385,6 +2531,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["LogInvoiceCodingResult"];
+        };
+        /** Command_log_questionnaire_draft_Body */
+        Command_log_questionnaire_draft_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogQuestionnaireDraftPayload"];
+        };
+        /** Command_log_questionnaire_draft_Response */
+        Command_log_questionnaire_draft_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogQuestionnaireDraftResult"];
         };
         /** Command_make_board_packet_Body */
         Command_make_board_packet_Body: {
@@ -2545,6 +2711,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ReceiveInvoiceEmailResult"];
+        };
+        /** Command_receive_lender_questionnaire_Body */
+        Command_receive_lender_questionnaire_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReceiveLenderQuestionnairePayload"];
+        };
+        /** Command_receive_lender_questionnaire_Response */
+        Command_receive_lender_questionnaire_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReceiveLenderQuestionnaireResult"];
         };
         /** Command_reconcile_bank_account_Body */
         Command_reconcile_bank_account_Body: {
@@ -3094,10 +3280,139 @@ export interface components {
             number: string;
             replaced_by: components["schemas"]["ReplacedByOut"] | null;
         };
+        /** DraftAnswerOut */
+        DraftAnswerOut: {
+            /** Answer */
+            answer: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "supported" | "needs_confirmation" | "not_found";
+            /** Question */
+            question: number;
+            /** Sources */
+            sources: (components["schemas"]["DraftSectionSourceOut"] | components["schemas"]["DraftFigureSourceOut"])[];
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * DraftFigureSourceOut
+         * @description A figure an answer of a draft cites: the value is the one the
+         *     answer was drafted from, and `changed` says whether the data sheet
+         *     gives another now for that home and month.
+         */
+        DraftFigureSourceOut: {
+            /** Changed */
+            changed: boolean;
+            /** Figure */
+            figure: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "figure";
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * DraftSectionSourceOut
+         * @description A section an answer of a draft cites, with whether an amendment has
+         *     replaced it by now.
+         */
+        DraftSectionSourceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Heading */
+            heading: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Number */
+            number: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Title */
+            title: string;
+        };
         /** ErrorOut */
         ErrorOut: {
             /** Error */
             error: string;
+        };
+        /**
+         * FigureSourcePayload
+         * @description A figure of the data sheet, by its name, with the value the answer
+         *     was drafted from.
+         */
+        FigureSourcePayload: {
+            /** Figure */
+            figure: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "figure";
+            /** Value */
+            value: string;
+        };
+        /**
+         * FinalizeAnswerPayload
+         * @description The answer to one question.
+         */
+        FinalizeAnswerPayload: {
+            /** Answer */
+            answer: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "supported" | "needs_confirmation" | "not_found";
+            /** Question */
+            question: number;
+            /** Sources */
+            sources: (components["schemas"]["SectionSourcePayload"] | components["schemas"]["FigureSourcePayload"])[];
+            /** Value */
+            value: string | null;
+        };
+        /** FinalizeLenderQuestionnairePayload */
+        FinalizeLenderQuestionnairePayload: {
+            /** Answers */
+            answers: components["schemas"]["FinalizeAnswerPayload"][];
+            /** As Of */
+            as_of: string;
+            /**
+             * Questionnaire Id
+             * Format: uuid
+             */
+            questionnaire_id: string;
+        };
+        /** FinalizeLenderQuestionnaireResult */
+        FinalizeLenderQuestionnaireResult: {
+            /**
+             * Answer Sheet Id
+             * Format: uuid
+             */
+            answer_sheet_id: string;
+        };
+        /** FinalizedByOut */
+        FinalizedByOut: {
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "staff" | "agent" | "system";
         };
         /** FiscalYearOut */
         FiscalYearOut: {
@@ -3437,6 +3752,60 @@ export interface components {
              * Format: uuid
              */
             coding_id: string;
+        };
+        /** LogQuestionnaireDraftPayload */
+        LogQuestionnaireDraftPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * As Of Period Id
+             * Format: uuid
+             */
+            as_of_period_id: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "drafted" | "invalid_answer" | "too_large" | "refused" | "truncated" | "unparsed" | "blocked";
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposal Id */
+            proposal_id?: string | null;
+            /**
+             * Questionnaire Id
+             * Format: uuid
+             */
+            questionnaire_id: string;
+            /** Reason */
+            reason?: string | null;
+            /** Unusable */
+            unusable: components["schemas"]["UnusableAnswerPayload"][];
+        };
+        /** LogQuestionnaireDraftResult */
+        LogQuestionnaireDraftResult: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
         };
         /** LoginIn */
         LoginIn: {
@@ -4054,6 +4423,160 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** QuestionnaireDetailOut */
+        QuestionnaireDetailOut: {
+            answer_sheet: components["schemas"]["QuestionnaireSheetOut"] | null;
+            association: components["schemas"]["AssociationRef"];
+            draft: components["schemas"]["QuestionnaireDraftOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lender Name */
+            lender_name: string;
+            /** Questions */
+            questions: string[];
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "drafted" | "needs_person" | "finalized";
+            unit: components["schemas"]["QuestionnaireUnitOut"];
+        };
+        /** QuestionnaireDraftOut */
+        QuestionnaireDraftOut: {
+            as_of: components["schemas"]["QuestionnaireMonthOut"];
+            /** Disposition */
+            disposition: string;
+            /** Documents Recorded Since */
+            documents_recorded_since: boolean;
+            /** Drafted At */
+            drafted_at: string;
+            /** Model */
+            model: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "proposed" | "needs_person";
+            proposal: components["schemas"]["QuestionnaireProposalOut"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Unusable */
+            unusable: components["schemas"]["UnusableAnswerOut"][];
+        };
+        /** QuestionnaireItemOut */
+        QuestionnaireItemOut: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lender Name */
+            lender_name: string;
+            /** Question Count */
+            question_count: number;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "drafted" | "needs_person" | "finalized";
+            unit: components["schemas"]["QuestionnaireUnitOut"];
+        };
+        /** QuestionnaireListParams */
+        QuestionnaireListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("new" | "drafted" | "needs_person" | "finalized") | null;
+        };
+        /**
+         * QuestionnaireMonthOut
+         * @description A month, by its label and its last day.
+         */
+        QuestionnaireMonthOut: {
+            /** Label */
+            label: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
+        /** QuestionnaireOptionsOut */
+        QuestionnaireOptionsOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Closed Months */
+            closed_months: components["schemas"]["QuestionnaireMonthOut"][];
+            /** Units */
+            units: components["schemas"]["QuestionnaireUnitOut"][];
+        };
+        /** QuestionnairePage */
+        QuestionnairePage: {
+            /** Items */
+            items: components["schemas"]["QuestionnaireItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** QuestionnaireProposalOut */
+        QuestionnaireProposalOut: {
+            /** Answers */
+            answers: components["schemas"]["DraftAnswerOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
+        /** QuestionnaireSheetOut */
+        QuestionnaireSheetOut: {
+            /** Answers */
+            answers: components["schemas"]["SheetAnswerOut"][];
+            as_of: components["schemas"]["QuestionnaireMonthOut"];
+            /** Finalized At */
+            finalized_at: string;
+            finalized_by: components["schemas"]["FinalizedByOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * QuestionnaireUnitOut
+         * @description A home, by id and label.
+         */
+        QuestionnaireUnitOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** ReceivablesAgingOut */
         ReceivablesAgingOut: {
             association: components["schemas"]["AssociationRef"];
@@ -4124,6 +4647,36 @@ export interface components {
              * Format: uuid
              */
             email_id: string;
+        };
+        /** ReceiveLenderQuestionnairePayload */
+        ReceiveLenderQuestionnairePayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Lender Name */
+            lender_name: string;
+            /** Questions */
+            questions: string[];
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** ReceiveLenderQuestionnaireResult */
+        ReceiveLenderQuestionnaireResult: {
+            /**
+             * Questionnaire Id
+             * Format: uuid
+             */
+            questionnaire_id: string;
         };
         /** ReconcileBankAccountPayload */
         ReconcileBankAccountPayload: {
@@ -4376,6 +4929,25 @@ export interface components {
              */
             entry_id: string;
         };
+        /**
+         * SectionSourcePayload
+         * @description A section of a document of the association, by the document's id
+         *     and the section's number.
+         */
+        SectionSourcePayload: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Section */
+            section: string;
+        };
         /** SetAutonomyLevelPayload */
         SetAutonomyLevelPayload: {
             /** Association Id */
@@ -4532,6 +5104,63 @@ export interface components {
              */
             reserve_fund_id: string;
         };
+        /** SheetAnswerOut */
+        SheetAnswerOut: {
+            /** Answer */
+            answer: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "supported" | "needs_confirmation" | "not_found";
+            /** Question */
+            question: number;
+            /** Sources */
+            sources: (components["schemas"]["SheetSectionSourceOut"] | components["schemas"]["SheetFigureSourceOut"])[];
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * SheetFigureSourceOut
+         * @description A figure an answer of a finalized sheet cites, with the text and
+         *     the value stored when the sheet was finalized.
+         */
+        SheetFigureSourceOut: {
+            /** Figure */
+            figure: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "figure";
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * SheetSectionSourceOut
+         * @description A section an answer of a finalized sheet cites. It was in force
+         *     when the sheet was finalized.
+         */
+        SheetSectionSourceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Heading */
+            heading: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Number */
+            number: string;
+            /** Title */
+            title: string;
+        };
         /** StaffUserOut */
         StaffUserOut: {
             company: components["schemas"]["CompanyOut"];
@@ -4676,6 +5305,27 @@ export interface components {
             items: components["schemas"]["UnaccountedItemOut"][];
             /** Total Cents */
             total_cents: number;
+        };
+        /** UnusableAnswerOut */
+        UnusableAnswerOut: {
+            /** Question */
+            question: number;
+            /** Rule */
+            rule: string;
+        };
+        /**
+         * UnusableAnswerPayload
+         * @description One answer of a draft that was set aside: the question's number and
+         *     the rule the answer broke.
+         */
+        UnusableAnswerPayload: {
+            /** Question */
+            question: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "missing_answer" | "text_length" | "malformed_source" | "unknown_document" | "unknown_section" | "unknown_figure" | "replaced_section" | "uncited_value" | "source_without_value";
         };
         /** UpdateVendorPayload */
         UpdateVendorPayload: {
@@ -5084,6 +5734,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeriodList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    agents_api_questionnaire_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireOptionsOut"];
                 };
             };
             /** @description Not Found */
@@ -6195,6 +6876,75 @@ export interface operations {
             };
         };
     };
+    command_finalize_lender_questionnaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_finalize_lender_questionnaire_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_finalize_lender_questionnaire_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_import_bank_statement: {
         parameters: {
             query?: never;
@@ -6353,6 +7103,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_log_invoice_coding_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_log_questionnaire_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_questionnaire_draft_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_questionnaire_draft_Response"];
                 };
             };
             /** @description Forbidden */
@@ -6905,6 +7724,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_receive_invoice_email_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_receive_lender_questionnaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_receive_lender_questionnaire_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_receive_lender_questionnaire_Response"];
                 };
             };
             /** @description Forbidden */
@@ -8131,6 +9019,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceEmailDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    agents_api_list_lender_questionnaires: {
+        parameters: {
+            query?: {
+                status?: ("new" | "drafted" | "needs_person" | "finalized") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnairePage"];
+                };
+            };
+        };
+    };
+    agents_api_get_lender_questionnaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionnaire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireDetailOut"];
                 };
             };
             /** @description Not Found */

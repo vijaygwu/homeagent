@@ -4,23 +4,40 @@ one email with what the agent made of it. Nothing here changes a row.
 An email's status is worked out, not stored: `new` with no coding,
 `needs_person`, or the status of its proposal, `proposed` while that is
 pending, then `approved` or `rejected`.
+
+And read endpoints for the lender questionnaires: the questionnaires that
+were taken in, one questionnaire with its draft and its answer sheet, and
+what the form that takes one in offers for an association. A
+questionnaire's status is worked out too: `finalized` with an answer
+sheet; otherwise `new` with no draft, `drafted` while its draft's proposal
+is pending, and `needs_person` in every other case.
 """
 
 import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from ninja import Field, Query, Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
+from accounts.models import StaffUser
 from actions.api import ProposedByOut
 from actions.models import Agent, Proposal
-from agents.models import InboundEmail, InvoiceCoding
+from agents import papers
+from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
+from agents.models import (
+    InboundEmail,
+    InvoiceCoding,
+    LenderQuestionnaire,
+    QuestionnaireAnswerSheet,
+    QuestionnaireDraft,
+)
 from audit.api import iso_utc, page_newest_first
-from ledger.api import DetailOut
-from ledger.models import Account, Fund
-from tenancy.models import Association, Vendor
+from documents.models import Document
+from ledger.api import AssociationRef, DetailOut
+from ledger.models import Account, Fund, Period
+from tenancy.models import Association, Unit, Vendor
 
 router = Router()
 
@@ -234,5 +251,515 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
                 "coded_at": iso_utc(coding.created_at),
                 "proposal": None if proposal is None else _proposal_out(proposal),
             },
+        },
+    )
+
+
+# --- Lender questionnaires -------------------------------------------------------
+
+QuestionnaireStatus = Literal["new", "drafted", "needs_person", "finalized"]
+AnswerLabelOut = Literal["supported", "needs_confirmation", "not_found"]
+
+
+class QuestionnaireListParams(Schema):
+    status: QuestionnaireStatus | None = None
+    cursor: str | None = None
+    limit: int = Field(50, ge=1, le=200)
+
+
+class QuestionnaireUnitOut(Schema):
+    """A home, by id and label."""
+
+    id: UUID
+    label: str
+
+
+class QuestionnaireItemOut(Schema):
+    id: UUID
+    received_date: datetime.date
+    lender_name: str
+    association: AssociationRef
+    unit: QuestionnaireUnitOut
+    question_count: int
+    status: QuestionnaireStatus
+
+
+class QuestionnairePage(Schema):
+    items: list[QuestionnaireItemOut]
+    next_cursor: str | None
+
+
+class QuestionnaireMonthOut(Schema):
+    """A month, by its label and its last day."""
+
+    label: str
+    last_day: datetime.date
+
+
+class DraftSectionSourceOut(Schema):
+    """A section an answer of a draft cites, with whether an amendment has
+    replaced it by now."""
+
+    kind: Literal["section"]
+    document_id: UUID
+    title: str
+    number: str
+    heading: str
+    replaced: bool
+
+
+class DraftFigureSourceOut(Schema):
+    """A figure an answer of a draft cites: the value is the one the
+    answer was drafted from, and `changed` says whether the data sheet
+    gives another now for that home and month."""
+
+    kind: Literal["figure"]
+    figure: str
+    text: str
+    value: str
+    changed: bool
+
+
+class SheetSectionSourceOut(Schema):
+    """A section an answer of a finalized sheet cites. It was in force
+    when the sheet was finalized."""
+
+    kind: Literal["section"]
+    document_id: UUID
+    title: str
+    number: str
+    heading: str
+
+
+class SheetFigureSourceOut(Schema):
+    """A figure an answer of a finalized sheet cites, with the text and
+    the value stored when the sheet was finalized."""
+
+    kind: Literal["figure"]
+    figure: str
+    text: str
+    value: str
+
+
+class DraftAnswerOut(Schema):
+    question: int
+    label: AnswerLabelOut
+    answer: str
+    value: str | None
+    sources: list[
+        Annotated[
+            DraftSectionSourceOut | DraftFigureSourceOut, Field(discriminator="kind")
+        ]
+    ]
+
+
+class SheetAnswerOut(Schema):
+    question: int
+    label: AnswerLabelOut
+    answer: str
+    value: str | None
+    sources: list[
+        Annotated[
+            SheetSectionSourceOut | SheetFigureSourceOut, Field(discriminator="kind")
+        ]
+    ]
+
+
+class UnusableAnswerOut(Schema):
+    question: int
+    rule: str
+
+
+class QuestionnaireProposalOut(Schema):
+    id: UUID
+    status: Literal["pending", "approved", "rejected"]
+    answers: list[DraftAnswerOut]
+
+
+class QuestionnaireDraftOut(Schema):
+    outcome: Literal["proposed", "needs_person"]
+    disposition: str
+    reason: str | None
+    # The answers that were set aside, in question order.
+    unusable: list[UnusableAnswerOut]
+    model: str
+    # ISO 8601 in UTC with six microsecond digits.
+    drafted_at: str
+    # The closed month the data sheet was for.
+    as_of: QuestionnaireMonthOut
+    # Whether any document of the association was recorded after the draft
+    # was logged.
+    documents_recorded_since: bool
+    proposal: QuestionnaireProposalOut | None
+
+
+class FinalizedByOut(Schema):
+    type: Literal["staff", "agent", "system"]
+    # The staff member's; null for the system actor.
+    id: UUID | None
+    email: str | None
+
+
+class QuestionnaireSheetOut(Schema):
+    id: UUID
+    finalized_at: str
+    finalized_by: FinalizedByOut
+    as_of: QuestionnaireMonthOut
+    answers: list[SheetAnswerOut]
+
+
+class QuestionnaireDetailOut(Schema):
+    id: UUID
+    received_date: datetime.date
+    lender_name: str
+    association: AssociationRef
+    unit: QuestionnaireUnitOut
+    questions: list[str]
+    status: QuestionnaireStatus
+    draft: QuestionnaireDraftOut | None
+    answer_sheet: QuestionnaireSheetOut | None
+
+
+class QuestionnaireOptionsOut(Schema):
+    association: AssociationRef
+    # Every unit of the association, by label and then by id.
+    units: list[QuestionnaireUnitOut]
+    # Its closed months, newest first.
+    closed_months: list[QuestionnaireMonthOut]
+
+
+def questionnaire_status(
+    finalized: bool, draft_outcome: str | None, proposal_status: str | None
+) -> str:
+    """A questionnaire's status: `finalized` with an answer sheet;
+    otherwise `new` with no draft, `drafted` when its draft's outcome is
+    `proposed` and that proposal is pending, and `needs_person` in every
+    other case, which is a draft that needs a person or one whose proposal
+    was rejected."""
+    if finalized:
+        return "finalized"
+    if draft_outcome is None:
+        return "new"
+    if draft_outcome == "proposed" and proposal_status == "pending":
+        return "drafted"
+    return "needs_person"
+
+
+def _of_status(status: str) -> Q:
+    """The same rule as a condition on a questionnaire, so that a page can
+    be filtered by it."""
+    sheets = QuestionnaireAnswerSheet.objects.filter(questionnaire_id=OuterRef("pk"))
+    drafts = QuestionnaireDraft.objects.filter(questionnaire_id=OuterRef("pk"))
+    pending = drafts.filter(outcome="proposed", proposal__status="pending")
+    if status == "finalized":
+        return Q(Exists(sheets))
+    if status == "new":
+        return ~Q(Exists(sheets)) & ~Q(Exists(drafts))
+    if status == "drafted":
+        return ~Q(Exists(sheets)) & Q(Exists(pending))
+    return ~Q(Exists(sheets)) & Q(Exists(drafts)) & ~Q(Exists(pending))
+
+
+def _month(period: Period) -> dict[str, Any]:
+    return {"label": period.first_day.isoformat()[:7], "last_day": period.last_day}
+
+
+@router.get(
+    "/lender-questionnaires", auth=StaffSessionAuth(), response=QuestionnairePage
+)
+def list_lender_questionnaires(
+    request: StaffRequest, params: Query[QuestionnaireListParams]
+) -> dict[str, Any]:
+    """The company's lender questionnaires, newest first, one page at a
+    time."""
+    questionnaires = LenderQuestionnaire.objects.all()
+    if params.status is not None:
+        questionnaires = questionnaires.filter(_of_status(params.status))
+    page, next_cursor = page_newest_first(
+        questionnaires, "created_at", params.cursor, params.limit
+    )
+    ids = [questionnaire.id for questionnaire in page]
+    finalized = set(
+        QuestionnaireAnswerSheet.objects.filter(questionnaire_id__in=ids).values_list(
+            "questionnaire_id", flat=True
+        )
+    )
+    drafts = {
+        questionnaire_id: (outcome, proposal_id)
+        for questionnaire_id, outcome, proposal_id in QuestionnaireDraft.objects.filter(
+            questionnaire_id__in=ids
+        ).values_list("questionnaire_id", "outcome", "proposal_id")
+    }
+    proposals = dict(
+        Proposal.objects.filter(
+            pk__in=[proposal_id for _, proposal_id in drafts.values() if proposal_id]
+        ).values_list("id", "status")
+    )
+    associations = dict(
+        Association.objects.filter(
+            pk__in={questionnaire.association_id for questionnaire in page}
+        ).values_list("id", "name")
+    )
+    units = dict(
+        Unit.objects.filter(
+            pk__in={questionnaire.unit_id for questionnaire in page}
+        ).values_list("id", "label")
+    )
+    items = []
+    for questionnaire in page:
+        outcome, proposal_id = drafts.get(questionnaire.id, (None, None))
+        items.append(
+            {
+                "id": questionnaire.id,
+                "received_date": questionnaire.received_date,
+                "lender_name": questionnaire.lender_name,
+                "association": {
+                    "id": questionnaire.association_id,
+                    "name": associations[questionnaire.association_id],
+                },
+                "unit": {
+                    "id": questionnaire.unit_id,
+                    "label": units[questionnaire.unit_id],
+                },
+                "question_count": len(questionnaire.questions),
+                "status": questionnaire_status(
+                    questionnaire.id in finalized,
+                    outcome,
+                    None if proposal_id is None else proposals.get(proposal_id),
+                ),
+            }
+        )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+class _Sources:
+    """Turns the sources of an answer into what a person can follow. A
+    document is read once, through the documents piece's own function, so
+    a section is marked as replaced exactly when the documents page marks
+    it."""
+
+    def __init__(self) -> None:
+        self._documents: dict[str, papers.DocumentRead | None] = {}
+
+    def section(self, source: dict[str, Any], *, in_draft: bool) -> dict[str, Any]:
+        document_id = str(source["document_id"])
+        if document_id not in self._documents:
+            self._documents[document_id] = papers.read(UUID(document_id))
+        document = self._documents[document_id]
+        section = None if document is None else document.section(source["section"])
+        out: dict[str, Any] = {
+            "kind": "section",
+            "document_id": document_id,
+            "title": "" if document is None else document.title,
+            "number": source["section"],
+            "heading": "" if section is None else section.heading,
+        }
+        if in_draft:
+            # A section that is gone could not be cited any more either.
+            out["replaced"] = section is None or section.is_replaced
+        return out
+
+
+def _draft_answers(
+    answers: list[dict[str, Any]], sheet: dict[str, Any], sources: _Sources
+) -> list[dict[str, Any]]:
+    """The answers of a draft's proposal: a figure with the value the
+    answer was drafted from and whether the data sheet gives another now,
+    a section with whether it is replaced now."""
+    out = []
+    for answer in answers:
+        turned = []
+        for source in answer["sources"]:
+            if source["kind"] == "section":
+                turned.append(sources.section(source, in_draft=True))
+                continue
+            now = sheet.get(source["figure"])
+            turned.append(
+                {
+                    "kind": "figure",
+                    "figure": source["figure"],
+                    "text": FIGURE_TEXTS.get(source["figure"], source["figure"]),
+                    "value": source["value"],
+                    # A figure that is left out of the sheet now has changed
+                    # as well.
+                    "changed": now is None or now.value != source["value"],
+                }
+            )
+        out.append({**answer, "sources": turned})
+    return out
+
+
+def _sheet_answers(
+    answers: list[dict[str, Any]], sources: _Sources
+) -> list[dict[str, Any]]:
+    """The answers of a finalized sheet: a figure with the text and the
+    value stored with it, a section with its document's title and its
+    heading."""
+    return [
+        {
+            **answer,
+            "sources": [
+                sources.section(source, in_draft=False)
+                if source["kind"] == "section"
+                else source
+                for source in answer["sources"]
+            ],
+        }
+        for answer in answers
+    ]
+
+
+@router.get(
+    "/lender-questionnaires/{questionnaire_id}",
+    auth=StaffSessionAuth(),
+    response={200: QuestionnaireDetailOut, 404: DetailOut},
+)
+def get_lender_questionnaire(
+    request: StaffRequest, questionnaire_id: UUID
+) -> Status[dict[str, Any]]:
+    """One questionnaire with its draft and its answer sheet. A
+    questionnaire of another company and an id that is no questionnaire's
+    both answer 404."""
+    questionnaire = LenderQuestionnaire.objects.filter(pk=questionnaire_id).first()
+    if questionnaire is None:
+        return Status(404, _NOT_FOUND)
+    association = Association.objects.values("id", "name").get(
+        pk=questionnaire.association_id
+    )
+    unit = Unit.objects.values("id", "label").get(pk=questionnaire.unit_id)
+    sources = _Sources()
+
+    draft = (
+        QuestionnaireDraft.objects.filter(questionnaire_id=questionnaire.id)
+        .select_related("as_of_period")
+        .first()
+    )
+    proposal = (
+        None
+        if draft is None or draft.proposal_id is None
+        else Proposal.objects.get(pk=draft.proposal_id)
+    )
+    draft_out: dict[str, Any] | None = None
+    if draft is not None:
+        proposal_out = None
+        if proposal is not None:
+            answers = proposal.payload["answers"]
+            # The data sheet as it is now, for that home and the draft's
+            # month: read only for a draft that cites a figure.
+            cites_a_figure = any(
+                source["kind"] == "figure"
+                for answer in answers
+                for source in answer["sources"]
+            )
+            sheet = (
+                sheet_values(
+                    data_sheet(
+                        questionnaire.association_id,
+                        questionnaire.unit_id,
+                        draft.as_of_period,
+                    )
+                )
+                if cites_a_figure
+                else {}
+            )
+            proposal_out = {
+                "id": proposal.id,
+                "status": proposal.status,
+                "answers": _draft_answers(answers, sheet, sources),
+            }
+        draft_out = {
+            "outcome": draft.outcome,
+            "disposition": draft.disposition,
+            "reason": draft.reason,
+            "unusable": draft.unusable,
+            "model": draft.model,
+            "drafted_at": iso_utc(draft.created_at),
+            "as_of": _month(draft.as_of_period),
+            # A document recorded after the draft was logged: later by the
+            # time it was recorded, and of two recorded at one time, by id.
+            "documents_recorded_since": Document.objects.filter(
+                Q(created_at__gt=draft.created_at)
+                | Q(created_at=draft.created_at, id__gt=draft.id),
+                association_id=questionnaire.association_id,
+            ).exists(),
+            "proposal": proposal_out,
+        }
+
+    answer_sheet = (
+        QuestionnaireAnswerSheet.objects.filter(questionnaire_id=questionnaire.id)
+        .select_related("as_of_period")
+        .first()
+    )
+    sheet_out: dict[str, Any] | None = None
+    if answer_sheet is not None:
+        staff = (
+            StaffUser.objects.filter(pk=answer_sheet.finalized_by_id)
+            .values("id", "email")
+            .first()
+            if answer_sheet.finalized_by_type == "staff"
+            and answer_sheet.finalized_by_id is not None
+            else None
+        )
+        sheet_out = {
+            "id": answer_sheet.id,
+            "finalized_at": iso_utc(answer_sheet.created_at),
+            "finalized_by": {
+                "type": answer_sheet.finalized_by_type,
+                "id": None if staff is None else staff["id"],
+                "email": None if staff is None else staff["email"],
+            },
+            "as_of": _month(answer_sheet.as_of_period),
+            "answers": _sheet_answers(answer_sheet.answers, sources),
+        }
+
+    return Status(
+        200,
+        {
+            "id": questionnaire.id,
+            "received_date": questionnaire.received_date,
+            "lender_name": questionnaire.lender_name,
+            "association": association,
+            "unit": unit,
+            "questions": questionnaire.questions,
+            "status": questionnaire_status(
+                answer_sheet is not None,
+                None if draft is None else draft.outcome,
+                None if proposal is None else proposal.status,
+            ),
+            "draft": draft_out,
+            "answer_sheet": sheet_out,
+        },
+    )
+
+
+@router.get(
+    "/associations/{association_id}/questionnaire-options",
+    auth=StaffSessionAuth(),
+    response={200: QuestionnaireOptionsOut, 404: DetailOut},
+)
+def questionnaire_options(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """What the form that takes a questionnaire in offers for an
+    association: every unit, by label by code point and then by id, and the
+    closed months, newest first, which are none for an association with no
+    ledger. Not paged: an association has a few hundred units at most."""
+    association = Association.objects.values("id", "name").filter(pk=association_id)
+    found = association.first()
+    if found is None:
+        return Status(404, _NOT_FOUND)
+    units = sorted(
+        Unit.objects.filter(association_id=association_id).values("id", "label"),
+        key=lambda unit: (unit["label"], str(unit["id"])),
+    )
+    months = Period.objects.filter(
+        association_id=association_id, status="closed"
+    ).order_by("-first_day")
+    return Status(
+        200,
+        {
+            "association": found,
+            "units": units,
+            "closed_months": [_month(period) for period in months],
         },
     )

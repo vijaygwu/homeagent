@@ -55,9 +55,14 @@ FIRST = "assoc-001"
 SECOND = "assoc-002"
 MONTHS_2025 = [f"2025-{month:02d}" for month in range(1, 13)]
 MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
-# The steps a hosted copy had run before this piece.
+# The steps a hosted copy had run before this piece, and all the list
+# has: this piece's forty, and after them the one of the lender
+# questionnaires (docs/specs/m4-6-lender-questionnaire.md).
 BEFORE = 12
-ALL = 52
+ALL = 53
+# What that last step executes on a database that does not hold it: two
+# questionnaires taken in, the agent created, a draft proposed and logged.
+QUESTIONNAIRES = 5
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -193,9 +198,10 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
 
     # 2. The next release: the whole list on that database. The twelve are
     # found there, but for the four matchings of their two months, which
-    # execute once more and match nothing; the forty execute.
+    # execute once more and match nothing; the forty execute, and the
+    # step of the lender questionnaires after them.
     upgrade = gained(load_demo(folder))
-    assert upgrade == 4 + year_commands(events) + 1
+    assert upgrade == 4 + year_commands(events) + 1 + QUESTIONNAIRES
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]
     assert packets() == the_packet
@@ -250,14 +256,22 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         verify("verify_ledger", folder, *month, "--expect-replay")
         verify("verify_statements", folder, *month)
     verify("verify_documents", folder, "--expect-replay")
-    # The three emails, and the one proposal that waits.
+    # The three emails, and the one invoice that waits. One proposal more
+    # waits since the lender questionnaires' step: the draft of the first
+    # association's questionnaire, which
+    # agents/tests/test_lender_demo.py looks at.
     set_company(UUID(ids["company"]))
     assert sorted(InboundEmail.objects.values_list("source_key", flat=True)) == [
         "demo:1",
         "demo:2",
         "demo:3",
     ]
-    (pending,) = Proposal.objects.filter(status="pending")
+    assert sorted(
+        Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
+    ) == ["finalize_lender_questionnaire", "record_vendor_invoice"]
+    (pending,) = Proposal.objects.filter(
+        status="pending", command_name="record_vendor_invoice"
+    )
     # And exactly one packet in the whole company: February 2025 of the
     # first association, version 1, with no note, made by its manager.
     assert packets() == the_packet
@@ -279,5 +293,8 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     bill = VendorBill.objects.get(association_id=first, invoice_number="DEMO-0001")
     assert bill.invoice_date == datetime.date(2025, 3, 10)
     assert bill.entry.entry_date == datetime.date(2025, 3, 10)
-    assert not Proposal.objects.filter(status="pending").exists()
+    # No invoice waits any more; the questionnaire's draft still does.
+    assert list(
+        Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
+    ) == ["finalize_lender_questionnaire"]
     assert months(first, "closed") == ["2025-01", "2025-02"]

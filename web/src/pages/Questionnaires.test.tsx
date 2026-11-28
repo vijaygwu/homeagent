@@ -1,0 +1,1985 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { expect, test, vi } from "vitest";
+import { App } from "../App";
+import { queryClient, type StaffUser } from "../api/client";
+import type { components } from "../api/schema";
+import { SESSION_KEY } from "../session";
+import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import { Questionnaires } from "./Questionnaires";
+
+type Item = components["schemas"]["QuestionnaireItemOut"];
+type Detail = components["schemas"]["QuestionnaireDetailOut"];
+type Draft = components["schemas"]["QuestionnaireDraftOut"];
+type DraftAnswer = components["schemas"]["DraftAnswerOut"];
+type DraftSection = components["schemas"]["DraftSectionSourceOut"];
+type DraftFigure = components["schemas"]["DraftFigureSourceOut"];
+type Sheet = components["schemas"]["QuestionnaireSheetOut"];
+type SheetAnswer = components["schemas"]["SheetAnswerOut"];
+type AnswerPayload = components["schemas"]["FinalizeAnswerPayload"];
+type Role = StaffUser["role"];
+type Stubs = Parameters<typeof stubFetch>[0];
+
+const LIST_PATH = "/api/lender-questionnaires";
+const LIST = `GET ${LIST_PATH}`;
+const ASSOCIATIONS = "GET /api/associations";
+const RECEIVE_PATH = "/api/commands/receive_lender_questionnaire";
+const FINALIZE_PATH = "/api/commands/finalize_lender_questionnaire";
+const APPROVE_PATH = "/api/commands/approve_proposal";
+const REJECT_PATH = "/api/commands/reject_proposal";
+const RECEIVE = `POST ${RECEIVE_PATH}`;
+const FINALIZE = `POST ${FINALIZE_PATH}`;
+const APPROVE = `POST ${APPROVE_PATH}`;
+const REJECT = `POST ${REJECT_PATH}`;
+
+const NOT_SAVED = "Could not save. Try again.";
+const PLACEHOLDER = "No usable answer was drafted for this question.";
+const RECORDED_SINCE =
+  "A document was recorded after this draft was made. Check the answers against it.";
+const ROLES: Role[] = ["admin", "manager", "accountant", "read_only"];
+const LENDER = "Larkmoor Home Loans";
+
+const ASSOCIATION = {
+  id: "01960000-0000-7000-8000-0000000000a1",
+  name: "Abbott Townhomes",
+};
+const SECOND_ASSOCIATION = {
+  id: "01960000-0000-7000-8000-0000000000a2",
+  name: "Birch Hollow Condominiums",
+};
+const UNIT = { id: "01960000-0000-7000-8000-0000000000b1", label: "101" };
+const SECOND_UNIT = {
+  id: "01960000-0000-7000-8000-0000000000b2",
+  label: "102",
+};
+const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000c1";
+const PROPOSAL_ID = "01960000-0000-7000-8000-0000000000f1";
+const FEBRUARY = { label: "2025-02", last_day: "2025-02-28" };
+const JANUARY = { label: "2025-01", last_day: "2025-01-31" };
+
+const QUESTIONS = [
+  "What is the balance of the reserve account?",
+  "How many pets may an owner keep?",
+  "How many homes are occupied by their owners?",
+  "Is the association a party to any pending litigation?",
+];
+
+const RESERVE: DraftFigure = {
+  kind: "figure",
+  figure: "reserve_cash",
+  text: "Cash in the reserve bank account",
+  value: "831682.94",
+  changed: false,
+};
+const OCCUPIED: DraftFigure = {
+  kind: "figure",
+  figure: "units_owner_occupied",
+  text: "Homes occupied by their owners",
+  value: "229",
+  changed: false,
+};
+const PETS: DraftSection = {
+  kind: "section",
+  document_id: DOCUMENT_ID,
+  title: "Rules of Abbott Townhomes",
+  number: "7.2",
+  heading: "Pets: Number",
+  replaced: false,
+};
+const LEASES: DraftSection = {
+  kind: "section",
+  document_id: DOCUMENT_ID,
+  title: "Rules of Abbott Townhomes",
+  number: "8.1",
+  heading: "Leasing: Minimum Term",
+  replaced: false,
+};
+
+/** The draft's four answers: two supported, one of them with the value
+ * `none`, one to be confirmed and one not found. */
+function draftAnswers(): DraftAnswer[] {
+  return [
+    {
+      question: 1,
+      label: "supported",
+      answer: "The reserve account held 831682.94 dollars.",
+      value: "831682.94",
+      sources: [RESERVE],
+    },
+    {
+      question: 2,
+      label: "supported",
+      answer: "The documents set no limit on pets.",
+      value: "none",
+      sources: [PETS],
+    },
+    {
+      question: 3,
+      label: "needs_confirmation",
+      answer: "229 homes are occupied by their owners.",
+      value: "229",
+      sources: [OCCUPIED],
+    },
+    {
+      question: 4,
+      label: "not_found",
+      answer: "Nothing given answers this question.",
+      value: null,
+      sources: [],
+    },
+  ];
+}
+
+/** A staff member with `role`, each with an id of their own. */
+function staff(role: Role, number = ROLES.indexOf(role) + 1): StaffUser {
+  return {
+    ...ADMIN,
+    id: `01960000-0000-7000-8000-00000000000${number}`,
+    email: `${role}${number}@alder.example.com`,
+    role,
+  };
+}
+
+function item(number: number, status: Item["status"]): Item {
+  return {
+    id: `01960000-0000-7000-8000-0000000000e${number}`,
+    received_date: "2025-03-10",
+    lender_name: LENDER,
+    association: ASSOCIATION,
+    unit: UNIT,
+    question_count: QUESTIONS.length,
+    status,
+  };
+}
+
+/** A draft: with answers, one whose proposal waits or was rejected; with
+ * none, one that needs a person. */
+function draftOf(
+  answers: DraftAnswer[] | null,
+  parts: Partial<Draft> = {},
+  proposalStatus: "pending" | "rejected" = "pending",
+): Draft {
+  return {
+    outcome: answers === null ? "needs_person" : "proposed",
+    disposition: answers === null ? "refused" : "proposed",
+    reason: answers === null ? "the model declined to answer" : null,
+    unusable: [],
+    model: "stand-in",
+    drafted_at: "2026-11-26T12:00:00.000000Z",
+    as_of: FEBRUARY,
+    documents_recorded_since: false,
+    proposal:
+      answers === null
+        ? null
+        : { id: PROPOSAL_ID, status: proposalStatus, answers },
+    ...parts,
+  };
+}
+
+/** An answer as a finalized sheet holds it: a section with no `replaced`
+ * and a figure with no `changed`. */
+function sheetAnswer(answer: DraftAnswer): SheetAnswer {
+  return {
+    ...answer,
+    sources: answer.sources.map((source) =>
+      source.kind === "section"
+        ? {
+            kind: "section",
+            document_id: source.document_id,
+            title: source.title,
+            number: source.number,
+            heading: source.heading,
+          }
+        : {
+            kind: "figure",
+            figure: source.figure,
+            text: source.text,
+            value: source.value,
+          },
+    ),
+  };
+}
+
+function sheetOf(
+  answers: DraftAnswer[],
+  by: Sheet["finalized_by"] = {
+    type: "staff",
+    id: staff("manager").id,
+    email: staff("manager").email,
+  },
+): Sheet {
+  return {
+    id: "01960000-0000-7000-8000-0000000000d9",
+    finalized_at: "2026-11-27T01:30:00.000000Z",
+    finalized_by: by,
+    as_of: FEBRUARY,
+    answers: answers.map(sheetAnswer),
+  };
+}
+
+function detail(
+  of: Item,
+  draft: Draft | null = null,
+  sheet: Sheet | null = null,
+  parts: Partial<Detail> = {},
+): Detail {
+  return {
+    id: of.id,
+    received_date: of.received_date,
+    lender_name: of.lender_name,
+    association: of.association,
+    unit: of.unit,
+    questions: QUESTIONS.slice(0, of.question_count),
+    status: of.status,
+    draft,
+    answer_sheet: sheet,
+    ...parts,
+  };
+}
+
+/** The sources of an answer as the command is sent them. */
+function sent(answer: DraftAnswer): AnswerPayload {
+  return {
+    ...answer,
+    sources: answer.sources.map((source) =>
+      source.kind === "section"
+        ? {
+            kind: "section",
+            document_id: source.document_id,
+            section: source.number,
+          }
+        : { kind: "figure", figure: source.figure, value: source.value },
+    ),
+  };
+}
+
+const NEW = item(1, "new");
+const DRAFTED = item(2, "drafted");
+const HANDED = item(3, "needs_person");
+const SET_ASIDE = item(4, "needs_person");
+const FINALIZED = item(5, "finalized");
+
+const DETAILS: Record<string, () => Detail> = {
+  [NEW.id]: () => detail(NEW),
+  [DRAFTED.id]: () => detail(DRAFTED, draftOf(draftAnswers())),
+  [HANDED.id]: () => detail(HANDED, draftOf(null)),
+  [SET_ASIDE.id]: () =>
+    detail(SET_ASIDE, draftOf(draftAnswers(), {}, "rejected")),
+  [FINALIZED.id]: () =>
+    detail(FINALIZED, draftOf(draftAnswers()), sheetOf(draftAnswers())),
+};
+
+function page(items: Item[], next_cursor: string | null = null) {
+  return { items, next_cursor };
+}
+
+function detailOf(of: Item | string) {
+  return `GET ${LIST_PATH}/${typeof of === "string" ? of : of.id}`;
+}
+
+function optionsOf(association = ASSOCIATION) {
+  return `GET /api/associations/${association.id}/questionnaire-options`;
+}
+
+function options(
+  closed_months = [FEBRUARY, JANUARY],
+  association = ASSOCIATION,
+) {
+  return { association, units: [UNIT, SECOND_UNIT], closed_months };
+}
+
+/** A stubbed fetch that also answers what every page asks for: the list,
+ * the associations for the form and an association's options. */
+function stub(routes: Stubs) {
+  return stubFetch({
+    [LIST]: () => json(200, page([NEW, DRAFTED, HANDED, SET_ASIDE, FINALIZED])),
+    [ASSOCIATIONS]: () =>
+      json(200, { items: [ASSOCIATION], next_cursor: null }),
+    [optionsOf()]: () => json(200, options()),
+    ...routes,
+  });
+}
+
+/** The page as a signed-in user sees it: the session App fills is set. */
+function renderPage(user: StaffUser | null, path = "/questionnaires") {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return renderAt(
+    path,
+    <Routes>
+      <Route path="/questionnaires" element={<Questionnaires />} />
+      <Route
+        path="/questionnaires/:questionnaireId"
+        element={<Questionnaires />}
+      />
+    </Routes>,
+  );
+}
+
+/** The page with one questionnaire shown beside the list, once its head
+ * is there. */
+async function open(user: StaffUser | null, of: Item, lender = LENDER) {
+  const view = renderPage(user, `/questionnaires/${of.id}`);
+  await screen.findByRole("heading", { name: lender, level: 2 });
+  return view;
+}
+
+function shown(): HTMLElement {
+  const element = document.querySelector<HTMLElement>(".questionnaire-detail");
+  if (!element) {
+    throw new Error("the detail is not shown");
+  }
+  return element;
+}
+
+/** The question with that number and what is under it. */
+function answerItem(number: number): HTMLElement {
+  const element = shown().querySelectorAll<HTMLElement>(".answer")[number - 1];
+  if (!element) {
+    throw new Error(`question ${number} is not shown`);
+  }
+  return element;
+}
+
+/** The text of every button of the detail, in order. */
+function detailButtons(): string[] {
+  return Array.from(shown().querySelectorAll("button")).map(
+    (button) => button.textContent ?? "",
+  );
+}
+
+function button(name: string): HTMLButtonElement {
+  return within(shown()).getByRole("button", { name }) as HTMLButtonElement;
+}
+
+function field(number: number, label: "Label" | "Answer" | "Value") {
+  return within(answerItem(number)).getByLabelText(label) as
+    | HTMLInputElement
+    | HTMLSelectElement
+    | HTMLTextAreaElement;
+}
+
+async function change(number: number) {
+  await userEvent.click(
+    within(answerItem(number)).getByRole("button", { name: "Change" }),
+  );
+}
+
+function type(number: number, label: "Answer" | "Value", value: string) {
+  fireEvent.change(field(number, label), { target: { value } });
+}
+
+async function choose(number: number, label: string) {
+  await userEvent.selectOptions(field(number, "Label"), label);
+}
+
+/** What is shown under a question, part by part. */
+function texts(number: number, selector: string): string[] {
+  return Array.from(answerItem(number).querySelectorAll(selector)).map(
+    (element) => element.textContent ?? "",
+  );
+}
+
+type Sent = { idempotency_key: string; payload: Record<string, unknown> };
+
+/** The body of every POST made to `path` so far, in order. */
+function sentTo(calls: Request[], path: string): Promise<Sent[]> {
+  return Promise.all(
+    calls
+      .filter(
+        (request) =>
+          request.method === "POST" && new URL(request.url).pathname === path,
+      )
+      .map((request) => request.clone().json() as Promise<Sent>),
+  );
+}
+
+/** The answers a finalizing was sent, or none when it was not sent. */
+function answersOf(finalizing: Sent | undefined): AnswerPayload[] {
+  return (finalizing?.payload.answers ?? []) as AnswerPayload[];
+}
+
+function executed(result: unknown) {
+  return json(200, {
+    outcome: "executed",
+    audit_id: "01960000-0000-7000-8000-0000000000d1",
+    result,
+  });
+}
+
+function refusal(status: number, error_code: string) {
+  return json(status, {
+    outcome: status === 403 ? "denied_permission" : "rejected_invalid",
+    error_code,
+    detail: error_code,
+    audit_id: "01960000-0000-7000-8000-0000000000d1",
+  });
+}
+
+function noAnswer(): never {
+  throw new TypeError("Failed to fetch");
+}
+
+// protects=a person takes in a questionnaire, reads a draft, changes it and finalizes;
+// fails_when=a button shows to the wrong role, a change is lost, or text is rendered as HTML;
+// no_claim=requests are stubbed.
+test("test_questionnaires_page", async () => {
+  // A question, an answer's sentence, a value, a reason and a lender's name
+  // that hold markup are shown as those characters, and run nothing.
+  const markup = (what: string) =>
+    `<b>${what}</b><script>window.planted = "${what}"</script><img src=x onerror="window.planted = 1">`;
+  const marked = draftAnswers();
+  marked[0] = {
+    ...(marked[0] as DraftAnswer),
+    answer: markup("sentence"),
+    value: markup("value"),
+  };
+  const markedItem = { ...DRAFTED, lender_name: markup("lender") };
+  stub({
+    [LIST]: () => json(200, page([markedItem])),
+    [detailOf(DRAFTED)]: () =>
+      json(
+        200,
+        detail(markedItem, draftOf(marked), null, {
+          questions: [markup("question"), ...QUESTIONS.slice(1)],
+        }),
+      ),
+    [detailOf(HANDED)]: () =>
+      json(200, detail(HANDED, draftOf(null, { reason: markup("reason") }))),
+  });
+  let view = await open(staff("read_only"), DRAFTED, markup("lender"));
+  expect(texts(1, ".question")).toEqual([`1. ${markup("question")}`]);
+  expect(texts(1, ".answer-sentence")).toEqual([markup("sentence")]);
+  expect(texts(1, ".value")).toEqual([markup("value")]);
+  expect(screen.getByRole("link", { name: markup("lender") })).toBeTruthy();
+  expect(document.querySelector("script, b, img")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+  view = await open(staff("manager"), HANDED);
+  expect(shown().querySelector(".draft-reason")?.textContent).toBe(
+    markup("reason"),
+  );
+  expect(document.querySelector("script, b, img")).toBeNull();
+  expect((window as { planted?: unknown }).planted).toBeUndefined();
+  view.unmount();
+  queryClient.clear();
+
+  // Per role: the form, and the buttons beside a questionnaire of each
+  // status. An admin and a manager finalize; an accountant takes a
+  // questionnaire in and no more; a read-only user does neither.
+  const changes = ["Change", "Change", "Change", "Change"];
+  const forEditors: [Item, string[]][] = [
+    [NEW, ["Finalize"]],
+    [DRAFTED, [...changes, "Finalize as drafted"]],
+    [HANDED, ["Finalize"]],
+    [SET_ASIDE, [...changes, "Finalize"]],
+    [FINALIZED, ["Print"]],
+  ];
+  for (const role of ROLES) {
+    const finalizes = role === "admin" || role === "manager";
+    for (const [of, buttons] of forEditors) {
+      stub({ [detailOf(of)]: () => json(200, DETAILS[of.id]?.()) });
+      view = await open(staff(role), of);
+      const expected = finalizes || of === FINALIZED ? buttons : [];
+      await waitFor(() =>
+        expect(detailButtons(), `${role} ${of.id}`).toEqual(expected),
+      );
+      expect(
+        screen.queryAllByRole("heading", { name: "New questionnaire" }),
+        role,
+      ).toHaveLength(role === "read_only" ? 0 : 1);
+      expect(screen.queryAllByRole("button", { name: "Take in" })).toHaveLength(
+        role === "read_only" ? 0 : 1,
+      );
+      // Nothing is said until a person acts.
+      expect(screen.queryByRole("alert")).toBeNull();
+      view.unmount();
+      queryClient.clear();
+    }
+  }
+
+  // A manager changes the last answer and finalizes: the command is sent
+  // every answer, the changed one as it now stands, and then the draft's
+  // proposal is rejected.
+  let current = detail(DRAFTED, draftOf(draftAnswers()));
+  const changed: DraftAnswer = {
+    question: 4,
+    label: "needs_confirmation",
+    answer: "None known to management.",
+    value: "no",
+    sources: [],
+  };
+  const { calls, seen } = stub({
+    [LIST]: () => json(200, page([{ ...DRAFTED, status: current.status }])),
+    [detailOf(DRAFTED)]: () => json(200, current),
+    [FINALIZE]: () => {
+      current = detail(
+        { ...DRAFTED, status: "finalized" },
+        draftOf(draftAnswers()),
+        sheetOf([...draftAnswers().slice(0, 3), changed]),
+      );
+      return executed({ answer_sheet_id: current.answer_sheet?.id });
+    },
+    [REJECT]: () => executed({ proposal_id: PROPOSAL_ID }),
+  });
+  const manager = staff("manager");
+  view = await open(manager, DRAFTED);
+  await change(4);
+  await choose(4, "Needs confirmation");
+  type(4, "Answer", "  None known to management. ");
+  type(4, "Value", "no");
+  expect(detailButtons()).toEqual([
+    "Change",
+    "Change",
+    "Change",
+    "Undo",
+    "Finalize with changes",
+  ]);
+  await userEvent.click(button("Finalize with changes"));
+  expect(
+    await screen.findByText(`Finalized 2026-11-27 by ${manager.email}`),
+  ).toBeTruthy();
+  const finalizes = await sentTo(calls, FINALIZE_PATH);
+  expect(finalizes.map((one) => one.payload)).toEqual([
+    {
+      questionnaire_id: DRAFTED.id,
+      as_of: "2025-02",
+      answers: [...draftAnswers().slice(0, 3).map(sent), changed],
+    },
+  ]);
+  const rejections = await sentTo(calls, REJECT_PATH);
+  expect(rejections.map((one) => one.payload)).toEqual([
+    { proposal_id: PROPOSAL_ID, reason: "finalized with changes" },
+  ]);
+  // The two calls, in that order, each under a key of its own; then the
+  // questionnaire and the list are read again, and nothing is approved.
+  await waitFor(() =>
+    expect(seen().slice(-4)).toEqual([
+      `POST ${FINALIZE_PATH}`,
+      `POST ${REJECT_PATH}`,
+      `GET ${LIST_PATH}/${DRAFTED.id}`,
+      `GET ${LIST_PATH}?limit=50`,
+    ]),
+  );
+  expect(finalizes[0]?.idempotency_key).not.toBe(
+    rejections[0]?.idempotency_key,
+  );
+  expect(await sentTo(calls, APPROVE_PATH)).toEqual([]);
+  // The changed answer shows, and nothing can be changed any more.
+  expect(texts(4, ".answer-label, .answer-sentence, .value")).toEqual([
+    "Needs confirmation",
+    "None known to management.",
+    "no",
+  ]);
+  expect(detailButtons()).toEqual(["Print"]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await waitFor(() =>
+    expect(
+      within(screen.getAllByRole("row")[1] as HTMLElement).getAllByRole(
+        "cell",
+      )[5]?.textContent,
+    ).toBe("Finalized"),
+  );
+});
+
+// The list shows each questionnaire's date, lender, association, home,
+// number of questions and status; the Status select fetches again with
+// that filter, Load more appends a page, and a row's link keeps the filter.
+test("lists the questionnaires with their status, filters and loads more", async () => {
+  const { seen } = stub({
+    [LIST]: (request) => {
+      const query = new URL(request.url).searchParams;
+      if (query.get("status") === "needs_person") {
+        return json(200, page([HANDED]));
+      }
+      return query.get("cursor") === "after-two"
+        ? json(200, page([SET_ASIDE, FINALIZED]))
+        : json(
+            200,
+            page([{ ...NEW, question_count: 2 }, DRAFTED], "after-two"),
+          );
+    },
+    [detailOf(HANDED)]: () => json(200, DETAILS[HANDED.id]?.()),
+  });
+  renderPage(staff("read_only"));
+
+  expect((await screen.findAllByRole("link", { name: LENDER })).length).toBe(2);
+  const rows = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent ?? ""),
+      );
+  expect(
+    screen.getAllByRole("columnheader").map((header) => header.textContent),
+  ).toEqual([
+    "Received",
+    "Lender",
+    "Association",
+    "Home",
+    "Questions",
+    "Status",
+  ]);
+  expect(rows()).toEqual([
+    ["2025-03-10", LENDER, "Abbott Townhomes", "101", "2", "New"],
+    ["2025-03-10", LENDER, "Abbott Townhomes", "101", "4", "Drafted"],
+  ]);
+  expect(
+    screen.getByText("Choose a questionnaire to see it here."),
+  ).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await waitFor(() => expect(rows()).toHaveLength(4));
+  expect(rows().map((row) => row[5])).toEqual([
+    "New",
+    "Drafted",
+    "Needs a person",
+    "Finalized",
+  ]);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+  const select = screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(Array.from(select.options).map((option) => option.text)).toEqual([
+    "All",
+    "New",
+    "Drafted",
+    "Needs a person",
+    "Finalized",
+  ]);
+  await userEvent.selectOptions(select, "Needs a person");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(rows()[0]?.[5]).toBe("Needs a person");
+  expect(seen()).toEqual([
+    "GET /api/lender-questionnaires?limit=50",
+    "GET /api/lender-questionnaires?limit=50&cursor=after-two",
+    "GET /api/lender-questionnaires?status=needs_person&limit=50",
+  ]);
+
+  // Choosing a row shows it beside the list at its own address, and the
+  // list keeps its filter.
+  const link = screen.getByRole("link", { name: LENDER });
+  expect(link.getAttribute("href")).toBe(
+    `/questionnaires/${HANDED.id}?status=needs_person`,
+  );
+  await userEvent.click(link);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  expect(link.getAttribute("aria-current")).toBe("page");
+  expect(select.value).toBe("needs_person");
+  expect(rows()).toHaveLength(1);
+  expect(seen().slice(3)).toEqual([`GET ${LIST_PATH}/${HANDED.id}`]);
+});
+
+// The form reads every page of the associations and the chosen one's
+// homes, leaves empty lines out, takes a NUL character out, refuses no
+// question and 21, calls the command once and shows the new questionnaire.
+test("the form takes a questionnaire in for a home of any association", async () => {
+  const received = item(9, "new");
+  let list = [DRAFTED];
+  const { calls, seen } = stub({
+    [LIST]: () => json(200, page(list)),
+    [ASSOCIATIONS]: (request) =>
+      new URL(request.url).searchParams.get("cursor") === "after-one"
+        ? json(200, { items: [SECOND_ASSOCIATION], next_cursor: null })
+        : json(200, { items: [ASSOCIATION], next_cursor: "after-one" }),
+    [optionsOf(SECOND_ASSOCIATION)]: () =>
+      json(200, options([], SECOND_ASSOCIATION)),
+    [RECEIVE]: () => {
+      list = [{ ...received, question_count: 2 }, DRAFTED];
+      return executed({ questionnaire_id: received.id });
+    },
+    [detailOf(received)]: () =>
+      json(
+        200,
+        detail(received, null, null, {
+          association: SECOND_ASSOCIATION,
+          unit: SECOND_UNIT,
+          questions: ["First question?", "Second question?"],
+        }),
+      ),
+  });
+  const accountant = staff("accountant");
+  renderPage(accountant);
+  const association = (await screen.findByLabelText(
+    "Association",
+  )) as HTMLSelectElement;
+  // An association of the second page of GET /api/associations is offered.
+  await waitFor(() =>
+    expect(Array.from(association.options).map((one) => one.text)).toEqual([
+      "Choose an association",
+      ASSOCIATION.name,
+      SECOND_ASSOCIATION.name,
+    ]),
+  );
+  expect(seen()).toContain("GET /api/associations?limit=200");
+  expect(seen()).toContain("GET /api/associations?limit=200&cursor=after-one");
+  const home = screen.getByLabelText("Home") as HTMLSelectElement;
+  expect(home.disabled).toBe(true);
+
+  // Nothing is sent until every field is filled in.
+  const takeIn = screen.getByRole("button", { name: "Take in" });
+  await userEvent.click(takeIn);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Choose an association and a home, and give the lender and the date.",
+  );
+
+  // "Home" lists the chosen association's homes.
+  await userEvent.selectOptions(association, SECOND_ASSOCIATION.name);
+  await waitFor(() =>
+    expect(Array.from(home.options).map((one) => one.text)).toEqual([
+      "Choose a home",
+      "101",
+      "102",
+    ]),
+  );
+  await userEvent.selectOptions(home, "102");
+  fireEvent.change(screen.getByLabelText("Lender"), {
+    target: { value: `  ${LENDER} ` },
+  });
+  fireEvent.change(screen.getByLabelText("Received"), {
+    target: { value: "2025-03-11" },
+  });
+
+  // No question, and 21 of them: the page says so and sends nothing.
+  const questions = screen.getByLabelText(
+    "Questions, one per line",
+  ) as HTMLTextAreaElement;
+  fireEvent.change(questions, { target: { value: "  \n\n \u0000 \n" } });
+  await userEvent.click(takeIn);
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Give at least one question.",
+  );
+  const lines = Array.from({ length: 21 }, (_, at) => `Question ${at + 1}?`);
+  fireEvent.change(questions, { target: { value: lines.join("\n") } });
+  await userEvent.click(takeIn);
+  expect(screen.getByRole("alert").textContent).toBe(
+    "A questionnaire holds at most 20 questions.",
+  );
+  fireEvent.change(questions, {
+    target: { value: `${"long ".repeat(200)}question?` },
+  });
+  await userEvent.click(takeIn);
+  expect(screen.getByRole("alert").textContent).toBe(
+    "A question holds at most 1,000 characters.",
+  );
+  expect(await sentTo(calls, RECEIVE_PATH)).toEqual([]);
+
+  // Twenty are sent. Here two, between empty lines, one with a NUL
+  // character in it: the command is called once, with those two.
+  fireEvent.change(questions, {
+    target: {
+      value: "  First question?  \n\n   \nSecond\u0000 question?\n\u0000\n",
+    },
+  });
+  await userEvent.click(takeIn);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  const sent = await sentTo(calls, RECEIVE_PATH);
+  expect(sent.map((one) => one.payload)).toEqual([
+    {
+      association_id: SECOND_ASSOCIATION.id,
+      unit_id: SECOND_UNIT.id,
+      lender_name: LENDER,
+      received_date: "2025-03-11",
+      questions: ["First question?", "Second question?"],
+    },
+  ]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  // The new questionnaire is shown beside the list, and is in it.
+  expect(texts(1, ".question")).toEqual(["1. First question?"]);
+  expect(texts(2, ".question")).toEqual(["2. Second question?"]);
+  expect(within(shown()).getByText("Not drafted yet.")).toBeTruthy();
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+  expect(seen().slice(-3)).toEqual([
+    `POST ${RECEIVE_PATH}`,
+    "GET /api/lender-questionnaires?limit=50",
+    `GET ${LIST_PATH}/${received.id}`,
+  ]);
+  // The form is ready for the next one, for the same association.
+  expect(questions.value).toBe("");
+  expect((screen.getByLabelText("Lender") as HTMLInputElement).value).toBe("");
+  expect(association.value).toBe(SECOND_ASSOCIATION.id);
+});
+
+// A questionnaire that is sent and gets no answer is not sent again until
+// the list has been read again, and then goes out under the key it had; a
+// refusal is explained.
+test("the form explains a refusal and a call that gets no answer", async () => {
+  let answer: () => Response = noAnswer;
+  let listFails = true;
+  const { calls, seen } = stub({
+    [LIST]: () =>
+      listFails && seen().some((one) => one.startsWith("POST"))
+        ? json(500, { detail: "down" })
+        : json(200, page([DRAFTED])),
+    [RECEIVE]: () => answer(),
+    [detailOf(NEW)]: () => json(200, DETAILS[NEW.id]?.()),
+  });
+  renderPage(staff("admin"));
+  const association = (await screen.findByLabelText(
+    "Association",
+  )) as HTMLSelectElement;
+  await waitFor(() => expect(association.options).toHaveLength(2));
+  await userEvent.selectOptions(association, ASSOCIATION.name);
+  const home = screen.getByLabelText("Home") as HTMLSelectElement;
+  await waitFor(() => expect(home.options).toHaveLength(3));
+  await userEvent.selectOptions(home, "101");
+  fireEvent.change(screen.getByLabelText("Lender"), {
+    target: { value: LENDER },
+  });
+  fireEvent.change(screen.getByLabelText("Received"), {
+    target: { value: "2025-03-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Questions, one per line"), {
+    target: { value: "One?" },
+  });
+  const takeIn = screen.getByRole("button", {
+    name: "Take in",
+  }) as HTMLButtonElement;
+
+  // No answer, and the list cannot be read: nothing more is sent.
+  await userEvent.click(takeIn);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The result is not known. The list could not be refreshed.Refresh the list",
+  );
+  expect(takeIn.disabled).toBe(true);
+  // Once the list has been read again, the same questionnaire can be sent,
+  // and goes out under the key it had.
+  listFails = false;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh the list" }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The result is not known. The list has been refreshed.",
+    ),
+  );
+  expect(takeIn.disabled).toBe(false);
+  expect(await sentTo(calls, RECEIVE_PATH)).toHaveLength(1);
+
+  const refusals: [number, string, string][] = [
+    [403, "forbidden", "Your role cannot do this."],
+    [409, "wrong_association", NOT_SAVED],
+    [422, "validation_error", NOT_SAVED],
+    [500, "wrong_association", NOT_SAVED],
+  ];
+  for (const [status, code, text] of refusals) {
+    answer = () => refusal(status, code);
+    await userEvent.click(takeIn);
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent, `${status} ${code}`).toBe(
+        text,
+      ),
+    );
+    expect(takeIn.disabled).toBe(false);
+  }
+  answer = () => executed({ questionnaire_id: NEW.id });
+  await userEvent.click(takeIn);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  const keys = (await sentTo(calls, RECEIVE_PATH)).map(
+    (one) => one.idempotency_key,
+  );
+  expect(keys).toHaveLength(6);
+  expect(new Set(keys).size).toBe(1);
+});
+
+// The detail of a draft: the head, each question with its number, and
+// under it the label in words, the answer, the value and the sources.
+test("shows a draft's answers with their labels, values and sources", async () => {
+  const answers = draftAnswers();
+  answers[1] = {
+    ...(answers[1] as DraftAnswer),
+    sources: [{ ...PETS, replaced: true }, LEASES, LEASES],
+  };
+  stub({
+    [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draftOf(answers))),
+  });
+  for (const role of ["read_only", "manager"] as const) {
+    const view = await open(staff(role), DRAFTED);
+    const head = shown().querySelector(".questionnaire-head");
+    expect(
+      Array.from(head?.querySelectorAll("dt, dd") ?? []).map(
+        (element) => element.textContent,
+      ),
+    ).toEqual([
+      "Association",
+      "Abbott Townhomes",
+      "Home",
+      "101",
+      "Received",
+      "2025-03-10",
+      "Status",
+      "Drafted",
+    ]);
+    expect(within(shown()).getByText("Figures as of 2025-02-28")).toBeTruthy();
+    expect(
+      Array.from(shown().querySelectorAll(".question")).map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(QUESTIONS.map((question, at) => `${at + 1}. ${question}`));
+
+    const parts = ".answer-label, .answer-sentence, .answer-value";
+    expect(texts(1, parts), role).toEqual([
+      "Supported",
+      "The reserve account held 831682.94 dollars.",
+      "Value: 831682.94",
+    ]);
+    // A figure is shown as its text and its value.
+    expect(texts(1, ".answer-sources li")).toEqual([
+      "Cash in the reserve bank account: 831682.94",
+    ]);
+    // A value of `none` reads "No rule in the documents".
+    expect(texts(2, parts)).toEqual([
+      "Supported",
+      "The documents set no limit on pets.",
+      "Value: No rule in the documents",
+    ]);
+    // A section is a link to it on the documents page, with "Replaced"
+    // before a replaced one, and a source cited twice is listed once.
+    expect(texts(2, ".answer-sources li")).toEqual([
+      "Replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
+      "Rules of Abbott Townhomes, 8.1 Leasing: Minimum Term",
+    ]);
+    const links = within(answerItem(2)).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      `/associations/${ASSOCIATION.id}/documents/${DOCUMENT_ID}#s-7.2`,
+      `/associations/${ASSOCIATION.id}/documents/${DOCUMENT_ID}#s-8.1`,
+    ]);
+    expect(links[0]?.textContent).toBe(
+      "Rules of Abbott Townhomes, 7.2 Pets: Number",
+    );
+    expect(texts(3, parts)).toEqual([
+      "Needs confirmation",
+      "229 homes are occupied by their owners.",
+      "Value: 229",
+    ]);
+    expect(texts(3, ".answer-sources li")).toEqual([
+      "Homes occupied by their owners: 229",
+    ]);
+    // An answer that was not found has neither a value nor a source.
+    expect(texts(4, parts)).toEqual([
+      "Not found",
+      "Nothing given answers this question.",
+    ]);
+    expect(texts(4, ".answer-sources li")).toEqual([]);
+    expect(within(shown()).queryByText("Changed since the draft")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+// A question the draft could not answer shows the placeholder's sentence
+// and the rule in place of a label, and keeps the draft from being
+// finalized as it is until a person has answered it.
+test("an unusable answer is shown with its rule and must be answered", async () => {
+  const answers = draftAnswers();
+  answers[1] = {
+    question: 2,
+    label: "not_found",
+    answer: PLACEHOLDER,
+    value: null,
+    sources: [],
+  };
+  const draft = draftOf(answers, {
+    unusable: [{ question: 2, rule: "uncited_value" }],
+  });
+  const { calls } = stub({
+    [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draft)),
+    [FINALIZE]: () => refusal(409, "placeholder_left"),
+  });
+  // To a person who can change nothing: the sentence and the rule, and no
+  // label.
+  let view = await open(staff("accountant"), DRAFTED);
+  expect(texts(2, ".unusable")).toEqual([
+    `${PLACEHOLDER} It gave a value and no source.`,
+  ]);
+  expect(texts(2, ".answer-label, .answer-sentence, .answer-value")).toEqual(
+    [],
+  );
+  expect(detailButtons()).toEqual([]);
+  view.unmount();
+  queryClient.clear();
+
+  // To a manager: the same, with an answer to fill in, and no "Finalize as
+  // drafted".
+  view = await open(staff("manager"), DRAFTED);
+  expect(texts(2, ".unusable")).toEqual([
+    `${PLACEHOLDER} It gave a value and no source.`,
+  ]);
+  expect(texts(2, ".answer-label")).toEqual([]);
+  expect(detailButtons()).toEqual([
+    "Change",
+    "Change",
+    "Change",
+    "Finalize with changes",
+  ]);
+  expect((field(2, "Answer") as HTMLTextAreaElement).value).toBe("");
+  expect(button("Finalize with changes").disabled).toBe(true);
+  // The placeholder's own sentence is no answer.
+  type(2, "Answer", ` ${PLACEHOLDER} `);
+  expect(button("Finalize with changes").disabled).toBe(true);
+  type(2, "Answer", "The rules do not say.");
+  expect(button("Finalize with changes").disabled).toBe(false);
+  await userEvent.click(button("Finalize with changes"));
+  // A refusal of `placeholder_left` is explained.
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Answer every question the draft could not.",
+  );
+  const [finalize] = await sentTo(calls, FINALIZE_PATH);
+  expect(answersOf(finalize)[1]).toEqual({
+    question: 2,
+    label: "not_found",
+    answer: "The rules do not say.",
+    value: null,
+    sources: [],
+  });
+  // A rule the page has no words for is shown as it is.
+  view.unmount();
+  queryClient.clear();
+  stub({
+    [detailOf(DRAFTED)]: () =>
+      json(
+        200,
+        detail(
+          DRAFTED,
+          draftOf(answers, { unusable: [{ question: 2, rule: "a_new_rule" }] }),
+        ),
+      ),
+  });
+  await open(staff("read_only"), DRAFTED);
+  expect(texts(2, ".unusable-rule")).toEqual(["a_new_rule"]);
+});
+
+// A draft with a source that is now replaced, and one with a figure that
+// has changed: no "Finalize as drafted", and "Finalize with changes" only
+// once that answer is changed, which is then sent without that source.
+test("an answer that cites a replaced section or a changed figure must be changed", async () => {
+  const cases: [number, DraftAnswer["sources"], string, string[]][] = [
+    [
+      2,
+      [{ ...PETS, replaced: true }, LEASES],
+      "Replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
+      ["Rules of Abbott Townhomes, 8.1 Leasing: Minimum Term"],
+    ],
+    [
+      1,
+      [{ ...RESERVE, changed: true }, OCCUPIED],
+      "Cash in the reserve bank account: 831682.94 Changed since the draft",
+      ["Homes occupied by their owners: 229"],
+    ],
+  ];
+  for (const [number, sources, markedText, others] of cases) {
+    const answers = draftAnswers();
+    const index = number - 1;
+    answers[index] = { ...(answers[index] as DraftAnswer), sources };
+    const { calls } = stub({
+      [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draftOf(answers))),
+      [FINALIZE]: () => executed({ answer_sheet_id: PROPOSAL_ID }),
+      [REJECT]: () => executed({ proposal_id: PROPOSAL_ID }),
+    });
+    const view = await open(staff("admin"), DRAFTED);
+    expect(texts(number, ".answer-sources li")).toEqual([
+      markedText,
+      ...others,
+    ]);
+    expect(within(shown()).queryByText("Finalize as drafted")).toBeNull();
+    expect(button("Finalize with changes").disabled).toBe(true);
+    // Changing another answer is not enough.
+    await change(4);
+    type(4, "Answer", "Nothing on file answers this.");
+    expect(button("Finalize with changes").disabled).toBe(true);
+    await change(number);
+    type(number, "Answer", "Checked by hand against the records.");
+    expect(button("Finalize with changes").disabled).toBe(false);
+    await userEvent.click(button("Finalize with changes"));
+    await waitFor(async () =>
+      expect(await sentTo(calls, REJECT_PATH)).toHaveLength(1),
+    );
+    const [finalize] = await sentTo(calls, FINALIZE_PATH);
+    const sentAnswers = answersOf(finalize);
+    // That answer goes without the source that no longer holds, and with
+    // its other one; the answers that were not touched keep theirs.
+    const kept = sources[1] as DraftAnswer["sources"][number];
+    expect(sentAnswers[index]).toEqual({
+      ...sent({ ...(answers[index] as DraftAnswer), sources: [kept] }),
+      answer: "Checked by hand against the records.",
+    });
+    const other = number === 1 ? 2 : 0;
+    expect(sentAnswers[other]).toEqual(sent(answers[other] as DraftAnswer));
+    expect(sentAnswers[3]).toEqual({
+      ...sent(answers[3] as DraftAnswer),
+      answer: "Nothing on file answers this.",
+    });
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+// A document recorded after the draft: the page says so, offers no
+// "Finalize as drafted", and lets "Finalize with changes" be pressed with
+// nothing changed once the box is ticked.
+test("a document recorded since the draft must be checked against", async () => {
+  const draft = draftOf(draftAnswers(), { documents_recorded_since: true });
+  const { calls } = stub({
+    [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draft)),
+    [FINALIZE]: () => executed({ answer_sheet_id: PROPOSAL_ID }),
+    [REJECT]: () => executed({ proposal_id: PROPOSAL_ID }),
+  });
+  // A person who cannot finalize is told, and has no box to tick.
+  let view = await open(staff("accountant"), DRAFTED);
+  expect(within(shown()).getByText(RECORDED_SINCE)).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  view = await open(staff("manager"), DRAFTED);
+  expect(within(shown()).getByText(RECORDED_SINCE)).toBeTruthy();
+  // It is said, not raised as a refusal.
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(within(shown()).queryByText("Finalize as drafted")).toBeNull();
+  expect(button("Finalize with changes").disabled).toBe(true);
+  const box = screen.getByLabelText(
+    "I have checked the answers against it",
+  ) as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  // A change alone does not stand in for the tick.
+  await change(4);
+  type(4, "Answer", "Nothing on file answers this.");
+  expect(button("Finalize with changes").disabled).toBe(true);
+  await userEvent.click(
+    within(answerItem(4)).getByRole("button", { name: "Undo" }),
+  );
+  await userEvent.click(box);
+  expect(button("Finalize with changes").disabled).toBe(false);
+  await userEvent.click(box);
+  expect(button("Finalize with changes").disabled).toBe(true);
+  await userEvent.click(box);
+  await userEvent.click(button("Finalize with changes"));
+  await waitFor(async () =>
+    expect(await sentTo(calls, REJECT_PATH)).toHaveLength(1),
+  );
+  // Nothing was changed: the draft's answers go as they are.
+  expect(
+    (await sentTo(calls, FINALIZE_PATH)).map((one) => one.payload),
+  ).toEqual([
+    {
+      questionnaire_id: DRAFTED.id,
+      as_of: "2025-02",
+      answers: draftAnswers().map(sent),
+    },
+  ]);
+  expect(await sentTo(calls, APPROVE_PATH)).toEqual([]);
+});
+
+// "Finalize as drafted" shows only while nothing is changed, and calls
+// approve_proposal and nothing else.
+test("a draft that is not changed is finalized by approving its proposal", async () => {
+  let current = detail(DRAFTED, draftOf(draftAnswers()));
+  const { calls, seen } = stub({
+    [LIST]: () => json(200, page([{ ...DRAFTED, status: current.status }])),
+    [detailOf(DRAFTED)]: () => json(200, current),
+    [APPROVE]: () => {
+      current = detail(
+        { ...DRAFTED, status: "finalized" },
+        draftOf(draftAnswers()),
+        sheetOf(draftAnswers(), {
+          type: "staff",
+          id: ADMIN.id,
+          email: ADMIN.email,
+        }),
+      );
+      return executed({ proposal_id: PROPOSAL_ID });
+    },
+  });
+  await open(ADMIN, DRAFTED);
+  const offered = () => detailButtons().at(-1);
+  expect(offered()).toBe("Finalize as drafted");
+  expect(button("Finalize as drafted").disabled).toBe(false);
+
+  // A changed sentence, label or value each makes it "Finalize with
+  // changes"; put back, or undone, it is "Finalize as drafted" again.
+  await change(1);
+  expect(offered()).toBe("Finalize as drafted");
+  const before = (field(1, "Answer") as HTMLTextAreaElement).value;
+  type(1, "Answer", `${before} As of the month's last day.`);
+  expect(offered()).toBe("Finalize with changes");
+  expect(within(shown()).queryByText("Finalize as drafted")).toBeNull();
+  // White space around a text is not a change: it is not sent.
+  type(1, "Answer", `  ${before}  `);
+  expect(offered()).toBe("Finalize as drafted");
+  type(1, "Value", "831682.95");
+  expect(offered()).toBe("Finalize with changes");
+  await userEvent.click(
+    within(answerItem(1)).getByRole("button", { name: "Undo" }),
+  );
+  expect(offered()).toBe("Finalize as drafted");
+  expect(texts(1, ".value")).toEqual(["831682.94"]);
+  await change(3);
+  await choose(3, "Supported");
+  expect(offered()).toBe("Finalize with changes");
+  await choose(3, "Needs confirmation");
+  expect(offered()).toBe("Finalize as drafted");
+
+  await userEvent.click(button("Finalize as drafted"));
+  expect(
+    await screen.findByText(`Finalized 2026-11-27 by ${ADMIN.email}`),
+  ).toBeTruthy();
+  const approvals = await sentTo(calls, APPROVE_PATH);
+  expect(approvals.map((one) => one.payload)).toEqual([
+    { proposal_id: PROPOSAL_ID },
+  ]);
+  expect(seen().filter((one) => one.startsWith("POST"))).toEqual([
+    `POST ${APPROVE_PATH}`,
+  ]);
+  expect(detailButtons()).toEqual(["Print"]);
+});
+
+// What a changed answer is sent with: one changed to "Not found" loses its
+// value and its sources, and any other keeps the draft's sources.
+test("an answer changed to Not found loses its value and its sources", async () => {
+  const { calls } = stub({
+    [detailOf(DRAFTED)]: () =>
+      json(200, detail(DRAFTED, draftOf(draftAnswers()))),
+    [FINALIZE]: () => executed({ answer_sheet_id: PROPOSAL_ID }),
+    [REJECT]: () => executed({ proposal_id: PROPOSAL_ID }),
+  });
+  await open(staff("manager"), DRAFTED);
+  await change(1);
+  await choose(1, "Not found");
+  // A "Not found" answer has no value to give and shows no source.
+  const value = field(1, "Value") as HTMLInputElement;
+  expect([value.disabled, value.value]).toEqual([true, ""]);
+  expect(texts(1, ".answer-sources li")).toEqual([]);
+  type(1, "Answer", "The records do not say.");
+  // A label alone is changed on the third answer: it keeps its source.
+  await change(3);
+  await choose(3, "Supported");
+  expect(texts(3, ".answer-sources li")).toEqual([
+    "Homes occupied by their owners: 229",
+  ]);
+  // An answer that was not found is given a label and no value: not yet.
+  await change(4);
+  await choose(4, "Needs confirmation");
+  type(4, "Answer", "None known to management.");
+  expect(button("Finalize with changes").disabled).toBe(true);
+  type(4, "Value", "none");
+  // A value of `none` is sent as it is, and the page says how it reads.
+  expect(texts(4, ".value-reading")).toEqual([
+    "Reads: No rule in the documents",
+  ]);
+  expect(button("Finalize with changes").disabled).toBe(false);
+  await userEvent.click(button("Finalize with changes"));
+  await waitFor(async () =>
+    expect(await sentTo(calls, REJECT_PATH)).toHaveLength(1),
+  );
+  const [finalize] = await sentTo(calls, FINALIZE_PATH);
+  const drafted = draftAnswers();
+  expect(finalize?.payload.answers).toEqual([
+    {
+      question: 1,
+      label: "not_found",
+      answer: "The records do not say.",
+      value: null,
+      sources: [],
+    },
+    sent(drafted[1] as DraftAnswer),
+    { ...sent(drafted[2] as DraftAnswer), label: "supported" },
+    {
+      question: 4,
+      label: "needs_confirmation",
+      answer: "None known to management.",
+      value: "none",
+      sources: [],
+    },
+  ]);
+});
+
+// A call that gets no answer: the result is not known, the questionnaire
+// is read again once, and nothing more is sent until it has been.
+test("a call that gets no answer is followed by one read and nothing else", async () => {
+  let reads: () => Response = () =>
+    json(200, detail(DRAFTED, draftOf(draftAnswers())));
+  let answers: () => Response = noAnswer;
+  const { calls, seen } = stub({
+    [detailOf(DRAFTED)]: () => reads(),
+    [FINALIZE]: () => answers(),
+    [APPROVE]: () => answers(),
+    [REJECT]: () => executed({ proposal_id: PROPOSAL_ID }),
+  });
+  await open(staff("manager"), DRAFTED);
+  const read = `GET ${LIST_PATH}/${DRAFTED.id}`;
+
+  // "Finalize as drafted" with no answer: one read, and no other request.
+  let before = seen().length;
+  await userEvent.click(button("Finalize as drafted"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The result is not known. The questionnaire has been fetched again.",
+  );
+  expect(seen().slice(before)).toEqual([`POST ${APPROVE_PATH}`, read]);
+  await waitFor(() =>
+    expect(button("Finalize as drafted").disabled).toBe(false),
+  );
+
+  // "Finalize with changes" with no answer: one read, and the proposal is
+  // not rejected. With the read failing too, nothing can be sent.
+  await change(4);
+  type(4, "Answer", "Nothing on file answers this.");
+  reads = () => json(500, { detail: "down" });
+  before = seen().length;
+  await userEvent.click(button("Finalize with changes"));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The result is not known. The questionnaire could not be fetched again.Fetch the questionnaire again",
+    ),
+  );
+  expect(seen().slice(before)).toEqual([`POST ${FINALIZE_PATH}`, read]);
+  expect(button("Finalize with changes").disabled).toBe(true);
+  expect(await sentTo(calls, REJECT_PATH)).toEqual([]);
+
+  // Once it has been read again, the same answers can be sent, and go out
+  // under the key they had; what the person typed is still there.
+  reads = () => json(200, detail(DRAFTED, draftOf(draftAnswers())));
+  before = seen().length;
+  await userEvent.click(button("Fetch the questionnaire again"));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The result is not known. The questionnaire has been fetched again.",
+    ),
+  );
+  expect(seen().slice(before)).toEqual([read]);
+  expect((field(4, "Answer") as HTMLTextAreaElement).value).toBe(
+    "Nothing on file answers this.",
+  );
+  await waitFor(() =>
+    expect(button("Finalize with changes").disabled).toBe(false),
+  );
+  answers = () => executed({ answer_sheet_id: PROPOSAL_ID });
+  await userEvent.click(button("Finalize with changes"));
+  await waitFor(async () =>
+    expect(await sentTo(calls, REJECT_PATH)).toHaveLength(1),
+  );
+  const keys = (await sentTo(calls, FINALIZE_PATH)).map(
+    (one) => one.idempotency_key,
+  );
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+  // The approval, the finalizing and the rejection each have their own.
+  const others = [
+    ...(await sentTo(calls, APPROVE_PATH)),
+    ...(await sentTo(calls, REJECT_PATH)),
+  ].map((one) => one.idempotency_key);
+  expect(new Set([...keys, ...others]).size).toBe(3);
+});
+
+// After a refusal of `replaced_source` or `figure_changed` the page reads
+// the questionnaire again, so that the section or the figure is marked,
+// and what the person typed stays.
+test("a refusal of a source is followed by a read that marks it", async () => {
+  const cases: [string, string, number, DraftAnswer["sources"], string][] = [
+    [
+      "replaced_source",
+      "A cited section has been replaced. Change that answer.",
+      2,
+      [{ ...PETS, replaced: true }],
+      "Replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
+    ],
+    [
+      "figure_changed",
+      "A figure has changed since the draft. Change that answer.",
+      1,
+      [{ ...RESERVE, changed: true }],
+      "Cash in the reserve bank account: 831682.94 Changed since the draft",
+    ],
+  ];
+  for (const [code, text, number, sources, markedText] of cases) {
+    let answers = draftAnswers();
+    const refuse = () => {
+      // By now the section is replaced, or the figure has changed.
+      answers = draftAnswers();
+      const index = number - 1;
+      answers[index] = { ...(answers[index] as DraftAnswer), sources };
+      return refusal(409, code);
+    };
+    const { calls, seen } = stub({
+      [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draftOf(answers))),
+      [APPROVE]: refuse,
+      [FINALIZE]: refuse,
+    });
+    const view = await open(staff("manager"), DRAFTED);
+    // As drafted: the approval is refused, the questionnaire is read again
+    // and the source is marked.
+    await userEvent.click(button("Finalize as drafted"));
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    await waitFor(() =>
+      expect(texts(number, ".answer-sources li")).toEqual([markedText]),
+    );
+    expect(seen().slice(-2)).toEqual([
+      `POST ${APPROVE_PATH}`,
+      `GET ${LIST_PATH}/${DRAFTED.id}`,
+    ]);
+    expect(within(shown()).queryByText("Finalize as drafted")).toBeNull();
+    expect(button("Finalize with changes").disabled).toBe(true);
+    view.unmount();
+    queryClient.clear();
+
+    // With changes: the same, and the typed answer is still in its field.
+    answers = draftAnswers();
+    const again = await open(staff("manager"), DRAFTED);
+    await change(4);
+    type(4, "Answer", "Nothing on file answers this.");
+    await userEvent.click(button("Finalize with changes"));
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    await waitFor(() =>
+      expect(texts(number, ".answer-sources li")).toEqual([markedText]),
+    );
+    expect((field(4, "Answer") as HTMLTextAreaElement).value).toBe(
+      "Nothing on file answers this.",
+    );
+    expect(button("Finalize with changes").disabled).toBe(true);
+    expect(await sentTo(calls, REJECT_PATH)).toEqual([]);
+    again.unmount();
+    queryClient.clear();
+  }
+});
+
+// A proposal left over after "Finalize with changes", approved later on a
+// page that still showed the draft: the page says that the questionnaire
+// is already finalized, and shows it so.
+test("approving a left-over proposal shows the questionnaire is finalized", async () => {
+  let current = detail(DRAFTED, draftOf(draftAnswers()));
+  const { seen } = stub({
+    [LIST]: () => json(200, page([{ ...DRAFTED, status: current.status }])),
+    [detailOf(DRAFTED)]: () => json(200, current),
+    [APPROVE]: () => {
+      current = detail(
+        { ...DRAFTED, status: "finalized" },
+        draftOf(draftAnswers()),
+        sheetOf(draftAnswers()),
+      );
+      return refusal(409, "already_finalized");
+    },
+  });
+  await open(staff("admin"), DRAFTED);
+  await userEvent.click(button("Finalize as drafted"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "This questionnaire is already finalized.",
+  );
+  await waitFor(() => expect(detailButtons()).toEqual(["Print"]));
+  expect(
+    within(shown()).getByText(
+      `Finalized 2026-11-27 by ${staff("manager").email}`,
+    ),
+  ).toBeTruthy();
+  // The list is read again as well, since the status is another now.
+  await waitFor(() =>
+    expect(seen().slice(-3)).toEqual([
+      `POST ${APPROVE_PATH}`,
+      `GET ${LIST_PATH}/${DRAFTED.id}`,
+      "GET /api/lender-questionnaires?limit=50",
+    ]),
+  );
+  await waitFor(() =>
+    expect(
+      within(screen.getAllByRole("row")[1] as HTMLElement).getAllByRole(
+        "cell",
+      )[5]?.textContent,
+    ).toBe("Finalized"),
+  );
+});
+
+// "Not drafted yet.", the draft's reason and "The draft was set aside." in
+// their three cases; the last starts from the draft's answers, with the
+// draft's month and no choice of another.
+test("says why a questionnaire has no draft to finalize, and what to start from", async () => {
+  const answers = draftAnswers();
+  answers[0] = {
+    ...(answers[0] as DraftAnswer),
+    sources: [{ ...RESERVE, changed: true }, OCCUPIED],
+  };
+  const { calls, seen } = stub({
+    [detailOf(NEW)]: () => json(200, DETAILS[NEW.id]?.()),
+    [detailOf(HANDED)]: () => json(200, DETAILS[HANDED.id]?.()),
+    [detailOf(SET_ASIDE)]: () =>
+      json(200, detail(SET_ASIDE, draftOf(answers, {}, "rejected"))),
+    [FINALIZE]: () => executed({ answer_sheet_id: PROPOSAL_ID }),
+  });
+  const said = () =>
+    Array.from(shown().querySelectorAll(":scope > p")).map(
+      (element) => element.textContent,
+    );
+
+  // New: empty answers, each "Not found" to start with, and a month to
+  // choose.
+  let view = await open(staff("manager"), NEW);
+  await screen.findByLabelText("Figures as of");
+  expect(said()).toEqual(["Not drafted yet."]);
+  for (const number of [1, 2, 3, 4]) {
+    expect(
+      [
+        field(number, "Label").value,
+        field(number, "Answer").value,
+        field(number, "Value").value,
+      ],
+      `question ${number}`,
+    ).toEqual(["not_found", "", ""]);
+  }
+  expect(detailButtons()).toEqual(["Finalize"]);
+  view.unmount();
+  queryClient.clear();
+
+  // Needs a person: the draft's reason, and the same.
+  view = await open(staff("admin"), HANDED);
+  await screen.findByLabelText("Figures as of");
+  expect(said()).toEqual(["Needs a person: the model declined to answer"]);
+  expect(field(1, "Label").value).toBe("not_found");
+  expect(detailButtons()).toEqual(["Finalize"]);
+  view.unmount();
+  queryClient.clear();
+
+  // Set aside: the draft's answers, the draft's month and no other.
+  const before = seen().length;
+  view = await open(staff("manager"), SET_ASIDE);
+  expect(said()).toEqual([
+    "The draft was set aside.",
+    "Figures as of 2025-02-28",
+  ]);
+  expect(screen.queryByLabelText("Figures as of")).toBeNull();
+  expect(seen().slice(before)).not.toContain(optionsOf());
+  expect(seen().slice(0, before)).toContain(optionsOf());
+  expect(texts(3, ".answer-label, .answer-sentence, .value")).toEqual([
+    "Needs confirmation",
+    "229 homes are occupied by their owners.",
+    "229",
+  ]);
+  // The three rules of a draft hold: a changed figure is marked, that
+  // answer must be changed, and it is sent without that source.
+  expect(texts(1, ".answer-sources li")).toEqual([
+    "Cash in the reserve bank account: 831682.94 Changed since the draft",
+    "Homes occupied by their owners: 229",
+  ]);
+  expect(button("Finalize").disabled).toBe(true);
+  await change(1);
+  type(1, "Value", "831700.00");
+  expect(button("Finalize").disabled).toBe(false);
+  await userEvent.click(button("Finalize"));
+  await waitFor(async () =>
+    expect(await sentTo(calls, FINALIZE_PATH)).toHaveLength(1),
+  );
+  const [finalize] = await sentTo(calls, FINALIZE_PATH);
+  expect(finalize?.payload).toEqual({
+    questionnaire_id: SET_ASIDE.id,
+    as_of: "2025-02",
+    answers: [
+      {
+        ...sent({ ...(answers[0] as DraftAnswer), sources: [OCCUPIED] }),
+        value: "831700.00",
+      },
+      ...answers.slice(1).map(sent),
+    ],
+  });
+  // The proposal was rejected long ago: nothing is sent for it.
+  expect(seen().filter((one) => one.startsWith("POST"))).toEqual([
+    `POST ${FINALIZE_PATH}`,
+  ]);
+});
+
+// By hand: the newest closed month is chosen, "Finalize" cannot be pressed
+// while an answer has an empty sentence, the placeholder's sentence or a
+// label with no value, and an association with no closed month has
+// nothing to fill in.
+test("answers written by hand are finalized for a closed month", async () => {
+  const two = { ...NEW, question_count: 2 };
+  const { calls } = stub({
+    [detailOf(NEW)]: () => json(200, detail(two)),
+    [FINALIZE]: () => executed({ answer_sheet_id: PROPOSAL_ID }),
+  });
+  let view = await open(staff("admin"), NEW);
+  const months = (await screen.findByLabelText(
+    "Figures as of",
+  )) as HTMLSelectElement;
+  expect(
+    Array.from(months.options).map((one) => [one.value, one.text]),
+  ).toEqual([
+    ["2025-02", "2025-02-28"],
+    ["2025-01", "2025-01-31"],
+  ]);
+  expect(months.value).toBe("2025-02");
+
+  const finalize = button("Finalize");
+  expect(finalize.disabled).toBe(true);
+  type(1, "Answer", "The project has 272 units.");
+  // The second answer is still empty.
+  expect(finalize.disabled).toBe(true);
+  type(2, "Answer", "   ");
+  expect(finalize.disabled).toBe(true);
+  type(2, "Answer", PLACEHOLDER);
+  expect(finalize.disabled).toBe(true);
+  type(2, "Answer", "Nothing on file answers this question.");
+  expect(finalize.disabled).toBe(false);
+  // A label other than "Not found" needs a value.
+  await choose(1, "Supported");
+  expect(finalize.disabled).toBe(true);
+  type(1, "Value", "  ");
+  expect(finalize.disabled).toBe(true);
+  type(1, "Value", " 272 ");
+  expect(finalize.disabled).toBe(false);
+  expect(detailButtons()).toEqual(["Finalize"]);
+
+  await userEvent.selectOptions(months, "2025-01-31");
+  await userEvent.click(finalize);
+  await waitFor(async () =>
+    expect(await sentTo(calls, FINALIZE_PATH)).toHaveLength(1),
+  );
+  const [first] = await sentTo(calls, FINALIZE_PATH);
+  expect(first?.payload).toEqual({
+    questionnaire_id: NEW.id,
+    as_of: "2025-01",
+    answers: [
+      {
+        question: 1,
+        label: "supported",
+        answer: "The project has 272 units.",
+        value: "272",
+        sources: [],
+      },
+      {
+        question: 2,
+        label: "not_found",
+        answer: "Nothing on file answers this question.",
+        value: null,
+        sources: [],
+      },
+    ],
+  });
+  view.unmount();
+  queryClient.clear();
+
+  // No closed month: the page says so, and offers no answer to fill in.
+  stub({
+    [detailOf(NEW)]: () => json(200, detail(two)),
+    [optionsOf()]: () => json(200, options([])),
+  });
+  view = await open(staff("manager"), NEW);
+  expect(
+    await within(shown()).findByText(
+      "This association has no closed month yet, so nothing can be finalized.",
+    ),
+  ).toBeTruthy();
+  expect(within(shown()).getByText("Not drafted yet.")).toBeTruthy();
+  expect(texts(1, ".question")).toEqual([`1. ${QUESTIONS[0]}`]);
+  expect(
+    shown().querySelectorAll("button, select, textarea, input"),
+  ).toHaveLength(0);
+});
+
+// A finalized questionnaire shows "Finalized" with the UTC day and by
+// whom, takes no change, and has a "Print" button.
+test("a finalized questionnaire takes no change and prints", async () => {
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const answers = draftAnswers();
+  stub({
+    [detailOf(FINALIZED)]: () =>
+      json(
+        200,
+        detail(
+          FINALIZED,
+          // The draft's proposal can still be pending: nothing is offered
+          // for it.
+          draftOf(answers, { documents_recorded_since: true }),
+          sheetOf(answers),
+        ),
+      ),
+  });
+  for (const role of ROLES) {
+    const view = await open(staff(role), FINALIZED);
+    const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+    // The sheet holds the lender, the home, the date, who finalized it and
+    // when, the month, and every question with its answer.
+    expect(within(sheet).getByRole("heading", { name: LENDER })).toBeTruthy();
+    expect(
+      Array.from(sheet.querySelectorAll("dd")).map(
+        (element) => element.textContent,
+      ),
+    ).toEqual(["Abbott Townhomes", "101", "2025-03-10", "Finalized"]);
+    expect(
+      within(sheet).getByText(
+        `Finalized 2026-11-27 by ${staff("manager").email}`,
+      ),
+    ).toBeTruthy();
+    expect(within(sheet).getByText("Figures as of 2025-02-28")).toBeTruthy();
+    expect(sheet.querySelectorAll(".answer")).toHaveLength(4);
+    expect(texts(2, ".answer-label, .answer-sentence, .answer-value")).toEqual([
+      "Supported",
+      "The documents set no limit on pets.",
+      "Value: No rule in the documents",
+    ]);
+    expect(texts(2, ".answer-sources li")).toEqual([
+      "Rules of Abbott Townhomes, 7.2 Pets: Number",
+    ]);
+    // Nothing can be changed, by any role: the one button is "Print", and
+    // it is outside the sheet.
+    expect(detailButtons(), role).toEqual(["Print"]);
+    expect(sheet.querySelector("button")).toBeNull();
+    expect(shown().querySelectorAll("select, textarea, input")).toHaveLength(0);
+    expect(within(shown()).queryByText(RECORDED_SINCE)).toBeNull();
+    expect(print).not.toHaveBeenCalled();
+    await userEvent.click(button("Print"));
+    expect(print).toHaveBeenCalledTimes(1);
+    print.mockClear();
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // A sheet finalized by the system has no email to show.
+  stub({
+    [detailOf(FINALIZED)]: () =>
+      json(
+        200,
+        detail(
+          FINALIZED,
+          null,
+          sheetOf(answers, { type: "system", id: null, email: null }),
+        ),
+      ),
+  });
+  await open(staff("read_only"), FINALIZED);
+  expect(
+    within(shown()).getByText("Finalized 2026-11-27 by the system"),
+  ).toBeTruthy();
+});
+
+// Each refusal is explained, for the command and for the approval alike,
+// and an unknown questionnaire is said to be none.
+test("each refusal has its message", async () => {
+  const refusals: [number, string, string][] = [
+    [409, "already_finalized", "This questionnaire is already finalized."],
+    [409, "period_open", "That month is not closed."],
+    [409, "placeholder_left", "Answer every question the draft could not."],
+    [
+      409,
+      "replaced_source",
+      "A cited section has been replaced. Change that answer.",
+    ],
+    [
+      409,
+      "figure_changed",
+      "A figure has changed since the draft. Change that answer.",
+    ],
+    [403, "forbidden", "Your role cannot do this."],
+    [409, "answers_do_not_fit", NOT_SAVED],
+    [409, "unknown_source", NOT_SAVED],
+    [409, "no_period", NOT_SAVED],
+    [409, "proposal_not_pending", NOT_SAVED],
+    [404, "not_found", NOT_SAVED],
+    [422, "period_open", NOT_SAVED],
+    [500, "already_finalized", NOT_SAVED],
+  ];
+  for (const [status, code, text] of refusals) {
+    for (const how of ["as drafted", "with changes"] as const) {
+      const { calls } = stub({
+        [detailOf(DRAFTED)]: () =>
+          json(200, detail(DRAFTED, draftOf(draftAnswers()))),
+        [APPROVE]: () => refusal(status, code),
+        [FINALIZE]: () => refusal(status, code),
+      });
+      const view = await open(staff("manager"), DRAFTED);
+      if (how === "with changes") {
+        await change(4);
+        type(4, "Answer", "Nothing on file answers this.");
+      }
+      await userEvent.click(button(`Finalize ${how}`));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent, `${how} ${status} ${code}`).toBe(text);
+      // One command was sent, and a refused finalizing rejects nothing.
+      const path = how === "as drafted" ? APPROVE_PATH : FINALIZE_PATH;
+      expect(await sentTo(calls, path)).toHaveLength(1);
+      expect(await sentTo(calls, REJECT_PATH)).toEqual([]);
+      await waitFor(() =>
+        expect(button(`Finalize ${how}`).disabled).toBe(false),
+      );
+      view.unmount();
+      queryClient.clear();
+    }
+  }
+
+  // An id that is no questionnaire's, and a questionnaire that cannot be
+  // read.
+  stub({
+    [detailOf(NEW)]: () => json(404, { detail: "Not found" }),
+    [detailOf(HANDED)]: () => json(500, { detail: "down" }),
+  });
+  let view = renderPage(staff("manager"), `/questionnaires/${NEW.id}`);
+  expect(await screen.findByText("No such questionnaire.")).toBeTruthy();
+  view.unmount();
+  queryClient.clear();
+  view = renderPage(staff("manager"), `/questionnaires/${HANDED.id}`);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Could not load the questionnaire. Try again",
+  );
+});
+
+// protects=the page has the look of the others: a state is a pill of the look's colours only where an element holds nothing else, the list's table stands in a card that scrolls sideways, and the button that finalizes is the one that acts;
+// fails_when=a status, a label or a mark has no pill or another colour, a state inside a sentence is a pill, the table stands outside `div.table-card`, or a button other than the one that finalizes is filled;
+// no_claim=the classes alone: the colours are the style sheet's, read by styles.test.ts, and how the page looks is judged from the photographs.
+test("the page's states are pills, and its table stands in a card", async () => {
+  const answers = draftAnswers();
+  answers[0] = {
+    ...(answers[0] as DraftAnswer),
+    sources: [{ ...RESERVE, changed: true }],
+  };
+  answers[1] = {
+    ...(answers[1] as DraftAnswer),
+    sources: [{ ...PETS, replaced: true }],
+  };
+  stub({
+    [detailOf(DRAFTED)]: () => json(200, detail(DRAFTED, draftOf(answers))),
+    [detailOf(HANDED)]: () => json(200, DETAILS[HANDED.id]?.()),
+    [detailOf(FINALIZED)]: () => json(200, DETAILS[FINALIZED.id]?.()),
+  });
+  let view = await open(staff("manager"), DRAFTED);
+
+  // The list: one table, in a card, and each status a pill that is all
+  // its cell holds.
+  const table = screen.getByRole("table");
+  expect(table.parentElement?.tagName).toBe("DIV");
+  expect(table.parentElement?.className).toBe("table-card");
+  const pills = Array.from(table.querySelectorAll("tbody tr")).map((row) => {
+    const cell = row.lastElementChild as HTMLElement;
+    expect(cell.children).toHaveLength(1);
+    const pill = cell.firstElementChild as HTMLElement;
+    expect(cell.textContent).toBe(pill.textContent);
+    return [pill.tagName, pill.textContent, pill.className];
+  });
+  expect(pills).toEqual([
+    ["SPAN", "New", "pill blue"],
+    ["SPAN", "Drafted", "pill blue"],
+    ["SPAN", "Needs a person", "pill amber"],
+    ["SPAN", "Needs a person", "pill amber"],
+    ["SPAN", "Finalized", "pill green"],
+  ]);
+
+  // The open questionnaire: its status in the head, each answer's label,
+  // and the marks of a source that no longer holds.
+  const classes = (selector: string) =>
+    Array.from(shown().querySelectorAll(selector)).map((element) => [
+      element.textContent,
+      element.className,
+    ]);
+  expect(classes(".questionnaire-head dd.pill")).toEqual([
+    ["Drafted", "pill blue"],
+  ]);
+  expect(classes(".answer-label")).toEqual([
+    ["Supported", "answer-label pill green"],
+    ["Supported", "answer-label pill green"],
+    ["Needs confirmation", "answer-label pill amber"],
+    ["Not found", "answer-label pill grey"],
+  ]);
+  expect(classes(".answer-sources .pill")).toEqual([
+    ["Changed since the draft", "changed pill amber"],
+    ["Replaced", "replaced pill amber"],
+  ]);
+  // The button that finalizes is the one that acts; the others are not.
+  expect(
+    Array.from(shown().querySelectorAll("button")).map((one) => [
+      one.textContent,
+      one.className,
+    ]),
+  ).toEqual([
+    ["Change", ""],
+    ["Change", ""],
+    ["Change", ""],
+    ["Change", ""],
+    ["Finalize with changes", "primary"],
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // A state inside a sentence is not a pill: the reason a draft needs a
+  // person, and who finalized a sheet and when.
+  view = await open(staff("read_only"), HANDED);
+  expect(classes(".questionnaire-head dd.pill")).toEqual([
+    ["Needs a person", "pill amber"],
+  ]);
+  expect(shown().querySelector(".needs-person")?.className).toBe(
+    "needs-person",
+  );
+  expect(shown().querySelectorAll(".pill")).toHaveLength(1);
+  view.unmount();
+  queryClient.clear();
+  await open(staff("read_only"), FINALIZED);
+  expect(classes(".questionnaire-head dd.pill")).toEqual([
+    ["Finalized", "pill green"],
+  ]);
+  expect(shown().querySelector(".finalized-line")?.className).toBe(
+    "finalized-line",
+  );
+  expect(button("Print").className).toBe("print-button");
+});
+
+// The associations page links to the questionnaires after the inbox, both
+// routes are signed-in pages, and without a session they lead to sign-in.
+test("the associations page links to the questionnaires at their route", async () => {
+  const { seen } = stub({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    [ASSOCIATIONS]: () => json(200, { items: [], next_cursor: null }),
+    [LIST]: () => json(200, page([FINALIZED])),
+    [detailOf(FINALIZED)]: () => json(200, DETAILS[FINALIZED.id]?.()),
+  });
+  let view = renderAt("/associations", <App />);
+  // The page's own link, in `main`: the side navigation has one of the
+  // same name.
+  const main = await screen.findByRole("main");
+  const link = await within(main).findByRole("link", {
+    name: "Lender questionnaires",
+  });
+  expect(link.parentElement?.textContent).toBe(
+    "Audit log · Invoice inbox · Lender questionnaires",
+  );
+  await userEvent.click(link);
+  expect(
+    await screen.findByRole("heading", { name: "Lender questionnaires" }),
+  ).toBeTruthy();
+  // The place is marked in the side navigation, at the list and at a
+  // questionnaire under it.
+  const marked = () =>
+    within(screen.getByRole("navigation", { name: "Main" }))
+      .getAllByRole("link")
+      .filter((one) => one.getAttribute("aria-current") === "page")
+      .map((one) => one.textContent);
+  expect(marked()).toEqual(["Lender questionnaires"]);
+  await userEvent.click(
+    await within(screen.getByRole("main")).findByRole("link", { name: LENDER }),
+  );
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  expect(marked()).toEqual(["Lender questionnaires"]);
+  expect(detailButtons()).toEqual(["Print"]);
+  expect(seen()).toContain("GET /api/lender-questionnaires?limit=50");
+  expect(seen()).toContain(`GET ${LIST_PATH}/${FINALIZED.id}`);
+  await userEvent.click(
+    within(screen.getByRole("main")).getByRole("link", {
+      name: "Associations",
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Associations" }),
+  ).toBeTruthy();
+  view.unmount();
+  queryClient.clear();
+
+  for (const path of ["/questionnaires", `/questionnaires/${FINALIZED.id}`]) {
+    stubFetch({
+      "GET /api/auth/csrf": () => noContent(),
+      "GET /api/me": () => json(401, { detail: "Unauthorized" }),
+    });
+    view = renderAt(path, <App />);
+    expect(
+      await screen.findByRole("heading", { name: "Sign in" }),
+    ).toBeTruthy();
+    view.unmount();
+    queryClient.clear();
+  }
+});

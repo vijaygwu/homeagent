@@ -1,6 +1,7 @@
 """The demo a hosted copy shows: the made-up company as the four scripts of
 `make check` leave it, then the fiscal year 2025 of a second association
-and one board packet, and how a load on a new disk finds its company again.
+and one board packet, then two lender questionnaires, and how a load on a
+new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -10,18 +11,24 @@ docs/specs/h2-demo-year-and-packet.md: the whole fiscal year 2025 of a
 second association, each month replayed, reconciled and closed before the
 next, in the order the first association's two months have, then the
 months of 2026 opened and the year closed; and the board packet of the
-first association's February. A step is added after those that exist, and
-none is changed, moved or renumbered, so that a database an earlier list
-loaded gains the rest at its next load. The year is not the first
-association's: the invoice that waits in the demo's inbox is dated in its
-March, and nothing posts into a closed month.
+first association's February. Last comes the command that leaves data in
+scripts/check_lender_questionnaire.sh
+(docs/specs/m4-6-lender-questionnaire.md): two lender questionnaires, the
+first association's drafted by the stand-in and the second one's left new.
+A step is added after those that exist, and none is changed, moved or
+renumbered, so that a database an earlier list loaded gains the rest at
+its next load. The year is not the first association's: the invoice that
+waits in the demo's inbox is dated in its March, and nothing posts into a
+closed month.
 
 `manage.py load_demo` runs the steps in this order. Run again on a database
 that holds the demo they load nothing: every command of the loader, the
 replays, the adoptions of the budgets, the opening and the closing of the
-year, the making of the packet and the recording of the documents is a
-replay. No step calls a model: the invoice emails are coded by the
-stand-in.
+year, the making of the packet, the recording of the documents and the
+taking in of the questionnaires is a replay, and a questionnaire that has
+a draft or an answer sheet is not drafted again, whatever a visitor has
+done with it. No step calls a model: the invoice emails are coded by a
+stand-in, and the questionnaire is drafted by one.
 
 A host's disk is new on every deploy, and the first step removes the
 loader's files in any case. The loader continues a load only from
@@ -180,6 +187,10 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # The board packet of the first association's February, which is
     # closed. Its March stays open, for the invoice that waits in the inbox.
     _month("make_packet", ASSOCIATION, "2025-02"),
+    # Two lender questionnaires: the first association's is drafted by the
+    # stand-in as of its February and waits for a person, and the second
+    # one's is left new.
+    DemoStep("seed_lender_questionnaires"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

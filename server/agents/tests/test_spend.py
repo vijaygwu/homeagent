@@ -515,23 +515,23 @@ def test_a_missing_ledger_is_not_taken_for_nothing_spent(
     ran = manage("start_model_spend_ledger", "--already-spent-usd", "0")
     assert ran.exit_code == 1 and "exists already" in ran.output
     # What was already spent counts against the limit: 12.50 and an attempt
-    # of 15 dollars pass nine tenths of 30.
+    # of 42 dollars pass nine tenths of 60.
     guard = held(files, clock)
     assert read_ledger(files.spend_ledger).total_micro == 12_500_000
     with pytest.raises(SpendRefused):
-        guard.reserve(model=MODEL, body_bytes=3_000_000, max_tokens=0, purpose={})
-    guard.reserve(model=MODEL, body_bytes=2_900_000, max_tokens=0, purpose={})
+        guard.reserve(model=MODEL, body_bytes=8_400_000, max_tokens=0, purpose={})
+    guard.reserve(model=MODEL, body_bytes=8_300_000, max_tokens=0, purpose={})
     guard.unlock()
 
 
 def test_the_limit_comes_from_the_environment(
     files: AgentFiles, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The limit for everything is HA_MODEL_SPEND_LIMIT_USD, 30 dollars when
+    """The limit for everything is HA_MODEL_SPEND_LIMIT_USD, 60 dollars when
     it is not set, and the last tenth of it is never reserved against."""
-    assert SpendGuard(files.spend).limit_micro == 30_000_000
+    assert SpendGuard(files.spend).limit_micro == 60_000_000
     monkeypatch.setenv("HA_MODEL_SPEND_LIMIT_USD", "")
-    assert SpendGuard(files.spend).limit_micro == 30_000_000
+    assert SpendGuard(files.spend).limit_micro == 60_000_000
     monkeypatch.setenv("HA_MODEL_SPEND_LIMIT_USD", "12.5")
     assert SpendGuard(files.spend).limit_micro == 12_500_000
     monkeypatch.setenv("HA_MODEL_SPEND_LIMIT_USD", "plenty")

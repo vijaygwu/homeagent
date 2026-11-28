@@ -9,7 +9,7 @@ import {
 } from "./zz-staff";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13):
-// fourteen screens at 1440 by 960, written to var/look/ at the top of the
+// sixteen screens at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
 // test compares pictures. Of a screen this file checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -17,7 +17,8 @@ import {
 // and it issues no command.
 const LOOK_DIR = "/repo/var/look";
 
-// The fourteen photographs, in the order they are taken.
+// The photographs, in the order they are taken. The numbers 15 to 18
+// belong to pieces that are not merged yet.
 const NAMES = [
   "01-sign-in",
   "02-associations",
@@ -33,6 +34,8 @@ const NAMES = [
   "12-audit-log",
   "13-invoice-inbox",
   "14-owner-home",
+  "19-questionnaires",
+  "20-questionnaire",
 ];
 
 // The photographs this run has taken, by name.
@@ -163,10 +166,43 @@ test("photographs an owner's home", async ({ page }) => {
   await photograph(page, "14-owner-home");
 });
 
-// protects=a run leaves all fourteen photographs, so that none the founder looks at is an older run's;
+// protects=the founder can look at the lender questionnaires as they are drawn: the list with the form under it, and a questionnaire that is open beside it;
+// fails_when=a screen does not show its heading, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only, at one size of window; the questionnaire that is open is the one lender-questionnaire.spec.ts finalized, so a draft that waits is not photographed.
+test("photographs the lender questionnaires", async ({ page }) => {
+  const made = watchRequests(page);
+  await signInAsAdmin(page);
+
+  await page.goto("/questionnaires");
+  await expect(
+    page.getByRole("heading", {
+      name: "Lender questionnaires",
+      exact: true,
+      level: 1,
+    }),
+  ).toBeVisible();
+  const rows = page.locator(".questionnaire-table tbody tr");
+  await rows.first().waitFor();
+  await page.getByLabel("Questions, one per line").waitFor();
+  await photograph(page, "19-questionnaires");
+
+  // The questionnaire whose status is Finalized, open beside the list.
+  await rows
+    .filter({ has: page.getByRole("cell", { name: "Finalized", exact: true }) })
+    .first()
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(/\/questionnaires\/[0-9a-f-]{36}$/);
+  await page.locator(".answer-sheet .answer").first().waitFor();
+  await photograph(page, "20-questionnaire");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=a run leaves every photograph of the list, so that none the founder looks at is an older run's;
 // fails_when=a photograph was not taken in this run, was taken out of order or twice, or its file is missing or empty;
 // no_claim=what a photograph shows is not looked at.
-test("leaves the fourteen photographs in var/look", () => {
+test("leaves every photograph of the list in var/look", () => {
   expect(taken).toEqual(NAMES);
   for (const name of NAMES) {
     expect(statSync(`${LOOK_DIR}/${name}.png`).size, name).toBeGreaterThan(0);

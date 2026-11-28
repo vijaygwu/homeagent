@@ -11,12 +11,14 @@ import { associationPlace, isAtOrUnder } from "./Shell";
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const PACKET_ID = "01960000-0000-7000-8000-0000000000c1";
 const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000d1";
+const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
 const UNDER = `/associations/${ASSOCIATION_ID}`;
 
-// The three links of the side navigation, in order, with their addresses.
+// The four links of the side navigation, in order, with their addresses.
 const MAIN_LINKS = [
   ["Associations", "/associations"],
   ["Invoice inbox", "/invoices"],
+  ["Lender questionnaires", "/questionnaires"],
   ["Audit log", "/audit"],
 ];
 
@@ -31,7 +33,7 @@ const TAB_LINKS = [
   ["Documents", `${UNDER}/documents`],
 ];
 
-// The twelve routes of the staff app that draw a page inside the shell:
+// The fourteen routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -59,6 +61,14 @@ const ROUTES: [string, string, string | null, string][] = [
   ],
   ["/audit", "Audit log", null, "Audit log"],
   ["/invoices", "Invoice inbox", null, "Invoice inbox"],
+  ["/questionnaires", "Lender questionnaires", null, "Lender questionnaires"],
+  // A questionnaire is under the list's address, and has its place.
+  [
+    `/questionnaires/${QUESTIONNAIRE_ID}`,
+    "Lender questionnaires",
+    null,
+    "Lender questionnaires",
+  ],
 ];
 
 /**
@@ -103,7 +113,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its three links and one of them marked, the seven tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its four links and one of them marked, the seven tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
@@ -164,7 +174,7 @@ test.each(ROUTES)(
 
     // The mark and the icons are decoration: hidden, and with no text.
     const drawings = container.querySelectorAll("header.app-header svg");
-    expect(drawings).toHaveLength(4);
+    expect(drawings).toHaveLength(5);
     for (const drawing of drawings) {
       expect(drawing.getAttribute("aria-hidden")).toBe("true");
       expect(drawing.textContent).toBe("");
@@ -238,6 +248,12 @@ test("the links of both navigations lead to their pages, and the marks follow", 
   );
   expect(heading()).toBe("Invoice inbox");
   expect(marked(side())).toEqual(["Invoice inbox"]);
+  await userEvent.click(
+    within(side()).getByRole("link", { name: "Lender questionnaires" }),
+  );
+  expect(heading()).toBe("Lender questionnaires");
+  expect(marked(side())).toEqual(["Lender questionnaires"]);
+  expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
   await userEvent.click(
     within(side()).getByRole("link", { name: "Associations" }),
   );

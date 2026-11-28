@@ -531,6 +531,8 @@ p.in-balance {
 .document-search,
 .documents-list,
 .document-shown,
+.questionnaire-form,
+.questionnaire-detail,
 .portal-balance,
 main.signin {
   border: 1px solid var(--line);
@@ -568,7 +570,8 @@ caption,
 .bank-heading,
 .statement-fund h3,
 .packet-section > h2,
-.inbox-detail h2 {
+.inbox-detail h2,
+.questionnaire-detail h2 {
   padding: 16px 22px;
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
@@ -843,22 +846,29 @@ main.signin {
 }
 
 .emails th,
-.emails td {
+.emails td,
+.questionnaire-table th,
+.questionnaire-table td {
   padding-right: 14px;
   padding-left: 14px;
 }
 
 .emails th:first-child,
-.emails td:first-child {
+.emails td:first-child,
+.questionnaire-table th:first-child,
+.questionnaire-table td:first-child {
   padding-left: 22px;
 }
 
 .emails th:last-child,
-.emails td:last-child {
+.emails td:last-child,
+.questionnaire-table th:last-child,
+.questionnaire-table td:last-child {
   padding-right: 22px;
 }
 
-.emails td {
+.emails td,
+.questionnaire-table td {
   font-size: 14px;
   vertical-align: top;
 }
@@ -1341,6 +1351,251 @@ main.signin {
   white-space: pre-wrap;
 }
 
+/* --- The lender questionnaires: the list and the form that takes one in,
+   and beside them the questionnaire that is open ------------------------- */
+
+/* The list with the form under it, and the open questionnaire beside
+   both. In the page the questionnaire comes before the form, so that in a
+   narrow window, where the three stand one above the other, it is under
+   the row that opened it. */
+.questionnaire-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "list open"
+    "form open";
+  gap: 20px;
+  align-items: start;
+}
+
+.questionnaire-list {
+  grid-area: list;
+  min-width: 0;
+}
+
+.questionnaire-list > .table-card {
+  margin-bottom: 0;
+}
+
+.questionnaire-list > .load-more {
+  margin: 14px 0 0;
+}
+
+/* Whose home it is about is quieter than who asks. Each of the two keeps
+   a width at which a name takes two lines, and the list scrolls inside
+   its card where the window leaves less. */
+.questionnaire-table td:nth-child(2) {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.questionnaire-table td:nth-child(3) {
+  min-width: 9rem;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The form that takes a questionnaire in. */
+.questionnaire-form {
+  grid-area: form;
+  display: grid;
+  gap: 12px;
+  padding: 18px 22px 20px;
+}
+
+.questionnaire-form h2 {
+  font-size: 15px;
+}
+
+.questionnaire-form select,
+.questionnaire-form input,
+.questionnaire-form textarea,
+.answer-fields select,
+.answer-fields input,
+.answer-fields textarea {
+  width: 100%;
+}
+
+.questionnaire-form button {
+  justify-self: start;
+}
+
+/* The questionnaire that is open. */
+.questionnaire-detail {
+  grid-area: open;
+  overflow: hidden;
+}
+
+.questionnaire-detail h2 {
+  overflow-wrap: anywhere;
+}
+
+.questionnaire-detail > .status {
+  padding: 18px 22px;
+}
+
+.questionnaire-detail > .error {
+  margin: 16px 22px;
+}
+
+.questionnaire-detail .print-button {
+  margin: 4px 22px 18px;
+}
+
+.questionnaire-detail .filters {
+  margin: 0;
+  padding: 0 22px 14px;
+}
+
+.questionnaire-head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  padding: 14px 22px;
+  font-size: 14px;
+}
+
+.questionnaire-head dt {
+  color: var(--muted);
+}
+
+.questionnaire-head dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.questionnaire-head dd.pill {
+  justify-self: start;
+}
+
+/* Who finalized it and when, and the day its figures are of. */
+.finalized-line,
+.figures-as-of {
+  margin: 0;
+  padding: 0 22px 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* The questions, each with its answer under it. A question, a sentence
+   and a value are text, shown as they were written. */
+.answers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answer {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 14px 22px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.answer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.question-number {
+  color: var(--muted);
+}
+
+.answer-value {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.answer-value .value,
+.figure-value {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* What an answer rests on. */
+.answer-sources {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.answer-sources li + li {
+  margin-top: 4px;
+}
+
+/* An answer the draft could not give, and what is said of a document
+   recorded after the draft: each is for a person to act on. */
+.unusable,
+.recorded-since {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  font-size: 14px;
+  color: var(--amber-ink);
+}
+
+.unusable-rule {
+  font-weight: 500;
+}
+
+.recorded-since {
+  margin: 14px 22px 0;
+}
+
+.recorded-since p {
+  margin: 0;
+}
+
+/* The box that says the answers were checked stands beside its words. */
+.recorded-since label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: inherit;
+}
+
+/* The three fields of an answer that is being changed. */
+.answer-fields {
+  justify-self: stretch;
+  display: grid;
+  gap: 10px;
+}
+
+.answer-fields button {
+  justify-self: start;
+}
+
+.answer button {
+  padding: 5px 11px;
+  font-size: 13px;
+}
+
+.value-reading {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* What still keeps the answers from being finalized. */
+.finalize-waits {
+  flex-basis: 100%;
+  padding: 0;
+  font-size: 13px;
+}
+
 /* --- Rules that outrank others of their kind ----------------------------- */
 
 /* Each of these names its element more closely than the rules of a page
@@ -1358,22 +1613,26 @@ main.signin {
 .bank-table td:first-child,
 .emails td:first-child,
 .packets td:nth-child(3),
+.questionnaire-table td:first-child,
 .portal-activity td:first-child,
 table[aria-label="Payments made"] td:first-child {
   white-space: nowrap;
 }
 
-/* The email that is open beside the list. */
-.emails tbody tr.chosen td {
+/* The email, and the questionnaire, that is open beside the list. */
+.emails tbody tr.chosen td,
+.questionnaire-table tbody tr.chosen td {
   background: var(--primary-tint);
 }
 
-.emails tbody tr.chosen td:first-child {
+.emails tbody tr.chosen td:first-child,
+.questionnaire-table tbody tr.chosen td:first-child {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
 /* A pill of the tint's own colour would not show on the chosen row. */
-.emails tbody tr.chosen .pill.blue {
+.emails tbody tr.chosen .pill.blue,
+.questionnaire-table tbody tr.chosen .pill.blue {
   background: var(--surface);
 }
 
@@ -1405,13 +1664,22 @@ table[aria-label="Payments made"] td:first-child {
    other: beside the navigation there is no room for both. */
 @media (max-width: 1100px) {
   .inbox,
-  .documents-layout {
+  .documents-layout,
+  .questionnaire-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .questionnaire-columns {
+    grid-template-rows: none;
+    grid-template-areas:
+      "list"
+      "open"
+      "form";
   }
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
-   the three links, who is signed in and Sign out: nothing is lost. */
+   the four links, who is signed in and Sign out: nothing is lost. */
 @media (max-width: 900px) {
   .shell {
     display: block;
@@ -1483,7 +1751,7 @@ table[aria-label="Payments made"] td:first-child {
   }
 }
 
-/* On a telephone the three links still stand in one row. */
+/* On a telephone the four links are set smaller, and stand in two rows. */
 @media (max-width: 480px) {
   .places a {
     gap: 6px;
@@ -1542,6 +1810,8 @@ table[aria-label="Payments made"] td:first-child {
   .document-search,
   .documents-list,
   .document-shown,
+  .questionnaire-form,
+  .questionnaire-detail,
   .portal-balance,
   main.signin {
     overflow: visible;
@@ -1566,7 +1836,8 @@ table[aria-label="Payments made"] td:first-child {
   .bank-heading,
   .statement-fund h3,
   .packet-section > h2,
-  .inbox-detail h2 {
+  .inbox-detail h2,
+  .questionnaire-detail h2 {
     padding-right: 0;
     padding-left: 0;
     border-bottom: 0;
@@ -1598,6 +1869,34 @@ table[aria-label="Payments made"] td:first-child {
   }
 
   .board-packet tr {
+    break-inside: avoid;
+  }
+
+  /* Of the lender questionnaires the answer sheet is printed and nothing
+     around it: not the page's links, the filter, the list, the form or the
+     Print button. The sheet stands at the edge of the paper, and a
+     question is not cut from its answer. */
+  .questionnaires > .page-links,
+  .questionnaires > .filters,
+  .questionnaires .questionnaire-list,
+  .questionnaires .questionnaire-form,
+  .questionnaires .print-button {
+    display: none;
+  }
+
+  .questionnaires .questionnaire-columns {
+    display: block;
+  }
+
+  .answer-sheet .questionnaire-head,
+  .answer-sheet .finalized-line,
+  .answer-sheet .figures-as-of,
+  .answer-sheet .answer {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .answer-sheet .answer {
     break-inside: avoid;
   }
 }

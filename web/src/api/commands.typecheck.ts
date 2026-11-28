@@ -7,6 +7,7 @@
 // (and, since M3 piece 2, make_board_packet)
 // and record_document of M2 piece 1
 // and the 2 year-end commands of M1 child 9
+// and the 2 staff commands of the lender questionnaire agent
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -981,6 +982,94 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // receive_lender_questionnaire. A lender's questions for one home, as a
+  // list of texts.
+  const receivedQuestionnaire = await api.POST(
+    "/api/commands/receive_lender_questionnaire",
+    {
+      body: {
+        idempotency_key: key,
+        payload: {
+          association_id: id,
+          unit_id: id,
+          lender_name: "Larkmoor Home Loans",
+          received_date: "2025-03-10",
+          questions: ["How many units are in the project?"],
+        },
+      },
+    },
+  );
+  const questionnaireId: string | undefined =
+    receivedQuestionnaire.data?.result.questionnaire_id;
+  await api.POST("/api/commands/receive_lender_questionnaire", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        unit_id: id,
+        lender_name: "Larkmoor Home Loans",
+        received_date: "2025-03-10",
+        // @ts-expect-error questions is a list of texts
+        questions: "How many units are in the project?",
+      },
+    },
+  });
+
+  // finalize_lender_questionnaire. An answer has one of three labels, and
+  // a source is a section of a document or a figure of the data sheet.
+  const finalizedQuestionnaire = await api.POST(
+    "/api/commands/finalize_lender_questionnaire",
+    {
+      body: {
+        idempotency_key: key,
+        payload: {
+          questionnaire_id: id,
+          as_of: "2025-02",
+          answers: [
+            {
+              question: 1,
+              label: "supported",
+              answer: "The project has 272 units.",
+              value: "272",
+              sources: [
+                { kind: "figure", figure: "units_total", value: "272" },
+                { kind: "section", document_id: id, section: "2.1" },
+              ],
+            },
+            {
+              question: 2,
+              label: "not_found",
+              answer: "Nothing on file answers this question.",
+              value: null,
+              sources: [],
+            },
+          ],
+        },
+      },
+    },
+  );
+  const answerSheetId: string | undefined =
+    finalizedQuestionnaire.data?.result.answer_sheet_id;
+  await api.POST("/api/commands/finalize_lender_questionnaire", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        questionnaire_id: id,
+        as_of: "2025-02",
+        answers: [
+          {
+            question: 1,
+            // @ts-expect-error label is one of the three labels
+            label: "confirmed",
+            answer: "The project has 272 units.",
+            value: "272",
+            sources: [],
+          },
+        ],
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1012,5 +1101,7 @@ export async function commandBodiesTypeCheck() {
     periodsCreated,
     closingEntryId,
     firstFundNetCents,
+    questionnaireId,
+    answerSheetId,
   };
 }

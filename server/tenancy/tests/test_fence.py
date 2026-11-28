@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 41 commands per company: each leaves a stored
+    # Child 2. The fixture runs 44 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -43,12 +43,16 @@ FENCED_TABLES = {
     # `record_document`, a declaration and an amendment to it.
     # M1 child 9 added the 41st, `close_fiscal_year`, on the second
     # association, straight after its January is closed.
+    # M4 agent 6 added the 42nd, the 43rd and the 44th, the fixture's last:
+    # `receive_lender_questionnaire`, `log_questionnaire_draft` and
+    # `finalize_lender_questionnaire`, each with a stored result and an audit
+    # entry. `main` had 41 and 43 before them.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 41),
-    "audit_entry": ("company_id", 43),
+    "command_result": ("company_id", 44),
+    "audit_entry": ("company_id", 46),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -117,6 +121,14 @@ FENCED_TABLES = {
     # year starts in February: its fiscal year 2024-02, which holds the
     # closed January 2025 and nothing else, is closed.
     "ledger_fiscal_year_close": ("company_id", 1),
+    # M4 agent 6. Three more commands, the fixture's last, for the unit of
+    # the second association: a lender questionnaire of two questions is
+    # taken in, the draft of it by the fixture's agent is logged, which
+    # needs a person, so no proposal comes of it, and the admin finalizes
+    # two answers.
+    "lender_questionnaire": ("company_id", 1),
+    "questionnaire_draft": ("company_id", 1),
+    "questionnaire_answer_sheet": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -210,6 +222,15 @@ SAME_COMPANY_REFERENCES = {
     # M1 child 9: every reference a closed fiscal year makes.
     ("ledger_fiscal_year_close", "association_id", "association"),
     ("ledger_fiscal_year_close", "closing_entry_id", "journal_entry"),
+    # M4 agent 6: every reference the three questionnaire tables make.
+    ("lender_questionnaire", "association_id", "association"),
+    ("lender_questionnaire", "unit_id", "unit"),
+    ("questionnaire_draft", "questionnaire_id", "lender_questionnaire"),
+    ("questionnaire_draft", "agent_id", "agent"),
+    ("questionnaire_draft", "as_of_period_id", "ledger_period"),
+    ("questionnaire_draft", "proposal_id", "proposal"),
+    ("questionnaire_answer_sheet", "questionnaire_id", "lender_questionnaire"),
+    ("questionnaire_answer_sheet", "as_of_period_id", "ledger_period"),
 }
 
 

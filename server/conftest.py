@@ -23,7 +23,7 @@ from accounts.models import StaffUser
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent
-from ledger.models import Account, BankLine, BankMatch
+from ledger.models import Account, BankLine, BankMatch, Period
 from ledger.tests.actors import system_actor
 from portal import logins
 from tenancy.context import set_company
@@ -144,6 +144,12 @@ class CompanyData:
     # to it, whose one section replaces the second of them.
     document_id: UUID
     amendment_id: UUID
+    # The one lender questionnaire, for the unit of the second association:
+    # its draft, which needs a person, and the answer sheet the admin
+    # finalized for it.
+    questionnaire_id: UUID
+    questionnaire_draft_id: UUID
+    answer_sheet_id: UUID
 
 
 @dataclass(frozen=True)
@@ -556,6 +562,66 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )["document_id"]
+    # M4 agent 6. A lender questionnaire, as the fixture's last three
+    # commands, all for the unit of the second association, whose January
+    # 2025 is closed: the admin takes in two questions; the system actor
+    # logs the draft of them by the fixture's agent, which needs a person,
+    # so that no proposal comes of it, as none comes of the invoice email;
+    # and the admin finalizes two answers that found nothing.
+    questionnaire_id = executed(
+        "receive_lender_questionnaire",
+        {
+            "association_id": closed_association_id,
+            "unit_id": str(unit_ids[1]),
+            "lender_name": "Larkmoor Home Loans",
+            "received_date": "2025-02-10",
+            "questions": [
+                "How many units are in the project?",
+                "Is the association a party to any pending litigation?",
+            ],
+        },
+        admin,
+    )["questionnaire_id"]
+    closed_period_id = Period.objects.values_list("id", flat=True).get(
+        association_id=association_ids[1], first_day="2025-01-01"
+    )
+    questionnaire_draft_id = executed(
+        "log_questionnaire_draft",
+        {
+            "questionnaire_id": questionnaire_id,
+            "agent_id": str(agent_id),
+            "as_of_period_id": str(closed_period_id),
+            "outcome": "needs_person",
+            "disposition": "refused",
+            "reason": "the model declined to answer",
+            "unusable": [],
+            "model": "stand-in",
+            "prompt_version": "stand-in",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        system_actor(company_id),
+    )["draft_id"]
+    answer_sheet_id = executed(
+        "finalize_lender_questionnaire",
+        {
+            "questionnaire_id": questionnaire_id,
+            "as_of": "2025-01",
+            "answers": [
+                {
+                    "question": number,
+                    "label": "not_found",
+                    "answer": "Nothing on file answers this question.",
+                    "value": None,
+                    "sources": [],
+                }
+                for number in (1, 2)
+            ],
+        },
+        admin,
+    )["answer_sheet_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -577,6 +643,9 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         board_packet_id=UUID(board_packet_id),
         document_id=UUID(document_id),
         amendment_id=UUID(amendment_id),
+        questionnaire_id=UUID(questionnaire_id),
+        questionnaire_draft_id=UUID(questionnaire_draft_id),
+        answer_sheet_id=UUID(answer_sheet_id),
     )
 
 
@@ -639,6 +708,16 @@ def two_companies(db: None) -> TwoCompanies:
     with one section numbered 2. So the declaration has one section in force
     and one replaced, and each company holds two documents and three
     sections.
+
+    Since M4 agent 6 the unit of the second association of each company has
+    one lender questionnaire, from "Larkmoor Home Loans", received
+    2025-02-10, with two questions, taken in by the admin as the first of
+    the fixture's last three commands. The system actor logged the draft of
+    it by the company's agent, as of that association's closed January
+    2025: it needs a person, with the disposition `refused`, so no proposal
+    came of it. And the admin finalized it as of that month with two
+    answers that found nothing. So each company holds one questionnaire,
+    one draft and one answer sheet, and the questionnaire is finalized.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

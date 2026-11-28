@@ -11,6 +11,7 @@ import { BoardPackets } from "./pages/BoardPackets";
 import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
+import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
 import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
@@ -103,6 +104,14 @@ export function App() {
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/invoices" element={signedInPage(<InvoiceInbox />)} />
+      <Route
+        path="/questionnaires"
+        element={signedInPage(<Questionnaires />)}
+      />
+      <Route
+        path="/questionnaires/:questionnaireId"
+        element={signedInPage(<Questionnaires />)}
+      />
       <Route path="/" element={<Navigate to="/associations" replace />} />
     </Routes>
   );

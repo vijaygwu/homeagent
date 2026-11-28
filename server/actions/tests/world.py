@@ -243,6 +243,45 @@ class World:
                 "cache_read_tokens": 0,
                 "cache_write_tokens": 0,
             }
+        if name == "log_questionnaire_draft":
+            # A control command of the agents app: the draft of a lender
+            # questionnaire taken in just now, which has none yet, for the
+            # unit of the fixture's second association and that
+            # association's closed January 2025. It needs a person.
+            association_id = company.association_ids[1]
+            questionnaire = executed(
+                "receive_lender_questionnaire",
+                {
+                    "association_id": str(association_id),
+                    "unit_id": str(company.unit_ids[1]),
+                    "lender_name": f"Valid Lender {number}",
+                    "received_date": "2025-02-10",
+                    "questions": ["How many units are in the project?"],
+                },
+                self.admin,
+            )
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id FROM ledger_period WHERE association_id = %s "
+                    "AND first_day = DATE '2025-01-01'",
+                    [association_id],
+                )
+                period_id = cursor.fetchone()[0]
+            return {
+                "questionnaire_id": questionnaire["questionnaire_id"],
+                "agent_id": str(company.agent_id),
+                "as_of_period_id": str(period_id),
+                "outcome": "needs_person",
+                "disposition": "refused",
+                "reason": "the model declined to answer",
+                "unusable": [],
+                "model": "stand-in",
+                "prompt_version": "stand-in",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+            }
         raise KeyError(name)
 
 

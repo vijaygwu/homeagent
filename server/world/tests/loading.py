@@ -170,6 +170,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         "document_section": 0,
         # The loader closes no fiscal year.
         "ledger_fiscal_year_close": 0,
+        # The loader takes in no lender questionnaire.
+        "lender_questionnaire": 0,
+        "questionnaire_draft": 0,
+        "questionnaire_answer_sheet": 0,
     }
 
 

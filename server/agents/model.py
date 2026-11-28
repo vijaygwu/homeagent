@@ -19,6 +19,14 @@ errors of `anthropic._exceptions`, and the event hooks of the `httpx2`
 client the SDK is built on. The request is reserved against the spend
 guard in the request hook, when its body is the bytes that will be sent,
 and settled in the response hook, from the usage the API reports.
+
+The lender questionnaire agent calls the same way. What is not about
+invoices is in `AnthropicStructuredModel`, which both agents' models are:
+the client behind the spend guard, the classing of how a call ended, the
+token counts, and the rule under HA_TESTING. Every import and every
+construction of the SDK is in this file; the questionnaire's own request,
+instructions and models are in agents/questionnaire_model.py, which
+builds on that class and touches no SDK.
 """
 
 import json
@@ -26,7 +34,7 @@ import os
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 from uuid import UUID
 
 import anthropic
@@ -50,6 +58,11 @@ MESSAGES_PATH = "/v1/messages"
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 NoAnswer = Literal["refused", "truncated", "unparsed"]
+# How a call can end with nothing to use: the three above, and a request
+# that was too large to send, which only a model with a limit on its
+# request's size can meet.
+TOO_LARGE: Final = "too_large"
+NoOutput = Literal["refused", "truncated", "unparsed", "too_large"]
 # The stop reasons of a reply that ran out of tokens.
 STOPPED_FOR_LENGTH = ("max_tokens", "model_context_window_exceeded")
 
@@ -392,12 +405,38 @@ def _count(usage: Mapping[str, Any], field: str) -> int | None:
     return value
 
 
+class RequestTooLarge(Exception):
+    """A request's body is larger than its model sends. Nothing was sent
+    and nothing was reserved for it."""
+
+    def __init__(self, body_bytes: int, max_body_bytes: int) -> None:
+        super().__init__(
+            f"the request body is {body_bytes} bytes, over the {max_body_bytes} "
+            "that are sent"
+        )
+        self.body_bytes = body_bytes
+        self.max_body_bytes = max_body_bytes
+
+
 class _GuardHooks:
     """The two event hooks of the HTTP client: nothing is sent that the
-    spend guard has not reserved for, and every reply is settled."""
+    spend guard has not reserved for, and every reply is settled.
 
-    def __init__(self, guard: SpendGuard) -> None:
+    `max_body_bytes`, when given, is the largest request body that is
+    sent: a larger one is refused here, measured as the guard measures it
+    for a reservation, before anything is reserved. `sender` names the
+    agent in a refusal."""
+
+    def __init__(
+        self,
+        guard: SpendGuard,
+        *,
+        max_body_bytes: int | None = None,
+        sender: str = "the invoice agent",
+    ) -> None:
         self.guard = guard
+        self.max_body_bytes = max_body_bytes
+        self.sender = sender
         self.purpose: Mapping[str, str] = {}
         self.exchange: _Exchange | None = None
 
@@ -408,7 +447,7 @@ class _GuardHooks:
         body = request.read()
         if request.method != "POST" or request.url.path != MESSAGES_PATH:
             raise SpendError(
-                f"the invoice agent sends only POST {MESSAGES_PATH}, one call at "
+                f"{self.sender} sends only POST {MESSAGES_PATH}, one call at "
                 f"a time, and this is {request.method} {request.url.path}"
             )
         try:
@@ -422,6 +461,9 @@ class _GuardHooks:
             raise SpendError(
                 "the request body does not name its model and its max_tokens"
             )
+        if self.max_body_bytes is not None and len(body) > self.max_body_bytes:
+            # Not sent, and not reserved for.
+            raise RequestTooLarge(len(body), self.max_body_bytes)
         attempt = self.guard.reserve(
             model=model,
             body_bytes=len(body),
@@ -479,17 +521,28 @@ class _GuardHooks:
         exchange.settled = True
 
 
-def _spend_error(exc: BaseException) -> SpendError | None:
-    """The spend guard's refusal behind an SDK error, if there is one. The
-    SDK raises its connection error `from` whatever a hook raised."""
+def _raised_by_a_hook[E: BaseException](exc: BaseException, kind: type[E]) -> E | None:
+    """The error of one kind behind an SDK error, if there is one. The SDK
+    raises its connection error `from` whatever a hook raised."""
     seen: list[BaseException] = []
     current: BaseException | None = exc
     while current is not None and all(current is not one for one in seen):
-        if isinstance(current, SpendError):
+        if isinstance(current, kind):
             return current
         seen.append(current)
         current = current.__cause__
     return None
+
+
+def _spend_error(exc: BaseException) -> SpendError | None:
+    """The spend guard's refusal behind an SDK error, if there is one."""
+    return _raised_by_a_hook(exc, SpendError)
+
+
+def text_blocks(texts: list[str]) -> list[TextBlockParam]:
+    """A system prompt as the API takes it, one block for each text, with
+    no cache marker on any."""
+    return [{"type": "text", "text": text} for text in texts]
 
 
 def _retry_after(response: httpx2.Response) -> float | None:
@@ -508,8 +561,23 @@ def api_key_is_set() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
-class AnthropicInvoiceModel:
-    """The model behind the official `anthropic` SDK.
+@dataclass(frozen=True)
+class Parsed:
+    """How one call ended, when it ended with a reply or with a request
+    that was too large to send: the parsed output, or why there is none,
+    and the four token counts the API reported."""
+
+    output: BaseModel | None
+    no_output: NoOutput | None
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+
+
+class AnthropicStructuredModel:
+    """A model behind the official `anthropic` SDK, asked for one reply in
+    one fixed shape. What the two agents' models share.
 
     The client takes its credential from the environment, as the SDK does.
     The key is never written to a file, logged or stored: nothing here reads
@@ -524,6 +592,10 @@ class AnthropicInvoiceModel:
         model_id: str,
         guard: SpendGuard,
         transport: httpx2.BaseTransport | None = None,
+        *,
+        timeout_seconds: float = TIMEOUT_SECONDS,
+        max_body_bytes: int | None = None,
+        sender: str = "the invoice agent",
     ) -> None:
         if model_id == STAND_IN_MODEL:
             raise ModelUnavailable("the stand-in is not a model the API serves")
@@ -537,7 +609,7 @@ class AnthropicInvoiceModel:
         if not api_key_is_set():
             raise ModelUnavailable("ANTHROPIC_API_KEY is not set")
         self.model_id = model_id
-        self._hooks = _GuardHooks(guard)
+        self._hooks = _GuardHooks(guard, max_body_bytes=max_body_bytes, sender=sender)
         hooks: dict[str, list[Callable[..., Any]]] = {
             "request": [self._hooks.before_request],
             "response": [self._hooks.after_response],
@@ -548,28 +620,44 @@ class AnthropicInvoiceModel:
             else anthropic.DefaultHttpxClient(event_hooks=hooks, transport=transport)
         )
         self._client = anthropic.Anthropic(
-            max_retries=0, timeout=TIMEOUT_SECONDS, http_client=http_client
+            max_retries=0, timeout=timeout_seconds, http_client=http_client
         )
 
-    def answer(self, request: ModelRequest) -> ModelReply:
+    def _parse(
+        self,
+        *,
+        purpose: Mapping[str, str],
+        max_tokens: int,
+        system: list[TextBlockParam],
+        user: str,
+        effort: Effort,
+        output_format: type[BaseModel],
+    ) -> Parsed:
+        """Make one call and say how it ended. Raises the spend guard's own
+        refusal, ModelNoAnswer for a call that ended with no answer,
+        ModelRetryable for a rate limit or a server error, and
+        ModelRejected for a request the API refused."""
         hooks = self._hooks
-        hooks.purpose = request.purpose
+        hooks.purpose = purpose
         hooks.exchange = None
         try:
             message = self._client.messages.parse(
                 model=self.model_id,
-                max_tokens=MAX_TOKENS,
-                system=system_blocks(request),
-                messages=[{"role": "user", "content": user_text(request)}],
-                output_config={"effort": request.prompt.effort},
-                output_format=InvoiceAnswer,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={"effort": effort},
+                output_format=output_format,
             )
         except anthropic.APIConnectionError as exc:
             # A timeout is one of these. The spend guard's own refusal comes
-            # out this way too, with nothing sent.
+            # out this way too, with nothing sent, and so does a request
+            # that was too large to send.
             refusal = _spend_error(exc)
             if refusal is not None:
                 raise refusal from None
+            if _raised_by_a_hook(exc, RequestTooLarge) is not None:
+                return self._parsed(None, TOO_LARGE)
             kind = (
                 "timed out" if isinstance(exc, anthropic.APITimeoutError) else "broke"
             )
@@ -593,29 +681,31 @@ class AnthropicInvoiceModel:
             ) from None
         except pydantic.ValidationError:
             # The reply's text is not an answer of the schema.
-            return self._reply(request, None, self._no_answer())
+            return self._parsed(None, self._no_answer())
         except Exception as exc:
             refusal = _spend_error(exc)
             if refusal is not None:
                 raise refusal from None
+            if _raised_by_a_hook(exc, RequestTooLarge) is not None:
+                return self._parsed(None, TOO_LARGE)
             if hooks.exchange is not None and hooks.exchange.replied:
                 # A reply arrived and the SDK could make nothing of it.
-                return self._reply(request, None, self._no_answer())
+                return self._parsed(None, self._no_answer())
             raise
 
         if hooks.exchange is None or not hooks.exchange.settled:
             # The reply's usage could not be read, so what it cost is not
             # known: its reservation stays as spent and its answer is not
             # used.
-            return self._reply(request, None, "unparsed")
+            return self._parsed(None, "unparsed")
         if message.stop_reason == "refusal":
-            return self._reply(request, None, "refused")
+            return self._parsed(None, "refused")
         if message.stop_reason in STOPPED_FOR_LENGTH:
-            return self._reply(request, None, "truncated")
-        answer = message.parsed_output
-        if not isinstance(answer, InvoiceAnswer):
-            return self._reply(request, None, "unparsed")
-        return self._reply(request, answer, None)
+            return self._parsed(None, "truncated")
+        output = message.parsed_output
+        if not isinstance(output, output_format):
+            return self._parsed(None, "unparsed")
+        return self._parsed(output, None)
 
     def _no_answer(self) -> NoAnswer:
         """Why a reply that arrived holds no answer, from how it stopped."""
@@ -627,22 +717,56 @@ class AnthropicInvoiceModel:
             return "truncated"
         return "unparsed"
 
-    def _reply(
-        self,
-        request: ModelRequest,
-        answer: InvoiceAnswer | None,
-        no_answer: NoAnswer | None,
-    ) -> ModelReply:
+    def _parsed(self, output: BaseModel | None, no_output: NoOutput | None) -> Parsed:
         exchange = self._hooks.exchange
+        return Parsed(
+            output=output,
+            no_output=no_output,
+            input_tokens=0 if exchange is None else exchange.input_tokens,
+            output_tokens=0 if exchange is None else exchange.output_tokens,
+            cache_read_tokens=0 if exchange is None else exchange.cache_read_tokens,
+            cache_write_tokens=0 if exchange is None else exchange.cache_write_tokens,
+        )
+
+
+class AnthropicInvoiceModel(AnthropicStructuredModel):
+    """The invoice agent's model behind the official `anthropic` SDK: one
+    email, one call, one answer."""
+
+    def __init__(
+        self,
+        model_id: str,
+        guard: SpendGuard,
+        transport: httpx2.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(model_id, guard, transport)
+
+    def answer(self, request: ModelRequest) -> ModelReply:
+        parsed = self._parse(
+            purpose=request.purpose,
+            max_tokens=MAX_TOKENS,
+            system=system_blocks(request),
+            user=user_text(request),
+            effort=request.prompt.effort,
+            output_format=InvoiceAnswer,
+        )
+        answer = parsed.output if isinstance(parsed.output, InvoiceAnswer) else None
+        no_answer: NoAnswer | None
+        if parsed.no_output is None or parsed.no_output == TOO_LARGE:
+            # No limit is put on the size of an email's request, so it is
+            # never too large to send.
+            no_answer = None if answer is not None else "unparsed"
+        else:
+            no_answer = parsed.no_output
         return ModelReply(
             answer=answer,
             no_answer=no_answer,
             model=self.model_id,
             prompt_version=request.prompt.version,
-            input_tokens=0 if exchange is None else exchange.input_tokens,
-            output_tokens=0 if exchange is None else exchange.output_tokens,
-            cache_read_tokens=0 if exchange is None else exchange.cache_read_tokens,
-            cache_write_tokens=0 if exchange is None else exchange.cache_write_tokens,
+            input_tokens=parsed.input_tokens,
+            output_tokens=parsed.output_tokens,
+            cache_read_tokens=parsed.cache_read_tokens,
+            cache_write_tokens=parsed.cache_write_tokens,
         )
 
 
