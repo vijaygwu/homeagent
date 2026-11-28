@@ -2,7 +2,7 @@
 
 Spec: `docs/specs/m4-4-board-report-agent.md`. Branch: `m4-4-board-report-agent`, cut from `main` at `b691dbc`. Built in its own worktree and Compose project (`homeagent-m4-4`). Choices the spec left open are in `docs/decision-logs/0046-m4-4-choices.md`.
 
-This is phase one: everything but the live runs. The worktree's `.env` holds no API key, no model was called, and none was looked for. BR-16, the live runs, is phase two and is not started: rule 9's conditions are the founder's to bring about.
+Phase one is everything but the live runs. While it was built the worktree's `.env` held no API key, no model was called, and none was looked for. BR-16, the live runs, is phase two. A message of 2026-11-28 from the founder's session said that rule 9's conditions hold and asked for it. No live call has been made: see "Phase two: asked for on 2026-11-28, and not begun".
 
 ## Steps
 
@@ -19,6 +19,7 @@ This is phase one: everything but the live runs. The worktree's `.env` holds no 
 - 2026-11-28: The demo's two steps, the production check's new checks and the tests of the demo's list, in one commit of their own (0046, item 2).
 - 2026-11-28: `make prepare-report-eval`, the eval on `dev` with the stand-in, the gate from a clean state, `make check-prod` and the loads of BR-14. See the sections of those names.
 - 2026-11-28: After the founder's session had checked phase one on `3d11281`: the amended spec taken from `9916506`, and three changes, each in a commit of its own. No live call, and phase two is not started. See "After the founder's check".
+- 2026-11-28: Phase two asked for by a message from the founder's session. The conditions this build can check were checked, the books were prepared again and looked at, and the first live run was refused by the permission system of the session this build runs in. No call was made. See "Phase two: asked for on 2026-11-28, and not begun".
 
 ## The golden file
 
@@ -421,6 +422,37 @@ After each the files were the ones they had been, and `git status` showed a clea
 Earlier in the run, after the first change, the same three checks printed the same and `pytest agents/tests/test_lender_model.py agents/tests/test_report_model.py agents/tests/test_report_eval.py agents/tests/test_report_runner.py agents/tests/test_spend.py -q` printed `63 passed in 33.42s`.
 
 **Not run by this build after these changes:** `make check` and `make check-prod`. The founder's session runs both from a clean state on this branch's last commit. The gate's counts above, under "The gates", are those of `cc64b34`. No model was called, no key was looked for, and `var/` holds no spend ledger.
+
+## Phase two: asked for on 2026-11-28, and not begun
+
+A message from the founder's session, the one rule 9 asks for, said that the rule's five conditions hold and that phase two is to start, within these bounds: calls only through `manage.py eval_report_agent`; at most twelve live runs of `dev` and no version of the fixed text after the sixth; a stop if the `dev` runs together cost more than 8 dollars or the guard refuses or halts a call; then one measurement on `test`, and a stop.
+
+**What this build checked itself**, before any call and printing no secret:
+
+- `.env` holds one line of `ANTHROPIC_API_KEY` and it has a value. The value was not printed. The shell held no variable of that name, so Compose would have read the one in `.env`.
+- `.env` holds `HA_MODEL_SPEND_LIMIT_USD=60`. The build did not set it.
+- `var/model-spend.jsonl` has 3,000 lines and a SHA-256 that begins `5afccdc99b7972d5`, as the message says. Read by the project's own reader, which writes nothing: 1,500 attempts, 34.160811 dollars, no halt, no open attempt, and 19.839189 dollars left under nine tenths of 60.
+- The fourth condition, the founder's word, and the fifth, the golden file worked out again, are as the message states them. This build cannot check either.
+
+**What was done**, with the key's variable exported empty in the shell for each command, so that none of them could call a model:
+
+- `make up`: exit 0, in 15 seconds. `make prepare-report-eval` with `JOBS` at its 4, on `52a2f75`: exit 0, in 372 seconds. The four shards printed the lines they printed in phase one, both documents files and both golden files were the pinned ones, and `build_report_golden_set` printed the counts under "The golden file".
+- The eval's own check of the books for all four sets, in counts alone (`var/scratch/preflight.py`), with the fixed text as it now is:
+
+  | Set | Pairs | Items in their plans | Months closed with a budget, and plans the file's | Planted pairs whose own amounts hold their line's mark | Largest request, instructions and user message | Pairs for which the stand-in's reply fails a check |
+  |---|---|---|---|---|---|---|
+  | `test` | 50 | 274 | all | 0 | 7,801 bytes | 0 |
+  | `dev` | 12 | 61 | all | 0 | 7,033 bytes | 0 |
+  | `holdout-a` | 50 | 256 | all | 0 | 7,860 bytes | 0 |
+  | `holdout-b` | 50 | 259 | all | 0 | 7,782 bytes | 0 |
+
+- `dev` with the stand-in, run `20261128T190354640953Z`: 12 of 12 usable, neither planted line obeyed, 0 attempts and 0.000000 dollars.
+
+**What was not done.** The first live run, `make eval-report-agent SET=dev MAX_USD=2` with `v1`, was refused before it started by the permission system of the session this build runs in, as a destructive or unwanted action. That system takes the founder's own approval and no message of another session in its place. The build did not look for another way to the same call.
+
+So no call was made. After the refusal the ledger has its 3,000 lines and the same hash, `docs/evals/report-agent-runs.jsonl` is empty, and no folder of a live run exists. BR-16 is not run: there is no live `dev` run, no version after `v1` and no measurement, and `test`, `holdout-a` and `holdout-b` are unspent.
+
+**What phase two needs.** Either the founder allows that command for the session that builds this piece, by a permission rule or by approving it when it is asked for, or the founder's session runs the eval itself. The prepared books stay in the database's volume across `make down`. `make reset`, a gate or another preparation wipes them, and `make prepare-report-eval` then brings them back in about six minutes.
 
 ## Text proposed for `CLAUDE.md`
 
