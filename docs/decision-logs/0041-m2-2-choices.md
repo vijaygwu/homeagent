@@ -1,7 +1,7 @@
 # 0041: Choices made while building the work in view
 
 Date: 2026-11-28
-Decided by: the implementing agent, inside the room `docs/specs/m2-2-work-in-view.md` leaves. Nothing here was put to the founder item by item. Items 6, 21, 25 and 33 are the ones to look at first: what a target holds for a page that has no association, the words a page says while it loads and when it fails, which the spec does not give, a kind's card as a table with no column headings, and the joining words of a step's result.
+Decided by: the implementing agent, inside the room `docs/specs/m2-2-work-in-view.md` leaves. Nothing here was put to the founder item by item. Items 6, 23, 25, 33 and 41 are the ones to look at first: what a target holds for a page that has no association, the words a page says while it loads and when it fails, which the spec does not give, a kind's card as a table with no column headings, the joining words of a step's result, and that the four new photographs are of the whole page.
 
 ## Decision
 
@@ -53,15 +53,18 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 33. **The joining words of a result**: an account as the inbox shows one; an invoice as its number, " · ", its date, " · " and its amount; "Approved by" or "Rejected by", the email, "on" and the day, as the bank page writes "on" before a day.
 34. **The trail is drawn as the audit log's table is**, with its class and its quiet pill. The audit log's way of writing a time is written again in the page: `AuditLog.tsx` is not a path the spec's table names.
 35. **A run's address holds its id as it is**: `/agents/invoice-coding:<id>`.
-36. **The three icons**: a leaf of a calendar for Today, a list with ticks for Work, a spark for Agents.
-37. **Below 900px the row of links hides its scroll bar and the filled link casts no shadow**, since a row that scrolls would cut the shadow off.
+36. **The three icons**: a leaf of a calendar for Today, a list with ticks for Work, a spark for Agents. **Every link of Main is marked on its own address and on every address under it**, as the three were. The spec asks that of Agents; for Today and Work there is no address under their own.
+37. **Below 900px the row of links hides its scroll bar and the filled link casts no shadow**, since a row that scrolls would cut the shadow off. The row keeps 4px of room around its links, so that the last comes wholly into view and the keyboard's outline is not cut off.
+38. **A kind's table has one fixed layout**, so that the four parts of a row stand in the same places in every card, and a least width of 46rem, so that in a narrow window it scrolls inside its card and a bill's number is not broken at its hyphens. A long name in the first cell wraps. The runs' table has a least width of 40rem for the same reason.
+39. **Below 900px the board's squares are narrower**, at least 150px where they are at least 196px on a wide window, so that two stand side by side on a telephone.
 
 ### The tests
 
-38. **The new routes are held in the new pages' own tests.** Each draws the app at its address and reads the side navigation. `web/src/shell/Shell.test.tsx` is changed for the six links alone; its list of twelve routes is as it was.
-39. **The four photographs are `15-today`, `16-work`, `17-agents` and `18-agent-run`**, taken in a test of their own after the owner's home, so that the fourteen keep their names.
-40. **`web/e2e/zz-work.spec.ts` signs in as the admin**, who is assigned no association, so that the board with no scope asked for is All.
-41. **Each page's source is read by a test** for an inline style, a colour, another origin and HTML set from text (W-12, rule 5).
+40. **The new routes are held in the new pages' own tests.** Each draws the app at its address and reads the side navigation. `web/src/shell/Shell.test.tsx` is changed for the six links alone; its list of twelve routes is as it was.
+41. **The four photographs are `15-today`, `16-work`, `17-agents` and `18-agent-run`**, taken in a test of their own after the owner's home, so that the fourteen keep their names. **Each is of the whole page**, where the fourteen are of the window: the board is in the order of the names, so the one square that waits after `make check` is below the foot of a window of 1440 by 960, and an association's work is longer than the window too.
+42. **`web/e2e/zz-work.spec.ts` signs in as the admin**, who is assigned no association, so that the board with no scope asked for is All.
+43. **Each page's source is read by a test** for an inline style, a colour, another origin and HTML set from text (W-12, rule 5).
+44. **In a small window a link of Main is brought into view before it is held to be wholly in the window.** Six links do not fit 390px side by side, and the spec has them scroll in the bar's own row. `web/e2e/zz-small-window.spec.ts` gains that one step for each link; `web/e2e/zz-work.spec.ts` holds that the row scrolls, that the six stand in one row and that the page does not move.
 
 ## Why
 
