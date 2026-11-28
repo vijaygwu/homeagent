@@ -271,10 +271,10 @@ function widths(page: Page): Promise<{ document: number; window: number }> {
   }));
 }
 
-// protects=W-11 and W-12: on a telephone the board, the work of an association, the agents' list and a run fit the window, and the six links of the side navigation scroll sideways in the bar's own row while the page does not;
-// fails_when=at 390 by 844 the document is wider than the window on one of the four screens, the six links wrap or push the page sideways, or the last of them cannot be brought into view;
+// protects=W-11 and W-12: on a telephone the board, the work of an association, the agents' list and a run fit the window, and the eight links of the side navigation scroll sideways in the bar's own row while the page does not;
+// fails_when=at 390 by 844 the document is wider than the window on one of the four screens, the eight links wrap or push the page sideways, or the last of them cannot be brought into view;
 // no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is its own test's to hold.
-test("at 390 by 844 the three pages and a run fit the window, and the six links scroll in their own row", async ({
+test("at 390 by 844 the three pages and a run fit the window, and the eight links scroll in their own row", async ({
   page,
 }) => {
   await page.setViewportSize(SMALL);
@@ -294,9 +294,9 @@ test("at 390 by 844 the three pages and a run fit the window, and the six links 
   const square = main.locator(".board a.square").filter({ hasText: name });
   await expect(square).toBeVisible();
   await fits("the board");
-  // The six links stand in one row of the bar, which scrolls sideways.
+  // The eight links stand in one row of the bar, which scrolls sideways.
   const nav = side(page);
-  await expect(nav.getByRole("link")).toHaveCount(6);
+  await expect(nav.getByRole("link")).toHaveCount(8);
   const row = await nav.evaluate((element) => ({
     scrolls: element.scrollWidth > element.clientWidth,
     overflow: getComputedStyle(element).overflowX,

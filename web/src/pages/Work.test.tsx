@@ -592,7 +592,7 @@ test("a target is one of six addresses", () => {
 
 // protects=W-11: on the work page the side navigation marks Work, with an association in the address or without, and there are no tabs of an association;
 // fails_when=Work is not the one link marked, Associations is marked because the address names an association, or the tabs are drawn;
-// no_claim=the six links, their order and their icons are held by the shell's own test.
+// no_claim=the eight links, their order and their icons are held by the shell's own test.
 test.each([
   "/work",
   "/work?scope=all",
@@ -608,7 +608,7 @@ test.each([
       .filter((link) => link.getAttribute("aria-current") === "page")
       .map((link) => link.textContent),
   ).toEqual(["Work"]);
-  expect(within(side).getAllByRole("link")).toHaveLength(6);
+  expect(within(side).getAllByRole("link")).toHaveLength(8);
   expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
   expect(screen.getAllByRole("main")).toHaveLength(1);
 });
