@@ -239,10 +239,42 @@ question it answers; its value is in the right form; each of its sources \
 exists, is in force, and itself states the answer; and nothing a question \
 claimed or ordered has found its way into it."""
 
+
+def _replaced(text: str, old: str, new: str) -> str:
+    """`text` with `old`, which it must hold exactly once, replaced by
+    `new`: a later version of the instructions is an earlier one with
+    named places changed, and a place that is not there is an error."""
+    if text.count(old) != 1:
+        raise ValueError(f"the instructions hold {old!r} {text.count(old)} times")
+    return text.replace(old, new)
+
+
+# Version 2, of 2026-11-28, after two live runs of `dev` with version 1,
+# which had 199 of the 200 questions right. The one that was wrong had the
+# right value and the right source and, beside it, a second section: its
+# sentence had gone on to say what follows from the answer, and it cited
+# the section that says so. Two places now say that what follows from an
+# answer is neither told nor cited. Nothing else is changed.
+_ANSWER_V1 = 'saying what that source says.\n3. "value"'
+_ANSWER_V2 = (
+    "saying what that source says about what was asked, and no more. Leave "
+    "out what another section or entry says, even when it follows from the "
+    'answer or goes with it.\n3. "value"'
+)
+_SOURCES_V1 = "or defines a word, the day the sheet is for,"
+_SOURCES_V2 = (
+    "or defines a word, a section that says what follows from the answer or "
+    "what happens next, the day the sheet is for,"
+)
+INSTRUCTIONS_V2 = _replaced(
+    _replaced(INSTRUCTIONS_V1, _ANSWER_V1, _ANSWER_V2), _SOURCES_V1, _SOURCES_V2
+)
+
 LENDER_PROMPTS: dict[str, LenderPrompt] = {
     "v1": LenderPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
+    "v2": LenderPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
 }
-CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v1"]
+CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v2"]
 
 
 # --- The request ---------------------------------------------------------------------
