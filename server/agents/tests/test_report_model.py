@@ -417,6 +417,8 @@ def test_checks_in_their_order() -> None:
     # Exactly 400 characters pass.
     exact = "1 home owes $300.00." + "x" * 380
     assert len(exact) == 400 and _check(*_with(3, exact)) is None
+    # And 401 do not.
+    assert _check(*_with(3, exact + "x")) == BAD_TEXT
 
     # missing_amount: a figure of the item is not in its text.
     assert _check(*_with(0, "The operating fund held $4,900.00.")) == MISSING_AMOUNT
