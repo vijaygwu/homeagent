@@ -77,8 +77,7 @@ SENDER = "the lender questionnaire agent"
 
 
 class SourceRef(BaseModel):
-    """One source of an answer: a section of a document, or an entry of
-    the sheet."""
+    """One source of an answer: a section of a document, or an entry of the sheet."""
 
     kind: Literal["section", "figure"]
     document: str | None = Field(
