@@ -69,12 +69,12 @@ class Command(BaseCommand):
         expect_replay: bool = options["expect_replay"]
         expect_entries: int | None = options["expect_entries"]
         # How many steps the demo has: the length of the list.
-        count = len(DEMO_STEPS)
+        total = len(DEMO_STEPS)
         first: int | None = options["steps"]
-        if first is not None and not 1 <= first <= count:
+        if first is not None and not 1 <= first <= total:
             raise CommandError(
-                f"load_demo: --steps {first}: the demo has {count} steps, and "
-                f"the number must be from 1 to {count}; nothing was run"
+                f"load_demo: --steps {first}: the demo has {total} steps, and "
+                f"the number must be from 1 to {total}; nothing was run"
             )
         steps = DEMO_STEPS if first is None else DEMO_STEPS[:first]
         entries_before = 0
@@ -101,7 +101,7 @@ class Command(BaseCommand):
                 found = True
             name = f"step {number} ({step.command})"
             arguments = step.command_line(folder, expect_replay)
-            self._say(f"{name} of {count}: {' '.join(arguments)}")
+            self._say(f"{name} of {total}: {' '.join(arguments)}")
             # A step's report is read only when it must say that nothing
             # was executed.
             report = step.report if expect_replay else None
@@ -121,9 +121,9 @@ class Command(BaseCommand):
             with self._guarded(COUNT_ENTRIES):
                 gained = audit_entry_count(folder) - entries_before
         ran = (
-            f"all {count} steps ran"
+            f"all {total} steps ran"
             if first is None
-            else f"the first {first} of {count} steps ran"
+            else f"the first {first} of {total} steps ran"
         )
         self._say(f"{ran}; the company gained {gained} audit entries")
 
