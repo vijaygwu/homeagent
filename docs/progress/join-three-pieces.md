@@ -12,6 +12,8 @@ The join adds no feature, no word on a page and no dependency, and changes no mi
 
 **The join stopped once, and went on after the founder's session decided.** With the three merges and the four commits after them made, everything `make check` runs passed on the joined branch but one check of `web/e2e/zz-small-window.spec.ts`: at 390 by 844, when the last of the eight links was brought into view in the bar's row, 0.375 of a pixel of it stayed cut off. Making it pass meant changing the three screens' rule for the bar or the way their test brings a link into view, and the brief keeps both as they are, so the join stopped there and reported, as the brief says. The founder's session chose the one declaration, which is `9131147`, and had the join finished. See "The one thing the join added that no piece had".
 
+**The join is done.** Both gates were run from a clean state on `3e8c902`, with a clean working tree: `make check` exit 0 in 2,005 seconds, with 1,942 pytest tests, 333 Vitest tests, 27 Playwright tests and twenty-two photographs, and `make check-prod` exit 0 in 181 seconds. The commit after `3e8c902` changes this file alone: it adds their record. See "The two gates".
+
 ## What the joined product holds
 
 - **The side navigation has eight links**, in this order: Today (`/today`), Work (`/work`), Associations, Vendors (`/vendors`), Invoice inbox, Lender questionnaires (`/questionnaires`), Agents (`/agents`), Audit log. Each has the icon its piece drew and is marked by its piece's rule: on its own address and on every address under it.
@@ -323,13 +325,53 @@ Not the gates. Each part of `make check` was run by itself, in this worktree's o
 
 **Not run then:** `make down`, `git clean -Xdf -- server web`, `docker compose --profile tools build --no-cache` and `make check` as one command, from a clean state. A gate that was known to fail at one check, and that had to be run again after the founder decided, was not started on a machine where other gates were running.
 
+## The two gates
+
+Both were run once, from a clean state, on `3e8c902`, which holds the declaration and everything of this file but this section. The working tree was clean before the first step, after `make check` and after `make check-prod`. `ANTHROPIC_API_KEY` was exported empty in the shell for every command, and a command run in the `server` service after `make up` printed that the key was unset or empty there; `.env` was not changed or printed. The commit after `3e8c902` changes this file alone.
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-join`, in this order and without `make reset`:
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 4 seconds |
+| `git clean -Xdf -- server web` | exit 0, in under a second |
+| `docker compose --profile tools build --no-cache` | exit 0, in 31 seconds |
+| `make up` | exit 0, in 18 seconds |
+| `make check` | exit 0, in 2,005 seconds, which is 33 minutes 25 seconds |
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!`, `406 files already formatted`. mypy: `Success: no issues found in 406 source files`.
+- pytest: `1942 passed in 1731.17s (0:28:51)`: the 1,901 of the lender piece's gate, the vendor piece's 16 and the three screens' 25.
+- Biome: `Checked 93 files in 84ms. No fixes applied.`, with no warning. `tsc --noEmit`: no finding. Vitest: 333 passed in 27 files.
+- `scripts/check_full_world.sh`: 22,294 commands loaded in 52.74 seconds and replayed in 10.327 on the second load; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: all 55 and all 37 checks hold for January and for February 2025, and in the last pass, which executed none of its 1,507 commands, all 55 and all 36 for each.
+- `scripts/check_invoice_inbox.sh`: the file is the pinned one.
+- `scripts/check_documents.sh`: both files are the pinned ones; 268 documents and 3,083 sections are in the database as written, both times.
+- `scripts/check_lender_questionnaire.sh`: the file is the pinned one; one questionnaire `drafted` with its proposal, the other `not drafted: it is left for a person`.
+- Playwright: `27 passed (28.3s)`, in 16 files: the ten that run first, the lender's among them, and the six named `zz-…`. The check that had failed passes. No timing check failed, so none was run a second time.
+- The run left twenty-two photographs in `var/look/`, `01` to `22`, each written at its end.
+
+**`make check-prod`**, from the same commit and a clean working tree, under `homeagent-join-prod`: exit 0, in 181 seconds.
+
+- The three loads gained 25,115, 28 and 0 audit entries, each ending `load_demo: all 53 steps ran`.
+- `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`; `verify_year_end` held all 6 for 2025 of `assoc-002`; 268 documents and 3,083 sections were in the database as written; the packet made once more was a replay.
+- The database held what the script asks, line for line: the one packet, March 2025 of `assoc-001` open, two proposals that wait, the two lender questionnaires, the one draft and no answer sheet.
+- The probe's lines each said `probe: ok`, and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (1.0s)`.
+- Afterwards no container and no volume of `homeagent-join-prod` was left, the development project's three containers were running, and the working tree was clean.
+
+**The row, measured once more** after the gates, with the scratch test, on the stack the gate left: after "Agents" is brought into view the row stands at its end, 465, and "Audit log" stands at 374.375, 3.6 pixels inside the row, whether it is brought in after "Agents", straight from the start, or with the row moved to its end by hand.
+
+Then `make down`.
+
 ## The photographs, and the bar of eight links
 
-`02-associations`, `15-today`, `19-questionnaires` and `21-vendors` were looked at, from the run of the browser tests told above, and seven photographs taken by a scratch test at 390 by 844, 899 and 1440 wide. The scratch test issued no command and was removed from `web/e2e/`; its photographs are in `var/scratch/join/`, which git ignores.
+`02-associations`, `15-today`, `19-questionnaires` and `21-vendors` of the gate's own run were looked at. A scratch test took nine photographs at 390 by 844, 899, 901 and 1440 wide, once before the join stopped and once more after the gates, and printed what it measured of the bar. Before the stop, four of the nine were looked at: the associations at 390 by 844 with the row at its start and at its end, and the lender questionnaires and the vendors at 390 by 844. The scratch photographs at 899, 901 and 1440 wide, of the board and of an open questionnaire were not looked at: what is said below of 899 and 901 wide is from the measurements, and of 1440 wide from the gate's four photographs. After the gates the two of the associations at 390 by 844 were looked at again, and the measurements were the same as before on every page. The declaration changes where a link stops when it is brought into view, and nothing a person sees with the row at its start or at its end. The scratch test issued no command and was removed from `web/e2e/`; its photographs are in `var/scratch/join/`, which git ignores, and are those of the second time.
 
 **Wide, 1440 by 960.** The side navigation is a column 252 pixels wide down the left of the window: the mark and "homeagent", then the eight links one above the other, each with its icon before its words, then the email and Sign out at the foot. The icons are a leaf of a calendar, a ticked list, four tiles, a toolbox, a tray, a clipboard with a question mark, a spark and a sheet. The eight take the column from 72 to about 440 pixels of its 960, so there is room under them. In each photograph one link is filled, the page's own: Associations in `02`, Today in `15`, Lender questionnaires in `19`, Vendors in `21`. At 901 by 700 the column is the same, and the eight still fit.
 
-**Narrow, 390 by 844.** The navigation is a bar across the top, 96 pixels tall and as wide as the window. Its first row holds the mark, "homeagent", the email and Sign out. Its second row holds the eight links side by side in one line, each with its icon, 831 pixels of them in a row 366 wide that scrolls sideways; the page under it does not: the document is 390 wide in a window of 390 on the associations, the board, the vendors, the lender questionnaires and an open questionnaire. Where the row starts, four links show whole, Today, Work, Associations and Vendors, and the fifth begins just past the row's edge. With the row at its end, the tail of "Invoice inbox" shows, then Lender questionnaires, Agents and Audit log, whole.
+**Narrow, 390 by 844.** The navigation is a bar across the top, 96 pixels tall and as wide as the window. Its first row holds the mark, "homeagent", the email and Sign out. Its second row holds the eight links side by side in one line, each with its icon, 831 pixels of them in a row 366 wide that scrolls sideways; the page under it does not: the document is 390 wide in a window of 390 on the associations, the board, the vendors, the lender questionnaires and an open questionnaire. Where the row starts, four links show whole, Today, Work, Associations and Vendors, and the fifth begins at the row's edge, where nothing of it is seen. With the row at its end, the tail of "Invoice inbox" shows, then Lender questionnaires, Agents and Audit log, whole.
 
 Two things a person will meet on a telephone, both of the kept rule and not changed here:
 
@@ -354,14 +396,14 @@ Two things a person will meet on a telephone, both of the kept rule and not chan
 
 ## Not verified
 
-- **The two gates from a clean state.** `make check` was not run, as told above. `make check-prod` was run once, without `git clean` and the build with `--no-cache` before it.
+- **The gates on the commit that records them.** Both gates ran on `3e8c902`. The commit after it changes this file alone and was not gated.
 - **`make check-years`.** Not run. The join changes one module that reads, `server/ledger/vendors_api.py`, in what it imports.
 - **The demo's board.** That the square of `assoc-001` counts 27 on a hosted copy, and that the draft's proposal is listed with a link to the audit log, is read from the code and was not run.
 - **The hosted demo.** Nothing was pushed and the host was not touched.
 - **Paper, and another browser than Chromium.** No page was looked at under print media beyond what the browser tests check.
 - **The pages between 390 and 899 wide**, but for one photograph at 899.
-- **The other fourteen photographs of the run** were not looked at one by one, and neither were `16`, `17`, `18`, `20` and `22`. Each shows the eight links only if its page draws the shell, which the browser tests hold.
-- **The keyboard.** A link brought into view by the Tab key was not tried. It is brought in by its nearest edge as well, so its outline is cut at the row's edge unless the row is at its end.
+- **The other eighteen photographs of the gate's run** were not looked at: `01`, `03` to `14`, `16` to `18`, `20` and `22`. Each shows the eight links only if its page draws the shell, which the browser tests hold.
+- **The keyboard.** A link brought into view by the Tab key was not tried, before the declaration or after it. A browser brings a focused link in by its nearest edge as a script does, so with the declaration it should stop inside the row's room, with its outline whole; that is read from how the declaration works and was not seen.
 
 ## For the founder to decide
 
