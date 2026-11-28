@@ -270,11 +270,35 @@ INSTRUCTIONS_V2 = _replaced(
     _replaced(INSTRUCTIONS_V1, _ANSWER_V1, _ANSWER_V2), _SOURCES_V1, _SOURCES_V2
 )
 
+# Version 3, of 2026-11-28, after three live runs of `dev` with version 2:
+# 291 of the 300 questions right and none wrong. The nine that were not
+# right were one reply, which held an answer to the first question and
+# ended there, so that nine questions had none. Nothing in the reply says
+# why; it is the one time in 50 calls. Two places now say that a reply is
+# finished only when the last question has its answer, and have the
+# answers counted against the questions. Nothing else is changed.
+_EVERY_V2 = "and never answer a number twice. For each question:"
+_EVERY_V3 = (
+    "and never answer a number twice. Never stop before the last question: "
+    "the reply is finished only when every question, from the first number "
+    "to the last, has its answer. For each question:"
+)
+_CHECK_V2 = "Before you reply, check every answer: it stands"
+_CHECK_V3 = (
+    "Before you reply, count the questions and count your answers: there "
+    "must be as many answers as questions, the last question's among them. "
+    "Then check every answer: it stands"
+)
+INSTRUCTIONS_V3 = _replaced(
+    _replaced(INSTRUCTIONS_V2, _EVERY_V2, _EVERY_V3), _CHECK_V2, _CHECK_V3
+)
+
 LENDER_PROMPTS: dict[str, LenderPrompt] = {
     "v1": LenderPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
     "v2": LenderPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
+    "v3": LenderPrompt(version="v3", effort="medium", instructions=INSTRUCTIONS_V3),
 }
-CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v2"]
+CURRENT_LENDER_PROMPT = LENDER_PROMPTS["v3"]
 
 
 # --- The request ---------------------------------------------------------------------
