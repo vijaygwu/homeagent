@@ -539,6 +539,8 @@ test("the app shows the page at its route to a signed-in user", async () => {
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   expect(
-    screen.getByRole("link", { name: "Associations" }).getAttribute("href"),
+    within(screen.getByRole("main"))
+      .getByRole("link", { name: "Associations" })
+      .getAttribute("href"),
   ).toBe("/associations");
 });

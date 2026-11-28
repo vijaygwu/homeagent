@@ -549,7 +549,7 @@ test("each association row links to its bank page, which the app shows at its ro
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   expect(
-    screen
+    within(screen.getByRole("main"))
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([

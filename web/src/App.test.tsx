@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "./App";
@@ -114,7 +114,11 @@ test("the associations page links to the audit log at /audit", async () => {
   });
   renderAt("/associations", <App />);
 
-  await userEvent.click(await screen.findByRole("link", { name: "Audit log" }));
+  await userEvent.click(
+    await within(await screen.findByRole("main")).findByRole("link", {
+      name: "Audit log",
+    }),
+  );
 
   expect(
     await screen.findByRole("heading", { name: "Audit log" }),
@@ -124,7 +128,11 @@ test("the associations page links to the audit log at /audit", async () => {
   expect(seen()).toContain("GET /api/audit?limit=50");
 
   // And the audit log links back.
-  await userEvent.click(screen.getByRole("link", { name: "Associations" }));
+  await userEvent.click(
+    within(screen.getByRole("main")).getByRole("link", {
+      name: "Associations",
+    }),
+  );
   expect(
     await screen.findByRole("heading", { name: "Associations" }),
   ).toBeTruthy();

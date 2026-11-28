@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { api, type StaffUser } from "../api/client";
+import { Mark } from "../shell/marks";
 
 function messageFor(status: number, code: string | undefined): string {
   if (status === 401) {
@@ -43,6 +44,7 @@ export function SignIn({
 
   return (
     <main className="signin">
+      <Mark />
       <h1>Sign in</h1>
       <form onSubmit={submit}>
         <label htmlFor="email">Email</label>

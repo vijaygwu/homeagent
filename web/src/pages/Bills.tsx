@@ -23,6 +23,12 @@ const STATUS_TEXT: Record<Status, string> = {
   paid: "Paid",
 };
 const STATUSES = Object.keys(STATUS_TEXT) as Status[];
+// The colour of the pill a status is shown in.
+const STATUS_PILL: Record<Status, string> = {
+  open: "pill blue",
+  approved: "pill blue",
+  paid: "pill green",
+};
 const FUND_TEXT: Record<Bill["fund"], string> = {
   operating: "Operating",
   reserve: "Reserve",
@@ -308,6 +314,7 @@ function BillRow({ bill, user, onRefresh }: RowProps) {
       return (
         <button
           type="button"
+          className="primary"
           disabled={blocked}
           onClick={() => openForm("approve")}
         >
@@ -319,6 +326,7 @@ function BillRow({ bill, user, onRefresh }: RowProps) {
       return (
         <button
           type="button"
+          className="primary"
           disabled={blocked}
           onClick={() => openForm("pay")}
         >
@@ -337,7 +345,11 @@ function BillRow({ bill, user, onRefresh }: RowProps) {
       <td>{bill.description}</td>
       <td>{FUND_TEXT[bill.fund]}</td>
       <td className="number">{formatCents(bill.amount_cents)}</td>
-      <td>{STATUS_TEXT[bill.status]}</td>
+      <td>
+        <span className={STATUS_PILL[bill.status]}>
+          {STATUS_TEXT[bill.status]}
+        </span>
+      </td>
       <td>
         {action()}
         {message !== null && (
@@ -465,32 +477,34 @@ export function Bills() {
         {rows.length === 0 ? (
           <p className="status">No bills to show.</p>
         ) : (
-          <table className="bills">
-            <thead>
-              <tr>
-                <th scope="col">Invoice date</th>
-                <th scope="col">Vendor</th>
-                <th scope="col">Invoice number</th>
-                <th scope="col">Description</th>
-                <th scope="col">Fund</th>
-                <th scope="col" className="number">
-                  Amount
-                </th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((bill) => (
-                <BillRow
-                  key={bill.id}
-                  bill={bill}
-                  user={session.data ?? null}
-                  onRefresh={refresh}
-                />
-              ))}
-            </tbody>
-          </table>
+          <div className="table-card">
+            <table className="bills">
+              <thead>
+                <tr>
+                  <th scope="col">Invoice date</th>
+                  <th scope="col">Vendor</th>
+                  <th scope="col">Invoice number</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Fund</th>
+                  <th scope="col" className="number">
+                    Amount
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((bill) => (
+                  <BillRow
+                    key={bill.id}
+                    bill={bill}
+                    user={session.data ?? null}
+                    onRefresh={refresh}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {bills.hasNextPage && (
           <button

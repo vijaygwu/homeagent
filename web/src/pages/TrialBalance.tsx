@@ -35,63 +35,65 @@ function openingText(debitCents: number, creditCents: number): string {
 
 function FundTable({ fund }: { fund: Fund }) {
   return (
-    <table className="trial-balance">
-      <caption>{fund.name}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Code</th>
-          <th scope="col">Account</th>
-          <th scope="col" className="number">
-            Opening
-          </th>
-          <th scope="col" className="number">
-            Debits
-          </th>
-          <th scope="col" className="number">
-            Credits
-          </th>
-          <th scope="col" className="number">
-            Closing debit
-          </th>
-          <th scope="col" className="number">
-            Closing credit
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {fund.accounts.map((account) => (
-          <tr key={account.code}>
-            <td>{account.code}</td>
-            <td>{account.name}</td>
-            <td className="number">
-              {openingText(
-                account.opening_debit_cents,
-                account.opening_credit_cents,
-              )}
-            </td>
-            <td className="number">{formatCents(account.debit_cents)}</td>
-            <td className="number">{formatCents(account.credit_cents)}</td>
-            <td className="number">
-              {formatCents(account.closing_debit_cents)}
-            </td>
-            <td className="number">
-              {formatCents(account.closing_credit_cents)}
-            </td>
+    <div className="table-card">
+      <table className="trial-balance">
+        <caption>{fund.name}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Code</th>
+            <th scope="col">Account</th>
+            <th scope="col" className="number">
+              Opening
+            </th>
+            <th scope="col" className="number">
+              Debits
+            </th>
+            <th scope="col" className="number">
+              Credits
+            </th>
+            <th scope="col" className="number">
+              Closing debit
+            </th>
+            <th scope="col" className="number">
+              Closing credit
+            </th>
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td />
-          <td>Total</td>
-          <td />
-          <td className="number">{formatCents(fund.debit_cents)}</td>
-          <td className="number">{formatCents(fund.credit_cents)}</td>
-          <td className="number">{formatCents(fund.closing_debit_cents)}</td>
-          <td className="number">{formatCents(fund.closing_credit_cents)}</td>
-        </tr>
-      </tfoot>
-    </table>
+        </thead>
+        <tbody>
+          {fund.accounts.map((account) => (
+            <tr key={account.code}>
+              <td>{account.code}</td>
+              <td>{account.name}</td>
+              <td className="number">
+                {openingText(
+                  account.opening_debit_cents,
+                  account.opening_credit_cents,
+                )}
+              </td>
+              <td className="number">{formatCents(account.debit_cents)}</td>
+              <td className="number">{formatCents(account.credit_cents)}</td>
+              <td className="number">
+                {formatCents(account.closing_debit_cents)}
+              </td>
+              <td className="number">
+                {formatCents(account.closing_credit_cents)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td />
+            <td>Total</td>
+            <td />
+            <td className="number">{formatCents(fund.debit_cents)}</td>
+            <td className="number">{formatCents(fund.credit_cents)}</td>
+            <td className="number">{formatCents(fund.closing_debit_cents)}</td>
+            <td className="number">{formatCents(fund.closing_credit_cents)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
@@ -199,7 +201,13 @@ export function TrialBalance() {
               ))}
             </select>
           </label>
-          <span className="period-status">
+          <span
+            className={
+              data.period.status === "closed"
+                ? "period-status pill green"
+                : "period-status pill blue"
+            }
+          >
             {data.period.status === "closed" ? "Closed" : "Open"}
           </span>
         </div>

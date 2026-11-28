@@ -839,7 +839,11 @@ test("the associations page links to the owners page", async () => {
   // A read-only user reads the list and is offered nothing.
   expect(buttonsIn(row)).toEqual([]);
   expect(seen()).toContain(`${LIST}?limit=50`);
-  await userEvent.click(screen.getByRole("link", { name: "Associations" }));
+  await userEvent.click(
+    within(screen.getByRole("main")).getByRole("link", {
+      name: "Associations",
+    }),
+  );
   expect(
     await screen.findByRole("heading", { name: "Associations" }),
   ).toBeTruthy();

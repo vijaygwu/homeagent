@@ -1,0 +1,520 @@
+// The style sheet, read as text (docs/specs/d1-look-of-the-screens.md,
+// D1-5 to D1-7): its first block names every colour, nothing after that
+// block writes one, the pairs of text and ground can be read, and neither
+// it nor index.html asks another origin for anything.
+import { expect, test } from "vitest";
+import indexHtml from "../index.html?raw";
+
+/**
+ * The style sheet as the file holds it. It is read from the disk: a test
+ * that imports a style sheet, with `?raw` as well, is given an empty text,
+ * because Vitest leaves style sheets out. The tests run in Node, whose
+ * types the screens do not have, so the two functions used are described
+ * here. Vitest runs in `web/`, the folder that holds `src/`.
+ */
+function readStyleSheet(): string {
+  type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
+  const node = globalThis as unknown as {
+    process: {
+      cwd(): string;
+      getBuiltinModule(name: "node:fs"): FileSystem;
+    };
+  };
+  return node.process
+    .getBuiltinModule("node:fs")
+    .readFileSync(`${node.process.cwd()}/src/styles.css`, "utf8");
+}
+
+const styleSheet = readStyleSheet();
+
+/** The style sheet without its comments. */
+const SHEET = styleSheet.replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** The first block, `:root`, and everything after it. */
+function parts(): { first: string; rest: string } {
+  const found = /^\s*:root\s*\{([^{}]*)\}/.exec(SHEET);
+  if (!found) {
+    throw new Error("the style sheet does not begin with a :root block");
+  }
+  return { first: found[1] ?? "", rest: SHEET.slice(found[0].length) };
+}
+
+/** The values the first block names: `--page` is under `page`. */
+function named(): Map<string, string> {
+  const values = new Map<string, string>();
+  for (const [, name, value] of parts().first.matchAll(
+    /--([a-z0-9-]+)\s*:\s*([^;]+);/g,
+  )) {
+    values.set(name ?? "", (value ?? "").trim().replace(/\s+/g, " "));
+  }
+  return values;
+}
+
+/**
+ * The declarations of every rule outside a media query whose list of
+ * selectors holds `selector`, later ones over earlier ones.
+ */
+function ruleOf(selector: string, sheet = screenRules()): Map<string, string> {
+  const declared = new Map<string, string>();
+  for (const [, selectors, body] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const list = (selectors ?? "").split(",").map((entry) => entry.trim());
+    if (!list.includes(selector)) {
+      continue;
+    }
+    for (const declaration of (body ?? "").split(";")) {
+      const colon = declaration.indexOf(":");
+      if (colon > 0) {
+        declared.set(
+          declaration.slice(0, colon).trim(),
+          declaration
+            .slice(colon + 1)
+            .trim()
+            .replace(/\s+/g, " "),
+        );
+      }
+    }
+  }
+  return declared;
+}
+
+/** Each `@media` block of the style sheet: what it asks, and its rules. */
+function mediaBlocks(): { query: string; rules: string }[] {
+  const blocks: { query: string; rules: string }[] = [];
+  let at = SHEET.indexOf("@media");
+  while (at !== -1) {
+    const open = SHEET.indexOf("{", at);
+    let depth = 1;
+    let end = open + 1;
+    while (depth > 0 && end < SHEET.length) {
+      const character = SHEET[end];
+      depth += character === "{" ? 1 : character === "}" ? -1 : 0;
+      end += 1;
+    }
+    blocks.push({
+      query: SHEET.slice(at + "@media".length, open).trim(),
+      rules: SHEET.slice(open + 1, end - 1),
+    });
+    at = SHEET.indexOf("@media", end);
+  }
+  return blocks;
+}
+
+/** The style sheet without its `@media` blocks: what holds on a screen. */
+function screenRules(): string {
+  let sheet = SHEET;
+  for (const block of mediaBlocks()) {
+    sheet = sheet.replace(block.rules, "");
+  }
+  return sheet;
+}
+
+/** The rules of the one block for paper. */
+function printRules(): string {
+  const blocks = mediaBlocks().filter((block) => block.query === "print");
+  expect(blocks).toHaveLength(1);
+  return blocks[0]?.rules ?? "";
+}
+
+// The values of the spec's table "The values", as the spec writes them.
+// `--highlight` is the value `mark` had before the look, and `--shadow` the
+// drawing's.
+const VALUES: Record<string, string> = {
+  page: "#f3f6fa",
+  "wash-a": "#e8f4f1",
+  "wash-b": "#e9effb",
+  surface: "#ffffff",
+  head: "#fafbfd",
+  ink: "#13233f",
+  text: "#2a3950",
+  muted: "#5d6b80",
+  faint: "#97a3b4",
+  line: "#e3e8ef",
+  "line-soft": "#eef1f6",
+  primary: "#2f5fd0",
+  "on-primary": "#ffffff",
+  "primary-ink": "#234cae",
+  "primary-tint": "#eaf0fd",
+  "primary-glow": "rgba(47, 95, 208, 0.25)",
+  green: "#2e8b57",
+  "green-ink": "#1f6b41",
+  "green-tint": "#e9f6ee",
+  "amber-ink": "#8a5a0c",
+  "amber-tint": "#fff4dc",
+  red: "#bf3a33",
+  "red-tint": "#fdecea",
+  highlight: "#fff1b8",
+  radius: "16px",
+  shadow:
+    "0 1px 2px rgba(19, 35, 63, 0.05), 0 10px 30px rgba(19, 35, 63, 0.05)",
+};
+
+// What the look needs and the table lacks, each recorded in
+// docs/decision-logs/0039-d1-look-choices.md: the light in the mark's
+// window, which the drawing has.
+const ADDED: Record<string, string> = {
+  "mark-light": "#7fb0ff",
+};
+
+// protects=every colour of the screens has one name and one place, so that a firm's own colours can be given there;
+// fails_when=a value of the spec's table is missing from the first block or differs from it, a value is added there that the choices do not record, or a rule names a value the block does not hold;
+// no_claim=whether a rule uses the right name for its purpose is judged by eye, from the photographs.
+test("the first block names the values of the spec's table, and no other", () => {
+  const values = named();
+  expect(Object.fromEntries(values)).toEqual({ ...VALUES, ...ADDED });
+
+  // The type, in the same block.
+  const first = parts().first.replace(/\s+/g, " ");
+  expect(first).toContain(
+    'font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;',
+  );
+  expect(first).toContain("font-size: 15px;");
+
+  // Every value a rule names is one of the block's, and every value of the
+  // block is used by a rule.
+  const used = new Set(
+    [...parts().rest.matchAll(/var\(\s*--([a-z0-9-]+)\s*\)/g)].map(
+      (match) => match[1],
+    ),
+  );
+  for (const name of used) {
+    expect(values.has(name ?? ""), `--${name} is named`).toBe(true);
+  }
+  for (const name of values.keys()) {
+    expect(used.has(name), `--${name} is used`).toBe(true);
+  }
+});
+
+// protects=no colour is written anywhere but in the first block;
+// fails_when=a rule after the first block writes a `#` colour, a colour function or one of the words white, black, gray and grey;
+// no_claim=`white-space` is a property and not a colour; `transparent`, `currentcolor` and `inherit` are not colours for this rule.
+test("nothing after the first block writes a colour", () => {
+  const { rest } = parts();
+  // No `#` followed by a hexadecimal digit: a colour, or the start of one.
+  expect(rest.match(/#[0-9a-f]/gi)).toBeNull();
+  // No colour function.
+  expect(
+    rest.match(
+      /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\s*\(/gi,
+    ),
+  ).toBeNull();
+  // None of the four words, as a value or anywhere else: the property
+  // `white-space` is the one place the letters stand.
+  expect(
+    rest.replace(/white-space/g, "").match(/\b(white|black|gray|grey)\b/gi),
+  ).toBeNull();
+  // And the comments write none either, so that a reader of the file
+  // finds a colour in one place only.
+  const comments = (styleSheet.match(/\/\*[\s\S]*?\*\//g) ?? []).join("\n");
+  expect(comments.match(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/gi)).toBeNull();
+  expect(
+    comments.replace(/white-space/g, "").match(/\b(white|black|gray|grey)\b/gi),
+  ).toBeNull();
+});
+
+/** The three channels of `#rrggbb`, each from 0 to 255. */
+function channels(colour: string): [number, number, number] {
+  const found = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
+  if (!found) {
+    throw new Error(`not a colour of six digits: ${colour}`);
+  }
+  return [
+    Number.parseInt(found[1] ?? "", 16),
+    Number.parseInt(found[2] ?? "", 16),
+    Number.parseInt(found[3] ?? "", 16),
+  ];
+}
+
+/** Relative luminance, as WCAG 2 defines it. */
+function luminance(colour: string): number {
+  const [red, green, blue] = channels(colour).map((channel) => {
+    const share = channel / 255;
+    return share <= 0.03928 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0);
+}
+
+/** The contrast of two colours, from 1 to 21. */
+function contrast(text: string, ground: string): number {
+  const [lighter, darker] = [luminance(text), luminance(ground)].sort(
+    (left, right) => right - left,
+  );
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
+
+// The pairs of text and ground of the spec, "The values".
+const PAIRS: [string, string][] = [
+  ["text", "surface"],
+  ["text", "page"],
+  ["ink", "surface"],
+  ["ink", "page"],
+  ["muted", "surface"],
+  ["muted", "page"],
+  ["primary", "surface"],
+  ["primary", "page"],
+  ["muted", "head"],
+  ["muted", "line-soft"],
+  ["on-primary", "primary"],
+  ["primary-ink", "primary-tint"],
+  ["green-ink", "green-tint"],
+  ["amber-ink", "amber-tint"],
+  ["red", "red-tint"],
+  ["red", "surface"],
+];
+
+// protects=every text of the screens can be read on its ground: a contrast of at least 4.5 to 1;
+// fails_when=one of the pairs of the spec has a lower contrast, by the style sheet's own values;
+// no_claim=the pairs are the spec's; text set on another ground than its pair's, and a sign that is not text, such as the tick, are not measured.
+test.each(PAIRS)(
+  "--%s on --%s has a contrast of at least 4.5 to 1",
+  (text, ground) => {
+    const values = named();
+    const ratio = contrast(values.get(text) ?? "", values.get(ground) ?? "");
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  },
+);
+
+// protects=the figure the sixteen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
+// fails_when=the sum of the three channels, the curve of a channel or the ratio itself is worked out otherwise;
+// no_claim=three pairs whose contrast is known, none of them the style sheet's.
+test("the contrast is worked out as WCAG does", () => {
+  // Black on white is 21 to 1, and a colour on itself 1 to 1.
+  expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);
+  expect(contrast("#2f5fd0", "#2f5fd0")).toBe(1);
+  // A mid grey on white, a pair that is known to fall short: 4.48 to 1.
+  expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+});
+
+// protects=the screens ask no other origin for anything: no font, no style sheet, no script, no image;
+// fails_when=the style sheet imports another, names an address that is not a `data:` one, or index.html links or loads from another host, or a font, image or icon file is put in web/;
+// no_claim=what a script does when it runs is not read here; the built page is what `make check-prod` serves.
+test("the style sheet and index.html name no other origin, and web/ holds no font or image", () => {
+  expect(SHEET.match(/@import/gi)).toBeNull();
+  expect(SHEET.match(/@font-face/gi)).toBeNull();
+  for (const [address] of SHEET.matchAll(/url\(\s*["']?[^)]*\)/gi)) {
+    expect(address).toMatch(/^url\(\s*["']?data:/i);
+  }
+
+  // Every address index.html names is one of this site's own.
+  const addresses = [
+    ...indexHtml.matchAll(
+      /\b(?:src|href|action|srcset)\s*=\s*["']([^"']*)["']/gi,
+    ),
+  ].map((match) => match[1] ?? "");
+  expect(addresses).toEqual(["/src/main.tsx"]);
+  for (const address of addresses) {
+    expect(address).not.toMatch(/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i);
+  }
+  expect(indexHtml.match(/<link\b/gi)).toBeNull();
+  expect(indexHtml.match(/<style\b/gi)).toBeNull();
+  expect(indexHtml.match(/@import|url\(/gi)).toBeNull();
+  expect(indexHtml.match(/<script\b/gi)).toHaveLength(1);
+
+  // No font, image or icon file anywhere in web/, but for what the tools
+  // write there and git ignores.
+  const files = Object.keys(
+    import.meta.glob([
+      "/**/*.{woff,woff2,ttf,otf,eot,png,jpg,jpeg,gif,svg,ico,webp,avif,bmp}",
+      "!/node_modules/**",
+      "!/dist/**",
+      "!/test-results/**",
+      "!/playwright-report/**",
+    ]),
+  );
+  expect(files).toEqual([]);
+});
+
+// protects=a state is drawn as the spec's table of pills says, and the parts the spec names have the look it gives them;
+// fails_when=a pill's colour is not its pair of values, a heading of a column is not small and in upper case, an error is not red on its tint, the tick or the ground of the agent's coding is gone, or the keyboard's outline is not the primary colour;
+// no_claim=the style sheet is read as text: that a browser draws it so is judged from the photographs.
+test("the rules give the parts the look the spec names", () => {
+  // The four pills. A pill with no colour named is the quiet one.
+  expect(ruleOf(".pill").get("background")).toBe("var(--line-soft)");
+  expect(ruleOf(".pill").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".pill").get("border-radius")).toBe("999px");
+  expect(ruleOf(".pill.blue").get("background")).toBe("var(--primary-tint)");
+  expect(ruleOf(".pill.blue").get("color")).toBe("var(--primary-ink)");
+  expect(ruleOf(".pill.green").get("background")).toBe("var(--green-tint)");
+  expect(ruleOf(".pill.green").get("color")).toBe("var(--green-ink)");
+  expect(ruleOf(".pill.amber").get("background")).toBe("var(--amber-tint)");
+  expect(ruleOf(".pill.amber").get("color")).toBe("var(--amber-ink)");
+  // "In balance" and "Agrees with the books" are green by the style sheet.
+  expect(ruleOf(".in-balance").get("background")).toBe("var(--green-tint)");
+  expect(ruleOf(".in-balance").get("color")).toBe("var(--green-ink)");
+  expect(ruleOf(".in-balance").get("border-radius")).toBe("999px");
+  // The kind of an association is in upper case by the style sheet.
+  expect(ruleOf(".pill.kind").get("text-transform")).toBe("uppercase");
+
+  // A table: its headings, a row of totals, figures.
+  expect(ruleOf("th").get("text-transform")).toBe("uppercase");
+  expect(ruleOf("th").get("color")).toBe("var(--muted)");
+  expect(ruleOf("th").get("background")).toBe("var(--head)");
+  expect(ruleOf("td").get("border-bottom")).toBe("1px solid var(--line-soft)");
+  expect(ruleOf("tfoot td").get("color")).toBe("var(--ink)");
+  expect(ruleOf("tfoot td").get("background")).toBe("var(--head)");
+  expect(ruleOf("tfoot td").get("border-top")).toBe("1px solid var(--line)");
+  expect(ruleOf(".number").get("font-variant-numeric")).toBe("tabular-nums");
+  // A card, and that a wide table scrolls inside it.
+  expect(ruleOf(".table-card").get("border-radius")).toBe("var(--radius)");
+  expect(ruleOf(".table-card").get("box-shadow")).toBe("var(--shadow)");
+  expect(ruleOf(".table-card").get("background")).toBe("var(--surface)");
+  expect(ruleOf(".table-card").get("overflow-x")).toBe("auto");
+  expect(ruleOf(".packet-section").get("overflow-x")).toBe("auto");
+  expect(ruleOf(".statement-fund").get("overflow-x")).toBe("auto");
+
+  // Text that says what is going on, and an error.
+  expect(ruleOf(".status").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".error").get("color")).toBe("var(--red)");
+  expect(ruleOf(".error").get("background")).toBe("var(--red-tint)");
+
+  // Buttons: on the surface with a border, and the one that acts filled.
+  expect(ruleOf("button").get("background")).toBe("var(--surface)");
+  expect(ruleOf("button").get("border")).toBe("1px solid var(--line)");
+  expect(ruleOf("button.primary").get("background")).toBe("var(--primary)");
+  expect(ruleOf("button.primary").get("color")).toBe("var(--on-primary)");
+  expect(ruleOf('button[type="submit"]').get("background")).toBe(
+    "var(--primary)",
+  );
+  // In a row of a table the button a row offers stands on the tint.
+  expect(ruleOf("td button.primary").get("background")).toBe(
+    "var(--primary-tint)",
+  );
+  expect(ruleOf("td button.primary").get("color")).toBe("var(--primary-ink)");
+  expect(ruleOf("td button.primary").get("box-shadow")).toBe("none");
+
+  // The agent's coding: a tick before each name, drawn and not text, and
+  // what the agent read on the green tint. An email's head has no tick.
+  const tick = ruleOf(".coding dt::before");
+  expect(tick.get("content")).toBe('""');
+  expect(tick.get("border")).toBe("solid var(--green)");
+  expect(ruleOf(".coding dd").get("background")).toBe("var(--green-tint)");
+  expect(ruleOf(".coding dd").get("color")).toBe("var(--green-ink)");
+  expect(SHEET.match(/\.email-head[^{}]*::before/g)).toBeNull();
+  // The chosen row of the inbox.
+  expect(ruleOf(".emails tbody tr.chosen td").get("background")).toBe(
+    "var(--primary-tint)",
+  );
+
+  // The place a person is in, in both navigations.
+  expect(ruleOf('.places a[aria-current="page"]').get("background")).toBe(
+    "var(--primary)",
+  );
+  expect(ruleOf('.tabs a[aria-current="page"]').get("color")).toBe(
+    "var(--primary)",
+  );
+
+  // Where the keyboard is: every link, button, field and select.
+  for (const element of ["a", "button", "input", "select", "textarea"]) {
+    expect(ruleOf(`${element}:focus-visible`).get("outline")).toBe(
+      "2px solid var(--primary)",
+    );
+  }
+
+  // A word found by a search, and text shown as it was written.
+  expect(ruleOf(".hit-snippet mark").get("background")).toBe(
+    "var(--highlight)",
+  );
+  expect(ruleOf(".packet-note").get("white-space")).toBe("pre-wrap");
+  expect(ruleOf(".document-body").get("white-space")).toBe("pre-wrap");
+  expect(ruleOf(".email-body").get("white-space")).toBe("pre-wrap");
+});
+
+// protects=the page is as wide as the window allows, on a screen and on paper, and sign-in is one card no wider than the window;
+// fails_when=`main` is held to a width again, the card is wider than 380px or than the window, or the page on paper keeps a width or a padding;
+// no_claim=the style sheet is read as text; the browser tests measure the page itself.
+test("main is held to no width, and sign-in is a card of at most 380px", () => {
+  const main = ruleOf("main");
+  for (const property of [
+    "width",
+    "max-width",
+    "inline-size",
+    "max-inline-size",
+  ]) {
+    expect(main.has(property), `main has no ${property}`).toBe(false);
+  }
+  expect(ruleOf("main.signin").get("width")).toBe(
+    "min(380px, calc(100% - 32px))",
+  );
+
+  const paper = printRules();
+  const mainOnPaper = ruleOf("main", paper);
+  expect(mainOnPaper.get("max-width")).toBe("none");
+  expect(mainOnPaper.get("padding")).toBe("0");
+  expect(mainOnPaper.has("width")).toBe(false);
+});
+
+// protects=on paper there is no navigation, a card is not a card, and nothing scrolls, so that a wide table is not cut off; a packet prints as it did;
+// fails_when=the header or the tabs print, a card keeps its ground, border, corners or shadow, the page keeps its washes, something that scrolls on a screen still does, or one of the packet's own rules for paper is gone;
+// no_claim=the style sheet is read as text; the browser test reads what a browser makes of it for a packet.
+test("on paper nothing of the navigation shows, no card is a card and nothing scrolls", () => {
+  const paper = printRules();
+  expect(ruleOf("header.app-header", paper).get("display")).toBe("none");
+  // The header is named with each class a rule lays it out by on a screen:
+  // a rule that names fewer would be outranked, and the header would print.
+  const laidOut = [...screenRules().matchAll(/([^{}]+)\{[^{}]*\}/g)]
+    .flatMap(([, selectors]) => (selectors ?? "").split(","))
+    .map((selector) => selector.trim())
+    .filter((selector) => /^\.app-header(\.[a-z-]+)*$/.test(selector));
+  expect([...new Set(laidOut)].sort()).toEqual([
+    ".app-header",
+    ".app-header.side",
+    ".app-header.top",
+  ]);
+  for (const selector of laidOut) {
+    expect(ruleOf(`header${selector}`, paper).get("display"), selector).toBe(
+      "none",
+    );
+  }
+  expect(ruleOf("nav.tabs", paper).get("display")).toBe("none");
+  expect(ruleOf("body", paper).get("background")).toBe("none");
+
+  // Every element that scrolls sideways on a screen, read from the rules
+  // themselves, has `overflow: visible` on paper.
+  const scrolling = new Set<string>();
+  for (const [, selectors, body] of screenRules().matchAll(
+    /([^{}]+)\{([^{}]*)\}/g,
+  )) {
+    if (/overflow(-x)?\s*:\s*(auto|scroll)/.test(body ?? "")) {
+      for (const selector of (selectors ?? "").split(",")) {
+        scrolling.add(selector.trim());
+      }
+    }
+  }
+  expect([...scrolling].sort()).toEqual([
+    ".inbox-list",
+    ".packet-section",
+    ".statement-fund",
+    ".statement-receivables",
+    ".table-card",
+    ".tabs",
+  ]);
+  for (const selector of scrolling) {
+    if (selector === ".tabs") {
+      // The tabs are not shown at all.
+      continue;
+    }
+    const card = ruleOf(selector, paper);
+    expect(card.get("overflow"), selector).toBe("visible");
+    expect(card.get("box-shadow"), selector).toBe("none");
+    expect(card.get("background"), selector).toBe("none");
+    expect(card.get("border"), selector).toBe("0");
+    expect(card.get("border-radius"), selector).toBe("0");
+  }
+
+  // The packet's own rules for paper do what they did.
+  expect(ruleOf(".board-packet p.page-links", paper).get("display")).toBe(
+    "none",
+  );
+  expect(ruleOf(".board-packet .print-button", paper).get("display")).toBe(
+    "none",
+  );
+  expect(ruleOf(".board-packet .newer-version", paper).get("display")).toBe(
+    "none",
+  );
+  expect(
+    ruleOf(
+      ".board-packet .packet-section:not(.packet-note-section) > h2",
+      paper,
+    ).get("break-before"),
+  ).toBe("page");
+  expect(ruleOf(".board-packet tr", paper).get("break-inside")).toBe("avoid");
+});

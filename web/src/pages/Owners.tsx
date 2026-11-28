@@ -66,6 +66,15 @@ function accessText(owner: Owner): string {
   return "No login";
 }
 
+/** The colour of the pill a state of access is shown in; a sentence that
+ * begins "Invited" has none. */
+function accessPill(owner: Owner): string | null {
+  if (owner.portal === "invited" && owner.invite) {
+    return null;
+  }
+  return owner.portal === "active" ? "pill green" : "pill grey";
+}
+
 async function postInvite(
   key: string,
   personId: string,
@@ -283,7 +292,12 @@ function OwnerRow({ owner, user, onRefresh }: RowProps) {
     return (
       <div className="row-actions">
         {linkName !== null && (
-          <button type="button" disabled={busy} onClick={makeLink}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={makeLink}
+          >
             {linkName}
           </button>
         )}
@@ -298,7 +312,12 @@ function OwnerRow({ owner, user, onRefresh }: RowProps) {
           </button>
         )}
         {owner.portal === "disabled" && (
-          <button type="button" disabled={busy} onClick={() => setAccess(true)}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => setAccess(true)}
+          >
             Enable
           </button>
         )}
@@ -307,12 +326,19 @@ function OwnerRow({ owner, user, onRefresh }: RowProps) {
   }
 
   const fieldId = `sign-up-link-${owner.unit.id}-${person.id}`;
+  const pill = accessPill(owner);
   return (
     <tr>
       <td>{owner.unit.label}</td>
       <td>{person.full_name}</td>
       <td>{person.email ?? "No email on file"}</td>
-      <td>{accessText(owner)}</td>
+      <td>
+        {pill === null ? (
+          accessText(owner)
+        ) : (
+          <span className={pill}>{accessText(owner)}</span>
+        )}
+      </td>
       <td>
         {buttons()}
         {link !== null && (
@@ -415,27 +441,29 @@ export function Owners() {
             </button>
           </p>
         )}
-        <table className="owners">
-          <thead>
-            <tr>
-              <th scope="col">Unit</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Email</th>
-              <th scope="col">Portal access</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((owner) => (
-              <OwnerRow
-                key={`${owner.unit.id}:${owner.person.id}`}
-                owner={owner}
-                user={session.data ?? null}
-                onRefresh={() => owners.refetch()}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-card">
+          <table className="owners">
+            <thead>
+              <tr>
+                <th scope="col">Unit</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Email</th>
+                <th scope="col">Portal access</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((owner) => (
+                <OwnerRow
+                  key={`${owner.unit.id}:${owner.person.id}`}
+                  owner={owner}
+                  user={session.data ?? null}
+                  onRefresh={() => owners.refetch()}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
         {owners.hasNextPage && (
           <button
             type="button"

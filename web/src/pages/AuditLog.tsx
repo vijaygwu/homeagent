@@ -133,28 +133,32 @@ export function AuditLog() {
     }
     return (
       <>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Time</th>
-              <th scope="col">Actor</th>
-              <th scope="col">Command</th>
-              <th scope="col">Outcome</th>
-              <th scope="col">Association</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((entry) => (
-              <tr key={entry.id}>
-                <td>{formatTime(entry.occurred_at)}</td>
-                <td>{entry.actor_label}</td>
-                <td>{entry.command_name}</td>
-                <td>{entry.outcome}</td>
-                <td>{entry.association_name ?? "Company"}</td>
+        <div className="table-card">
+          <table className="audit">
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Command</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">Association</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((entry) => (
+                <tr key={entry.id}>
+                  <td>{formatTime(entry.occurred_at)}</td>
+                  <td>{entry.actor_label}</td>
+                  <td>{entry.command_name}</td>
+                  <td>
+                    <span className="pill grey">{entry.outcome}</span>
+                  </td>
+                  <td>{entry.association_name ?? "Company"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {entries.hasNextPage && (
           <button
             type="button"

@@ -1091,7 +1091,7 @@ test("each association row links to its statements, which the app shows at its r
   expect(await screen.findByText("Nothing is owed.")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   expect(
-    screen
+    within(screen.getByRole("main"))
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([["Associations", "/associations"]]);

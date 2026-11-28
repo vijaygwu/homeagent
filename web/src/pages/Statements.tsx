@@ -181,7 +181,13 @@ export function Statements() {
             </select>
           </label>
           {loaded && (
-            <span className="period-status">
+            <span
+              className={
+                loaded.body.period.status === "closed"
+                  ? "period-status pill green"
+                  : "period-status pill blue"
+              }
+            >
               {loaded.body.period.status === "closed" ? "Closed" : "Open"}
             </span>
           )}
@@ -217,7 +223,13 @@ export function Statements() {
     if (loaded === null) {
       return <p className="status">No books for that month.</p>;
     }
-    return <StatementView loaded={loaded} />;
+    // Around the statement, so that a wide table scrolls inside it and
+    // never the page: the tables themselves are not this page's to change.
+    return (
+      <div className={`statement-view statement-${loaded.view}`}>
+        <StatementView loaded={loaded} />
+      </div>
+    );
   }
 
   function failed(retry: () => void) {

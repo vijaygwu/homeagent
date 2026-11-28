@@ -32,7 +32,7 @@ test("an admin signs in, browses and signs out", async ({ page }) => {
   await expect(loadMore).toHaveCount(0);
 
   // The audit log shows one page, and "Load more" adds a second.
-  await page.getByRole("link", { name: "Audit log" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Audit log" }).click();
   await expect(page).toHaveURL(/\/audit$/);
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
   await expect(
