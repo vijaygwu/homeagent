@@ -238,6 +238,9 @@ INVOICE_AGENT_MODEL = os.environ.get("HA_INVOICE_AGENT_MODEL") or "claude-opus-5
 # The model the lender questionnaire agent calls, kept as a setting for the
 # same reason. `stand-in` is never the default here either.
 LENDER_AGENT_MODEL = os.environ.get("HA_LENDER_AGENT_MODEL") or "claude-opus-5-5"
+# The model the board report agent calls, with the same default, read and
+# passed to the containers as the lender questionnaire agent's is.
+REPORT_AGENT_MODEL = os.environ.get("HA_REPORT_AGENT_MODEL") or "claude-opus-5-5"
 
 LOGGING = {
     "version": 1,

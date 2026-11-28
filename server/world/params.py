@@ -294,3 +294,10 @@ LENDERS = (
     "Santry Vale Lending",
     "Wexcombe Mortgage",
 )
+
+# The golden set of the board report agent (world/reports.py). Every draw
+# there comes from a seventh stream, random.Random(seed +
+# REPORTS_SEED_OFFSET), so that no draw of the first six streams moves, and
+# world.json, events.jsonl, the two agents' golden sets and the governing
+# documents stay what they were.
+REPORTS_SEED_OFFSET = 6_000_003
