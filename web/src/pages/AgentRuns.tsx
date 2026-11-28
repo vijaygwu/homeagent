@@ -1,26 +1,64 @@
-// The runs of the agents (docs/specs/m2-2-work-in-view.md): the list of
-// them at /agents, and one run at /agents/:runId, with what the record
-// shows the agent established and the commands that were part of it. Both
-// read, and write nothing. A run's steps are worked out from the record:
-// they are not a log of what a model did, which is not stored.
+// The runs of the agents (docs/specs/m2-2-work-in-view.md, and
+// docs/specs/c1-agents-in-view-and-small-repairs.md for the lender
+// questionnaire agent's and the board report agent's): the list of them at
+// /agents, and one run at /agents/:runId, with what the record shows the
+// agent established and the commands that were part of it. Both read, and
+// write nothing. A run's steps are worked out from the record: they are not
+// a log of what a model did, which is not stored.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { formatCents } from "../money";
+import {
+  KIND_TEXT,
+  STATE_PILL as REPORT_PILL,
+  STATE_TEXT as REPORT_TEXT,
+} from "./BoardReports";
 import { accountLine, STATUS_PILL, STATUS_TEXT } from "./InvoiceInbox";
+import {
+  LABEL_TEXT,
+  STATUS_PILL as QUESTIONNAIRE_PILL,
+  STATUS_TEXT as QUESTIONNAIRE_TEXT,
+} from "./Questionnaires";
 
 type RunPage = components["schemas"]["AgentRunPage"];
+type RunItem = components["schemas"]["AgentRunOut"];
 type Run = components["schemas"]["AgentRunDetailOut"];
 type Step = components["schemas"]["RunStepOut"];
 type TrailEntry = components["schemas"]["RunTrailEntryOut"];
+type Kind = Run["kind"];
+type Outcome = Run["outcome"];
+type Trigger = Run["trigger"];
 type Task = Step["task"];
 type StepState = Step["state"];
 
 const PAGE_SIZE = 50;
 
 const NO_SUBJECT = "(no subject)";
+
+// What came of a run, in words, and the pill it stands in. Each kind's are
+// those of its agent's own page, taken from that page: the invoice inbox,
+// the lender questionnaires and the drafted reports.
+const OUTCOME: Record<
+  Kind,
+  { text: Record<string, string>; pill: Record<string, string> }
+> = {
+  invoice_coding: { text: STATUS_TEXT, pill: STATUS_PILL },
+  questionnaire_draft: { text: QUESTIONNAIRE_TEXT, pill: QUESTIONNAIRE_PILL },
+  board_report_draft: { text: REPORT_TEXT, pill: REPORT_PILL },
+};
+
+/** A run's outcome as its agent's own page words it. A state that page
+ * does not have is shown as it came, in the quiet pill. */
+function outcomeOf(
+  kind: Kind,
+  outcome: Outcome,
+): { text: string; pill: string } {
+  const { text, pill } = OUTCOME[kind];
+  return { text: text[outcome] ?? outcome, pill: pill[outcome] ?? "pill grey" };
+}
 
 // What each task is called.
 const TASK_TEXT: Record<Task, string> = {
@@ -31,6 +69,15 @@ const TASK_TEXT: Record<Task, string> = {
   read_invoice: "Read the invoice",
   propose_bill: "Propose the bill",
   code_invoice: "Code the invoice",
+  read_questions: "Read the questions",
+  read_figures: "Read the month's figures",
+  draft_answers: "Draft the answers",
+  propose_answers: "Propose the answers",
+  draft_questionnaire: "Draft the questionnaire",
+  finalize_answers: "Finalize the answers",
+  write_report: "Write the report",
+  propose_packet: "Propose the packet",
+  draft_report: "Draft the report",
 };
 
 // What a step's state is called, for a person who does not see its sign.
@@ -44,6 +91,16 @@ const STATE_TEXT: Record<StepState, string> = {
  * audit log writes a time. */
 function formatTime(moment: string): string {
   return `${moment.slice(0, 10)} ${moment.slice(11, 19)} UTC`;
+}
+
+/** What a run worked on, as the list shows it: an email's subject, or a
+ * questionnaire's lender and association, or a report's association and
+ * month. */
+function subjectText(subject: RunItem["subject"]): string {
+  if (subject === null) {
+    return NO_SUBJECT;
+  }
+  return Array.isArray(subject) ? subject.join(" · ") : subject;
 }
 
 /**
@@ -99,7 +156,9 @@ function resultText(step: Step): string {
       const [number, date, cents] = values;
       return `${number} · ${date} · ${formatCents(Number(cents))}`;
     }
-    case "propose_bill": {
+    case "propose_bill":
+    case "propose_answers":
+    case "propose_packet": {
       if (step.state === "waiting") {
         return "Waiting for a person";
       }
@@ -108,9 +167,88 @@ function resultText(step: Step): string {
       const [email, day] = values;
       return email === undefined ? decided : `${decided} by ${email} on ${day}`;
     }
+    case "read_questions":
+      // How many questions the questionnaire holds.
+      return result === 1 ? "1 question" : `${result} questions`;
+    case "draft_answers": {
+      // How many answers stand under each label, in the words the
+      // questionnaire's page has for a label, and how many were set aside.
+      const [supported, toConfirm, notFound, setAside] = values;
+      const standing = [
+        `${supported} ${LABEL_TEXT.supported}`,
+        `${toConfirm} ${LABEL_TEXT.needs_confirmation}`,
+        `${notFound} ${LABEL_TEXT.not_found}`,
+      ];
+      if (Number(setAside) > 0) {
+        standing.push(`${setAside} with no usable answer`);
+      }
+      return standing.join(" · ");
+    }
+    case "finalize_answers": {
+      // Who finalized, and the day: a staff member's email, or the kind
+      // of actor where no staff member did, as the questionnaire's page
+      // says them.
+      const [by, day] = values;
+      const who =
+        by === "system" ? "the system" : by === "agent" ? "an agent" : by;
+      return `Finalized by ${who} on ${day}`;
+    }
+    case "write_report":
+      // The kinds of the report's statements, in the report's order, in
+      // the words the drafted reports have for them.
+      return values
+        .map((kind) => (KIND_TEXT as Record<string, string>)[kind] ?? kind)
+        .join(" · ");
     default:
-      // A name, or the reason an email was handed to a person.
+      // A name, a month, or the reason a person is needed.
       return typeof result === "string" ? result : "";
+  }
+}
+
+/** The tinted box of what set a run off, by the trigger's kind. */
+function TriggerBox({ trigger }: { trigger: Trigger }) {
+  switch (trigger.kind) {
+    case "invoice_email":
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">An invoice came by email</p>
+          <p>
+            From {trigger.from_address}
+            {" · "}
+            {trigger.received_date}
+          </p>
+          <p className="run-trigger-subject">{trigger.subject ?? NO_SUBJECT}</p>
+        </div>
+      );
+    case "lender_questionnaire":
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">
+            A lender's questionnaire was taken in
+          </p>
+          <p>
+            From {trigger.lender_name}
+            {" · "}
+            {trigger.received_date}
+          </p>
+          <p className="run-trigger-subject">
+            {trigger.association.name}
+            {" · "}
+            {trigger.unit.label}
+          </p>
+        </div>
+      );
+    case "closed_month":
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">A month was closed</p>
+          <p className="run-trigger-subject">
+            {trigger.association.name}
+            {" · "}
+            {trigger.period}
+          </p>
+        </div>
+      );
   }
 }
 
@@ -156,20 +294,15 @@ function RunView({ runId }: { runId: string }) {
       </p>
     );
   }
-  const { agent, trigger, outcome, steps, trail } = run.data;
+  const { kind, agent, trigger, steps, trail } = run.data;
+  const outcome = outcomeOf(kind, run.data.outcome);
   return (
     <>
-      <h2 className="association-name">{agent.name}</h2>
-      <div className="run-trigger">
-        <p className="run-trigger-title">An invoice came by email</p>
-        <p>
-          From {trigger.from_address}
-          {" · "}
-          {trigger.received_date}
-        </p>
-        <p className="run-trigger-subject">{trigger.subject ?? NO_SUBJECT}</p>
-      </div>
-      <p className={STATUS_PILL[outcome]}>{STATUS_TEXT[outcome]}</p>
+      {/* A drafted report keeps no agent: where the company has none of
+          the runner's name, the run has none to name. */}
+      {agent !== null && <h2 className="association-name">{agent.name}</h2>}
+      <TriggerBox trigger={trigger} />
+      <p className={outcome.pill}>{outcome.text}</p>
       <div className="table-card">
         <table className="run-steps">
           <thead>
@@ -271,22 +404,24 @@ function RunList() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((run) => (
-              <tr key={run.id}>
-                <td>{run.agent.name}</td>
-                <td>
-                  <Link className="row-link" to={`/agents/${run.id}`}>
-                    {run.subject ?? NO_SUBJECT}
-                  </Link>
-                </td>
-                <td>
-                  <span className={STATUS_PILL[run.outcome]}>
-                    {STATUS_TEXT[run.outcome]}
-                  </span>
-                </td>
-                <td>{formatTime(run.started_at)}</td>
-              </tr>
-            ))}
+            {rows.map((run) => {
+              const outcome = outcomeOf(run.kind, run.outcome);
+              return (
+                <tr key={run.id}>
+                  {/* An empty cell for a run that names no agent. */}
+                  <td>{run.agent?.name}</td>
+                  <td>
+                    <Link className="row-link" to={`/agents/${run.id}`}>
+                      {subjectText(run.subject)}
+                    </Link>
+                  </td>
+                  <td>
+                    <span className={outcome.pill}>{outcome.text}</span>
+                  </td>
+                  <td>{formatTime(run.started_at)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

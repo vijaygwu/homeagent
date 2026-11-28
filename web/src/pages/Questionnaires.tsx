@@ -41,14 +41,14 @@ const MAX_LENDER_LENGTH = 200;
 const MAX_ANSWER_LENGTH = 600;
 const MAX_VALUE_LENGTH = 200;
 
-const STATUS_TEXT: Record<Status, string> = {
+export const STATUS_TEXT: Record<Status, string> = {
   new: "New",
   drafted: "Drafted",
   needs_person: "Needs a person",
   finalized: "Finalized",
 };
 const STATUSES = Object.keys(STATUS_TEXT) as Status[];
-const LABEL_TEXT: Record<Label, string> = {
+export const LABEL_TEXT: Record<Label, string> = {
   supported: "Supported",
   needs_confirmation: "Needs confirmation",
   not_found: "Not found",
@@ -58,7 +58,7 @@ const LABELS = Object.keys(LABEL_TEXT) as Label[];
 // The colour of the pill a status is shown in, by the look's table: what
 // waits for a person's reading is blue, as a new or a proposed email is;
 // what an agent could not finish is amber; what is done is green.
-const STATUS_PILL: Record<Status, string> = {
+export const STATUS_PILL: Record<Status, string> = {
   new: "pill blue",
   drafted: "pill blue",
   needs_person: "pill amber",
