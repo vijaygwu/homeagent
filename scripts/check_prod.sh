@@ -29,7 +29,8 @@
 # commands, for the two closed months of assoc-001 and for December 2025
 # and the year end of assoc-002; the demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
-# its open March and the one proposal that waits; the probe asks the
+# its open March, the two proposals that wait and the two lender
+# questionnaires; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
@@ -39,18 +40,23 @@
 # protects=the image a host would run loads its settings as a host gives
 # them, migrates, loads the demo once, with the closed year of a second
 # association and one board packet that a later load does not make again,
-# leaves the invoice in the inbox to be approved, serves the screens, lets
+# leaves the invoice in the inbox to be approved and one lender
+# questionnaire drafted and one new, serves the screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
 # check cannot touch the development stack;
-# fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3;
+# fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3, or the
+# lender questionnaires are not what the demo's last step leaves;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
 # database that holds the first twelve steps is
-# server/world/tests/test_demo_year_and_packet.py's, on the small world;
-# the proposal that waits is not approved here, since that would use up
-# what a visitor is to find, and the same test approves it; each run needs
+# server/world/tests/test_demo_year_and_packet.py's, on the small world,
+# and that of one that holds the first 52, and of one whose questionnaires
+# a visitor has finalized, changed or rejected, is
+# server/agents/tests/test_lender_demo.py's;
+# the two proposals that wait are not decided here, since that would use up
+# what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
 # for the laptop's processor; gunicorn takes the body off a `HEAD` answer
 # itself, so the probe's `HEAD` check holds the server, and the view's own
@@ -131,7 +137,9 @@ $C up -d --wait prod-app
 # executes the four matchings of assoc-001, the commands of the forty new
 # steps and the packet, the second the 24 matchings of assoc-002, the third
 # nothing. The numbers were measured by a run of this script
-# (docs/progress/h2-demo.md).
+# (docs/progress/h2-demo.md). The last step, of the lender questionnaires,
+# executes five commands at the first load and none after it, so the 28 and
+# the 0 are what they were (docs/progress/m4-agent-6.md).
 #
 # Then, in the same container: the books and the statements of the two
 # closed months of assoc-001, the documents, the books and the statements
@@ -140,8 +148,14 @@ $C up -d --wait prod-app
 # with the company set, which must hold exactly one packet, that of
 # assoc-001 for 2025-02, version 1, with no note, made by the staff member
 # the world assigns that association, an open March 2025 of assoc-001, and
-# exactly one proposal that waits. The proposal is not approved here: it is
-# what a visitor is to find.
+# exactly two proposals that wait: the invoice's and the draft of a lender
+# questionnaire. Neither is decided here: they are what a visitor is to
+# find. And the two lender questionnaires of the demo's last step, each
+# from the same lender, received on 2025-03-10, with five questions, taken
+# in by the system, for the first home of assoc-001 and of assoc-002: the
+# first has one draft, by the stand-in, as of February 2025, whose proposal
+# to finalize it waits; the second has no draft, although its association
+# has closed months; and there is no answer sheet.
 $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py load_demo --expect-replay --expect-entries 28 \
   && python manage.py load_demo --expect-replay --expect-entries 0 \
@@ -161,6 +175,7 @@ import json, sys
 from uuid import UUID
 from django.db import transaction
 from actions.models import Proposal
+from agents.models import LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
 from ledger.models import Period
 from packets.models import BoardPacket
 from tenancy.context import set_company
@@ -168,6 +183,8 @@ from tenancy.context import set_company
 world = json.load(open('$W/world.json'))
 ids = json.load(open('$W/id-map.json'))
 association = ids['associations']['assoc-001']
+second = ids['associations']['assoc-002']
+homes = [ids['units'][min(unit['key'] for unit in world['units'] if unit['association'] == key)] for key in ('assoc-001', 'assoc-002')]
 assigned = [row['staff'] for row in world['staff_assignments'] if row['association'] == 'assoc-001']
 with transaction.atomic():
     set_company(UUID(ids['company']))
@@ -177,11 +194,26 @@ with transaction.atomic():
     ]
     march = list(Period.objects.filter(association_id=association, first_day='2025-03-01').values_list('status', flat=True))
     pending = Proposal.objects.filter(status='pending').count()
-found = {'packets': packets, 'march of assoc-001': march, 'pending proposals': pending}
+    questionnaires = [
+        (str(one.association_id), str(one.unit_id), one.lender_name, str(one.received_date), len(one.questions), one.received_by_type)
+        for one in LenderQuestionnaire.objects.order_by('created_at', 'id')
+    ]
+    drafts = [
+        (str(draft.questionnaire.association_id), draft.outcome, str(draft.as_of_period.first_day), draft.model, draft.proposal.command_name, draft.proposal.status)
+        for draft in QuestionnaireDraft.objects.select_related('questionnaire', 'as_of_period', 'proposal')
+    ]
+    sheets = QuestionnaireAnswerSheet.objects.count()
+found = {'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets}
 wanted = {
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
-    'pending proposals': 1,
+    'pending proposals': 2,
+    'lender questionnaires': [
+        (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system'),
+        (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system'),
+    ],
+    'their drafts': [(association, 'proposed', '2025-02-01', 'stand-in', 'finalize_lender_questionnaire', 'pending')],
+    'answer sheets': 0,
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
