@@ -40,6 +40,7 @@ check:
 	scripts/check_invoice_inbox.sh
 	scripts/check_documents.sh
 	scripts/check_lender_questionnaire.sh
+	scripts/check_board_report.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 
 # The proof that every association of the world closes all 24 months and
@@ -93,6 +94,27 @@ eval-lender-agent: build
 prepare-lender-eval: JOBS ?= 4
 prepare-lender-eval:
 	JOBS=$(JOBS) scripts/prepare_lender_eval.sh
+
+# Calls the model and spends money, as the two targets above do, from the
+# same key, the same spend ledger and under the same limit. It runs the
+# board report agent on one set of its golden file, against the books that
+# `make prepare-report-eval` has prepared, and writes nothing to the
+# database. Nothing in `make check` runs it.
+.PHONY: eval-report-agent
+eval-report-agent: build
+	$(COMPOSE) run --rm server uv run manage.py eval_report_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
+
+# Prepares the books for the board report agent's eval
+# (docs/specs/m4-4-board-report-agent.md). It is not part of `make check`.
+# It runs what `make prepare-lender-eval` runs, which wipes the development
+# database of the project it runs in and closes January to June 2025 of
+# every association, and then writes this agent's golden file. JOBS is the
+# number of shards run side by side; the default is for this target alone.
+# It calls no model.
+.PHONY: prepare-report-eval
+prepare-report-eval: JOBS ?= 4
+prepare-report-eval:
+	JOBS=$(JOBS) scripts/prepare_report_eval.sh
 
 # Writes the governing documents of every association of the world, and
 # their answer key, beside world.json. Calls no model.
