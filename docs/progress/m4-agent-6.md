@@ -445,12 +445,12 @@ The pages are the list at `/questionnaires` and a questionnaire open beside it a
 
 The shell (`web/src/shell/Shell.tsx`) gained "Lender questionnaires" at `/questionnaires` after "Invoice inbox", with a clipboard and a question mark drawn in `web/src/shell/marks.tsx`. It is marked at `/questionnaires` and under it, and there are no tabs there. The link the spec put on the associations page is where it was.
 
-The two photographs, as `make check` left them in `var/look/` at the gate below:
+The two photographs, as `make check` left them in `var/look/` at the gate told below:
 
 - `19-questionnaires`: the side navigation with "Lender questionnaires" marked; the list in a card, three rows with their pills, two New in blue and one Finalized in green; under it the form "New questionnaire" in a card of its own; and beside them a card that says "Choose a questionnaire to see it here."
-- `20-questionnaire`: the finalized questionnaire of Taylor Homeowners Association open beside the list: its row tinted with the blue bar at its left, the head with a green Finalized pill, "Finalized 2026-11-28 by manager1@example.com", "Figures as of 2025-02-28", and the answers each with its label as a pill, Supported in green and Needs confirmation in amber.
+- `20-questionnaire`: the finalized questionnaire of Taylor Homeowners Association open beside the list: its row tinted with the blue bar at its left, the head with a green Finalized pill, "Finalized 2026-11-28 by manager1@example.com", "Figures as of 2025-02-28", and the answers each with its label as a pill, Supported in green and Needs confirmation in amber. On the chosen row the green pill's ground hardly shows against the row's tint, as in the invoice inbox.
 
-After a first look at them, four things were changed: the list was given the wider column, since the lender's and the association's names had wrapped over three lines; the association's name was set smaller and quieter than the lender's, which is the link; "Change" was made a small button under the sources, where it had stood large between the answer and its sources; and in a narrow window the open questionnaire was moved above the form.
+After a first look at them, four things were changed: the list was given the wider column, since its six columns were cramped in half the width; the association's name was set smaller and quieter than the lender's, which is the link; "Change" was made a small button under the sources, where it had stood large between the answer and its sources; and in a narrow window the open questionnaire was moved above the form.
 
 ## The demo's step
 
@@ -498,6 +498,36 @@ Its comments say so, and its `no_claim` names the test above for the upgrade and
 6. `down -v`: exit 0.
 
 No container and no volume of `homeagent-m4-6-prod` was left.
+
+## The gate on the merged branch, and the production check
+
+Run from a clean state on `a7367b7`, with a clean working tree, and with `ANTHROPIC_API_KEY` exported empty in the shell for every command, as in the gate before it: Compose takes a variable from the shell before it takes it from `.env`, which was left as it is and was not printed. A command run in the `server` service after `make up` printed that the key was unset there. The commit after it changes this file alone: it adds this section.
+
+1. `make down`: exit 0, in 3 seconds.
+2. `git clean -Xdf -- server web`: exit 0, in 1 second.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 38 seconds.
+4. `make up`: exit 0, in 18 seconds.
+5. `make check`: exit 0, in 2,570 seconds, which is 42 minutes 50 seconds. No timing check failed, so none was run a second time.
+6. `make check-prod`: exit 0, in 214 seconds.
+7. `make down`: exit 0, in 3 seconds.
+
+**The gate called no model.** The spend ledger held 3,000 lines with the SHA-256 `5afccdc99b7972d5cb5c7875e797e4a9bc940f790e5c560b19fe56617b89ab41` before the gate, after `make check` and after `make check-prod`: the same file, byte for byte, as after the measurement. The tracked records did not change either: `git status` showed a clean tree after each.
+
+What `make check` counted:
+
+- ruff `All checks passed!` and `390 files already formatted`; mypy `Success: no issues found in 390 source files`.
+- pytest `1901 passed in 2246.81s (0:37:26)`: the 1,857 of this branch's gate before the merge, the 41 that came with the demo's closed year, and three of this run, the two tests of `server/agents/tests/test_lender_demo.py` and the 53rd step among those made to fail in `test_load_demo.py`.
+- Biome `Checked 80 files`, no fix applied and no warning. The three warnings the earlier gates named were of rules the sheet had before the look, and are gone with them.
+- Vitest 280 passed in 22 files.
+- The generated types did not differ from their committed copies after the merge.
+- The five scripts exit 0, with the two golden files and the two documents files each the pinned one. The fifth printed one questionnaire `drafted` with its proposal and the other `not drafted: it is left for a person`.
+- Playwright `20 passed (22.0s)`, with the lender questionnaire's test and the test that photographs its two pages among them, and sixteen photographs in `var/look/`.
+
+What `make check-prod` showed: the three loads gained 25,115, 28 and 0 audit entries, each ending `load_demo: all 53 steps ran`; `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`, and `verify_year_end` all 6; 268 documents and 3,083 sections were in the database as written; the packet made once more was a replay; the database held what it must, with the two proposals that wait, the two questionnaires, the one draft and no answer sheet; the probe's checks were `ok`; and the browser test of the sign-in passed, `1 passed (1.3s)`.
+
+Before the gate two things were run once to try the changes, with the key empty in the same way: `KEEP=1 make check-prod`, exit 0 in 237 seconds with the same three numbers, after which the trial of the 52 above was made on its images; and the five scripts and the browser tests on a development database loaded afresh, each exit 0, `20 passed (23.3s)`.
+
+The stack is down, and no container or volume of the production check's project is left. `.env` and the ledger are as they were.
 
 ## Text proposed for `CLAUDE.md`
 
@@ -570,7 +600,7 @@ No container and no volume of `homeagent-m4-6-prod` was left.
 
 9. Hosting rule 4 becomes:
 
-   > 4. The demo is what `DEMO_STEPS` of `server/world/demo.py` loads: the commands that leave data in the first four scripts of `make check`, then the fiscal year 2025 of a second association and one board packet, then the command that leaves data in the fifth script, two lender questionnaires. A piece that adds data to what `make check` leaves adds its commands there and its checks to `scripts/check_prod.sh`, at its merge. A step is added after those that exist, so that a copy that holds the demo gains it at its next release. A step never fails a release on a copy that holds it, whatever a visitor has done with what it left: run again it executes nothing and exits 0, and a test shows that.
+   > 4. The demo is what `DEMO_STEPS` of `server/world/demo.py` loads: the commands that leave data in the first four scripts of `make check`, then the fiscal year 2025 of a second association and one board packet, then the command that leaves data in the fifth script, two lender questionnaires. A piece that adds data to what `make check` leaves adds its commands there and its checks to `scripts/check_prod.sh`, at its merge. A step is added after those that exist, so that a copy that holds the demo gains it at its next release. A step ends well on a copy that holds it, and on one where a visitor has finalized, changed or rejected what it left; a test shows that.
 
 Nothing is proposed for "Design rules", "Ledger rules" or "Look rules": a questionnaire posts nothing and reads the books through the statements that exist, and the two pages follow the ten rules of the look as they stand. Look rule 8's "five pages" stays: the questionnaires' page is not one of them.
 
