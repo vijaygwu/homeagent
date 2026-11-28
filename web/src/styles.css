@@ -755,3 +755,152 @@ button.link {
 .document-body {
   white-space: pre-wrap;
 }
+
+/* M4 agent 6: the lender questionnaires. The list and the form on the
+   left, the chosen questionnaire on the right. */
+.questionnaire-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.questionnaire-table tbody tr.chosen {
+  background: var(--surface);
+}
+
+.questionnaire-form {
+  margin-top: 1.5rem;
+  max-width: 28rem;
+}
+
+.questionnaire-form h2,
+.questionnaire-detail h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.25rem;
+}
+
+.questionnaire-form textarea,
+.answer-fields textarea,
+.answer-fields input,
+.answer-fields select {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.questionnaire-head {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.questionnaire-head dt {
+  color: var(--muted);
+}
+
+.questionnaire-head dd {
+  margin: 0;
+}
+
+.finalized-line,
+.figures-as-of {
+  margin: 0 0 0.5rem;
+}
+
+.answers {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.answer {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+/* A question, a sentence and a value are text, shown as they were
+   written. */
+.answer p {
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-weight: 600;
+}
+
+.answer-label,
+.unusable-rule,
+.value-reading {
+  color: var(--muted);
+}
+
+.unusable,
+.changed {
+  color: var(--danger);
+}
+
+.answer-sources {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.questionnaire-detail .answer-sources a {
+  color: var(--accent);
+}
+
+.answer-fields {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.answer-fields label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.answer-fields button {
+  justify-self: start;
+}
+
+.recorded-since {
+  margin-bottom: 0.75rem;
+}
+
+.recorded-since p {
+  margin: 0 0 0.35rem;
+}
+
+.finalize-waits {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* On paper: the answer sheet and nothing around it. The list, the form,
+   the page's links, the filter and the Print button are not printed, and
+   a question is not cut from its answer. */
+@media print {
+  .questionnaires > .page-links,
+  .questionnaires > .filters,
+  .questionnaires .questionnaire-list,
+  .questionnaires .print-button {
+    display: none;
+  }
+
+  .questionnaires .questionnaire-columns {
+    display: block;
+  }
+
+  .answer-sheet .answer {
+    break-inside: avoid;
+  }
+}

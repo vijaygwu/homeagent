@@ -27,6 +27,8 @@ export function Associations() {
         <Link to="/audit">Audit log</Link>
         {" · "}
         <Link to="/invoices">Invoice inbox</Link>
+        {" · "}
+        <Link to="/questionnaires">Lender questionnaires</Link>
       </p>
       {content()}
     </section>

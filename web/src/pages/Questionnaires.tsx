@@ -1,0 +1,1458 @@
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { type Association, api, type StaffUser } from "../api/client";
+import type { components } from "../api/schema";
+import { keyFor } from "../idempotency";
+import { useSession } from "../session";
+
+type Item = components["schemas"]["QuestionnaireItemOut"];
+type ItemPage = components["schemas"]["QuestionnairePage"];
+type Detail = components["schemas"]["QuestionnaireDetailOut"];
+type Draft = components["schemas"]["QuestionnaireDraftOut"];
+type DraftAnswer = components["schemas"]["DraftAnswerOut"];
+type SheetAnswer = components["schemas"]["SheetAnswerOut"];
+type Options = components["schemas"]["QuestionnaireOptionsOut"];
+type Month = components["schemas"]["QuestionnaireMonthOut"];
+type ReceivePayload =
+  components["schemas"]["ReceiveLenderQuestionnairePayload"];
+type FinalizePayload =
+  components["schemas"]["FinalizeLenderQuestionnairePayload"];
+type AnswerPayload = components["schemas"]["FinalizeAnswerPayload"];
+type ApprovePayload = components["schemas"]["ApproveProposalPayload"];
+type RejectPayload = components["schemas"]["RejectProposalPayload"];
+type Status = Item["status"];
+type Label = DraftAnswer["label"];
+type Role = StaffUser["role"];
+type DraftSource = DraftAnswer["sources"][number];
+type Source = DraftSource | SheetAnswer["sources"][number];
+
+const PAGE_SIZE = 50;
+// The most associations GET /api/associations gives on one page.
+const ASSOCIATIONS_PAGE_SIZE = 200;
+// The server's limits, so that a text that cannot be stored is not sent.
+const MAX_QUESTIONS = 20;
+const MAX_QUESTION_LENGTH = 1000;
+const MAX_LENDER_LENGTH = 200;
+const MAX_ANSWER_LENGTH = 600;
+const MAX_VALUE_LENGTH = 200;
+
+const STATUS_TEXT: Record<Status, string> = {
+  new: "New",
+  drafted: "Drafted",
+  needs_person: "Needs a person",
+  finalized: "Finalized",
+};
+const STATUSES = Object.keys(STATUS_TEXT) as Status[];
+const LABEL_TEXT: Record<Label, string> = {
+  supported: "Supported",
+  needs_confirmation: "Needs confirmation",
+  not_found: "Not found",
+};
+const LABELS = Object.keys(LABEL_TEXT) as Label[];
+
+// The roles the server lets take a questionnaire in, and finalize one. The
+// server decides; these only choose what a person is shown.
+const MAY_RECEIVE: readonly Role[] = ["admin", "manager", "accountant"];
+const MAY_FINALIZE: readonly Role[] = ["admin", "manager"];
+
+// The sentence a draft holds where an answer was set aside. No finalized
+// sheet may hold it.
+const PLACEHOLDER = "No usable answer was drafted for this question.";
+// How the value `none` reads, so that under a question such as how many
+// pets may be kept it is not read as "no pets". What is stored and sent
+// stays `none`.
+const NO_RULE = "No rule in the documents";
+// The reason the draft's proposal is rejected with once a person has
+// finalized other answers than the draft's.
+const SET_ASIDE_REASON = "finalized with changes";
+
+const NOT_DRAFTED = "Not drafted yet.";
+const SET_ASIDE = "The draft was set aside.";
+const NO_CLOSED_MONTH =
+  "This association has no closed month yet, so nothing can be finalized.";
+const RECORDED_SINCE =
+  "A document was recorded after this draft was made. Check the answers against it.";
+const CHECKED = "I have checked the answers against it";
+
+const UNKNOWN =
+  "The result is not known. The questionnaire has been fetched again.";
+const UNKNOWN_NOT_FETCHED =
+  "The result is not known. The questionnaire could not be fetched again.";
+const UNKNOWN_LIST = "The result is not known. The list has been refreshed.";
+const UNKNOWN_LIST_NOT_REFRESHED =
+  "The result is not known. The list could not be refreshed.";
+const NOT_ALLOWED = "Your role cannot do this.";
+const NOT_SAVED = "Could not save. Try again.";
+const NOT_FILLED =
+  "Choose an association and a home, and give the lender and the date.";
+const NO_QUESTIONS = "Give at least one question.";
+const TOO_MANY_QUESTIONS = "A questionnaire holds at most 20 questions.";
+const QUESTION_TOO_LONG = "A question holds at most 1,000 characters.";
+
+// What a 409 says, by the command's error code.
+const REFUSALS: Record<string, string> = {
+  already_finalized: "This questionnaire is already finalized.",
+  period_open: "That month is not closed.",
+  placeholder_left: "Answer every question the draft could not.",
+  replaced_source: "A cited section has been replaced. Change that answer.",
+  figure_changed: "A figure has changed since the draft. Change that answer.",
+};
+
+// Why an answer of a draft was set aside, by the rule it broke.
+const RULE_TEXT: Record<string, string> = {
+  missing_answer: "The draft gave no answer.",
+  text_length: "Its sentence or its value was empty or too long.",
+  malformed_source: "One of its sources was incomplete.",
+  unknown_document: "It cited a document that was not given.",
+  unknown_section: "It cited a section its document does not have.",
+  unknown_figure: "It cited a figure that is not on the data sheet.",
+  replaced_section: "It cited a section that has been replaced.",
+  uncited_value: "It gave a value and no source.",
+  source_without_value: "It gave a source and no value.",
+};
+
+/** How a command request ended. */
+type Answer =
+  | { kind: "executed" }
+  | { kind: "refused"; status: number; errorCode: string | undefined }
+  // No answer came: the connection failed or timed out, so the command may
+  // or may not have been carried out.
+  | { kind: "unknown" };
+
+type Received =
+  | { kind: "executed"; questionnaireId: string }
+  | Exclude<Answer, { kind: "executed" }>;
+
+function refusalText(status: number, errorCode: string | undefined): string {
+  if (status === 403) {
+    return NOT_ALLOWED;
+  }
+  if (status === 409 && errorCode !== undefined) {
+    return REFUSALS[errorCode] ?? NOT_SAVED;
+  }
+  return NOT_SAVED;
+}
+
+async function postReceipt(
+  key: string,
+  payload: ReceivePayload,
+): Promise<Received> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/receive_lender_questionnaire",
+      { body: { idempotency_key: key, payload } },
+    );
+    return data
+      ? { kind: "executed", questionnaireId: data.result.questionnaire_id }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+async function postFinalize(
+  key: string,
+  payload: FinalizePayload,
+): Promise<Answer> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/finalize_lender_questionnaire",
+      { body: { idempotency_key: key, payload } },
+    );
+    return data
+      ? { kind: "executed" }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+async function postApproval(
+  key: string,
+  payload: ApprovePayload,
+): Promise<Answer> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/approve_proposal",
+      { body: { idempotency_key: key, payload } },
+    );
+    return data
+      ? { kind: "executed" }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+async function postRejection(
+  key: string,
+  payload: RejectPayload,
+): Promise<Answer> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/reject_proposal",
+      { body: { idempotency_key: key, payload } },
+    );
+    return data
+      ? { kind: "executed" }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+/**
+ * A text as it is sent: without a NUL character, which a command that is
+ * sent one fails on, and without the white space around it.
+ */
+function clean(text: string): string {
+  return text.split("\u0000").join("").trim();
+}
+
+/** The questions of a pasted text: its lines, without the empty ones. */
+function questionLines(text: string): string[] {
+  return text
+    .split("\n")
+    .map(clean)
+    .filter((line) => line !== "");
+}
+
+/** Why these questions cannot be sent, or null when they can. */
+function whyNotQuestions(questions: string[]): string | null {
+  if (questions.length === 0) {
+    return NO_QUESTIONS;
+  }
+  if (questions.length > MAX_QUESTIONS) {
+    return TOO_MANY_QUESTIONS;
+  }
+  // Counted as the server counts: by character, not by UTF-16 unit.
+  if (questions.some((one) => [...one].length > MAX_QUESTION_LENGTH)) {
+    return QUESTION_TOO_LONG;
+  }
+  return null;
+}
+
+/** A value as a person reads it. */
+function shownValue(value: string): string {
+  return value === "none" ? NO_RULE : value;
+}
+
+function statusOf(value: string | null): Status | undefined {
+  return STATUSES.find((status) => status === value);
+}
+
+/** Whether a source of a draft can no longer be cited: a section that has
+ * been replaced since, or a figure the data sheet now gives another value
+ * for. */
+function noLongerHolds(source: DraftSource): boolean {
+  return source.kind === "section" ? source.replaced : source.changed;
+}
+
+function sourceKey(source: Source): string {
+  return source.kind === "section"
+    ? `section ${source.document_id} ${source.number}`
+    : `figure ${source.figure}`;
+}
+
+type SourcesProps = { associationId: string; sources: Source[] };
+
+/** What an answer rests on: a section as a link to it on the documents
+ * page, a figure as its text and its value. Each is listed once. */
+function Sources({ associationId, sources }: SourcesProps) {
+  const listed = new Map<string, Source>();
+  for (const source of sources) {
+    if (!listed.has(sourceKey(source))) {
+      listed.set(sourceKey(source), source);
+    }
+  }
+  if (listed.size === 0) {
+    return null;
+  }
+  return (
+    <ul className="answer-sources">
+      {[...listed].map(([key, source]) =>
+        source.kind === "section" ? (
+          <li key={key}>
+            {"replaced" in source && source.replaced && (
+              <>
+                <span className="replaced">Replaced</span>{" "}
+              </>
+            )}
+            <Link
+              to={`/associations/${associationId}/documents/${source.document_id}#s-${source.number}`}
+            >
+              {source.title}, {source.number} {source.heading}
+            </Link>
+          </li>
+        ) : (
+          <li key={key}>
+            <span className="figure-text">{source.text}</span>:{" "}
+            <span className="figure-value">{source.value}</span>
+            {"changed" in source && source.changed && (
+              <>
+                {" "}
+                <span className="changed">Changed since the draft</span>
+              </>
+            )}
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+type AnswerTextProps = { label: Label; answer: string; value: string | null };
+
+/** An answer as it reads: its label in words, its sentence and its value.
+ * Each is text and is shown as text: nothing here ever sets HTML. */
+function AnswerText({ label, answer, value }: AnswerTextProps) {
+  return (
+    <>
+      <p className="answer-label">{LABEL_TEXT[label]}</p>
+      <p className="answer-sentence">{answer}</p>
+      {value !== null && (
+        <p className="answer-value">
+          Value: <span className="value">{shownValue(value)}</span>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** What stands in place of a label where the draft's answer was set aside:
+ * the placeholder's sentence and the rule the answer broke. */
+function Unusable({ rule }: { rule: string }) {
+  return (
+    <p className="unusable">
+      {PLACEHOLDER}{" "}
+      <span className="unusable-rule">{RULE_TEXT[rule] ?? rule}</span>
+    </p>
+  );
+}
+
+function Question({ number, text }: { number: number; text: string }) {
+  return (
+    <p className="question">
+      <span className="question-number">{number}.</span> {text}
+    </p>
+  );
+}
+
+type AnswerListProps = {
+  questionnaire: Detail;
+  /** The answers to show under the questions, or none. */
+  answers: (DraftAnswer | SheetAnswer)[];
+  /** The questions a draft could not answer, with the rule each broke. */
+  unusable: Draft["unusable"];
+};
+
+/** The questions, each with its number, and under each its answer: for a
+ * person who can change nothing, and for a finalized sheet. */
+function AnswerList({ questionnaire, answers, unusable }: AnswerListProps) {
+  return (
+    <ol className="answers">
+      {questionnaire.questions.map((question, index) => {
+        const number = index + 1;
+        const answer = answers.find((one) => one.question === number);
+        const rule = unusable.find((one) => one.question === number)?.rule;
+        return (
+          // The questions of a questionnaire are never reordered.
+          <li className="answer" key={number}>
+            <Question number={number} text={question} />
+            {rule !== undefined && <Unusable rule={rule} />}
+            {rule === undefined && answer !== undefined && (
+              <>
+                <AnswerText
+                  label={answer.label}
+                  answer={answer.answer}
+                  value={answer.value}
+                />
+                <Sources
+                  associationId={questionnaire.association.id}
+                  sources={answer.sources}
+                />
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** One answer as a person is filling it in. */
+type Edit = {
+  label: Label;
+  sentence: string;
+  value: string;
+  /** Whether its fields are shown. */
+  open: boolean;
+};
+
+const EMPTY: Edit = {
+  label: "not_found",
+  sentence: "",
+  value: "",
+  open: true,
+};
+
+/** An answer as it would be sent: a "Not found" answer has no value. */
+function asSent(edit: Edit): AnswerTextProps {
+  const value = clean(edit.value);
+  return {
+    label: edit.label,
+    answer: clean(edit.sentence),
+    value: edit.label === "not_found" || value === "" ? null : value,
+  };
+}
+
+/** The draft a person starts from: its answers, and the proposal they are
+ * in. */
+type Basis = {
+  draft: Draft;
+  proposalId: string;
+  answers: DraftAnswer[];
+  /** Whether the proposal still waits for a person. */
+  pending: boolean;
+};
+
+/** The answer a person starts with for a question: the draft's, or an
+ * empty one where there is no draft or the draft's was set aside. */
+function startingEdit(basis: Basis | null, number: number): Edit {
+  const drafted = basis?.answers.find((one) => one.question === number);
+  const setAside = basis?.draft.unusable.some((one) => one.question === number);
+  if (drafted === undefined || setAside || drafted.answer === PLACEHOLDER) {
+    return EMPTY;
+  }
+  return {
+    label: drafted.label,
+    sentence: drafted.answer,
+    value: drafted.value ?? "",
+    open: false,
+  };
+}
+
+type EditorProps = {
+  questionnaire: Detail;
+  /** The draft to start from, or null to start from empty answers. */
+  basis: Basis | null;
+  /** The association's closed months, newest first: offered when there is
+   * no draft, whose month the answers would otherwise be of. */
+  months: Month[];
+  /** Nothing may be sent just now. */
+  blocked: boolean;
+  onApprove: (payload: ApprovePayload) => void;
+  /** Finalize with these answers, and then, with a payload for it, reject
+   * the draft's proposal. */
+  onFinalize: (payload: FinalizePayload, reject: RejectPayload | null) => void;
+};
+
+/** The answers a person may change, and the buttons that finalize. */
+function Editor({
+  questionnaire,
+  basis,
+  months,
+  blocked,
+  onApprove,
+  onFinalize,
+}: EditorProps) {
+  const [edits, setEdits] = useState<Edit[]>(() =>
+    questionnaire.questions.map((_question, index) =>
+      startingEdit(basis, index + 1),
+    ),
+  );
+  // The month chosen by hand; until one is, the newest closed month.
+  const [month, setMonth] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+
+  function change(index: number, part: Partial<Edit>) {
+    setEdits((current) =>
+      current.map((edit, at) => (at === index ? { ...edit, ...part } : edit)),
+    );
+  }
+
+  const rows = questionnaire.questions.map((question, index) => {
+    const number = index + 1;
+    const edit = edits[index] ?? EMPTY;
+    const drafted = basis?.answers.find((one) => one.question === number);
+    const rule = basis?.draft.unusable.find(
+      (one) => one.question === number,
+    )?.rule;
+    const sent = asSent(edit);
+    return {
+      number,
+      question,
+      edit,
+      drafted,
+      rule,
+      sent,
+      // An answer counts as changed when its label, its sentence or its
+      // value differs from the draft's.
+      changed:
+        drafted !== undefined &&
+        (sent.label !== drafted.label ||
+          sent.answer !== drafted.answer ||
+          sent.value !== drafted.value),
+      // It cites a section that is now replaced or a figure that has
+      // changed: it must be changed, and is sent without that source.
+      outdated: drafted?.sources.some(noLongerHolds) ?? false,
+      unfinished:
+        sent.answer === "" ||
+        sent.answer === PLACEHOLDER ||
+        (sent.label !== "not_found" && sent.value === null),
+    };
+  });
+
+  const pending = basis?.pending ?? false;
+  const recordedSince =
+    pending && (basis?.draft.documents_recorded_since ?? false);
+  const asDrafted =
+    basis !== null &&
+    pending &&
+    basis.draft.unusable.length === 0 &&
+    !recordedSince &&
+    rows.every((row) => !row.changed && !row.outdated);
+  // The month the figures are of: the draft's, or else the one chosen, as
+  // long as it is still offered, or else the newest.
+  const chosenMonth = months.find((option) => option.label === month);
+  const asOfLabel =
+    basis === null
+      ? (chosenMonth ?? months[0])?.label
+      : basis.draft.as_of.label;
+
+  // What still keeps the answers from being finalized.
+  const waits: string[] = [];
+  if (rows.some((row) => row.unfinished)) {
+    waits.push(
+      "Give every answer a sentence, and a value unless it is Not found.",
+    );
+  }
+  if (rows.some((row) => row.outdated && !row.changed)) {
+    waits.push(
+      "Change each answer that cites a replaced section or a changed figure.",
+    );
+  }
+  if (recordedSince && !checked) {
+    waits.push("Tick the box once the answers are checked.");
+  }
+
+  function finalize() {
+    if (asOfLabel === undefined) {
+      return;
+    }
+    const answers: AnswerPayload[] = rows.map((row) => ({
+      question: row.number,
+      ...row.sent,
+      // An answer keeps the draft's sources, but for a replaced section
+      // and a changed figure; one that is now "Not found" has none.
+      sources:
+        row.sent.label === "not_found" || row.drafted === undefined
+          ? []
+          : row.drafted.sources
+              .filter((source) => !noLongerHolds(source))
+              .map((source) =>
+                source.kind === "section"
+                  ? {
+                      kind: "section" as const,
+                      document_id: source.document_id,
+                      section: source.number,
+                    }
+                  : {
+                      kind: "figure" as const,
+                      figure: source.figure,
+                      value: source.value,
+                    },
+              ),
+    }));
+    onFinalize(
+      { questionnaire_id: questionnaire.id, as_of: asOfLabel, answers },
+      basis !== null && pending
+        ? { proposal_id: basis.proposalId, reason: SET_ASIDE_REASON }
+        : null,
+    );
+  }
+
+  return (
+    <>
+      {basis === null ? (
+        <div className="filters">
+          <label>
+            Figures as of
+            <select
+              value={asOfLabel ?? ""}
+              onChange={(event) => setMonth(event.target.value)}
+            >
+              {months.map((option) => (
+                <option key={option.label} value={option.label}>
+                  {option.last_day}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <p className="figures-as-of">
+          Figures as of {basis.draft.as_of.last_day}
+        </p>
+      )}
+      <ol className="answers">
+        {rows.map((row, index) => (
+          // The questions of a questionnaire are never reordered.
+          <li className="answer" key={row.number}>
+            <Question number={row.number} text={row.question} />
+            {row.rule !== undefined && <Unusable rule={row.rule} />}
+            {row.edit.open ? (
+              <div className="answer-fields">
+                <label>
+                  Label
+                  <select
+                    value={row.edit.label}
+                    onChange={(event) =>
+                      change(index, { label: event.target.value as Label })
+                    }
+                  >
+                    {LABELS.map((label) => (
+                      <option key={label} value={label}>
+                        {LABEL_TEXT[label]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Answer
+                  <textarea
+                    rows={3}
+                    maxLength={MAX_ANSWER_LENGTH}
+                    value={row.edit.sentence}
+                    onChange={(event) =>
+                      change(index, { sentence: event.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Value
+                  <input
+                    type="text"
+                    maxLength={MAX_VALUE_LENGTH}
+                    // A "Not found" answer has no value.
+                    disabled={row.edit.label === "not_found"}
+                    value={row.edit.label === "not_found" ? "" : row.edit.value}
+                    onChange={(event) =>
+                      change(index, { value: event.target.value })
+                    }
+                  />
+                </label>
+                {row.sent.value === "none" && (
+                  <p className="value-reading">Reads: {NO_RULE}</p>
+                )}
+                {row.drafted !== undefined && row.rule === undefined && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() =>
+                      change(index, startingEdit(basis, row.number))
+                    }
+                  >
+                    Undo
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <AnswerText {...row.sent} />
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => change(index, { open: true })}
+                >
+                  Change
+                </button>
+              </>
+            )}
+            {row.drafted !== undefined && row.sent.label !== "not_found" && (
+              <Sources
+                associationId={questionnaire.association.id}
+                sources={row.drafted.sources}
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+      {recordedSince && (
+        <div className="recorded-since">
+          <p className="error">{RECORDED_SINCE}</p>
+          <label>
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(event) => setChecked(event.target.checked)}
+            />{" "}
+            {CHECKED}
+          </label>
+        </div>
+      )}
+      <div className="decision">
+        {asDrafted && basis !== null ? (
+          <button
+            type="button"
+            disabled={blocked}
+            onClick={() => onApprove({ proposal_id: basis.proposalId })}
+          >
+            Finalize as drafted
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={blocked || waits.length > 0 || asOfLabel === undefined}
+            onClick={finalize}
+          >
+            {pending ? "Finalize with changes" : "Finalize"}
+          </button>
+        )}
+        {!asDrafted && waits.length > 0 && (
+          <p className="status finalize-waits">{waits.join(" ")}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+type ViewProps = {
+  questionnaireId: string;
+  user: StaffUser | null;
+  /** Called when a questionnaire's status has changed. */
+  onChanged: () => Promise<unknown>;
+};
+
+function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // A request ended with no answer and the questionnaire has not been
+  // fetched again since. Until it has, nothing more is sent for it.
+  const [stale, setStale] = useState(false);
+  const blocked = busy || stale;
+
+  const questionnaire = useQuery({
+    queryKey: ["lender-questionnaire", questionnaireId],
+    queryFn: async (): Promise<Detail | null> => {
+      const { data, response } = await api.GET(
+        "/api/lender-questionnaires/{questionnaire_id}",
+        { params: { path: { questionnaire_id: questionnaireId } } },
+      );
+      if (data) {
+        return data;
+      }
+      if (response.status === 404) {
+        return null;
+      }
+      throw new Error(`GET lender questionnaire answered ${response.status}`);
+    },
+  });
+  const shown = questionnaire.data ?? null;
+  const draft = shown?.draft ?? null;
+  const proposal = draft?.proposal ?? null;
+  const mayFinalize = user !== null && MAY_FINALIZE.includes(user.role);
+  // With no draft to start from, a person chooses the month themselves.
+  const choosesMonth =
+    shown !== null &&
+    shown.status !== "finalized" &&
+    proposal === null &&
+    mayFinalize;
+  const associationId = shown?.association.id;
+
+  const options = useQuery({
+    queryKey: ["questionnaire-options", associationId],
+    enabled: choosesMonth && associationId !== undefined,
+    queryFn: async (): Promise<Options> => {
+      const { data, response } = await api.GET(
+        "/api/associations/{association_id}/questionnaire-options",
+        { params: { path: { association_id: associationId ?? "" } } },
+      );
+      if (!data) {
+        throw new Error(
+          `GET questionnaire options answered ${response.status}`,
+        );
+      }
+      return data;
+    },
+  });
+
+  /** Fetch the questionnaire again, and the list when its status is not
+   * what it was; resolves to whether the questionnaire was fetched. */
+  async function refresh(): Promise<boolean> {
+    const before = questionnaire.data?.status;
+    const result = await questionnaire.refetch();
+    if (result.isError) {
+      return false;
+    }
+    if (result.data?.status !== before) {
+      await onChanged();
+    }
+    return true;
+  }
+
+  /** Stays blocked until the questionnaire has really been fetched again. */
+  async function refreshAfterNoAnswer() {
+    const refreshed = await refresh();
+    setMessage(refreshed ? UNKNOWN : UNKNOWN_NOT_FETCHED);
+    setStale(!refreshed);
+  }
+
+  async function refreshAgain() {
+    setBusy(true);
+    await refreshAfterNoAnswer();
+    setBusy(false);
+  }
+
+  /** Send one command, and once it is carried out, what follows it. */
+  async function send(
+    post: () => Promise<Answer>,
+    then?: () => Promise<unknown>,
+  ) {
+    if (blocked) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const answer = await post();
+    if (answer.kind === "executed") {
+      await then?.();
+      await refresh();
+    } else if (answer.kind === "unknown") {
+      // Still busy, so nothing can be sent while the questionnaire is
+      // fetched, and what would have followed is not sent at all.
+      await refreshAfterNoAnswer();
+    } else {
+      setMessage(refusalText(answer.status, answer.errorCode));
+      // Whatever was refused, show the questionnaire as it is now: after
+      // `replaced_source` or `figure_changed` that marks the section or
+      // the figure in question.
+      await refresh();
+    }
+    setBusy(false);
+  }
+
+  if (questionnaire.isPending) {
+    return <p className="status">Loading the questionnaire…</p>;
+  }
+  if (questionnaire.data === undefined) {
+    return (
+      <p className="error" role="alert">
+        Could not load the questionnaire.{" "}
+        <button type="button" onClick={() => questionnaire.refetch()}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+  if (shown === null) {
+    return <p className="status">No such questionnaire.</p>;
+  }
+  const sheet = shown.answer_sheet;
+
+  // The scope of a key is the user, the command and the questionnaire, so
+  // the three calls never share a key, and the same call sent again goes
+  // out under the key it had.
+  function scope(person: StaffUser, command: string) {
+    return { userId: person.id, command, rowId: questionnaireId };
+  }
+
+  function approve(person: StaffUser, payload: ApprovePayload) {
+    return send(() =>
+      postApproval(keyFor(scope(person, "approve_proposal"), payload), payload),
+    );
+  }
+
+  function finalize(
+    person: StaffUser,
+    payload: FinalizePayload,
+    reject: RejectPayload | null,
+  ) {
+    return send(
+      () =>
+        postFinalize(
+          keyFor(scope(person, "finalize_lender_questionnaire"), payload),
+          payload,
+        ),
+      // The questionnaire is finalized whatever comes of this second call:
+      // a proposal it leaves pending can only end `already_finalized`.
+      reject === null
+        ? undefined
+        : () =>
+            postRejection(
+              keyFor(scope(person, "reject_proposal"), reject),
+              reject,
+            ),
+    );
+  }
+
+  const head = (
+    <>
+      {/* A lender's name is text and is shown as text. */}
+      <h2>{shown.lender_name}</h2>
+      <dl className="questionnaire-head">
+        <dt>Association</dt>
+        <dd>{shown.association.name}</dd>
+        <dt>Home</dt>
+        <dd>{shown.unit.label}</dd>
+        <dt>Received</dt>
+        <dd>{shown.received_date}</dd>
+        <dt>Status</dt>
+        <dd>{STATUS_TEXT[shown.status]}</dd>
+      </dl>
+    </>
+  );
+  const notice = message !== null && (
+    <p className="error decision-message" role="alert">
+      {message}
+      {stale && (
+        <button type="button" disabled={busy} onClick={refreshAgain}>
+          Fetch the questionnaire again
+        </button>
+      )}
+    </p>
+  );
+
+  if (sheet !== null) {
+    return (
+      <>
+        <div className="answer-sheet">
+          {head}
+          <p className="finalized-line">
+            Finalized {sheet.finalized_at.slice(0, 10)} by{" "}
+            {sheet.finalized_by.email ??
+              (sheet.finalized_by.type === "system"
+                ? "the system"
+                : "an agent")}
+          </p>
+          <p className="figures-as-of">Figures as of {sheet.as_of.last_day}</p>
+          <AnswerList
+            questionnaire={shown}
+            answers={sheet.answers}
+            unusable={[]}
+          />
+        </div>
+        <button
+          type="button"
+          className="print-button"
+          onClick={() => window.print()}
+        >
+          Print
+        </button>
+        {notice}
+      </>
+    );
+  }
+
+  const basis: Basis | null =
+    draft !== null && proposal !== null
+      ? {
+          draft,
+          proposalId: proposal.id,
+          answers: proposal.answers,
+          pending: shown.status === "drafted",
+        }
+      : null;
+
+  return (
+    <>
+      {head}
+      {draft === null && <p className="status">{NOT_DRAFTED}</p>}
+      {draft !== null && proposal === null && (
+        // A reason is text and is shown as text.
+        <p className="needs-person">
+          Needs a person:{" "}
+          <span className="draft-reason">
+            {draft.reason ?? "no reason was recorded"}
+          </span>
+        </p>
+      )}
+      {basis !== null && !basis.pending && (
+        <p className="status">{SET_ASIDE}</p>
+      )}
+      {answers()}
+      {notice}
+    </>
+  );
+
+  function answers() {
+    if (shown === null) {
+      return null;
+    }
+    if (user === null || !mayFinalize) {
+      // For a person who can change nothing: the questions, and the
+      // draft's answers when there are any.
+      return (
+        <>
+          {basis !== null && (
+            <p className="figures-as-of">
+              Figures as of {basis.draft.as_of.last_day}
+            </p>
+          )}
+          <AnswerList
+            questionnaire={shown}
+            answers={basis?.answers ?? []}
+            unusable={basis?.draft.unusable ?? []}
+          />
+          {basis?.pending && basis.draft.documents_recorded_since && (
+            <p className="error">{RECORDED_SINCE}</p>
+          )}
+        </>
+      );
+    }
+    if (basis === null) {
+      if (options.data === undefined) {
+        if (options.isFetching) {
+          return <p className="status">Loading the closed months…</p>;
+        }
+        return (
+          <p className="error" role="alert">
+            Could not load the closed months.{" "}
+            <button type="button" onClick={() => options.refetch()}>
+              Try again
+            </button>
+          </p>
+        );
+      }
+      if (options.data.closed_months.length === 0) {
+        return (
+          <>
+            <p className="status">{NO_CLOSED_MONTH}</p>
+            <AnswerList questionnaire={shown} answers={[]} unusable={[]} />
+          </>
+        );
+      }
+    }
+    return (
+      // The answers a person has typed stay while the questionnaire is
+      // fetched again; another draft starts again from its own.
+      <Editor
+        key={basis?.proposalId ?? "by-hand"}
+        questionnaire={shown}
+        basis={basis}
+        months={options.data?.closed_months ?? []}
+        blocked={blocked}
+        onApprove={(payload) => approve(user, payload)}
+        onFinalize={(payload, reject) => finalize(user, payload, reject)}
+      />
+    );
+  }
+}
+
+type FormProps = {
+  user: StaffUser;
+  /** Shows the questionnaire that was just taken in. */
+  onReceived: (questionnaireId: string) => Promise<unknown>;
+  /** Fetches the list again; resolves to whether that worked. */
+  onRefresh: () => Promise<boolean>;
+};
+
+/** The form that takes a lender's questions in for one home. */
+function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
+  const [associationId, setAssociationId] = useState("");
+  const [unitId, setUnitId] = useState("");
+  const [lender, setLender] = useState("");
+  const [received, setReceived] = useState("");
+  const [text, setText] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // A request ended with no answer and the list has not been fetched again
+  // since. Until it has, nothing more is sent.
+  const [stale, setStale] = useState(false);
+  const blocked = busy || stale;
+
+  // Every association of the company: each page of 200, until there is no
+  // next one.
+  const associations = useQuery({
+    queryKey: ["questionnaire-associations"],
+    queryFn: async (): Promise<Association[]> => {
+      const all: Association[] = [];
+      let cursor: string | undefined;
+      do {
+        const { data, response } = await api.GET("/api/associations", {
+          params: { query: { limit: ASSOCIATIONS_PAGE_SIZE, cursor } },
+        });
+        if (!data) {
+          throw new Error(`GET /api/associations answered ${response.status}`);
+        }
+        all.push(...data.items);
+        cursor = data.next_cursor ?? undefined;
+      } while (cursor !== undefined);
+      return all;
+    },
+  });
+
+  const options = useQuery({
+    queryKey: ["questionnaire-options", associationId],
+    enabled: associationId !== "",
+    queryFn: async (): Promise<Options> => {
+      const { data, response } = await api.GET(
+        "/api/associations/{association_id}/questionnaire-options",
+        { params: { path: { association_id: associationId } } },
+      );
+      if (!data) {
+        throw new Error(
+          `GET questionnaire options answered ${response.status}`,
+        );
+      }
+      return data;
+    },
+  });
+  const units = associationId === "" ? [] : (options.data?.units ?? []);
+
+  /** Stays blocked until the list has really been fetched again. */
+  async function refreshAfterNoAnswer() {
+    const refreshed = await onRefresh();
+    setMessage(refreshed ? UNKNOWN_LIST : UNKNOWN_LIST_NOT_REFRESHED);
+    setStale(!refreshed);
+  }
+
+  async function refreshAgain() {
+    setBusy(true);
+    await refreshAfterNoAnswer();
+    setBusy(false);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (blocked) {
+      return;
+    }
+    const lenderName = clean(lender);
+    const questions = questionLines(text);
+    const refused =
+      associationId === "" ||
+      unitId === "" ||
+      lenderName === "" ||
+      received === ""
+        ? NOT_FILLED
+        : whyNotQuestions(questions);
+    if (refused !== null) {
+      // The page says so and sends nothing.
+      setMessage(refused);
+      return;
+    }
+    const payload: ReceivePayload = {
+      association_id: associationId,
+      unit_id: unitId,
+      lender_name: lenderName,
+      received_date: received,
+      questions,
+    };
+    setBusy(true);
+    setMessage(null);
+    // The scope of a key is the user, the command and the association, and
+    // the same questionnaire sent again goes out under the key it had.
+    const key = keyFor(
+      {
+        userId: user.id,
+        command: "receive_lender_questionnaire",
+        rowId: associationId,
+      },
+      payload,
+    );
+    const answer = await postReceipt(key, payload);
+    if (answer.kind === "executed") {
+      setLender("");
+      setReceived("");
+      setText("");
+      await onReceived(answer.questionnaireId);
+    } else if (answer.kind === "unknown") {
+      await refreshAfterNoAnswer();
+    } else {
+      setMessage(refusalText(answer.status, answer.errorCode));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form className="row-form questionnaire-form" onSubmit={submit}>
+      <h2>New questionnaire</h2>
+      <label>
+        Association
+        <select
+          value={associationId}
+          onChange={(event) => {
+            setAssociationId(event.target.value);
+            // A home belongs to one association.
+            setUnitId("");
+          }}
+        >
+          <option value="">
+            {associations.isPending ? "Loading…" : "Choose an association"}
+          </option>
+          {(associations.data ?? []).map((association) => (
+            <option key={association.id} value={association.id}>
+              {association.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {associations.isError && (
+        <p className="error" role="alert">
+          Could not load the associations.{" "}
+          <button type="button" onClick={() => associations.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+      <label>
+        Home
+        <select
+          value={unitId}
+          disabled={associationId === ""}
+          onChange={(event) => setUnitId(event.target.value)}
+        >
+          <option value="">
+            {associationId !== "" && options.isPending
+              ? "Loading…"
+              : "Choose a home"}
+          </option>
+          {units.map((unit) => (
+            <option key={unit.id} value={unit.id}>
+              {unit.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {associationId !== "" && options.isError && (
+        <p className="error" role="alert">
+          Could not load the homes.{" "}
+          <button type="button" onClick={() => options.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+      <label>
+        Lender
+        <input
+          type="text"
+          maxLength={MAX_LENDER_LENGTH}
+          value={lender}
+          onChange={(event) => setLender(event.target.value)}
+        />
+      </label>
+      <label>
+        Received
+        <input
+          type="date"
+          value={received}
+          onChange={(event) => setReceived(event.target.value)}
+        />
+      </label>
+      <label>
+        Questions, one per line
+        <textarea
+          rows={6}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+      <button type="submit" disabled={blocked}>
+        Take in
+      </button>
+      {message !== null && (
+        <p className="error" role="alert">
+          {message}
+          {stale && (
+            <button type="button" disabled={busy} onClick={refreshAgain}>
+              Refresh the list
+            </button>
+          )}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export function Questionnaires() {
+  const { questionnaireId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const status = statusOf(searchParams.get("status"));
+  const user = session.data ?? null;
+
+  const questionnaires = useInfiniteQuery({
+    queryKey: ["lender-questionnaires", status ?? "all"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }): Promise<ItemPage> => {
+      const { data, response } = await api.GET("/api/lender-questionnaires", {
+        params: { query: { status, limit: PAGE_SIZE, cursor: pageParam } },
+      });
+      if (!data) {
+        throw new Error(
+          `GET lender questionnaires answered ${response.status}`,
+        );
+      }
+      return data;
+    },
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+  });
+
+  /** The address that shows a questionnaire beside the list, which keeps
+   * the list's filter. */
+  function pathOf(id: string): string {
+    const search = searchParams.toString();
+    return `/questionnaires/${id}${search === "" ? "" : `?${search}`}`;
+  }
+
+  function refreshList() {
+    return queryClient.invalidateQueries({
+      queryKey: ["lender-questionnaires"],
+    });
+  }
+
+  return (
+    <section className="questionnaires">
+      <h1>Lender questionnaires</h1>
+      <p className="page-links">
+        <Link to="/associations">Associations</Link>
+      </p>
+      <div className="filters">
+        <label>
+          Status
+          <select
+            value={status ?? ""}
+            onChange={(event) =>
+              setSearchParams(
+                event.target.value === "" ? {} : { status: event.target.value },
+              )
+            }
+          >
+            <option value="">All</option>
+            {STATUSES.map((option) => (
+              <option key={option} value={option}>
+                {STATUS_TEXT[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="questionnaire-columns">
+        <div className="questionnaire-list">
+          {list()}
+          {user !== null && MAY_RECEIVE.includes(user.role) && (
+            <NewQuestionnaire
+              user={user}
+              onReceived={async (id) => {
+                await refreshList();
+                navigate(pathOf(id));
+              }}
+              onRefresh={async () => !(await questionnaires.refetch()).isError}
+            />
+          )}
+        </div>
+        <div className="questionnaire-detail">
+          {questionnaireId === undefined ? (
+            <p className="status">Choose a questionnaire to see it here.</p>
+          ) : (
+            // A questionnaire keeps its own state: another's is not
+            // carried over.
+            <QuestionnaireView
+              key={questionnaireId}
+              questionnaireId={questionnaireId}
+              user={user}
+              onChanged={refreshList}
+            />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+
+  function list() {
+    if (questionnaires.isPending) {
+      return <p className="status">Loading the questionnaires…</p>;
+    }
+    if (questionnaires.data === undefined) {
+      return (
+        <p className="error" role="alert">
+          Could not load the questionnaires.{" "}
+          <button type="button" onClick={() => questionnaires.refetch()}>
+            Try again
+          </button>
+        </p>
+      );
+    }
+    const rows = questionnaires.data.pages.flatMap((page) => page.items);
+    if (rows.length === 0) {
+      return <p className="status">No questionnaires to show.</p>;
+    }
+    return (
+      <>
+        <table className="questionnaire-table">
+          <thead>
+            <tr>
+              <th scope="col">Received</th>
+              <th scope="col">Lender</th>
+              <th scope="col">Association</th>
+              <th scope="col">Home</th>
+              <th scope="col" className="number">
+                Questions
+              </th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((item) => (
+              <tr
+                key={item.id}
+                className={item.id === questionnaireId ? "chosen" : undefined}
+              >
+                <td>{item.received_date}</td>
+                <td>
+                  <Link
+                    className="row-link"
+                    to={pathOf(item.id)}
+                    aria-current={
+                      item.id === questionnaireId ? "page" : undefined
+                    }
+                  >
+                    {item.lender_name}
+                  </Link>
+                </td>
+                <td>{item.association.name}</td>
+                <td>{item.unit.label}</td>
+                <td className="number">{item.question_count}</td>
+                <td>{STATUS_TEXT[item.status]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {questionnaires.hasNextPage && (
+          <button
+            type="button"
+            className="load-more"
+            disabled={questionnaires.isFetchingNextPage}
+            onClick={() => questionnaires.fetchNextPage()}
+          >
+            Load more
+          </button>
+        )}
+      </>
+    );
+  }
+}

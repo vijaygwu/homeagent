@@ -721,7 +721,9 @@ test("the associations page links to the inbox at its route", async () => {
   renderAt("/associations", <App />);
   const links = (await screen.findByRole("link", { name: "Invoice inbox" }))
     .parentElement;
-  expect(links?.textContent).toBe("Audit log · Invoice inbox");
+  expect(links?.textContent).toBe(
+    "Audit log · Invoice inbox · Lender questionnaires",
+  );
   await userEvent.click(screen.getByRole("link", { name: "Invoice inbox" }));
   expect(
     await screen.findByRole("heading", { name: "Invoice inbox" }),
