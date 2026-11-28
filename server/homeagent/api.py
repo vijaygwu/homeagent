@@ -18,6 +18,7 @@ from ledger.vendors_api import router as vendors_router
 from packets.api import router as packets_router
 from portal.api import router as portal_router
 from tenancy.api import router as tenancy_router
+from work.api import router as work_router
 
 api = NinjaAPI(title="homeagent", version="0.1.0", docs_url=None, openapi_url=None)
 
@@ -32,6 +33,7 @@ api.add_router("", agents_router)
 api.add_router("", portal_router)
 api.add_router("", packets_router)
 api.add_router("", documents_router)
+api.add_router("", work_router)
 # One POST /commands/<name> per registered command.
 add_command_operations(api.default_router)
 # A command request with a bad body is audited before it is answered.

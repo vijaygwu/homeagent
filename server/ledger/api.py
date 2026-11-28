@@ -25,6 +25,7 @@ from ledger.models import (
     Fund,
     Period,
 )
+from ledger.status import BILL_STATUS_SQL, bill_status, reconciliation_is_current
 from ledger.types import Month
 from tenancy.api import decode_cursor, encode_cursor
 
@@ -354,25 +355,9 @@ class BillPage(Schema):
     next_cursor: str | None
 
 
-# A bill's state is not stored: it is paid if a payment exists, approved if
-# an approval exists and no payment, and open with neither.
-_BILL_STATUS_SQL = {
-    "open": " AND a.id IS NULL AND p.id IS NULL",
-    "approved": " AND a.id IS NOT NULL AND p.id IS NULL",
-    "paid": " AND p.id IS NOT NULL",
-}
-
-
-def bill_status(approved: bool, paid: bool) -> BillStatus:
-    """The state of one bill, by the rule above, from whether it has an
-    approval and whether it has a payment. The bills of an association and
-    the bills of a vendor both give a row its state with this."""
-    if paid:
-        return "paid"
-    if approved:
-        return "approved"
-    return "open"
-
+# A bill's state is not stored: `ledger/status.py` works it out, for one
+# bill with `bill_status` and for a page of them with `BILL_STATUS_SQL`,
+# which names the approval `a` and the payment `p` of the statement below.
 
 # One statement gives each bill with its approval and its payment, so a row
 # of the response is one moment of the database: a bill is never listed as
@@ -444,6 +429,7 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
             "reference": reference,
             "by": {"type": paid_by_type, "id": paid_by_id, "email": payer_email},
         }
+    status = bill_status(approved=approval is not None, paid=payment is not None)
     return {
         "id": bill_id,
         "vendor": {"id": vendor_id, "name": vendor_name},
@@ -452,7 +438,7 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
         "description": description,
         "amount_cents": amount_cents,
         "fund": fund_code,
-        "status": bill_status(approval is not None, payment is not None),
+        "status": status,
         "approval": approval,
         "payment": payment,
     }
@@ -482,7 +468,7 @@ def list_bills(
                 [{"type": "value_error", "loc": ["query", "cursor"], "msg": str(exc)}]
             ) from exc
         after = _AFTER_CURSOR_SQL
-    status = "" if params.status is None else _BILL_STATUS_SQL[params.status]
+    status = "" if params.status is None else BILL_STATUS_SQL[params.status]
     # One row more than asked for: its presence means another page exists.
     sql_params.append(params.limit + 1)
     with connection.cursor() as cursor:
@@ -693,13 +679,7 @@ def reconciliation_body(view: ReconciliationView) -> dict[str, Any]:
                 # A late entry can leave the difference at zero and still
                 # make this false: it raises the books' balance and what is
                 # in transit by the same amount.
-                "current": stored.figures
-                == (
-                    closing,
-                    books.ledger_balance_cents,
-                    books.deposits_in_transit_cents,
-                    books.outstanding_payments_cents,
-                ),
+                "current": reconciliation_is_current(stored.figures, closing, books),
             }
     body = {
         "bank_account": {"id": view.bank_account_id, "name": view.bank_account_name},

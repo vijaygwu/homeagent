@@ -22,7 +22,9 @@ type Role = StaffUser["role"];
 
 const PAGE_SIZE = 50;
 
-const STATUS_TEXT: Record<Status, string> = {
+// The words and the pill of a status. The agents' page shows a run's
+// outcome with the same, so they are taken from here.
+export const STATUS_TEXT: Record<Status, string> = {
   new: "New",
   proposed: "Proposed",
   needs_person: "Needs a person",
@@ -31,7 +33,7 @@ const STATUS_TEXT: Record<Status, string> = {
 };
 const STATUSES = Object.keys(STATUS_TEXT) as Status[];
 // The colour of the pill a status is shown in.
-const STATUS_PILL: Record<Status, string> = {
+export const STATUS_PILL: Record<Status, string> = {
   new: "pill blue",
   proposed: "pill blue",
   needs_person: "pill amber",
@@ -266,6 +268,14 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
   );
 }
 
+/** An account as it is shown: its code, its name and its fund's name. */
+export function accountLine(
+  account: { code: string; name: string },
+  fundName: string,
+): string {
+  return `${account.code} ${account.name} (${fundName})`;
+}
+
 function ProposalFields({ proposal }: { proposal: Proposal }) {
   return (
     <dl className="coding">
@@ -274,9 +284,7 @@ function ProposalFields({ proposal }: { proposal: Proposal }) {
       <dt>Vendor</dt>
       <dd>{proposal.vendor.name}</dd>
       <dt>Account</dt>
-      <dd>
-        {proposal.account.code} {proposal.account.name} ({proposal.fund.name})
-      </dd>
+      <dd>{accountLine(proposal.account, proposal.fund.name)}</dd>
       <dt>Invoice number</dt>
       <dd>{proposal.invoice_number}</dd>
       <dt>Invoice date</dt>

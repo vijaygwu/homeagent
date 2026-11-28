@@ -9,8 +9,9 @@ import {
 } from "./zz-staff";
 import { chooseVendor } from "./zz-vendor-choice";
 
-// Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13):
-// eighteen screens at 1440 by 960, written to var/look/ at the top of the
+// Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
+// and docs/specs/m2-2-work-in-view.md, W-13):
+// twenty-two screens at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
 // test compares pictures. Of a screen this file checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -18,8 +19,8 @@ import { chooseVendor } from "./zz-vendor-choice";
 // and it issues no command.
 const LOOK_DIR = "/repo/var/look";
 
-// The photographs, in the order they are taken. The numbers 15 to 18
-// belong to a piece that is not merged yet.
+// The photographs, in the order they are taken, which is the order of
+// their numbers.
 const NAMES = [
   "01-sign-in",
   "02-associations",
@@ -35,6 +36,10 @@ const NAMES = [
   "12-audit-log",
   "13-invoice-inbox",
   "14-owner-home",
+  "15-today",
+  "16-work",
+  "17-agents",
+  "18-agent-run",
   "19-questionnaires",
   "20-questionnaire",
   "21-vendors",
@@ -50,6 +55,14 @@ test.use({ viewport: { width: 1440, height: 960 } });
 async function photograph(page: Page, name: string) {
   mkdirSync(LOOK_DIR, { recursive: true });
   await page.screenshot({ path: `${LOOK_DIR}/${name}.png` });
+  taken.push(name);
+}
+
+/** Photograph the whole page, however long, into var/look/ under `name`:
+ * the board and an association's work are longer than the window. */
+async function photographWhole(page: Page, name: string) {
+  mkdirSync(LOOK_DIR, { recursive: true });
+  await page.screenshot({ path: `${LOOK_DIR}/${name}.png`, fullPage: true });
   taken.push(name);
 }
 
@@ -167,6 +180,50 @@ test("photographs an owner's home", async ({ page }) => {
   await page.getByText(BALANCE_SENTENCE, { exact: true }).waitFor();
   await page.getByText("Balance brought forward").waitFor();
   await photograph(page, "14-owner-home");
+});
+
+// protects=the founder can look at the board of every association, the work of one, the agents' runs and one run as they are drawn, with the world's data in them;
+// fails_when=a screen does not show its heading or what it is photographed for, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only, at one width of window; each of the four is photographed whole, however long it is.
+test("photographs the four screens of the work in view", async ({ page }) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  await signInAsAdmin(page);
+
+  // The board of every association.
+  await page.goto("/today?scope=all");
+  await expect(heading("Today")).toBeVisible();
+  const square = page.locator("a.square").filter({ hasText: name });
+  await square.waitFor();
+  await photographWhole(page, "15-today");
+
+  // The work of `assoc-001`, by its square.
+  await square.click();
+  await expect(page).toHaveURL(/\/work\?association_id=[0-9a-f-]{36}$/);
+  await expect(heading("Work")).toBeVisible();
+  await expect(heading(name, 2)).toBeVisible();
+  await page.getByRole("table").first().waitFor();
+  await photographWhole(page, "16-work");
+
+  // The agents' runs.
+  await page.goto("/agents");
+  await expect(heading("Agents")).toBeVisible();
+  const approved = page.locator("tbody tr").filter({
+    has: page.getByRole("cell", { name: "Approved", exact: true }),
+  });
+  await approved.first().waitFor();
+  await photographWhole(page, "17-agents");
+
+  // The run whose outcome is Approved, with its steps and its trail.
+  await approved.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/agents\/invoice-coding:[0-9a-f-]{36}$/);
+  await expect(heading("Trail", 3)).toBeVisible();
+  await page.locator("table.run-steps tbody tr").first().waitFor();
+  await photographWhole(page, "18-agent-run");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
 });
 
 // protects=the founder can look at the lender questionnaires as they are drawn: the list with the form under it, and a questionnaire that is open beside it;

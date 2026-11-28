@@ -1,4 +1,4 @@
-// The mark of homeagent and the four icons of the side navigation, drawn
+// The mark of homeagent and the eight icons of the side navigation, drawn
 // here as SVG for this product: no font, image or icon file is used. Each
 // is decoration: it is hidden from assistive technology and holds no text,
 // so a link's name is its words. Their colours come from the style sheet.
@@ -35,6 +35,27 @@ function Icon({ children }: { children: ReactNode }) {
     >
       {children}
     </svg>
+  );
+}
+
+/** A leaf of a calendar with one day marked: today. */
+export function TodayIcon() {
+  return (
+    <Icon>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="1.8" />
+      <path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" />
+      <rect x="8" y="13.5" width="3.2" height="3.2" rx="0.6" />
+    </Icon>
+  );
+}
+
+/** A list with its lines ticked off: the work. */
+export function WorkIcon() {
+  return (
+    <Icon>
+      <path d="M4 6.6 5.6 8.2 8.6 5.2M4 12.6l1.6 1.6 3-3" />
+      <path d="M12 6.8h8M12 12.8h8M4.5 18.8h15.5" />
+    </Icon>
   );
 }
 
@@ -80,6 +101,16 @@ export function QuestionnairesIcon() {
       <rect x="9" y="3.5" width="6" height="4" rx="1.2" />
       <path d="M10.2 11.9a1.9 1.9 0 1 1 2.8 1.7c-.6.3-1 .7-1 1.4" />
       <path d="M12 17.3v.01" />
+    </Icon>
+  );
+}
+
+/** A spark and a smaller one beside it: the agents. */
+export function AgentsIcon() {
+  return (
+    <Icon>
+      <path d="M10.5 4.5 12.3 9.2 17 11l-4.7 1.8-1.8 4.7-1.8-4.7L4 11l4.7-1.8z" />
+      <path d="M18 15.5v4M16 17.5h4" />
     </Icon>
   );
 }
