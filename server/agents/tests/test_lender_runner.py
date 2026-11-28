@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx2
 import pytest
 
-from actions.models import Agent, Proposal
+from actions.models import Agent, CommandResult, Proposal
 from actions.tests.world import World, table_counts
 from agents import model as model_module
 from agents import questionnaire as runner
@@ -236,6 +236,17 @@ def test_stand_in_drafts(desk: Desk) -> None:
         # create_agent, the proposal and the log.
         "command_result": before["command_result"] + 3,
         "audit_entry": before["audit_entry"] + 3,
+    }
+    # Each of the three went out under the key the spec names, so that a
+    # run that is repeated finds them and does nothing twice.
+    assert dict(
+        CommandResult.objects.filter(
+            idempotency_key__startswith="lender-agent:"
+        ).values_list("idempotency_key", "command_name")
+    ) == {
+        "lender-agent:create_agent": "create_agent",
+        f"lender-agent:{questionnaire_id}": FINALIZE,
+        f"lender-agent:log:{questionnaire_id}": "log_questionnaire_draft",
     }
 
     # A staff member who approves the proposal gets the answer sheet with

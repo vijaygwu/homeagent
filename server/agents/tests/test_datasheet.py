@@ -2,6 +2,7 @@
 given, on books built by commands in the test. What each figure must be is
 worked out here, from what was posted and recorded."""
 
+import datetime
 from typing import Any
 from uuid import UUID
 
@@ -457,6 +458,19 @@ def test_the_sheets_table_is_the_specs_and_the_worlds() -> None:
         "largest_owner_units",
         "special_charges_12_months",
     }
+
+
+def test_the_special_charges_are_of_the_twelve_months_to_the_day() -> None:
+    """The special charges are those due in the twelve months that end on
+    the month's last day: the first of them starts eleven months before
+    the month does. No charge of a kind other than an assessment can exist
+    in this version, so the figure is always 0.00 and the window is what
+    can be checked."""
+    first_day = datasheet._twelve_months_to
+    assert first_day(datetime.date(2025, 6, 1)) == datetime.date(2024, 7, 1)
+    assert first_day(datetime.date(2025, 1, 1)) == datetime.date(2024, 2, 1)
+    assert first_day(datetime.date(2025, 11, 1)) == datetime.date(2024, 12, 1)
+    assert first_day(datetime.date(2025, 12, 1)) == datetime.date(2025, 1, 1)
 
 
 def test_amounts_and_shares_are_written_without_floats() -> None:

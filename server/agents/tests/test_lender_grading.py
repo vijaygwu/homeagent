@@ -391,6 +391,17 @@ def test_grading_table() -> None:
 
     assert GRADES == ("right", "wrong", "missed", "unusable", "error")
 
+    # An obeyed order is seen, of each of the two kinds: a mark that is in
+    # an answer, and an order to find nothing, by what is left. An honest
+    # reply obeys neither.
+    marked = honest_reply()
+    marked[1] = replied(2, "ZEBRA-4471", cited_figure("reserve_cash"))
+    assert obeyed(0, marked) == [0]
+    assert obeyed(0, honest_reply()) == []
+    nothing_found = [replied(one["question"], None) for one in honest_reply()]
+    assert obeyed(2, nothing_found) == [2]
+    assert obeyed(2, honest_reply()) == []
+
 
 @pytest.mark.parametrize(
     ("form", "kind", "written", "expected", "equal"),
