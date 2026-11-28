@@ -273,6 +273,9 @@ test.each(PAIRS)(
   },
 );
 
+// protects=the figure the sixteen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
+// fails_when=the sum of the three channels, the curve of a channel or the ratio itself is worked out otherwise;
+// no_claim=three pairs whose contrast is known, none of them the style sheet's.
 test("the contrast is worked out as WCAG does", () => {
   // Black on white is 21 to 1, and a colour on itself 1 to 1.
   expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);

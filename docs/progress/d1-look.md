@@ -4,7 +4,7 @@ Spec: `docs/specs/d1-look-of-the-screens.md`. Branch: `d1-look`, cut from `main`
 
 ## Steps
 
-- 2026-11-27: Read the brief, `CLAUDE.md`, the spec twice, the drawing `docs/design/look.html` as text, decision log `0038`, rules 1 to 6 and the shared conventions of `docs/specs/m0-foundations.md`, rules 7 to 12 of `docs/specs/m1-ledger.md`, the pages and print of `docs/specs/m3-2-board-packet.md`, the pages of `docs/specs/m3-1-owner-portal.md`, the part of `docs/specs/h1-demo-hosting.md` on `make check-prod`, `docs/progress/h1-hosting.md`, and the screens: every file under `web/src/` that is not a test, `web/src/test/`, `web/index.html`, the Playwright, Vite, Biome and TypeScript settings, the `Makefile` and `docker-compose.yml`, and all nine files of `web/e2e/`. Of the page tests, `App.test.tsx`, `SignIn.test.tsx`, `Associations.test.tsx`, `TrialBalance.test.tsx` and `InvoiceInbox.test.tsx` were read whole; of the others, every place that reads the markup beyond roles, names and text, found by searching each file for the ways a test walks the page, and every place that draws `<App />` or `<Root />`. See "Not verified".
+- 2026-11-27: Read the brief, `CLAUDE.md`, the spec twice, the drawing `docs/design/look.html` as text, decision log `0038`, rules 1 to 6 and the shared conventions of `docs/specs/m0-foundations.md`, rules 7 to 12 of `docs/specs/m1-ledger.md`, the pages and print of `docs/specs/m3-2-board-packet.md`, the pages of `docs/specs/m3-1-owner-portal.md`, the part of `docs/specs/h1-demo-hosting.md` on `make check-prod`, `docs/progress/h1-hosting.md`, and the screens: `App.tsx`, `Root.tsx`, `main.tsx`, `session.ts`, `money.ts`, `api/client.ts`, `styles.css`, every file of `web/src/pages/` and `web/src/portal/` that is not a test, `web/src/test/`, `web/index.html`, the Playwright, Vite, Biome and TypeScript settings, the `Makefile` and `docker-compose.yml`, and all nine files of `web/e2e/`. Not read: `web/src/idempotency.ts`, `web/src/api/commands.typecheck.ts` and the generated `web/src/api/schema.d.ts`, of which only the types the new tests use were looked up; the look touches none of the three. Of the page tests, `App.test.tsx`, `SignIn.test.tsx`, `Associations.test.tsx`, `TrialBalance.test.tsx` and `InvoiceInbox.test.tsx` were read whole before the first change; of the others, every place that reads the markup beyond roles, names and text, found by searching each file for the ways a test walks the page, and every place that draws `<App />` or `<Root />`. `AuditLog.test.tsx`, `Bills.test.tsx`, `Bank.test.tsx` and `Owners.test.tsx` were read whole later, after the pages were changed. See "Deviations" and "Not verified".
 - 2026-11-27: The spec's "Current State" holds on `63ea868`, with nothing to report: the six page tests and four browser tests the shell's links break are those of its table, at those lines.
 - 2026-11-27: The founder's session amended the spec while the reading was under way. `docs/specs/d1-look-of-the-screens.md` was taken from `e837b8b` and committed alone as `46972f4`: on paper nothing scrolls, and D1-9 asks that a `section` of a packet has a computed `overflow-x` of `visible`.
 - 2026-11-27: `web/src/look.test.tsx`, the text of `main` of five pages (D1-12), written and run against the pages as they were on `63ea868`, before anything else was changed: 5 passed. Committed alone as `940f427`.
@@ -18,6 +18,10 @@ Spec: `docs/specs/d1-look-of-the-screens.md`. Branch: `d1-look`, cut from `main`
 - 2026-11-27: The style sheet's rules were put in an order in which Biome reports no warning for the file.
 - 2026-11-27: The deliberate breaks, one at a time, each put back: 30, all caught. Two showed a gap, and a test was added for each: see "Deliberate breaks".
 - 2026-11-27: Decision log `0039`, and this file.
+- 2026-11-27: More states of pages were photographed in scratch, each request they need answered by the scratch test itself: sign-up and its refusal, a proposal with its buttons, a refusal and the form that rejects it, a sign-up link in an owner's row, a page that could not be loaded, a replaced section. The screens were also looked at 1280, 1024 and 820 wide, and where the keyboard is.
+- 2026-11-27: The merge gate from a clean state, on `9054726`: `make check` exit 0 in 2,188 seconds, with 1,664 pytest tests, 259 Vitest tests and 18 Playwright tests. See "The two gates".
+- 2026-11-27: `make check-prod` from the same commit, with a clean working tree: exit 0 in 163 seconds.
+- 2026-11-27: The fourteen photographs of the gate's own run were looked at, one by one: see "The photographs". Then `make down`.
 
 ## What the photographs changed
 
@@ -113,6 +117,51 @@ Not changed, by `git diff --name-only 63ea868`: `web/src/pages/BoardPacket.tsx`,
   10. The look is judged by eye, from the photographs `web/e2e/zz-look.spec.ts` writes to `var/look/`. No test compares pictures.
   ```
 
+## The two gates
+
+Both ran on `9054726`, with a clean working tree before and after. The commits after it change this file alone.
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-d1`, in this order and without `make reset`:
+
+1. `make down`: exit 0, in 3 seconds.
+2. `git clean -Xdf -- server web`: exit 0.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 56 seconds.
+4. `make up`: exit 0, in 18 seconds.
+5. `make check`: exit 0, in 2,188 seconds, which is 36 minutes 28 seconds. Another build's containers were running on the machine throughout.
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!`, 354 files already formatted. mypy: `Success: no issues found in 354 source files`.
+- pytest: `1664 passed in 1910.40s (0:31:50)`, as before this piece.
+- Biome: `Checked 77 files in 70ms. No fixes applied.`, with no warning; on `63ea868` it reported three for the style sheet. `tsc --noEmit`: no finding. Vitest: 259 passed in 21 files; 201 in 17 before this piece.
+- `scripts/check_full_world.sh`: all 12 checks hold, after the first load and after the second.
+- `scripts/check_month_close.sh`: `adopt_budget ended executed` and, in the last pass, `(replayed)`; all 55 and all 37 checks hold for each month, and in the last pass all 55 and all 36.
+- `scripts/check_invoice_inbox.sh` and `scripts/check_documents.sh`: the file is the pinned one; 268 documents and 3,083 sections found as written, both times.
+- Playwright: `18 passed (18.6s)`: the nine files that existed, and the four of the look with nine tests. No timing check failed, so none was run a second time.
+- The run left fourteen photographs in `var/look/`, each written at its end, and the working tree as committed.
+
+**`make check-prod`**, from the same commit and a clean working tree, under `homeagent-d1-prod`: exit 0, in 163 seconds. The three loads gained 24,106, 4 and 0 audit entries; `verify_ledger` and `verify_statements` held for both months and `verify_documents` for 268 documents; the probe's five lines each said `probe: ok`; and `web/e2e/smoke.spec.ts`, with its one narrowed line, signed in through Chromium against the production image's built screens: `1 passed (1.1s)`. Afterwards no container and no volume of `homeagent-d1-prod` was left, and the development project's three containers were running as before.
+
+Then `make down`.
+
+## Test counts
+
+No pytest test was added or changed. Vitest: 201 tests in 17 files existed on `63ea868`; 259 in 21 files exist now. Playwright: 9 tests in 9 files existed; 18 in 13 files exist now.
+
+| Layer | New | Where |
+|---|---|---|
+| The shell at every route, the links of both navigations, no request (D1-1 to D1-4) | 16 | `web/src/shell/Shell.test.tsx` |
+| The style sheet read as text: the values, no colour after the first block, the sixteen pairs, no other origin, the parts' look, `main`, paper (D1-5 to D1-7, and D1-1 and D1-9 as text) | 23 | `web/src/styles.test.ts` |
+| The text of `main` of five pages (D1-12) | 5 | `web/src/look.test.tsx` |
+| The pills' classes, the owner's header, the mark on sign-in, the three cards of the owner's pages | 14 | `web/src/pills.test.tsx` |
+| The navigation through the whole app (D1-1 to D1-3) | 1 | `web/e2e/zz-navigation.spec.ts` |
+| A packet on paper (D1-9) | 1 | `web/e2e/zz-print.spec.ts` |
+| 390 by 844, and the sign-in card at 1440 (D1-10) | 3 | `web/e2e/zz-small-window.spec.ts` |
+| The fourteen photographs (D1-13) | 4 | `web/e2e/zz-look.spec.ts` |
+
+Each new test states its card in a comment above it: what it protects, when it fails, and what its passing does not show.
+
 ## Deliberate breaks
 
 After the tests passed, the piece's own code was broken on purpose in 30 places, one at a time, and each was put back. Each break is one exact replacement in one committed file, or one new file, made by a script that stops unless its text matches exactly once and that writes the file's own bytes back. After each, all of Vitest and the four browser files of the look were run, and the working tree was compared with the commit before the next. All 30 were caught. The eleven the spec names are 1 to 11.
@@ -159,7 +208,7 @@ Not broken on purpose, because they are held by a command and not by a test: a d
 
 ## Deviations
 
-- **Not every existing test was read whole before the first change.** The brief asks for all of `web/src/` and `web/e2e/`. Every file that is not a test, every browser test, and six page tests were read whole (`App`, `SignIn`, `Associations`, `TrialBalance`, `InvoiceInbox`, and `AuditLog`, the last after the pages were changed). The other page tests were read where they walk the markup or draw the whole app, found by searching each file. See "Not verified".
+- **Not every existing test was read whole before the first change.** The brief asks for all of `web/src/` and `web/e2e/`. Every file that is not a test, every browser test, and five page tests were read whole before it (`App`, `SignIn`, `Associations`, `TrialBalance`, `InvoiceInbox`), and four more after the pages were changed (`AuditLog`, `Bills`, `Bank`, `Owners`). The other test files were read where they walk the markup or draw the whole app, found by searching each file. See "Not verified".
 - **No run of the whole suite on `63ea868` before the first change.** `main` at that commit was gated by the founder's session. The five new tests of D1-12 were run on the unchanged pages; the 201 existing tests were first run with the shell in place, when exactly the six of the spec's table failed.
 - **One Python command was run on the host**, against the brief: a script of ten exact replacements, which narrowed the queries of the six page tests. Every later script of replacements ran in the `tools` container, and every other Python and Node command ran in a Compose service. The ten replacements are the lines listed under "Edits to existing tests", and were read in `git diff` afterwards.
 - **One line of `.env` was printed**, against the brief: the line that names the Compose project, `homeagent-d1`, which the brief itself states. It was read to make sure every command would act on this project. No other part of the file was read or printed, and no environment and no output of `docker compose config`.
@@ -172,7 +221,8 @@ Not broken on purpose, because they are held by a command and not by a test: a d
 
 ## Not verified
 
-- **The tests that were not read whole.** `Bills.test.tsx`, `Bank.test.tsx`, `Owners.test.tsx`, `Statements.test.tsx`, `BoardPackets.test.tsx`, `BoardPacket.test.tsx`, `Documents.test.tsx`, `PortalApp.test.tsx`, `client.test.tsx`, `idempotency.test.ts` and `money.test.ts` were read in part. All of them pass unchanged, but for the lines listed above.
+- **The tests that were not read whole.** `Statements.test.tsx`, `BoardPackets.test.tsx`, `BoardPacket.test.tsx`, `Documents.test.tsx`, `PortalApp.test.tsx`, `client.test.tsx`, `idempotency.test.ts` and `money.test.ts` were read in part: their helpers, every line that walks the markup, and every test that draws the whole app. All of them pass unchanged, but for the one line of `Statements.test.tsx` listed above.
+- **Three files of `web/src/` that are not tests**: `idempotency.ts`, `api/commands.typecheck.ts` and the generated `api/schema.d.ts` were not read. None is changed.
 - **Paper.** Print is checked by the styles a browser computes under print media, and by reading the style sheet. Nothing was printed, and no print preview was looked at.
 - **Another browser than Chromium**, and Chromium older than the Playwright image's. `:where()` and `text-wrap: balance` are the two rules a browser may lack (decision log `0039`, item 14).
 - **The look with a font that has weights.** The browser of the photographs has no Inter, and its own sans-serif, WenQuanYi Zen Hei, has one weight: a heading, a total and a name are set at 600 to 700 and are drawn like any other text there. The drawing photographed in the same container looks the same. On a machine with Inter, or with a system font of several weights, they are heavier than in the photographs; that was not seen.
@@ -180,4 +230,40 @@ Not broken on purpose, because they are held by a command and not by a test: a d
 - **The keyboard's outline in a browser.** The rule is read as text by a test, and was seen in three scratch photographs: a side link, a link of a page and a button in a row.
 - **A screen reader.** The names of the two navigations, `aria-current` and the hidden mark and icons are held by tests; none was listened to.
 - **Every state of every page in a photograph.** Looked at: the fourteen, and in scratch a row's two forms on the bills, the bank with no statement, three of the four statements, a packet's eight sections and its notice of a newer version, a search and a hit in a replaced section, a replaced section, an email that needs a person, a proposal with its two buttons, a refusal under them and the form that rejects it, a sign-up link in an owner's row, a trial balance that could not be loaded, the owner's two sign-in pages, sign-up with its two fields and with the server's two reasons, a dead sign-up link and a wrong password. The requests those states need were answered by the scratch test itself, so no command reached the server. Not looked at: a page while it loads, a page with nothing to list, a bank account that is not reconciled or needs reconciling again, books out of balance, and the packets' form when a result is not known.
-- **The lender questionnaire's page**, which is on another branch and was not read.
+- **The lender questionnaire's page**, which is on another branch and was not read, and the merge with that branch.
+- **`make check` on `main` after the merge**, which is the founder's session's to run.
+
+## For the founder to decide
+
+1. **The text for `CLAUDE.md`** above.
+2. **A row's own button.** On the bills and the owners it stands on the tint and is not filled with `--primary` (decision log `0039`, item 22). Photographs `04` and `09` show it. If it is to be filled, one rule of the style sheet goes: `td button.primary`.
+3. **How the look reads with a real font.** The photographs are taken in a browser whose font has one weight, so nothing in them is bold. The founder's own browser draws headings, totals and names heavier. `make up` and `http://localhost:<HA_WEB_PORT>` show it.
+4. **The photographs are of the window**, 1440 by 960, and a long page is cut at its foot (decision log `0039`, item 31).
+5. **Which words are pills beyond the spec's list**: an audit entry's outcome and "Replaced" on a search hit (item 24). And that a state in a sentence is a line on the amber tint: "Needs a person: …", "Replaced by …" and the notice of a newer packet (item 25).
+6. **The merge with the lender questionnaire's branch.** Four things meet there. Its link on the associations page changes the text that `web/src/look.test.tsx` holds for that page, which the spec leaves to whoever merges. Its change to `InvoiceInbox.test.tsx:724-726` stands beside lines 722 to 731, which this piece narrowed. Its page takes the look then: a table of it wants `div.table-card` around it, and if it is a page of an association it wants a tab in `web/src/shell/Shell.tsx` and a row in the lists of `Shell.test.tsx` and `zz-navigation.spec.ts`. And its rules at the end of the style sheet will stand after the block for paper, and must write no colour, or `styles.test.ts` fails.
+7. **A page's own links stay under its title**, beside the navigation and the tabs that now lead to the same places. The spec keeps them; a later piece may take them away, and the tests that follow them with them.
+8. **`make check` now writes fourteen files into `var/look/`** each time it runs, on `main` too after the merge. The folder is ignored by git.
+
+## The photographs
+
+The fourteen are in `var/look/`, which git ignores, written by the gate's own run of `web/e2e/zz-look.spec.ts`. Each is the window, 1440 by 960, from the top of the page. All fourteen were looked at after that run. The browser that takes them has no Inter and one weight of its own font, so nothing in them is bold, neither in the drawing photographed in the same container.
+
+Five are screens the drawing has. How each differs from it, and why:
+
+1. `01-sign-in.png`. The mark stands alone above "Sign in", without the word "homeagent" beside it, and there is no line under the heading and no small print under the button: the page says none of those words. The fields are empty and 14px.
+2. `02-associations.png`. No line under the title, no "Made-up data", no filters for kind and state, no labels over the links of the side navigation, no count beside "Invoice inbox" and no round badge beside the email: words and counts the app does not have. The page's two links stand under the title. The row links are links with a dot between them and not pills, and the kind is in upper case, both as the spec says. There are fifty rows where the drawing has ten.
+3. `03-trial-balance.png`. The tabs stand above the title, where the shell draws them, and the title is "Trial balance" with the association's name as a smaller heading under the page's link: the drawing has the association's name as the title, with a badge, a line of its kind, state and units, and crumbs above. "In balance" is under the tables, below the window's foot, and not at the top right. The month is "2025-02" under "Month", as the page writes it. "Closed" is a green pill, by the spec's table, where the drawing's is the quiet one. A fund's head has no count of accounts, an opening balance reads "253,077.34 Dr", and the row of totals says "Total": the page's own words.
+4. `13-invoice-inbox.png`. The list is a table of four columns in its card, as the tests hold it, and not a stack of blocks; it is wider than the drawing's, and the sender is small and quiet. There is no line under the title, no counts at the top right, no blue box that says what the agent did and no ring that says "8/8". The email has its head, From, Received and Status, and its body, which the drawing leaves out. "Coding" stands where the drawing's table has the two headings "Field" and "What the agent read". The email shown is the approved one, as the spec asks, so there are no buttons under the list of ticks.
+5. `14-owner-home.png`. The bar runs across the whole window and holds the company's name, with no mark, the owner's name where the drawing has an email, and Sign out. The heading is the home's label and street, with the association under it. The balance is the page's whole sentence, set large in its card, with no label "Balance", no "Owed today" and no list under it. The address to sign in again stands at the foot.
+
+Nine are screens the drawing does not have. Each is built from the drawing's parts, and differs from it only in that:
+
+6. `04-bills.png`. The tabs, a filter, one table in a card, a pill for each status, and a row's own button on the tint, where the drawing has no button in a row.
+7. `05-bank.png`. Two filters and the month's pill, the four figures of the reconciliation in a card with "Reconciled" and "In balance" as pills under them, and the statement in a card with its caption as the head.
+8. `06-statements.png`. Each fund is a card with its name as the head; "Assets", "Liabilities" and "Fund balance" are bands inside the table, and a subtotal has the ground of a heading.
+9. `07-packets.png`. The list in a card, and the form that makes a packet in a card of its own, with its filled button.
+10. `08-packet.png`. The page's links first, then Print, then the cover as a card with the association's name as the page's one title, and each section as a card under it.
+11. `09-owners.png`. The address owners sign in at, then one table in a card, with a pill where the access is a state and plain text where it is the sentence that begins "Invited".
+12. `10-documents.png`. The search in a card, the list in a card with the shown document marked, and the document in a card.
+13. `11-document.png`. The same page at a document's own address: the first of the list, so it reads as the one before.
+14. `12-audit-log.png`. Two filters, and one table in a card with each outcome as a quiet pill.
