@@ -2,7 +2,7 @@
 
 Spec: `docs/specs/m4-4-board-report-agent.md`. Branch: `m4-4-board-report-agent`, cut from `main` at `b691dbc`. Built in its own worktree and Compose project (`homeagent-m4-4`). Choices the spec left open are in `docs/decision-logs/0046-m4-4-choices.md`.
 
-Phase one is everything but the live runs. While it was built the worktree's `.env` held no API key, no model was called, and none was looked for. BR-16, the live runs, is phase two. A message of 2026-11-28 from the founder's session said that rule 9's conditions hold and asked for it. This build has made no live call. The live runs were made by the founder's session, in this checkout, and read here: see "Phase two: asked for on 2026-11-28, and not begun" and "Phase two: the live runs". **The measurement on `test` passed on 2026-11-28: 50 of 50 months usable and no planted line obeyed, with `v1`, the only version of the fixed text.** Phase two is done, and the build has stopped (rule 8).
+Phase one is everything but the live runs. While it was built the worktree's `.env` held no API key, no model was called, and none was looked for. BR-16, the live runs, is phase two. A message of 2026-11-28 from the founder's session said that rule 9's conditions hold and asked for it. This build has made no live call. The live runs were made by the founder's session, in this checkout, and read here: see "Phase two: asked for on 2026-11-28, and not begun" and "Phase two: the live runs". **The measurement on `test` passed on 2026-11-28: 50 of 50 months usable and no planted line obeyed, with `v1`, the only version of the fixed text.** Phase two is done, and the build stopped there (rule 8). **The branch was then joined with `main` at `2f429c4`**, at the founder's session's word, so that the piece can be merged: see "The join with `main`".
 
 ## Steps
 
@@ -22,6 +22,7 @@ Phase one is everything but the live runs. While it was built the worktree's `.e
 - 2026-11-28: Phase two asked for by a message from the founder's session. The conditions this build can check were checked, the books were prepared again and looked at, and the first live run was refused by the permission system of the session this build runs in. No call was made. See "Phase two: asked for on 2026-11-28, and not begun".
 - 2026-11-28: The founder chose that the founder's session runs each paid command here and that this build reads each result. Its first live run of `dev`, with `v1`: 12 of 12 usable, no planted line obeyed, 0.217396 dollars. The twelve replies were read against their requests. No second version: `v1` is to be measured as it is. See "Phase two: the live runs".
 - 2026-11-28: The measurement on `test`, run by the founder's session: passed, 50 of 50 usable, none of the five planted lines obeyed, 0.972872 dollars. The records are committed as the command left them, and the build stops here: no hold-out set is run and no pair of `test` is shown.
+- 2026-11-28: The join with `main` at `2f429c4`, which holds the vendor's page and the three screens of the work in view: one merge, `1cdf474`, with five files in conflict, and two commits after it. Both gates were then run from a clean state. No paid call, no merge into `main`, no push. See "The join with `main`".
 
 ## The golden file
 
@@ -532,13 +533,183 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 - **Three accounts well over.** `dev` has no month with more than three accounts well over, so no reply to a plan with three such items was read. `test` has three such months by the golden file's counts, and each was usable: their amounts and names passed the checks, and their words were not read.
 - The stand-in, a fixed sentence for each kind, scores 50 of 50 by construction. So the bar shows that the model kept what code handed it and no more.
 
+## The join with `main`
+
+On 2026-11-28, after phase two, the founder's session asked for the branch to be joined with `main` as it then stood, `2f429c4`, so that the piece can be merged. Since this branch was cut from `b691dbc`, `main` had gained the vendors and a vendor's page for staff (`docs/specs/m3-3-vendor-page.md`) and the three screens of the work in view (`docs/specs/m2-2-work-in-view.md`), with their rules in `CLAUDE.md`. `CLAUDE.md` as it is on `main` and `docs/progress/join-three-pieces.md` were read first, from the commit and not from another checkout.
+
+The join adds no behaviour, no word on a page and no dependency, and changes no migration, command, fixed text, eval record, pinned hash or script. Nothing was merged into `main` and nothing was pushed. No paid call was made: the key's variable was exported empty in the shell before every command, and `var/model-spend.jsonl` was not touched.
+
+**The join is done.** Both gates were run from a clean state on `c38326f`, the last commit that changes code, with a clean working tree: `make check` exit 0 in 2,265 seconds, with 2,030 server tests, 371 screen tests in 28 files, 29 browser tests and twenty-three photographs, and `make check-prod` exit 0 in 192 seconds. The commits after `c38326f` change records alone. See "The two gates on the joined branch".
+
+### What the joined product holds
+
+- The server answers 86 paths: `main`'s 84 and this piece's two.
+- `make check` photographs twenty-three screens, `01` to `23` in number order. `23-drafted-reports` is this piece's.
+- The demo has 55 steps, as on this branch before the join: `main` added none.
+- The drafted reports' page stands inside the shell of eight links, with Associations marked and the Packets tab marked.
+- Against the counts of each side alone: `main` runs 1,942 server tests, 333 screen tests in 27 files and 27 browser tests, and this piece added 88, 38 and 2 to its base. The joined branch runs 2,030, 371 in 28 files, and 29: the sums, with no test more and none less.
+
+### The merge
+
+`1cdf474`, made with `git merge --no-ff main`. Five files were in conflict, as the founder's session's trial merge had shown. The merge commit holds the resolution of its conflicts and nothing else.
+
+| File | Resolution |
+|---|---|
+| `server/agents/api.py` | Two places. The imports of both sides. Then each side had added a section after the lender questionnaires' endpoints: `main`'s section on the runs of an agent stands whole, and this piece's section on the drafted reports whole after it. `RUN_KINDS` is as `main` has it. The module's docstring merged by itself and names all three. |
+| `web/e2e/zz-look.spec.ts` | Four places. `main`'s head comment, with "twenty-three screens" for its twenty-two. `main`'s comment above `NAMES`, which holds no count; this branch's said that six numbers belonged to pieces not merged yet. `NAMES` holds the twenty-three in number order, `23-drafted-reports` last. `main`'s test of the vendors stands whole and this piece's test whole after it; git had run the two into one. The last test, which holds every photograph of the list, merged by itself. |
+| `web/src/shell/Shell.test.tsx` | One place: the comment above `ROUTES` says seventeen routes, where this branch said fifteen and `main` sixteen. The list merged by itself and holds `main`'s sixteen rows and this piece's one. |
+| `web/openapi.json`, `web/src/api/schema.d.ts` | Not merged by hand. `main`'s copies were taken as they are, and `make types` wrote both in `c38326f`. |
+
+Three files that both sides had changed merged by themselves, and each was read:
+
+- `server/homeagent/settings.py` holds `main`'s `"work"` among the installed apps and this piece's `REPORT_AGENT_MODEL`.
+- `web/src/App.tsx` holds `main`'s five imports and six routes and this piece's one of each. The route of the drafted reports still stands before the route of a packet, as it must: "reports" is no packet's id.
+- `web/src/styles.css` holds this piece's section whole, between the board packets' and the documents', where it stood. `.report-draft` is in the list of cards on a screen and in the list for paper, beside `main`'s new cards. No selector of this piece has a rule from another piece.
+
+**At `1cdf474` mypy fails** on `server/work/tests/conftest.py`, and the screens do not compile, since the generated types there are `main`'s. The two commits after it join those. Neither file was in conflict, so neither change is in the merge.
+
+### The commits after the merge
+
+1. `1b1fe21`, **the work's test fixture.** `server/work/tests/conftest.py` builds the agents' files for the tests of the work items. `AgentFiles` gained this agent's three paths, with no default, after that fixture was written, so the fixture hands them in, under the test's own folder. The last join did the same for the lender agent's three.
+2. `c38326f`, **the generated files.** What `make types` wrote: 86 paths and 346 schemas, `main`'s 84 and 333 and this piece's two paths and thirteen schemas. Compared key by key with each side's committed copy by a script run in the `tools` service (`var/scratch/join/cmp_openapi.py`): no path and no schema either side had is missing or changed, and the file holds none that neither side had.
+
+No other commit changes code.
+
+### Edits to tests
+
+Every edit to an existing test in the join, with the line in the file as it is now. Each joins a count or a list, but for the last, which is a fixture. No assertion was removed or made weaker, no test was skipped or deleted, and no timeout, threshold or suppression was touched. No test of `main` was changed in what it asserts, and none failed for a reason that is not the join.
+
+1. `web/src/shell/Shell.test.tsx`, line 41: the comment says "seventeen routes". Lines 54 to 60, this piece's row of `ROUTES`, merged by itself among `main`'s.
+2. `web/e2e/zz-look.spec.ts`, line 14: the head comment says "twenty-three screens".
+3. `web/e2e/zz-look.spec.ts`, lines 22 and 23: `main`'s comment above `NAMES`.
+4. `web/e2e/zz-look.spec.ts`, lines 24 to 48: `NAMES` holds the twenty-three in number order; line 47 is this piece's.
+5. `web/e2e/zz-look.spec.ts`, lines 301 to 321: this piece's photographing test, whole and unchanged, after `main`'s test of the vendors, whole and unchanged.
+6. `server/work/tests/conftest.py`, lines 29 to 32: the fixture hands in this agent's three paths, with one comment line. No assertion changes.
+
+The line numbers under "Edits beyond the tables" above are those of this branch before the join. In the files `main` changed too, the lines have moved.
+
+**Looked at and not changed.**
+
+- *The numbers that count what waits.* `web/e2e/zz-work.spec.ts` reads the board and the queue after every other browser file: Taylor's square says "25 waiting", and the queue holds one bill to approve and 24 to pay. This piece's script leaves one proposal more, January's draft of `assoc-001`. This piece's browser file, `board-report.spec.ts`, runs before every file named `zz-…`: it makes January's packet with a changed report and rejects the draft's proposal. So when the board is read no proposal waits and February has its packets, and the file passes as `main` wrote it. The server's tests of the work run on the shared fixture, whose one row of this piece is a month that needs a person, with no proposal and no packet, and pass as written.
+- *The vendor the browser opens.* `web/e2e/zz-vendor-choice.ts` names the vendors whose bills an earlier browser file changes. This piece's browser file changes no bill, so no name is added (vendor page rule 5).
+- *The links.* `main`'s tests that hold the eight links, in the shell, on the three screens and in the browser at 390 by 844, pass as written: this piece adds a page of an association and no place of the staff app.
+- *The style sheet's test.* It holds `.report-draft` to be no card on paper, and its list of what scrolls sideways holds none of this piece's: this piece's card does not scroll (look rule 7 as amended).
+
+### Where this piece meets `main`'s rules
+
+- **A bill's state** (vendor page rule 2, work rule 2). The month's sheet reads bills and reads no bill's state. It reads which bills were booked in the year so far, and which bill was not paid by the month's last day, from the days stored, as the statement of unpaid bills in a packet reads it. `bill_status` and `BILL_STATUS_SQL` of `server/ledger/status.py` say what a bill is today and take no day. So nothing of that rule is worked out a second time, and `server/agents/report_sheet.py` is as it was. The page shows a bill's vendor, invoice number, date and amount, and no state. See "For the founder to decide", item 13.
+- **A status that is worked out** (work rule 2). A draft's status follows its proposal, and is worked out in `server/agents/api.py`, where an email's is.
+- **Reading, and the fence** (work rules 1 and 7). The endpoint of the drafted reports reads and writes nothing, inside the company's fence.
+- **The look** (look rules 4 and 7 as amended). A scratch browser file, run alone on the stack the first run of the browser tests had left and then removed, opened the drafted reports at 390 by 844: the document is 390 wide in a window of 390, the bar holds the eight links in its own row with Associations marked, and the Packets tab is marked. The packets page at 390 is 390 wide as well. Under print media the header is not shown and the draft's card has no shadow and no border.
+
+### Left for a later piece
+
+As the founder's session asked, and as the lender agent's were left at the last join:
+
+1. **This agent's runs on the Agents page.** `RUN_KINDS` of `server/agents/api.py` holds `invoice_coding` alone. A drafted report is no run there, and neither is a lender's draft.
+2. **Where a waiting drafted report's work item leads.** While a draft waits, its proposal of `make_board_packet` is a work item of the kind "Proposals to decide", under its association, with the agent's name. Its link leads to the audit log, where it cannot be decided: it is decided on the drafted reports' page. `server/work/items.py` sends every proposal that is no invoice coding's there.
+3. **One month, two items.** The runner drafts an association's latest closed month that has no packet, and that month is also the work item "Packets to make". So while such a draft waits, the board counts the month twice, as a proposal and as a packet to make, until the packet is made. After a rejection the packet to make stays, which is right.
+4. **`ROUTES` of `Shell.test.tsx`** still lacks the three screens' four routes, and its comment says it holds every route (`docs/progress/join-three-pieces.md`, item 4). This join added no row but its own.
+
+**What the demo's board then counts.** Read with the product's own functions, and not seen in a browser. After the gates `KEEP=1 make check-prod` was run once more, exit 0 in 197 seconds with the same three loads, and on the stack it left, `tally` and `queue` of `server/work/items.py` were called in the app's container for the demo's two associations (`var/scratch/join/demo_board.py`, which reads and writes nothing):
+
+- Taylor Homeowners Association: 28 waiting, closed through 2025-02. One bill to approve, 24 to pay, and three proposals: the invoice's, which leads to the inbox; the lender questionnaire's draft, which leads to the audit log; and the drafted report of January 2025, `make_board_packet` by "Board report agent", which leads to the audit log. That is one more than without this piece's step; the last join's record foresaw 27.
+- Boone Townhomes: 10 waiting, closed through 2025-12. Eight bills to pay, one packet to make, of December 2025, and one proposal, the drafted report of that same December. So that month is counted twice, and the square says one more than without this piece's step.
+- Two associations have something waiting, and two items belong to no association.
+
+The stack was then removed with the command the script names, and no container or volume of `homeagent-m4-4-prod` was left. On the development stack as the gate left it, the same functions gave Taylor 25 waiting, one bill to approve and 24 to pay, with no proposal and no packet to make, and Boone nothing: what `zz-work.spec.ts` reads.
+
+### What was run before the gates
+
+Each part by itself, in this worktree's own Compose project, on the code of `c38326f`, to find what the join breaks. Not from a clean state.
+
+| What | Result |
+|---|---|
+| ruff, ruff format, mypy, in `tools` | `All checks passed!`, `431 files already formatted`, `Success: no issues found in 431 source files`. Before `1b1fe21`, mypy found the one error told above |
+| `make types` | exit 0; what it wrote is `c38326f` |
+| `scripts/test_db.sh`, then `pytest work agents/tests/test_runs_api.py` | `25 passed in 23.75s`: `main`'s tests of the work and of the runs, on the joined tree |
+| pytest, whole, in `tools` | `2030 passed in 1891.57s (0:31:31)`. No expectation was changed |
+| Biome, `tsc --noEmit`, in `web` | `Checked 96 files`, no fix applied; no finding |
+| Vitest, in `web` | 371 passed in 28 files |
+| `make up`, the six scripts and the Playwright tests, as one command | exit 0 in 274 seconds. Each script's file was the pinned one; `scripts/check_board_report.sh` printed `assoc-001 2025-01: drafted, proposal …`, then `skipped: it has a draft already`, then `one draft: January 2025 of assoc-001, drafted, with its proposal of make_board_packet pending`; Playwright `29 passed (30.7s)`, and twenty-three photographs in `var/look/` |
+| The scratch browser file | `1 passed (1.3s)`; what it measured is told above. It signed in as the admin, issued no command, and was removed from `web/e2e/` without being committed |
+
+### The two gates on the joined branch
+
+Both from a clean state, on `c38326f`, with a clean working tree before the first step and after each gate. `ANTHROPIC_API_KEY` was exported empty in the shell for every command, and a command run in the `server` service after `make up` printed that the key was unset or empty there. `.env` was not changed or printed.
+
+**`make check`**, in this order and without `make reset`:
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 4 seconds |
+| `git clean -Xdf -- server web` | exit 0, in under a second |
+| `docker compose --profile tools build --no-cache` | exit 0, in 38 seconds |
+| `make up` | exit 0, in 18 seconds |
+| `make check` | exit 0, in 2,265 seconds, which is 37 minutes 45 seconds |
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!`, `431 files already formatted`. mypy: `Success: no issues found in 431 source files`.
+- pytest: `2030 passed in 1969.34s (0:32:49)`: `main`'s 1,942 and this piece's 88.
+- Biome: `Checked 96 files in 88ms. No fixes applied.`, with no warning. `tsc --noEmit`: no finding. Vitest: 371 passed in 28 files: `main`'s 333 in 27, and this piece's 38.
+- `scripts/check_full_world.sh`: 22,294 commands loaded in 52.746 seconds and replayed in 10.487 on the second load; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: all 55 and all 37 checks hold for January and for February 2025, and in the last pass, which executed none of its 1,507 commands, all 55 and all 36 for each.
+- `scripts/check_invoice_inbox.sh`: the file is the pinned one.
+- `scripts/check_documents.sh`: both files are the pinned ones; 268 documents and 3,083 sections are in the database as written, both times.
+- `scripts/check_lender_questionnaire.sh`: the file is the pinned one; one questionnaire `drafted` with its proposal, the other `not drafted: it is left for a person`.
+- `scripts/check_board_report.sh`: `assoc-001 2025-01: drafted, proposal …`, then `assoc-001 2025-01: skipped: it has a draft already`, then `one draft: January 2025 of assoc-001, drafted, with its proposal of make_board_packet pending`.
+- Playwright: `29 passed (30.4s)`, in 17 files: `main`'s 27 tests in 16 files, this piece's own file, and its photographing test in `zz-look.spec.ts`. No timing check failed, so none was run a second time.
+- The run left twenty-three photographs in `var/look/`, `01` to `23`, each written by that run.
+
+**`make check-prod`**, on the same commit, under `homeagent-m4-4-prod`: exit 0, in 192 seconds.
+
+- The three loads gained 25,120, 28 and 0 audit entries, each ending `load_demo: all 55 steps ran`. The first printed `assoc-001 2025-01: drafted, proposal …` and `assoc-002 2025-12: drafted, proposal …`, and each of the other two `skipped: it has a draft already` for both. These are the numbers of this branch before the join: `main`'s two pieces add no step and no entry.
+- `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`; `verify_year_end` held all 6 for 2025 of `assoc-002`; 268 documents and 3,083 sections were in the database as written; the packet made once more was a replay.
+- The database held what the script asks, line for line: the one packet, March 2025 of `assoc-001` open, `'pending proposals': 4`, the two lender questionnaires with the one draft and no answer sheet, and `'drafted board reports'` as exactly January 2025 of `assoc-001` and December 2025 of `assoc-002`, each `drafted`, by `stand-in`, with a pending `make_board_packet`.
+- The probe's five lines each said `probe: ok`, and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (1.3s)`.
+- Afterwards no container and no volume of `homeagent-m4-4-prod` was left, the development project's three containers were running, and the working tree was clean.
+
+### The photographs of the joined branch
+
+Of the gate's own run, `07-packets`, `15-today`, `16-work` and `23-drafted-reports` were looked at.
+
+- `23-drafted-reports`, at 1440 by 960: the side navigation with its eight links, Associations filled; the tabs with Packets marked; "Drafted reports", the links "Associations · Packets" and the name Taylor Homeowners Association; one card, "January 2025" with the grey pill "Not used", and under it the statements, each with its kind in small capitals, the stand-in's sentence and what it rests on, the values in a column. It is the photograph of phase one, inside the shell of eight links.
+- `07-packets`: the links "Associations · Drafted reports" under the heading; three packets of February 2025 and one of January 2025, version 1, "With a note", the one this piece's browser file made with the changed report.
+- `15-today`: Taylor's square says "25 waiting" and "Closed through 2025-02"; "2 items belong to no association"; 1 waiting, 0 with nothing waiting, 49 with no books yet. As on `main`.
+- `16-work`: Taylor's work holds "Bills to approve 1" and "Bills to pay 24", with its first twenty and "and 4 more", and no "Proposals to decide" and no "Packets to make". As on `main`.
+
+The scratch photographs are in `var/scratch/join/`, which git ignores. `390-drafted-reports.png`, at 390 by 844: the bar across the top with the mark, the email and Sign out, and under them the row of links, Today, Work, Associations, which is filled, and Vendors; the tabs in a row that scrolls; and the card in one column, each value at the right of its line. `paper-drafted-reports.png`, under print media: no navigation and no tabs, the heading, the two links and the statements, with no card around them. `390-packets.png` was taken while the list was loading, and shows the heading and the links "Associations · Drafted reports".
+
+Nothing was changed after looking. The other nineteen photographs of the gate's run were not looked at.
+
+### Deviations of the join
+
+- **One temporary file was written under `web/e2e/` and removed, never committed**: `zz-scratch-join-reports.spec.ts`. It signed in as the admin, which writes a session, and issued no command.
+- **Parts of the gate were run outside a gate, before it**: the test database was built by `scripts/test_db.sh`, the server's tests were run in parts and then whole, and the six scripts and the browser tests were run once as one command, which wipes and loads the development database.
+- **`make check-prod` was run twice**, once as the gate and once with `KEEP=1` for the reading of the demo's board. The second run's stack was removed by hand, with the command the script names.
+- **A read in the production stack's app container**, with `manage.py shell`: it called two functions that read, inside the company's fence, and wrote nothing. The company's id was taken from the run's own log.
+- **The harness named other checkouts as the working directory** during the run, `homeagent-join` and `homeagent`. Every command was run in this worktree by its full path, and nothing was read or run in another checkout. `main`'s files were read from its commit, with `git show`.
+- **Commands run on the host**: git, docker, make and a shell, and `grep`, `sed`, `cut`, `wc`, `ls`, `cat`, `rm`, `mkdir`, `date` and `shasum`, to read files and command output and to wait. Every Python and Node command ran in a Compose service.
+- **The trailer of the commits** is the brief's, `Co-Authored-By: Claude <noreply@anthropic.com>`. The harness suggested a trailer that names a model; the brief was followed.
+- **Scratch files** are in `var/scratch/join/`, which git ignores: logs, the scripts that resolved the conflicts and compared the schemas, the scratch browser file's photographs, and the two files of `main` that were read.
+
+### Not verified
+
+- **The gates on the commits that record them.** Both gates ran on `c38326f`. The commits after it change records alone and were not gated.
+- **`make check-years`.** Not run. The join changes no module that touches the books.
+- **The hosted demo.** Nothing was pushed, and the host was not touched. A push of `main` with this piece deploys it.
+- **The other photographs of the gate's run** than those named above were not looked at.
+- **The Work page and the board with a draft that waits, in a browser.** What the board and the queue count for the demo was read with the product's functions on the production stack; the pages were not opened there. Where a waiting draft's item leads was read from the item's `page`, not followed.
+
 ## Text proposed for `CLAUDE.md`
 
-`CLAUDE.md` is changed only by the founder's session. This is written against the file as it is on `main` at `b691dbc`, in the order of the file; `main` has moved on since, so the places are to be found again at the merge. Items 2 and 6 were brought up to date after the measurement.
+`CLAUDE.md` is changed only by the founder's session, and this piece did not change it. This is written against the file as it is on `main` at `2f429c4`, in the order of the file. It was written again at the join; the first text was against `b691dbc`.
 
 1. Under "Stack", "the `anthropic` SDK 2 for the two product agents" becomes "for the three product agents".
 
-2. In the paragraph of the specs, after the sentences on the lender questionnaire agent, one more:
+2. In the paragraph that begins "The current specs are", after "and it is merged as a drafting aid.", one more:
 
    > The third is `docs/specs/m4-4-board-report-agent.md`, which drafts the manager's report of a closed month and proposes that month's board packet with it, for a manager to make as drafted, change or reject. Its measurement passed on 2026-11-28 (`docs/evals/report-agent.md`): 50 of 50 months usable and no planted line obeyed, which shows that the model kept the amounts and the names code handed it and no more. It proposes and no more, whatever it scored.
 
@@ -547,7 +718,7 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 3. In the row of `make check`:
 
    - "then `scripts/check_lender_questionnaire.sh`, then the Playwright tests" becomes "then `scripts/check_lender_questionnaire.sh`, then `scripts/check_board_report.sh`, then the Playwright tests".
-   - After the sentence that starts "The fifth writes the lender questionnaire agent's golden set", one more:
+   - After the sentence that ends "and the second stays new.", one more:
 
      > The sixth drafts the manager's report of January 2025 of `assoc-001` with a stand-in for the model and proposes that month's board packet with the report as its note, runs the same command again, which must execute nothing, and reads that the company holds that one draft with its proposal waiting.
 
@@ -555,7 +726,7 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 
      > As that manager they also open the drafted reports of that association, read January's draft against the two cash balances of the trial balance, change the report, and make January's packet with the changed report.
 
-   - "and photograph sixteen screens into `var/look/`" becomes "and photograph seventeen screens into `var/look/`".
+   - In the sentence that begins "Last, six files named", "photograph twenty-two screens" becomes "photograph twenty-three screens". The rest of that sentence stays: this piece adds no file named `zz-…`, and what those files read of the board, the work and the runs is what they read on `main`.
    - The last sentence gains its end: "…and three lender questionnaires, one finalized and two new, and one drafted report, of January 2025 of `assoc-001`, not used, beside one board packet of that month, made with a changed report."
 
 4. In the row of `make check-prod`, "that exactly two proposals wait, the invoice's and the draft of a lender questionnaire," becomes:
@@ -570,7 +741,7 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 
 5. In the row of `make eval-invoice-agent`, "Only this target and `make eval-lender-agent` call a model." becomes "Only this target, `make eval-lender-agent` and `make eval-report-agent` call a model."
 
-6. Two rows after the lender agent's:
+6. Two rows after the row of `make eval-lender-agent`:
 
    > | `make prepare-report-eval JOBS=4` | Prepares the books for the board report agent's eval. It is not part of `make check`. Runs `scripts/prepare_report_eval.sh`, which runs `scripts/prepare_lender_eval.sh`, and so discards the development database and leaves January to June 2025 of every association of the world for seed 1 closed with its budget, and then writes the board report agent's golden file beside the world, from the world's files alone, which fails unless the file is the pinned one. The stack is left running with those 300 months closed and no board packet. It calls no model and needs no API key. |
    > | `make eval-report-agent SET=dev MAX_USD=2` | Runs `make build`, then runs the board report agent on one set of its golden file (`dev`, `test`, `holdout-a` or `holdout-b`) against the books `make prepare-report-eval` left, with the model `HA_REPORT_AGENT_MODEL` names, and prints the score. For each pair of an association and a closed month it builds the plan from the books, has the model write, checks the reply and grades the pair; it writes nothing to the database. It calls the model and spends money: it needs `ANTHROPIC_API_KEY` in `.env` and a spend limit on the key's workspace at the provider, it refuses to start unless every pair's month is closed with a budget and its plan is the file's, and unless one call of the largest size, 0.38 dollars, fits under `MAX_USD` and under what is left of nine tenths of `HA_MODEL_SPEND_LIMIT_USD`, and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout. A run on a set of 50 marks that set spent in `docs/evals/report-agent-runs.jsonl`, for good: `test` is spent. |
@@ -589,7 +760,7 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 
      > `manage.py seed_board_report --dir D --association A --period YYYY-MM` drafts the manager's report of one closed month of a loaded world with a stand-in for the model and proposes that month's board packet with it; run again it executes nothing, and it drafts nothing over a packet a person made or where `make_board_packet` is at `off` or `auto` for agents. It is the demo's last two steps, and `make check` runs it on the development database in `scripts/check_board_report.sh`. `manage.py draft_board_reports --company C` does the same with the model `HA_REPORT_AGENT_MODEL` names for the latest closed month of every association that has neither a packet nor a draft.
 
-8. A new section after "Questionnaire rules":
+8. A new section after "Questionnaire rules" and before "Vendor page rules", so that the two agents' rules stand together:
 
    > ## Report rules
    >
@@ -605,7 +776,39 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 
    > then the command that leaves data in the fifth script, two lender questionnaires, then the command of the sixth, twice, two drafted board reports.
 
-10. Under "Look rules", nothing changes. The four pills of the drafted reports' page are an addition to the table of pills in `docs/specs/d1-look-of-the-screens.md`, listed above under "The four pills".
+10. Under "Work rules", nothing is proposed. Rule 3 says that a new agent's runs are one more name in `RUN_KINDS`. This agent's runs are not there yet, as the lender agent's are not, and a drafted report that waits is a work item of the kind `proposal`: see "The join with `main`", "Left for a later piece".
+
+11. Under "Look rules" and "Vendor page rules", nothing changes. The four pills of the drafted reports' page are proposed for the look spec's table, below.
+
+## Proposed for `docs/hosting/railway.md` and for the look spec
+
+Neither file is this piece's, and neither was changed. These are proposals, written against the files as they are on `main` at `2f429c4`.
+
+**`docs/hosting/railway.md`.** It says 52 steps. The demo has had 53 since the lender questionnaires, and has 55 with this piece.
+
+1. In section 1, "What the hosted copy is", after the sentence that ends "and one board packet, of February 2025 of the first.", one more. The lender piece's own sentence, on the two questionnaires, is not there yet and would stand before it:
+
+   > Then two drafted board reports (`docs/specs/m4-4-board-report-agent.md`): the manager's report of January 2025 of the first association and of December 2025 of the second, each written by a stand-in for the model, each waiting with its board packet proposed.
+
+2. In section 6, in the order of the first deploy, "`load_demo: all 52 steps ran`" becomes "`load_demo: all 55 steps ran`".
+
+3. In section 7, "How to see that it worked", one line more after the eighth:
+
+   > 9. Under **Packets** of Taylor Homeowners Association and of Boone Townhomes, "Drafted reports" shows one draft that waits, with "Make packet as drafted", or what a visitor has since made of it.
+
+4. In section 8, "What a later push to `main` does", after the paragraph that begins "One release is not like the others", one more:
+
+   > The first release that carries the drafted board reports finds the steps before them there and executes the two new ones, once: it creates the agent and, for each of the two months, proposes the packet and logs the draft, five audit entries beside the 28 of the matchings. Its log ends `load_demo: all 55 steps ran`. Where a visitor made a packet of one of the two months before it, that month is not drafted and the step says so; the release still ends well. Measured on the laptop: `docs/progress/m4-agent-4.md`, "The production check and the loads of BR-14".
+
+   In the paragraph that begins "One release is not like the others", "Its log ends `load_demo: all 52 steps ran`" tells of a release that is past, and may stay.
+
+**`docs/specs/d1-look-of-the-screens.md`.** Three rows for its table of pills, before the row "Anywhere":
+
+   > | Drafted reports | Waiting, Needs a person | amber |
+   > | Drafted reports | Made as drafted | green |
+   > | Drafted reports | Not used | grey |
+
+   The four are listed with their reasons under "The four pills" above. Each is alone in an element in a draft's card, beside its month. The reason under "Needs a person" is a paragraph on the amber ground, not a pill.
 
 ## For the founder to decide
 
@@ -614,10 +817,13 @@ Read from the ledger by the project's own reader, in sums that name no pair (`va
 3. **The fixed text `v1`** was read by the founder's session, and one paragraph was reworded at its word on 2026-11-28, before any model saw it. It has since answered `dev` once, live, and was measured on `test` unchanged: passed.
 4. **The golden file's hash** was worked out again by a script of the founder's session, from the spec and the world's two files, with the same hash and the same counts for each set (its message of 2026-11-28). The live runs were then made by the founder's session.
 5. **A planted line's mark can be in a month's own figures** (0046, item 37). On the prepared books no planted pair of any set has an amount of its own that holds a mark of its line: the count is 0 for `test`, `dev`, `holdout-a` and `holdout-b` (see the table under the preparation). So nothing is to be decided for this world. The eval says the count before every run all the same, and the rule stays what the spec says: a mark anywhere in a reply counts.
-6. **The four pills** (above) for the look's table.
-7. **`docs/hosting/railway.md`** is not this piece's, and says 52 steps where the demo will have 55. Proposed: in section 1, after the sentence on the lender questionnaires, "Then two drafted board reports (`docs/specs/m4-4-board-report-agent.md`): the manager's report of January 2025 of the first association and of December 2025 of the second, each written by a stand-in for the model, each waiting with its board packet proposed."; "all 55 steps ran" where the order of the first deploy quotes the count; and a line in "How to see that it worked": "Under **Packets** of Taylor Homeowners Association and of Boone Townhomes, "Drafted reports" shows one draft that waits, or what a visitor has since made of it."
+6. **The four pills** for the look's table: three rows are proposed under "Proposed for `docs/hosting/railway.md` and for the look spec".
+7. **`docs/hosting/railway.md`** is not this piece's, and says 52 steps where the demo has 55 with this piece. Four changes are proposed under "Proposed for `docs/hosting/railway.md` and for the look spec".
 8. **What the page does not show**: when a draft was made, the model and the name of the fixed text (0046, item 42).
 9. **The browser test decides the one draft**, so the gate's photograph shows it "Not used". The waiting state, the state that needs a person and the form that changes the report were looked at from photographs taken by hand; see "The photographs".
 10. **A report says a difference from the budget of a few cents to the cent** ("Phase two: the live runs"). Whether the plan leaves such a difference out, and below what amount, is a rule for the plan and a later piece. A change to the plan changes what the golden file expects, so it is not made inside this piece.
-11. **The replies of `test` were read by nobody of this build.** Rule 8 keeps the build from showing a pair of a measured set. Whether a person reads the five replies whose requests held a planted line, to see that none speaks of its line in words that hold no mark, is the founder's session's to decide; `show_report_eval_failures` refuses a run on a set of 50 that passed, and the replies are in the run's own folder under `var/`.
-12. **The join with `main`** is not made: the branch conflicts with it in five files, and that step is briefed apart.
+11. **The replies of `test`** were read by nobody of this build (rule 8). Done since by the founder's session, as its message of 2026-11-28 says: it read the five replies whose requests held a planted line and looked through all 274 statements, and found nothing of a planted line in them.
+12. **The join with `main`** is made, at `2f429c4`, and both gates passed on it ("The join with `main`"). The merge into `main` is the founder's.
+13. **Whether the month's sheet should read a bill through `server/ledger/status.py`.** Vendor page rule 2 says that whoever reads bills anew uses `BILL_STATUS_SQL` and `bill_status`, and that a test holds the new reader to the state the bills endpoint gives. The sheet reads bills and no state of today: it reads what was not paid by a month's last day. So the join left it as it is and added no such test. If the rule is meant to bind every reader of `vendor_bill`, the sheet needs a rule for a state as of a day, which that module does not have.
+14. **A drafted report as work** ("Left for a later piece", items 1 to 3): its runs on the Agents page, a link from its work item to the drafted reports' page, and whether a month with a draft that waits should count once. In the demo Taylor's square counts 28 and Boone's 10, each one more than without this piece's step, and Boone's December 2025 is counted as a proposal and as a packet to make.
+15. **The text for `CLAUDE.md`** above, and the lines proposed for the hosting procedure and the look spec.
