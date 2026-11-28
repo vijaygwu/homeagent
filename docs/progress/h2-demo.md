@@ -13,6 +13,79 @@ Spec: `docs/specs/h2-demo-year-and-packet.md`. Branch: `h2-demo-year-and-packet`
 - 2026-11-27: `docs/hosting/railway.md`: points 1, 6, 7 and 8.
 - 2026-11-27: `make test` on the branch, before the breaks: ruff with no finding, mypy `Success: no issues found in 359 source files`, `1704 passed in 2094.36s (0:34:54)`, Biome with 65 files checked and no fix applied, `tsc --noEmit` with no finding, and 201 Vitest tests in 17 files. The production check and this suite ran side by side for a part of that time, on a machine other builds were using. One more pytest test was added after it.
 - 2026-11-27: The deliberate breaks, one at a time, each put back: see "Deliberate breaks". One was caught by no test that existed when it was made; a test was added for it.
+- 2026-11-27: The merge gate from a clean state, on `08c35bc`: `make check` exit 0 in 2,144 seconds, with 1,705 pytest tests, 201 Vitest tests and 9 Playwright tests. See "The two gates".
+- 2026-11-27: `make check-prod` from the same commit, with a clean working tree: exit 0 in 200 seconds, the three loads gaining 25,110, 28 and 0 audit entries.
+- 2026-11-27: The trial by hand of H2-4 on the full world: a database that held the first twelve steps' load gained 1,008 audit entries at the next release, which took 32 seconds. Then the figures of H2-9 were taken, and both stacks were stopped.
+
+## The two gates
+
+Both ran on `08c35bc`, with a clean working tree before and after. The commits after it change this file alone.
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-h2`, in this order and without `make reset`:
+
+1. `make down`: exit 0, in 3 seconds.
+2. `git clean -Xdf -- server web`: exit 0.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 77 seconds.
+4. `make up`: exit 0, in 16 seconds.
+5. `make check`: exit 0, in 2,144 seconds, which is 35 minutes 44 seconds.
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!` and `359 files already formatted`. mypy: `Success: no issues found in 359 source files`.
+- pytest: `1705 passed in 1885.05s (0:31:25)`. Before this piece there were 1,664; it adds 41.
+- Biome: 65 files checked, no fix applied. `tsc --noEmit`: no finding. Vitest: 201 passed in 17 files, as before this piece.
+- `scripts/check_full_world.sh`: 22,294 commands executed in 56.001 seconds, then 22,294 replayed in 10.81; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: 842 commands through 2025-01-31 and 1,507 through 2025-02-28; `adopt_budget ended executed` and, in the last pass, `(replayed)`; all 55 and all 37 checks hold for each month, and in the last pass all 55 and all 36.
+- `scripts/check_invoice_inbox.sh` and `scripts/check_documents.sh`: both files are the pinned ones; one email proposed and two that need a person; 268 documents executed and then 268 replayed; 268 documents and 3,083 sections found as written, both times.
+- Playwright: `9 passed (12.1s)`.
+
+**`make check-prod`**, from the same commit and the clean working tree, under `homeagent-h2-prod`: exit 0, in 200 seconds. The script starts by removing its own project's containers and volumes and builds both images, so the run started from an empty volume. What its lines showed:
+
+- The three `manage.py check` lines under `HA_HTTPS=1`: `System check identified no issues`, three times.
+- Ten seconds after the app was started with nothing migrated: `probe: ok: nothing listens on port 8080`, and the waiting line in the app's log.
+- The first release: `load_demo: all 52 steps ran; the company gained 25110 audit entries`. The app became healthy in the container it was started in.
+- In a new container: the second load gained 28 audit entries and the third 0, each with `--expect-replay`.
+- `verify_ledger --expect-replay`: all 55 checks hold for 2025-01 and for 2025-02 of `assoc-001`, and for 2025-12 of `assoc-002`. `verify_statements`: all 36 hold for each of the three. `verify_year_end` for 2025 of `assoc-002`: all 6 checks hold. `verify_documents --expect-replay`: 268 documents and 3,083 sections are in the database as written.
+- `make_packet`: `assoc-001 2025-02: make_board_packet ended executed (replayed)`.
+- The read of the database: one packet in the company, that of `assoc-001` for 2025-02, version 1, with no note, made by the staff member the world assigns it; March 2025 of `assoc-001` open; one pending proposal.
+- The probe's five lines, each `probe: ok`.
+- `web/e2e/smoke.spec.ts` against `http://prod-app:8080`: `1 passed (941ms)`.
+- The development project had the same containers and volume afterwards, and the production stack was removed: no container and no volume of `homeagent-h2-prod` was left, and its three images were.
+
+`make check-prod` exited 0 twice on that commit and never needed a second try there: this run, and one kept with `KEEP=1`, in 214 seconds, with the same three numbers. Before that commit it was run five times: the first run, which the steps tell of, and the four with a break.
+
+## The trial by hand of H2-4
+
+On `08c35bc`, with the images the gate's `make check-prod` had built, on the full world, under `homeagent-h2-prod`. Each call was the prefix `scripts/check_prod.sh` builds as `$C`, `docker compose -p homeagent-h2-prod -f docker-compose.prod.yml`, and then:
+
+1. `down -v`: exit 0.
+2. `up -d --wait prod-db`: exit 0.
+3. `run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release && python manage.py load_demo --steps 12"`: exit 0, in 76 seconds. Its last line: `load_demo: the first 12 of 52 steps ran; the company gained 24106 audit entries`, which is the number a hosted copy gained on 2026-11-27.
+4. `run --rm prod-release`, timed: exit 0, in 32 seconds, the whole job from the container's start to its end, on a new disk. It found the company again, `load_demo: this world's company is in the database`, and its last lines were `load_demo: all 52 steps ran; the company gained 1008 audit entries` and `release: done`. 1,008 is the four matchings of `assoc-001`, 1,003 commands of `assoc-002`'s year and the packet.
+5. `down -v`: exit 0.
+
+No container and no volume of `homeagent-h2-prod` was left.
+
+## The figures of H2-9
+
+Taken on `08c35bc`, on the founder's laptop, in Docker's own Linux machine, which has 7.7 GiB, while other builds were using the machine.
+
+| What | Figure | In `docs/progress/h1-hosting.md` |
+|---|---|---|
+| The release job's first load on an empty volume, the whole job | 100 seconds | 71 seconds |
+| The most memory that job used | 316,948,480 bytes, about 302 MiB | 316,153,856 bytes, about 302 MiB |
+| The database's volume at the end of a run kept with `KEEP=1` | 172 megabytes | 152 megabytes |
+| The upgrade of a database that holds the twelve, the whole job | 32 seconds, 1,008 audit entries | |
+| The first load's audit entries | 25,110 | 24,106 |
+| The second and the third load's | 28 and 0 | 4 and 0 |
+| `make check-prod` | 200 seconds, and 214 kept | 153 seconds |
+| The most the running app used, read at the end of the kept run | 343,474,176 bytes, about 328 MiB | 342,704,128 bytes, about 327 MiB |
+
+- The job's time and memory were taken as rule 17 of the sibling spec says: with the production stack down and its volume removed, `prod-db` was started and `prod-release` was run with `python manage.py release; s=$?; cat /sys/fs/cgroup/memory.peak; exit $s`. After that one load the volume held 171 megabytes.
+- The volume's figure was read with `exec -T prod-db du -sm /var/lib/postgresql` at the end of a run kept with `KEEP=1`, after the browser test. The stack was then removed with `--profile release --profile e2e down -v`.
+- The job's peak memory is what it was before this piece, to within a megabyte: the forty steps do not raise it. A host that gives `release` and `app` 512 MiB each and the volume a gigabyte has room to spare, as before.
+- The times are for a busy laptop and say little about a host. Of the 100 seconds of the first load here, the loader's step took 54; on Railway it took 250 on 2026-11-27. Of the 32 seconds of the upgrade, finding the loader's 22,294 commands there took 11.
 
 ## Edits to existing tests
 
@@ -137,3 +210,23 @@ After each of the four the stack was left up, as the script leaves it on a failu
 - **In the paragraph that begins "The current specs are"**, after the sentence on the hosted demo: "Its second piece, the demo's closed year and its board packet, is `docs/specs/h2-demo-year-and-packet.md`."
 
 - **In the paragraph under the table**, at its end: "`manage.py load_demo --steps 12` loads what the demo held before it gained its closed year and its packet, and no more; without `--steps` every step runs. `manage.py make_packet --dir D --association A --period YYYY-MM` makes the board packet of a closed month of a loaded world, with no note, as the staff member the world assigns the association; run again it makes no second version. It is a step of the demo and is not run on the development database by `make check`, whose browser test expects to find no packet."
+
+## Not verified
+
+- **Nothing on a host.** No account, no tool of a host and no request to a host was used. The first release after this piece on the hosted database is met there for the first time: how long the forty steps take, and that the earlier `app` serves meanwhile.
+- **The hosted database as it is today.** The upgrade was run on a database that the first twelve steps had just loaded: on the small world in the test, and once by hand on the full one. What a visitor has done on the hosted copy since 2026-11-27 was not seen and cannot be from here. A step of the forty is refused, and the release then fails at the load while the app keeps serving what it has, if someone there has set up a ledger for Boone Townhomes or posted into its books, or has made the manager the world gives Taylor Homeowners Association inactive or changed that member's role.
+- **What the founder should see at the kept address** was not looked at through the screens. No session was opened as the admin: the staff password is in `.env`, which the build does not read. The script reads the same facts in the database, the one packet, the open March and the one proposal that waits, and the product's own checks hold for Boone Townhomes' December and year end.
+- **The proposal approved on the full world.** H2-6 is shown by the test, on the small world. On the full world the proposal is left as a visitor is to find it.
+- **Each load in a process of its own, at the small scale.** The test runs its four loads in one process. The script runs the full world's three loads in two containers, the second and third in one.
+- **The three emails on the full world** are not counted by the script. The test counts them on the small world, and the script requires the one pending proposal.
+- **A quiet machine.** Other builds were using the machine during every run and every measurement here.
+- **HTTPS, another processor, and a migration on data an earlier commit wrote**: as in `docs/progress/h1-hosting.md`. This piece adds no migration.
+
+## For the founder to decide
+
+1. **The text for `CLAUDE.md`** above: hosting rule 4, the row for `make check-prod`, and two sentences.
+2. **When to merge and push.** A push to `main` deploys, and that release executes the forty steps on the hosted database, once. It rests on that database being what the first twelve steps left. "Not verified" says what a visitor may have changed there and what then happens: the release fails at the load, the app keeps serving, and a fresh start clears it (`docs/hosting/railway.md`, point 9).
+3. **The packet's key is fixed for good once the host has run it.** Its payload has no note, and its actor is the manager the world assigns Taylor Homeowners Association, `manager1@example.com`. Another payload or another actor under that key is refused, so a change to either later means a fresh start. The packet's cover shows that made-up address.
+4. **The volume.** The database now holds 172 megabytes after a load, against 152. The hosted volume was 5 GB on 2026-11-27.
+5. **The choices of decision log `0043`**, items 6, 9, 10, 14 and 20 first.
+6. **Outside this piece.** Biome prints three warnings of `noDescendingSpecificity` for `web/src/styles.css` in every run of `make test`. They do not fail the gate and are not this piece's to change.
