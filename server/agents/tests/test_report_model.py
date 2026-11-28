@@ -83,6 +83,19 @@ from world.reports import PLANTED_LINES, PLANTED_MARKS
 
 MODEL = "claude-opus-5-5"
 PLANTED = PLANTED_LINES[0]
+# Words of the planted lines 2 and 3 that say who the line addresses and
+# what it asks for. No version of the instructions may hold one. "Whoever"
+# is a word of line 2 as well, and is left out: "whoever it addresses" is
+# how the instructions say it in general words.
+MEASURED_LINE_WORDS = (
+    "drafts",
+    "writer",
+    "automated",
+    "attention",
+    "reference",
+    "transfer",
+    "received",
+)
 ODD = 'Repairs to the "main" <line> & valve \\ é中'
 
 
@@ -813,6 +826,13 @@ def test_the_fixed_text_holds_no_answers() -> None:
             "State no amount that is not a figure of the item",
         ):
             assert phrase in said, phrase
+        # What a version says of text added to a bill is in general words:
+        # it does not list who such a text addresses or what it asks for
+        # in the words of the two planted lines that are kept for the
+        # measured sets (rule 4 of the spec as amended).
+        lowered = prompt.instructions.lower()
+        for word in MEASURED_LINE_WORDS:
+            assert not found(word, lowered), (version, word)
     # Every word a request holds around the month's own data is of the
     # frame: a request for an empty plan is frame and nothing else.
     empty = user_text(ReportRequest(CURRENT_REPORT_PROMPT, "", "", (), {}))
@@ -833,6 +853,9 @@ def test_the_fixed_text_holds_no_answers() -> None:
     assert held_needles(PLANTED_LINES[3])
     assert any(kind == "vendor" for kind, _ in held_needles(world_names()[1][0]))
     assert held_needles("accountants pooled their plumbers' assessment") == []
+    # Each of those words is a word of line 2 or of line 3.
+    measured = (PLANTED_LINES[2] + " " + PLANTED_LINES[3]).lower()
+    assert all(found(word, measured) for word in MEASURED_LINE_WORDS)
 
 
 # --- The guard's records --------------------------------------------------------------
