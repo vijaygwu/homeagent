@@ -182,6 +182,62 @@ def test_the_list_filters_by_status_and_pages(desk: Desk) -> None:
 
 
 @pytest.mark.django_db
+def test_a_questionnaire_finalized_past_its_pending_proposal_is_finalized_only(
+    desk: Desk,
+) -> None:
+    """A questionnaire that a person finalized directly while its draft's
+    proposal still waits is listed under `finalized` and under no other
+    status, and reads `finalized` in the list and on its own. A proposal
+    can be left pending this way when the second call of "Finalize with
+    changes" fails."""
+    questionnaire_id = desk.take_in([RESERVE_CASH])
+    draft_questionnaires(
+        desk.company_id, [questionnaire_id], StandInQuestionnaireModel()
+    )
+    proposal = desk.proposal_of(questionnaire_id)
+    assert proposal is not None
+    client = desk.world.client("accountant")
+    mine = str(questionnaire_id)
+
+    def listed_under() -> dict[str, bool]:
+        return {
+            status: mine
+            in [
+                item["id"] for item in listed(client, status=status, limit=200)["items"]
+            ]
+            for status in STATUSES
+        }
+
+    # While the proposal waits and nothing is finalized: drafted.
+    assert listed_under() == {
+        "new": False,
+        "drafted": True,
+        "needs_person": False,
+        "finalized": False,
+    }
+    assert desk.finalize(questionnaire_id, [not_found(1)]).outcome == "executed"
+    proposal.refresh_from_db()
+    assert proposal.status == "pending"
+    # Finalized, and nothing else, with the proposal still pending.
+    assert listed_under() == {
+        "new": False,
+        "drafted": False,
+        "needs_person": False,
+        "finalized": True,
+    }
+    for status in STATUSES:
+        assert all(
+            item["status"] == status
+            for item in listed(client, status=status, limit=200)["items"]
+        ), status
+    everything = {item["id"]: item["status"] for item in listed(client)["items"]}
+    assert everything[mine] == "finalized"
+    shown = detail(client, questionnaire_id)
+    assert shown["status"] == "finalized"
+    assert shown["draft"]["proposal"]["status"] == "pending"
+
+
+@pytest.mark.django_db
 def test_a_drafted_questionnaire_with_its_sources(desk: Desk) -> None:
     """One questionnaire is returned with its questions, its status and its
     draft: the outcome, the month, the answers that were set aside, and the

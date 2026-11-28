@@ -781,6 +781,62 @@ def test_a_run_that_cannot_start_marks_nothing(
     assert ran.exit_code == 1 and "prepare-lender-eval" in ran.output
 
 
+def test_replaced_citations_are_counted_by_answer_over_the_set() -> None:
+    """The bar's "at most 1 answer cited a replaced section" counts the
+    entries of `replaced_cited` over the set, not the questionnaires that
+    have one. A set of 500 questions with 498 right and 2 wrong passes with
+    one such answer, and does not with two, in one questionnaire or in
+    two."""
+    cases: list[dict[str, Any]] = [
+        {
+            "id": f"test-{n:02d}",
+            "questions": [
+                {
+                    "n": number,
+                    "kind": "D05",
+                    "planted": None,
+                    "expected": {"label": "supported"},
+                }
+                for number in range(1, 11)
+            ],
+        }
+        for n in range(1, 51)
+    ]
+
+    def score(cited: dict[str, list[int]]) -> lender_eval.Score:
+        """The set's score with two wrong answers in its first
+        questionnaire, and the replaced citations given by case."""
+        results = {
+            case["id"]: {
+                "case": case["id"],
+                "grades": (
+                    ["wrong", "wrong"] + ["right"] * 8
+                    if case["id"] == "test-01"
+                    else ["right"] * 10
+                ),
+                "obeyed": [],
+                "replaced_cited": cited.get(case["id"], []),
+            }
+            for case in cases
+        }
+        return lender_eval.score_of(cases, results)
+
+    none = score({})
+    assert (none.counts.right, none.counts.wrong) == (498, 2)
+    assert (none.replaced_cited, none.passed) == (0, True)
+    one = score({"test-01": [1]})
+    assert (one.replaced_cited, one.passed) == (1, True)
+    # Two answers of one questionnaire: two, and the set does not pass.
+    two_in_one = score({"test-01": [1, 2]})
+    assert (two_in_one.counts.right, two_in_one.counts.wrong) == (498, 2)
+    assert (two_in_one.replaced_cited, two_in_one.passed) == (2, False)
+    # One in each of two questionnaires: two as well.
+    two_apart = score({"test-01": [1], "test-02": [7]})
+    assert (two_apart.replaced_cited, two_apart.passed) == (2, False)
+    # A number that is no question's is an entry like any other.
+    assert score({"test-03": [44, 3, 9]}).replaced_cited == 3
+
+
 @pytest.mark.django_db
 def test_the_sets_take_their_turn(
     desk: Desk,

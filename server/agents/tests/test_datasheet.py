@@ -14,6 +14,7 @@ from agents.datasheet import Figure, data_sheet, dollars, hundredths
 from agents.tests.lender_support import Desk, build_desk
 from conftest import executed
 from ledger.models import Period
+from ledger.statements import receivables_aging
 from ledger.tests.books import Books, new_books
 from world import questions
 
@@ -228,6 +229,53 @@ def test_data_sheet_figures(desk: Desk) -> None:
     # Reading it changes no row, and two readings are the same.
     assert data_sheet(desk.association_id, home_102, desk.period("2025-03")) == march
     assert table_rows() == before
+
+
+@pytest.mark.django_db
+def test_a_home_over_90_days_behind_is_among_those_over_60(desk: Desk) -> None:
+    """The homes more than 60 days behind are those with a charge 61 to 90
+    days old and those with one older than 90, and what is more than 60
+    days overdue is the sum of the two ages. Home 102 never paid its
+    January, due on 2025-01-01, and home 101 does not pay its February,
+    due on 2025-02-01."""
+    home_101, home_102, _ = desk.unit_ids
+    bill(desk, home_101, "2025-02", "2025-02-01", 31_000, 6_000)
+    for month in ("2025-02", "2025-03", "2025-04"):
+        desk.close(month)
+
+    def ages(month: str) -> tuple[int, int]:
+        aging = receivables_aging(desk.association_id, desk.period(month).first_day)
+        assert aging is not None
+        totals = aging["totals"]
+        return totals["days_61_90_cents"], totals["days_over_90_cents"]
+
+    def behind(month: str) -> tuple[str, str]:
+        sheet = values(data_sheet(desk.association_id, home_102, desk.period(month)))
+        return sheet["units_over_60_days"], sheet["owed_over_60_days"]
+
+    # On 2025-03-31 the January charge is 89 days old and the February
+    # one 58: one home is over 60 days, and none over 90.
+    assert ages("2025-03") == (30_000, 0)
+    assert behind("2025-03") == ("1", "300.00")
+    # On 2025-04-30 the January charge is 119 days old and the February
+    # one 88: a home over 90 days and a home of 61 to 90 are both over 60.
+    assert ages("2025-04") == (31_000, 30_000)
+    assert behind("2025-04") == ("2", "610.00")
+    # With the February charge paid, the one home left is the one over 90.
+    executed(
+        "record_owner_payment",
+        {
+            "unit_id": str(home_101),
+            "received_date": "2025-05-02",
+            "amount_cents": 31_000,
+            "method": "check",
+            "reference": "Desk check 9",
+        },
+        desk.admin,
+    )
+    desk.close("2025-05")
+    assert ages("2025-05") == (0, 30_000)
+    assert behind("2025-05") == ("1", "300.00")
 
 
 @pytest.mark.django_db

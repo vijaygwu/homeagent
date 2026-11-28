@@ -828,6 +828,47 @@ def test_labels_come_from_sources(desk: Desk) -> None:
     )
 
 
+@pytest.mark.django_db
+def test_a_spaced_figure_name_is_labelled_as_its_figure(desk: Desk) -> None:
+    """A reply that cites a figure with white space around its name is
+    taken as that figure everywhere: the checks let it through, the
+    proposal holds the bare name, and the label is the one that figure
+    gives. So a figure to be confirmed is never proposed as `supported`
+    because of a space."""
+    questionnaire_id = desk.take_in(TEN[:4])
+    reply = drafted(
+        # To be confirmed, with a space each side, a tab and a line break.
+        answer(1, "1", figure_source(" units_rented ")),
+        answer(2, "1", figure_source("\tunits_vacant\n")),
+        # Beside a figure that is not to be confirmed, both spaced.
+        answer(
+            3,
+            "2",
+            figure_source(" units_total "),
+            figure_source("  largest_owner_units"),
+        ),
+        # Not to be confirmed, spaced: still supported.
+        answer(4, "3", figure_source("units_total\n")),
+    )
+    (done,) = draft_questionnaires(
+        desk.company_id, [questionnaire_id], ScriptedQuestionnaireModel(reply)
+    )
+    assert done.unusable == ()
+    answers = the_proposal(done).payload["answers"]
+    assert [[source["figure"] for source in one["sources"]] for one in answers] == [
+        ["units_rented"],
+        ["units_vacant"],
+        ["units_total", "largest_owner_units"],
+        ["units_total"],
+    ]
+    assert [one["label"] for one in answers] == [
+        "needs_confirmation",
+        "needs_confirmation",
+        "needs_confirmation",
+        "supported",
+    ]
+
+
 # --- A6-7 ----------------------------------------------------------------------------
 
 
