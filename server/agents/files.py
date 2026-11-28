@@ -48,21 +48,9 @@ class AgentFiles:
 
     @property
     def spend(self) -> SpendFiles:
-        """The guard's files. It asks every agent's tracked record whether
-        money was ever spent."""
-        return SpendFiles(
-            ledger=self.spend_ledger,
-            lock=self.spend_lock,
-            runs_records=(self.runs_record, self.lender_runs_record),
-        )
-
-    @property
-    def report_spend(self) -> SpendFiles:
-        """The guard's files as the board report agent's commands hand them
-        in: the same ledger and lock, and all three tracked records, so
-        that money this agent spent is seen as well. The two older agents'
-        commands still hand in `spend`, whose list an existing test pins
-        to their two records (docs/decision-logs/0046, item 1)."""
+        """The guard's files: one ledger, one lock, and the one list of the
+        tracked records, every agent's. Whichever agent's command builds a
+        guard, it asks all three records whether money was ever spent."""
         return SpendFiles(
             ledger=self.spend_ledger,
             lock=self.spend_lock,

@@ -13,7 +13,6 @@ from uuid import UUID
 from actions.actor import Actor
 from actions.models import Proposal
 from actions.tests.world import World
-from agents.files import AgentFiles
 from agents.models import BoardReportDraft
 from agents.report import MAKE_COMMAND
 from agents.report_model import (
@@ -34,8 +33,6 @@ from agents.report_sheet import (
     report_plan,
     report_sheet,
 )
-from agents.spend import Clock, SpendGuard
-from agents.tests.support import HELD
 from conftest import executed
 from ledger.models import Period
 from ledger.tests.books import Books, books_of, new_association, set_up_payload
@@ -444,20 +441,3 @@ class ScriptedReportModel:
             cache_read_tokens=5,
             cache_write_tokens=3,
         )
-
-
-def held_for_reports(
-    files: AgentFiles, clock: Clock | None = None, **options: Any
-) -> SpendGuard:
-    """A guard as a command of this agent has it before it builds a model:
-    over all three tracked records, the lock taken, and the ledger found
-    readable or created. A guard that cannot be used lets go of its lock."""
-    guard = SpendGuard(files.report_spend, clock=clock, **options)
-    guard.lock()
-    HELD.append(guard)
-    try:
-        guard.ready()
-    except BaseException:
-        guard.unlock()
-        raise
-    return guard

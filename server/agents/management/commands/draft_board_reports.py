@@ -65,7 +65,7 @@ class Command(BaseCommand):
         try:
             if is_live(model_id):
                 files = agent_files()
-                guard = SpendGuard(files.report_spend)
+                guard = SpendGuard(files.spend)
                 # The lock, then the ledger, then the model; and only then
                 # the line that says money is about to be spent.
                 guard.lock()

@@ -73,10 +73,9 @@ from agents.tests.report_support import (
     figure,
     hand_bill,
     hand_sheet,
-    held_for_reports,
     statements,
 )
-from agents.tests.support import USAGE, CannedTransport, jsonl, message
+from agents.tests.support import USAGE, CannedTransport, held, jsonl, message
 from ledger import chart
 from world import generator, params
 from world.documents import found
@@ -191,9 +190,7 @@ def test_request_layout(files: AgentFiles, marker_key: str) -> None:
     """
     transport = CannedTransport(_canned(*GOOD))
     assert settings.REPORT_AGENT_MODEL == MODEL
-    model = AnthropicReportModel(
-        settings.REPORT_AGENT_MODEL, held_for_reports(files), transport
-    )
+    model = AnthropicReportModel(settings.REPORT_AGENT_MODEL, held(files), transport)
     request = _request(FULL_PLAN)
     reply = model.write(request)
     assert reply.draft is not None and reply.no_draft is None
@@ -303,7 +300,7 @@ def test_a_request_that_is_too_large_is_not_sent(
     reserved for it: the reply says `too_large`, and the month needs a
     person. One that fits is sent."""
     transport = CannedTransport(_canned(*GOOD))
-    guard = held_for_reports(files)
+    guard = held(files)
     model = AnthropicReportModel(MODEL, guard, transport)
     fits = model.write(_request(FULL_PLAN))
     assert fits.draft is not None
@@ -337,22 +334,20 @@ def test_the_real_model_is_built_only_with_a_transport_under_testing(
     chosen only by its id."""
     assert settings.TESTING
     with pytest.raises(ModelUnavailable, match="transport"):
-        AnthropicReportModel(MODEL, held_for_reports(files))
+        AnthropicReportModel(MODEL, held(files))
     with pytest.raises(ModelUnavailable, match="guard"):
         build_report_model(MODEL, None)
     assert isinstance(build_report_model("stand-in", None), StandInReportModel)
     assert model_module.testing_transport is None
     with pytest.raises(ModelUnavailable):
-        build_report_model(MODEL, SpendGuard(files.report_spend))
+        build_report_model(MODEL, SpendGuard(files.spend))
 
 
 def test_a_live_id_with_no_key_is_unavailable(files: AgentFiles) -> None:
     """With no API key in the environment a live model cannot be built,
     whatever transport is handed in."""
     with pytest.raises(ModelUnavailable, match="ANTHROPIC_API_KEY"):
-        AnthropicReportModel(
-            MODEL, held_for_reports(files), CannedTransport(_canned("x"))
-        )
+        AnthropicReportModel(MODEL, held(files), CannedTransport(_canned("x")))
 
 
 # --- BR-4: the checks ----------------------------------------------------------------
@@ -844,35 +839,39 @@ def test_the_fixed_text_holds_no_answers() -> None:
 
 
 def test_this_agents_guard_reads_all_three_records(files: AgentFiles) -> None:
-    """protects=money this agent spent is seen by the guard of its own
-    commands, whatever has become of the spend ledger;
+    """protects=money any of the three agents spent is seen by the guard of
+    every agent's commands, whatever has become of the spend ledger;
     fails_when=a ledger is created afresh while this agent's record, or
-    another agent's, holds a line;
-    no_claim=the two older agents' commands still hand their guard the two
-    older records: an existing test pins that list (decision log 0046).
+    another agent's, holds a line, or there is a second list of records;
+    no_claim=the files of a test's own folder; the checkout's tracked
+    records are not read.
     """
-    assert files.report_spend.runs_records == (
+    # The guard's one list of records: every agent's.
+    assert files.spend.runs_records == (
         files.runs_record,
         files.lender_runs_record,
         files.report_runs_record,
     )
-    assert files.report_spend.ledger == files.spend.ledger == files.spend_ledger
-    assert files.report_spend.lock == files.spend.lock
+    assert not hasattr(files, "report_spend")
+    assert (files.spend.ledger, files.spend.lock) == (
+        files.spend_ledger,
+        files.spend_lock,
+    )
     assert files.report_runs_record.name == "report-agent-runs.jsonl"
     assert files.report_runs_document.name == "report-agent.md"
     assert files.report_eval_runs.name == "report-agent"
 
     # With no line in any record, the guard creates the ledger.
-    held_for_reports(files).unlock()
+    held(files).unlock()
     assert files.spend_ledger.read_bytes() == b""
     # With a line in any of the three and no ledger, it refuses.
     line = {"kind": "tuning", "at": "2026-11-28T00:00:00+00:00"}
-    for record in files.report_spend.runs_records:
+    for record in files.spend.runs_records:
         files.spend_ledger.unlink(missing_ok=True)
-        for other in files.report_spend.runs_records:
+        for other in files.spend.runs_records:
             other.unlink(missing_ok=True)
         append_line(record, line)
         with pytest.raises(LedgerMissing) as refused:
-            held_for_reports(files)
+            held(files)
         assert str(record) in refused.value.reason
         assert not files.spend_ledger.exists()

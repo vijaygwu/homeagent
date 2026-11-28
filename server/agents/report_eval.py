@@ -618,9 +618,7 @@ def run_eval(
     wait = wait_between_attempts if pause is None else pause
 
     guard = (
-        SpendGuard(files.report_spend, run_max_micro=max_micro, clock=clock)
-        if live
-        else None
+        SpendGuard(files.spend, run_max_micro=max_micro, clock=clock) if live else None
     )
     try:
         # The lock, then the ledger, then the model; and only then is

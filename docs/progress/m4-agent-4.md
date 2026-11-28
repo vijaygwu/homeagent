@@ -56,7 +56,7 @@ Version `v1`, effort `medium`, model `claude-opus-5-5` unless `HA_REPORT_AGENT_M
 
 None from what an acceptance criterion requires. Two things are other than the spec's words, and one is narrower than a reader might expect:
 
-1. **The guard's third record is read by this agent's commands alone** (0046, item 1). The spec asks for a third entry in the list of records the guard reads. An existing test that the table does not name pins that list to two, so the list the two older agents' commands hand their guard was left as it is, and this agent's commands hand theirs all three. Under "For the founder to decide".
+1. **As first built, the guard's third record was read by this agent's commands alone** (0046, item 1). An existing test that the table did not name pinned the guard's list to two records, so it was left as it was and this agent's commands handed their guard a second list of three. The spec was amended on 2026-11-28 to name that test and to have one list; since then every agent's guard reads all three records. See "After the founder's check".
 2. **`log_board_report_draft` makes two checks beyond the spec's four** (0046, item 29): the note is the statements' texts with one empty line between, and the proposal's stored note is the draft's.
 3. BR-16 is not run.
 4. Once, early in the run, a one-line Python command that read `server/ledger/chart.py` and printed the chart's account names was run on the host and not in a Compose service, against the brief's rule. It wrote nothing and reached nothing outside the worktree. Every other Python and Node command of the build ran in a service.
@@ -67,7 +67,7 @@ Where the code differed from the spec's "Current State":
 - The demo had 53 steps, not 52: the lender questionnaires' step is the 53rd, and this piece's are the 54th and the 55th.
 - `server/agents/tests/test_lender_demo.py` exists, and holds the count of steps, the place of the lender's step and the proposals that wait. The spec's table could not name it. See 0046, item 2, and items 29 to 32 under "Edits beyond the tables".
 - `web/e2e/zz-look.spec.ts` photographs sixteen screens, with `19-questionnaires` and `20-questionnaire`; this piece's is the seventeenth.
-- `test_guard_reads_both_records` pins the guard's list of records (deviation 1).
+- `test_guard_reads_both_records` pinned the guard's list to two records (deviation 1). The spec as amended names it, and it holds three.
 
 ## Edits beyond the tables
 
@@ -111,7 +111,12 @@ In the demo's commit:
 31. `server/agents/tests/test_lender_demo.py`, line 241: the docstring's `fails_when` says "the step is not the 53rd" where it said "is not the last". Not named.
 32. `server/agents/tests/test_lender_demo.py`, lines 281 to 301: the whole load gains `MATCHINGS + SEEDED + REPORTS` audit entries, where it gained `MATCHINGS + SEEDED`; the lender's step is held to the fourth line from the load's end, at place 53 of 55, the two lines after it to `seed_board_report` at 54 and 55, and the last to "all 55 steps ran" with that gain, where the test held the step to the last of 53; and the proposals that wait are the questionnaire's, the two packets' and the invoice's. Not named.
 
-Items 29 to 32 are the only edits to an existing test that neither the table nor the sentence under it covers. Each replaces a count or a place by the new exact count or place; none takes an assertion away.
+Items 29 to 32 were, when they were made, the only edits to an existing test that neither the table nor the sentence under it covered. Each replaces a count or a place by the new exact count or place; none takes an assertion away. The founder's session let them stand, and the table as amended on 2026-11-28 (`9916506`) names the file.
+
+After the founder's check, by the table as amended:
+
+33. `server/agents/tests/test_lender_model.py`, lines 652 to 656: in `test_guard_reads_both_records` the guard's list of records is held to three, the invoice agent's, the lender agent's and this agent's, where it was held to two. Named, by the amended table.
+34. `server/agents/tests/test_lender_model.py`, lines 671 to 675: in the same test the loop over the records that each make the guard refuse a fresh ledger gained this agent's record as its third. Named, by the amended table. Nothing else of the test changed: not its name, its docstring or any other assertion.
 
 Of this piece's own tests, none that an earlier commit of this branch held was weakened. `server/agents/tests/test_report_runner.py` changed once after it was first committed: the test of the associations' order now builds two associations whose names are not in the order they were made, so that an order by id fails it.
 
@@ -127,7 +132,7 @@ Changed and not named by the table:
 
 - `server/actions/tests/test_registry.py`, `test_agents.py` and `test_permissions.py`, and `server/agents/tests/test_commands.py`: the allowance's listing tests.
 - `server/world/management/commands/load_demo.py`: its docstring and its help text name the two drafted reports. No line of code changed.
-- `server/agents/tests/test_lender_demo.py`: see 0046, item 2.
+- `server/agents/tests/test_lender_demo.py`: see 0046, item 2. Named by the table since it was amended on 2026-11-28, as is `server/agents/tests/test_lender_model.py`, where it holds the guard's list of records.
 
 New files: under `server/agents/`, `report_sheet.py`, `report_model.py`, `report.py`, `report_grading.py`, `report_record.py`, `report_eval.py`, `commands/log_board_report_draft.py`, four management commands and ten test modules with their support; under `server/world/`, `reports.py`, its command and its test; `scripts/check_board_report.sh` and `scripts/prepare_report_eval.sh`; `web/src/pages/BoardReports.tsx` and its test; `web/e2e/board-report.spec.ts`; `docs/evals/report-agent-runs.jsonl` and `docs/evals/report-agent.md`; this file and decision log `0046`.
 
@@ -450,8 +455,8 @@ The reason under "Needs a person" is a paragraph on the amber ground, not a pill
 
 ## For the founder to decide
 
-1. **Whether the two older agents' guard may read this agent's record** (deviation 1; 0046, item 1). Two lines: `AgentFiles.spend` returns the three records, and the tuple in `test_guard_reads_both_records` (`server/agents/tests/test_lender_model.py`, line 652) gains `files.report_runs_record`. `report_spend` then goes.
-2. **Whether the edits to `server/agents/tests/test_lender_demo.py` stand** (0046, item 2). They are in the demo's commit alone, `7b761e4`; no commit before it has an edit the table does not name. Without them the demo cannot gain the two steps. The brief names an edit the spec does not allow as a reason to stop; the build did not stop there, and says so here.
+1. Decided on 2026-11-28, and done: the guard reads three records for every agent, and there is no second list (0046, item 1; "After the founder's check").
+2. Decided on 2026-11-28: the edits to `server/agents/tests/test_lender_demo.py` stand, and the amended table names the file (0046, item 2). They are in the demo's commit alone, `7b761e4`. The brief names an edit the spec does not allow as a reason to stop; the build did not stop there, and says so here.
 3. **The fixed text `v1`**, which has never met a model, is to be read against rule 4 before the merge and before any live call.
 4. **The golden file's hash** is to be worked out again by a script of the founder's session before any live call (rule 9). The module draws with `rng.shuffle`, as the spec's words have it, so the script must too.
 5. **A planted line's mark can be in a month's own figures** (0046, item 37). On the prepared books no planted pair of any set has an amount of its own that holds a mark of its line: the count is 0 for `test`, `dev`, `holdout-a` and `holdout-b` (see the table under the preparation). So nothing is to be decided for this world. The eval says the count before every run all the same, and the rule stays what the spec says: a mark anywhere in a reply counts.
