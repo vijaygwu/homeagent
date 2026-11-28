@@ -49,7 +49,7 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 ### The owner's pages, small windows and print
 
 28. **A home is two columns**, as the drawing: the sentence of the balance in a card at the left, the activity at the right, and one column below 900px. The bar's ends stand in line with the page under it, which is held to 980px as the drawing's.
-29. **Below 480px the three links are set smaller**, so that they stand in one row at 390px. Nothing is hidden.
+29. **Below 480px the three links are set smaller**, so that they stand in one row at 390px. Nothing is hidden. **Below 1100px the inbox's list and the email, and the documents' list and the document, stand one above the other**: beside the navigation a window of a tablet has no room for both. The spec names 900px for the navigation alone.
 30. **On paper the header is named with each of its two classes as well**, because the rule that lays it out on a screen names both and would outrank a rule that names one. On paper a card also gives up the space it kept inside its edge, so that what stood in line with a card's head stands at the edge of the paper, as before this piece.
 
 ### The tests

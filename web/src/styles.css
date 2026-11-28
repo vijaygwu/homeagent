@@ -1372,6 +1372,11 @@ table[aria-label="Payments made"] td:first-child {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
+/* A pill of the tint's own colour would not show on the chosen row. */
+.emails tbody tr.chosen .pill.blue {
+  background: var(--surface);
+}
+
 /* A message under a row's form or button. */
 .row-form + .error,
 .bills button + .error {
