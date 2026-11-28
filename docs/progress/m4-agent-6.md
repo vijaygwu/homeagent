@@ -332,6 +332,26 @@ It is the one fault a person at the desk would meet, about once in a hundred que
 
 So nothing wrong reaches a lender, and nothing is finalized with a hole in it: the cost is that a person answers nine questions from the documents by hand, with no draft to start from, and the page gives no way to ask for the draft again. A draft is made once for a questionnaire; `already_drafted` refuses a second.
 
+## The gate after the live runs, and the production check
+
+Run from a clean state on `e0e9b5c`, with a clean working tree, and with `ANTHROPIC_API_KEY` exported empty in the shell for every command, as the invoice agent's piece did it: Compose takes a variable from the shell before it takes it from `.env`, which was left as it is. A command run in the `server` service after `make up` printed that the key was unset there. The commit after it changes this file alone: it adds this section.
+
+1. `make down`: exit 0, in 4 seconds.
+2. `git clean -Xdf -- server web`: exit 0.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 30 seconds.
+4. `make up`: exit 0, in 17 seconds.
+5. `make check`: exit 0, in 2,502 seconds, which is 41 minutes 42 seconds. Two other builds were using the machine. No timing check failed.
+6. `make check-prod`: exit 0, in 208 seconds.
+7. `make down`: exit 0.
+
+**The gate called no model.** The spend ledger held 3,000 lines with the SHA-256 `5afccdc99b7972d5cb5c7875e797e4a9bc940f790e5c560b19fe56617b89ab41` before the gate, after `make check` and after `make check-prod`: the same file, byte for byte. The tracked record of runs did not change either: `git status` showed a clean tree after each.
+
+What `make check` counted: ruff `All checks passed!` and `384 files already formatted`; mypy `Success: no issues found in 384 source files`; pytest `1857 passed in 2160.96s (0:36:00)`, which is the 1,853 of the first gate and the four tests added since; Biome no error and the three warnings named below; Vitest 219 passed in 18 files; the five scripts exit 0, with the invoice agent's golden file, the two documents files and the lender agent's golden file each the pinned one; Playwright `10 passed (16.0s)`. The generated types did not differ from their committed copies.
+
+What `make check-prod` showed: the production image built and loaded its settings; the release migrated and loaded the demo, 22,294 commands, and two further loads executed none of them; `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and for February 2025 of `assoc-001`; 268 documents and 3,083 sections were in the database as written; the probe's five checks were `ok`; and the browser test of the sign-in passed, `1 passed (1.5s)`. It was run because `server/homeagent/settings.py` gained one setting in this piece. The demo it loads holds no lender questionnaire: hosting rule 4's step is the founder's, as said below.
+
+The stack is down. `.env` and the ledger are as they were left by the founder's session and by the runs.
+
 ## Text proposed for `CLAUDE.md`
 
 `CLAUDE.md` is changed only by the founder's session. Proposed, in the order of the file:
