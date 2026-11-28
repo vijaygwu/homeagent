@@ -12,7 +12,7 @@ The join adds no feature, no word on a page and no dependency, and changes no mi
 
 **The join stopped once, and went on after the founder's session decided.** With the three merges and the four commits after them made, everything `make check` runs passed on the joined branch but one check of `web/e2e/zz-small-window.spec.ts`: at 390 by 844, when the last of the eight links was brought into view in the bar's row, 0.375 of a pixel of it stayed cut off. Making it pass meant changing the three screens' rule for the bar or the way their test brings a link into view, and the brief keeps both as they are, so the join stopped there and reported, as the brief says. The founder's session chose the one declaration, which is `9131147`, and had the join finished. See "The one thing the join added that no piece had".
 
-**The join is done.** Both gates were run from a clean state on `3e8c902`, with a clean working tree: `make check` exit 0 in 2,005 seconds, with 1,942 pytest tests, 333 Vitest tests, 27 Playwright tests and twenty-two photographs, and `make check-prod` exit 0 in 181 seconds. The commit after `3e8c902` changes this file alone: it adds their record. See "The two gates".
+**The join is done.** Both gates were run from a clean state on `3e8c902`, with a clean working tree: `make check` exit 0 in 2,005 seconds, with 1,942 pytest tests, 333 Vitest tests, 27 Playwright tests and twenty-two photographs, and `make check-prod` exit 0 in 181 seconds. The two commits after `3e8c902` change this file alone: they add the record of the gates. See "The two gates".
 
 ## What the joined product holds
 
@@ -327,7 +327,7 @@ Not the gates. Each part of `make check` was run by itself, in this worktree's o
 
 ## The two gates
 
-Both were run once, from a clean state, on `3e8c902`, which holds the declaration and everything of this file but this section. The working tree was clean before the first step, after `make check` and after `make check-prod`. `ANTHROPIC_API_KEY` was exported empty in the shell for every command, and a command run in the `server` service after `make up` printed that the key was unset or empty there; `.env` was not changed or printed. The commit after `3e8c902` changes this file alone.
+Both were run once, from a clean state, on `3e8c902`, which holds the declaration and everything of this file but this section. The working tree was clean before the first step, after `make check` and after `make check-prod`. `ANTHROPIC_API_KEY` was exported empty in the shell for every command, and a command run in the `server` service after `make up` printed that the key was unset or empty there; `.env` was not changed or printed. The two commits after `3e8c902` change this file alone.
 
 **`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-join`, in this order and without `make reset`:
 
@@ -390,13 +390,13 @@ Two things a person will meet on a telephone, both of the kept rule and not chan
 - **Scratch files** are in `var/scratch/` of this worktree, which git ignores: logs, the script that compared the schemas, two scratch browser tests and their photographs, and the patch that was tried.
 - **Two temporary files were written under `web/e2e/` and removed, never committed**: `zz-scratch-measure.spec.ts` and `zz-scratch-join.spec.ts`. Each signed in as the admin, which writes a session, and issued no command.
 - **The style sheet was changed once in the working tree and put back**, for the trial told above, before the join stopped. The same line was committed after the founder's session decided.
-- **The harness changed the agent's working directory to another checkout** between the report of the stop and the second part of the run, `homeagent-m2-2`, with a note to run every command there. Nothing was run, read or changed there: every command of the second part was run in this worktree, by its full path, as the brief says.
+- **The harness changed the agent's working directory to another checkout** between the report of the stop and the second part of the run, `homeagent-m2-2`, with a note to run every command there. Every command of the second part was run in this worktree, by its full path, as the brief says, but for two at the very end, against the brief: `git log -1` and `git status --short` were run on that checkout, to see that it was as it had been. They showed `f8bba76` and a clean tree. Nothing else was run or read there, and nothing was changed.
 - **Commands run on the host.** git, docker, make and a shell, and `grep`, `sed`, `awk`, `diff`, `cut`, `sort`, `uniq`, `wc`, `head`, `tail`, `cat`, `ls`, `cp`, `rm`, `mkdir`, `date` and `timeout`, to read files and command output, to put the two sides of a conflict together, and to wait.
 - **The trailer of the commits** is the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`, as the brief says. The harness the agent ran in suggested a trailer that names a model; the brief was followed.
 
 ## Not verified
 
-- **The gates on the commit that records them.** Both gates ran on `3e8c902`. The commit after it changes this file alone and was not gated.
+- **The gates on the commit that records them.** Both gates ran on `3e8c902`. The two commits after it change this file alone and were not gated.
 - **`make check-years`.** Not run. The join changes one module that reads, `server/ledger/vendors_api.py`, in what it imports.
 - **The demo's board.** That the square of `assoc-001` counts 27 on a hosted copy, and that the draft's proposal is listed with a link to the audit log, is read from the code and was not run.
 - **The hosted demo.** Nothing was pushed and the host was not touched.
