@@ -417,3 +417,8 @@ Item 1 is decided. Items 2 to 7 were reported with it; the founder's session has
 6. **The private name `_AFTER_CURSOR_SQL`** is still imported by the vendor module from `server/ledger/api.py`. The vendor piece left its renaming for the merge (`docs/progress/m3-3-vendor-page.md`, item 2); the brief does not ask for it, and it was not done.
 7. **`docs/hosting/railway.md`** is behind in three places since the lender piece (`docs/progress/m4-agent-6.md`, item 9). Not this join's.
 8. **The text for `CLAUDE.md`** above.
+
+## Merged
+
+- 2026-11-28: merged to `main` as `49e9a67`, by the founder's choice the same day. With it the vendors and a vendor's page for staff (`docs/specs/m3-3-vendor-page.md`) and the three screens of the work in view (`docs/specs/m2-2-work-in-view.md`) are on `main`; the lender questionnaire piece was there since `5fe4456`. Before the merge the founder's session ran its own gate on this branch at `711f412` from a clean state (1,942 server tests, 333 screen tests in 27 files, 27 browser tests, 22 photographs) and `make check-prod` (53 steps; 25,115, 28 and 0 audit entries). `main` differed from this branch in four files of text only, and the merge had no conflict. `CLAUDE.md` takes the rest of the text proposed above: the two specs, the six `zz-…` files and the twenty-two photographs, five vendor page rules, two sentences of the look rules and seven work rules.
+- Left for later pieces, as they stand under "For the founder to decide": items 2 to 7. The side navigation has eight links, and on a telephone its row scrolls sideways with nothing to show that it goes on.
