@@ -39,6 +39,7 @@ check:
 	scripts/check_month_close.sh
 	scripts/check_invoice_inbox.sh
 	scripts/check_documents.sh
+	scripts/check_lender_questionnaire.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 
 # The proof that every association of the world closes all 24 months and
@@ -71,6 +72,27 @@ replay: build
 .PHONY: eval-invoice-agent
 eval-invoice-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_invoice_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
+
+# Calls the model and spends money, as eval-invoice-agent does, from the
+# same key, the same spend ledger and under the same limit. It runs the
+# lender questionnaire agent on one set of its golden file, against the
+# books that `make prepare-lender-eval` has prepared. Nothing in `make
+# check` runs it.
+.PHONY: eval-lender-agent
+eval-lender-agent: build
+	$(COMPOSE) run --rm server uv run manage.py eval_lender_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
+
+# Prepares the books for the lender questionnaire agent's eval
+# (docs/specs/m4-6-lender-questionnaire.md). It is not part of `make
+# check`. It wipes the development database of the project it runs in,
+# loads the world for seed 1 at full scale and its documents, closes
+# January to June 2025 of every association, and writes the golden set.
+# JOBS is the number of shards run side by side; the default is for this
+# target alone. It calls no model.
+.PHONY: prepare-lender-eval
+prepare-lender-eval: JOBS ?= 4
+prepare-lender-eval:
+	JOBS=$(JOBS) scripts/prepare_lender_eval.sh
 
 # Writes the governing documents of every association of the world, and
 # their answer key, beside world.json. Calls no model.
