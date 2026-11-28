@@ -521,6 +521,18 @@ def test_what_satisfies_a_figure_and_what_is_foreign() -> None:
     # Foreign with a `$` or with cents.
     assert check("17 homes owe $1,250.00 and $40.") == FOREIGN_AMOUNT
     assert check("17 homes owe $1,250.00 and 40.00.") == FOREIGN_AMOUNT
+    # An amount under one dollar is foreign like any other: only an amount
+    # of value zero is let through.
+    for small in ("0.40", "$0.99", "0.01", "$0.01", "0.99"):
+        assert check(f"17 homes owe $1,250.00 and {small}.") == FOREIGN_AMOUNT, small
+    for nothing in ("0.00", "$0.00", "$0", "$0,000.00"):
+        assert check(f"17 homes owe $1,250.00 and {nothing}.") is None, nothing
+    # And one that is the item's own is not foreign, however small.
+    ahead = Item(RESULT, (figure("ahead_ytd.operating", "0.40"),))
+    assert failed_check(statements("Ahead by $0.40.").statements, (ahead,)) is None
+    assert failed_check(
+        statements("Ahead by $0.40, not 0.41.").statements, (ahead,)
+    ) == (FOREIGN_AMOUNT)
     # Not foreign: a zero amount, any count, a number of another form.
     assert check("17 homes owe $1,250.00; $0.00 is older than 90 days.") is None
     assert check("17 of 320 homes owe $1,250.00 in 2025.") is None
