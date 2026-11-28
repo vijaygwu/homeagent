@@ -19,6 +19,11 @@ made of them, and the answers a person finalized. A questionnaire's status
 is not stored either: `finalized` with an answer sheet; otherwise `new`
 with no draft, `drafted` while its draft's proposal is pending, and
 `needs_person` in every other case.
+
+The board report agent has one table, made by the app's third migration
+with the same fence, triggers and grants: what the agent made of one
+closed month of an association, a draft of the manager's report or the
+reason a person must write it.
 """
 
 from django.db import models
@@ -305,5 +310,101 @@ class QuestionnaireAnswerSheet(models.Model):
             models.CheckConstraint(
                 condition=Q(finalized_by_type__in=ACTOR_TYPES),
                 name="questionnaire_answer_sheet_finalized_by_type_check",
+            ),
+        )
+
+
+# --- The board report agent -----------------------------------------------------
+
+# What became of a closed month: a draft of the manager's report, proposed
+# as the note of that month's board packet, or a person must write it.
+REPORT_OUTCOMES = ["drafted", "needs_person"]
+# Why a month needs a person. `invalid_report`: a reply the checks refused.
+# `too_large`: the request was too large to send. `refused`, `truncated`,
+# `unparsed`: no usable reply. A drafted month has none.
+REPORT_DISPOSITIONS = [
+    "invalid_report",
+    "too_large",
+    "refused",
+    "truncated",
+    "unparsed",
+]
+# The kinds of statement a report is made of, in the plan's order.
+REPORT_KINDS = ["cash", "result", "over_budget", "owners", "bills_waiting"]
+# How long one statement of a report may be, in characters.
+MAX_STATEMENT_LENGTH = 400
+# A plan has at most seven items: cash, the result, three accounts, the
+# owners and the bills that wait.
+MAX_STATEMENTS = 7
+# The SHA-256 of a month's sheet, as lowercase hexadecimal.
+SHA256_LENGTH = 64
+
+
+class BoardReportDraft(models.Model):
+    """What the board report agent made of one closed month of an
+    association. A month is drafted once. Never edited or deleted.
+
+    A `drafted` row names the pending proposal of `make_board_packet` whose
+    note is the report, and keeps the note and, for each statement, what it
+    rests on. A `needs_person` row says why, in a fixed sentence that holds
+    nothing of a reply.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    # The closed month the report is about: a month of that association.
+    period = models.ForeignKey(Period, on_delete=models.PROTECT)
+    outcome = models.TextField()
+    # Both set exactly when the outcome is `needs_person`; the reason is 1
+    # to 500 characters.
+    disposition = models.TextField(null=True)
+    reason = models.TextField(null=True)
+    # Both set exactly when the outcome is `drafted`: the proposal of
+    # `make_board_packet`, and the report, which is that proposal's note,
+    # 1 to 5,000 characters.
+    proposal = models.ForeignKey(Proposal, on_delete=models.PROTECT, null=True)
+    note = models.TextField(null=True)
+    # For a drafted month, an array with one item for each statement of the
+    # report, in order: `{kind, text, figures, bills}`, with each figure
+    # `{name, text, value}` and each bill `{vendor, invoice_number,
+    # invoice_date, amount}`. Empty otherwise.
+    statements = models.JSONField()
+    # The SHA-256 of the month's sheet, figures and bills, as it stood when
+    # the month was drafted.
+    figures_sha256 = models.TextField()
+    # The model id, and the name of the fixed text it was given.
+    model = models.TextField()
+    prompt_version = models.TextField()
+    # What the API reported for the call. All zero when no call was made.
+    input_tokens = models.BigIntegerField()
+    output_tokens = models.BigIntegerField()
+    cache_read_tokens = models.BigIntegerField()
+    cache_write_tokens = models.BigIntegerField()
+
+    class Meta:
+        db_table = "board_report_draft"
+        constraints = (
+            # A month of an association is drafted once.
+            models.UniqueConstraint(
+                fields=["company", "association", "period"],
+                name="board_report_draft_association_period_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(outcome__in=REPORT_OUTCOMES),
+                name="board_report_draft_outcome_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(disposition__isnull=True)
+                | Q(disposition__in=REPORT_DISPOSITIONS),
+                name="board_report_draft_disposition_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(input_tokens__gte=0)
+                & Q(output_tokens__gte=0)
+                & Q(cache_read_tokens__gte=0)
+                & Q(cache_write_tokens__gte=0),
+                name="board_report_draft_tokens_check",
             ),
         )

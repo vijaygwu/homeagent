@@ -282,6 +282,46 @@ class World:
                 "cache_read_tokens": 0,
                 "cache_write_tokens": 0,
             }
+        if name == "log_board_report_draft":
+            # A control command of the agents app: the board report
+            # agent's draft of a closed month that has none yet, which
+            # needs a person. The month is the January 2025 of an
+            # association made just now, with a ledger and nothing in it.
+            association = executed(
+                "create_association",
+                {"name": f"Valid Report {number}", "kind": "hoa", "state": "TX"},
+                self.admin,
+            )
+            executed(
+                "set_up_ledger",
+                {
+                    "association_id": association["association_id"],
+                    "first_period": "2025-01",
+                    "opening_operating_cash_cents": 0,
+                    "opening_reserve_cash_cents": 0,
+                },
+                self.admin,
+            )
+            executed(
+                "close_period",
+                {"association_id": association["association_id"], "period": "2025-01"},
+                self.admin,
+            )
+            return {
+                "association_id": association["association_id"],
+                "period": "2025-01",
+                "outcome": "needs_person",
+                "disposition": "refused",
+                "reason": "The model refused to write this month's report.",
+                "statements": [],
+                "figures_sha256": "0" * 64,
+                "model": "stand-in",
+                "prompt_version": "stand-in",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+            }
         raise KeyError(name)
 
 
