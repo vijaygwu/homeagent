@@ -5,11 +5,22 @@
 // the tabs.
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { AssociationsIcon, AuditIcon, InboxIcon, Mark } from "./marks";
+import {
+  AssociationsIcon,
+  AuditIcon,
+  InboxIcon,
+  Mark,
+  VendorsIcon,
+} from "./marks";
 
-/** The three places of the side navigation, in its order. */
+/**
+ * The four places of the side navigation, in its order. A vendor belongs
+ * to the company and to no association, so a vendor's page is under
+ * `/vendors` and has no tabs.
+ */
 const PLACES = [
   { to: "/associations", label: "Associations", Icon: AssociationsIcon },
+  { to: "/vendors", label: "Vendors", Icon: VendorsIcon },
   { to: "/invoices", label: "Invoice inbox", Icon: InboxIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
 ];

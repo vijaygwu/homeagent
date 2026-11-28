@@ -1,4 +1,4 @@
-// The mark of homeagent and the three icons of the side navigation, drawn
+// The mark of homeagent and the four icons of the side navigation, drawn
 // here as SVG for this product: no font, image or icon file is used. Each
 // is decoration: it is hidden from assistive technology and holds no text,
 // so a link's name is its words. Their colours come from the style sheet.
@@ -46,6 +46,17 @@ export function AssociationsIcon() {
       <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
       <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+    </Icon>
+  );
+}
+
+/** A toolbox: the vendors. */
+export function VendorsIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="8.5" width="17" height="11" rx="1.6" />
+      <path d="M9 8.5V6.6A1.6 1.6 0 0 1 10.6 5h2.8A1.6 1.6 0 0 1 15 6.6v1.9" />
+      <path d="M3.5 13h17M12 11.5v3" />
     </Icon>
   );
 }

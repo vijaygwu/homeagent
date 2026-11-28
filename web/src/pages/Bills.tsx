@@ -340,7 +340,11 @@ function BillRow({ bill, user, onRefresh }: RowProps) {
   return (
     <tr>
       <td>{bill.invoice_date}</td>
-      <td>{bill.vendor.name}</td>
+      <td>
+        <Link className="row-link" to={`/vendors/${bill.vendor.id}`}>
+          {bill.vendor.name}
+        </Link>
+      </td>
       <td>{bill.invoice_number}</td>
       <td>{bill.description}</td>
       <td>{FUND_TEXT[bill.fund]}</td>
