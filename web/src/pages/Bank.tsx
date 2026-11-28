@@ -43,14 +43,16 @@ function summaryCents(cents: number): string {
 function ReconciliationState({ data }: { data: Reconciliation }) {
   const reconciliation = data.reconciliation;
   if (!reconciliation) {
-    return <p className="reconciliation-state">Not reconciled</p>;
+    return <p className="reconciliation-state pill amber">Not reconciled</p>;
   }
   if (!reconciliation.current) {
-    return <p className="reconciliation-state">Needs reconciling again</p>;
+    return (
+      <p className="reconciliation-state pill amber">Needs reconciling again</p>
+    );
   }
   return (
     <p className="reconciliation-state">
-      <span>Reconciled</span>{" "}
+      <span className="pill green">Reconciled</span>{" "}
       <span className="reconciled-on">
         on {reconciliation.reconciled_at.slice(0, 10)}
       </span>
@@ -105,41 +107,43 @@ function Summary({
 
 function StatementTable({ statement }: { statement: Statement }) {
   return (
-    <table className="bank-table">
-      <caption>Statement</caption>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Kind</th>
-          <th scope="col">Reference</th>
-          <th scope="col">Description</th>
-          <th scope="col" className="number">
-            Money in
-          </th>
-          <th scope="col" className="number">
-            Money out
-          </th>
-          <th scope="col">Matched</th>
-        </tr>
-      </thead>
-      <tbody>
-        {statement.lines.map((line) => (
-          <tr key={line.line_no}>
-            <td>{line.posted_date}</td>
-            <td>{KIND_TEXT[line.kind]}</td>
-            <td>{line.reference}</td>
-            <td>{line.description}</td>
-            <td className="number">
-              {line.direction === "in" ? formatCents(line.amount_cents) : ""}
-            </td>
-            <td className="number">
-              {line.direction === "out" ? formatCents(line.amount_cents) : ""}
-            </td>
-            <td>{line.matched ? "Yes" : "No"}</td>
+    <div className="table-card">
+      <table className="bank-table">
+        <caption>Statement</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Kind</th>
+            <th scope="col">Reference</th>
+            <th scope="col">Description</th>
+            <th scope="col" className="number">
+              Money in
+            </th>
+            <th scope="col" className="number">
+              Money out
+            </th>
+            <th scope="col">Matched</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {statement.lines.map((line) => (
+            <tr key={line.line_no}>
+              <td>{line.posted_date}</td>
+              <td>{KIND_TEXT[line.kind]}</td>
+              <td>{line.reference}</td>
+              <td>{line.description}</td>
+              <td className="number">
+                {line.direction === "in" ? formatCents(line.amount_cents) : ""}
+              </td>
+              <td className="number">
+                {line.direction === "out" ? formatCents(line.amount_cents) : ""}
+              </td>
+              <td>{line.matched ? "Yes" : "No"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -171,7 +175,7 @@ function UnaccountedTable({
   unaccounted: Unaccounted;
 }) {
   return (
-    <>
+    <div className="table-card">
       <h3 className="bank-heading">{heading}</h3>
       {unaccounted.items.length === 0 ? (
         <p className="status">None.</p>
@@ -204,7 +208,7 @@ function UnaccountedTable({
           </tfoot>
         </table>
       )}
-    </>
+    </div>
   );
 }
 
@@ -349,7 +353,13 @@ export function Bank() {
               ))}
             </select>
           </label>
-          <span className="period-status">
+          <span
+            className={
+              data.period.status === "closed"
+                ? "period-status pill green"
+                : "period-status pill blue"
+            }
+          >
             {data.period.status === "closed" ? "Closed" : "Open"}
           </span>
         </div>

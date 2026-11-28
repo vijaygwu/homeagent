@@ -99,52 +99,56 @@ function Activity({
   const showBroughtForward = broughtForward !== 0 && !activity.hasNextPage;
   return (
     <>
-      <table className="portal-activity">
-        <caption>Activity</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Description</th>
-            <th scope="col" className="number">
-              Charge
-            </th>
-            <th scope="col" className="number">
-              Payment
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ item, name }) => (
-            <tr key={name}>
-              <td>{item.date}</td>
-              <td>{item.description}</td>
-              <td className="number">
-                {item.kind === "charge" ? formatCents(item.amount_cents) : ""}
-              </td>
-              <td className="number">
-                {item.kind === "payment" ? formatCents(item.amount_cents) : ""}
-              </td>
-            </tr>
-          ))}
-          {showBroughtForward && (
-            <tr className="brought-forward">
-              <td>{unit.owned_since}</td>
-              <td>Balance brought forward</td>
-              <td className="number">
-                {broughtForward > 0 ? formatCents(broughtForward) : ""}
-              </td>
-              <td className="number">
-                {broughtForward < 0 ? formatCents(-broughtForward) : ""}
-              </td>
-            </tr>
-          )}
-          {rows.length === 0 && !showBroughtForward && (
+      <div className="table-card">
+        <table className="portal-activity">
+          <caption>Activity</caption>
+          <thead>
             <tr>
-              <td colSpan={4}>Nothing yet.</td>
+              <th scope="col">Date</th>
+              <th scope="col">Description</th>
+              <th scope="col" className="number">
+                Charge
+              </th>
+              <th scope="col" className="number">
+                Payment
+              </th>
             </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(({ item, name }) => (
+              <tr key={name}>
+                <td>{item.date}</td>
+                <td>{item.description}</td>
+                <td className="number">
+                  {item.kind === "charge" ? formatCents(item.amount_cents) : ""}
+                </td>
+                <td className="number">
+                  {item.kind === "payment"
+                    ? formatCents(item.amount_cents)
+                    : ""}
+                </td>
+              </tr>
+            ))}
+            {showBroughtForward && (
+              <tr className="brought-forward">
+                <td>{unit.owned_since}</td>
+                <td>Balance brought forward</td>
+                <td className="number">
+                  {broughtForward > 0 ? formatCents(broughtForward) : ""}
+                </td>
+                <td className="number">
+                  {broughtForward < 0 ? formatCents(-broughtForward) : ""}
+                </td>
+              </tr>
+            )}
+            {rows.length === 0 && !showBroughtForward && (
+              <tr>
+                <td colSpan={4}>Nothing yet.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
       {activity.isError && (
         <p className="error" role="alert">
           {FAILED}
@@ -196,7 +200,7 @@ export function PortalHome({
 
   return (
     <>
-      <header className="app-header">
+      <header className="app-header top">
         <span className="brand">{owner.company.name}</span>
         <span className="who">{owner.person.full_name}</span>
         <button type="button" onClick={onSignOut}>

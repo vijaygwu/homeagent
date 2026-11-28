@@ -1,0 +1,616 @@
+// The classes the look hangs on (docs/specs/d1-look-of-the-screens.md):
+// a state is a pill of the colour the spec's table gives it, only where an
+// element holds the state and nothing else; the owner's header is a bar
+// across the top; sign-in has the mark above its heading. The colours
+// themselves are the style sheet's, and styles.test.ts reads them.
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { Route, Routes } from "react-router";
+import { beforeEach, expect, test, vi } from "vitest";
+import { queryClient } from "./api/client";
+import type { components } from "./api/schema";
+import { Associations } from "./pages/Associations";
+import { AuditLog } from "./pages/AuditLog";
+import { Bank } from "./pages/Bank";
+import { Bills } from "./pages/Bills";
+import { Documents } from "./pages/Documents";
+import { InvoiceInbox } from "./pages/InvoiceInbox";
+import { Owners } from "./pages/Owners";
+import { SignIn } from "./pages/SignIn";
+import { Statements } from "./pages/Statements";
+import { TrialBalance } from "./pages/TrialBalance";
+import { Root } from "./Root";
+import { SESSION_KEY } from "./session";
+import { ADMIN, json, noContent, renderAt, stubFetch } from "./test/helpers";
+
+type Period = components["schemas"]["PeriodOut"];
+type Bill = components["schemas"]["BillOut"];
+type Email = components["schemas"]["InvoiceEmailOut"];
+type Portal = components["schemas"]["OwnerOut"]["portal"];
+
+const ID = "01960000-0000-7000-8000-0000000000a1";
+const UNDER = `/api/associations/${ID}`;
+const ASSOCIATION = { id: ID, name: "Abbott Townhomes" };
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+function period(label: string, closed: boolean): Period {
+  return {
+    label,
+    first_day: `${label}-01`,
+    last_day: `${label}-28`,
+    status: closed ? "closed" : "open",
+    closed_at: closed ? "2026-12-01T17:03:11.482913Z" : null,
+  };
+}
+
+/** A page of an association, alone, as a signed-in admin sees it. */
+function renderPage(page: string, element: ReactNode, search = "") {
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  return renderAt(
+    `/associations/${ID}/${page}${search}`,
+    <Routes>
+      <Route path={`/associations/:associationId/${page}`} element={element} />
+    </Routes>,
+  );
+}
+
+/**
+ * The classes of the pill a cell holds: the cell's one element, which must
+ * hold the cell's whole text, so that the state stands alone in it.
+ */
+function pillIn(cell: Element | null | undefined): string {
+  expect(cell?.children).toHaveLength(1);
+  const pill = cell?.firstElementChild;
+  expect(pill?.tagName).toBe("SPAN");
+  expect(pill?.textContent).toBe(cell?.textContent);
+  return pill?.className ?? "";
+}
+
+/** The cell of a row of the page's table that holds `text`, at `column`. */
+function cellOf(text: string, column: number): Element | undefined {
+  const row = screen.getByText(text).closest("tr");
+  return row?.querySelectorAll("td")[column];
+}
+
+// protects=a bill's status is a pill of the spec's colour: Open and Approved blue, Paid green;
+// fails_when=a status is plain text, has another colour, or shares its pill with other text;
+// no_claim=requests are stubbed; the colours are the style sheet's.
+test("a bill's status is a pill: Open and Approved blue, Paid green", async () => {
+  const bill = (number: number, status: Bill["status"]): Bill => ({
+    id: `01960000-0000-7000-8000-0000000000b${number}`,
+    vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
+    invoice_number: `LS-00${number}`,
+    invoice_date: "2025-01-20",
+    description: "January mowing",
+    amount_cents: 1250000,
+    fund: "operating",
+    status,
+    approval: null,
+    payment: null,
+  });
+  stubFetch({
+    [`GET ${UNDER}/bills`]: () =>
+      json(200, {
+        items: [bill(1, "open"), bill(2, "approved"), bill(3, "paid")],
+        next_cursor: null,
+      }),
+  });
+  renderPage("bills", <Bills />);
+  await screen.findByText("LS-003");
+
+  expect(pillIn(cellOf("LS-001", 6))).toBe("pill blue");
+  expect(cellOf("LS-001", 6)?.textContent).toBe("Open");
+  expect(pillIn(cellOf("LS-002", 6))).toBe("pill blue");
+  expect(cellOf("LS-002", 6)?.textContent).toBe("Approved");
+  expect(pillIn(cellOf("LS-003", 6))).toBe("pill green");
+  expect(cellOf("LS-003", 6)?.textContent).toBe("Paid");
+});
+
+// protects=an invoice email's status is a pill of the spec's colour in the list and beside it, and a state inside a sentence is not;
+// fails_when=New or Proposed is not blue, Needs a person not amber, Approved not green, Rejected not the quiet one, or the sentence that begins "Needs a person:" is drawn as a pill;
+// no_claim=requests are stubbed; the colours are the style sheet's.
+test("an invoice email's status is a pill, in the list and beside it", async () => {
+  const email = (number: number, status: Email["status"]): Email => ({
+    id: `01960000-0000-7000-8000-0000000000e${number}`,
+    received_date: "2025-03-10",
+    from_address: "billing@example.com",
+    subject: `Invoice ${number}`,
+    status,
+  });
+  const emails = [
+    email(1, "new"),
+    email(2, "proposed"),
+    email(3, "needs_person"),
+    email(4, "approved"),
+    email(5, "rejected"),
+  ];
+  const coded = (item: Email) =>
+    item.status === "needs_person"
+      ? {
+          outcome: "needs_person",
+          reason: "no association is named",
+          model: "stand-in",
+          coded_at: "2026-11-26T12:00:00.000000Z",
+          proposal: null,
+        }
+      : null;
+  stubFetch({
+    "GET /api/invoice-emails": () =>
+      json(200, { items: emails, next_cursor: null }),
+    ...Object.fromEntries(
+      emails.map((item) => [
+        `GET /api/invoice-emails/${item.id}`,
+        () => json(200, { ...item, body: "Hello", coding: coded(item) }),
+      ]),
+    ),
+  });
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  renderAt(
+    "/invoices",
+    <Routes>
+      <Route path="/invoices" element={<InvoiceInbox />} />
+    </Routes>,
+  );
+  await screen.findByText("Invoice 5");
+
+  const expected: [string, string, string][] = [
+    ["Invoice 1", "New", "pill blue"],
+    ["Invoice 2", "Proposed", "pill blue"],
+    ["Invoice 3", "Needs a person", "pill amber"],
+    ["Invoice 4", "Approved", "pill green"],
+    ["Invoice 5", "Rejected", "pill grey"],
+  ];
+  for (const [subject, text, classes] of expected) {
+    const cell = cellOf(subject, 3);
+    expect(cell?.textContent).toBe(text);
+    expect(pillIn(cell), text).toBe(classes);
+  }
+
+  // Beside the list the status is in a `dd` of its own, which is the pill:
+  // nothing is put around it, and the name before it holds no text of ours.
+  const pane = document.querySelector(".inbox-detail") as HTMLElement;
+  for (const [subject, text, classes] of expected) {
+    await userEvent.click(screen.getByRole("button", { name: subject }));
+    await within(pane).findByRole("heading", { name: subject });
+    const status = within(pane).getByText("Status").nextElementSibling;
+    expect(status?.tagName).toBe("DD");
+    expect(status?.textContent).toBe(text);
+    expect(status?.children).toHaveLength(0);
+    expect(status?.className, text).toBe(classes);
+  }
+
+  // A state inside a sentence gets no pill.
+  await userEvent.click(screen.getByRole("button", { name: "Invoice 3" }));
+  const sentence = await within(pane).findByText(
+    "Needs a person: no association is named",
+  );
+  expect(sentence.className).toBe("needs-person");
+  expect(sentence.children).toHaveLength(0);
+  // The agent's coding and the email's head keep their lists: the tick is
+  // the style sheet's, and no text is put in a `dt`.
+  expect(pane.querySelector("dl.email-head")).not.toBeNull();
+  for (const term of pane.querySelectorAll("dt")) {
+    expect(term.children).toHaveLength(0);
+  }
+});
+
+const TRIAL_BALANCE = (closed: boolean) => ({
+  association: ASSOCIATION,
+  period: period(closed ? "2025-02" : "2025-03", closed),
+  funds: [],
+  closing_debit_cents: 0,
+  closing_credit_cents: 0,
+});
+
+// protects=the state of a month is a pill, green when closed and blue when open, on the element that already held it, and "In balance" is green by the style sheet with no class added;
+// fails_when=the month's state has another colour, is wrapped in another element, or `p.in-balance` is given a class;
+// no_claim=requests are stubbed; one page, the trial balance: the bank and the statements pages are in the tests after this.
+test("the state of a month is a pill, and In balance has no class added", async () => {
+  stubFetch({
+    [`GET ${UNDER}/periods`]: () =>
+      json(200, { items: [period("2025-02", true), period("2025-03", false)] }),
+    [`GET ${UNDER}/trial-balance`]: (request) =>
+      json(
+        200,
+        TRIAL_BALANCE(
+          new URL(request.url).searchParams.get("period") === "2025-02",
+        ),
+      ),
+  });
+  renderPage("trial-balance", <TrialBalance />);
+
+  const closed = await screen.findByText("Closed");
+  expect(closed.className).toBe("period-status pill green");
+  expect(closed.children).toHaveLength(0);
+  expect(closed.parentElement?.className).toBe("filters");
+  expect(screen.getByText("In balance").className).toBe("in-balance");
+  expect(screen.getByText("In balance").tagName).toBe("P");
+
+  await userEvent.selectOptions(screen.getByLabelText("Month"), "2025-03");
+  const open = await screen.findByText("Open");
+  expect(open.className).toBe("period-status pill blue");
+  expect(open.parentElement?.className).toBe("filters");
+});
+
+/** What the reconciliation endpoint answers, in one of its three states. */
+function reconciliation(state: "reconciled" | "stale" | "none") {
+  return {
+    association: ASSOCIATION,
+    bank_account: {
+      id: "01960000-0000-7000-8000-0000000000d1",
+      name: "Operating account",
+    },
+    period: period("2025-02", true),
+    statement: {
+      opening_balance_cents: 0,
+      closing_balance_cents: 100,
+      lines: [],
+    },
+    ledger_balance_cents: 100,
+    deposits_in_transit: { total_cents: 0, items: [] },
+    outstanding_payments: { total_cents: 0, items: [] },
+    difference_cents: 0,
+    reconciliation:
+      state === "none"
+        ? null
+        : {
+            reconciled_at: "2026-12-01T17:03:11.482913Z",
+            by: { type: "system", id: null, email: null },
+            current: state === "reconciled",
+          },
+  };
+}
+
+// protects=a bank account's state is a pill: Reconciled green, Not reconciled and Needs reconciling again amber, and the month's state beside the fields as on the trial balance;
+// fails_when=a state has another colour or none, or the day of the reconciliation is drawn inside the pill;
+// no_claim=requests are stubbed; the colours are the style sheet's.
+test.each([
+  ["reconciled", "Reconciled", "pill green", "SPAN"],
+  ["stale", "Needs reconciling again", "reconciliation-state pill amber", "P"],
+  ["none", "Not reconciled", "reconciliation-state pill amber", "P"],
+] as const)(
+  "a bank account that is %s shows %s as a pill",
+  async (state, text, classes, tag) => {
+    stubFetch({
+      [`GET ${UNDER}/bank-accounts`]: () =>
+        json(200, {
+          items: [
+            {
+              id: "01960000-0000-7000-8000-0000000000d1",
+              name: "Operating account",
+              account: { code: "1000", name: "Operating cash" },
+              fund: { code: "operating", name: "Operating fund" },
+              opened_on: "2025-01-01",
+            },
+          ],
+        }),
+      [`GET ${UNDER}/periods`]: () =>
+        json(200, { items: [period("2025-02", true)] }),
+      "GET /api/bank-accounts/01960000-0000-7000-8000-0000000000d1/reconciliation":
+        () => json(200, reconciliation(state)),
+    });
+    renderPage("bank", <Bank />);
+
+    const shown = await screen.findByText(text);
+    expect(shown.tagName).toBe(tag);
+    expect(shown.className).toBe(classes);
+    expect(shown.children).toHaveLength(0);
+    expect(screen.getByText("Closed").className).toBe(
+      "period-status pill green",
+    );
+    expect(screen.getByText("In balance").className).toBe("in-balance");
+    if (state === "reconciled") {
+      // The day stands beside the pill, not in it.
+      expect(shown.parentElement?.className).toBe("reconciliation-state");
+      expect(screen.getByText("on 2026-12-01").className).toBe("reconciled-on");
+    }
+  },
+);
+
+// protects=on the statements page the month's state is a pill on the element that stands between the two fields, and the statement is drawn inside one element that names its kind, so that a wide table scrolls inside it;
+// fails_when=the state is wrapped or moved, or the statement is not inside `div.statement-view`;
+// no_claim=requests are stubbed; one statement, the owners' balances by age.
+test("the statements page marks the month's state and wraps the statement", async () => {
+  stubFetch({
+    [`GET ${UNDER}/periods`]: () =>
+      json(200, { items: [period("2025-02", true)] }),
+    [`GET ${UNDER}/receivables-aging`]: () =>
+      json(200, {
+        association: ASSOCIATION,
+        period: period("2025-02", true),
+        units_owing: 0,
+        units_in_credit: 0,
+        items: [],
+        totals: {
+          days_0_30_cents: 0,
+          days_31_60_cents: 0,
+          days_61_90_cents: 0,
+          days_over_90_cents: 0,
+          owed_cents: 0,
+          prepaid_cents: 0,
+        },
+        receivable_account_cents: 0,
+        prepaid_account_cents: 0,
+      }),
+  });
+  renderPage("statements", <Statements />, "?view=receivables");
+
+  const verdict = await screen.findByText("Agrees with the books");
+  expect(verdict.className).toBe("in-balance");
+  expect(verdict.parentElement?.className).toBe("statement-view receivables");
+  expect(verdict.parentElement?.tagName).toBe("DIV");
+  const state = screen.getByText("Closed");
+  expect(state.className).toBe("period-status pill green");
+  expect(state.parentElement?.className).toBe("filters");
+});
+
+// protects=an owner's access is a pill where it is a state: Active green, Disabled and No login the quiet one; the sentence that begins "Invited" is not a pill;
+// fails_when=a state has another colour, or the sentence is drawn as a pill;
+// no_claim=requests are stubbed; the colours are the style sheet's.
+test("an owner's access is a pill, but for the sentence that begins Invited", async () => {
+  const owner = (number: number, portal: Portal) => ({
+    unit: {
+      id: `01960000-0000-7000-8000-0000000000b${number}`,
+      label: `10${number}`,
+    },
+    person: {
+      id: `01960000-0000-7000-8000-0000000000c${number}`,
+      full_name: `Owner Number ${number}`,
+      email: `owner${number}@example.com`,
+    },
+    portal,
+    invite:
+      portal === "invited"
+        ? {
+            id: "01960000-0000-7000-8000-0000000000f1",
+            kind: "new",
+            expires_at: "2026-12-03T10:00:00.000000Z",
+          }
+        : null,
+    last_invite_id: null,
+    access_changed_at: null,
+  });
+  stubFetch({
+    [`GET ${UNDER}/owners`]: () =>
+      json(200, {
+        items: [
+          owner(1, "none"),
+          owner(2, "invited"),
+          owner(3, "active"),
+          owner(4, "disabled"),
+        ],
+        next_cursor: null,
+      }),
+  });
+  renderPage("owners", <Owners />);
+  await screen.findByText("Owner Number 4");
+
+  expect(pillIn(cellOf("Owner Number 1", 3))).toBe("pill grey");
+  expect(cellOf("Owner Number 1", 3)?.textContent).toBe("No login");
+  expect(pillIn(cellOf("Owner Number 3", 3))).toBe("pill green");
+  expect(cellOf("Owner Number 3", 3)?.textContent).toBe("Active");
+  expect(pillIn(cellOf("Owner Number 4", 3))).toBe("pill grey");
+  expect(cellOf("Owner Number 4", 3)?.textContent).toBe("Disabled");
+  // A sentence: text alone in its cell, and no pill.
+  const invited = cellOf("Owner Number 2", 3);
+  expect(invited?.textContent).toBe("Invited, link expires 2026-12-03");
+  expect(invited?.children).toHaveLength(0);
+});
+
+// protects=the kind of an association is a quiet pill whose text is the kind as the server sends it, and an audit entry's outcome and a replaced section's mark are quiet pills;
+// fails_when=the kind's text is changed, for one in upper case among them, or one of the three is plain text;
+// no_claim=requests are stubbed; upper case is the style sheet's, which styles.test.ts reads.
+test("the kind of an association, an outcome and a replaced mark are quiet pills", async () => {
+  stubFetch({
+    "GET /api/associations": () =>
+      json(200, {
+        items: [
+          { ...ASSOCIATION, kind: "townhome", state: "TX", unit_count: 84 },
+        ],
+        next_cursor: null,
+      }),
+  });
+  const list = renderAt("/associations", <Associations />);
+  await screen.findByText("Abbott Townhomes");
+  const kind = cellOf("Abbott Townhomes", 1);
+  expect(pillIn(kind)).toBe("pill grey kind");
+  expect(kind?.textContent).toBe("townhome");
+  // The row's links stay links, with a dot between them, and are no pills.
+  const ledger = cellOf("Abbott Townhomes", 4);
+  expect(ledger?.textContent).toBe(
+    "Trial balance · Bills · Bank · Statements · Packets",
+  );
+  expect(ledger?.querySelector(".pill")).toBeNull();
+  list.unmount();
+  queryClient.clear();
+
+  stubFetch({
+    "GET /api/audit": () =>
+      json(200, {
+        items: [
+          {
+            id: "01960000-0000-7000-8000-0000000000d1",
+            occurred_at: "2026-12-01T17:03:11.482913Z",
+            actor_label: "admin@alder.example.com",
+            command_name: "create_unit",
+            outcome: "executed",
+            association_name: "Abbott Townhomes",
+          },
+        ],
+        next_cursor: null,
+      }),
+  });
+  const audit = renderAt("/audit", <AuditLog />);
+  // The command's name is in the page's select as well: the row is found
+  // by who acted.
+  await screen.findByText("admin@alder.example.com");
+  expect(pillIn(cellOf("admin@alder.example.com", 3))).toBe("pill grey");
+  expect(cellOf("admin@alder.example.com", 3)?.textContent).toBe("executed");
+  audit.unmount();
+  queryClient.clear();
+
+  const documentId = "01960000-0000-7000-8000-0000000000e1";
+  stubFetch({
+    [`GET ${UNDER}/documents`]: () =>
+      json(200, { association: ASSOCIATION, items: [] }),
+    [`GET ${UNDER}/document-search`]: () =>
+      json(200, {
+        items: [
+          {
+            document_id: documentId,
+            title: "Declaration",
+            kind: "declaration",
+            number: "4.3",
+            heading: "Late Fees",
+            replaced: true,
+            snippet: "a [[late]] fee",
+          },
+        ],
+      }),
+  });
+  renderPage("documents", <Documents />, "?q=late");
+  const mark = await screen.findByText("Replaced");
+  expect(mark.className).toBe("replaced pill grey");
+  expect(mark.children).toHaveLength(0);
+});
+
+// protects=the owner's header is the app's header drawn as a bar across the top, with the company's name, the owner's name and Sign out as before, and the balance is one sentence in one element;
+// fails_when=the header loses a class or gains a mark, a word or a link, its three parts change or move, or the balance is split or given another class;
+// no_claim=requests are stubbed; that the bar is drawn across the top is the style sheet's, judged from the photographs.
+test("the owner's header is a bar across the top, with what it held before", async () => {
+  vi.stubGlobal("location", {
+    pathname: "/portal",
+    assign: vi.fn(),
+    origin: "https://homes.example.com",
+  });
+  stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/portal/me": () =>
+      json(200, {
+        person: {
+          id: "01960000-0000-7000-8000-0000000000c1",
+          full_name: "Casey Morgan",
+        },
+        email: "casey@example.com",
+        company: {
+          id: "01960000-0000-7000-8000-00000000000a",
+          name: "Alder Management",
+        },
+      }),
+    "GET /api/portal/units": () =>
+      json(200, {
+        as_of: "2025-02-28",
+        items: [
+          {
+            unit: {
+              id: "01960000-0000-7000-8000-0000000000b1",
+              label: "101",
+              street: "101 Alder Way",
+              city: "Springfield",
+              postal_code: "00000",
+            },
+            association: { id: ID, name: "Alder Association 1" },
+            owned_since: "2025-01-01",
+            has_ledger: true,
+            balance_cents: 34700,
+            brought_forward_cents: 0,
+          },
+        ],
+      }),
+    "GET /api/portal/units/01960000-0000-7000-8000-0000000000b1/activity": () =>
+      json(200, { items: [], next_cursor: null }),
+  });
+  const { container } = renderAt("/portal", <Root />);
+  const balance = await screen.findByText("You owe $347.00 as of 2025-02-28.");
+
+  const headers = container.querySelectorAll("header");
+  expect(headers).toHaveLength(1);
+  const header = headers[0] as HTMLElement;
+  expect(header.className).toBe("app-header top");
+  expect(
+    Array.from(header.children).map((child) => [
+      child.tagName,
+      child.className,
+      child.textContent,
+    ]),
+  ).toEqual([
+    ["SPAN", "brand", "Alder Management"],
+    ["SPAN", "who", "Casey Morgan"],
+    ["BUTTON", "", "Sign out"],
+  ]);
+  // No mark, no icon, no navigation: the bar is the owner's company's.
+  expect(header.querySelector("svg, nav, a")).toBeNull();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  // `main` follows the header, and is not inside the staff's shell.
+  expect(header.nextElementSibling).toBe(screen.getByRole("main"));
+  expect(container.querySelector(".shell")).toBeNull();
+
+  // The sentence of the balance: whole, in one element.
+  expect(balance.className).toBe("portal-balance");
+  expect(balance.tagName).toBe("P");
+  expect(balance.children).toHaveLength(0);
+  // The activity is a table in a card.
+  await screen.findByText("Nothing yet.");
+  const table = screen.getByRole("table");
+  expect(table.parentElement?.className).toBe("table-card");
+});
+
+// protects=the staff's sign-in has the mark above its heading and no word added, and the mark is decoration;
+// fails_when=the mark is missing, stands elsewhere, holds text or is not hidden, or the page says another word;
+// no_claim=the page is drawn alone; that it is one card in the middle of the page is the style sheet's.
+test("the staff's sign-in has the mark above its heading, and no word added", () => {
+  const { container } = renderAt("/signin", <SignIn onSignedIn={vi.fn()} />);
+  const main = screen.getByRole("main");
+  expect(container.firstElementChild).toBe(main);
+  expect(main.className).toBe("signin");
+  const [mark, heading, form, ...more] = Array.from(main.children);
+  expect(more).toEqual([]);
+  expect(mark?.tagName.toLowerCase()).toBe("svg");
+  expect(mark?.getAttribute("class")).toBe("mark");
+  expect(mark?.getAttribute("aria-hidden")).toBe("true");
+  expect(mark?.textContent).toBe("");
+  expect(mark?.querySelector("title, desc, text")).toBeNull();
+  expect([heading?.tagName, heading?.textContent]).toEqual(["H1", "Sign in"]);
+  expect(form?.tagName).toBe("FORM");
+  expect(main.textContent).toBe("Sign inEmailPasswordSign in");
+});
+
+// protects=the owner's sign-in, the page for an address with no company, and sign-up are the same card with no bar, no mark and nothing added inside `main`;
+// fails_when=one of the three gains a header, a mark or a word, or loses its `main.signin`;
+// no_claim=requests are stubbed; sign-up is drawn with a link that the stub calls dead.
+test.each([
+  [
+    "/portal/signin/01960000-0000-7000-8000-00000000000a",
+    "Sign inEmailPasswordSign in",
+  ],
+  [
+    "/portal/signin",
+    "Sign inUse the sign-in address your management company gave you.",
+  ],
+  [
+    "/portal/activate",
+    "This link has expired or has already been used. Ask your management company for a new one.",
+  ],
+])("%s is a card with no bar and no mark", async (path, text) => {
+  vi.stubGlobal("location", {
+    pathname: path,
+    assign: vi.fn(),
+    origin: "https://homes.example.com",
+  });
+  stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/portal/me": () => json(401, { detail: "Unauthorized" }),
+  });
+  const { container } = renderAt(path, <Root />);
+  await vi.waitFor(() =>
+    expect(screen.getByRole("main").textContent).toBe(text),
+  );
+  const main = screen.getByRole("main");
+  expect(main.className).toBe("signin");
+  expect(container.firstElementChild).toBe(main);
+  expect(container.querySelector("header, nav, svg")).toBeNull();
+});

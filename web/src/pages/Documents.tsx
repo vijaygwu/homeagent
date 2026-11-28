@@ -238,7 +238,7 @@ export function Documents() {
     const items = list.data.items;
     return (
       <>
-        <h2>{list.data.association.name}</h2>
+        <h2 className="association-name">{list.data.association.name}</h2>
         {/* Made anew when the address asks for another search, so that the
             box always starts with what the address holds. */}
         <SearchBox key={asked} asked={asked} onSearch={search} />
@@ -331,7 +331,7 @@ export function Documents() {
               <span className="hit-section">
                 {hit.replaced && (
                   <>
-                    <span className="replaced">Replaced</span>{" "}
+                    <span className="replaced pill grey">Replaced</span>{" "}
                   </>
                 )}
                 {hit.number} {hit.heading}

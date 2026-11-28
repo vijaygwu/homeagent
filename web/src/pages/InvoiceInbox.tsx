@@ -30,6 +30,14 @@ const STATUS_TEXT: Record<Status, string> = {
   rejected: "Rejected",
 };
 const STATUSES = Object.keys(STATUS_TEXT) as Status[];
+// The colour of the pill a status is shown in.
+const STATUS_PILL: Record<Status, string> = {
+  new: "pill blue",
+  proposed: "pill blue",
+  needs_person: "pill amber",
+  approved: "pill green",
+  rejected: "pill grey",
+};
 
 // The roles the server lets record an invoice, and so decide a proposal to
 // record one. The server decides; this only chooses whether the buttons
@@ -223,7 +231,12 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
         </form>
       ) : (
         <>
-          <button type="button" disabled={blocked} onClick={approve}>
+          <button
+            type="button"
+            className="primary"
+            disabled={blocked}
+            onClick={approve}
+          >
             Approve
           </button>
           <button
@@ -339,7 +352,9 @@ function EmailView({ emailId, user, onChanged }: DetailProps) {
         <dt>Received</dt>
         <dd>{shown.received_date}</dd>
         <dt>Status</dt>
-        <dd>{STATUS_TEXT[shown.status]}</dd>
+        <dd className={STATUS_PILL[shown.status]}>
+          {STATUS_TEXT[shown.status]}
+        </dd>
       </dl>
       {/* The body is text and is shown as text: React escapes it, and
           nothing here ever sets HTML. */}
@@ -483,7 +498,11 @@ export function InvoiceInbox() {
                     {email.subject === "" ? "(no subject)" : email.subject}
                   </button>
                 </td>
-                <td>{STATUS_TEXT[email.status]}</td>
+                <td>
+                  <span className={STATUS_PILL[email.status]}>
+                    {STATUS_TEXT[email.status]}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
