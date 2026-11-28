@@ -22,16 +22,15 @@ from pydantic_core import PydanticCustomError
 from accounts.auth import StaffRequest, StaffSessionAuth
 from ledger.api import (
     _AFTER_CURSOR_SQL,
-    _BILL_STATUS_SQL,
     MAX_SAFE_CENTS,
     AssociationRef,
     BillListParams,
     BillStatus,
     DetailOut,
     FigureTooLarge,
-    bill_status,
     largest_magnitude,
 )
+from ledger.status import BILL_STATUS_SQL, bill_status
 from tenancy.api import decode_cursor, encode_cursor
 from tenancy.models import Vendor
 
@@ -48,7 +47,7 @@ def _condition(state: BillStatus) -> str:
     """The condition of one state of a bill, for a FILTER, from the fragment
     the bills endpoint filters by, which begins with AND. A statement that
     uses it names the approval `a` and the payment `p`, as that one does."""
-    return f"TRUE{_BILL_STATUS_SQL[state]}"
+    return f"TRUE{BILL_STATUS_SQL[state]}"
 
 
 _OPEN, _APPROVED, _PAID = _condition("open"), _condition("approved"), _condition("paid")
@@ -557,7 +556,7 @@ def list_vendor_bills(
         except ValueError as exc:
             raise _bad_cursor(exc) from exc
         after = _AFTER_CURSOR_SQL
-    status = "" if params.status is None else _BILL_STATUS_SQL[params.status]
+    status = "" if params.status is None else BILL_STATUS_SQL[params.status]
     # One row more than asked for: its presence means another page exists.
     sql_params.append(params.limit + 1)
     with connection.cursor() as cursor:

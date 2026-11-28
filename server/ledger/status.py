@@ -2,7 +2,8 @@
 stored nowhere: a vendor bill's status, and whether a reconciliation of a
 bank statement is current. Each is one rule, written here once. The bills
 endpoint, the reconciliation endpoint and the work items of
-docs/specs/m2-2-work-in-view.md all read it from here.
+docs/specs/m2-2-work-in-view.md all read it from here, and so do the
+vendors' endpoints of docs/specs/m3-3-vendor-page.md, for a bill's status.
 
 `ledger/checks.py` works both out a second time, on purpose: it is the
 independent check and does not read this module.
