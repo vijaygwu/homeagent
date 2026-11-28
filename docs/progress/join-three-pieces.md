@@ -8,14 +8,15 @@ Three pieces that were built and gated apart are joined here, in this order:
 2. `m3-3-vendor-page` (`docs/specs/m3-3-vendor-page.md`, `docs/progress/m3-3-vendor-page.md`), at `de9ed30`.
 3. `m2-2-work-in-view` (`docs/specs/m2-2-work-in-view.md`, `docs/progress/m2-2-work.md`), at `f8bba76`.
 
-The join adds no feature, no word on a page and no dependency, and changes no migration, command, fixed text, eval record, pinned hash or script.
+The join adds no feature, no word on a page and no dependency, and changes no migration, command, fixed text, eval record, pinned hash or script. It adds one declaration to the style sheet that no piece had, by the founder's session's decision.
 
-**The join is not done. It stopped at one browser check.** The three merges and the four commits after them are made, and everything else that `make check` runs passes on the joined branch. One check of `web/e2e/zz-small-window.spec.ts` fails: at 390 by 844, when the last of the eight links is brought into view in the bar's row, 0.375 of a pixel of it stays cut off. Making it pass means changing the three screens' rule for the bar or the way their test brings a link into view, and the brief keeps both as they are. That is the founder's to decide, so the join stopped there, as the brief says. `make check` was not run from a clean state; `make check-prod` was run once and exits 0. See "Stopped at one browser check" and "For the founder to decide".
+**The join stopped once, and went on after the founder's session decided.** With the three merges and the four commits after them made, everything `make check` runs passed on the joined branch but one check of `web/e2e/zz-small-window.spec.ts`: at 390 by 844, when the last of the eight links was brought into view in the bar's row, 0.375 of a pixel of it stayed cut off. Making it pass meant changing the three screens' rule for the bar or the way their test brings a link into view, and the brief keeps both as they are, so the join stopped there and reported, as the brief says. The founder's session chose the one declaration, which is `9131147`, and had the join finished. See "The one thing the join added that no piece had".
 
 ## What the joined product holds
 
 - **The side navigation has eight links**, in this order: Today (`/today`), Work (`/work`), Associations, Vendors (`/vendors`), Invoice inbox, Lender questionnaires (`/questionnaires`), Agents (`/agents`), Audit log. Each has the icon its piece drew and is marked by its piece's rule: on its own address and on every address under it.
 - **Below 900px the eight links scroll sideways in the bar's own row.** That is the three screens' rule for the bar, and the only one left. The other two pieces were built when four links stood in two rows.
+- **A link that is brought into view in that row stops inside the row's 4px of room.** This is the join's own: one declaration, `scroll-padding-inline: 4px`, which no piece had.
 - **`make check` photographs twenty-two screens**, `01` to `22` in number order.
 - **A bill's state has one rule in one place**, `server/ledger/status.py`. The bills endpoint, the vendors' endpoints and the work items read it there.
 - **The server answers 84 paths**: the 80 this branch held with the first two pieces, and the four of the work in view.
@@ -71,6 +72,9 @@ Each joins one thing that was not in conflict.
 2. `0212df7`, **the work's test fixture.** `server/work/tests/conftest.py` hands in the lender agent's three paths. See "Where two pieces disagreed", item 3.
 3. `4a5e566`, **the generated files.** What `make types` wrote: 84 paths and 333 schemas. Compared key by key with each side's committed copy, by a script run in the `web` service: no path and no schema either side had is missing or changed, and the file holds none that neither side had.
 4. `9efb949`, **the links in the three screens' own tests.** Eight for six, in four files. See the list below.
+5. `9131147`, **the row's room when a link is brought into view.** One declaration in `web/src/styles.css`. It joins nothing two pieces had: it is the one thing the join added, after it had stopped and the founder's session had decided. See "The one thing the join added that no piece had".
+
+`6f71435` and `93a8550`, between the fourth and the fifth, change this file alone: they recorded the join as it stood when it stopped.
 
 ### A bill's state
 
@@ -127,7 +131,7 @@ A fixture:
 
 **Looked at and not changed.** `web/src/pages/Questionnaires.test.tsx`, `web/src/pages/Vendors.test.tsx` and `web/src/pages/Vendor.test.tsx` hold neither the list of the links nor a count of it: each reads which link is marked, and passes as it is. `web/e2e/zz-vendors.spec.ts` at 390 by 844 holds the document to the window's width and reads nothing of the rows of the bar. The lender piece has no test at 390 by 844: it looked at photographs. So no check of either piece rested on the two rows.
 
-**The numbers that count what waits.** No expectation changed. The lender piece's script leaves one proposal that waits, the draft of the questionnaire of `assoc-001`. The lender piece's own browser file, `lender-questionnaire.spec.ts`, runs before every file named `zz-…`: it finalizes that questionnaire with a change and rejects the draft's proposal, posting `finalize_lender_questionnaire` and then `reject_proposal`, and the third questionnaire it takes in has no draft. So when `zz-work.spec.ts` reads the board no proposal waits, and Taylor's square says "25 waiting", one bill to approve and 24 to pay, with two items that belong to no association, as the three screens' spec has it. The server's tests of the work run on the fixture, whose three lender commands finalize a questionnaire directly and leave no proposal. Both were run on the joined branch and pass as written: see "What was run".
+**The numbers that count what waits.** No expectation changed. The lender piece's script leaves one proposal that waits, the draft of the questionnaire of `assoc-001`. The lender piece's own browser file, `lender-questionnaire.spec.ts`, runs before every file named `zz-…`: it finalizes that questionnaire with a change and rejects the draft's proposal, posting `finalize_lender_questionnaire` and then `reject_proposal`, and the third questionnaire it takes in has no draft. So when `zz-work.spec.ts` reads the board no proposal waits, and Taylor's square says "25 waiting", one bill to approve and 24 to pay, with two items that belong to no association, as the three screens' spec has it. The server's tests of the work run on the fixture, whose three lender commands finalize a questionnaire directly and leave no proposal. Both were run on the joined branch and pass as written: see "What was run before the join stopped" and "The two gates".
 
 Where the draft's proposal does wait, it is a work item. That is between the fifth script and the lender's browser file, and in the demo, which no test of the work reads. `finalize_lender_questionnaire` gives the proposal the questionnaire's association, and `server/work/items.py` sends a proposal that is no invoice coding's to the audit log. So in the demo the square of `assoc-001` will count 27 where `docs/progress/m2-2-work.md` counted 26, and the work page will list the draft under "Proposals to decide" with a link to the audit log, not to the questionnaire. This is read from the code and was not run. See "For the founder to decide".
 
@@ -231,6 +235,8 @@ The vendor piece and the three screens add no data and no step.
 
 > Below 900px the links of **Main** scroll sideways in the bar's own row.
 
+No sentence is proposed for the join's own declaration. `web/e2e/zz-small-window.spec.ts` holds it: with eight links and without it, that file's first test fails.
+
 **11. Look rule 7** gains a sentence, the vendor piece's:
 
 > A card that does not scroll is named in the block for paper as well, and a test holds it there: the test of the style sheet reads the cards that scroll, and no others.
@@ -249,9 +255,17 @@ The vendor piece and the three screens add no data and no step.
 
 Nothing is proposed for "Design rules", "Ledger rules", "Portal rules", "Document rules" or "Packet rules". Look rule 8's "five pages" stays: none of the new pages is one of them. Vendor page rule 2 and work rule 2 both say where a bill's state stands; they agree, and one could point at the other.
 
-## Stopped at one browser check
+## The one thing the join added that no piece had
 
-**What fails.** `web/e2e/zz-small-window.spec.ts`, "at 390 by 844 the staff's sign-in and the associations fit the window", at line 66, for the last link, "Audit log":
+One declaration, in `web/src/styles.css`, on the three screens' rule for the row of links in the block for windows under 900px, `.app-header.side nav` (`9131147`):
+
+```
+scroll-padding-inline: 4px;
+```
+
+No test is changed by it, no colour is named and no word is added. What follows tells why it was needed, where the join stopped, and what was decided.
+
+**What failed.** `web/e2e/zz-small-window.spec.ts`, "at 390 by 844 the staff's sign-in and the associations fit the window", at line 66, for the last link, "Audit log":
 
 ```
 Error: expect(locator).toBeInViewport() failed
@@ -259,7 +273,7 @@ Expected: in viewport
 Received: viewport ratio 0.9958369731903076
 ```
 
-The other 26 browser tests pass, among them `zz-work.spec.ts` at 390 by 844, which brings the same link into view straight from the start of the row.
+The other 26 browser tests passed, among them `zz-work.spec.ts` at 390 by 844, which brings the same link into view straight from the start of the row.
 
 **Why.** The test is the three screens': it takes the links in order, brings each into view with `scrollIntoViewIfNeeded` and holds it to be wholly in the window. A link that is partly in view is brought in by the nearest edge: the browser moves the row until the link's edge stands on the row's edge. Chromium moves a row by whole pixels. Measured with a scratch test, in the gate's own browser:
 
@@ -269,21 +283,17 @@ The other 26 browser tests pass, among them `zz-work.spec.ts` at 390 by 844, whi
 | After "Audit log" is brought into view from there | 461, where 461.375 was needed | 378.375 | 378 |
 | Brought into view straight from the start, or the row moved to its end | 465, its end | 374.375 | 378 |
 
-So 0.375 of a pixel of a link 90 pixels wide is cut off, which is the ratio the test reads. The three screens met the same thing with six links and gave the row 4px of room at its ends (`docs/progress/m2-2-work.md`, "What the photographs changed"). That room is used when the row is at its end. It is not used when a link is brought in by its nearest edge, and with eight links of these widths the last one is reached that way, a part of a pixel short. With six it was not.
+So 0.375 of a pixel of a link 90 pixels wide was cut off, which is the ratio the test read. The three screens met the same thing with six links and gave the row 4px of room at its ends (`docs/progress/m2-2-work.md`, "What the photographs changed"). That room is used when the row is at its end. It is not used when a link is brought in by its nearest edge, and with eight links of these widths the last one is reached that way, a part of a pixel short. With six it was not.
 
-**For a person.** Moving the row to its end by hand shows the last link whole, with 3.6 pixels beside it. What is cut is a part of one pixel, and only after a link is brought into view by a script or by the keyboard from where "Agents" left the row.
+**For a person.** Moving the row to its end by hand showed the last link whole, with 3.6 pixels beside it. What was cut was a part of one pixel, and only after a link was brought into view by a script or by the keyboard from where "Agents" left the row.
 
-**Why the join stopped.** The brief keeps the three screens' rule and style sheet for the bar, keeps their test's way of bringing each link into view, and forbids weakening a test. Each way of making the check pass changes one of those. That is a decision the brief does not make, and a change to what a piece does.
+**Why the join stopped.** The brief keeps the three screens' rule and style sheet for the bar, keeps their test's way of bringing each link into view, and forbids weakening a test. Each way of making the check pass changes one of those. That is a decision the brief does not make, and a change to what a piece does. The join was committed as it stood (`6f71435`, `93a8550`) and reported with three choices: the declaration; another way for the test to bring the last link in; another list of links.
 
-**What was tried, and put back.** One declaration added to the three screens' rule for the row, in the block for windows under 900px, `.app-header.side nav`:
+**What was tried before the report, and put back.** The declaration, in the working tree alone. With it a link is brought into view to the inside of the row's 4px of room, not to the row's edge. The five browser files that read the bar were then run, `zz-navigation`, `zz-small-window`, `zz-vendors`, `zz-work` and the scratch test that measures: `10 passed (9.9s)`, and the last link stood at 374.375, 3.6 pixels inside the row, however it was reached. The style sheet was then put back with `git checkout`.
 
-```
-scroll-padding-inline: 4px;
-```
+**What was decided.** On 2026-11-28 the founder's session took the first choice: the declaration, in a commit of its own that says why, with no test changed, and then the finishing steps of the brief as they are. Before `9131147` was made, Biome, `tsc --noEmit` and all of Vitest were run with the line in place: no finding, and 333 passed in 27 files. The gates then ran on the joined branch with it: see "The two gates".
 
-With it a link is brought into view to the inside of the row's 4px of room, not to the row's edge. The five browser files that read the bar were then run, `zz-navigation`, `zz-small-window`, `zz-vendors`, `zz-work` and the scratch test: `10 passed (9.9s)`, and the last link stood at 374.375, 3.6 pixels inside the row, however it was reached. The style sheet was then put back with `git checkout`: the change is not on the branch. It names no colour, adds no word and changes no test.
-
-## What was run
+## What was run before the join stopped
 
 Not the gates. Each part of `make check` was run by itself, in this worktree's own Compose project, on the code of `9efb949`, to find what the join breaks. The stack was built once with `make up`, not from a clean state and not with `--no-cache`. `ANTHROPIC_API_KEY` was exported empty in the shell for every command; `.env` was not changed.
 
@@ -303,7 +313,7 @@ Not the gates. Each part of `make check` was run by itself, in this worktree's o
 | The Playwright tests, in `e2e` | exit 1: `26 passed (33.5s)`, `1 failed`, the check told above. 27 tests in 16 files |
 | The photographs | twenty-two in `var/look/`, `01` to `22`, each written by that run |
 
-**`make check-prod`** was run once, on `6f71435`, the commit that first holds this file, with a clean working tree, under `homeagent-join-prod`: exit 0, in 181 seconds. It is not the gate of a finished join: it was run for what it shows of the production image with the three pieces together, and it is run again with `make check` once the join is done.
+**`make check-prod`** was run once then, on `6f71435`, the commit that first holds this file, with a clean working tree, under `homeagent-join-prod`: exit 0, in 181 seconds. It was not the gate of a finished join: it was run for what it shows of the production image with the three pieces together.
 
 - The three loads gained 25,115, 28 and 0 audit entries, each ending `load_demo: all 53 steps ran`.
 - `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`; `verify_year_end` held all 6 for 2025 of `assoc-002`; 268 documents and 3,083 sections were in the database as written; the packet made once more was a replay.
@@ -311,7 +321,7 @@ Not the gates. Each part of `make check` was run by itself, in this worktree's o
 - The probe's five lines each said `probe: ok`, and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (956ms)`.
 - Afterwards no container and no volume of `homeagent-join-prod` was left, the development project's three containers were running, and the working tree was clean.
 
-**Not run:** `make down`, `git clean -Xdf -- server web`, `docker compose --profile tools build --no-cache` and `make check` as one command, from a clean state. A gate that is known to fail at one check, and that has to be run again after the founder decides, was not started on a machine where other gates were running.
+**Not run then:** `make down`, `git clean -Xdf -- server web`, `docker compose --profile tools build --no-cache` and `make check` as one command, from a clean state. A gate that was known to fail at one check, and that had to be run again after the founder decided, was not started on a machine where other gates were running.
 
 ## The photographs, and the bar of eight links
 
@@ -337,7 +347,8 @@ Two things a person will meet on a telephone, both of the kept rule and not chan
 - **The development database and the test database were built outside a gate**, by the five check scripts and by `scripts/test_db.sh`, as told under "What was run".
 - **Scratch files** are in `var/scratch/` of this worktree, which git ignores: logs, the script that compared the schemas, two scratch browser tests and their photographs, and the patch that was tried.
 - **Two temporary files were written under `web/e2e/` and removed, never committed**: `zz-scratch-measure.spec.ts` and `zz-scratch-join.spec.ts`. Each signed in as the admin, which writes a session, and issued no command.
-- **The style sheet was changed once in the working tree and put back**, for the trial told above.
+- **The style sheet was changed once in the working tree and put back**, for the trial told above, before the join stopped. The same line was committed after the founder's session decided.
+- **The harness changed the agent's working directory to another checkout** between the report of the stop and the second part of the run, `homeagent-m2-2`, with a note to run every command there. Nothing was run, read or changed there: every command of the second part was run in this worktree, by its full path, as the brief says.
 - **Commands run on the host.** git, docker, make and a shell, and `grep`, `sed`, `awk`, `diff`, `cut`, `sort`, `uniq`, `wc`, `head`, `tail`, `cat`, `ls`, `cp`, `rm`, `mkdir`, `date` and `timeout`, to read files and command output, to put the two sides of a conflict together, and to wait.
 - **The trailer of the commits** is the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`, as the brief says. The harness the agent ran in suggested a trailer that names a model; the brief was followed.
 
@@ -354,12 +365,9 @@ Two things a person will meet on a telephone, both of the kept rule and not chan
 
 ## For the founder to decide
 
-1. **How the last link comes wholly into view with eight links.** The one check that fails. In plain words: the test is right that a part of a pixel is cut off, and the cause is the row's rule, not the list. The choices:
-   1. Add `scroll-padding-inline: 4px` to the three screens' rule for the row (`web/src/styles.css`, `.app-header.side nav` in the block for windows under 900px). One line, no test changed, tried and passing. A link brought into view by a script or the keyboard then keeps the row's 4px of room, which is what the three screens' comment says the room is for. This is the one I would take.
-   2. Change the test's way: bring the last link in by moving the row to its end. The brief says to keep the three screens' way, and the keyboard's case stays as it is.
-   3. Leave the rule and the test, and let the list be other than the eight in this order. Not a join.
+Item 1 is decided. Items 2 to 7 were reported with it; the founder's session has noted them, takes them up after the merge, and had them left as they are here. None was changed.
 
-   After the choice, the two gates are run from a clean state: nothing else is known to stand in their way.
+1. **How the last link comes wholly into view with eight links.** Decided on 2026-11-28 by the founder's session: the first of the three choices, the declaration `scroll-padding-inline: 4px` on the row, which is `9131147`. The other two were to change the test's way of bringing the last link in, which the brief keeps, and to change the list of links, which is no join.
 2. **On a telephone nothing shows that the row of links goes on, and the marked link can be out of sight**, as told under "The photographs". Both come with eight links in a row that scrolls with no scrollbar. Whether the row should open at the marked link, or show that it goes on, is a change to the look.
 3. **The lender's draft as work.** While it waits, the draft is a work item of the kind "Proposals to decide", and its link leads to the audit log, where it cannot be decided: it is decided on the questionnaire's page. In the demo it waits. The three screens' progress file names the same for any proposal that is no invoice coding's (its items 2 and 13). Sending it to `/questionnaires/<id>` is a change to `server/work/items.py` and to the target's six addresses, and belongs with the lender agent's runs in `RUN_KINDS`, which the brief leaves for a later piece.
 4. **`ROUTES` of `Shell.test.tsx` does not hold the three screens' four routes**, and its comment says it holds every route. Four rows, if the founder would have them there (`docs/progress/m2-2-work.md`, item 8).
