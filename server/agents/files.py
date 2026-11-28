@@ -1,9 +1,10 @@
-"""Where the invoice agent keeps what it writes outside the database.
+"""Where the agents keep what they write outside the database.
 
-Two of these files are tracked by git, under docs/evals/: the record of
-every run that spent money or a set, for the command and for a person. The
-rest are under var/, which git ignores: the spend ledger, its lock, and the
-results of each run of the eval.
+Four of these files are tracked by git, under docs/evals/: for each of the
+two agents, the record of every run that spent money or a set, for the
+command and for a person. The rest are under var/, which git ignores: the
+spend ledger and its lock, which are one for both agents, and the results
+of each run of each agent's eval.
 
 Under HA_TESTING none of them can be reached: a test hands in files of its
 own with `use_files`, so that no test writes to the tracked record or to
@@ -32,13 +33,21 @@ class AgentFiles:
     runs_document: Path
     # var/evals/invoice-agent/: one folder per run of the eval.
     eval_runs: Path
+    # The same three for the lender questionnaire agent:
+    # docs/evals/lender-agent-runs.jsonl, docs/evals/lender-agent.md and
+    # var/evals/lender-agent/.
+    lender_runs_record: Path
+    lender_runs_document: Path
+    lender_eval_runs: Path
 
     @property
     def spend(self) -> SpendFiles:
+        """The guard's files. It asks every agent's tracked record whether
+        money was ever spent."""
         return SpendFiles(
             ledger=self.spend_ledger,
             lock=self.spend_lock,
-            runs_record=self.runs_record,
+            runs_records=(self.runs_record, self.lender_runs_record),
         )
 
 
@@ -50,6 +59,9 @@ def repository_files() -> AgentFiles:
         runs_record=REPO_ROOT / "docs" / "evals" / "invoice-agent-runs.jsonl",
         runs_document=REPO_ROOT / "docs" / "evals" / "invoice-agent.md",
         eval_runs=REPO_ROOT / "var" / "evals" / "invoice-agent",
+        lender_runs_record=REPO_ROOT / "docs" / "evals" / "lender-agent-runs.jsonl",
+        lender_runs_document=REPO_ROOT / "docs" / "evals" / "lender-agent.md",
+        lender_eval_runs=REPO_ROOT / "var" / "evals" / "lender-agent",
     )
 
 

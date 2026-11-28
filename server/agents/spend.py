@@ -2,7 +2,8 @@
 bill.
 
 Every call `AnthropicInvoiceModel` makes is reserved here before it is sent
-and settled here when it is answered. Nothing here can promise a limit to
+and settled here when it is answered, and so is every call of
+`AnthropicQuestionnaireModel`: the ledger is one, for both agents. Nothing here can promise a limit to
 the cent, and it does not claim to: it cannot see what the provider adds to
 a request before billing it, and it learns a call's price only after the
 call. The hard limit is the one the founder sets on the API key's workspace
@@ -51,7 +52,7 @@ from agents.prices import (
 )
 
 LIMIT_VARIABLE = "HA_MODEL_SPEND_LIMIT_USD"
-DEFAULT_LIMIT_USD = "30"
+DEFAULT_LIMIT_USD = "60"
 # The last tenth of the limit is never reserved against.
 RESERVABLE_TENTHS = 9
 # How long an attempt with no recorded end stops every further call. The
@@ -303,16 +304,17 @@ def read_ledger(path: Path) -> Ledger:
 
 @dataclass(frozen=True)
 class SpendFiles:
-    """Where the guard keeps its ledger and its lock, and the tracked record
-    that says whether money has ever been spent."""
+    """Where the guard keeps its ledger and its lock, and the tracked
+    records of runs, one for each agent, that say whether money has ever
+    been spent."""
 
     ledger: Path
     lock: Path
-    runs_record: Path
+    runs_records: tuple[Path, ...]
 
 
 def limit_micro_from_environment() -> int:
-    """The limit for everything, from HA_MODEL_SPEND_LIMIT_USD, default 30
+    """The limit for everything, from HA_MODEL_SPEND_LIMIT_USD, default 60
     dollars."""
     text = os.environ.get(LIMIT_VARIABLE) or DEFAULT_LIMIT_USD
     try:
@@ -393,20 +395,23 @@ class SpendGuard:
     # The ledger
 
     def ready(self) -> Ledger:
-        """Find the ledger readable, or create it: empty, when the tracked
-        record is empty too, because then nothing has ever been spent.
-        Raises when it cannot be used, or when no call may be made now."""
+        """Find the ledger readable, or create it: empty, when every
+        tracked record is empty too, because then nothing has ever been
+        spent. The question is asked of each agent's record, not of one:
+        the ledger is for all of them. Raises when it cannot be used, or
+        when no call may be made now."""
         self._held()
         path = self.files.ledger
         if not path.exists():
-            if has_a_line(self.files.runs_record):
-                raise LedgerMissing(
-                    f"{path} does not exist, and {self.files.runs_record} says "
-                    "money has been spent that this checkout's ledger does not "
-                    "know of; the founder runs manage.py start_model_spend_ledger "
-                    "--already-spent-usd <amount> with the amount the provider's "
-                    "cost report shows"
-                )
+            for record in self.files.runs_records:
+                if has_a_line(record):
+                    raise LedgerMissing(
+                        f"{path} does not exist, and {record} says "
+                        "money has been spent that this checkout's ledger does "
+                        "not know of; the founder runs manage.py "
+                        "start_model_spend_ledger --already-spent-usd <amount> "
+                        "with the amount the provider's cost report shows"
+                    )
             path.parent.mkdir(parents=True, exist_ok=True)
             os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))
         return self._usable()
