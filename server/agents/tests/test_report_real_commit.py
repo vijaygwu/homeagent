@@ -1,0 +1,124 @@
+"""Two runs of the board report agent's runner that really overlap (BR-5):
+two drafts of one month, in two real connections.
+
+The test uses `django_db_blocker.unblock()` and no django_db mark, makes a
+company of its own, and leaves its rows behind, as the tests in
+ledger/tests/test_real_commit.py do.
+"""
+
+import threading
+from typing import Any
+
+import pytest
+from django.db import connection, transaction
+
+from actions.models import Proposal
+from agents import report
+from agents.models import BoardReportDraft
+from agents.report import DRAFTED, HAS_DRAFT, MAKE_COMMAND, SKIPPED, draft_reports
+from agents.report_model import StandInReportModel
+from conftest import executed
+from ledger.tests.books import commit_books
+from ledger.tests.closing import (
+    DONE_WITHIN,
+    GIVE_UP_AFTER,
+    STILL_BLOCKED_AFTER,
+    held_for,
+    thread_for,
+)
+from ledger.tests.test_bank_real_commit import _a_new_unit
+from tenancy.context import set_company
+from tenancy.models import Unit
+
+JANUARY = "2025-01"
+
+
+def test_two_runs_at_once_leave_one_draft_and_one_proposal(
+    django_db_blocker: Any,
+) -> None:
+    """protects=a month is drafted once, and its packet proposed once,
+    whatever runs at the same time;
+    fails_when=two runs of one month at once leave two drafts or two
+    proposals, or a run that holds the association's lock holds up a write
+    that only references the association;
+    no_claim=two threads of one process, each with a connection of its
+    own; the stand-in model.
+    """
+    with django_db_blocker.unblock():
+        assert not connection.in_atomic_block
+        committed = commit_books("Concurrent Reports", operating=100_000)
+        company_id = committed.company_id
+        association_id = committed.books.association_id
+        with transaction.atomic():
+            set_company(company_id)
+            executed(
+                "close_period",
+                {"association_id": str(association_id), "period": JANUARY},
+                committed.admin,
+            )
+            # The agent is there before the two runs start, so that the
+            # second waits for the first at the association's lock and
+            # nowhere before it.
+            report._agent(company_id)
+
+        def one_run() -> Any:
+            (drafted,) = draft_reports(
+                company_id, [(association_id, JANUARY)], StandInReportModel()
+            )
+            return drafted
+
+        # The first run is held just before it proposes the packet: it has
+        # locked the association and found neither a draft nor a packet.
+        reached, release = threading.Event(), threading.Event()
+        outs: dict[str, dict[str, Any]] = {"a": {}, "b": {}, "c": {}}
+        threads = {
+            name: thread_for(name, call, outs[name])
+            for name, call in (
+                ("a", one_run),
+                ("b", one_run),
+                ("c", _a_new_unit(committed)),
+            )
+        }
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                report, "_propose", held_for("a", report._propose, reached, release)
+            )
+            try:
+                threads["a"].start()
+                assert reached.wait(GIVE_UP_AFTER), "the first run never proposed"
+                # The lock is the no-key kind: a write that references the
+                # association goes through.
+                threads["c"].start()
+                threads["c"].join(DONE_WITHIN)
+                assert not threads["c"].is_alive(), "blocked by the run's lock"
+                # The second run waits for the first.
+                threads["b"].start()
+                threads["b"].join(STILL_BLOCKED_AFTER)
+                assert threads["b"].is_alive(), f"the second finished: {outs['b']}"
+                assert "result" not in outs["b"]
+            finally:
+                release.set()
+                for thread in threads.values():
+                    if thread.ident is not None:
+                        thread.join(GIVE_UP_AFTER)
+        assert not any(thread.is_alive() for thread in threads.values())
+        for name in ("a", "b", "c"):
+            assert "error" not in outs[name], (name, outs[name])
+        first, second = outs["a"]["result"], outs["b"]["result"]
+
+        assert (first.state, first.outcome) == (DRAFTED, "drafted")
+        # The second waited, then found the first one's draft, and kept
+        # nothing of its own.
+        assert (second.state, second.why) == (SKIPPED, HAS_DRAFT)
+        with transaction.atomic():
+            set_company(company_id)
+            (draft,) = BoardReportDraft.objects.filter(association_id=association_id)
+            (proposal,) = Proposal.objects.filter(
+                association_id=association_id, command_name=MAKE_COMMAND
+            )
+            assert draft.id == first.draft_id
+            assert (draft.proposal_id, proposal.status) == (proposal.id, "pending")
+            # The bystander's unit went in while the first held the lock.
+            assert Unit.objects.filter(association_id=association_id).count() == 1
+        assert not connection.in_atomic_block
+        connection.close()
