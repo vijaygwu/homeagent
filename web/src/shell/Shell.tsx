@@ -72,7 +72,7 @@ export function Shell({
           <Mark />
           homeagent
         </span>
-        <nav aria-label="Main">
+        <nav className="places" aria-label="Main">
           {PLACES.map((entry) => (
             <Link
               key={entry.to}

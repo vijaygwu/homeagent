@@ -368,6 +368,12 @@ test("the rules give the parts the look the spec names", () => {
   expect(ruleOf('button[type="submit"]').get("background")).toBe(
     "var(--primary)",
   );
+  // In a row of a table the button a row offers stands on the tint.
+  expect(ruleOf("td button.primary").get("background")).toBe(
+    "var(--primary-tint)",
+  );
+  expect(ruleOf("td button.primary").get("color")).toBe("var(--primary-ink)");
+  expect(ruleOf("td button.primary").get("box-shadow")).toBe("none");
 
   // The agent's coding: a tick before each name, drawn and not text, and
   // what the agent read on the green tint. An email's head has no tick.
@@ -383,9 +389,9 @@ test("the rules give the parts the look the spec names", () => {
   );
 
   // The place a person is in, in both navigations.
-  expect(
-    ruleOf('.app-header.side nav a[aria-current="page"]').get("background"),
-  ).toBe("var(--primary)");
+  expect(ruleOf('.places a[aria-current="page"]').get("background")).toBe(
+    "var(--primary)",
+  );
   expect(ruleOf('.tabs a[aria-current="page"]').get("color")).toBe(
     "var(--primary)",
   );
@@ -455,7 +461,7 @@ test("on paper nothing of the navigation shows, no card is a card and nothing sc
     ".inbox-list",
     ".packet-section",
     ".statement-fund",
-    ".statement-view.receivables",
+    ".statement-receivables",
     ".table-card",
     ".tabs",
   ]);

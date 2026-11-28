@@ -314,6 +314,7 @@ function BillRow({ bill, user, onRefresh }: RowProps) {
       return (
         <button
           type="button"
+          className="primary"
           disabled={blocked}
           onClick={() => openForm("approve")}
         >
@@ -325,6 +326,7 @@ function BillRow({ bill, user, onRefresh }: RowProps) {
       return (
         <button
           type="button"
+          className="primary"
           disabled={blocked}
           onClick={() => openForm("pay")}
         >

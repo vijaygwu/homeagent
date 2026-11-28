@@ -144,6 +144,23 @@ button:disabled {
   cursor: default;
 }
 
+/* A button in a row of a table is smaller and casts no shadow. The one a
+   row offers stands on the primary tint, so that a table of fifty rows is
+   not a column of filled buttons; a form's own button is filled there too. */
+td button,
+td button.primary,
+td button[type="submit"] {
+  padding: 5px 11px;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+td button.primary {
+  border-color: var(--primary-tint);
+  background: var(--primary-tint);
+  color: var(--primary-ink);
+}
+
 /* A button that reads as a link: the subject of an email in the inbox. */
 button.link {
   padding: 0;
@@ -309,7 +326,7 @@ main {
   border-bottom: 1px solid var(--line);
 }
 
-.app-header.side nav a {
+.places a {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -319,19 +336,19 @@ main {
   color: var(--text);
 }
 
-.app-header.side nav a:hover {
+.places a:hover {
   background: var(--line-soft);
   text-decoration: none;
 }
 
 /* The place a person is in. */
-.app-header.side nav a[aria-current="page"] {
+.places a[aria-current="page"] {
   background: var(--primary);
   color: var(--on-primary);
   box-shadow: 0 6px 16px var(--primary-glow);
 }
 
-.app-header.side nav a[aria-current="page"] .icon {
+.places a[aria-current="page"] .icon {
   color: var(--on-primary);
 }
 
@@ -422,11 +439,6 @@ main {
   color: var(--muted);
 }
 
-/* Before the app knows who is signed in there is no page around this. */
-#root > .status {
-  padding: 28px 36px;
-}
-
 .error {
   width: fit-content;
   max-width: 100%;
@@ -509,7 +521,7 @@ p.in-balance {
 
 .table-card,
 .statement-fund,
-.statement-view.receivables,
+.statement-receivables,
 .reconciliation-summary,
 .inbox-list,
 .inbox-detail,
@@ -530,7 +542,7 @@ main.signin {
 /* A table wider than its card scrolls sideways inside it, never the page. */
 .table-card,
 .statement-fund,
-.statement-view.receivables,
+.statement-receivables,
 .inbox-list,
 .packet-section {
   overflow-x: auto;
@@ -539,7 +551,7 @@ main.signin {
 
 .table-card,
 .statement-fund,
-.statement-view.receivables,
+.statement-receivables,
 .reconciliation-summary,
 .packet-cover,
 .packet-section {
@@ -600,19 +612,21 @@ td:last-child {
   padding-right: 22px;
 }
 
+/* The row under the pointer, and the last row of a table's body. Each
+   weighs no more than a plain cell, so that a rule of a page outranks it. */
+:where(tbody tr:hover) td {
+  background: var(--head);
+}
+
+:where(tbody tr:last-child) td,
+:where(tbody tr:last-child) th {
+  border-bottom: 0;
+}
+
 /* A cell of a heading row that is not a heading: the empty corner. */
 thead td {
   border-bottom: 1px solid var(--line);
   background: var(--head);
-}
-
-tbody tr:hover td {
-  background: var(--head);
-}
-
-tbody tr:last-child td,
-tbody tr:last-child th {
-  border-bottom: 0;
 }
 
 /* A row of totals. */
@@ -634,31 +648,9 @@ tfoot td {
   font-weight: 500;
 }
 
-/* A date, a time and an invoice number stay on one line. */
-.audit td:first-child,
-.bills td:first-child,
-.bills td:nth-child(3),
-.bank-table td:first-child,
-.emails td:first-child,
-.packets td:nth-child(3),
-.portal-activity td:first-child,
-table[aria-label="Payments made"] td:first-child {
-  white-space: nowrap;
-}
-
 /* What a card says when it has no table. */
 .table-card > .status {
   padding: 16px 22px;
-}
-
-/* A button in a row of a table is smaller, and casts no shadow, the one
-   that acts among them. */
-td button,
-td button.primary,
-td button[type="submit"] {
-  padding: 5px 11px;
-  font-size: 13px;
-  box-shadow: none;
 }
 
 /* --- Sign-in, and the owner's sign-in and sign-up ----------------------- */
@@ -691,7 +683,7 @@ main.signin {
   margin-bottom: 9px;
 }
 
-.signin form button {
+.signin button {
   margin-top: 5px;
   padding: 10px 14px;
 }
@@ -768,8 +760,8 @@ main.signin {
 
 /* --- Bills, owners: a row that holds a form ------------------------------ */
 
-.bills tbody td,
-.owners tbody td {
+.bills td,
+.owners td {
   vertical-align: top;
 }
 
@@ -777,11 +769,6 @@ main.signin {
   display: grid;
   gap: 8px;
   min-width: 12rem;
-}
-
-.row-form + .error,
-.bills button + .error {
-  margin-top: 8px;
 }
 
 .owners-address,
@@ -836,7 +823,7 @@ main.signin {
 
 .inbox {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -855,28 +842,38 @@ main.signin {
   margin: 14px 22px 16px;
 }
 
+.emails th,
+.emails td {
+  padding-right: 14px;
+  padding-left: 14px;
+}
+
+.emails th:first-child,
+.emails td:first-child {
+  padding-left: 22px;
+}
+
+.emails th:last-child,
+.emails td:last-child {
+  padding-right: 22px;
+}
+
 .emails td {
   font-size: 14px;
   vertical-align: top;
 }
 
-/* A long sender breaks where it must, and leaves the subject its room. */
+/* Who sent it is quieter than what it is about. A long sender breaks where
+   it must, and leaves the subject its room. */
 .emails td:nth-child(2) {
-  min-width: 10rem;
+  min-width: 9rem;
+  font-size: 13px;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
 .emails td:nth-child(3) {
-  min-width: 8.5rem;
-}
-
-/* The email that is open beside the list. */
-.emails tbody tr.chosen td {
-  background: var(--primary-tint);
-}
-
-.emails tbody tr.chosen td:first-child {
-  box-shadow: inset 3px 0 0 var(--primary);
+  min-width: 12rem;
 }
 
 .inbox-detail {
@@ -997,6 +994,18 @@ main.signin {
 
 /* --- The owner's home ---------------------------------------------------- */
 
+/* The sentence of the balance, whole and large. */
+.portal-balance {
+  margin: 0 0 18px;
+  padding: 22px 24px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
 /* A home: its name and its association across the page, then the balance
    in a card and the activity in a card beside it. */
 .portal-unit {
@@ -1024,18 +1033,6 @@ main.signin {
   color: var(--muted);
 }
 
-/* The sentence of the balance, whole and large. */
-.portal-balance {
-  margin: 0 0 18px;
-  padding: 22px 24px;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-
 .portal-unit .table-card {
   margin-bottom: 14px;
 }
@@ -1055,14 +1052,14 @@ main.signin {
 
 /* Inside a card a line of text stands in line with the card's head. */
 .statement-fund > p,
-.statement-view.receivables > p,
+.statement-receivables > p,
 .packet-section > p {
   margin: 14px 22px;
 }
 
 /* A table under a line of text has a rule above it. */
 .statement-fund > p + table,
-.statement-view.receivables > p + table,
+.statement-receivables > p + table,
 .packet-section > p + table {
   border-top: 1px solid var(--line-soft);
 }
@@ -1179,22 +1176,6 @@ main.signin {
 
 .packet-summary:not(:last-child) {
   border-bottom: 1px solid var(--line);
-}
-
-/* A fund inside a section of a packet is a part of that card, not a card
-   of its own: the section is what scrolls. */
-.board-packet .statement-fund {
-  margin: 0;
-  overflow: visible;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.board-packet .statement-fund h3 {
-  background: var(--head);
 }
 
 /* --- The documents: the list, the search and the document, in cards ------ */
@@ -1360,6 +1341,59 @@ main.signin {
   white-space: pre-wrap;
 }
 
+/* --- Rules that outrank others of their kind ----------------------------- */
+
+/* Each of these names its element more closely than the rules of a page
+   do, so they stand after them. */
+
+/* Before the app knows who is signed in there is no page around this. */
+#root > .status {
+  padding: 28px 36px;
+}
+
+/* A date, a time and an invoice number stay on one line. */
+.audit td:first-child,
+.bills td:first-child,
+.bills td:nth-child(3),
+.bank-table td:first-child,
+.emails td:first-child,
+.packets td:nth-child(3),
+.portal-activity td:first-child,
+table[aria-label="Payments made"] td:first-child {
+  white-space: nowrap;
+}
+
+/* The email that is open beside the list. */
+.emails tbody tr.chosen td {
+  background: var(--primary-tint);
+}
+
+.emails tbody tr.chosen td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* A message under a row's form or button. */
+.row-form + .error,
+.bills button + .error {
+  margin-top: 8px;
+}
+
+/* A fund inside a section of a packet is a part of that card, not a card
+   of its own: the section is what scrolls. */
+.board-packet .statement-fund {
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.board-packet .statement-fund h3 {
+  background: var(--head);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
@@ -1403,7 +1437,7 @@ main.signin {
     border-bottom: 0;
   }
 
-  .app-header.side nav a {
+  .places a {
     gap: 8px;
     padding: 7px 10px;
     font-size: 14px;
@@ -1439,7 +1473,7 @@ main.signin {
 
 /* On a telephone the three links still stand in one row. */
 @media (max-width: 480px) {
-  .app-header.side nav a {
+  .places a {
     gap: 6px;
     padding: 6px 8px;
     font-size: 13px;
@@ -1486,7 +1520,7 @@ main.signin {
 
   .table-card,
   .statement-fund,
-  .statement-view.receivables,
+  .statement-receivables,
   .reconciliation-summary,
   .inbox-list,
   .inbox-detail,
@@ -1527,7 +1561,7 @@ main.signin {
   }
 
   .statement-fund > p,
-  .statement-view.receivables > p,
+  .statement-receivables > p,
   .packet-section > p {
     margin-right: 0;
     margin-left: 0;

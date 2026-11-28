@@ -226,7 +226,7 @@ export function Statements() {
     // Around the statement, so that a wide table scrolls inside it and
     // never the page: the tables themselves are not this page's to change.
     return (
-      <div className={`statement-view ${loaded.view}`}>
+      <div className={`statement-view statement-${loaded.view}`}>
         <StatementView loaded={loaded} />
       </div>
     );

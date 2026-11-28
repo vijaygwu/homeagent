@@ -341,7 +341,9 @@ test("the statements page marks the month's state and wraps the statement", asyn
 
   const verdict = await screen.findByText("Agrees with the books");
   expect(verdict.className).toBe("in-balance");
-  expect(verdict.parentElement?.className).toBe("statement-view receivables");
+  expect(verdict.parentElement?.className).toBe(
+    "statement-view statement-receivables",
+  );
   expect(verdict.parentElement?.tagName).toBe("DIV");
   const state = screen.getByText("Closed");
   expect(state.className).toBe("period-status pill green");
