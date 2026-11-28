@@ -146,6 +146,27 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
     ):
         assert run_["id"].startswith(form)
         UUID(run_["id"].partition(":")[2])
+    # Paged, the six come each once and in that order, a run or two to a
+    # page. The demo's oldest runs are all of one kind, so near the end one
+    # table alone holds what is left: the cursor is there while it does.
+    everything = [run["id"] for run in runs]
+    for size, pages in ((1, 6), (2, 3), (4, 2)):
+        seen: list[str] = []
+        cursors: list[str | None] = []
+        cursor = None
+        while len(cursors) < 8:
+            query: dict[str, Any] = {"limit": size}
+            if cursor is not None:
+                query["cursor"] = cursor
+            page = _get(client, RUNS, **query)
+            seen += [run["id"] for run in page["items"]]
+            cursor = page["next_cursor"]
+            cursors.append(cursor)
+            if cursor is None:
+                break
+        assert seen == everything, size
+        assert len(cursors) == pages, size
+        assert cursors[-1] is None and None not in cursors[:-1], size
 
     # The questionnaire's draft, as the demo's own step made it: it waits,
     # and its trail holds the proposal and the logging.

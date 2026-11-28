@@ -23,6 +23,7 @@ from django.test.utils import CaptureQueriesContext
 
 from actions.models import Agent, Proposal
 from actions.tests.world import ROLES, World, table_counts, table_rows
+from agents import report as report_runner
 from agents.api import RUN_KINDS, RunKind, report_run_outcome
 from agents.invoice import code_emails
 from agents.model import StandInInvoiceModel
@@ -576,6 +577,62 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     assert theirs[0]["subject"] == ["Birch Association 2", "2025-01"]
     assert theirs[1]["agent"]["name"] == "Birch Agent"
     set_company(company.id)
+
+
+@pytest.mark.django_db
+def test_a_drafted_report_names_its_proposals_agent(
+    office: Office, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=C1-2: a drafted report is shown with the agent that
+    proposed its packet, and a month with no proposal with the company's
+    agent of the runner's name: neither is taken for the other;
+    fails_when=a draft with a proposal names the company's agent of the
+    runner's name where another agent proposed it, or a month with no
+    proposal names the agent of another draft's proposal, in the list or
+    in a run;
+    no_claim=the second agent is made by the admin, and the runner goes by
+    its name for one month, so that a proposal exists that the agent of
+    the runner's name did not make; no runner of the product goes by two
+    names.
+    """
+    world = office.world
+    client = world.client("accountant")
+    set_company(office.company_id)
+    for month in ("2025-02", "2025-03"):
+        close(office.admin, office.association_id, month)
+    # January, drafted by the runner under its own name: it makes the
+    # company's "Board report agent".
+    draft_reports(
+        office.company_id, [(office.association_id, "2025-01")], StandInReportModel()
+    )
+    # February, drafted while the runner goes by another agent's name: its
+    # packet is proposed by that agent.
+    second = executed("create_agent", {"name": "Second report agent"}, world.admin)
+    with monkeypatch.context() as renamed:
+        renamed.setattr(report_runner, "AGENT_NAME", "Second report agent")
+        draft_reports(
+            office.company_id,
+            [(office.association_id, "2025-02")],
+            StandInReportModel(),
+        )
+    # March needs a person: it has no proposal.
+    draft_reports(
+        office.company_id,
+        [(office.association_id, "2025-03")],
+        ScriptedReportModel(report_support.no_draft("too_large")),
+    )
+    expected = {
+        "2025-01": _agent(REPORT_AGENT),
+        "2025-02": {"id": second["agent_id"], "name": "Second report agent"},
+        "2025-03": _agent(REPORT_AGENT),
+    }
+    assert _report_draft(office, "2025-02").proposal_id is not None
+    assert _report_draft(office, "2025-03").proposal_id is None
+    run_ids = {month: _report_run(office, month) for month in expected}
+    listed = {item["id"]: item["agent"] for item in _listed(client)["items"]}
+    for month, agent in expected.items():
+        assert listed[run_ids[month]] == agent, month
+        assert _run(client, run_ids[month])["agent"] == agent, month
 
 
 # --- C1-3 ----------------------------------------------------------------------------
