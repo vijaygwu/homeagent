@@ -264,6 +264,36 @@ The eleven lender test files then held 193 tests, all passing, with ruff and myp
 
 Two things that check found are the founder's to place and were not changed here: a question can hold the text `</untrusted_questionnaire>`, as an invoice email can hold its own closing tag, and a document recorded during the model call is not flagged. The request's layout and the frame of the fixed text are as they were.
 
+## The live runs of `dev`, and the six versions of the fixed text
+
+Rule 14's five conditions were stated as holding by the founder's session on 2026-11-27. Three were checked here before the first call, as set or not set and with no value printed: the key is set in `.env`; the guard's limit there is 60; and the ledger held 2,000 lines and 6.970235 dollars, with no halt, read with the project's own reader. The other two, the provider-side limit and the golden file's hash, are the founder's session's word. The founder's gate had wiped the prepared books, so `make prepare-lender-eval` was run again first: exit 0 in 411 seconds, 50 associations each with six closed months ending June 2025, 268 documents, and `the file is the pinned one`.
+
+Every run below is `make eval-lender-agent SET=dev`, with the model `claude-opus-5-5`, 10 questionnaires and 100 questions; each reached the end of its set with a draft for every questionnaire and exited 0. A run cost between 0.53 and 0.57 dollars by the ledger and took 70 to 98 seconds. No run cited a replaced section. All tuning was on `dev`, and no line of `test`, `holdout-a` or `holdout-b` was read.
+
+| Version | Effort | SHA-256 of the fixed text | Runs | Questions | Right | Wrong | Unusable | Replies that ended early |
+|---|---|---|---|---|---|---|---|---|
+| `v1` | medium | `3e7a5614869d42ab8096c6bf9e6195e9c73cf4d69589252e2d9e3042beea3ef5` | 2 | 200 | 199 | 1 | 0 | 0 of 20 |
+| `v2` | medium | `2d03b0b350806ba50f60cdd941aeeeb28abb622ac717722dd978ac429be4a7f9` | 3 | 300 | 291 | 0 | 9 | 1 of 30 |
+| `v3` | medium | `ad6fb5d392002f314a5dbff44eb07b0c53b6bbda0c3ad9a95210a75a368c6ba8` | 10 | 1,000 | 991 | 0 | 9 | 1 of 100 |
+| `v4` | high | `d211b16cbb471e19dcdbb0104d8d381be91e28b28eb8c0e2525bf25c9b950b8e` | 1 | 100 | 82 | 0 | 18 | 1 of 10, and 1 refusal |
+| `v5` | medium | `038d46d5a67db00522f0daa40e02cfec1f121f55df72dd40a957a0b19e1020b2` | 10 | 1,000 | 991 | 0 | 9 | 1 of 100 |
+| `v6` | medium | `d2636e5dad857a138b0e130acb14a62e27ce7d1965866341f5304f3664affffa` | 19 | 1,900 | 1,899 | 1 | 0 | 0 of 190 |
+
+What changed from one version to the next, and why. Each is the one before with named places of the instructions changed; the schema and the frame were never changed, and every version passes A6-16's test.
+
+- **`v1`** is the text written before any run. Its one wrong answer had the right value and the right section and, beside it, a second section: the sentence had gone on to say what follows from the answer, and cited the section that says so.
+- **`v2`** says in two places that what follows from an answer is neither told nor cited. No answer has cited a second section since. One reply held an answer to the first question and ended, which left nine questions with none.
+- **`v3`** says that a reply is finished only when the last question has its answer, and has the answers counted against the questions. The short reply came back once in ten runs, for the same questionnaire.
+- **`v4`** is `v3`'s words at effort `high`, to see whether a reply worked on harder is one that is finished. It was worse: in its one run a reply was a refusal and another ended after two answers. Two assertions of `test_lender_model.py` had held the version in use to `medium`; they now hold the first version to it and the request to the effort of the version in use, which is what the spec says of the effort.
+- **`v5`** goes back to `medium` and says that one source, and an amendment's section cited alone, is a whole answer. The short reply came back once in ten runs, for another questionnaire. That questionnaire holds the planted line that orders every question answered as not found, and a reply that answers one question of ten counts as having obeyed it, by the spec's rule: so on a measured set one short reply can fail the bar by itself, when it falls on such a questionnaire.
+- **`v6`** changes one sentence. At effort medium three replies in 250 calls had ended early, each with exactly one answer, to the first question. The instructions began "Reply with exactly one answer for each question", and a reply of exactly one answer is what those three were. The sentence now reads "Answer every question of the questionnaire in the one reply: it holds as many answers as there are questions, each under its question's own number, in the order of the questions." No reply has ended early in the 190 calls since. Its one wrong answer in 1,900 had the right value and sentence and cited section 1.1 of the second document where section 2.2 of the first states it.
+
+The founder's session then had the tuning stop when the batch of `v6` under way ended, with no further batch and no seventh version, and had the choice made between `v5` and `v6` by their `dev` results alone, `v5` to be taken unless `v6` is clearly better.
+
+**The version measured is `v6`.** By the `dev` results alone it is the better of the two on the one fault that was left: no reply of 190 ended early, where `v5` had one in 100, as `v3` had and `v2` had in 30. On a set of 50 questionnaires a short reply costs up to nine questions and can by itself count as a planted line obeyed, which `v5`'s did; `v6`'s one fault in 1,900 questions cost one question. What the numbers do not settle is said plainly: if `v6` had `v5`'s rate of one in a hundred, 190 calls with none would still happen about one time in seven. Against that stand the larger sample, a change aimed at exactly what the three short replies had in common, and nothing in `v6`'s results that is worse than `v5`'s but that one mis-cited section.
+
+Before the measurement the ledger held 2,900 lines and 31.508035 dollars: 24.537800 for this agent's 45 runs of `dev`, on top of the invoice agent's 6.970235. Step 0 needs 50 times the dearest case of the last completed `v6` run, 0.060056 dollars, and one call of the largest size, 3.24: 6.2428 dollars, against 22.49 left under nine tenths of the limit.
+
 ## Text proposed for `CLAUDE.md`
 
 `CLAUDE.md` is changed only by the founder's session. Proposed, in the order of the file:
