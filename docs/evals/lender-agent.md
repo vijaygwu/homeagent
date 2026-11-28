@@ -44,5 +44,5 @@ No run has been made on a set of 50 questionnaires.
 
 ## Other live runs
 
-- Tuning runs on `dev`: 26, of which 26 reached the end of the set with a draft for every questionnaire
+- Tuning runs on `dev`: 45, of which 45 reached the end of the set with a draft for every questionnaire
 - Runs of `draft_lender_questionnaires` with a real model: 0
