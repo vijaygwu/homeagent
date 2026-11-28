@@ -1,11 +1,15 @@
 """manage.py load_demo: load the demo a hosted copy shows, or find it
-loaded (docs/specs/h1-demo-hosting.md).
+loaded (docs/specs/h1-demo-hosting.md,
+docs/specs/h2-demo-year-and-packet.md).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
 finds the company this world was loaded into, since a host's disk is new
 on every deploy (`world.demo.find_company`), and it counts the audit
-entries of its company before that step and after the last.
+entries of its company before that step and after the last. How many
+steps there are is the length of that list and is written nowhere else.
+`--steps N` runs the first N and no more: it is how a test and a person
+load what an earlier list loaded.
 """
 
 from argparse import ArgumentParser
@@ -41,17 +45,22 @@ class Command(BaseCommand):
         "world, January and February 2025 of assoc-001 replayed, "
         "reconciled and closed with the budget for 2025 adopted, three "
         "invoice emails coded by the stand-in, and every association's "
-        "governing documents. On a database that holds the demo it loads "
-        "nothing. Exits 1 at the first step that fails, with one line that "
-        "names the step and the error. Prints how many audit entries its "
-        "company gained. --expect-replay also exits 1 unless the loader, "
-        "the two replays, the adoption of the budget and the documents "
-        "executed no command. --expect-entries N also exits 1 unless the "
-        "company gained exactly N audit entries."
+        "governing documents. Then the whole fiscal year 2025 of "
+        "assoc-002, each month replayed, reconciled and closed, the months "
+        "of 2026 opened and the year closed; and the board packet of "
+        "February 2025 of assoc-001. On a database that holds the demo it "
+        "loads nothing. Exits 1 at the first step that fails, with one "
+        "line that names the step and the error. Prints how many audit "
+        "entries its company gained. --steps N runs the first N steps and "
+        "no more. --expect-replay also exits 1 unless the loader, the "
+        "replays, the adoptions of the budgets and the documents executed "
+        "no command. --expect-entries N also exits 1 unless the company "
+        "gained exactly N audit entries."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+        parser.add_argument("--steps", type=int, default=None)
         parser.add_argument("--expect-replay", action="store_true")
         parser.add_argument("--expect-entries", type=int, default=None)
 
@@ -59,11 +68,23 @@ class Command(BaseCommand):
         folder: Path = options["dir"]
         expect_replay: bool = options["expect_replay"]
         expect_entries: int | None = options["expect_entries"]
+        # How many steps the demo has: the length of the list.
+        count = len(DEMO_STEPS)
+        first: int | None = options["steps"]
+        if first is not None and not 1 <= first <= count:
+            raise CommandError(
+                f"load_demo: --steps {first}: the demo has {count} steps, and "
+                f"the number must be from 1 to {count}; nothing was run"
+            )
+        steps = DEMO_STEPS if first is None else DEMO_STEPS[:first]
         entries_before = 0
+        # Whether the loader's step was reached: before it no company is
+        # found, and none is counted.
+        found = False
         # What each step that writes a report said it executed.
         executed: list[tuple[str, int | None]] = []
 
-        for number, step in enumerate(DEMO_STEPS, start=1):
+        for number, step in enumerate(steps, start=1):
             if step.command == LOADER_COMMAND:
                 # Between the generator's step, which removes the loader's
                 # files, and the loader's: the company, and its entries
@@ -77,9 +98,10 @@ class Command(BaseCommand):
                     )
                 with self._guarded(COUNT_ENTRIES):
                     entries_before = audit_entry_count(folder)
+                found = True
             name = f"step {number} ({step.command})"
             arguments = step.command_line(folder, expect_replay)
-            self._say(f"{name} of {len(DEMO_STEPS)}: {' '.join(arguments)}")
+            self._say(f"{name} of {count}: {' '.join(arguments)}")
             # A step's report is read only when it must say that nothing
             # was executed.
             report = step.report if expect_replay else None
@@ -90,14 +112,20 @@ class Command(BaseCommand):
                     run = run_recorded(folder, report, runs_before)
                     executed.append((step.command, commands_executed(run)))
 
-        # All the steps have run, so no command was refused: the difference
-        # is the commands this run executed and the staff members it made.
-        with self._guarded(COUNT_ENTRIES):
-            gained = audit_entry_count(folder) - entries_before
-        self._say(
-            f"all {len(DEMO_STEPS)} steps ran; the company gained {gained} "
-            "audit entries"
+        # Every step asked for has run, so no command was refused: the
+        # difference is the commands this run executed and the staff
+        # members it made. A run that stopped before the loader's step
+        # loaded nothing into any company.
+        gained = 0
+        if found:
+            with self._guarded(COUNT_ENTRIES):
+                gained = audit_entry_count(folder) - entries_before
+        ran = (
+            f"all {count} steps ran"
+            if first is None
+            else f"the first {first} of {count} steps ran"
         )
+        self._say(f"{ran}; the company gained {gained} audit entries")
 
         # Each flag holds by itself, and both when both are given.
         failures = []

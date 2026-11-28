@@ -1,11 +1,12 @@
-"""manage.py load_demo: the demo's twelve commands in order, the company
-found again on a new disk, and the two flags the check script holds a
-load to (H1-7).
+"""manage.py load_demo: the demo's commands in order, the company found
+again on a new disk, the two flags the check script holds a load to
+(H1-7), and the option that runs the first steps alone (H2-7).
 
-The twelve commands are stubs here: each is recorded and not run, and a
-test says what one of them does in its place. scripts/check_prod.sh runs
-the real ones. The folder holds the tiny world of the loader's tests, of
-one association and two staff members.
+The commands are stubs here: each is recorded and not run, and a test
+says what one of them does in its place. scripts/check_prod.sh runs the
+real ones, and test_demo_year_and_packet.py runs them on the small world.
+The folder holds the tiny world of the loader's tests, of one association
+and two staff members.
 """
 
 import json
@@ -16,7 +17,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from django.core.management import call_command
+from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
 from django.db import OperationalError, ProgrammingError, transaction
 
@@ -45,15 +46,25 @@ FIRST_EMAIL = "admin@example.com"
 LOAD_REPORT = "load-report.json"
 REPLAY_REPORT = "replay-report.json"
 DOCUMENTS_REPORT = "documents-report.json"
-# The steps that say in a report how many commands they executed.
-REPORTING = (2, 3, 7, 12)
+# How many steps the demo has, and how many it had before the year and the
+# packet: written out here, not taken from the code.
+STEPS = 52
+FIRST_STEPS = 12
+# The steps that say in a report how many commands they executed: the
+# loader, the first association's two replays, the documents, and the
+# second association's twelve replays.
+REPORTING = (2, 3, 7, 12, 13, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47)
+# Of those, the replays, which each add a run to one file.
+REPLAYS = (3, 7, 13, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47)
 
 
 def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
-    """The twelve commands as the spec lists them, written out here and not
-    taken from the code."""
+    """The commands as the two specs list them, written out here and not
+    taken from the code: the twelve of docs/specs/h1-demo-hosting.md, and
+    after them the forty of docs/specs/h2-demo-year-and-packet.md."""
     d = str(folder)
     month = ["--dir", d, "--association", "assoc-001"]
+    year = ["--dir", d, "--association", "assoc-002"]
     return [
         ("generate_world", ["--seed", "1", "--scale", "full", "--out", d]),
         ("load_world", ["--dir", d]),
@@ -67,11 +78,54 @@ def expected_steps(folder: Path) -> list[tuple[str, list[str]]]:
         ("seed_invoice_inbox", ["--dir", d]),
         ("build_documents", ["--dir", d]),
         ("load_documents", ["--dir", d]),
+        # The fiscal year 2025 of the second association: 37 steps.
+        ("replay_events", [*year, "--through", "2025-01-31"]),
+        ("adopt_world_budget", [*year, "--year", "2025"]),
+        ("reconcile_month", [*year, "--period", "2025-01"]),
+        ("close_month", [*year, "--period", "2025-01"]),
+        ("replay_events", [*year, "--through", "2025-02-28"]),
+        ("reconcile_month", [*year, "--period", "2025-02"]),
+        ("close_month", [*year, "--period", "2025-02"]),
+        ("replay_events", [*year, "--through", "2025-03-31"]),
+        ("reconcile_month", [*year, "--period", "2025-03"]),
+        ("close_month", [*year, "--period", "2025-03"]),
+        ("replay_events", [*year, "--through", "2025-04-30"]),
+        ("reconcile_month", [*year, "--period", "2025-04"]),
+        ("close_month", [*year, "--period", "2025-04"]),
+        ("replay_events", [*year, "--through", "2025-05-31"]),
+        ("reconcile_month", [*year, "--period", "2025-05"]),
+        ("close_month", [*year, "--period", "2025-05"]),
+        ("replay_events", [*year, "--through", "2025-06-30"]),
+        ("reconcile_month", [*year, "--period", "2025-06"]),
+        ("close_month", [*year, "--period", "2025-06"]),
+        ("replay_events", [*year, "--through", "2025-07-31"]),
+        ("reconcile_month", [*year, "--period", "2025-07"]),
+        ("close_month", [*year, "--period", "2025-07"]),
+        ("replay_events", [*year, "--through", "2025-08-31"]),
+        ("reconcile_month", [*year, "--period", "2025-08"]),
+        ("close_month", [*year, "--period", "2025-08"]),
+        ("replay_events", [*year, "--through", "2025-09-30"]),
+        ("reconcile_month", [*year, "--period", "2025-09"]),
+        ("close_month", [*year, "--period", "2025-09"]),
+        ("replay_events", [*year, "--through", "2025-10-31"]),
+        ("reconcile_month", [*year, "--period", "2025-10"]),
+        ("close_month", [*year, "--period", "2025-10"]),
+        ("replay_events", [*year, "--through", "2025-11-30"]),
+        ("reconcile_month", [*year, "--period", "2025-11"]),
+        ("close_month", [*year, "--period", "2025-11"]),
+        ("replay_events", [*year, "--through", "2025-12-31"]),
+        ("reconcile_month", [*year, "--period", "2025-12"]),
+        ("close_month", [*year, "--period", "2025-12"]),
+        # The months of 2026 opened, and the year closed: two steps.
+        ("open_year", [*year, "--first-period", "2026-01"]),
+        ("close_year", [*year, "--year", "2025"]),
+        # The board packet of the first association's February: one step.
+        ("make_packet", [*month, "--period", "2025-02"]),
     ]
 
 
 class Stubs:
-    """Stands in for `call_command`: each of the twelve commands is
+    """Stands in for `call_command`: each of the demo's commands is
     recorded and not run. `during` holds what a step does in its place, by
     its number from 1: raise, write a file, or add an audit entry."""
 
@@ -124,8 +178,9 @@ def fail_with(error: BaseException) -> Callable[[], None]:
 def write_reports(
     stubs: Stubs, folder: Path, executed: dict[int, int] | None = None
 ) -> None:
-    """Make the stubs of steps 2, 3, 7 and 12 write what the real commands
-    write: a run added to load-report.json, two to replay-report.json, and
+    """Make the stubs of the steps of `REPORTING` write what the real
+    commands write: a run added to load-report.json, one to
+    replay-report.json for each of the fourteen replays, and
     documents-report.json. Each says it executed nothing, but for the steps
     `executed` names."""
     counts = {number: 0 for number in REPORTING} | (executed or {})
@@ -154,8 +209,8 @@ def write_reports(
         (folder / DOCUMENTS_REPORT).write_text(dump(report))
 
     stubs.during[2] = add_run(LOAD_REPORT, 2)
-    stubs.during[3] = add_run(REPLAY_REPORT, 3)
-    stubs.during[7] = add_run(REPLAY_REPORT, 7)
+    for number in REPLAYS:
+        stubs.during[number] = add_run(REPLAY_REPORT, number)
     stubs.during[12] = write_documents
 
 
@@ -181,7 +236,7 @@ def add_audit_entries(company_id: UUID, count: int) -> None:
 
 
 def gained_line(count: int) -> str:
-    return f"load_demo: all 12 steps ran; the company gained {count} audit entries"
+    return f"load_demo: all {STEPS} steps ran; the company gained {count} audit entries"
 
 
 @pytest.mark.django_db
@@ -193,9 +248,9 @@ def test_load_demo_runs_its_steps_in_order(stubs: Stubs, folder: Path) -> None:
     no_claim=the commands are stubs.
     """
     steps = expected_steps(folder)
-    # The twelve commands, in order, with the folder it was given. No
-    # company is in the database and the stubs make none, so none is
-    # counted and none gained.
+    # Every command, in order, with the folder it was given. No company
+    # is in the database and the stubs make none, so none is counted and
+    # none gained.
     ran = run(folder)
     assert ran.exit_code == 0
     assert stubs.made == steps
@@ -214,15 +269,17 @@ def test_load_demo_runs_its_steps_in_order(stubs: Stubs, folder: Path) -> None:
     assert "audit entries" not in ran.output
     del stubs.during[5]
 
-    # --expect-replay: step 4 is run with that flag, and no other is.
-    # Nothing was loaded when the four reports say that nothing was
-    # executed.
+    # --expect-replay: steps 4 and 14, which adopt the two associations'
+    # budgets, are run with that flag, and no other is. Nothing was loaded
+    # when every report says that nothing was executed.
     stubs.made.clear()
     write_reports(stubs, folder)
     ran = run(folder, "--expect-replay")
     assert ran.exit_code == 0
     with_flag = [*steps]
-    with_flag[3] = (steps[3][0], [*steps[3][1], "--expect-replay"])
+    for at in (3, 13):
+        assert steps[at][0] == "adopt_world_budget"
+        with_flag[at] = (steps[at][0], [*steps[at][1], "--expect-replay"])
     assert stubs.made == with_flag
 
     # It does not pass with a command executed.
@@ -308,13 +365,13 @@ def test_load_demo_goes_on_after_a_step_that_exits_with_0(
 def test_expect_replay_fails_when_any_report_says_a_command_was_executed(
     stubs: Stubs, folder: Path, number: int
 ) -> None:
-    """With `--expect-replay`, all twelve steps run and `load_demo` then
-    exits 1 when any one of the four reports says a command was executed.
-    Without the flag the same reports stop nothing."""
+    """With `--expect-replay`, every step runs and `load_demo` then exits
+    1 when any one of the reports says a command was executed. Without the
+    flag the same reports stop nothing."""
     write_reports(stubs, folder, {number: 3})
     ran = run(folder, "--expect-replay")
     assert ran.exit_code == 1
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
     name = expected_steps(folder)[number - 1][0]
     last = ran.output.splitlines()[-1]
     assert last == f"load_demo: --expect-replay: {name} executed 3 commands"
@@ -369,8 +426,8 @@ def test_expect_replay_never_reads_an_older_run(
 def test_expect_entries_holds_the_load_to_a_number_of_audit_entries(
     stubs: Stubs, folder: Path, added: int, expected: int, exit_code: int
 ) -> None:
-    """With `--expect-entries N` it exits 0 when all twelve steps ran and
-    its company has exactly N more audit entries after the last step than
+    """With `--expect-entries N` it exits 0 when every step ran and its
+    company has exactly N more audit entries after the last step than
     before the second, and 1 otherwise. An entry added to another company
     changes neither the count nor the exit code. It prints how many the
     company gained."""
@@ -386,7 +443,7 @@ def test_expect_entries_holds_the_load_to_a_number_of_audit_entries(
 
     ran = run(folder, "--expect-entries", str(expected))
     assert ran.exit_code == exit_code
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
     lines = ran.output.splitlines()
     assert gained_line(added) in lines
     if exit_code:
@@ -403,7 +460,7 @@ def test_expect_entries_holds_the_load_to_a_number_of_audit_entries(
     write_reports(stubs, folder, {3: 2})
     ran = run(folder, "--expect-replay", "--expect-entries", str(expected))
     assert ran.exit_code == 1
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
     last = ran.output.splitlines()[-1]
     assert "--expect-replay: replay_events executed 2 commands" in last
     assert ("--expect-entries" in last) == bool(exit_code)
@@ -437,7 +494,7 @@ def test_load_demo_finds_its_company_again(
     ran = run(folder, "--expect-entries", "0")
     assert ran.exit_code == 0
     assert seen == [{"company": company}]
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
     assert read_json(folder / ID_MAP_FILE) == {"company": company}
     # The company's entries were counted, before and after: 13 commands and
     # two staff members, and none gained.
@@ -498,7 +555,7 @@ def test_load_demo_continues_a_load_that_died_part_way(
     ran = run(folder, "--expect-entries", "0")
     assert ran.exit_code == 0
     assert seen == [{"company": str(company_id)}]
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
 
 
 @pytest.mark.django_db
@@ -532,7 +589,7 @@ def test_load_demo_continues_in_a_company_with_no_association(
     ran = run(folder, "--expect-entries", "0")
     assert ran.exit_code == 0
     assert seen == [{"company": str(company_id)}]
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
 
 
 @pytest.mark.django_db
@@ -555,7 +612,7 @@ def test_load_demo_goes_on_when_no_active_staff_member_has_the_email(
     ran = run(folder, "--expect-entries", "0")
     assert ran.exit_code == 0
     assert seen == [False]
-    assert len(stubs.made) == 12
+    assert len(stubs.made) == STEPS
     assert not (folder / ID_MAP_FILE).exists()
 
 
@@ -596,17 +653,19 @@ def test_find_company_needs_the_worlds_file(stubs: Stubs, tmp_path: Path) -> Non
 
 
 def test_the_demos_steps_are_the_commands_the_check_scripts_run() -> None:
-    """`DEMO_STEPS` holds the twelve commands of the spec, and each is run
-    by one of the four scripts of `make check`, directly or through a
-    Makefile target, with the arguments it has there."""
+    """`DEMO_STEPS` begins with the twelve commands of the first spec, and
+    each of those is run by one of the four scripts of `make check`,
+    directly or through a Makefile target, with the arguments it has
+    there."""
     folder = Path("/repo/var/world/seed-1-full")
     assert demo.DEFAULT_DIR == folder
     lines = [
         (step.command, step.command_line(folder, expect_replay=False))
-        for step in demo.DEMO_STEPS
+        for step in demo.DEMO_STEPS[:FIRST_STEPS]
     ]
-    assert lines == expected_steps(folder)
-    assert [step.report for step in demo.DEMO_STEPS] == [
+    assert lines == expected_steps(folder)[:FIRST_STEPS]
+    assert len(lines) == FIRST_STEPS
+    assert [step.report for step in demo.DEMO_STEPS[:FIRST_STEPS]] == [
         None,
         LOAD_REPORT,
         REPLAY_REPORT,
@@ -648,3 +707,237 @@ def test_the_demos_steps_are_the_commands_the_check_scripts_run() -> None:
             assert "manage.py replay_events " in makefile
         else:
             assert f"manage.py {name} {' '.join(arguments)}\n" in scripts
+
+
+def test_the_demo_gains_the_year_and_the_packet_after_its_twelve() -> None:
+    """protects=a copy that holds what the first twelve steps loaded gains
+    the year and the packet at its next load, since they come after;
+    fails_when=one of the forty is missing, changed, out of order or among
+    the first twelve, a replay writes no report, a budget's adoption is not
+    held to a replay, or a step names a command `manage.py` does not have;
+    no_claim=the list alone: test_demo_year_and_packet.py runs it.
+    """
+    folder = Path("/repo/var/world/seed-1-full")
+    assert len(demo.DEMO_STEPS) == STEPS
+    lines = [
+        (step.command, step.command_line(folder, expect_replay=False))
+        for step in demo.DEMO_STEPS
+    ]
+    assert lines[FIRST_STEPS:] == expected_steps(folder)[FIRST_STEPS:]
+    assert len(lines[FIRST_STEPS:]) == 40
+    assert lines == expected_steps(folder)
+    # A replay says in its report how many commands it executed, and no
+    # other of the forty writes one.
+    assert [
+        number
+        for number, step in enumerate(demo.DEMO_STEPS, start=1)
+        if step.report is not None
+    ] == list(REPORTING)
+    assert {demo.DEMO_STEPS[number - 1].report for number in REPLAYS} == {REPLAY_REPORT}
+    # The second association's budget is held to a replay where the first
+    # one's is.
+    assert [
+        (number, step.command)
+        for number, step in enumerate(demo.DEMO_STEPS, start=1)
+        if step.takes_expect_replay
+    ] == [(4, "adopt_world_budget"), (14, "adopt_world_budget")]
+    assert lines[13] == (
+        "adopt_world_budget",
+        ["--dir", str(folder), "--association", "assoc-002", "--year", "2025"],
+    )
+    # The year is closed only once its twelve months are, and the months of
+    # the next year are open; the packet is the last step.
+    names = [name for name, _ in lines]
+    assert names[-3:] == ["open_year", "close_year", "make_packet"]
+    assert names.index("open_year") > max(
+        at for at, name in enumerate(names) if name == "close_month"
+    )
+    # Every step is a command `manage.py` has.
+    assert set(names) <= set(get_commands())
+
+
+@pytest.mark.django_db
+def test_load_demo_says_each_step_and_the_count_of_the_list(
+    monkeypatch: pytest.MonkeyPatch, stubs: Stubs, folder: Path
+) -> None:
+    """Each step's line gives its number, its command, how many steps the
+    list has and its arguments, and the last line the count (H2-7). The
+    count is the length of the list: with a list of three, it is three."""
+    steps = expected_steps(folder)
+    ran = run(folder)
+    assert ran.exit_code == 0
+    assert ran.output.splitlines() == [
+        *(
+            f"load_demo: step {number} ({name}) of 52: {' '.join(arguments)}"
+            for number, (name, arguments) in enumerate(steps, start=1)
+        ),
+        "load_demo: all 52 steps ran; the company gained 0 audit entries",
+    ]
+
+    # Another list, another count.
+    monkeypatch.setattr(command, "DEMO_STEPS", demo.DEMO_STEPS[:3])
+    stubs.made.clear()
+    ran = run(folder)
+    assert ran.exit_code == 0
+    assert stubs.made == steps[:3]
+    assert ran.output.splitlines() == [
+        *(
+            f"load_demo: step {number} ({name}) of 3: {' '.join(arguments)}"
+            for number, (name, arguments) in enumerate(steps[:3], start=1)
+        ),
+        "load_demo: all 3 steps ran; the company gained 0 audit entries",
+    ]
+    stubs.made.clear()
+    ran = run(folder, "--steps", "4")
+    assert ran.exit_code == 1
+    assert stubs.made == []
+    assert ran.output == (
+        "load_demo: --steps 4: the demo has 3 steps, and the number must be "
+        "from 1 to 3; nothing was run"
+    )
+
+
+@pytest.mark.django_db
+def test_steps_runs_the_first_steps_and_no_more(stubs: Stubs, folder: Path) -> None:
+    """protects=a test and a person can load what a hosted copy held before
+    the list grew, and nothing after it;
+    fails_when=`--steps N` runs another number of steps than the first N,
+    does not say so in its last line, or takes a number the list does not
+    have;
+    no_claim=the commands are stubs.
+    """
+    steps = expected_steps(folder)
+    # A step after the first twelve would fail: it is never run.
+    stubs.during[13] = fail_with(CommandError("not reached"))
+    ran = run(folder, "--steps", "12")
+    assert ran.exit_code == 0
+    assert stubs.made == steps[:12]
+    lines = ran.output.splitlines()
+    assert lines[0] == (
+        f"load_demo: step 1 (generate_world) of 52: {' '.join(steps[0][1])}"
+    )
+    assert lines[-2] == f"load_demo: step 12 (load_documents) of 52: --dir {folder}"
+    assert lines[-1] == (
+        "load_demo: the first 12 of 52 steps ran; the company gained 0 audit entries"
+    )
+    assert len(lines) == 13
+
+    # The whole list, asked for by its number, and one step.
+    del stubs.during[13]
+    for first in (52, 1, 13):
+        stubs.made.clear()
+        ran = run(folder, "--steps", str(first))
+        assert ran.exit_code == 0
+        assert stubs.made == steps[:first]
+        assert ran.output.splitlines()[-1] == (
+            f"load_demo: the first {first} of 52 steps ran; the company gained "
+            "0 audit entries"
+        )
+
+    # A number below 1 or above the list's length is refused, and nothing
+    # is run.
+    for refused in (0, -1, 53, 520):
+        stubs.made.clear()
+        ran = run(folder, "--steps", str(refused))
+        assert ran.exit_code == 1
+        assert stubs.made == []
+        assert ran.output == (
+            f"load_demo: --steps {refused}: the demo has 52 steps, and the "
+            "number must be from 1 to 52; nothing was run"
+        )
+
+    # A step among the first N that fails still stops the run there.
+    stubs.made.clear()
+    stubs.during[9] = fail_with(CommandError("it did not work"))
+    ran = run(folder, "--steps", "12")
+    assert ran.exit_code == 1
+    assert stubs.made == steps[:9]
+    assert ran.output.splitlines()[-1].startswith(
+        "load_demo: step 9 (close_month) failed: "
+    )
+    assert "steps ran" not in ran.output
+
+
+@pytest.mark.django_db
+def test_steps_holds_with_the_two_flags(stubs: Stubs, folder: Path) -> None:
+    """With `--steps N` the two flags hold for the steps that ran: the
+    reports of those steps and no others are read, the adoption of a budget
+    among them is given `--expect-replay`, and the entries are counted
+    after the last of them."""
+    with transaction.atomic():
+        company_id, _ = create_company("The demo's own", "first@example.com", PASSWORD)
+    (folder / ID_MAP_FILE).write_text(dump({"company": str(company_id)}))
+    steps = expected_steps(folder)
+    # The thirteenth step would say that it executed commands, and the
+    # fourteenth would add entries: neither is run.
+    write_reports(stubs, folder, {13: 5})
+    stubs.during[14] = lambda: add_audit_entries(company_id, 7)
+    stubs.during[6] = lambda: add_audit_entries(company_id, 4)
+
+    ran = run(folder, "--steps", "12", "--expect-replay", "--expect-entries", "4")
+    assert ran.exit_code == 0, ran.output
+    with_flag = steps[:12]
+    with_flag[3] = (steps[3][0], [*steps[3][1], "--expect-replay"])
+    assert stubs.made == with_flag
+    assert ran.output.splitlines()[-1] == (
+        "load_demo: the first 12 of 52 steps ran; the company gained 4 audit entries"
+    )
+
+    # One step more, and both flags fail the load.
+    for name in (LOAD_REPORT, REPLAY_REPORT, DOCUMENTS_REPORT):
+        (folder / name).unlink()
+    stubs.made.clear()
+    ran = run(folder, "--steps", "13", "--expect-replay", "--expect-entries", "3")
+    assert ran.exit_code == 1
+    assert len(stubs.made) == 13
+    assert ran.output.splitlines()[-1] == (
+        "load_demo: --expect-replay: replay_events executed 5 commands; "
+        "--expect-entries 3: the company gained 4 audit entries"
+    )
+
+
+@pytest.mark.django_db
+def test_a_run_that_stops_before_the_loader_counts_no_company(
+    stubs: Stubs, folder: Path
+) -> None:
+    """`--steps 1` runs the generator's step alone: the company is not
+    looked for, and the entries of a company whose file an earlier run left
+    there are not taken for entries this run gained."""
+    with transaction.atomic():
+        company_id, _ = create_company("The demo's own", "first@example.com", PASSWORD)
+    (folder / ID_MAP_FILE).write_text(dump({"company": str(company_id)}))
+    add_audit_entries(company_id, 3)
+
+    def no_answer(folder: Path) -> None:
+        raise AssertionError("the company is not looked for before the loader's step")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(command, "find_company", no_answer)
+        ran = run(folder, "--steps", "1", "--expect-entries", "0")
+    assert ran.exit_code == 0, ran.output
+    assert [name for name, _ in stubs.made] == ["generate_world"]
+    assert ran.output.splitlines()[-1] == (
+        "load_demo: the first 1 of 52 steps ran; the company gained 0 audit entries"
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("number", (13, 14, 16, 49, 50, 51, 52))
+def test_load_demo_stops_at_a_step_of_the_year_or_the_packet_that_fails(
+    stubs: Stubs, folder: Path, number: int
+) -> None:
+    """A step of the forty that fails stops the load where it is, as one of
+    the first twelve does: `load_demo` exits 1 with one line that names the
+    step and the error, and no later step is run."""
+    steps = expected_steps(folder)
+    line = "assoc-002 2025: close_fiscal_year ended rejected_invalid (year_open)"
+    stubs.during[number] = fail_with(CommandError(line))
+    ran = run(folder)
+    assert ran.exit_code == 1
+    assert stubs.made == steps[:number]
+    last = ran.output.splitlines()[-1]
+    assert last == (
+        f"load_demo: step {number} ({steps[number - 1][0]}) failed: "
+        f"CommandError: {line}"
+    )
+    assert "audit entries" not in ran.output
