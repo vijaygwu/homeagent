@@ -1,14 +1,27 @@
 """The demo a hosted copy shows: the made-up company as the four scripts of
-`make check` leave it, and how a load on a new disk finds its company again.
+`make check` leave it, then the fiscal year 2025 of a second association
+and one board packet, and how a load on a new disk finds its company again.
 
-`DEMO_STEPS` are the commands that leave data in
+`DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
 scripts/check_invoice_inbox.sh and scripts/check_documents.sh, without
-their checks and second passes. `manage.py load_demo` runs them in this
-order. Run again on a database that holds the demo they load nothing: every
-command of the loader, the two replays, the adoption of the budget and the
-recording of the documents is a replay. No step calls a model: the invoice
-emails are coded by the stand-in.
+their checks and second passes. After those come the steps of
+docs/specs/h2-demo-year-and-packet.md: the whole fiscal year 2025 of a
+second association, each month replayed, reconciled and closed before the
+next, in the order the first association's two months have, then the
+months of 2026 opened and the year closed; and the board packet of the
+first association's February. A step is added after those that exist, and
+none is changed, moved or renumbered, so that a database an earlier list
+loaded gains the rest at its next load. The year is not the first
+association's: the invoice that waits in the demo's inbox is dated in its
+March, and nothing posts into a closed month.
+
+`manage.py load_demo` runs the steps in this order. Run again on a database
+that holds the demo they load nothing: every command of the loader, the
+replays, the adoptions of the budgets, the opening and the closing of the
+year, the making of the packet and the recording of the documents is a
+replay. No step calls a model: the invoice emails are coded by the
+stand-in.
 
 A host's disk is new on every deploy, and the first step removes the
 loader's files in any case. The loader continues a load only from
@@ -24,6 +37,7 @@ Nothing here builds an actor: the company is counted and looked at with
 `set_company`, as the loader sets it.
 """
 
+import calendar
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,8 +67,12 @@ from world.replay import REPLAY_REPORT_FILE
 DEFAULT_DIR = Path("/repo/var/world/seed-1-full")
 SEED = "1"
 SCALE = "full"
-# The one association with closed months.
+# The association with two closed months, the invoice that waits in the
+# inbox and the board packet.
 ASSOCIATION = "assoc-001"
+# The association with a whole closed fiscal year, and the year.
+YEAR_ASSOCIATION = "assoc-002"
+YEAR = 2025
 
 
 # Stands in a step's arguments for the folder the demo is written in.
@@ -82,37 +100,86 @@ class DemoStep:
         return arguments
 
 
-def _month(command: str, period: str) -> DemoStep:
+def _month(command: str, association: str, period: str) -> DemoStep:
+    """A command that is given one association and one month."""
     return DemoStep(
-        command, ("--dir", FOLDER, "--association", ASSOCIATION, "--period", period)
+        command, ("--dir", FOLDER, "--association", association, "--period", period)
     )
 
 
-def _replay(through: str) -> DemoStep:
+def _replay(association: str, through: str) -> DemoStep:
     return DemoStep(
         "replay_events",
-        ("--dir", FOLDER, "--association", ASSOCIATION, "--through", through),
+        ("--dir", FOLDER, "--association", association, "--through", through),
         report=REPLAY_REPORT_FILE,
     )
 
 
+def _budget(association: str, year: int) -> DemoStep:
+    return DemoStep(
+        "adopt_world_budget",
+        ("--dir", FOLDER, "--association", association, "--year", str(year)),
+        takes_expect_replay=True,
+    )
+
+
+def _year(association: str, year: int) -> tuple[DemoStep, ...]:
+    """One association's whole fiscal year, which starts in January: each
+    month replayed through its last day, reconciled and closed before the
+    next, with the world's budget adopted once January is replayed, as the
+    first association's two months are; then the next year's months opened
+    and the year closed, which needs them open."""
+    steps: list[DemoStep] = []
+    for month in range(1, 13):
+        period = f"{year:04d}-{month:02d}"
+        last_day = calendar.monthrange(year, month)[1]
+        steps.append(_replay(association, f"{period}-{last_day:02d}"))
+        if month == 1:
+            steps.append(_budget(association, year))
+        steps.append(_month("reconcile_month", association, period))
+        steps.append(_month("close_month", association, period))
+    steps.append(
+        DemoStep(
+            "open_year",
+            (
+                "--dir",
+                FOLDER,
+                "--association",
+                association,
+                "--first-period",
+                f"{year + 1:04d}-01",
+            ),
+        )
+    )
+    steps.append(
+        DemoStep(
+            "close_year",
+            ("--dir", FOLDER, "--association", association, "--year", str(year)),
+        )
+    )
+    return tuple(steps)
+
+
 DEMO_STEPS: tuple[DemoStep, ...] = (
+    # What the four scripts of `make check` leave. These are not changed,
+    # moved or renumbered: a hosted copy has run them.
     DemoStep("generate_world", ("--seed", SEED, "--scale", SCALE, "--out", FOLDER)),
     DemoStep("load_world", report=LOAD_REPORT_FILE),
-    _replay("2025-01-31"),
-    DemoStep(
-        "adopt_world_budget",
-        ("--dir", FOLDER, "--association", ASSOCIATION, "--year", "2025"),
-        takes_expect_replay=True,
-    ),
-    _month("reconcile_month", "2025-01"),
-    _month("close_month", "2025-01"),
-    _replay("2025-02-28"),
-    _month("reconcile_month", "2025-02"),
-    _month("close_month", "2025-02"),
+    _replay(ASSOCIATION, "2025-01-31"),
+    _budget(ASSOCIATION, 2025),
+    _month("reconcile_month", ASSOCIATION, "2025-01"),
+    _month("close_month", ASSOCIATION, "2025-01"),
+    _replay(ASSOCIATION, "2025-02-28"),
+    _month("reconcile_month", ASSOCIATION, "2025-02"),
+    _month("close_month", ASSOCIATION, "2025-02"),
     DemoStep("seed_invoice_inbox"),
     DemoStep("build_documents"),
     DemoStep("load_documents", report=DOCUMENTS_REPORT_FILE),
+    # The whole fiscal year of a second association, closed.
+    *_year(YEAR_ASSOCIATION, YEAR),
+    # The board packet of the first association's February, which is
+    # closed. Its March stays open, for the invoice that waits in the inbox.
+    _month("make_packet", ASSOCIATION, "2025-02"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

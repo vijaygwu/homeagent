@@ -1,5 +1,6 @@
 #!/bin/sh
-# The production check (H1-8, H1-9): `make check-prod`. Runs on the host,
+# The production check (H1-8, H1-9; H2-1 to H2-3 of
+# docs/specs/h2-demo-year-and-packet.md): `make check-prod`. Runs on the host,
 # like the Makefile, and stops at the first failing command; on a failure
 # the production stack is left up to be looked at. It is not part of
 # `make check`: it builds two images and loads the world a second time, and
@@ -22,25 +23,35 @@
 # migrated, and ten seconds later must be waiting and not serving; the
 # first release migrates and loads the demo, and the app becomes healthy in
 # the container it was started in; a second release, on a new disk, only
-# migrates, the load after it must find everything there and add four audit
+# migrates, the load after it must find everything there and add 28 audit
 # entries, those of the matchings, and a third load must add none; the
 # books, the statements and the documents are checked by the product's own
-# commands; the probe asks the running app as a host's edge would; and a
-# person signs in through a real browser. `KEEP=1` leaves the stack up at
+# commands, for the two closed months of assoc-001 and for December 2025
+# and the year end of assoc-002; the demo's packet is made once more, which
+# must be a replay; the database is read for the one packet of assoc-001,
+# its open March and the one proposal that waits; the probe asks the
+# running app as a host's edge would; and a person signs in through a real
+# browser. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
 # `docker compose -p <name>-prod -f docker-compose.prod.yml --profile release --profile e2e down -v`
 # removes it.
 #
 # protects=the image a host would run loads its settings as a host gives
-# them, migrates, loads the demo once, serves the screens, lets a person
-# sign in through a browser, lets a sign-in sent from a listed `https`
-# origin past the forgery check and one from no other, and the check cannot
-# touch the development stack;
-# fails_when=any line of H1-8 or H1-9 fails;
+# them, migrates, loads the demo once, with the closed year of a second
+# association and one board packet that a later load does not make again,
+# leaves the invoice in the inbox to be approved, serves the screens, lets
+# a person sign in through a browser, lets a sign-in sent from a listed
+# `https` origin past the forgery check and one from no other, and the
+# check cannot touch the development stack;
+# fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
-# a load on data an earlier commit wrote is not tried; each run needs the
-# npm registry, for the browser test's packages; the image is built and run
+# a load on data an earlier commit wrote is not tried: the load of a
+# database that holds the first twelve steps is
+# server/world/tests/test_demo_year_and_packet.py's, on the small world;
+# the proposal that waits is not approved here, since that would use up
+# what a visitor is to find, and the same test approves it; each run needs
+# the npm registry, for the browser test's packages; the image is built and run
 # for the laptop's processor; gunicorn takes the body off a `HEAD` answer
 # itself, so the probe's `HEAD` check holds the server, and the view's own
 # answer is H1-3's.
@@ -109,9 +120,73 @@ $C up -d --wait prod-app
 [ "$(docker inspect -f '{{.State.StartedAt}}' "$app")" = "$started" ]
 
 # A second release, on a new disk: it only migrates. The load that follows
-# must find everything there and execute the four matchings and nothing
-# else; a third load after it must execute nothing at all.
-$C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release && python manage.py load_demo --expect-replay --expect-entries 4 && python manage.py load_demo --expect-replay --expect-entries 0 && python manage.py verify_ledger --dir $W --association assoc-001 --period 2025-01 --expect-replay && python manage.py verify_statements --dir $W --association assoc-001 --period 2025-01 && python manage.py verify_ledger --dir $W --association assoc-001 --period 2025-02 --expect-replay && python manage.py verify_statements --dir $W --association assoc-001 --period 2025-02 && python manage.py verify_documents --dir $W --expect-replay"
+# must find everything there and add 28 audit entries and no more. They are
+# the matchings: a month's reconciliation matches each of its two bank
+# statements under a key that holds the state of the books, so the two
+# matchings of a month execute once more at the load after the one that
+# reconciled it, match no line, and are replays from then on. Fourteen
+# months are reconciled, two of assoc-001 and twelve of assoc-002. A third
+# load after it must execute nothing at all. On a database that an earlier
+# list of twelve steps loaded the numbers are others: the first whole load
+# executes the four matchings of assoc-001, the commands of the forty new
+# steps and the packet, the second the 24 matchings of assoc-002, the third
+# nothing. The numbers were measured by a run of this script
+# (docs/progress/h2-demo.md).
+#
+# Then, in the same container: the books and the statements of the two
+# closed months of assoc-001, the documents, the books and the statements
+# of December 2025 of assoc-002 and its year end; the demo's packet made
+# once more, which must say that it was a replay; and the database, read
+# with the company set, which must hold exactly one packet, that of
+# assoc-001 for 2025-02, version 1, with no note, made by the staff member
+# the world assigns that association, an open March 2025 of assoc-001, and
+# exactly one proposal that waits. The proposal is not approved here: it is
+# what a visitor is to find.
+$C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
+  && python manage.py load_demo --expect-replay --expect-entries 28 \
+  && python manage.py load_demo --expect-replay --expect-entries 0 \
+  && python manage.py verify_ledger --dir $W --association assoc-001 --period 2025-01 --expect-replay \
+  && python manage.py verify_statements --dir $W --association assoc-001 --period 2025-01 \
+  && python manage.py verify_ledger --dir $W --association assoc-001 --period 2025-02 --expect-replay \
+  && python manage.py verify_statements --dir $W --association assoc-001 --period 2025-02 \
+  && python manage.py verify_documents --dir $W --expect-replay \
+  && python manage.py verify_ledger --dir $W --association assoc-002 --period 2025-12 --expect-replay \
+  && python manage.py verify_statements --dir $W --association assoc-002 --period 2025-12 \
+  && python manage.py verify_year_end --dir $W --association assoc-002 --year 2025 \
+  && made=\$(python manage.py make_packet --dir $W --association assoc-001 --period 2025-02) \
+  && echo \"\$made\" \
+  && [ \"\$made\" = 'assoc-001 2025-02: make_board_packet ended executed (replayed)' ] \
+  && python manage.py shell -c \"
+import json, sys
+from uuid import UUID
+from django.db import transaction
+from actions.models import Proposal
+from ledger.models import Period
+from packets.models import BoardPacket
+from tenancy.context import set_company
+
+world = json.load(open('$W/world.json'))
+ids = json.load(open('$W/id-map.json'))
+association = ids['associations']['assoc-001']
+assigned = [row['staff'] for row in world['staff_assignments'] if row['association'] == 'assoc-001']
+with transaction.atomic():
+    set_company(UUID(ids['company']))
+    packets = [
+        (str(packet.association_id), str(packet.period.first_day), packet.version, packet.note, packet.made_by_type, str(packet.made_by_id))
+        for packet in BoardPacket.objects.select_related('period')
+    ]
+    march = list(Period.objects.filter(association_id=association, first_day='2025-03-01').values_list('status', flat=True))
+    pending = Proposal.objects.filter(status='pending').count()
+found = {'packets': packets, 'march of assoc-001': march, 'pending proposals': pending}
+wanted = {
+    'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
+    'march of assoc-001': ['open'],
+    'pending proposals': 1,
+}
+print('check_prod: the database holds', found)
+print('check_prod: it must hold     ', wanted)
+sys.exit(0 if len(assigned) == 1 and found == wanted else 1)
+\""
 
 # Inside the running app.
 $C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'

@@ -8,7 +8,7 @@ This file holds no password, no key and no real address. `example.com` and `<nam
 
 ## 1. What the hosted copy is
 
-A demo, to show the product to the owner of a management firm. It holds the made-up management company that `make check` loads on a laptop: 50 made-up associations, with two closed months of one of them, three invoice emails and every association's governing documents.
+A demo, to show the product to the owner of a management firm. It holds the made-up management company that `manage.py load_demo` loads. First what `make check` loads on a laptop: 50 made-up associations, with two closed months of one of them, three invoice emails and every association's governing documents. Then two things more (`docs/specs/h2-demo-year-and-packet.md`, `docs/decision-logs/0042`): the whole fiscal year 2025 of a second association, its twelve months reconciled and closed and the year closed, and one board packet, of February 2025 of the first.
 
 - It holds made-up data only. It must never hold a real association's data, a real person's name, a real address or a real account number.
 - It holds no API key. `ANTHROPIC_API_KEY` is never set on any of its services, and the app refuses to start if it is. The invoice inbox shows what the stand-in drafted, not a model.
@@ -144,14 +144,14 @@ When the repository was first connected to Railway on 2026-11-26, the build fail
 **The order of the first deploy:**
 
 1. `db`, with its volume and its three passwords.
-2. `release`. Its log ends with the demo loaded, in the lines `load_demo: all 12 steps ran` and `release: done`, and its status is then Completed.
+2. `release`. Its log ends with the demo loaded, in the lines `load_demo: all 52 steps ran` and `release: done`, and its status is then Completed. The number is how many steps the demo has, and grows when a piece adds to it.
 3. `app`, in its two steps (see 4).
 
-**What each service needs.** `docs/progress/h1-hosting.md` records what was measured on the laptop:
+**What each service needs.** `docs/progress/h1-hosting.md` records what was measured on the laptop, and `docs/progress/h2-demo.md` records the same figures for the demo as it is since it gained its closed year and its packet, which are the ones to go by:
 
-- The first `release` writes the whole made-up company and needs the memory that file records for it.
-- `app` needs what that file records for the running app.
-- `db`'s volume must hold the megabytes that file records for the database, with room to spare.
+- The first `release` writes the whole made-up company and needs the memory the second file records for it.
+- `app` needs what the first file records for the running app.
+- `db`'s volume must hold the megabytes the second file records for the database, with room to spare.
 
 Found on 2026-11-27, on the plan the project was on that day: the first `release` ran to its end, `app` serves, and the volume is 5 GB, against the megabytes that file records.
 
@@ -169,13 +169,15 @@ Found on 2026-11-27, on the plan the project was on that day: the first `release
 1. The address shows the sign-in page.
 2. `admin@example.com` signs in with the staff password.
 3. 50 associations are listed.
-4. Open Taylor Homeowners Association. It is `assoc-001`, the one association with closed months. The list is in order of name, so it is not the first row. A made-up association's name is not a person's name.
+4. Open Taylor Homeowners Association. It is `assoc-001`, the association with two closed months, January and February 2025, and with the invoice that waits in the inbox. The list is in order of name, so it is not the first row. A made-up association's name is not a person's name.
 5. Its trial balance for February 2025 opens.
 6. Its documents page lists five documents.
+7. Its packets list at least one packet of February 2025. The demo's own is made by the manager the made-up company gives that association. It is version 1, or the next version where a visitor had made a packet of that month before.
+8. Open Boone Townhomes. It is `assoc-002`, the association whose whole fiscal year 2025 is closed. Its trial balance for December 2025 opens.
 
 When sign-in answers that the address is locked, someone has tried it five times. Wait fifteen minutes, or sign in as `manager1@example.com`.
 
-Found on 2026-11-27: all six held. Before the sign-in, the address was asked from a laptop as a visitor with no session:
+Found on 2026-11-27, when this list ended with its sixth line: all six held. Lines 7 and 8 came with the closed year and the packet, and are to be checked after the first release that carries them. Before the sign-in, the address was asked from a laptop as a visitor with no session:
 
 - `GET /api/auth/csrf` answered 204 and set `csrftoken` with `Secure` and `SameSite=Lax`.
 - `POST /api/auth/login` with the address as its origin and a made-up person answered 401, and with an origin listed nowhere 403 `csrf_failed`.
@@ -191,6 +193,8 @@ A service linked to the repository deploys when a commit is pushed to its branch
 - `release` and `app` build again. `db` does not, when its watch paths hold.
 - `release` waits for the database, migrates, and finds the demo there: it loads nothing.
 - `app` waits for the migrations and then serves.
+
+One release is not like the others: the first one after the demo gained its closed year and its packet (`docs/specs/h2-demo-year-and-packet.md`). The database then holds what the first twelve steps loaded. That release finds those twelve there and executes the forty new steps, once: the year 2025 of Boone Townhomes, month by month, and the packet of Taylor Homeowners Association. Its log ends `load_demo: all 52 steps ran`, with the audit entries the company gained, and `release: done`. The earlier `app` keeps serving meanwhile, and nothing is taken away from what the demo held. Every later release issues the forty again as replays, which load nothing. `docs/progress/h2-demo.md` records how long that load took on a laptop and how many entries it gained there; how long it takes on Railway is to be checked at that release. The same load, tried on a laptop on the image a host runs, is in that file too.
 
 When a push carries a migration and `app`'s deploy fails because the migration was not applied in time, deploy `app` again once `release`'s log shows it applied. Until then the earlier `app` keeps serving, since Railway makes an earlier deployment inactive only once the new one is healthy. Found on 2026-11-27, for a deploy whose app never started: the earlier deployment went on answering. For one that starts and then fails its health check it is to be checked the first time it happens.
 
