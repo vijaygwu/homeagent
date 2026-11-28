@@ -1,5 +1,6 @@
 """The lender questionnaire agent's request, its model client and the spend
-guard (A6-12 to A6-16). Every request here goes to a transport that answers
+guard (A6-12 to A6-16), and the fixed text held to the one that was
+measured (S2-18). Every request here goes to a transport that answers
 from canned replies; nothing is sent."""
 
 import functools
@@ -55,6 +56,7 @@ from agents.questionnaire_model import (
     system_texts,
     user_text,
 )
+from agents.record import measurement_of, read_record
 from agents.spend import (
     DEFAULT_LIMIT_USD,
     LedgerMissing,
@@ -869,6 +871,43 @@ def test_the_instructions_say_what_the_spec_requires() -> None:
     # version may have another, and the request sends the one of the
     # version in use, which test_request_layout checks.
     assert LENDER_PROMPTS["v1"].effort == "medium"
+
+
+# --- S2-18 ---------------------------------------------------------------------------
+
+# The hash of the fixed text on the opening line of the measurement on
+# `test`, run 20261128T072004026073Z.
+MEASURED_FIXED_TEXT = "d2636e5dad857a138b0e130acb14a62e27ce7d1965866341f5304f3664affffa"
+
+
+def test_the_fixed_text_is_the_one_that_was_measured() -> None:
+    """protects=the runner that asks again sends the fixed text the
+    measurement on `test` was made with, so that asking again is the one
+    thing the second measurement changes;
+    fails_when=a word of the instructions, of the schema's descriptions or
+    of the frame changes, the effort changes, another version is in use, or
+    a version is added;
+    no_claim=the hash is held to the tracked record's opening line of that
+    measurement; that the provider serves the same model under the same
+    name is not known. (S2-18)
+    """
+    assert fixed_text_sha256(LENDER_PROMPTS["v6"]) == MEASURED_FIXED_TEXT
+    assert CURRENT_LENDER_PROMPT is LENDER_PROMPTS["v6"]
+    assert (CURRENT_LENDER_PROMPT.version, CURRENT_LENDER_PROMPT.effort) == (
+        "v6",
+        "medium",
+    )
+    # No version is written by the second piece.
+    assert list(LENDER_PROMPTS) == ["v1", "v2", "v3", "v4", "v5", "v6"]
+    # What a request asks for is as it was measured.
+    assert (MAX_TOKENS, TIMEOUT_SECONDS, MAX_REQUEST_BYTES) == (12_000, 420.0, 600_000)
+    # The hash is the one the record holds for the measurement on `test`.
+    opening = measurement_of(read_record(repository_files().lender_runs_record), "test")
+    assert opening is not None
+    assert (opening["prompt_version"], opening["fixed_text_sha256"]) == (
+        "v6",
+        MEASURED_FIXED_TEXT,
+    )
 
 
 # --- The stand-in --------------------------------------------------------------------

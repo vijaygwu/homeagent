@@ -1,5 +1,6 @@
 """The lender questionnaire agent's runner: drafts answers to
-questionnaires, one model call each.
+questionnaires, with one model call each when the reply is whole and up to
+three when it is not.
 
 `draft_questionnaires(company_id, questionnaire_ids, model)` is the one
 entry point. It drafts exactly the questionnaires it is given, and passes
@@ -16,6 +17,14 @@ in a question can reach a command except through the checked fields of an
 answer, and outside the stand-in no code reads a question's text for
 anything but to store it, send it and show it.
 
+A reply that is not whole is asked for again (`REPLY_CALLS`): one that is
+no draft, or a draft that leaves a question out. The same request is sent,
+byte for byte, and nothing tells the model that its reply was short. Of
+the replies that came, the one that leaves the fewest questions without a
+usable answer stands, and of two with the same count the earlier. It is
+checked, proposed and logged as one reply always was; nothing of the others
+is stored or shown, and no answer of one is joined to another.
+
 The agent only proposes. It calls `finalize_lender_questionnaire`, which
 no agent can carry out at any level, and a person signs what a lender is
 told.
@@ -23,7 +32,8 @@ told.
 The company fence is set per transaction, so the runner works in short
 transactions with the company set in each: one to read the questionnaire,
 the documents and the data sheet, none while the model is called, and one
-to write.
+to write. Between two calls for one questionnaire nothing is read from the
+database.
 
 This module joins the files that may build the system actor: the system
 records what the agent did, through `log_questionnaire_draft`, which no
@@ -80,6 +90,16 @@ from tenancy.models import Association, Unit
 AGENT_NAME = "Lender questionnaire agent"
 FINALIZE_COMMAND = "finalize_lender_questionnaire"
 LOG_COMMAND = "log_questionnaire_draft"
+
+# The most calls made for one questionnaire's reply. After a reply that is
+# not whole the runner asks again, with the same request, until a reply is
+# whole or this many have been asked for.
+REPLY_CALLS = 3
+# The rule a question is unusable under when the reply has no answer for
+# it, and the one disposition that is not asked for again: the same request
+# would be too large again.
+MISSING_ANSWER = "missing_answer"
+TOO_LARGE = "too_large"
 
 # The three labels, which code gives from what an answer cites.
 SUPPORTED = "supported"
@@ -421,6 +441,61 @@ def reply_answers(
     ]
 
 
+# --- A reply that is not whole, and which reply stands -------------------------------
+
+
+def is_whole(checked: CheckedDraft | NeedsPerson) -> bool:
+    """A reply is whole when it is a draft and no question of it is
+    unusable under `missing_answer`. An answer that breaks a rule does not
+    make a reply less than whole."""
+    return isinstance(checked, CheckedDraft) and all(
+        rule != MISSING_ANSWER for _, rule in checked.unusable
+    )
+
+
+def asked_again(checked: CheckedDraft | NeedsPerson) -> bool:
+    """Whether the runner asks again after a reply. It does after a draft
+    that leaves a question out and after a reply that is no draft, a
+    refusal, a reply cut off, one that does not parse and one that does not
+    answer each question once; and not after a request that was too large
+    to send, which would be too large again, nor after a whole draft, with
+    or without answers that break a rule."""
+    if isinstance(checked, NeedsPerson):
+        return checked.disposition != TOO_LARGE
+    return not is_whole(checked)
+
+
+def unusable_count(
+    checked: CheckedDraft | NeedsPerson, request: QuestionnaireRequest
+) -> int:
+    """How many questions a reply leaves without a usable answer: for a
+    draft, the length of its `unusable`; for a reply that is no draft, the
+    number of questions asked."""
+    if isinstance(checked, CheckedDraft):
+        return len(checked.unusable)
+    return len(request.questions)
+
+
+@dataclass(frozen=True)
+class ReplyTaken:
+    """One reply that came for a questionnaire, and what the checks made of
+    it."""
+
+    reply: QuestionnaireReply
+    checked: CheckedDraft | NeedsPerson
+    # How many questions it leaves without a usable answer.
+    unusable_count: int
+    # Its answers as the model returned them, for the eval.
+    answers: list[dict[str, Any]] | None = field(default=None, repr=False)
+
+
+def standing(came: list[ReplyTaken]) -> int:
+    """The place, from 0, of the reply that stands: the one with the fewest
+    questions without a usable answer, and of two with the same count the
+    earlier."""
+    return min(range(len(came)), key=lambda place: (came[place].unusable_count, place))
+
+
 # --- What a run did ------------------------------------------------------------------
 
 
@@ -447,9 +522,20 @@ class Drafted:
     reason: str | None = None
     # The answers that were set aside, each with the rule it broke.
     unusable: tuple[tuple[int, str], ...] = ()
+    # The reply that stands, or stood until the write found nothing could
+    # be kept.
     reply: QuestionnaireReply | None = None
-    # The reply's answers as the model returned them, for the eval.
+    # That reply's answers as the model returned them, for the eval.
     reply_answers: list[dict[str, Any]] | None = field(default=None, repr=False)
+    # How many replies the runner asked for, whether or not the last came:
+    # 0 when the model was not called for the questionnaire.
+    calls: int = 0
+    # Which of the replies that came stands, counted from 1. None when none
+    # came, or when nothing of the run was kept.
+    stood: int | None = None
+    # Every reply that came, in the order of the calls, for the eval.
+    # Nothing of one that does not stand is stored in the database.
+    replies: tuple[ReplyTaken, ...] = field(default=(), repr=False)
 
 
 # --- The request ---------------------------------------------------------------------
@@ -651,32 +737,68 @@ def _draft_one(
         # 3. The documents and the data sheet, and the request.
         request = build_request(questionnaire, period, purpose, prompt)
 
-    # The call. No transaction of this function is open.
-    reply = _ask(model, request, pause)
-    if isinstance(reply, str):
-        return Drafted(questionnaire_id, "left", why=reply)
-
-    # 4. What can be checked with no database.
-    checked = check_reply(reply, request)
-    returned = reply_answers(reply, request)
+    # The calls, up to `REPLY_CALLS` of them, each the same request through
+    # the same `_ask`, so each has its own attempts and goes through the
+    # guard under the same purpose. No transaction of this function is
+    # open, and between two calls nothing is read from the database: a
+    # questionnaire that a person finalized meanwhile is found by the
+    # write. A call that stops the run raises here, before anything is
+    # written, so the questionnaire has no draft and a later run takes it
+    # up.
+    calls = 0
+    came: list[ReplyTaken] = []
+    failure = ""
+    while calls < REPLY_CALLS:
+        calls += 1
+        reply = _ask(model, request, pause)
+        if isinstance(reply, str):
+            # No reply after its attempts: no further call is made, and the
+            # best of the replies that came stands.
+            failure = reply
+            break
+        # 4. What can be checked with no database.
+        checked = check_reply(reply, request)
+        came.append(
+            ReplyTaken(
+                reply=reply,
+                checked=checked,
+                unusable_count=unusable_count(checked, request),
+                answers=reply_answers(reply, request),
+            )
+        )
+        if not asked_again(checked):
+            break
+    if not came:
+        return Drafted(questionnaire_id, "left", why=failure, calls=calls)
+    replies = tuple(came)
+    place = standing(came)
+    stands = came[place]
 
     # 5. Everything that needs the database, inside the fence.
     try:
         with transaction.atomic():
             set_company(company_id)
             return _write(
-                company_id, questionnaire, agent, period, reply, checked, returned
+                company_id, questionnaire, agent, period, replies, place, calls
             )
     except _Finalized:
         return Drafted(
             questionnaire_id,
             "finalized",
             why="a person finalized it while the model was being called",
-            reply=reply,
-            reply_answers=returned,
+            reply=stands.reply,
+            reply_answers=stands.answers,
+            calls=calls,
+            replies=replies,
         )
     except _AlreadyDrafted:
-        return Drafted(questionnaire_id, "skipped", why="it has a draft already")
+        return Drafted(
+            questionnaire_id,
+            "skipped",
+            why="it has a draft already",
+            calls=calls,
+            replies=replies,
+        )
 
 
 class _Finalized(Exception):
@@ -694,15 +816,23 @@ def _write(
     questionnaire: LenderQuestionnaire,
     agent: Agent,
     period: Period,
-    reply: QuestionnaireReply,
-    checked: CheckedDraft | NeedsPerson,
-    returned: list[dict[str, Any]] | None,
+    replies: tuple[ReplyTaken, ...],
+    place: int,
+    calls: int,
 ) -> Drafted:
-    """Propose the draft as the agent, if there is one, and log what became
-    of the questionnaire as the system actor. The company must be set,
-    inside the transaction that both belong to: a draft that cannot be
-    logged leaves no proposal behind."""
+    """Propose the draft of the reply that stands as the agent, if it is
+    one, and log what became of the questionnaire as the system actor. The
+    company must be set, inside the transaction that both belong to: a
+    draft that cannot be logged leaves no proposal behind.
+
+    `replies` are the replies that came, `place` the place of the one that
+    stands, and `calls` how many were asked for. What is logged is the
+    standing reply's, but for the four token counts, which are the sums
+    over the replies that came, and `calls`."""
     questionnaire_id = questionnaire.id
+    stands = replies[place]
+    reply = stands.reply
+    checked: CheckedDraft | NeedsPerson = stands.checked
     # Whoever finalizes takes this lock first, so a finalize that is under
     # way is waited for and then seen. A finalized questionnaire gets
     # neither a proposal nor a draft.
@@ -746,10 +876,11 @@ def _write(
             ],
             "model": reply.model,
             "prompt_version": reply.prompt_version,
-            "input_tokens": reply.input_tokens,
-            "output_tokens": reply.output_tokens,
-            "cache_read_tokens": reply.cache_read_tokens,
-            "cache_write_tokens": reply.cache_write_tokens,
+            "input_tokens": sum(one.reply.input_tokens for one in replies),
+            "output_tokens": sum(one.reply.output_tokens for one in replies),
+            "cache_read_tokens": sum(one.reply.cache_read_tokens for one in replies),
+            "cache_write_tokens": sum(one.reply.cache_write_tokens for one in replies),
+            "calls": calls,
         },
         f"lender-agent:log:{questionnaire_id}",
         system_actor(company_id),
@@ -770,7 +901,10 @@ def _write(
         reason=reason,
         unusable=unusable,
         reply=reply,
-        reply_answers=returned,
+        reply_answers=stands.answers,
+        calls=calls,
+        stood=place + 1,
+        replies=replies,
     )
 
 
