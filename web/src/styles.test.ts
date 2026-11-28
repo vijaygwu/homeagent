@@ -206,6 +206,9 @@ test("nothing after the first block writes a colour", () => {
   // finds a colour in one place only.
   const comments = (styleSheet.match(/\/\*[\s\S]*?\*\//g) ?? []).join("\n");
   expect(comments.match(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/gi)).toBeNull();
+  expect(
+    comments.replace(/white-space/g, "").match(/\b(white|black|gray|grey)\b/gi),
+  ).toBeNull();
 });
 
 /** The three channels of `#rrggbb`, each from 0 to 255. */

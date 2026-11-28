@@ -1,33 +1,50 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
+import {
+  associationName,
+  associationPath,
+  signInAsAdmin,
+  watchRequests,
+} from "./zz-staff";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13):
 // fourteen screens at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
-// test compares pictures. This file checks no more than that each screen
-// shows its heading. Its name puts it after the files that change the
+// test compares pictures. Of a screen this file checks no more than that
+// it shows its heading. Its name puts it after the files that change the
 // world, so that there is a packet and an approved email to photograph,
 // and it issues no command.
-const ADMIN_EMAIL = "admin@example.com";
-const WORLD_FILE = "/repo/var/world/seed-1-full/world.json";
-const ASSOCIATION_KEY = "assoc-001";
 const LOOK_DIR = "/repo/var/look";
 
-test.use({ viewport: { width: 1440, height: 960 } });
+// The fourteen photographs, in the order they are taken.
+const NAMES = [
+  "01-sign-in",
+  "02-associations",
+  "03-trial-balance",
+  "04-bills",
+  "05-bank",
+  "06-statements",
+  "07-packets",
+  "08-packet",
+  "09-owners",
+  "10-documents",
+  "11-document",
+  "12-audit-log",
+  "13-invoice-inbox",
+  "14-owner-home",
+];
 
-function associationName(): string {
-  const world = JSON.parse(readFileSync(WORLD_FILE, "utf8"));
-  const association = world.associations.find(
-    (entry: { key: string }) => entry.key === ASSOCIATION_KEY,
-  );
-  return association.name;
-}
+// The photographs this run has taken, by name.
+const taken: string[] = [];
+
+test.use({ viewport: { width: 1440, height: 960 } });
 
 /** Photograph the window as it is, into var/look/ under `name`. */
 async function photograph(page: Page, name: string) {
   mkdirSync(LOOK_DIR, { recursive: true });
   await page.screenshot({ path: `${LOOK_DIR}/${name}.png` });
+  taken.push(name);
 }
 
 // protects=the founder can look at the staff's sign-in as it is drawn;
@@ -40,42 +57,22 @@ test("photographs the staff's sign-in", async ({ page }) => {
 });
 
 // protects=the founder can look at every screen of the staff app as it is drawn, with the world's data in it;
-// fails_when=a screen does not show its heading, or a photograph cannot be written;
-// no_claim=how a screen looks is judged by eye, not here; Chromium only, at one size of window.
+// fails_when=a screen does not show its heading, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only, at one size of window; a page longer than the window is photographed from its top.
 test("photographs the twelve screens of the staff app", async ({ page }) => {
-  const password = process.env.HA_STAFF_PASSWORD;
-  expect(password, "HA_STAFF_PASSWORD must be set").toBeTruthy();
+  const made = watchRequests(page);
   const name = associationName();
   expect(name).toBeTruthy();
-  const posted: string[] = [];
-  page.on("request", (request) => {
-    if (request.method() !== "GET") {
-      posted.push(`${request.method()} ${new URL(request.url()).pathname}`);
-    }
-  });
   const heading = (text: string, level = 1) =>
     page.getByRole("heading", { name: text, exact: true, level });
 
   // Signed in as the admin: the associations.
-  await page.goto("/signin");
-  await page.getByLabel("Email").fill(ADMIN_EMAIL);
-  await page.getByLabel("Password").fill(password ?? "");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/associations$/);
+  await signInAsAdmin(page);
   await expect(heading("Associations")).toBeVisible();
-  const row = page
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("cell", { name, exact: true }) });
-  await row.waitFor();
+  const under = await associationPath(page);
   await photograph(page, "02-associations");
 
   // The pages of `assoc-001`, each at its own address.
-  const first = await row
-    .getByRole("link", { name: "Trial balance" })
-    .getAttribute("href");
-  const under = (first ?? "").replace(/\/trial-balance$/, "");
-  expect(under).toMatch(/^\/associations\/[0-9a-f-]{36}$/);
-
   await page.goto(`${under}/trial-balance`);
   await expect(heading("Trial balance")).toBeVisible();
   await page.getByRole("table").first().waitFor();
@@ -149,7 +146,7 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.
-  expect(posted).toEqual(["POST /api/auth/login"]);
+  expect(made).toEqual(["POST /api/auth/login"]);
 });
 
 // protects=the founder can look at an owner's home as it is drawn;
@@ -164,4 +161,14 @@ test("photographs an owner's home", async ({ page }) => {
   await page.getByText(BALANCE_SENTENCE, { exact: true }).waitFor();
   await page.getByText("Balance brought forward").waitFor();
   await photograph(page, "14-owner-home");
+});
+
+// protects=a run leaves all fourteen photographs, so that none the founder looks at is an older run's;
+// fails_when=a photograph was not taken in this run, was taken out of order or twice, or its file is missing or empty;
+// no_claim=what a photograph shows is not looked at.
+test("leaves the fourteen photographs in var/look", () => {
+  expect(taken).toEqual(NAMES);
+  for (const name of NAMES) {
+    expect(statSync(`${LOOK_DIR}/${name}.png`).size, name).toBeGreaterThan(0);
+  }
 });
