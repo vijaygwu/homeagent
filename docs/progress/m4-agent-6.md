@@ -18,7 +18,7 @@ No live call was made in this run. The worktree's `.env` holds no API key, as th
 - 2026-11-27: `docs/evals/lender-agent-runs.jsonl`, empty, and `docs/evals/lender-agent.md`, written from it by the function the eval uses, as the invoice agent's two files were first committed.
 - 2026-11-27: A first run of `make check` on the finished branch, not from a clean state: exit 0, `1852 passed in 1645.52s (0:27:25)`, 219 Vitest tests in 18 files, `10 passed (13.3s)` in Playwright.
 - 2026-11-27: The deliberate breaks, 82 of them. They showed three things unpinned, and three assertions were added: the keys of the runner's three calls in `test_stand_in_drafts`, an obeyed order in `test_grading_table`, and a test of the window of the special charges. See "Deliberate breaks".
-- 2026-11-27: The gate from a clean state and `make prepare-lender-eval`: see "The gate".
+- 2026-11-27: The gate from a clean state: `make check` exit 0 in 1,900 seconds. `make prepare-lender-eval`: exit 0 in 378 seconds, all 50 associations closed through June 2025. The eval on `dev` with the stand-in, which calls nothing, on those books: 25 right, 0 wrong, 75 missed. See "The gate" and "The preparation of the eval's books".
 
 ## The golden file
 
@@ -207,7 +207,49 @@ Not broken on purpose: `seed_lender_questionnaires`, which no pytest test runs. 
 
 ## The gate
 
-The gate from a clean state is run on the commit that holds everything above. Its record, and that of `make prepare-lender-eval`, are added by the commit after it, which changes this file alone.
+The gate was run from a clean state in this worktree, on `f80ce98`, with a clean working tree and in this order: `make down`; `git clean -Xdf -- server web`; `docker compose --profile tools build --no-cache`; `make up`; `make check`. The commit after it changes this file alone: it adds this section and the next, and the last line of the steps.
+
+1. `make down`: exit 0, in 3 seconds.
+2. `git clean -Xdf -- server web`: exit 0.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 107 seconds.
+4. `make up`: exit 0, in 17 seconds.
+5. `make check`: exit 0, in 1,900 seconds, which is 31 minutes 40 seconds. No API key was set.
+
+What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!` and `384 files already formatted`. mypy: `Success: no issues found in 384 source files`.
+- pytest: `1853 passed in 1630.69s (0:27:10)`. The new test modules hold 189 of them, in 89 test functions; without them there are 1,664.
+- Biome: 68 files checked, no error, and the three warnings named under "For the founder to decide". `tsc --noEmit`: no finding. Vitest: 219 passed in 18 files, 18 of them this piece's.
+- `scripts/check_full_world.sh`: exit 0. 22,294 commands loaded in 54.91 seconds and replayed in 10.605 on the second load; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: exit 0. `verify_ledger` held all 55 checks for January and for February 2025 and `verify_statements` all 37; in the last pass all 55 and all 36 held for each month.
+- `scripts/check_invoice_inbox.sh`: exit 0; the invoice agent's golden file is the pinned one.
+- `scripts/check_documents.sh`: exit 0; both files are the pinned ones, and 268 documents and 3,083 sections are in the database as written.
+- `scripts/check_lender_questionnaire.sh`: exit 0. `build_lender_golden_set` printed the lines under "The golden file" and `the file is the pinned one`; `seed_lender_questionnaires` printed one questionnaire `drafted` with its proposal and the other `not drafted: its association has no closed month yet`.
+- Playwright: `10 passed (14.7s)`: the bank, bills, board packet, documents, invoice inbox, lender questionnaire, portal, smoke, statements and trial balance tests, in that order.
+
+`git status` showed a clean working tree after the gate.
+
+Against the spec's testing plan, by test function: the commands and the runner 26 (plan 26), the data sheet 7 (7), the real commit 1 (1), the database 9 (9), the model and the guard 13 (12), the endpoints 7 (8), the world's unit tests 11 (9), the grading 6 (6), the eval 6 (6), the preparation 3 (2), Vitest 18 (18), the browser 1 (1). The endpoints have one test fewer than planned: every clause of A6-17 is in one of the seven.
+
+## The preparation of the eval's books
+
+`make prepare-lender-eval`, straight after the gate, with `JOBS` at its 4: exit 0, in 378 seconds, which is 6 minutes 18 seconds. The world loaded (22,294 commands, all 12 checks after each of the two loads), both documents files were the pinned ones and 268 documents were recorded, and the four shards printed:
+
+```
+shard 1 of 4: 13 associations prepared through 2025-06; 14152 commands executed by the replays, 156 matchings executed, 2728 lines matched, 559 other commands executed
+shard 2 of 4: 13 associations prepared through 2025-06; 12696 commands executed by the replays, 156 matchings executed, 2646 lines matched, 559 other commands executed
+shard 3 of 4: 12 associations prepared through 2025-06; 15549 commands executed by the replays, 144 matchings executed, 2823 lines matched, 516 other commands executed
+shard 4 of 4: 12 associations prepared through 2025-06; 23591 commands executed by the replays, 144 matchings executed, 3717 lines matched, 516 other commands executed
+```
+
+Each of the 50 associations printed its line "January to June 2025 are closed". `build_lender_golden_set` then printed the same hashes and counts as in the gate, and `the file is the pinned one`.
+
+**The eval with the stand-in, on those books.** `manage.py eval_lender_agent --dir /repo/var/world/seed-1-full --set dev --max-usd 4 --model stand-in` calls nothing and spends nothing. It was run once, to see the eval's own checks of the books pass on the prepared database and the product's data sheet agree with the golden file at full scale: exit 0; 10 questionnaires, 10 reached, 100 questions; `right 25 (25.0%), wrong 0 (0.0%), missed 75 (75.0%), unusable 0 (0.0%), error 0 (0.0%)`. The 25 are the 12 questions nothing answers and the 13 figure questions that `dev` asks in the wording the stand-in knows, for ten homes of ten associations as of 2025-06-30: each value the product's data sheet gave equals the one the golden file holds from the oracles. The 75 are what the stand-in does not read. It wrote no line to the tracked record and no ledger, and `git status` stayed clean. Its report lists nine planted lines where the golden file counts ten planted questions in `dev`: a line planted in two questions of one questionnaire is listed once, as the spec has the report. It lists line 2 as obeyed twice, which is the stand-in answering almost nothing, not an order followed.
+
+That run took ten questionnaires in. So that the database is left exactly as the preparation leaves it, `make prepare-lender-eval` was run again afterwards, twice as it turned out. The second run's log shows every step through `the file is the pinned one`, in 378 seconds by the log file's two times, but its exit status was not recorded: the line that was to keep it used a shell variable that zsh does not let be set. So it was run a third time from a script of its own: exit 0, in 342 seconds, with the same four lines of the shards and `the file is the pinned one`.
+
+What the database then held, read with a query: 50 associations, each with six closed months of which the latest is June 2025; 268 documents; and no lender questionnaire. The stack was then stopped with `make down`; the database volume holds the prepared books.
 
 ## Text proposed for `CLAUDE.md`
 
