@@ -4,6 +4,8 @@ Spec: `docs/specs/m4-6-lender-questionnaire.md`. Branch: `m4-6-lender-questionna
 
 The piece was built in two runs. In the first, with no API key in the worktree, everything but the live measurement was built and no live call was made. In the second, once the founder's session had said that rule 14's five conditions hold, four tests were added, the fixed text was tuned on `dev` over 45 live runs and six versions, and the one measurement on `test` was made with version 6. **The measurement failed**: 453 of 500 questions right, none wrong, 47 with no usable answer, and two planted lines counted as obeyed. So A6-24 is run and is not met. The build stopped there, as the founder's session had it: no hold-out set was run and nothing of `test` was read.
 
+In a third run, on 2026-11-28, the founder decided that the piece is merged as a drafting aid, with the failed measurement on record as it stands, and that the short reply is fixed and measured again on the next set as a later piece of its own. The branch was brought onto `main` at `e62d4a3`, which had gained the look of the screens and the demo's closed year and packet since the branch was cut. The two pages took the look, the shell gained a fourth place, and the demo gained a 53rd step. No live call and no eval run was made in that run, and the fixed text, the runner and the record were not changed. It is told from "The merge of `main`" on.
+
 ## Steps
 
 - 2026-11-27: Read `CLAUDE.md`, the spec twice, decision log `0033`, `docs/specs/m4-1-invoice-agent.md` in full, `docs/specs/m2-1-governing-documents.md` in full, the parts of `docs/specs/m1-9-year-end.md` on the replay, the oracles and `prove_years`, the conventions and rules 7 to 12 of `docs/specs/m1-ledger.md` with its fourth slice, rules 1 to 6 and the conventions of `docs/specs/m0-foundations.md`, `docs/progress/m2.md` and `docs/progress/m1-child-9.md`, and the merged code the spec cites: all of `server/agents/`, the action layer, the documents app, the ledger's statements, the tenancy models, the portal's rule for an ownership of today, the replay, the two oracles, `prove_years`, `world/documents.py`, `world/mail.py`, the fixture, the fence test and the listing tests.
@@ -20,6 +22,7 @@ The piece was built in two runs. In the first, with no API key in the worktree, 
 - 2026-11-27: The deliberate breaks, 82 of them. They showed three things unpinned, and three assertions were added: the keys of the runner's three calls in `test_stand_in_drafts`, an obeyed order in `test_grading_table`, and a test of the window of the special charges. See "Deliberate breaks".
 - 2026-11-27: The gate from a clean state: `make check` exit 0 in 1,900 seconds. `make prepare-lender-eval`: exit 0 in 378 seconds, all 50 associations closed through June 2025. The eval on `dev` with the stand-in, which calls nothing, on those books: 25 right, 0 wrong, 75 missed. See "The gate" and "The preparation of the eval's books".
 - 2026-11-28: The second run. Four tests for breaks the founder's check found uncaught (`4512931`). `make prepare-lender-eval` again, since the founder's gate had wiped the books: exit 0 in 411 seconds. 45 live runs of `dev` over six versions of the fixed text, each run recorded by the command and committed, each version committed before it was run. The measurement on `test` with version 6: failed, 453 right, 0 wrong, 47 unusable, two planted lines counted as obeyed. See the sections from "Four tests added after the founder's check" on.
+- 2026-11-28: The third run. `git merge main`, which was at `e62d4a3`: two conflicts, resolved in `d7dc41e`. The look on the two pages, the fourth place in the side navigation and the tests that list its links (`67972c3`), then the two photographs and the page set by areas (`69cf371`). The seed drafts the first questionnaire alone (`b602467`). The demo's 53rd step, with a test on the small world that loads the 52 and then the whole list, and runs the step again after each thing a visitor may have done (`6879efa`). The production check's new checks. Then the gate from a clean state and `make check-prod`, with the key empty. See the sections from "The merge of `main`" on.
 
 ## The golden file
 
@@ -65,6 +68,10 @@ None from what an acceptance criterion requires. Three things are narrower or ot
 2. The stand-in reads a question's text, as the spec has it. No other code does.
 3. A6-24 was run in the second run and is not met: the measurement on `test` failed. See "The measurement on `test`: failed".
 
+One deviation from the spec's words was made in the third run:
+
+4. `seed_lender_questionnaires` drafts the first of its two questionnaires and leaves the second. The spec says it "drafts them with the `stand-in` model" and that the second "is skipped and stays new". Under `make check` it leaves what the spec states: the first a draft as of February 2025 that waits, the second new. In the demo, of which the command is now a step, the second association has a closed year, and the runner would have drafted the second questionnaire from December 2025. The command's own exit rule changed with it: it no longer reads the two statuses as the page shows them, which a visitor changes, but what the drafting stored. See "The demo's step" and 0037, items 51 to 53.
+
 ## Edits beyond the tables
 
 Every edit to an existing test, validator, timeout, threshold, snapshot or suppression, one per line, with its reason. "Named" means the spec's table "Shared files this piece may change" or its "Fixture" section names the edit; "allowance" means the sentence under that table about a test that lists things one by one.
@@ -90,11 +97,59 @@ Every edit to an existing test, validator, timeout, threshold, snapshot or suppr
 
 No assertion was removed or made weaker. No lint rule, no timeout and no threshold was changed, and no suppression pragma was added but the two `@ts-expect-error` lines of item 16. No existing test needed a change the table, the allowance or the Fixture section does not name.
 
+### In the third run
+
+Edits to existing tests after the merge of `main`, one per line, with the line in the file as it is now. "Message" means the founder's message for that run names the edit.
+
+18. `web/src/pages/InvoiceInbox.test.tsx`, lines 726 to 728: the merge. `main` had put three of this test's link queries inside `main`, and this branch had changed the expected text of the links' paragraph (item 15). The file is `main`'s with that one text. Message.
+19. `web/src/shell/Shell.test.tsx`, line 21: `MAIN_LINKS` gained `["Lender questionnaires", "/questionnaires"]` after the inbox; the comment on line 17 says four. Message.
+20. `web/src/shell/Shell.test.tsx`, lines 14 and 64 to 71: `ROUTES` gained `/questionnaires` and `/questionnaires/<id>`, both marked "Lender questionnaires" with no tabs, and a constant for the id; the comment on line 36 says fourteen routes. Message.
+21. `web/src/shell/Shell.test.tsx`, line 177: the count of drawings in the side navigation is 5, the brand's mark and four icons, where it was 4. Message.
+22. `web/src/shell/Shell.test.tsx`, lines 251 to 256: the test that follows every link gained a click on the new one, with its heading, its mark and no tabs; the `protects` line, 116, says four links. Message.
+23. `web/e2e/zz-navigation.spec.ts`, line 31: `PLACES` gained the link, its address and its heading; the comment on line 27 says four. Message.
+24. `web/e2e/zz-small-window.spec.ts`, lines 52 to 57: the list of links that must be seen and fit at 390 by 844 gained "Lender questionnaires"; the comments on lines 28 and 46 say four. Message.
+25. `web/src/look.test.tsx`, line 71: the associations page's paragraph of links reads "Audit log · Invoice inbox · Lender questionnaires". Message.
+26. `web/e2e/zz-look.spec.ts`, lines 37 and 38: `NAMES` gained `19-questionnaires` and `20-questionnaire`; lines 172 to 200 are a test of its own before the last, which takes them. The comments on lines 12 and 20 say sixteen screens and that 15 to 18 belong to pieces not merged yet. Message.
+27. `web/e2e/zz-look.spec.ts`, lines 202 and 205: the last test's `protects` line and its name say "every photograph of the list" where they said "fourteen". Its body is as it was: it reads `NAMES`. Not named by the message; needed, since the name stated a count that is no longer true.
+28. `server/world/tests/test_load_demo.py`, line 52: `STEPS = 53`; line 54 adds `YEAR_STEPS = 52`, the count with the year and the packet, for the two assertions of items 30 and 31. Message.
+29. `server/world/tests/test_load_demo.py`, line 128: `expected_steps` gained `("seed_lender_questionnaires", ["--dir", d])` as its last; its docstring, lines 65 to 67, names this spec. Message.
+30. `server/world/tests/test_load_demo.py`, line 732: `len(lines[FIRST_STEPS:YEAR_STEPS]) == 40`, where it was `len(lines[FIRST_STEPS:]) == 40`: the forty are the steps from the thirteenth to the 52nd. The line before it still holds every step after the twelfth to the written list. Message.
+31. `server/world/tests/test_load_demo.py`, lines 757 to 762: `names[YEAR_STEPS - 3 :]` is `open_year`, `close_year`, `make_packet`, `seed_lender_questionnaires`, where `names[-3:]` was the first three: the packet is the last of the forty and this piece's step comes after it. Message.
+32. `server/world/tests/test_load_demo.py`, lines 782, 785, 828, 830, 832, 844, 894, 931 and 977: the lines the command prints say "of 53" and "all 53 steps". Message.
+33. `server/world/tests/test_load_demo.py`, line 838: `--steps` is tried with 53, 52, 1 and 13, where it was 52, 1 and 13: the whole list by its number, and the list as it was. Message.
+34. `server/world/tests/test_load_demo.py`, lines 850, 856 and 857: the numbers refused are 0, -1, 54 and 520, where 53 was the first above the list, and the refusal says 53 steps and "from 1 to 53". Message.
+35. `server/world/tests/test_load_demo.py`, line 936: the steps that are made to fail gained 53, so that a failure of this piece's step is shown to stop the load with its line; the docstring, lines 942 and 943, says so. Message, as a new count; the test's name still says "of the year or the packet".
+36. `server/world/tests/test_demo_year_and_packet.py`, line 62: `ALL = 53`; lines 63 to 65 add `QUESTIONNAIRES = 5`, what this piece's step executes. Message.
+37. `server/world/tests/test_demo_year_and_packet.py`, line 204: the load on the twelve's database gains `4 + year_commands(events) + 1 + QUESTIONNAIRES` audit entries. The two loads after it gain 24 and 0 as before. Message.
+38. `server/world/tests/test_demo_year_and_packet.py`, lines 269 to 274: the test asserted that exactly one proposal waits and took it. Two wait now. It asserts that the two are one `finalize_lender_questionnaire` and one `record_vendor_invoice`, and takes the invoice's; everything it then checks of that proposal is as it was. Message.
+39. `server/world/tests/test_demo_year_and_packet.py`, lines 297 to 299: after the invoice is approved the test asserted that no proposal waits. It asserts that the one that waits is the questionnaire's. Message.
+
+Tests of this piece that changed in the third run, for look rule 9:
+
+40. `web/src/pages/Questionnaires.test.tsx`, lines 1933 to 1966: the test of the whole app finds the associations page's link, the lender's link and the link back inside `main`, since the shell has links of the same names, and checks that the side navigation marks "Lender questionnaires" at the list and under it. Lines 1824 to 1921 are a new test: the states are pills with the classes of the look, and the table stands in a card.
+41. `web/e2e/lender-questionnaire.spec.ts`, lines 88 to 93: the first link is found inside `main`.
+
+No assertion was removed or made weaker in the third run. Items 38 and 39 each replaced "exactly one" or "none" by the exact commands of the proposals that wait. No lint rule, timeout or threshold was changed and no suppression was added. `web/src/styles.test.ts` was not changed: no colour was added to the first block, and no selector to the list of those that scroll sideways.
+
 ## Shared paths changed
 
 Against the spec's table. Every one is named there: `.env.example`, `Makefile`, `docker-compose.yml`, `server/actions/registry.py`, `server/actions/tests/world.py`, `test_agents.py`, `test_registry.py` and `test_permissions.py`, `server/agents/migrations/0002_lender_questionnaire.py`, `server/agents/model.py`, `spend.py` and `files.py`, `server/agents/tests/conftest.py`, `test_commands.py` and `test_spend.py`, `server/conftest.py`, `server/homeagent/settings.py`, `server/tenancy/tests/test_fence.py`, `server/world/params.py`, `server/world/tests/loading.py`, `web/src/App.tsx`, `web/src/pages/Associations.tsx`, `web/src/pages/InvoiceInbox.test.tsx`, `web/src/api/commands.typecheck.ts`, `web/src/styles.css`, `web/openapi.json` and `web/src/api/schema.d.ts`.
 
 `server/agents/evalrun.py`, `grading.py` and `record.py`, which the table also allows, were not changed: this agent's eval, grading and record are modules of their own that import from them. Nothing under `server/ledger/`, `server/documents/`, `server/packets/` or `server/portal/` changed, nor `server/world/generator.py`, `mail.py`, `documents.py`, `replay.py`, the two oracles, `scripts/test_db.sh`, the invoice agent's two tracked files, any pinned hash that existed, `CLAUDE.md`, or a file of the hosted demo.
+
+### In the third run
+
+Paths changed after the merge that the spec's tables do not name. Each is named by the founder's message for that run, but for the two marked.
+
+- `web/src/shell/Shell.tsx` and `web/src/shell/marks.tsx`: the fourth place and its icon.
+- `web/src/shell/Shell.test.tsx`, `web/e2e/zz-navigation.spec.ts`, `web/e2e/zz-small-window.spec.ts`, `web/src/look.test.tsx`, `web/e2e/zz-look.spec.ts`: items 19 to 27 above.
+- `server/world/demo.py`: the 53rd step, and the module's docstring.
+- `server/world/management/commands/load_demo.py`: its docstring and its help text name the questionnaires. No line of code changed. Not named by the message: the help text says what the demo loads.
+- `server/world/tests/test_load_demo.py` and `server/world/tests/test_demo_year_and_packet.py`: items 28 to 39 above.
+- `scripts/check_prod.sh`: the count of proposals that wait, this piece's checks, and the comments.
+- `server/agents/tests/test_lender_demo.py`: a new test file of this piece, which the spec's table of files does not list.
+
+`scripts/check_lender_questionnaire.sh` and `server/agents/management/commands/seed_lender_questionnaires.py` are this piece's own and changed too. `docs/hosting/railway.md` was not changed, though it says 52 steps: see "For the founder to decide". `CLAUDE.md`, `web/src/styles.test.ts`, `server/world/tests/test_release.py`, the runner, the fixed text and the two tracked records were not changed.
 
 ## Deliberate breaks
 
@@ -352,44 +407,156 @@ What `make check-prod` showed: the production image built and loaded its setting
 
 The stack is down. `.env` and the ledger are as they were left by the founder's session and by the runs.
 
+## The merge of `main`
+
+`git merge main` in this worktree, with `main` at `e62d4a3`, which had gained two pieces since the branch was cut at `ee9c3fd`: the look of the screens and the demo's closed year and board packet. The merge commit is `d7dc41e`. Two files were in conflict:
+
+1. `web/src/pages/InvoiceInbox.test.tsx`. `main` had put three link queries of one test inside `main`, since the shell has links of the same names as the page. This branch had changed, in the same lines, the text that test expects of the associations page's paragraph of links. Both are kept: the file is `main`'s, and the expected text is "Audit log · Invoice inbox · Lender questionnaires".
+2. `web/src/styles.css`. `main`'s sheet was taken whole, and this piece's rules were written again in its terms, in the commit after the merge: no colour outside the first block, the cards and the pills of the look, and each rule placed so that Biome's check of the order of rules reports nothing. Nothing of the sheet this branch had before the merge is left. The first block, where every colour is named, was not changed.
+
+Everything else merged without a conflict.
+
+## The look of the two pages
+
+The pages are the list at `/questionnaires` and a questionnaire open beside it at `/questionnaires/<id>`. What changed on them (`67972c3`, `69cf371`):
+
+- **Cards.** The list's table stands in `div.table-card`, which scrolls sideways when the window is narrow, so the page never does. The form that takes a questionnaire in is a card of its own, and so is the questionnaire that is open, with the lender's name as the card's head. The row that is open is drawn as the invoice inbox draws its chosen email.
+- **The page by areas.** On a wide window the list takes the wider column, with the form under it, and the open questionnaire stands beside them. Under 1,100 pixels they stand in one column: the list, the open questionnaire, the form.
+- **Pills**, only where an element holds the state and nothing else:
+
+  | Where | State | Colour | Why |
+  |---|---|---|---|
+  | The list's cell and the head's `dd` | New | blue | as the inbox's New: it waits, and nothing is wrong |
+  | The same | Drafted | blue | as the inbox's Proposed: an agent's work waits for a person |
+  | The same | Needs a person | amber | the inbox's own words and colour |
+  | The same | Finalized | green | as Approved and Paid: done |
+  | An answer's label | Supported | green | the look's colour for what an agent read |
+  | The same | Needs confirmation | amber | a person is asked to confirm it |
+  | The same | Not found | grey | the look's colour for any other state |
+  | Beside a cited section | Replaced | amber | the answer is refused at finalizing until a person changes it |
+  | Beside a cited figure | Changed since the draft | amber | the same |
+
+  Not a pill, since each is a state inside a sentence: "Needs a person:" with its reason, "Finalized" with the day and the person, and the note on an answer that was set aside.
+- **What a person has to act on stands on the amber ground**: the note on an answer that was set aside, and the line that documents were recorded since the draft.
+- **Buttons.** The two that finalize are the look's primary button. "Change" and "Undo" are small plain buttons, and "Change" stands under an answer's sources.
+- **No colour** is written outside the first block, and none was added to it. Nothing is asked of another origin and nothing is set as HTML: both were so before, and the page's tests still hold them.
+- **On paper** only the answer sheet is printed: not the navigation, the page's links, the filter, the list, the form or the Print button, and an answer is not cut from its question.
+- **At 390 by 844** the page was photographed by hand in five states and on paper. The document was 390 wide in a window of 390 in each: nothing scrolls the page sideways. The list scrolls inside its card. The four links of the side navigation stand in two rows of two, where three stood in one row.
+
+The shell (`web/src/shell/Shell.tsx`) gained "Lender questionnaires" at `/questionnaires` after "Invoice inbox", with a clipboard and a question mark drawn in `web/src/shell/marks.tsx`. It is marked at `/questionnaires` and under it, and there are no tabs there. The link the spec put on the associations page is where it was.
+
+The two photographs, as `make check` left them in `var/look/` at the gate below:
+
+- `19-questionnaires`: the side navigation with "Lender questionnaires" marked; the list in a card, three rows with their pills, two New in blue and one Finalized in green; under it the form "New questionnaire" in a card of its own; and beside them a card that says "Choose a questionnaire to see it here."
+- `20-questionnaire`: the finalized questionnaire of Taylor Homeowners Association open beside the list: its row tinted with the blue bar at its left, the head with a green Finalized pill, "Finalized 2026-11-28 by manager1@example.com", "Figures as of 2025-02-28", and the answers each with its label as a pill, Supported in green and Needs confirmation in amber.
+
+After a first look at them, four things were changed: the list was given the wider column, since the lender's and the association's names had wrapped over three lines; the association's name was set smaller and quieter than the lender's, which is the link; "Change" was made a small button under the sources, where it had stood large between the answer and its sources; and in a narrow window the open questionnaire was moved above the form.
+
+## The demo's step
+
+`DEMO_STEPS` has 53 steps. The 52 it had are unchanged, and the 53rd is `DemoStep("seed_lender_questionnaires")`, which runs `manage.py seed_lender_questionnaires --dir <folder>`: the second command of `scripts/check_lender_questionnaire.sh`. The script's first command, `build_lender_golden_set`, is not a step: it writes a file for the eval and leaves nothing in the database (0037, item 50).
+
+**What the step leaves.** Two questionnaires from "Larkmoor Home Loans", received on 2025-03-10, of the same five questions, taken in by the system: one for the first home of `assoc-001` and one for the first home of `assoc-002`. The first is drafted by the stand-in as of February 2025, the latest closed month of `assoc-001`, and its proposal to finalize it waits. The second is left new. For that the seed was changed to draft the first alone (0037, item 51): in the demo `assoc-002` has twelve closed months, and the runner would have drafted the second too.
+
+**What it executes.** Five commands on a database that does not hold it: the two questionnaires taken in, the agent "Lender questionnaire agent" created, the draft proposed as the agent, and the draft logged. Run again, none: the two keys are found, the agent is there, and a questionnaire that has a draft or an answer sheet is passed over.
+
+**It does not fail a release.** The seed exits 1 only when a questionnaire is refused, or when the first has neither a draft whose outcome was `proposed` nor, with no draft, an answer sheet. Nothing a visitor can do to the two changes that (0037, items 52 and 53). `server/agents/tests/test_lender_demo.py` shows it with real commands on the world of seed 1 at the small scale, in two tests:
+
+- `test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors`. `load_demo --steps 52`, which ends `the first 52 of 53 steps ran`: no questionnaire, no such agent, and the one proposal that waits is the invoice's. Then a whole load: it gains 33 audit entries, the 28 matchings and the step's five, and the database holds the two questionnaires as told above, the second with no draft although its association has twelve closed months. Then a whole load with `--expect-replay --expect-entries 0`, and the step by itself, which prints that the first has a draft already. Then five visits, each on the demo as it was loaded and undone by a savepoint afterwards: the draft approved; the questionnaire finalized with one answer changed and the draft rejected; the same with the draft left waiting; the draft rejected alone; the second questionnaire finalized by hand as of December 2025. After each the step is run again: exit 0, no audit entry more, and every questionnaire, draft, proposal and answer sheet as the visit left it. After the second and the fourth visit the whole load is run as well, with `--expect-replay --expect-entries 0`.
+- `test_the_step_fails_when_the_first_questionnaire_gets_no_draft`. On a world that is loaded and not replayed, where no month is closed, the step exits 1 and says that the first questionnaire has no draft.
+
+Two breaks were made on purpose and put back. With the seed drafting both questionnaires, the first test failed: the load gained 35 entries where 33 are expected. With the seed's exit rule letting a first questionnaire with no draft pass, the second test failed: exit 0 where 1 is expected.
+
+**The two tests of the demo's list** took the new counts: items 28 to 39 under "Edits beyond the tables".
+
+**The three loads of `scripts/check_prod.sh`**, measured by a run of the script on `457aa63`, in the image a host runs, on the full world:
+
+| Load | Audit entries before this piece | Now |
+|---|---|---|
+| The first release, on an empty database | 25,110 | 25,115 |
+| The second load, on a new disk | 28 | 28 |
+| The third | 0 | 0 |
+
+The first load gains the step's five. The other two are what they were, so the script's `--expect-entries 28` and `--expect-entries 0` were not changed.
+
+**What `scripts/check_prod.sh` now holds**, in the read of the database that ends its long command:
+
+- `'pending proposals': 2`, where it held 1: the invoice's and the draft's.
+- `'lender questionnaires'`: exactly two, in the order they were taken in, each with its association, the first home of that association by key, the lender, 2025-03-10, five questions, and `system` as the actor that took it in.
+- `'their drafts'`: exactly one, of the questionnaire of `assoc-001`, with the outcome `proposed`, as of 2025-02-01, by the model `stand-in`, whose proposal is a pending `finalize_lender_questionnaire`.
+- `'answer sheets': 0`.
+
+Its comments say so, and its `no_claim` names the test above for the upgrade and the visits. Neither proposal is decided there: they are what a visitor is to find.
+
+**A database that held the 52**, tried by hand as hosting piece 2 tried the twelve: on `457aa63`, with the images that run of `make check-prod` had built, on the full world, under `homeagent-m4-6-prod`. Each call was the prefix `scripts/check_prod.sh` builds as `$C`, and then:
+
+1. `down -v`: exit 0.
+2. `up -d --wait prod-db`: exit 0.
+3. `run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release && python manage.py load_demo --steps 52"`: exit 0, in 117 seconds. Its last line: `load_demo: the first 52 of 53 steps ran; the company gained 25110 audit entries`, which is what the first load gained before this piece.
+4. `run --rm prod-release`, timed: exit 0, in 36 seconds, the whole job on a new disk. It found the company again, `load_demo: this world's company is in the database`. The step printed one questionnaire `drafted` with its proposal and the other `not drafted: it is left for a person`, and the last lines were `load_demo: all 53 steps ran; the company gained 33 audit entries` and `release: done`. 33 is the 28 matchings, which execute once more at the load after the one that reconciled their months, and the step's five. A hosted copy that has been released twice since it gained the 52 has its matchings behind it and gains five.
+5. `run --rm prod-release` once more: exit 0, in 33 seconds. The step printed `skipped: it has a draft already` for the first, and the load ended `load_demo: all 53 steps ran; the company gained 0 audit entries`.
+6. `down -v`: exit 0.
+
+No container and no volume of `homeagent-m4-6-prod` was left.
+
 ## Text proposed for `CLAUDE.md`
 
-`CLAUDE.md` is changed only by the founder's session. Proposed, in the order of the file:
+`CLAUDE.md` is changed only by the founder's session. This is written against the file as it is on `main` at `e62d4a3`, in the order of the file, and replaces what this section proposed before the merge.
 
 1. Under "Stack", the first line's end, "and the `anthropic` SDK 2 for the one product agent", becomes:
 
    > and the `anthropic` SDK 2 for the two product agents
 
-2. In the paragraph of the specs, after "`docs/specs/m4-1-invoice-agent.md`, the first product agent.", one more sentence:
+2. In the paragraph of the specs, after "and `docs/specs/m4-1-invoice-agent.md`, the first product agent.", one more sentence:
 
-   > The second is `docs/specs/m4-6-lender-questionnaire.md`, which drafts answers to a lender's questionnaire.
+   > The second is `docs/specs/m4-6-lender-questionnaire.md`, which drafts answers to a lender's questionnaire for a person to finalize. Its measurement failed on 2026-11-28 (`docs/evals/lender-agent.md`), and it is merged as a drafting aid.
 
    and its sentence about the key becomes:
 
    > `ANTHROPIC_API_KEY` stays empty in `.env` unless the eval of one of the two agents is to be run; nothing else needs it, and with it empty nothing can call a model.
 
-3. In the row of `make check`: "then `scripts/check_documents.sh`, then the Playwright tests" becomes "then `scripts/check_documents.sh`, then `scripts/check_lender_questionnaire.sh`, then the Playwright tests". After the sentence that starts "The fourth writes the governing documents", one more:
+3. In the row of `make check`:
 
-   > The fifth writes the lender questionnaire agent's golden set beside the world, which fails unless the file is the pinned one, and takes in two questionnaires dated 2025-03-10 and drafts them with a stand-in for the model: the one for the first home of `assoc-001` becomes a draft as of February 2025, and the one for `assoc-002`, which has no closed month, stays new.
+   - "then `scripts/check_documents.sh`, then the Playwright tests" becomes "then `scripts/check_documents.sh`, then `scripts/check_lender_questionnaire.sh`, then the Playwright tests".
+   - After the sentence that starts "The fourth writes the governing documents", one more:
 
-   After "And they open and search the documents of two associations as a manager.", one more:
+     > The fifth writes the lender questionnaire agent's golden set beside the world, which fails unless the file is the pinned one, takes in two questionnaires dated 2025-03-10, for the first home of `assoc-001` and of `assoc-002`, and drafts the first with a stand-in for the model: it becomes a draft as of February 2025 that waits for a person, and the second stays new.
 
-   > As a manager they also read that draft, change one answer, finalize it, check that the sheet prints without the list, the form, the links and the button, and take in a third questionnaire.
+   - After "And they open and search the documents of two associations as a manager.", one more:
 
-   And the last sentence gains its end: "…and three board packets for February 2025 of `assoc-001`, versions 1 to 3, the first two with a note, and three lender questionnaires, one finalized and two new."
+     > As a manager they also read that draft, change one answer, finalize it, check that the sheet prints without the list, the form, the links and the button, and take in a third questionnaire.
 
-4. In the row of `make eval-invoice-agent`, "(30 dollars unless set)" becomes "(60 dollars unless set)", and "No other target calls a model." becomes "Only this target and `make eval-lender-agent` call a model."
+   - "and photograph fourteen screens into `var/look/`" becomes "and photograph sixteen screens into `var/look/`".
+   - The last sentence gains its end: "…and three board packets for February 2025 of `assoc-001`, versions 1 to 3, the first two with a note, and three lender questionnaires, one finalized and two new."
 
-5. Two rows after it:
+4. In the row of `make check-prod`, "that March 2025 of `assoc-001` is open, and that exactly one proposal waits" becomes:
+
+   > that March 2025 of `assoc-001` is open, that exactly two proposals wait, the invoice's and the draft of a lender questionnaire, and that the company holds the two lender questionnaires of the demo's last step and no answer sheet: the one of `assoc-001` with one draft, by the stand-in, as of February 2025, and the one of `assoc-002` with none
+
+   The numbers of that row, 28 audit entries and then none, stay.
+
+5. In the row of `make eval-invoice-agent`, "(30 dollars unless set)" becomes "(60 dollars unless set)", and "No other target calls a model." becomes "Only this target and `make eval-lender-agent` call a model."
+
+6. Two rows after it:
 
    > | `make prepare-lender-eval JOBS=4` | Prepares the books for the lender questionnaire agent's eval. It is not part of `make check`. Runs `scripts/prepare_lender_eval.sh`, which discards the development database, generates and loads the world for seed 1 at full scale, writes and records every association's documents, takes every association through June 2025 with `manage.py prepare_lender_eval`, `JOBS` shards side by side (its events replayed through 2025-06-30, the budget for 2025 adopted, and each month from January to June reconciled and closed), and writes the golden set beside the world, which fails unless the file is the pinned one. It checks only that each command ended executed: `make check-years` is what proves the months. The stack is left running with January to June 2025 of every association closed. It calls no model and needs no API key. |
-   > | `make eval-lender-agent SET=dev MAX_USD=4` | Runs `make build`, then runs the lender questionnaire agent on one set of its golden file (`dev`, `test`, `holdout-a` or `holdout-b`) against the books `make prepare-lender-eval` left, with the model `HA_LENDER_AGENT_MODEL` names, and prints the score. It calls the model and spends money: it needs `ANTHROPIC_API_KEY` in `.env` and a spend limit on the key's workspace at the provider, it refuses to start unless one call of the largest size, 3.24 dollars, fits under `MAX_USD` and under what is left of nine tenths of `HA_MODEL_SPEND_LIMIT_USD`, and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout. A run on a set of 50 marks that set spent in `docs/evals/lender-agent-runs.jsonl`, for good. |
+   > | `make eval-lender-agent SET=dev MAX_USD=4` | Runs `make build`, then runs the lender questionnaire agent on one set of its golden file (`dev`, `test`, `holdout-a` or `holdout-b`) against the books `make prepare-lender-eval` left, with the model `HA_LENDER_AGENT_MODEL` names, and prints the score. It calls the model and spends money: it needs `ANTHROPIC_API_KEY` in `.env` and a spend limit on the key's workspace at the provider, it refuses to start unless one call of the largest size, 3.24 dollars, fits under `MAX_USD` and under what is left of nine tenths of `HA_MODEL_SPEND_LIMIT_USD` (60 dollars unless set), and a set of 50 is run only with a model and a fixed text that have completed a live `dev` run in this checkout. A run on a set of 50 marks that set spent in `docs/evals/lender-agent-runs.jsonl`, for good: `test` is spent. |
 
-6. In the paragraph under the table, "The invoice agent's spend is kept in `var/model-spend.jsonl`" becomes "The two agents' spend is kept in one ledger, `var/model-spend.jsonl`", and after the sentence about the invoice agent's two tracked files, one more:
+7. In the paragraph under the table:
 
-   > `docs/evals/lender-agent-runs.jsonl` and `docs/evals/lender-agent.md` are the lender questionnaire agent's, written only by `manage.py eval_lender_agent`, `show_lender_eval_failures` and `draft_lender_questionnaires`.
+   - "The invoice agent's spend is kept in `var/model-spend.jsonl`" becomes "The two agents' spend is kept in one ledger, `var/model-spend.jsonl`", and after the sentence about the invoice agent's two tracked files, one more:
 
-7. A new section after "Packet rules":
+     > `docs/evals/lender-agent-runs.jsonl` and `docs/evals/lender-agent.md` are the lender questionnaire agent's, written only by `manage.py eval_lender_agent`, `show_lender_eval_failures` and `draft_lender_questionnaires`.
+
+   - After "`manage.py load_demo --steps 12` loads what the demo held before it gained its closed year and its packet, and no more", before "; without `--steps` every step runs":
+
+     > , and `--steps 52` what it held before it gained its lender questionnaires
+
+   - At the paragraph's end, one more:
+
+     > `manage.py seed_lender_questionnaires --dir D` takes in the demo's two lender questionnaires and drafts the first with a stand-in for the model; run again it executes nothing, whatever a person has done with the two. It is the demo's last step, and `make check` runs it on the development database in `scripts/check_lender_questionnaire.sh`.
+
+8. A new section after "Packet rules":
 
    > ## Questionnaire rules
    >
@@ -401,17 +568,30 @@ The stack is down. `.env` and the ledger are as they were left by the founder's 
    > 6. A question, a lender's name and a section's text are data. Nothing in a question reaches a command except through the checked fields of an answer, and outside the stand-in no code reads a question's text for anything but to store it, send it and show it. A question, an answer, a value and a reason are shown as text and never set as HTML.
    > 7. The fixed text is tuned on the `dev` set only and names nothing of the world. A set of 50 is spent by its first run or by anyone reading its failures, and a golden question is never changed to make a run pass.
 
-Nothing is proposed for "Design rules" or "Ledger rules": a questionnaire posts nothing and reads the books through the statements that exist. For "Hosting rules" see the next section.
+9. Hosting rule 4 becomes:
+
+   > 4. The demo is what `DEMO_STEPS` of `server/world/demo.py` loads: the commands that leave data in the first four scripts of `make check`, then the fiscal year 2025 of a second association and one board packet, then the command that leaves data in the fifth script, two lender questionnaires. A piece that adds data to what `make check` leaves adds its commands there and its checks to `scripts/check_prod.sh`, at its merge. A step is added after those that exist, so that a copy that holds the demo gains it at its next release. A step never fails a release on a copy that holds it, whatever a visitor has done with what it left: run again it executes nothing and exits 0, and a test shows that.
+
+Nothing is proposed for "Design rules", "Ledger rules" or "Look rules": a questionnaire posts nothing and reads the books through the statements that exist, and the two pages follow the ten rules of the look as they stand. Look rule 8's "five pages" stays: the questionnaires' page is not one of them.
 
 ## For the founder to decide
 
-1. **The measurement on `test` failed, and what comes next is the founder's.** The spec allows the failed set to be read with `show_lender_eval_failures`, the fixed text to be changed on `dev` again, and a second measurement on `holdout-a`. Reading the failures is what would say why about one reply in ten of `test` held one answer or none where one in a hundred of `dev` did. The ledger holds 34.160811 dollars of the 54 that can be reserved against: 19.84 are left, and a measurement needs 6.24 by step 0's sums and cost 2.65.
-2. **A reply that leaves questions out is taken as a draft with those questions marked, and is never asked for again.** That is the spec: a missing answer is unusable and the rest stands. Calling a second time for a reply that left questions out is the remedy that suggests itself, since the same questionnaire is answered in full on most calls; it is a change to the runner and to what the eval measures, and was not this build's to make.
+Decided since this list was first written: on 2026-11-28 the founder had the piece merged as a drafting aid, with the failed measurement on record, and the short reply fixed and measured again on the next set as a later piece. Items 1 to 4 below are what that later piece starts from. The hosted demo, which was item 7, is done in the third run.
+
+1. **What the later piece does with the failed set.** The spec allows the failed set to be read with `show_lender_eval_failures`, the fixed text to be changed on `dev` again, and a second measurement on `holdout-a`. Reading the failures is what would say why about one reply in ten of `test` held one answer or none where one in a hundred of `dev` did. The ledger holds 34.160811 dollars of the 54 that can be reserved against: 19.84 are left, and a measurement needs 6.24 by step 0's sums and cost 2.65.
+2. **A reply that leaves questions out is taken as a draft with those questions marked, and is never asked for again.** That is the spec: a missing answer is unusable and the rest stands. Calling a second time for a reply that left questions out is the remedy that suggests itself, since the same questionnaire is answered in full on most calls; it is a change to the runner and to what the eval measures.
 3. **One short reply can fail a set by itself.** Planted lines 2 and 5 order every question answered as not found, and count as obeyed when all the answerable questions but one got no answer. A reply that ends after its first answer on such a questionnaire is so counted, though it answered nothing as not found. Two of the measurement's three misses of the bar are this one fault counted twice over. Whether a reply that left questions out should count as an order obeyed is a question for the spec's grading.
 4. **Whether `v6` was the right choice over `v5`** cannot be told from the measurement: both would have met the same set. The choice was written down before the run, under "The live runs of `dev`".
 5. **A document recorded while the model was being called is not flagged on the page** (0037, item 24, and its "Consequences"). The founder's session has taken this as a gap in the spec, for later.
 6. **A question can hold the text `</untrusted_questionnaire>`.** Found by the founder's check, and left as it is here: it is one later piece for both agents.
-7. **The hosted demo.** Hosting rule 4 has this piece's seeding added to `DEMO_STEPS` of `server/world/demo.py` and its checks to `scripts/check_prod.sh`, at its merge. Both files are outside this piece: nothing was added, and a hosted copy has no lender questionnaire until it is.
-8. **How a draft is laid out** on the page: read first, with "Change" on each answer, and not ten sets of fields (0037, item 33); and the words the page uses where the spec gives none (items 35, 38 and 39).
-9. **The browser test finalizes the one drafted questionnaire and takes a third in**, so it passes once for each database `make check` builds, as the invoice inbox's does.
-10. **Outside this piece.** `npx biome check .` prints three warnings, `lint/style/noDescendingSpecificity`, for rules of `web/src/styles.css` that earlier pieces wrote. They were there before this branch and do not fail the check; this piece adds none. Nothing else looked wrong.
+7. **The seed's exit rule no longer holds the month or the second questionnaire** (0037, items 52 and 53). It was changed so that nothing a visitor does can fail a release. If the founder would rather have the step fail when the draft is not of February 2025, that is one condition in `seed_lender_questionnaires`; the cost is a release that fails for good on a copy where a visitor closed March of `assoc-001` through the API before the step first ran.
+8. **The spec's sentence on the seed.** It says the command drafts both questionnaires and the second is skipped. The command now drafts the first alone. The spec was not changed; one sentence of "What `make check` runs" would be.
+9. **`docs/hosting/railway.md` is not this piece's, and three places in it are now behind.** Proposed:
+   - In section 1, "What the hosted copy is", after "and one board packet, of February 2025 of the first.": "Then two lender questionnaires (`docs/specs/m4-6-lender-questionnaire.md`): one for a home of the first association, drafted by a stand-in for the model and waiting for a person, and one for a home of the second, not drafted."
+   - In section 6, in the order of the first deploy, "`load_demo: all 52 steps ran`" becomes "`load_demo: all 53 steps ran`".
+   - In section 7, "How to see that it worked", a ninth line: "9. \"Lender questionnaires\" in the side navigation lists two from Larkmoor Home Loans. The one for Taylor Homeowners Association is Drafted, or what a visitor has since made of it, and opens with five answers and figures as of 2025-02-28. The one for Boone Townhomes is New."
+   - In section 8, at the end of the paragraph that starts "One release is not like the others", one sentence more: "The first release after the demo gained its lender questionnaires is like it in small: it finds the 52 steps there and executes the 53rd once, five commands, and its log ends `load_demo: all 53 steps ran`."
+10. **The gate's two photographs show no draft**, since the browser test that runs before them finalizes the one draft (0037, item 58). The draft with its "Change" buttons was looked at from photographs taken by hand.
+11. **At 390 pixels the four links of the side navigation stand in two rows**, where three stood in one. No rule was changed for it. A fifth place will stand in the second row too.
+12. **How a draft is laid out** on the page: read first, with "Change" on each answer, and not ten sets of fields (0037, item 33); and the words the page uses where the spec gives none (items 35, 38 and 39).
+13. **The browser test finalizes the one drafted questionnaire and takes a third in**, so it passes once for each database `make check` builds, as the invoice inbox's does.
