@@ -15,6 +15,7 @@ import { SignIn } from "./pages/SignIn";
 import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
 import { SESSION_KEY, useSession } from "./session";
+import { Shell } from "./shell/Shell";
 
 export function App() {
   const navigate = useNavigate();
@@ -54,16 +55,9 @@ export function App() {
       return <Navigate to="/signin" replace />;
     }
     return (
-      <>
-        <header className="app-header">
-          <span className="brand">homeagent</span>
-          <span className="who">{user.email}</span>
-          <button type="button" onClick={signOut}>
-            Sign out
-          </button>
-        </header>
-        <main>{page}</main>
-      </>
+      <Shell email={user.email} onSignOut={signOut}>
+        {page}
+      </Shell>
     );
   }
 

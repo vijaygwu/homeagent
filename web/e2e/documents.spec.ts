@@ -186,7 +186,10 @@ test("a manager opens and searches an association's documents", async ({
   await expect(list(page).getByRole("listitem")).toHaveCount(0);
 
   // The second association, whose bylaws are amended.
-  await page.getByRole("link", { name: "Associations", exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Associations", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations$/);
   await openDocuments(page, secondName);
   await expect(
