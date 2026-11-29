@@ -10,6 +10,7 @@ import { expect, test } from "vitest";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { associationHeaderKey } from "../shell/AssociationHeader";
 import { ADMIN, json, renderAt, stubFetch } from "../test/helpers";
 import { CloseDesk } from "./CloseDesk";
 
@@ -314,7 +315,7 @@ function rowsOf(table: Element | null): (string | null)[][] {
   );
 }
 
-// protects=a person sees the month that is next to close and what a prepared close will do: the page's heading and links, the association, the month in words, what the close checks in the close's order, each account's figures under their heading with the numbers of its lines and the lines to record, and the card with its seven steps;
+// protects=a person sees the month that is next to close and what a prepared close will do: the page's heading with no line of links and no name of the association under it, the month in words, what the close checks in the close's order, each account's figures under their heading with the numbers of its lines and the lines to record, and the card with its seven steps;
 // fails_when=a word, a figure, a row or a pill is missing, wrong or out of order, the figures are not under "After the prepared steps", the readiness sentence shows beside a card that waits, or the page asks the server for more than the one read;
 // no_claim=requests are stubbed; how the page looks is judged from the photographs.
 test("the desk of a month whose close is prepared", async () => {
@@ -324,25 +325,19 @@ test("the desk of a month whose close is prepared", async () => {
   const waiting = await card();
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Close desk");
-  const links = heading.nextElementSibling as HTMLElement;
-  expect(links.className).toBe("page-links");
-  expect(links.textContent).toBe("Associations · Trial balance · Bank");
-  expect(
-    within(links)
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([
-    ["Associations", "/associations"],
-    ["Trial balance", `${UNDER}/trial-balance`],
-    ["Bank", `${UNDER}/bank`],
-  ]);
-  expect(
-    screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Gallagher Townhomes"]);
+  // The page has no line of links and names no association: the tabs and
+  // the side navigation have every link, and the header above the tabs has
+  // the name (docs/specs/u1-the-association-in-view.md).
+  expect(container.querySelector(".page-links")).toBeNull();
+  expect(container.querySelector(".association-name")).toBeNull();
+  expect(screen.queryAllByRole("link")).toEqual([]);
+  expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
+  expect(container.textContent).not.toContain("Gallagher Townhomes");
 
-  // The month that waits, under its name in words. A card of it waits, so
-  // the sentence of its readiness is left out.
+  // The month that waits, under its name in words, right under the title.
+  // A card of it waits, so the sentence of its readiness is left out.
   const monthSection = screen.getByRole("region", { name: "January 2025" });
+  expect(heading.nextElementSibling).toBe(monthSection);
   expect(monthSection.className).toBe("close-month");
   expect(container.querySelector(".close-readiness")).toBeNull();
 
@@ -497,7 +492,7 @@ test("the desk of a month whose close is prepared", async () => {
 // fails_when=one of them says other words than the spec's, shows a card or a button it should not, or "Try again" does not read again;
 // no_claim=requests are stubbed.
 test("says that it is loading, that it could not load, that there is no ledger, no open month and nothing prepared", async () => {
-  // Loading: the heading, the links and the one line.
+  // Loading: the heading and the one line, right under it, and no link.
   stubFetch({ [DESK_ROUTE]: () => new Promise<Response>(() => {}) });
   let page = renderPage();
   const loading = await screen.findByText("Loading the close desk…");
@@ -505,11 +500,11 @@ test("says that it is loading, that it could not load, that there is no ledger, 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
     "Close desk",
   );
-  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "Associations",
-    "Trial balance",
-    "Bank",
-  ]);
+  expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toBe(
+    loading,
+  );
+  expect(screen.queryAllByRole("link")).toEqual([]);
+  expect(page.container.querySelector(".page-links")).toBeNull();
   expect(screen.queryByRole("region")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   page.unmount();
@@ -553,9 +548,10 @@ test("says that it is loading, that it could not load, that there is no ledger, 
   expect(screen.getByText("Nothing was prepared yet.").className).toBe(
     "status",
   );
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "Gallagher Townhomes",
-  );
+  // The page names no association: the header above the tabs does.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(page.container.textContent).not.toContain("Gallagher Townhomes");
+  expect(page.container.querySelector(".page-links")).toBeNull();
   expect(screen.queryByRole("region")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
@@ -713,11 +709,12 @@ test("what stops the close, the lines no rule places, and text shown as text", a
     name: "January 2025",
   });
 
-  // Nothing was drawn as markup.
+  // Nothing was drawn as markup. The page shows no name of the association,
+  // with markup or without: that a name is shown as its characters is held
+  // where it is shown, in the header's own test.
   expect(container.querySelector("b, i")).toBeNull();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "Gallagher <b>Town</b>homes",
-  );
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(container.textContent).not.toContain("Gallagher");
 
   const checks = within(monthSection).getByRole("table", {
     name: "What the close checks",
@@ -1025,6 +1022,59 @@ test("Approve and close sends approve_proposal for the pending steps in order, a
   );
   // Each step under a key of its own.
   expect(new Set(commands.map((one) => one.key)).size).toBe(4);
+});
+
+// protects=the header above the tabs does not stand behind the desk: once the steps of a card were sent, which may have closed the month, the answer the header holds for this association is marked to be read again (docs/specs/u1-the-association-in-view.md);
+// fails_when=the header's answer is still taken as it was after "Approve and close", is marked before the press, or another association's answer is marked;
+// no_claim=requests are stubbed and the page is drawn without the shell: that a header in view then asks again is held by the header's own test and, in a browser, by the desk's browser file.
+test("after Approve and close the header of the association is read again", async () => {
+  const OTHER_ID = "01960000-0000-7000-8000-0000000000a2";
+  const inView = {
+    id: ASSOCIATION_ID,
+    name: ASSOCIATION.name,
+    kind: "townhome",
+    unit_count: 206,
+    closed_through: null,
+    open_from: "2025-01",
+  };
+  const closed = desk({
+    preparations: [
+      preparation({
+        state: "closed",
+        steps: sevenSteps(Array(7).fill("approved")),
+      }),
+    ],
+  });
+  stubFetch({
+    [DESK_ROUTE]: inTurn(
+      () => json(200, desk()),
+      () => json(200, desk()),
+      () => json(200, closed),
+    ),
+    [APPROVE_ROUTE]: async (request) => {
+      const body = await request.clone().json();
+      return approved(body.payload.proposal_id);
+    },
+  });
+  renderPage(staff("accountant"));
+  queryClient.setQueryData(associationHeaderKey(ASSOCIATION_ID), inView);
+  queryClient.setQueryData(associationHeaderKey(OTHER_ID), {
+    ...inView,
+    id: OTHER_ID,
+  });
+  const stale = (id: string) =>
+    queryClient.getQueryState(associationHeaderKey(id))?.isInvalidated;
+  const one = await card();
+  expect(stale(ASSOCIATION_ID)).toBe(false);
+
+  await userEvent.click(
+    within(one).getByRole("button", { name: "Approve and close" }),
+  );
+  await waitFor(() =>
+    expect(one.querySelector(".close-head .pill")?.textContent).toBe("Closed"),
+  );
+  expect(stale(ASSOCIATION_ID)).toBe(true);
+  expect(stale(OTHER_ID)).toBe(false);
 });
 
 // protects=a close that is refused part of the way stops there: the steps after the refused one are not sent, and the person is told which step it was and why;

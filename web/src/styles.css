@@ -2426,7 +2426,8 @@ h1 + .list-note {
 .tabs ~ main h1 + .error,
 .tabs ~ main h1 + .owners-address,
 .tabs ~ main h1 + .document-search,
-.tabs ~ main h1 + .report-draft {
+.tabs ~ main h1 + .report-draft,
+.tabs ~ main h1 + .close-month {
   margin-top: 18px;
 }
 
