@@ -688,15 +688,29 @@ function email(number: number, status: Email["status"]): Email {
     from_address: FROM,
     subject: `Invoice GW-100${number}`,
     status,
+    association: null,
+    vendor: null,
+    amount_cents: null,
+    reason: null,
   };
 }
 
-const EMAILS = [
+// What the list holds of an email whose coding names a proposal.
+const CODED = {
+  association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
+  vendor: {
+    id: "01960000-0000-7000-8000-0000000000c1",
+    name: "Greenway Lawn Care",
+  },
+  amount_cents: 125000,
+};
+
+const EMAILS: Email[] = [
   email(1, "new"),
-  email(2, "proposed"),
-  email(3, "needs_person"),
-  email(4, "approved"),
-  email(5, "rejected"),
+  { ...email(2, "proposed"), ...CODED },
+  { ...email(3, "needs_person"), reason: "no association is named" },
+  { ...email(4, "approved"), ...CODED },
+  { ...email(5, "rejected"), ...CODED },
 ];
 
 const PROPOSED: EmailDetail = {
@@ -741,7 +755,7 @@ const HANDED: EmailDetail = {
   },
 };
 
-// protects=the invoice inbox says what it said before the look, word for word, with no email chosen, with a proposal open and with an email that needs a person open;
+// protects=the invoice inbox says what it said before the look, word for word, with no email chosen, with a proposal open and with an email that needs a person open, and since docs/specs/u5-rows-that-name-the-thing.md what that spec gives its rows: the headings "Association", "Vendor" and "Amount", a row's association, vendor and amount, and a reason under a subject;
 // fails_when=a word, a label or a count is added to, taken from or changed in the page;
 // no_claim=requests are stubbed; the form that rejects a proposal is not opened.
 test("the invoice inbox says what it said before the look", async () => {
@@ -770,6 +784,9 @@ test("the invoice inbox says what it said before the look", async () => {
     "Received",
     "From",
     "Subject",
+    "Association",
+    "Vendor",
+    "Amount",
     "Status",
     "Mar 10, 2025",
     FROM,
@@ -778,18 +795,28 @@ test("the invoice inbox says what it said before the look", async () => {
     "Mar 10, 2025",
     FROM,
     "Invoice GW-1002",
+    "Abbott Townhomes",
+    "Greenway Lawn Care",
+    "1,250.00",
     "To decide",
     "Mar 10, 2025",
     FROM,
     "Invoice GW-1003",
+    "no association is named",
     "Needs a person",
     "Mar 10, 2025",
     FROM,
     "Invoice GW-1004",
+    "Abbott Townhomes",
+    "Greenway Lawn Care",
+    "1,250.00",
     "Approved",
     "Mar 10, 2025",
     FROM,
     "Invoice GW-1005",
+    "Abbott Townhomes",
+    "Greenway Lawn Care",
+    "1,250.00",
     "Rejected",
     "Load more",
   ];
