@@ -567,6 +567,7 @@ test("the states, the counts and the days of the world read in the one set of wo
   // Vendors: the dollars of the bills that wait stand under Unpaid.
   await page.goto("/vendors");
   await expect(heading(page, "Vendors")).toBeVisible();
+  await expect(main.locator("table thead th")).toHaveCount(7);
   const columns = await texts(main.locator("table thead th"));
   expect(columns).toContain("Unpaid");
   expect(columns).not.toContain("Waiting");

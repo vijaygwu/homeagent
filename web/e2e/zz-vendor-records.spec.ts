@@ -296,7 +296,11 @@ test("a vendor's page shows its records and its year as the world's files have t
   const paid = paidIn2025(expired.key);
   expect(paid).toBeGreaterThan(0);
   const years = card(page, "Payments by year");
-  await expect(page.getByLabel("Year")).toHaveValue("2025");
+  // The year's field stands above the card. The card's table is named by
+  // "Payments by year", so the field is found by its role.
+  await expect(
+    page.getByRole("main").getByRole("combobox", { name: "Year", exact: true }),
+  ).toHaveValue("2025");
   await expect(years.locator("p.year-threshold")).toHaveText(
     `Reporting threshold for payments made in 2025: ${moneyText(THRESHOLD_2025)} for each association that pays.`,
   );
@@ -529,8 +533,15 @@ test("the list and a vendor's page fit a small window, and the new cards are no 
   await page.emulateMedia({ media: "screen" });
   // With the forms closed, the buttons that open them are not printed
   // either.
-  for (const form of await page.locator("form.record-form").all()) {
-    await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  // A form that is closed is gone, so the first of those left is closed
+  // until none is.
+  for (let left = 3; left > 0; left -= 1) {
+    await expect(page.locator("form.record-form")).toHaveCount(left);
+    await page
+      .locator("form.record-form")
+      .first()
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
   }
   await expect(page.locator("form.record-form")).toHaveCount(0);
   await expect(page.locator("p.record-actions")).toHaveCount(3);
