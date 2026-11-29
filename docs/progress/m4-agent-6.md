@@ -649,6 +649,8 @@ No line of `test`, `holdout-a` or `holdout-b` of the golden file was read, no re
 - 2026-11-28: The eval and the record. A result line gains `calls`, `stood` and `dropped`; the lines of the record gain `reply_calls`, `asked_again` and `later_stood`; a measured set opens only on a `dev` run of this runner; the report gains its line and the four counts; the page says which rules a run was made under (`5735f60`).
 - 2026-11-28: After these commits the six lender test files that changed held 196 tests, all passing, with ruff, the format check and mypy clean and `makemigrations --check` finding nothing to make.
 - 2026-11-28: The deliberate breaks: forty, all caught. Two tests were then sharpened (`90c9f60`), five breaks were added, and all 45 were run again on that commit: all caught. See "Deliberate breaks".
+- 2026-11-28: The gate from a clean state on `71726d5`: `make check` exit 0 in 3,407 seconds, `make check-prod` exit 0 in 288 seconds. The migration was reversed and applied again on the development database, which then held a draft. See "The gate, and the production check".
+- 2026-11-28: Phase one ends here. `make prepare-lender-eval` was not run, no eval command was run, and S2-20 is not run.
 
 ### Edits to existing tests
 
