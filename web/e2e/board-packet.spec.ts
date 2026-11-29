@@ -176,6 +176,9 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   // The two closed months have no packet yet, so the table lists them, the
   // latest first, each with "No packet yet", and the sentence the page has
   // for an association with no closed month is not shown.
+  await expect(
+    page.getByRole("table", { name: "Board packets" }).locator("tbody tr"),
+  ).toHaveCount(2);
   expect(
     (await rowsOf(page.getByRole("table", { name: "Board packets" }))).slice(1),
   ).toEqual([
