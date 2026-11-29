@@ -7,20 +7,16 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import { EMAIL, pillClass, QUESTIONNAIRE, REPORT } from "../states";
 import {
-  KIND_TEXT as REPORT_KIND_TEXT,
-  STATE_PILL as REPORT_PILL,
-  STATE_TEXT as REPORT_TEXT,
-} from "./BoardReports";
-import {
-  STATUS_PILL as INBOX_PILL,
-  STATUS_TEXT as INBOX_TEXT,
-} from "./InvoiceInbox";
-import {
-  STATUS_PILL as QUESTIONNAIRE_PILL,
-  STATUS_TEXT as QUESTIONNAIRE_TEXT,
-} from "./Questionnaires";
+  ADMIN,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+  zoneForThisTest,
+} from "../test/helpers";
+import { KIND_TEXT as REPORT_KIND_TEXT } from "./BoardReports";
 
 type RunItem = components["schemas"]["AgentRunOut"];
 type Run = components["schemas"]["AgentRunDetailOut"];
@@ -185,19 +181,19 @@ test("the list shows each run with its agent, subject, outcome and time", async 
   );
   const table = main.querySelector("table.runs");
   expect(table?.parentElement?.className).toBe("table-card runs-card");
-  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Outcome", "When"]);
+  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Status", "When"]);
   expect(rowsOf(table)).toEqual([
     [
       "Invoice agent",
       "Invoice DEMO-0001",
       "Approved",
-      "2026-12-01 17:03:11 UTC",
+      "Dec 1, 2026, 9:03 AM PST",
     ],
     [
       "Second agent",
       "(no subject)",
       "Needs a person",
-      "2026-12-01 17:03:10 UTC",
+      "Dec 1, 2026, 9:03 AM PST",
     ],
   ]);
   // Each row is a link to its run, and its outcome is the inbox's pill.
@@ -286,7 +282,7 @@ test("an approved run shows its steps with their states, and its trail", async (
       "Agents",
       "Invoice agent",
       "An invoice came by email",
-      "From Greenway Lawn Care <greenway-billing@example.com> · 2025-03-10",
+      "From Greenway Lawn Care <greenway-billing@example.com> · Mar 10, 2025",
       "Invoice DEMO-0001",
       "Approved",
       "TaskResult",
@@ -299,28 +295,28 @@ test("an approved run shows its steps with their states, and its trail", async (
       "Done Choose the account",
       "6100 Landscaping (Operating fund)",
       "Done Read the invoice",
-      "DEMO-0001 · 2025-03-10 · 1,250.00",
+      "DEMO-0001 · Mar 10, 2025 · 1,250.00",
       "Done Propose the bill",
-      "Approved by manager1@example.com on 2026-12-02",
+      "Approved by manager1@example.com on Dec 2, 2026",
       "Worked out from what the agent recorded.",
       "Trail",
-      "WhenWhoCommandOutcome",
-      "2026-12-01 17:03:11 UTC",
+      "WhenWhoActionOutcome",
+      "Dec 1, 2026, 9:03:11 AM PST",
       "Invoice agent",
-      "record_vendor_invoice",
-      "proposed",
-      "2026-12-01 17:03:11 UTC",
+      "Record a bill",
+      "Proposed",
+      "Dec 1, 2026, 9:03:11 AM PST",
       "system",
-      "log_invoice_coding",
-      "executed",
-      "2026-12-02 09:15:00 UTC",
+      "Recorded the coding of an invoice email",
+      "Done",
+      "Dec 2, 2026, 1:15:00 AM PST",
       "manager1@example.com",
-      "record_vendor_invoice",
-      "executed",
-      "2026-12-02 09:15:00 UTC",
+      "Recorded a bill",
+      "Done",
+      "Dec 2, 2026, 1:15:00 AM PST",
       "manager1@example.com",
-      "approve_proposal",
-      "executed",
+      "Approved a proposal",
+      "Done",
     ].join(""),
   );
   expect(within(main).getByRole("heading", { level: 1 }).textContent).toBe(
@@ -337,7 +333,7 @@ test("an approved run shows its steps with their states, and its trail", async (
   const box = main.querySelector(".run-trigger") as HTMLElement;
   expect(Array.from(box.children).map((line) => line.textContent)).toEqual([
     "An invoice came by email",
-    "From Greenway Lawn Care <greenway-billing@example.com> · 2025-03-10",
+    "From Greenway Lawn Care <greenway-billing@example.com> · Mar 10, 2025",
     "Invoice DEMO-0001",
   ]);
   const outcome = box.nextElementSibling;
@@ -368,12 +364,12 @@ test("an approved run shows its steps with their states, and its trail", async (
   // The trail: a table like the audit log's, in the answer's order.
   const trail = main.querySelector("table.audit");
   expect(trail?.parentElement?.className).toBe("table-card");
-  expect(headingsOf(trail)).toEqual(["When", "Who", "Command", "Outcome"]);
+  expect(headingsOf(trail)).toEqual(["When", "Who", "Action", "Outcome"]);
   expect(rowsOf(trail).map((row) => row.slice(1))).toEqual([
-    ["Invoice agent", "record_vendor_invoice", "proposed"],
-    ["system", "log_invoice_coding", "executed"],
-    ["manager1@example.com", "record_vendor_invoice", "executed"],
-    ["manager1@example.com", "approve_proposal", "executed"],
+    ["Invoice agent", "Record a bill", "Proposed"],
+    ["system", "Recorded the coding of an invoice email", "Done"],
+    ["manager1@example.com", "Recorded a bill", "Done"],
+    ["manager1@example.com", "Approved a proposal", "Done"],
   ]);
   // No link in the page: nothing is done from here.
   expect(within(main).queryAllByRole("link")).toEqual([]);
@@ -409,15 +405,15 @@ test.each<[string, Partial<Run>, (string | null)[][], string, string]>([
     },
     [
       [
-        "Waiting",
-        "Waiting Propose the bill",
-        "Waiting for a person",
+        "To decide",
+        "To decide Propose the bill",
+        "To decide",
         "step waiting",
         "step-sign waiting",
       ],
     ],
-    "Proposed",
-    "pill blue",
+    "To decide",
+    "pill amber",
   ],
   [
     "a rejected proposal",
@@ -434,11 +430,11 @@ test.each<[string, Partial<Run>, (string | null)[][], string, string]>([
     },
     [
       [
-        "Needs a person",
-        "Needs a person Propose the bill",
-        "Rejected by accountant1@example.com on 2026-12-03",
-        "step flagged",
-        "step-sign flagged",
+        "Rejected",
+        "Rejected Propose the bill",
+        "Rejected by accountant1@example.com on Dec 3, 2026",
+        "step rejected",
+        "step-sign rejected",
       ],
     ],
     "Rejected",
@@ -653,14 +649,14 @@ function runId(kind: RunItem["kind"], number: number): string {
 // Each of the eleven pairs of a kind and an outcome, with the words and
 // the pill the spec's table gives it, written out here.
 const PAIRS: [RunItem["kind"], RunItem["outcome"], string, string][] = [
-  ["invoice_coding", "proposed", "Proposed", "pill blue"],
+  ["invoice_coding", "proposed", "To decide", "pill amber"],
   ["invoice_coding", "needs_person", "Needs a person", "pill amber"],
   ["invoice_coding", "approved", "Approved", "pill green"],
   ["invoice_coding", "rejected", "Rejected", "pill grey"],
-  ["questionnaire_draft", "drafted", "Drafted", "pill blue"],
+  ["questionnaire_draft", "drafted", "To decide", "pill amber"],
   ["questionnaire_draft", "needs_person", "Needs a person", "pill amber"],
   ["questionnaire_draft", "finalized", "Finalized", "pill green"],
-  ["board_report_draft", "pending", "Waiting", "pill amber"],
+  ["board_report_draft", "pending", "To decide", "pill amber"],
   ["board_report_draft", "approved", "Made as drafted", "pill green"],
   ["board_report_draft", "rejected", "Not used", "pill grey"],
   ["board_report_draft", "needs_person", "Needs a person", "pill amber"],
@@ -685,7 +681,7 @@ const LISTED_AS: Record<
   board_report_draft: {
     agent: REPORT_AGENT,
     subject: ["Taylor Homeowners Association", "2025-01"],
-    words: "Taylor Homeowners Association · 2025-01",
+    words: "Taylor Homeowners Association · January 2025",
   },
 };
 
@@ -715,13 +711,13 @@ test("the list shows the runs of every kind with their agents' own words and pil
   await within(main).findAllByText(LISTED_AS.questionnaire_draft.words);
 
   const table = main.querySelector("table.runs");
-  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Outcome", "When"]);
+  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Status", "When"]);
   expect(rowsOf(table)).toEqual(
     PAIRS.map(([kind, , words], index) => [
       index === PAIRS.length - 1 ? "" : (LISTED_AS[kind].agent?.name ?? ""),
       LISTED_AS[kind].words,
       words,
-      "2026-12-01 17:03:11 UTC",
+      "Dec 1, 2026, 9:03 AM PST",
     ]),
   );
   // The agents' names, as the server sent them, and the one empty cell.
@@ -757,21 +753,22 @@ test("the list shows the runs of every kind with their agents' own words and pil
   );
   expect(pills).toEqual(PAIRS.map(([, , words, pill]) => [words, pill]));
 
-  // One place: a new kind's words and pill are its agent's own page's.
+  // One place: a kind's words and pill are those the table of states gives
+  // the thing the run worked on, which its agent's own page shows too.
   for (const [index, [kind, outcome]] of PAIRS.entries()) {
     const [words, pill] = pills[index] ?? [];
     if (kind === "questionnaire_draft") {
-      const state = outcome as keyof typeof QUESTIONNAIRE_TEXT;
-      expect(words).toBe(QUESTIONNAIRE_TEXT[state]);
-      expect(pill).toBe(QUESTIONNAIRE_PILL[state]);
+      const state = outcome as keyof typeof QUESTIONNAIRE;
+      expect(words).toBe(QUESTIONNAIRE[state].text);
+      expect(pill).toBe(pillClass(QUESTIONNAIRE[state]));
     } else if (kind === "board_report_draft") {
-      const state = outcome as keyof typeof REPORT_TEXT;
-      expect(words).toBe(REPORT_TEXT[state]);
-      expect(pill).toBe(REPORT_PILL[state]);
+      const state = outcome as keyof typeof REPORT;
+      expect(words).toBe(REPORT[state].text);
+      expect(pill).toBe(pillClass(REPORT[state]));
     } else {
-      const state = outcome as keyof typeof INBOX_TEXT;
-      expect(words).toBe(INBOX_TEXT[state]);
-      expect(pill).toBe(INBOX_PILL[state]);
+      const state = outcome as keyof typeof EMAIL;
+      expect(words).toBe(EMAIL[state].text);
+      expect(pill).toBe(pillClass(EMAIL[state]));
     }
   }
 });
@@ -900,7 +897,7 @@ function boxOf(main: HTMLElement) {
   };
 }
 
-// protects=C1-10: the run of a questionnaire's draft says who ran, that a lender's questionnaire was taken in, from whom, when and for which home, what came of it, each thing the record shows with its state in words, and the commands that were part of it;
+// protects=C1-10: the run of a questionnaire's draft says who ran, that a lender's questionnaire was added, from whom, when and for which home, what came of it, each thing the record shows with its state in words, and the commands that were part of it;
 // fails_when=the agent's name, a line of the box, the outcome's pill, a task's or a result's words, a state's word, the line under the steps or a row of the trail is missing, reworded or out of order; a count of answers set aside is shown where none was; or a rejected proposal reads as approved;
 // no_claim=the answer is stubbed: a draft a person finalized with changes; the colours of the classes are the style sheet's.
 test("a questionnaire draft's run shows its box, its steps and its trail", async () => {
@@ -910,36 +907,36 @@ test("a questionnaire draft's run shows its box, its steps and its trail", async
     [
       "Agents",
       "Lender questionnaire agent",
-      "A lender's questionnaire was taken in",
-      "From Larkmoor Home Loans · 2025-03-10",
+      "A lender's questionnaire was added",
+      "From Larkmoor Home Loans · Mar 10, 2025",
       "Taylor Homeowners Association · 101",
       "Finalized",
       "TaskResult",
       "Done Read the questions",
       "5 questions",
       "Done Read the month's figures",
-      "2025-02",
+      "February 2025",
       "Done Draft the answers",
       "3 Supported · 1 Needs confirmation · 1 Not found",
-      "Needs a person Propose the answers",
-      "Rejected by manager1@example.com on 2026-12-02",
+      "Rejected Propose the answers",
+      "Rejected by manager1@example.com on Dec 2, 2026",
       "Done Finalize the answers",
-      "Finalized by manager1@example.com on 2026-12-02",
+      "Finalized by manager1@example.com on Dec 2, 2026",
       "Worked out from what the agent recorded.",
       "Trail",
-      "WhenWhoCommandOutcome",
-      "2026-12-01 17:03:11 UTC",
+      "WhenWhoActionOutcome",
+      "Dec 1, 2026, 9:03:11 AM PST",
       "Lender questionnaire agent",
-      "finalize_lender_questionnaire",
-      "proposed",
-      "2026-12-01 17:03:11 UTC",
+      "Finalize a lender questionnaire",
+      "Proposed",
+      "Dec 1, 2026, 9:03:11 AM PST",
       "system",
-      "log_questionnaire_draft",
-      "executed",
-      "2026-12-02 09:15:00 UTC",
+      "Recorded a drafted questionnaire",
+      "Done",
+      "Dec 2, 2026, 1:15:00 AM PST",
       "manager1@example.com",
-      "reject_proposal",
-      "executed",
+      "Rejected a proposal",
+      "Done",
     ].join(""),
   );
   expect(
@@ -950,8 +947,8 @@ test("a questionnaire draft's run shows its box, its steps and its trail", async
   ).toBeTruthy();
   expect(boxOf(main)).toEqual({
     lines: [
-      "A lender's questionnaire was taken in",
-      "From Larkmoor Home Loans · 2025-03-10",
+      "A lender's questionnaire was added",
+      "From Larkmoor Home Loans · Mar 10, 2025",
       "Taylor Homeowners Association · 101",
     ],
     outcome: ["P", "Finalized", "pill green"],
@@ -960,7 +957,7 @@ test("a questionnaire draft's run shows its box, its steps and its trail", async
     "step done",
     "step done",
     "step done",
-    "step flagged",
+    "step rejected",
     "step done",
   ]);
   // Nothing is done from here: the page has no link and no button.
@@ -979,31 +976,34 @@ test("a drafted report's run shows its box, its steps and its trail", async () =
       "Agents",
       "Board report agent",
       "A month was closed",
-      "Taylor Homeowners Association · 2025-01",
-      "Waiting",
+      "Taylor Homeowners Association · January 2025",
+      "To decide",
       "TaskResult",
       "Done Read the month's figures",
-      "2025-01",
+      "January 2025",
       "Done Write the report",
       "Cash · Result · Over budget · Over budget · Owners · Bills waiting",
-      "Waiting Propose the packet",
-      "Waiting for a person",
+      "To decide Propose the packet",
+      "To decide",
       "Worked out from what the agent recorded.",
       "Trail",
-      "WhenWhoCommandOutcome",
-      "2026-12-01 17:03:11 UTC",
+      "WhenWhoActionOutcome",
+      "Dec 1, 2026, 9:03:11 AM PST",
       "Board report agent",
-      "make_board_packet",
-      "proposed",
-      "2026-12-01 17:03:11 UTC",
+      "Make a board packet",
+      "Proposed",
+      "Dec 1, 2026, 9:03:11 AM PST",
       "system",
-      "log_board_report_draft",
-      "executed",
+      "Recorded a drafted board report",
+      "Done",
     ].join(""),
   );
   expect(boxOf(main)).toEqual({
-    lines: ["A month was closed", "Taylor Homeowners Association · 2025-01"],
-    outcome: ["P", "Waiting", "pill amber"],
+    lines: [
+      "A month was closed",
+      "Taylor Homeowners Association · January 2025",
+    ],
+    outcome: ["P", "To decide", "pill amber"],
   });
   expect(shownSteps(main).map((row) => row[3])).toEqual([
     "step done",
@@ -1040,7 +1040,7 @@ test.each<[string, Run, (string | null)[][], string, string]>([
     }),
     [
       ["Done", "Done Read the questions", "1 question", "step done"],
-      ["Done", "Done Read the month's figures", "2025-02", "step done"],
+      ["Done", "Done Read the month's figures", "February 2025", "step done"],
       [
         "Needs a person",
         "Needs a person Draft the answers",
@@ -1048,14 +1048,14 @@ test.each<[string, Run, (string | null)[][], string, string]>([
         "step flagged",
       ],
       [
-        "Waiting",
-        "Waiting Propose the answers",
-        "Waiting for a person",
+        "To decide",
+        "To decide Propose the answers",
+        "To decide",
         "step waiting",
       ],
     ],
-    "Drafted",
-    "pill blue",
+    "To decide",
+    "pill amber",
   ],
   [
     "a questionnaire's draft that was approved",
@@ -1078,7 +1078,7 @@ test.each<[string, Run, (string | null)[][], string, string]>([
     }),
     [
       ["Done", "Done Read the questions", "12 questions", "step done"],
-      ["Done", "Done Read the month's figures", "2025-02", "step done"],
+      ["Done", "Done Read the month's figures", "February 2025", "step done"],
       [
         "Needs a person",
         "Needs a person Draft the answers",
@@ -1088,13 +1088,13 @@ test.each<[string, Run, (string | null)[][], string, string]>([
       [
         "Done",
         "Done Propose the answers",
-        "Approved by manager1@example.com on 2026-12-02",
+        "Approved by manager1@example.com on Dec 2, 2026",
         "step done",
       ],
       [
         "Done",
         "Done Finalize the answers",
-        "Finalized by manager1@example.com on 2026-12-02",
+        "Finalized by manager1@example.com on Dec 2, 2026",
         "step done",
       ],
     ],
@@ -1121,7 +1121,7 @@ test.each<[string, Run, (string | null)[][], string, string]>([
     }),
     [
       ["Done", "Done Read the questions", "2 questions", "step done"],
-      ["Done", "Done Read the month's figures", "2025-01", "step done"],
+      ["Done", "Done Read the month's figures", "January 2025", "step done"],
       [
         "Needs a person",
         "Needs a person Draft the questionnaire",
@@ -1131,7 +1131,7 @@ test.each<[string, Run, (string | null)[][], string, string]>([
       [
         "Done",
         "Done Finalize the answers",
-        "Finalized by the system on 2026-12-03",
+        "Finalized by the system on Dec 3, 2026",
         "step done",
       ],
     ],
@@ -1154,11 +1154,11 @@ test.each<[string, Run, (string | null)[][], string, string]>([
     }),
     [
       ["Done", "Done Read the questions", "2 questions", "step done"],
-      ["Done", "Done Read the month's figures", "2025-01", "step done"],
+      ["Done", "Done Read the month's figures", "January 2025", "step done"],
       [
         "Done",
         "Done Finalize the answers",
-        "Finalized by an agent on 2026-12-03",
+        "Finalized by an agent on Dec 3, 2026",
         "step done",
       ],
     ],
@@ -1180,12 +1180,12 @@ test.each<[string, Run, (string | null)[][], string, string]>([
       ],
     }),
     [
-      ["Done", "Done Read the month's figures", "2025-12", "step done"],
+      ["Done", "Done Read the month's figures", "December 2025", "step done"],
       ["Done", "Done Write the report", "Cash · Owners", "step done"],
       [
         "Done",
         "Done Propose the packet",
-        "Approved by accountant1@example.com on 2026-12-04",
+        "Approved by accountant1@example.com on Dec 4, 2026",
         "step done",
       ],
     ],
@@ -1207,13 +1207,13 @@ test.each<[string, Run, (string | null)[][], string, string]>([
       ],
     }),
     [
-      ["Done", "Done Read the month's figures", "2025-01", "step done"],
+      ["Done", "Done Read the month's figures", "January 2025", "step done"],
       ["Done", "Done Write the report", "Cash", "step done"],
       [
-        "Needs a person",
-        "Needs a person Propose the packet",
-        "Rejected by manager1@example.com on 2026-12-05",
-        "step flagged",
+        "Rejected",
+        "Rejected Propose the packet",
+        "Rejected by manager1@example.com on Dec 5, 2026",
+        "step rejected",
       ],
     ],
     "Not used",
@@ -1234,7 +1234,7 @@ test.each<[string, Run, (string | null)[][], string, string]>([
       trail: [],
     }),
     [
-      ["Done", "Done Read the month's figures", "2025-04", "step done"],
+      ["Done", "Done Read the month's figures", "April 2025", "step done"],
       [
         "Needs a person",
         "Needs a person Draft the report",
@@ -1284,16 +1284,16 @@ test("a run with no agent has no second heading, and a new kind's words are show
     [
       "Agents",
       "A month was closed",
-      "<i>Taylor</i> Association · 2025-01",
+      "<i>Taylor</i> Association · January 2025",
       "Needs a person",
       "TaskResult",
       "Done Read the month's figures",
-      "2025-01",
+      "January 2025",
       "Needs a person Draft the report",
       "<b>too large</b>",
       "Worked out from what the agent recorded.",
       "Trail",
-      "WhenWhoCommandOutcome",
+      "WhenWhoActionOutcome",
     ].join(""),
   );
   expect(first.querySelector("b, i")).toBeNull();
@@ -1324,12 +1324,422 @@ test("a run with no agent has no second heading, and a new kind's words are show
     }),
   );
   expect(boxOf(second).lines).toEqual([
-    "A lender's questionnaire was taken in",
-    "From <b>Larkmoor</b> Home Loans · 2025-03-10",
+    "A lender's questionnaire was added",
+    "From <b>Larkmoor</b> Home Loans · Mar 10, 2025",
     "Taylor Homeowners Association · <i>1</i>",
   ]);
   expect(
     within(second).getByText("<script>alert(1)</script> and <b>more</b>"),
   ).toBeTruthy();
   expect(second.querySelector("b, i, script")).toBeNull();
+});
+
+// --- One set of words (docs/specs/u3-one-set-of-words.md) ----------------
+
+// protects=U3-6 and U3-13: a run's trail names each command by its phrase alone, done only where the call was carried out, and says how each call ended in the words and the colour the Audit log has: quiet where nothing went wrong, red where a call failed or was refused;
+// fails_when=a trail prints a command's name as stored, shows the done phrase for a call that was proposed, held, refused or failed, prints an outcome as stored, draws a refusal or a failure grey, or draws "Done", "Proposed" or "Held" red;
+// no_claim=the trail is stubbed, one entry of each of the seven outcomes; no run of the world holds a refused call.
+test("a trail reads each command's phrase by how its call ended, and each outcome in words", async () => {
+  const endings: [
+    Run["trail"][number]["outcome"],
+    string,
+    string,
+    string,
+    string,
+  ][] = [
+    [
+      "executed",
+      "log_invoice_coding",
+      "Recorded the coding of an invoice email",
+      "Done",
+      "pill grey",
+    ],
+    [
+      "proposed",
+      "record_vendor_invoice",
+      "Record a bill",
+      "Proposed",
+      "pill grey",
+    ],
+    [
+      "held_over_cap",
+      "pay_vendor_bill",
+      "Pay a bill",
+      "Held: over the spend cap",
+      "pill grey",
+    ],
+    [
+      "blocked_off",
+      "make_board_packet",
+      "Make a board packet",
+      "Refused: turned off for agents",
+      "pill red",
+    ],
+    [
+      "denied_permission",
+      "finalize_lender_questionnaire",
+      "Finalize a lender questionnaire",
+      "Refused: not allowed",
+      "pill red",
+    ],
+    [
+      "rejected_invalid",
+      "record_vendor_invoice",
+      "Record a bill",
+      "Refused: not valid",
+      "pill red",
+    ],
+    [
+      "failed",
+      "log_invoice_coding",
+      "Record the coding of an invoice email",
+      "Failed",
+      "pill red",
+    ],
+  ];
+  const main = await drawRun(
+    run({
+      trail: endings.map(([outcome, command], place) => ({
+        occurred_at: `2026-12-01T17:03:1${place}.000000Z`,
+        actor_label: "Invoice agent",
+        command_name: command,
+        outcome,
+      })),
+    }),
+  );
+  const trail = main.querySelector("table.audit");
+  expect(headingsOf(trail)).toEqual(["When", "Who", "Action", "Outcome"]);
+  expect(rowsOf(trail).map((row) => row.slice(2))).toEqual(
+    endings.map(([, , phrase, words]) => [phrase, words]),
+  );
+  // Each outcome is a pill that holds its words and nothing else.
+  expect(
+    Array.from(trail?.querySelectorAll("tbody td:nth-child(4)") ?? []).map(
+      (cell) => [
+        cell.children.length,
+        cell.firstElementChild?.textContent,
+        cell.firstElementChild?.className,
+      ],
+    ),
+  ).toEqual(endings.map(([, , , words, pill]) => [1, words, pill]));
+  // No name as stored anywhere in the page, and no element for one.
+  expect(main.querySelector(".command-name")).toBeNull();
+  expect(main.textContent).not.toContain("_");
+});
+
+/** The sign of a row of the steps: its class, whether it is hidden, its
+ * text and what it draws. */
+function signOf(row: Element | undefined) {
+  const sign = row?.querySelector("svg");
+  return {
+    class: sign?.getAttribute("class"),
+    hidden: sign?.getAttribute("aria-hidden"),
+    text: sign?.textContent,
+    named: sign?.querySelector("title, desc, text") ?? null,
+    drawing: Array.from(sign?.querySelectorAll("*") ?? []).map(
+      (shape) => `${shape.tagName} ${shape.getAttribute("d") ?? ""}`,
+    ),
+  };
+}
+
+// protects=U3-12: a step of a run reads and looks as its state does everywhere: one that waits says "To decide", one whose proposal a person rejected says "Rejected" on the quiet ground under a cross, and only a step an agent could not finish says "Needs a person";
+// fails_when=a rejected step is read out as "Needs a person" or keeps the class or the sign of a flagged one, a step that proposes and waits says "Waiting", a flagged step that does not propose reads "Rejected", the cross holds text or is not hidden from assistive technology, or the cross is drawn as another state's sign;
+// no_claim=the steps are stubbed, each of the three that propose in each of its three states and three that do not propose; the tints themselves are the style sheet's test's.
+test("a step that proposes reads To decide, Approved or Rejected, and any other flagged step needs a person", async () => {
+  const proposing: [Step["task"], Run, string][] = [
+    ["propose_bill", run(), "Propose the bill"],
+    ["propose_answers", answersRun(), "Propose the answers"],
+    ["propose_packet", reportRun(), "Propose the packet"],
+  ];
+  const drawings = new Set<string>();
+  for (const [task, base, words] of proposing) {
+    const main = await drawRun({
+      ...base,
+      steps: [
+        { task, result: null, state: "waiting" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+      ],
+    });
+    const [waiting] = Array.from(main.querySelectorAll("tr.step"));
+    expect(shownSteps(main)[0]).toEqual([
+      "To decide",
+      `To decide ${words}`,
+      "To decide",
+      "step waiting",
+      "step-sign waiting",
+    ]);
+    drawings.add(signOf(waiting).drawing.join("|"));
+    cleanup();
+    (await import("../api/client")).queryClient.clear();
+
+    const rejected = await drawRun({
+      ...base,
+      steps: [
+        {
+          task,
+          result: ["manager1@example.com", "2026-12-02"],
+          state: "flagged",
+        },
+      ],
+    });
+    expect(shownSteps(rejected)[0]).toEqual([
+      "Rejected",
+      `Rejected ${words}`,
+      "Rejected by manager1@example.com on Dec 2, 2026",
+      "step rejected",
+      "step-sign rejected",
+    ]);
+    // The cross: drawn, hidden from assistive technology, with no text.
+    const cross = signOf(rejected.querySelector("tr.step") ?? undefined);
+    expect(cross.hidden).toBe("true");
+    expect(cross.text).toBe("");
+    expect(cross.named).toBeNull();
+    expect(cross.drawing).toEqual(["path m6.5 6.5 11 11M17.5 6.5l-11 11"]);
+    drawings.add(cross.drawing.join("|"));
+    expect(rejected.textContent).not.toContain("Needs a person");
+    cleanup();
+    (await import("../api/client")).queryClient.clear();
+
+    const approved = await drawRun({
+      ...base,
+      steps: [
+        {
+          task,
+          result: ["manager1@example.com", "2026-12-02"],
+          state: "done",
+        },
+      ],
+    });
+    expect(shownSteps(approved)[0]).toEqual([
+      "Done",
+      `Done ${words}`,
+      "Approved by manager1@example.com on Dec 2, 2026",
+      "step done",
+      "step-sign done",
+    ]);
+    drawings.add(
+      signOf(approved.querySelector("tr.step") ?? undefined).drawing.join("|"),
+    );
+    cleanup();
+    (await import("../api/client")).queryClient.clear();
+  }
+
+  // A flagged step that does not propose still needs a person.
+  const flagged: [Step["task"], string][] = [
+    ["code_invoice", "Code the invoice"],
+    ["draft_questionnaire", "Draft the questionnaire"],
+    ["draft_report", "Draft the report"],
+  ];
+  const main = await drawRun(
+    run({
+      steps: flagged.map(([task]) => ({
+        task,
+        result: "no association is named",
+        state: "flagged",
+      })),
+    }),
+  );
+  expect(shownSteps(main)).toEqual(
+    flagged.map(([, words]) => [
+      "Needs a person",
+      `Needs a person ${words}`,
+      "no association is named",
+      "step flagged",
+      "step-sign flagged",
+    ]),
+  );
+  drawings.add(
+    signOf(main.querySelector("tr.step") ?? undefined).drawing.join("|"),
+  );
+  // Four states, four signs, each drawn another way.
+  expect(drawings.size).toBe(4);
+});
+
+// protects=U3-17: a time on the Agents page is the reader's own: a trail's to the second, since its entries share a minute and their order matters, the list's to the minute, each in an element that keeps the value sent and says the exact UTC value to a pointer;
+// fails_when=a time is written in UTC on its face, a trail's time loses its seconds, the list's shows them, the zone's name is left off, the `datetime` is not the value sent, or the title holds the reader's time;
+// no_claim=two zones are tried, the run's and UTC; a browser's own zone is the browser file's.
+test("a trail's times have their seconds and the list's the minute, each with its UTC value as its title", async () => {
+  function times(selector: string): (string | null)[][] {
+    return Array.from(document.querySelectorAll(`${selector} tbody time`)).map(
+      (time) => [
+        time.textContent,
+        time.getAttribute("datetime"),
+        time.getAttribute("title"),
+      ],
+    );
+  }
+  const main = await drawRun(run());
+  expect(
+    main.querySelectorAll("table.audit tbody td:first-child"),
+  ).toHaveLength(4);
+  expect(times("table.audit")).toEqual([
+    [
+      "Dec 1, 2026, 9:03:11 AM PST",
+      "2026-12-01T17:03:11.100000Z",
+      "2026-12-01 17:03:11 UTC",
+    ],
+    [
+      "Dec 1, 2026, 9:03:11 AM PST",
+      "2026-12-01T17:03:11.200000Z",
+      "2026-12-01 17:03:11 UTC",
+    ],
+    [
+      "Dec 2, 2026, 1:15:00 AM PST",
+      "2026-12-02T09:15:00.000000Z",
+      "2026-12-02 09:15:00 UTC",
+    ],
+    [
+      "Dec 2, 2026, 1:15:00 AM PST",
+      "2026-12-02T09:15:00.000000Z",
+      "2026-12-02 09:15:00 UTC",
+    ],
+  ]);
+  // The day a step names is the day the server sent, and no time.
+  expect(main.querySelector("table.run-steps time")).toBeNull();
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // Drawn again for a reader in UTC: the other text, and the same title.
+  zoneForThisTest("UTC");
+  await drawRun(run());
+  expect(times("table.audit")).toEqual([
+    [
+      "Dec 1, 2026, 5:03:11 PM UTC",
+      "2026-12-01T17:03:11.100000Z",
+      "2026-12-01 17:03:11 UTC",
+    ],
+    [
+      "Dec 1, 2026, 5:03:11 PM UTC",
+      "2026-12-01T17:03:11.200000Z",
+      "2026-12-01 17:03:11 UTC",
+    ],
+    [
+      "Dec 2, 2026, 9:15:00 AM UTC",
+      "2026-12-02T09:15:00.000000Z",
+      "2026-12-02 09:15:00 UTC",
+    ],
+    [
+      "Dec 2, 2026, 9:15:00 AM UTC",
+      "2026-12-02T09:15:00.000000Z",
+      "2026-12-02 09:15:00 UTC",
+    ],
+  ]);
+  // The step's day is the day sent, in any zone.
+  expect(shownSteps(document.body).at(-1)?.[2]).toBe(
+    "Approved by manager1@example.com on Dec 2, 2026",
+  );
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // The list of runs: to the minute, in UTC and then in the run's zone.
+  const items = [
+    listed({ id: APPROVED_ID }),
+    listed({ id: HANDED_ID, started_at: "2026-07-01T03:30:59.000000Z" }),
+  ];
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () => json(200, { items, next_cursor: null }),
+  });
+  const inUtc = renderAt("/agents", <App />);
+  await screen.findAllByText("Invoice DEMO-0001");
+  expect(times("table.runs")).toEqual([
+    [
+      "Dec 1, 2026, 5:03 PM UTC",
+      "2026-12-01T17:03:11.482913Z",
+      "2026-12-01 17:03:11 UTC",
+    ],
+    [
+      "Jul 1, 2026, 3:30 AM UTC",
+      "2026-07-01T03:30:59.000000Z",
+      "2026-07-01 03:30:59 UTC",
+    ],
+  ]);
+  inUtc.unmount();
+  zoneForThisTest("America/Los_Angeles");
+  renderAt("/agents", <App />);
+  await screen.findAllByText("Invoice DEMO-0001");
+  expect(times("table.runs")).toEqual([
+    [
+      "Dec 1, 2026, 9:03 AM PST",
+      "2026-12-01T17:03:11.482913Z",
+      "2026-12-01 17:03:11 UTC",
+    ],
+    // The evening before, in summer time.
+    [
+      "Jun 30, 2026, 8:30 PM PDT",
+      "2026-07-01T03:30:59.000000Z",
+      "2026-07-01 03:30:59 UTC",
+    ],
+  ]);
+});
+
+// protects=U3-18: a month the Agents page shows is in words where it is a month, and a text that only looks like one is left as it came: the subject of a report's run, and no other kind's;
+// fails_when=a report's month is listed as stored, a lender named as a month is written is turned into a month in the list or in the box, or an email's subject that is a month's label is rewritten;
+// no_claim=the answers are stubbed; a lender of the world has a name in words.
+test("a report's month is in words, and a lender named 2025-02 is shown as it came", async () => {
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, {
+        items: [
+          listed({
+            id: runId("board_report_draft", 1),
+            kind: "board_report_draft",
+            agent: REPORT_AGENT,
+            subject: ["Taylor Homeowners Association", "2025-02"],
+            outcome: "pending",
+          }),
+          listed({
+            id: runId("questionnaire_draft", 2),
+            kind: "questionnaire_draft",
+            agent: LENDER_AGENT,
+            subject: ["2025-02", "Taylor Homeowners Association"],
+            outcome: "drafted",
+          }),
+          listed({
+            id: runId("questionnaire_draft", 3),
+            kind: "questionnaire_draft",
+            agent: LENDER_AGENT,
+            subject: ["Larkmoor Home Loans", "2025-02"],
+            outcome: "drafted",
+          }),
+          listed({ id: runId("invoice_coding", 4), subject: "2025-02" }),
+        ],
+        next_cursor: null,
+      }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText(
+    "Taylor Homeowners Association · February 2025",
+  );
+  expect(rowsOf(main.querySelector("table.runs")).map((row) => row[1])).toEqual(
+    [
+      "Taylor Homeowners Association · February 2025",
+      "2025-02 · Taylor Homeowners Association",
+      "Larkmoor Home Loans · 2025-02",
+      "2025-02",
+    ],
+  );
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // The box of a questionnaire's run: the lender as it came, the day in
+  // words.
+  const lender = await drawRun(
+    answersRun({
+      trigger: {
+        kind: "lender_questionnaire",
+        lender_name: "2025-02",
+        received_date: "2025-03-10",
+        association: TAYLOR,
+        unit: { id: "01960000-0000-7000-8000-0000000000b7", label: "101" },
+      },
+    }),
+  );
+  expect(boxOf(lender).lines).toEqual([
+    "A lender's questionnaire was added",
+    "From 2025-02 · Mar 10, 2025",
+    "Taylor Homeowners Association · 101",
+  ]);
 });
