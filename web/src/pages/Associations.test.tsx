@@ -385,7 +385,7 @@ test("each row says what its association is, what waits there and how its books 
     "Bills",
     "Bank",
     "Statements",
-    "Packets",
+    "Board packets",
     "Owners",
     "Documents",
   ]) {
@@ -719,7 +719,7 @@ test("with a tab in the address each name leads to that tab, and any other tab i
     ["bills", "Bills"],
     ["close", "Close"],
     ["statements", "Statements"],
-    ["board-packets", "Packets"],
+    ["board-packets", "Board packets"],
     ["owners", "Owners"],
     ["documents", "Documents"],
   ]) {

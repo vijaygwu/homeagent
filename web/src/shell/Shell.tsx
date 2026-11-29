@@ -58,7 +58,7 @@ export const TABS = [
   { segment: "bank", label: "Bank" },
   { segment: "close", label: "Close" },
   { segment: "statements", label: "Statements" },
-  { segment: "board-packets", label: "Packets" },
+  { segment: "board-packets", label: "Board packets" },
   { segment: "owners", label: "Owners" },
   { segment: "documents", label: "Documents" },
 ];

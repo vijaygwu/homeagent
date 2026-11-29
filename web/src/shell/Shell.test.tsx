@@ -72,7 +72,7 @@ const TAB_LINKS = [
   ["Bank", `${UNDER}/bank`],
   ["Close", `${UNDER}/close`],
   ["Statements", `${UNDER}/statements`],
-  ["Packets", `${UNDER}/board-packets`],
+  ["Board packets", `${UNDER}/board-packets`],
   ["Owners", `${UNDER}/owners`],
   ["Documents", `${UNDER}/documents`],
 ];
@@ -91,18 +91,18 @@ const ROUTES: [string, string, string | null, string][] = [
   [`${UNDER}/close`, "Associations", "Close", "Close desk"],
   [`${UNDER}/owners`, "Associations", "Owners", "Owners"],
   [`${UNDER}/statements`, "Associations", "Statements", "Statements"],
-  [`${UNDER}/board-packets`, "Associations", "Packets", "Board packets"],
+  [`${UNDER}/board-packets`, "Associations", "Board packets", "Board packets"],
   // The drafted reports are under the packets' address, and have their tab.
   [
     `${UNDER}/board-packets/reports`,
     "Associations",
-    "Packets",
+    "Board packets",
     "Drafted reports",
   ],
   [
     `${UNDER}/board-packets/${PACKET_ID}`,
     "Associations",
-    "Packets",
+    "Board packets",
     "Board packet",
   ],
   [`${UNDER}/documents`, "Associations", "Documents", "Documents"],
@@ -292,9 +292,11 @@ test("the links of both navigations lead to their pages, and the marks follow", 
   await userEvent.click(within(tabs()).getByRole("link", { name: "Owners" }));
   expect(heading()).toBe("Owners");
   expect(marked(tabs())).toEqual(["Owners"]);
-  await userEvent.click(within(tabs()).getByRole("link", { name: "Packets" }));
+  await userEvent.click(
+    within(tabs()).getByRole("link", { name: "Board packets" }),
+  );
   expect(heading()).toBe("Board packets");
-  expect(marked(tabs())).toEqual(["Packets"]);
+  expect(marked(tabs())).toEqual(["Board packets"]);
 
   const side = () => screen.getByRole("navigation", { name: "Main" });
   await userEvent.click(
@@ -787,7 +789,9 @@ test("the header asks once for an association, for another one when the address 
   const tabs = () => screen.getByRole("navigation", { name: "Association" });
   await userEvent.click(within(tabs()).getByRole("link", { name: "Owners" }));
   expect(heading()).toBe("Owners");
-  await userEvent.click(within(tabs()).getByRole("link", { name: "Packets" }));
+  await userEvent.click(
+    within(tabs()).getByRole("link", { name: "Board packets" }),
+  );
   expect(heading()).toBe("Board packets");
   expect(await name("Abbott Townhomes")).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 25));
