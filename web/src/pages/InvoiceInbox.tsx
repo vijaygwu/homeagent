@@ -2,6 +2,12 @@
 // the address names, with what the agent made of it. The list opens on the
 // emails that are not finished, and stands alone, at the full width, until
 // the address names an email (docs/specs/u4-what-waits-first.md).
+//
+// A row says what an approver needs
+// (docs/specs/u5-rows-that-name-the-thing.md): the association, the vendor
+// and the amount the agent found, or under the subject the reason it
+// stopped. Each is what the server sent, and a value it does not hold is
+// an empty cell.
 import {
   useInfiniteQuery,
   useQuery,
@@ -15,6 +21,7 @@ import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { EMAIL, NOT_FINISHED, pillClass } from "../states";
 
 type Email = components["schemas"]["InvoiceEmailOut"];
@@ -146,6 +153,7 @@ type DecisionProps = {
 
 /** Approve and Reject, for a pending proposal and a person who may decide. */
 function Decision({ proposal, user, onRefresh }: DecisionProps) {
+  const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -176,9 +184,16 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
     if (answer.kind === "executed") {
       setRejecting(false);
       await onRefresh();
+      // The decision was carried out, so what waits has changed: the
+      // counts beside the side links are asked again, once the list was.
+      // A decision that was refused changed nothing, and asks for none.
+      queryClient.invalidateQueries({ queryKey: WAITING_KEY });
     } else if (answer.kind === "unknown") {
       // Still busy, so nothing can be submitted while the email is fetched.
       await refreshAfterNoAnswer();
+      // The decision may have been carried out: the counts are asked
+      // again, as the email and the list were.
+      queryClient.invalidateQueries({ queryKey: WAITING_KEY });
     } else {
       setMessage(refusalText(answer.status, answer.errorCode));
       // Whatever was refused, show the proposal as it is now.
@@ -538,6 +553,11 @@ export function InvoiceInbox() {
               <th scope="col">Received</th>
               <th scope="col">From</th>
               <th scope="col">Subject</th>
+              <th scope="col">Association</th>
+              <th scope="col">Vendor</th>
+              <th scope="col" className="number">
+                Amount
+              </th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -559,6 +579,22 @@ export function InvoiceInbox() {
                   >
                     {email.subject === "" ? "(no subject)" : email.subject}
                   </Link>
+                  {/* Why the email needs a person: the stored text, as
+                      text, in an element of its own. The pill at the
+                      row's end says "Needs a person", so the row writes
+                      nothing before the reason. */}
+                  {email.reason !== null && (
+                    <p className="row-reason">{email.reason}</p>
+                  )}
+                </td>
+                {/* What the agent found. A value the server does not hold
+                    is an empty cell: nothing is made up for it. */}
+                <td>{email.association?.name}</td>
+                <td>{email.vendor?.name}</td>
+                <td className="number">
+                  {email.amount_cents === null
+                    ? ""
+                    : formatCents(email.amount_cents)}
                 </td>
                 <td>
                   <span className={pillClass(EMAIL[email.status])}>
