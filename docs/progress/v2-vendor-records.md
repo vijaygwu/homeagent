@@ -19,11 +19,56 @@ GATES-PENDING
 - 2026-11-29: The screens: the generated files, the phrases, the day, the states, the three pages and the style sheet, with the edits rule 4 names (`bee2c31`, `133c8f0`, `b899a57`), and then the new tests of the screens (`14a4ba9`).
 - 2026-11-29: **A stop, and its answer.** `web/src/words.test.tsx:235` counts two audit entries for each command and is not in rule 4's list. It was not changed; the founder's session was asked, and allowed that edit and the like of it: a count that moves only because there are three commands more, in a test rule 4 already names. See "Edits to existing tests", the last table.
 - 2026-11-29: `test_vendor_year_payments.py`, `test_vendor_records_demo.py`, the production check and the two comments (`7d18893`); the browser files (`93f0390`).
-- 2026-11-29: A first whole `make check`, the photographs looked at, the deliberate breaks, and the gates from a clean state: see below.
+- 2026-11-29: A first whole `make check`: exit 2 after 1,353 seconds, at the browser files, 55 passed and 3 failed; everything before them passed. Two failures were the new browser file's own and one was an early read in `web/e2e/zz-words.spec.ts`, a test of `main`.
+- 2026-11-29: **A second stop, and its answer.** That test waits for the heading of the list of the vendors and then reads the head of the table at once, at `:569-570`, lines rule 4 does not name. It was not changed; it was timed, tried against the page as `main` has it, and put to the founder's session, which allowed one line after `:569`. See "Deviations", item 1.
+- 2026-11-29: The three failures repaired (`18c6a1f`); the list's test brought to the spec's forty-one vendors and fifteen new server tests given their three marks (`749d168`).
+- 2026-11-29: The deliberate breaks. Two found a test too weak, and each test was strengthened and the break made again (`ecb45a5`, `a1fedbb`): see "Deliberate breaks".
+- 2026-11-29: The photographs looked at. Two things were repaired for the look: a bill's mark stands under the vendor's name, and the fields of a row have one height (`fcb9b82`).
+- 2026-11-29: The gates from a clean state: see "The gates".
 
 ## The acceptance criteria
 
-CRITERIA-PENDING
+Every criterion is shown by the test it names. The server's tests are under `server/`, the screens' under `web/src/`, and each ran in the gates below.
+
+| Criterion | Result | Test |
+|---|---|---|
+| V2-1 | pass | `world/tests/test_vendor_records.py::test_vendor_records_are_deterministic` |
+| V2-2 | pass | `test_rows_follow_the_draws_and_the_rules`, with `test_too_few_vendors_for_the_five` |
+| V2-3 | pass | `test_draw_order`, `test_the_five_are_what_the_founder_should_see`, with `test_the_new_parameter_is_the_specified_one` |
+| V2-4 | pass | `test_nothing_real_in_vendor_records` |
+| V2-5 | pass | `test_build_vendor_records_checks_the_pinned_hash`, `test_the_module_imports_nothing_of_the_application`, `test_the_module_keeps_the_worlds_rules`, and `world/tests/test_money.py::test_vendor_records_arithmetic_is_whole_numbers` |
+| V2-6 | pass | `vendors/tests/test_commands.py::test_each_command_stores_its_row` |
+| V2-7 | pass | `test_payload_rules` |
+| V2-8 | pass | `test_only_a_person_records`, `vendors/tests/test_registry.py::test_registry_holds_the_three_commands`, with `test_the_three_commands_register_at_start_up` |
+| V2-9 | pass | `vendors/tests/test_tables.py`: `test_the_tables_refuse_changes`, `test_a_row_keeps_the_rules`, `test_rows_cannot_be_changed_by_the_owner_role`, `test_owner_role_cannot_truncate_the_tables`, `test_triggers_and_privileges_exist` |
+| V2-10 | pass | `vendors/tests/test_tables.py::test_the_tables_are_fenced`, `tenancy/tests/test_fence.py` |
+| V2-11 | pass | `vendors/tests/test_standing.py::test_each_state_and_their_order`, with `test_the_days_that_count_as_soon_are_read_when_asked` |
+| V2-12 | pass | `ledger/tests/test_vendor_standing_api.py::test_the_three_readings_give_one_standing`, with `vendors/tests/test_standing.py::test_which_row_stands_is_the_row_recorded_last` and `test_the_condition_is_the_rule` |
+| V2-13 | pass | `test_no_reading_reads_a_date_of_today`, with `vendors/tests/test_standing.py::test_the_rule_reads_no_clock_and_nothing_of_the_ledger` |
+| V2-14 | pass | `test_the_list_gives_each_vendor_its_standing` |
+| V2-15 | pass | `test_a_vendors_records_and_years` |
+| V2-16 | pass | `world/tests/test_vendor_year_payments.py::test_a_years_payments_are_the_worlds_by_association` |
+| V2-17 | pass | `test_a_bills_vendor_carries_its_standing` |
+| V2-18 | pass | `vendors/tests/test_does_not_block.py`: `test_a_standing_does_not_block_a_bill`, `test_no_command_of_the_ledger_reads_a_vendors_record` |
+| V2-19 | pass | `test_the_readings_change_nothing`, `vendors/tests/test_settings.py::test_the_settings_are_the_specs`, with `test_registry.py::test_the_classifications_and_the_kinds_are_written_once_in_each_place` |
+| V2-20 | pass | `world/tests/test_vendor_records_load.py::test_world_vendor_records_load_and_verify`, with `test_load_vendor_records_needs_its_files_and_the_worlds_own_records` and `test_load_vendor_records_stops_at_a_refusal` |
+| V2-21 | pass | `test_verify_vendor_records_sees_each_difference` |
+| V2-22 | pass | `scripts/check_vendor_records.sh` inside `make check`: see "The gates" |
+| V2-23 | pass | `world/tests/test_vendor_records_demo.py` (its two tests), `world/tests/test_load_demo.py`, `world/tests/test_hosting_procedure.py` |
+| V2-24 | pass | `make check-prod`: see "The gates" |
+| V2-25 | pass | `today.test.ts` (four tests), and `times.test.tsx`: "the reader's day is the day of the clock in the reader's zone" |
+| V2-26 | pass | `pages/Vendors.test.tsx`: "the standing of each vendor is a pill with its words, or an empty cell"; "Show and As of are kept in the address, with the search, and the list is asked with them"; the three cases of an `on` that is no day; "under Needs attention an empty list says that no vendor needs attention" |
+| V2-27 | pass | `pages/Vendor.test.tsx`: the cases of the standing in its place; "the three cards of what is on file, their columns, their days and their states"; "the seven classifications in words, and the one line of an empty card"; "the card of a year: the threshold, each association's row, the sum and the limits"; the cases of the tax form's line; "the year, the bills' filter and the day keep each other in the address" |
+| V2-28 | pass | `pages/Vendor.test.tsx`: the cases of who is offered the buttons; "each form sends its one command, and a carried-out command closes the form and reads the vendor again"; "a refusal keeps the form and says why, and an unchanged form is sent again under its key" |
+| V2-29 | pass | `pages/Bills.test.tsx`: "a bill's row carries its vendor's mark after the link, and no other row changes"; "the confirmation carries the mark, and says before a payment that it is not refused"; "a marked bill is approved and paid as any other, with today's payload"; the cases of the day the list is asked with |
+| V2-30 | pass | `states.test.ts`, `pills.test.tsx`, `look.test.tsx`, `styles.test.ts`, `commands.test.ts`, `pages/AuditLog.test.tsx`, `words.test.tsx`, and `tsc` for `api/commands.typecheck.ts` |
+| V2-31 | pass | `web/e2e/zz-vendor-records.spec.ts`, four tests, in the gate's world |
+| V2-32 | pass | `web/e2e/zz-look.spec.ts` ("photographs the vendors' records" and its last test), `zz-words.spec.ts`, `zz-vendors.spec.ts` |
+| V2-33 | pass | `ledger/tests/test_vendor_standing_api.py::test_attention_keeps_a_vendor_that_is_not_active` |
+| V2-34 | pass | `vendors/tests/test_standing.py::test_the_rule_answers_at_the_end_of_the_calendar`, `ledger/tests/test_vendor_standing_api.py::test_the_readings_answer_for_the_last_day` |
+| V2-35 | pass | `world/tests/test_vendor_records_load.py::test_the_load_records_as_the_system_actor` |
+| V2-36 | pass | `pages/Bills.test.tsx`: the cases of the day the list is asked with, an `?on=` in the page's own address among them |
+| V2-37 | pass | `make check` from a clean state: see "The gates" |
 
 ## Figures worked out again
 
@@ -74,11 +119,13 @@ No reading reads a clock, writes a row or takes a lock: `test_no_reading_reads_a
 1. **`web/src/words.test.tsx` holds three counts rule 4 does not name**: `:235` and `:248`, two entries for each command, and `:251`, the choices of the filter. See "Edits to existing tests".
 2. **A vendor's page is drawn by its existing tests with no session**, and their lists of requests are held: so the page cannot ask who is signed in. It reads the session the app already holds (decision log 0062, item 30).
 3. **`docs/specs/d1-look-of-the-screens.md` holds none of the three amendments** of "Amendments to the look spec". They are the founder's session's to make at the merge, and their absence is no finding.
-4. Every file and line of the spec's "Current State" that the build met was where the spec says.
+4. **`web/e2e/zz-words.spec.ts` reads the head of the vendors' table at `:570` without waiting for the table.** The spec's rule 4 names `:213` and `:573` of that file and takes the test to pass otherwise; it did not, on a busy laptop. See "Deviations", item 1.
+5. **On the list of the bills a vendor's cell does not wrap for a role that is offered the ticks**: the rule that keeps an invoice number on one line counts from the row's start, and with the column of ticks it lands on the vendor. So a mark beside the name widened the table (decision log 0062, item 49). The rule is `main`'s and was left as it is.
+6. Every other file and line of the spec's "Current State" that the build met was where the spec says.
 
 ## Edits to existing tests
 
-Every edit is one rule 4 names, but for those of the last two tables. The lines are those of the file on `main` at `5eae4c1`.
+Every edit is one rule 4 names, but for those of the last three tables. The lines are those of the file on `main` at `5eae4c1`.
 
 | File | Lines | What changed | Reason |
 |---|---|---|---|
@@ -160,6 +207,12 @@ Every edit is one rule 4 names, but for those of the last two tables. The lines 
 | | 248 | `toHaveLength(96)` to `toHaveLength(102)` | one name as stored under each of those entries |
 | | 251 | `8 + 49` to `8 + 52` | the choices of the two filters of the Audit log: three commands more in **Action** |
 
+**A repair of a test of `main`, outside rule 4's list, allowed by the founder's session on 2026-11-29.** It adds a wait and one thing more that is held, the seven columns, and weakens nothing. What was measured is under "Deviations", item 1.
+
+| File | Line | What changed | Reason |
+|---|---|---|---|
+| `web/e2e/zz-words.spec.ts` | after 569 | one new line, `await expect(main.locator("table thead th")).toHaveCount(7);` | the test read the head of the vendors' table at `:570` before the list was answered |
+
 **Lines outside rule 4's list that are no assertion of a test**, each made because a new test or a named edit needs it. None changes what an existing test holds.
 
 | File | Line | What changed | Reason |
@@ -188,7 +241,95 @@ COUNTS-PENDING
 
 ## Deliberate breaks
 
-BREAKS-PENDING
+Each break was made alone in the worktree, the named test was run and seen to fail for the break's own reason, and the tree was restored with `git checkout`; no gate was running. A break of the migration was run on a test database built anew with the break in it, and the database was built again after. The 44 of the spec are numbered as the spec numbers them; a letter marks a second form of one, or a part of one. What each test printed is kept under `var/breaks/`, which git ignores.
+
+**What the breaks found.**
+
+- **Break 20 passed the test of V2-16.** A payment counted in the year of its invoice's day was caught by the test of V2-15 and not by `test_vendor_year_payments.py`: every payment that test replayed, through two days of 2025, paid an invoice of 2025, so the two years were one. The test now takes the third association of the small world over the year's end, through 2026-01-15, with the months of 2026 opened, where payments of 2026 pay invoices of 2025, and holds each year to its own threshold (`ecb45a5`). Break 20 was made again and the test failed on `vendor-001`: the answer begins with 2025, at 24,075.71, where 2026 is due before a 2025 of 23,510.70. Breaks 23 and 24 were made again against it too, and failed.
+- **A refusal told against the day of payment passed the body of the test of V2-18.** Break 26 itself is caught twice, but in the fixture, which pays a bill before it records a tax form, so the body of `test_a_standing_does_not_block_a_bill` did not run. A second form, 26b, refuses a payment to a vendor whose cover has ended on the day of payment. Against the test as it was, only the scan of the ledger's commands failed: the test paid its bills in March 2025, when no cover of its vendors had ended. The test now pays five bills more, of vendors that stand in each state that is not good on that very day (`a1fedbb`). Break 26b was made again and the body failed: "insurance_expired: on the day of payment" ends `rejected_invalid`.
+- **Break 18 as first written raised an error** and so showed nothing: it filtered the cut page and then took the cursor from an empty one. Written again so that the cursor is the cut page's, the test failed as the criterion says, with pages of 5 where 15, 15 and 11 are due.
+- **Break 40b changes nothing a reading answers.** Thirty days added to the day in the statement's condition do not overflow in Postgres, whose days go on past 9999-12-31, and the condition selects the same vendors. Only the test that reads the condition's text sees it. It is recorded and is no finding: the spec's break 40 is the rule in Python, which overflows and is caught.
+- **Break 29 was made by the gate's own lines, run by hand** in the order `make -n check` prints for the changed `Makefile`: the six scripts before the browser files, then the browser files, 495 seconds in all. The types and the tests, which the order of the two lines does not touch, were not run.
+- **Breaks 24 and x20 were made in a browser too**, with the development server reading the changed file: `zz-vendor-records.spec.ts` failed on the threshold's sentence, 2,000.00 where 600.00 is due, and on the mark's place.
+
+**The spec's 44**, each made and each caught.
+
+| # | The break | The test that failed | What it said |
+|---|---|---|---|
+| 1 | a draw skipped for a vendor whose trade has no license | `test_draw_order`, `test_the_five_are_what_the_founder_should_see` | the tenth draw of the first such vendor is another vendor's; the hash of the draws is not `876e565f…` |
+| 2 | the vendor with no tax form given one | `test_rows_follow_the_draws_and_the_rules` | seed 1, small: a tax form's line for `vendor-009` where the rules give none |
+| 3 | a policy number written without `DEMO-` | `test_nothing_real_in_vendor_records` | `GL-222869` is not `DEMO-GL-` and six digits |
+| 4 | a field `taxpayer_number` added to a line | `test_nothing_real_in_vendor_records` | the line `vendor-001:tax-form:1` holds a name more |
+| 5 | `random.random` used for one draw | `test_the_module_keeps_the_worlds_rules` | "draws with random" |
+| 6 | the pinned hash left as it was after a rule changed (tax forms of 2023) | `test_build_vendor_records_checks_the_pinned_hash` | the file's hash is not the pinned one |
+| 7 | `agent_may_execute` left at its default on `record_vendor_license` | `test_only_a_person_records`, `test_registry_holds_the_three_commands` | the command's `agent_may_execute` is true |
+| 8 | `read_only` added to the roles of `record_vendor_insurance` | the same two | `executed` for the read-only user where `denied_permission` is due; the roles hold one more |
+| 9 | the trigger that refuses an update left off `vendor_license` | `test_rows_cannot_be_changed_by_the_owner_role`, `test_triggers_and_privileges_exist` | the owner's `UPDATE` did not raise; the table's triggers are one short |
+| 10 | the same-company reference left off `vendor_license` | `test_a_row_keeps_the_rules`, `test_the_tables_are_fenced`, `test_triggers_and_privileges_exist` | a license of another company's vendor did not raise; `vendor_license_vendor_id_same_company` is not among the constraints |
+| 11 | the fence not forced on `vendor_tax_form` | `tenancy/tests/test_fence.py::test_rls_every_fenced_table`, `test_triggers_and_privileges_exist` | "vendor_tax_form: row-level security is not forced" |
+| 12 | license expired put before insurance expired | `test_each_state_and_their_order` | the pair of the two gives `license_expired` |
+| 13 | a certificate taken as expired on its last day | `test_each_state_and_their_order` | `insurance_expired` where `insurance_expiring` is due |
+| 14 | "soon" by `<` for `<=` | `test_each_state_and_their_order` | `good` on the thirtieth day |
+| 15 | the row with the latest day made to stand, in the statement | `test_the_three_readings_give_one_standing` | "insurance_expired: the newer row" reads `good` on the list |
+| 15b | the same in the rows a vendor's reading works from | `test_the_three_readings_give_one_standing` | "good: renewed" reads `insurance_expired` on its page |
+| 16 | the condition written out again in the list's statement, without the two expiring states | `test_the_three_readings_give_one_standing` | the two vendors that expire soon are missing under `attention` |
+| 17 | `CURRENT_DATE` where `on` is left out | `test_no_reading_reads_a_date_of_today` | `current_date` is in the list's statement |
+| 18 | `attention` applied after the page is cut | `test_the_list_gives_each_vendor_its_standing` | pages of 5 where 15, 15 and 11 are due |
+| 19 | a second statement for the standing of the list | `test_the_list_gives_each_vendor_its_standing` | 2 statements where 1 is due |
+| 20 | a payment counted in the year of its invoice's day | `test_a_vendors_records_and_years`, and `test_a_years_payments_are_the_worlds_by_association` once strengthened | the row of 2026 stands in 2025; for `vendor-001` one year where two are due |
+| 21 | `reached` by "more than" | `test_a_vendors_records_and_years` | the row that pays exactly the threshold reads not reached |
+| 22 | the verdict worked out from the company's total and given to every row | `test_a_vendors_records_and_years` | a row under the threshold reads reached |
+| 22b | the same on the page: every row's verdict from the year's sum | `Vendor.test.tsx`: "the card of a year: the threshold, each association's row, the sum and the limits" | a row under the threshold reads "Reached" |
+| 23 | one association's payments counted in another's row | `test_a_vendors_records_and_years`, `test_a_years_payments_are_the_worlds_by_association` | a row holds the first row's amount |
+| 24 | the threshold of 2026 held against the payments of 2025 | `test_a_vendors_records_and_years`, `test_a_years_payments_are_the_worlds_by_association`, and in a browser `zz-vendor-records.spec.ts` | the year's threshold is another year's, or none |
+| 25 | a fifth statement for the years | `test_a_vendors_records_and_years` | 5 statements where 4 are due |
+| 26 | `pay_vendor_bill` made to refuse a vendor with no tax form | `test_does_not_block.py`, both tests | the fixture's own payment ends `rejected_invalid`, `no_tax_form`; `pay_vendor_bill.py` imports `vendors.models` |
+| 26b | `pay_vendor_bill` made to refuse a vendor whose cover has ended on the day of payment | `test_a_standing_does_not_block_a_bill` once strengthened, and the scan | "insurance_expired: on the day of payment" ends `rejected_invalid` |
+| 27 | the load's key built with a number of the run in it | `test_world_vendor_records_load_and_verify` | the first key is not `world:1:small:record_vendor_tax_form:vendor-001:tax-form:1` |
+| 28 | `verify_vendor_records` that does not look for a row the file does not hold | `test_verify_vendor_records_sees_each_difference` | with one line less in the file it names one problem, and not the row |
+| 29 | the new script put after the browser files | the browser files, run after the six scripts before them in the order `make -n check` prints for the changed `Makefile`: 8 failed and 50 passed. Of the earlier files `invoice-inbox.spec.ts`, "a manager approves the agent's coding and finds the bill"; then `zz-vendors.spec.ts`, the four tests of `zz-vendor-records.spec.ts` and two of `zz-look.spec.ts` | the bill's cell reads "Gonzalez, King and Dodson No tax form on file" and no cell has the vendor's name alone; the chosen vendor's cell under **Standing** is not empty; 50 rows under "Needs attention" where 5 are due |
+| 30 | the two steps put before the close desk's | `test_the_two_steps_are_the_demos_last`, and 54 tests of `test_load_demo.py` | the last two steps are the close desk's |
+| 31 | a `new Date` written in `Vendors.tsx` in the place of `today()` | `today.test.ts`: "today.ts and the three pages name no Date", and ten tests of `Vendors.test.tsx` | `Vendors.tsx` matches `Date`; the list is asked with the machine's day and not the test's |
+| 32 | "Active" written again for a vendor in good standing | `Vendors.test.tsx`: "the standing of each vendor is a pill with its words, or an empty cell", and the list's first test | the cell reads "Active" where it is empty |
+| 33 | a verdict written in the row "All associations" | `Vendor.test.tsx`: "the card of a year…" | the last row's third cell is not empty |
+| 34 | a form open when the page opens | `Vendor.test.tsx`: "the buttons that open a form, for admin", for manager, for accountant, and the two tests of the forms | a form where none is due |
+| 35 | "Record payment" disabled for a bill that carries a mark | `Bills.test.tsx`: "a marked bill is approved and paid as any other, with today's payload" | the button is disabled |
+| 36 | the mark drawn green, by a class written in the page | `pills.test.tsx`: "a standing is an amber pill on its three pages…", and two tests of `Bills.test.tsx` | the pill's class is not the table's |
+| 37 | `attention` made to leave out a vendor that is not active | `test_attention_keeps_a_vendor_that_is_not_active` | "Idle Without A Form" is missing |
+| 38 | the Bills page taking `on` from its own address | `Bills.test.tsx`: the four cases of "the address … asks the list with today's day and no other" | the list is asked with the address's day |
+| 39 | the load recording as the company's admin | `test_the_load_records_as_the_system_actor` | the entries' actor is a staff member |
+| 40 | thirty days added to `on` in the rule | `test_the_rule_answers_at_the_end_of_the_calendar`, `test_the_readings_answer_for_the_last_day` | `OverflowError: date value out of range` |
+| 40b | the same in the statement's condition | `test_the_days_that_count_as_soon_are_read_when_asked` alone | the condition's text; no reading answers otherwise |
+| 41a | the done phrase of `record_vendor_license` written as its proposed phrase | `commands.test.ts`: "the phrases are the spec's, each of a form, and no two alike" | the table is not the spec's |
+| 41b | "certificate" dropped from the two phrases of `record_vendor_insurance` | the same test | the same |
+| 41c | `record_vendor_tax_form` left out of the table | `tsc` | `error TS2741: Property 'record_vendor_tax_form' is missing` |
+| 42 | the sentence on what "Reached" does not say dropped from the card | `Vendor.test.tsx`: "the card of a year…", and the four cases of the tax form's line | the card's text does not hold the sentence |
+| 43 | "Insurance expired" written as a text of `Bills.tsx` | `states.test.ts`: "no page writes a pill's class or a state's words, and the pages export no table of states", and "a standing and a record's state are the table's…" | `src/pages/Bills.tsx` is among the files that write a state's words |
+| 44 | "Standing as of" given the page's own day | `Vendor.test.tsx`: the eight cases of "the standing …, in its place" | the line reads the day asked with and not the answer's |
+
+**The build's own breaks**, beside the spec's, numbered as they were written; two numbers were never used.
+
+| # | The break | The test that failed | What it said |
+|---|---|---|---|
+| x1 | the reader's day read in UTC | `times.test.tsx`: "the reader's day is the day of the clock in the reader's zone", and two tests of `today.test.ts` | 2026-12-16 where 2026-12-15 is due |
+| x2 | every fourth year taken for a leap year | `today.test.ts`: "a text is a day when the calendar holds it" | 1900-02-29 is taken for a day |
+| x3 | a tax form always on file, in the statement | `test_the_condition_is_the_rule`, `test_the_three_readings_give_one_standing` | `good` where `no_tax_form` is due |
+| x4 | the link back to the list loses the day | `Vendor.test.tsx`: "the year, the bills' filter and the day keep each other in the address" | `/vendors` where `/vendors?on=2026-11-28` is due |
+| x5 | choosing a year drops the rest of the address | the same test | the address has lost the bills' filter and the day |
+| x6 | a form printed on paper | `styles.test.ts`: "the rules of the vendors' records hide a form on paper, write no colour and reach no other page" | `.vendor-record .record-form` is not hidden on paper |
+| x7 | the load does not hold the file to what `world.json` gives | `test_load_vendor_records_needs_its_files_and_the_worlds_own_records` | a changed file is loaded, with exit 0 |
+| x8 | the days that count as soon written in the answer | `test_the_three_readings_give_one_standing` | `soon_days` 30 where the setting says 45 |
+| x9 | the line before a payment counts every bill of the confirmation | `Bills.test.tsx`: "the confirmation carries the mark, and says before a payment that it is not refused" | "3 bills here…" where "2 bills here…" is due |
+| x10 | `--expect-replay` not looked at | `test_world_vendor_records_load_and_verify`, `test_verify_vendor_records_sees_each_difference` | the check exits 0 after a load that executed |
+| x11 | the name's link always carries a day | four tests of `Vendors.test.tsx` | the link holds a day the address does not |
+| x12 | an association's rows by year not added up | `test_a_vendors_records_and_years` | the table by association holds one year's amounts |
+| x14 | a row's state worked out whether or not the row stands | `test_each_state_and_their_order`, `test_a_vendors_records_and_years` | `expired` where `replaced` is due |
+| x16 | the demo's 61st step writes no report | `test_the_two_steps_are_the_demos_last` | the step names no report |
+| x17 | `attention` answered without a day | `test_the_list_gives_each_vendor_its_standing` | 200 where 422 is due |
+| x18 | a vendor asked for with no day | nine tests of `Vendor.test.tsx` | the request holds no `on` |
+| x19 | a field of text in the tax form's payload | `test_payload_rules`, `test_registry_holds_the_three_commands` | a payload with a note is carried out; the payload's names hold one more |
+| x20 | a bill's mark beside the vendor's name again | `styles.test.ts`, and in a browser `zz-vendor-records.spec.ts`: "a bill of a vendor with no tax form carries the mark, and paying it is not refused" | `inline-flex` where `flex` is due; the mark's top stands above the name's foot |
+| x21 | the fields of a row left at their own heights | `styles.test.ts` | no height of 38px |
 
 ## The gates
 
@@ -196,13 +337,28 @@ GATES-DETAIL-PENDING
 
 ## The photographs
 
-PHOTOGRAPHS-PENDING
+The photographs were looked at three times: after the first whole gate, after the repairs the look asked for, and after the last gate, whose files are the ones described here. They were taken in the zone of Los Angeles, as the admin, on 2026-11-29.
+
+- **`48-vendors-attention`**, the list as of Dec 15, 2026 under "Needs attention". Five rows in the order of their names, each with an amber pill under **Standing**: Benjamin, Tucker and Moore, "No tax form on file"; Chan-Mitchell, "License expired"; Collins, Johnson and Bryant, "Insurance expired"; Reid, Scott and Cunningham, "License expires within 30 days"; Robinson Group 2, "Insurance expires within 30 days". **Show** and **As of** stand side by side under the search, their labels on one line. The amounts stand as they did, with an empty cell for nothing.
+- **`49-vendor-records`**, Collins, Johnson and Bryant as of that day, whole. Under the line of the trade the amber pill "Insurance expired", and under it in quiet words "Standing as of Dec 15, 2026". The four figures as before. **Tax form**: one row, Oct 11, 2024, "Individual or sole proprietor", "On file" in plain words. **Insurance**: General liability, Fenwright Surety Mutual, `DEMO-GL-458311`, Jun 30, 2026, and "Expired" as an amber pill. **Licenses**: two rows of `DEMO-LIC-408515`, "In force" and "Replaced", in plain words. Each of the three cards ends in its button, on the surface with a border. **Year** 2025 above **Payments by year**: the sentence of the threshold, 600.00 for each association that pays, and under it in quiet words where it was read and that it is a setting; one row, Taylor Homeowners Association, 2,373.80, "Reached" in plain words; "All associations", 2,373.80, on the ground of a row of totals with an empty cell under the verdict; "Tax form: On file, received Oct 11, 2024"; and the sentence that "Reached" says nothing of whether a payment is to be reported. The cards by association, by month and of the bills follow as they were.
+- **`50-bills-standing`**, the bills of Taylor Homeowners Association, whole, and **`04-bills`**, the same page as the window shows it. The row of Feb 24, 2025, 891.65, has "No tax form on file" as an amber pill under the name Benjamin, Tucker and Moore; no other row has a mark. All ten columns are in view, the buttons of **Action** among them.
+- **`21-vendors`**: every vendor as of the day the photograph was taken, Nov 29, 2026. The column reads **Standing** and is empty but for Benjamin, Tucker and Moore; no "Active" stands anywhere.
+- **`22-vendor`**, Salazar and Sons: "In good standing" in plain words where "Active" stood, "Standing as of Nov 29, 2026" under it, and the cards of the tax form and the insurance in the window, with their buttons.
+- **`34-bills-confirmation`**, the confirmation to pay two bills: neither vendor carries a mark, so the page is as it was, with no line under the table.
+- **`36-bills-small`**: as it was; the marked row is below the window.
+
+**What the look asked for, and got** (`fcb9b82`, decision log 0062, items 49 and 50):
+
+- After the first gate the mark stood beside the vendor's name, and the list of the bills was 108px wider than its card at 1440px: the column **Action** was out of view until the card was scrolled. Measured in a browser: the table 1,222px in a card of 1,114px, and 1,114px with the mark hidden. The mark now stands under the name and the table is 1,114px.
+- "Show" stood 4px lower than "As of": a day's field is 41px high by itself, a choice's 37px and a text's 39px. The three forms of a vendor's page had the same fault, seen on a photograph taken apart from the list, with the three forms open. The fields of a row now have one height.
+
+A photograph of the forms is not among the fifty: no photograph of the list opens a form.
 
 ## Proposed text for `CLAUDE.md`
 
 The build did not change `CLAUDE.md`. The spec's proposed text stands as the spec writes it, brought up to what was built in these places.
 
-**A section, "Vendor record rules":** the spec's nine rules, with these words for what was built:
+**A section, "Vendor record rules":** the spec's nine rules, with these words for what was built, and two more, 10 and 11, for what the build met:
 
 1. A tax form, an insurance certificate and a license of a vendor are each recorded once and never changed or deleted. A newer one is a new row, and of a kind of cover, of a license number and of a vendor's tax forms the row recorded last stands, which is the row with the greatest id.
 2. Only a person records one. An agent may propose one and no more, whatever level is set.
@@ -214,6 +370,7 @@ The build did not change `CLAUDE.md`. The spec's proposed text stands as the spe
 8. The thresholds, the tax classifications and the days that count as soon are settings, in `server/vendors/settings.py`, each written once with the name of what it was read in. The founder's session read the two thresholds and the seven classifications in the IRS's own text on 2026-11-29. Whoever changes one, or adds a year, holds it against that text first, and a year nobody has read has no row. The seven classifications stand in the migration and in the command's payload as well: a change to them is a migration.
 9. The world's vendor records are made up, written for this project. Every policy and license number begins `DEMO-`, and every carrier is one of the world's made-up insurers.
 10. A vendor's page reads who is signed in from the session the app holds and asks nothing: its tests draw it without one, and a page drawn so offers no button.
+11. On the list of the bills a vendor's mark stands under the vendor's name, a block of its own, and beside the name in the confirmation: beside the name on the list it makes the table wider than its card, and the row's button leaves the view. A browser test holds the button inside the card at 1440px.
 
 **Vendor page rule 1**, in the place of its two sentences: "The endpoints of `server/ledger/vendors_api.py` read and write nothing. They read no `created_at`, no audit entry and no date of today: every figure is worked out from the stored days and amounts, and a standing from the stored days and the day a request hands in, so a replayed world reads the same on any day for the same request."
 
@@ -239,8 +396,27 @@ The build did not change `CLAUDE.md`. The spec's proposed text stands as the spe
 
 ## Deviations
 
-DEVIATIONS-PENDING
+From the spec and from the rules of the task, each one.
+
+1. **A repair of a test of `main`, and not of this piece.** `web/e2e/zz-words.spec.ts` gains one line after `:569`, `await expect(main.locator("table thead th")).toHaveCount(7);`, outside rule 4's list and allowed by the founder's session on 2026-11-29. The test waited for the heading "Vendors" and then read the head of the table at once, with a read that does not wait; the page draws its table only once the list is answered, so the test had read too early since it was written and lost when the laptop was busy. Measured with the sibling's gate running beside this one: the table came 20 to 50 ms after the heading and the read 3 ms after it, in 8 of 8 loads; the test as committed failed 3 times of 4, and failed the same way with the page as `main` has it put in this piece's place; with the line it passed 4 times of 4. The list's request takes 5 to 10 ms on the server with `on` and without. The line belongs in the spec's rule 4 or in the record of the merge, which is the founder's session's to write.
+2. **Three counts of `web/src/words.test.tsx` outside rule 4's list**, `:235`, `:248` and `:251`, allowed by the founder's session on the same day: see "Edits to existing tests".
+3. **Lines outside rule 4's list that are no assertion of a test**: new import lines, two reflows of the formatter and two comments, listed in the same place.
+4. **The first whole `make check` failed**, exit 2 after 1,353 seconds, in the browser files, with everything before them passed: 55 passed and 3 failed. Two were faults of the new browser file, a label that named the year's field and the table under it, and a press on forms that had gone; the third was the words file's early read. All three were repaired (`18c6a1f`) and the gate was run again whole from a clean state, on the tree as it then stood.
+5. **Break 29 was made by the gate's own lines, run by hand** in the order the changed `Makefile` prints, from `scripts/check_full_world.sh` to the browser files, and not by a whole `make check`: the types and the tests, which the order of the two lines does not touch, were left out.
+6. **The test of V2-16 replays three associations**, where the criterion names two: the third goes over the year's end (decision log 0062, item 51). The two of the criterion are replayed as it says.
+7. **One traceback printed the development database's password for the app role**, the default of `.env.example`, when tests were started before the test database had been built again after a gate. Nothing else of the environment was printed, and `.env` was never read or printed.
+8. **Scratch in the worktree, none of it committed.** A browser file of the build's own stood in `web/e2e/` for three short runs, to time the list and to measure the bills' table and the fields; and `Vendors.tsx` as `main` has it, read with `git show`, stood in the place of this piece's for two runs. Each was taken out again before anything else was done. No other checkout was read or run.
+9. **The spec's Current State**: the three places listed under "Where the code differed from the spec's Current State".
+
+Nothing else departs from the spec or the rules: no file outside the closed lists was changed, no test was weakened, skipped or deleted, no dependency was added, the four lock and manifest files are as they were, and the two generated files changed by `make types` alone.
 
 ## Not verified
 
-NOT-VERIFIED-PENDING
+- **The two thresholds and the seven classifications against the IRS's own text.** The founder's session read them, as the spec says; the build opened no site and holds them only to the spec.
+- **That no carrier's name is a real insurer's.** The names are put together from made-up parts by the world's rules; no site and no register was looked at.
+- **A hosted copy.** No release was run at a host. `make check-prod` is what shows the two steps on the production image, on a copy that holds nothing and on one that holds the demo.
+- **A browser other than Chromium, a real telephone, a real printer and a screen reader.** The small window and the paper are Chromium's emulation, and the reading order was held by the tests' roles and names only.
+- **`make check-years`.** Not run: the piece changes neither the replay, an oracle, a verify command of the ledger nor `prove_years`.
+- **The words test of `main` on `main`.** That `web/e2e/zz-words.spec.ts` loses its race with the page as `main` has it was shown in this worktree, with that page put in the place of this piece's and two exports added so that the app loads; no other checkout was read or run.
+- **How long the list's statement takes with far more vendors than the world's 122.** It was measured once on the development database, 1.5 ms for a page of 50; the tests count statements and measure no time.
+- **A second reader's eye on the photographs.** They were looked at by the build alone.
