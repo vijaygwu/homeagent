@@ -701,7 +701,7 @@ test("the address holds the search, the order and the tab, and each keeps the ot
 
 // protects=U1-9: reached by the header's link, the list says what a person is choosing for and each name opens that tab of its association; any other `tab` is read as none;
 // fails_when=with `?tab=bank` the sentence is missing or a name leads to another page than the bank's, the sentence does not name the tab by its own words, or with an unknown `tab` or none a sentence is shown or a name leads anywhere but to the trial balance;
-// no_claim=five rows, stubbed; the seven tabs are the shell's own list.
+// no_claim=five rows, stubbed; the eight tabs are the shell's own list.
 test("with a tab in the address each name leads to that tab, and any other tab is read as none", async () => {
   answerWith(FIVE);
   const links = () =>
@@ -717,6 +717,7 @@ test("with a tab in the address each name leads to that tab, and any other tab i
     ["bank", "Bank"],
     ["trial-balance", "Trial balance"],
     ["bills", "Bills"],
+    ["close", "Close"],
     ["statements", "Statements"],
     ["board-packets", "Packets"],
     ["owners", "Owners"],
