@@ -9,6 +9,8 @@ import {
 } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords } from "../dates";
+import { pillClass, SECTION } from "../states";
 
 type DocumentList = components["schemas"]["DocumentListOut"];
 type DocumentItem = components["schemas"]["DocumentItemOut"];
@@ -327,7 +329,9 @@ export function Documents() {
               <span className="hit-section">
                 {hit.replaced && (
                   <>
-                    <span className="replaced pill grey">Replaced</span>{" "}
+                    <span className={`replaced ${pillClass(SECTION.replaced)}`}>
+                      {SECTION.replaced.text}
+                    </span>{" "}
                   </>
                 )}
                 {hit.number} {hit.heading}
@@ -378,7 +382,7 @@ export function Documents() {
         <p className="document-meta">
           <span>{kindLabel(data.kind)}</span>
           {" · "}
-          <span>{data.effective_date}</span>
+          <span>{dayInWords(data.effective_date)}</span>
         </p>
         {data.sections.map((section) => (
           <DocumentSectionView

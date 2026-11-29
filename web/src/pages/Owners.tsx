@@ -3,9 +3,12 @@ import { useRef, useState } from "react";
 import { useParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { signInAddress } from "../portal/company";
 import { useSession } from "../session";
+import { OWNER_ACCESS, pillClass, type State } from "../states";
+import { utcDay } from "./packetText";
 
 type Owner = components["schemas"]["OwnerOut"];
 type OwnerPage = components["schemas"]["OwnerPage"];
@@ -48,31 +51,39 @@ function refusalText(status: number, errorCode: string | undefined): string {
   return NOT_SAVED;
 }
 
-/** The day part of a time written as ISO 8601 in UTC. */
+/** The day a link expires, in words: the UTC day of the time the server
+ * sends, as it always was. The page shows no time of day. */
 function dayOf(time: string): string {
-  return time.slice(0, 10);
+  return dayInWords(utcDay(time));
+}
+
+/** The state of an owner's access, as the one table has it; null for an
+ * owner who is invited, whose sentence is no state and has no pill. */
+function accessState(owner: Owner): State | null {
+  if (owner.portal === "invited" && owner.invite) {
+    return null;
+  }
+  if (owner.portal === "active") {
+    return OWNER_ACCESS.active;
+  }
+  if (owner.portal === "disabled") {
+    return OWNER_ACCESS.disabled;
+  }
+  return OWNER_ACCESS.none;
 }
 
 function accessText(owner: Owner): string {
   if (owner.portal === "invited" && owner.invite) {
     return `Invited, link expires ${dayOf(owner.invite.expires_at)}`;
   }
-  if (owner.portal === "active") {
-    return "Active";
-  }
-  if (owner.portal === "disabled") {
-    return "Disabled";
-  }
-  return "No login";
+  return accessState(owner)?.text ?? "";
 }
 
-/** The colour of the pill a state of access is shown in; a sentence that
+/** The class of the pill a state of access is shown in; a sentence that
  * begins "Invited" has none. */
 function accessPill(owner: Owner): string | null {
-  if (owner.portal === "invited" && owner.invite) {
-    return null;
-  }
-  return owner.portal === "active" ? "pill green" : "pill grey";
+  const state = accessState(owner);
+  return state === null ? null : pillClass(state);
 }
 
 async function postInvite(

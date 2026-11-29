@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { monthInWords } from "../pages/packetText";
+import { ASSOCIATION_KIND, BOOKS, pillClass, pillOf } from "../states";
 
 type AssociationInView = components["schemas"]["AssociationInViewOut"];
 
@@ -31,17 +32,23 @@ export function associationHeaderKey(associationId: string): string[] {
 function books(association: AssociationInView): ReactNode {
   const { closed_through: closed, open_from: open } = association;
   if (closed === null && open === null) {
-    return <span className="pill grey">No books yet</span>;
+    return (
+      <span className={pillClass(BOOKS.no_books)}>{BOOKS.no_books.text}</span>
+    );
   }
   return (
     <>
       {closed === null ? (
-        <span className="pill grey">No month closed</span>
+        <span className={pillClass(BOOKS.no_month_closed)}>
+          {BOOKS.no_month_closed.text}
+        </span>
       ) : (
         <span className="header-fact">{`Closed through ${monthInWords(closed)}`}</span>
       )}
       {open === null ? (
-        <span className="pill grey">No month open</span>
+        <span className={pillClass(BOOKS.no_month_open)}>
+          {BOOKS.no_month_open.text}
+        </span>
       ) : (
         <span className="header-fact">{`Open from ${monthInWords(open)}`}</span>
       )}
@@ -113,7 +120,7 @@ export function AssociationHeader({
       <>
         {/* Text, as the server sent it: never set as HTML. */}
         <h2>{data.name}</h2>
-        <span className="pill grey kind">{data.kind}</span>
+        <span className={`${pillOf(ASSOCIATION_KIND)} kind`}>{data.kind}</span>
         <span className="header-fact">
           {data.unit_count === 1 ? "1 unit" : `${data.unit_count} units`}
         </span>

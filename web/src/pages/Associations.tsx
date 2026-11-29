@@ -16,6 +16,7 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { SortArrow } from "../shell/marks";
 import { TABS } from "../shell/Shell";
+import { ASSOCIATION_KIND, BOOKS, pillClass, pillOf } from "../states";
 import { amountText, monthInWords } from "./packetText";
 
 type Row = components["schemas"]["AssociationListItemOut"];
@@ -332,7 +333,9 @@ export function Associations() {
           </Link>
         </td>
         <td>
-          <span className="pill grey kind">{association.kind}</span>
+          <span className={`${pillOf(ASSOCIATION_KIND)} kind`}>
+            {association.kind}
+          </span>
         </td>
         <td>{association.state}</td>
         <td className="number">{association.unit_count}</td>
@@ -359,9 +362,7 @@ function closedThrough(association: Row) {
   if (association.closed_through !== null) {
     return monthInWords(association.closed_through);
   }
-  return (
-    <span className="pill grey">
-      {association.open_from === null ? "No books yet" : "No month closed"}
-    </span>
-  );
+  const state =
+    association.open_from === null ? BOOKS.no_books : BOOKS.no_month_closed;
+  return <span className={pillClass(state)}>{state.text}</span>;
 }
