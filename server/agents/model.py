@@ -27,11 +27,21 @@ token counts, and the rule under HA_TESTING. Every import and every
 construction of the SDK is in this file; the questionnaire's own request,
 instructions and models are in agents/questionnaire_model.py, which
 builds on that class and touches no SDK.
+
+A model may be handed a tracer (agents/tracing.py), and only an eval's run
+on `dev` hands it one. `_parse` then notes each call that was reserved,
+after the call has ended, from what this file already holds: the request
+is built and sent as it is with no tracer, the client is neither wrapped
+nor patched, and nothing the noting raises reaches the caller. With no
+tracer `_parse` is the call and nothing else.
 """
 
+import contextlib
+import hashlib
 import json
 import os
 import re
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, Protocol
@@ -46,6 +56,7 @@ from pydantic import BaseModel
 
 from agents.prices import price_of
 from agents.spend import SpendError, SpendGuard
+from agents.tracing import Call, TracedAgent, Tracer
 
 STAND_IN_MODEL = "stand-in"
 
@@ -55,6 +66,8 @@ STAND_IN_MODEL = "stand-in"
 MAX_TOKENS = 4_000
 TIMEOUT_SECONDS = 120.0
 MESSAGES_PATH = "/v1/messages"
+# The invoice agent's name in a trace.
+AGENT_NAME = "invoice-agent"
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 NoAnswer = Literal["refused", "truncated", "unparsed"]
@@ -185,6 +198,10 @@ PROMPTS: dict[str, Prompt] = {
     "v2": Prompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
 }
 CURRENT_PROMPT = PROMPTS["v2"]
+
+
+def instructions_sha256(prompt: Prompt) -> str:
+    return hashlib.sha256(prompt.instructions.encode("utf-8")).hexdigest()
 
 
 # --- The request ---------------------------------------------------------------
@@ -575,6 +592,24 @@ class Parsed:
     cache_write_tokens: int = 0
 
 
+def _output_json(parsed: Parsed | None) -> Any:
+    """What a trace keeps as a call's output: the parsed output as JSON, or
+    None for a call that raised or a reply that holds no output."""
+    if parsed is None or parsed.output is None:
+        return None
+    return parsed.output.model_dump(mode="json")
+
+
+def _error_text(raised: BaseException) -> str:
+    """How a trace names a call that raised: the error's class, and after
+    it the reason of an error of this project's own, which holds nothing of
+    the SDK's message."""
+    name = type(raised).__name__
+    if isinstance(raised, (ModelError, SpendError)):
+        return f"{name}: {raised.reason}"
+    return name
+
+
 class AnthropicStructuredModel:
     """A model behind the official `anthropic` SDK, asked for one reply in
     one fixed shape. What the two agents' models share.
@@ -585,6 +620,9 @@ class AnthropicStructuredModel:
 
     Under HA_TESTING it can be built only with an HTTP transport handed to
     it, so that no test and no check opens a connection to a model.
+
+    `tracer`, when one is handed in, is told of each call that was reserved
+    once the call has ended. The request is the same with it and without.
     """
 
     def __init__(
@@ -596,6 +634,7 @@ class AnthropicStructuredModel:
         timeout_seconds: float = TIMEOUT_SECONDS,
         max_body_bytes: int | None = None,
         sender: str = "the invoice agent",
+        tracer: Tracer | None = None,
     ) -> None:
         if model_id == STAND_IN_MODEL:
             raise ModelUnavailable("the stand-in is not a model the API serves")
@@ -609,6 +648,7 @@ class AnthropicStructuredModel:
         if not api_key_is_set():
             raise ModelUnavailable("ANTHROPIC_API_KEY is not set")
         self.model_id = model_id
+        self._tracer = tracer
         self._hooks = _GuardHooks(guard, max_body_bytes=max_body_bytes, sender=sender)
         hooks: dict[str, list[Callable[..., Any]]] = {
             "request": [self._hooks.before_request],
@@ -624,6 +664,96 @@ class AnthropicStructuredModel:
         )
 
     def _parse(
+        self,
+        *,
+        purpose: Mapping[str, str],
+        max_tokens: int,
+        system: list[TextBlockParam],
+        user: str,
+        effort: Effort,
+        output_format: type[BaseModel],
+        traced: Callable[[], TracedAgent],
+    ) -> Parsed:
+        """Make one call and say how it ended, as `_call` does. With no
+        tracer this is `_call` and nothing else.
+
+        With a tracer, a call that was reserved is noted once it has ended,
+        however it ended, and then returned or raised as `_call` returned or
+        raised it. A call is reserved when the hooks hold an exchange after
+        it: so there is one note for each `reserved` line of the spend
+        ledger, and none for a call the guard refused or a request that was
+        too large to send. `traced` gives the agent's name and its fixed
+        text's version and hash, and is called only when a call is noted.
+
+        The start is the wall clock's, read before the call; the length is
+        the monotonic clock's."""
+        tracer = self._tracer
+        if tracer is None:
+            return self._call(
+                purpose=purpose,
+                max_tokens=max_tokens,
+                system=system,
+                user=user,
+                effort=effort,
+                output_format=output_format,
+            )
+        started = time.time()
+        began = time.monotonic()
+        parsed: Parsed | None = None
+        raised: BaseException | None = None
+        try:
+            parsed = self._call(
+                purpose=purpose,
+                max_tokens=max_tokens,
+                system=system,
+                user=user,
+                effort=effort,
+                output_format=output_format,
+            )
+            return parsed
+        except BaseException as exc:
+            raised = exc
+            raise
+        finally:
+            seconds = time.monotonic() - began
+            exchange = self._hooks.exchange
+            if exchange is not None:
+                # Noting never raises into a call: whatever building what is
+                # kept, or handing it over, raises is swallowed here, and
+                # the tracer counts one call that could not be noted.
+                noted = False
+                with contextlib.suppress(Exception):
+                    agent = traced()
+                    tracer.record(
+                        Call(
+                            attempt=exchange.attempt,
+                            agent=agent.name,
+                            prompt_version=agent.prompt_version,
+                            fixed_text_sha256=agent.fixed_text_sha256,
+                            model=self.model_id,
+                            max_tokens=max_tokens,
+                            effort=effort,
+                            purpose=dict(purpose),
+                            system=tuple(block["text"] for block in system),
+                            user=user,
+                            output=_output_json(parsed),
+                            no_output=None if parsed is None else parsed.no_output,
+                            error=None if raised is None else _error_text(raised),
+                            stop_reason=exchange.stop_reason,
+                            input_tokens=exchange.input_tokens,
+                            output_tokens=exchange.output_tokens,
+                            cache_read_tokens=exchange.cache_read_tokens,
+                            cache_write_tokens=exchange.cache_write_tokens,
+                            started=started,
+                            seconds=seconds,
+                        )
+                    )
+                    noted = True
+                if not noted:
+                    with contextlib.suppress(Exception):
+                        tracer.missed()
+
+    def _call(
         self,
         *,
         purpose: Mapping[str, str],
@@ -738,8 +868,10 @@ class AnthropicInvoiceModel(AnthropicStructuredModel):
         model_id: str,
         guard: SpendGuard,
         transport: httpx2.BaseTransport | None = None,
+        *,
+        tracer: Tracer | None = None,
     ) -> None:
-        super().__init__(model_id, guard, transport)
+        super().__init__(model_id, guard, transport, tracer=tracer)
 
     def answer(self, request: ModelRequest) -> ModelReply:
         parsed = self._parse(
@@ -749,6 +881,9 @@ class AnthropicInvoiceModel(AnthropicStructuredModel):
             user=user_text(request),
             effort=request.prompt.effort,
             output_format=InvoiceAnswer,
+            traced=lambda: TracedAgent(
+                AGENT_NAME, request.prompt.version, instructions_sha256(request.prompt)
+            ),
         )
         answer = parsed.output if isinstance(parsed.output, InvoiceAnswer) else None
         no_answer: NoAnswer | None
@@ -891,12 +1026,16 @@ def is_live(model_id: str) -> bool:
     return model_id != STAND_IN_MODEL
 
 
-def build_model(model_id: str, guard: SpendGuard | None) -> InvoiceModel:
+def build_model(
+    model_id: str, guard: SpendGuard | None, *, tracer: Tracer | None = None
+) -> InvoiceModel:
     """The model a command asked for by id: the stand-in for `stand-in`,
-    and the real one, behind the spend guard, for anything else."""
+    and the real one, behind the spend guard, for anything else. `tracer`
+    is handed to the real one; only the eval hands one in, and the
+    stand-in, which calls nothing, is never traced."""
     if not is_live(model_id):
         return StandInInvoiceModel()
     if guard is None:
         raise ModelUnavailable("a model that is paid for is called only behind a guard")
     transport = testing_transport if settings.TESTING else None
-    return AnthropicInvoiceModel(model_id, guard, transport)
+    return AnthropicInvoiceModel(model_id, guard, transport, tracer=tracer)
