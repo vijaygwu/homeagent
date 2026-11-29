@@ -2355,6 +2355,209 @@
         "title": "CashParams",
         "type": "object"
       },
+      "CheckRegisterAccountOut": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CodeAndNameOut"
+          },
+          "bank_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankAccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "fund": {
+            "$ref": "#/components/schemas/CodeAndNameOut"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CheckRegisterLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "total_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cents"
+          }
+        },
+        "required": [
+          "fund",
+          "account",
+          "bank_account",
+          "count",
+          "total_cents",
+          "lines"
+        ],
+        "title": "CheckRegisterAccountOut",
+        "type": "object"
+      },
+      "CheckRegisterLineOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "check_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Number"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "entry_date": {
+            "format": "date",
+            "title": "Entry Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "memo": {
+            "title": "Memo",
+            "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "check",
+                  "ach"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "id",
+          "entry_date",
+          "kind",
+          "method",
+          "check_number",
+          "reference",
+          "payee",
+          "invoice_number",
+          "description",
+          "memo",
+          "amount_cents"
+        ],
+        "title": "CheckRegisterLineOut",
+        "type": "object"
+      },
+      "CheckRegisterOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/CheckRegisterAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "max_lines": {
+            "title": "Max Lines",
+            "type": "integer"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "complete",
+          "max_lines",
+          "accounts"
+        ],
+        "title": "CheckRegisterOut",
+        "type": "object"
+      },
       "CloseAccountOut": {
         "properties": {
           "after": {
@@ -6052,6 +6255,144 @@
         "title": "FundBalanceOut",
         "type": "object"
       },
+      "GeneralLedgerAccountOut": {
+        "properties": {
+          "closing_credit_cents": {
+            "title": "Closing Credit Cents",
+            "type": "integer"
+          },
+          "closing_debit_cents": {
+            "title": "Closing Debit Cents",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "credit_cents": {
+            "title": "Credit Cents",
+            "type": "integer"
+          },
+          "debit_cents": {
+            "title": "Debit Cents",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/AccountEntryOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opening_credit_cents": {
+            "title": "Opening Credit Cents",
+            "type": "integer"
+          },
+          "opening_debit_cents": {
+            "title": "Opening Debit Cents",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "asset",
+              "liability",
+              "equity",
+              "revenue",
+              "expense"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "opening_debit_cents",
+          "opening_credit_cents",
+          "debit_cents",
+          "credit_cents",
+          "closing_debit_cents",
+          "closing_credit_cents",
+          "lines"
+        ],
+        "title": "GeneralLedgerAccountOut",
+        "type": "object"
+      },
+      "GeneralLedgerFundOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/GeneralLedgerAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "credit_cents": {
+            "title": "Credit Cents",
+            "type": "integer"
+          },
+          "debit_cents": {
+            "title": "Debit Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "debit_cents",
+          "credit_cents",
+          "accounts"
+        ],
+        "title": "GeneralLedgerFundOut",
+        "type": "object"
+      },
+      "GeneralLedgerOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/GeneralLedgerFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "max_lines": {
+            "title": "Max Lines",
+            "type": "integer"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          }
+        },
+        "required": [
+          "association",
+          "period",
+          "complete",
+          "max_lines",
+          "funds"
+        ],
+        "title": "GeneralLedgerOut",
+        "type": "object"
+      },
       "ImportBankStatementLinePayload": {
         "additionalProperties": false,
         "description": "One line of the statement, as the bank lists it.",
@@ -8304,6 +8645,25 @@
           "vendor"
         ],
         "title": "PayablesItemOut",
+        "type": "object"
+      },
+      "PayeeOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PayeeOut",
         "type": "object"
       },
       "PeriodList": {
@@ -13572,6 +13932,72 @@
         "summary": "Cash"
       }
     },
+    "/api/associations/{association_id}/check-register": {
+      "get": {
+        "description": "The money that left an association's cash accounts in one month:\nevery credit of a fund's cash account dated in the month, whatever\nposted it, by account. A debit is not listed and is set off against\nnothing, so an account's total is its Credits on the trial balance of\nthat month.",
+        "operationId": "ledger_api_check_register",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckRegisterOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Check Register"
+      }
+    },
     "/api/associations/{association_id}/close-desk": {
       "get": {
         "description": "The close desk of one association: its earliest open month, with\nwhat the close checks, each bank account's lines by their places and\nits figures after the prepared steps; and every preparation, the newest\nfirst. An association that is not the company's, or has no ledger,\nanswers 404. Nothing is written and no lock is taken.",
@@ -13729,6 +14155,72 @@
           }
         ],
         "summary": "List Documents"
+      }
+    },
+    "/api/associations/{association_id}/general-ledger": {
+      "get": {
+        "description": "Every account of an association's chart with its month: its row of\nthe trial balance, and under it the lines that row's Debits and Credits\nare made of, as the account's entries give them.",
+        "operationId": "ledger_api_general_ledger",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneralLedgerOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "General Ledger"
       }
     },
     "/api/associations/{association_id}/income-statement": {

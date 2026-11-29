@@ -245,6 +245,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/check-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Register
+         * @description The money that left an association's cash accounts in one month:
+         *     every credit of a fund's cash account dated in the month, whatever
+         *     posted it, by account. A debit is not listed and is set off against
+         *     nothing, so an account's total is its Credits on the trial balance of
+         *     that month.
+         */
+        get: operations["ledger_api_check_register"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/close-desk": {
         parameters: {
             query?: never;
@@ -303,6 +327,28 @@ export interface paths {
          *     paged: an association has few.
          */
         get: operations["documents_api_list_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/general-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * General Ledger
+         * @description Every account of an association's chart with its month: its row of
+         *     the trial balance, and under it the lines that row's Debits and Credits
+         *     are made of, as the account's entries give them.
+         */
+        get: operations["ledger_api_general_ledger"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2859,6 +2905,59 @@ export interface components {
              */
             on: string;
         };
+        /** CheckRegisterAccountOut */
+        CheckRegisterAccountOut: {
+            account: components["schemas"]["CodeAndNameOut"];
+            bank_account: components["schemas"]["BankAccountRef"] | null;
+            /** Count */
+            count: number | null;
+            fund: components["schemas"]["CodeAndNameOut"];
+            /** Lines */
+            lines: components["schemas"]["CheckRegisterLineOut"][];
+            /** Total Cents */
+            total_cents: number | null;
+        };
+        /** CheckRegisterLineOut */
+        CheckRegisterLineOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Check Number */
+            check_number: number | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Kind */
+            kind: string;
+            /** Memo */
+            memo: string;
+            /** Method */
+            method: ("check" | "ach") | null;
+            payee: components["schemas"]["PayeeOut"] | null;
+            /** Reference */
+            reference: string | null;
+        };
+        /** CheckRegisterOut */
+        CheckRegisterOut: {
+            /** Accounts */
+            accounts: components["schemas"]["CheckRegisterAccountOut"][];
+            association: components["schemas"]["AssociationRef"];
+            /** Complete */
+            complete: boolean;
+            /** Max Lines */
+            max_lines: number;
+            period: components["schemas"]["PeriodOut"];
+        };
         /** CloseAccountOut */
         CloseAccountOut: {
             after: components["schemas"]["CloseAfterOut"] | null;
@@ -4461,6 +4560,56 @@ export interface components {
             /** Prior Years Net Cents */
             prior_years_net_cents: number;
         };
+        /** GeneralLedgerAccountOut */
+        GeneralLedgerAccountOut: {
+            /** Closing Credit Cents */
+            closing_credit_cents: number;
+            /** Closing Debit Cents */
+            closing_debit_cents: number;
+            /** Code */
+            code: string;
+            /** Credit Cents */
+            credit_cents: number;
+            /** Debit Cents */
+            debit_cents: number;
+            /** Lines */
+            lines: components["schemas"]["AccountEntryOut"][];
+            /** Name */
+            name: string;
+            /** Opening Credit Cents */
+            opening_credit_cents: number;
+            /** Opening Debit Cents */
+            opening_debit_cents: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "asset" | "liability" | "equity" | "revenue" | "expense";
+        };
+        /** GeneralLedgerFundOut */
+        GeneralLedgerFundOut: {
+            /** Accounts */
+            accounts: components["schemas"]["GeneralLedgerAccountOut"][];
+            /** Code */
+            code: string;
+            /** Credit Cents */
+            credit_cents: number;
+            /** Debit Cents */
+            debit_cents: number;
+            /** Name */
+            name: string;
+        };
+        /** GeneralLedgerOut */
+        GeneralLedgerOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Complete */
+            complete: boolean;
+            /** Funds */
+            funds: components["schemas"]["GeneralLedgerFundOut"][];
+            /** Max Lines */
+            max_lines: number;
+            period: components["schemas"]["PeriodOut"];
+        };
         /**
          * ImportBankStatementLinePayload
          * @description One line of the statement, as the bank lists it.
@@ -5330,6 +5479,16 @@ export interface components {
             /** Owed Cents */
             owed_cents: number;
             vendor: components["schemas"]["StatementVendorOut"];
+        };
+        /** PayeeOut */
+        PayeeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** PeriodList */
         PeriodList: {
@@ -7537,6 +7696,48 @@ export interface operations {
             };
         };
     };
+    ledger_api_check_register: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckRegisterOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     agents_close_api_close_desk: {
         parameters: {
             query?: never;
@@ -7632,6 +7833,48 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_api_general_ledger: {
+        parameters: {
+            query: {
+                period: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralLedgerOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
