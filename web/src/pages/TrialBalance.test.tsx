@@ -211,8 +211,10 @@ test("shows a loading state until the periods and the trial balance arrive", asy
   expect(screen.queryByText("Loading trial balance…")).toBeNull();
 });
 
-// Without ?period= the page shows the latest closed month, with the
-// association's name, the word Closed and one table per fund.
+// Without ?period= the page shows the latest closed month, with the word
+// Closed and one table per fund. The association's name is the header's,
+// above the tabs, which the shell's own test holds: the page has no line
+// with it.
 test("shows the latest closed month, marked Closed and in balance", async () => {
   const { seen } = stubFetch({
     [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
@@ -226,9 +228,13 @@ test("shows the latest closed month, marked Closed and in balance", async () => 
     `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-02`,
   ]);
   expect(screen.getByRole("heading", { name: "Trial balance" })).toBeTruthy();
+  expect(document.querySelector("h2.association-name")).toBeNull();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
+  // The month's field and its two links stand first under the title.
   expect(
-    screen.getByRole("heading", { name: "Abbott Townhomes" }),
-  ).toBeTruthy();
+    screen.getByRole("heading", { name: "Trial balance" }).nextElementSibling
+      ?.className,
+  ).toBe("filters");
   expect(monthSelect().value).toBe("2025-02");
   // A choice reads in words, and keeps the value it had.
   const options = within(monthSelect()).getAllByRole(
@@ -613,10 +619,13 @@ test("the app shows the page at its route to a signed-in user", async () => {
   ).toBeTruthy();
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
-  // The page has no line of links: Associations is in the side navigation,
-  // and the page's two links lead to the months beside the one shown.
+  // The page has no line of links and no line with the association's
+  // name: Associations is in the side navigation, the name in the header
+  // above the tabs, and the page's two links lead to the months beside the
+  // one shown.
   const main = screen.getByRole("main");
   expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
   expect(
     within(main)
       .getAllByRole("link")

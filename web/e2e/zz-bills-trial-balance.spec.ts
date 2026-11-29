@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { associationPath, signInAsAdmin, watchRequests } from "./zz-staff";
+import {
+  associationName,
+  associationPath,
+  signInAsAdmin,
+  watchRequests,
+} from "./zz-staff";
 
 // The Bills page and the Trial balance page in the world as `make check`
 // leaves it (docs/specs/u2-bills-and-trial-balance.md, U2-24). The file
@@ -156,6 +161,28 @@ async function openConfirmation(page: Page): Promise<Locator> {
   return paying;
 }
 
+/**
+ * The page stands under the header of its association, as every page of
+ * an association does: the header above the tabs shows the name, and the
+ * page has no line with the name and no line of links of its own.
+ */
+async function expectUnderTheHeader(page: Page, where: string) {
+  await expect(
+    page
+      .getByRole("region", { name: "Association in view", exact: true })
+      .getByRole("heading", {
+        name: associationName(),
+        exact: true,
+        level: 2,
+      }),
+    where,
+  ).toBeVisible();
+  await expect(
+    page.getByRole("main").locator("h2.association-name, p.page-links"),
+    where,
+  ).toHaveCount(0);
+}
+
 /** The document is no wider than the window. */
 async function expectNoSidewaysScroll(page: Page, where: string) {
   const widths = await page.evaluate(() => ({
@@ -246,8 +273,12 @@ test("the bills that need a person are the world's, and paying asks first", asyn
   await expect(
     page.getByRole("button", { name: "Pay", exact: true }),
   ).toHaveCount(toPay.count);
-  // No line of links.
+  // No line of links and no line with the name: the header above the tabs
+  // names the association, and the three figures stand first under the
+  // title.
   await expect(page.locator("p.page-links")).toHaveCount(0);
+  await expectUnderTheHeader(page, "the bills");
+  await expect(page.locator("main h1 + .bill-figures")).toHaveCount(1);
 
   // The two newest approved bills, ticked: the confirmation, in the place
   // of the list, with the two rows, their total, and the cash account.
@@ -326,6 +357,7 @@ test("at 390 by 844 the two pages fit the window in each of their states", async
   await page.goto(`${under}/bills`);
   await expect(heading(page, "Bills")).toBeVisible();
   await page.locator("table.bills tbody tr").first().waitFor();
+  await expectUnderTheHeader(page, "the bills");
   await expect(page.locator(".bill-figures dd").first()).toBeInViewport();
   await expectNoSidewaysScroll(page, "the bills");
   await expectCardScrolls(page.locator(".table-card"), "the bills");
@@ -347,6 +379,7 @@ test("at 390 by 844 the two pages fit the window in each of their states", async
   await expect(heading(page, "Trial balance")).toBeVisible();
   const operating = page.getByRole("table", { name: "Operating fund" });
   await expect(operating).toBeVisible();
+  await expectUnderTheHeader(page, "a trial balance");
   await expectNoSidewaysScroll(page, "a trial balance");
   await expectCardScrolls(
     page.locator(".table-card").first(),
@@ -428,11 +461,28 @@ test("on paper a trial balance holds its groups and totals, and no entries or li
   expect((await look(month)).border).toBe("1px");
   expect(await look(name)).toMatchObject({ sameColour: false });
 
+  // On a screen the month's links and its field stand first under the
+  // title, and the association's name in the header above the tabs.
+  await expectUnderTheHeader(page, "a trial balance on a screen");
+  await expect(page.locator("main h1 + .filters")).toHaveCount(1);
+  const header = page.getByRole("region", {
+    name: "Association in view",
+    exact: true,
+  });
+  await expect(
+    header.getByRole("link", { name: "Change association", exact: true }),
+  ).toBeVisible();
+
   // On paper.
   await page.emulateMedia({ media: "print" });
   await expect(page.locator("header.app-header")).toBeHidden();
   await expect(heading(page, "Trial balance")).toBeVisible();
-  await expect(main.locator("h2.association-name")).toBeVisible();
+  // The name is the header's, which prints the name alone: not its link
+  // to another association. The page has no line of its own with it.
+  await expectUnderTheHeader(page, "a trial balance on paper");
+  await expect(
+    header.getByRole("link", { name: "Change association", exact: true }),
+  ).toBeHidden();
   // Its groups, their subtotals and the fund's totals.
   const headings = operating.locator("tr.group-heading");
   await expect(headings).toHaveText([

@@ -304,9 +304,10 @@ test("the trial balance page says what it said before the look", async () => {
   renderAt(`/associations/${ASSOCIATION_ID}/trial-balance`, <App />);
 
   expect(await screen.findByText("In balance")).toBeTruthy();
+  // The association's name is not among the words: it stands in the header
+  // above the tabs, outside `main`.
   const head = [
     "Trial balance",
-    "Abbott Townhomes",
     "Previous month",
     "Month",
     "January 2025",
@@ -379,9 +380,11 @@ test("the trial balance page says what it said before the look", async () => {
     "In balance",
   ];
   expect(mainText()).toBe([...head, ...foot].join(""));
-  // Neither a line of links nor the link it held.
+  // Neither a line of links nor the link it held, and no line with the
+  // association's name.
   const main = screen.getByRole("main");
   expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
   expect(within(main).queryByRole("link", { name: "Associations" })).toBeNull();
 
   // With Reserve cash opened to its entries of the month.
@@ -561,9 +564,11 @@ test("the bills page says what it said before the look", async () => {
   expect(mainText()).toBe(
     [...top, ...head, ...first, ...second, ...third, "Load more"].join(""),
   );
-  // Neither a line of links nor the links it held.
+  // Neither a line of links nor the links it held, and no line with the
+  // association's name.
   const main = screen.getByRole("main");
   expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
   expect(within(main).queryByRole("link", { name: "Associations" })).toBeNull();
   expect(
     within(main).queryByRole("link", { name: "Trial balance" }),

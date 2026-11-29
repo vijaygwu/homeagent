@@ -419,9 +419,10 @@ export function TrialBalance() {
     const next = periods.data[at + 1];
     const monthAddress = (label: string) =>
       `/associations/${associationId}/trial-balance?period=${label}`;
+    // The association's name stands in the header above the tabs, on a
+    // screen and on paper, and not here.
     return (
       <>
-        <h2 className="association-name">{data.association.name}</h2>
         <div className="filters">
           {previous !== undefined && (
             <Link className="month-link" to={monthAddress(previous.label)}>

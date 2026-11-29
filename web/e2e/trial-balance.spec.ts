@@ -59,11 +59,19 @@ test("an admin opens the trial balance of the closed month", async ({
   await expect(row).toHaveCount(1);
   await row.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/trial-balance$/);
-  // The page's own line with the name, in `main`: the header above the
-  // tabs has a heading of the same name.
+  // The association's name stands in the header above the tabs, and the
+  // page has no line of its own with it.
+  await expect(
+    page
+      .getByRole("region", { name: "Association in view", exact: true })
+      .getByRole("heading", { name, exact: true, level: 2 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Trial balance", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("main").getByRole("heading", { name, exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   // The latest closed month is shown: February 2025, closed and in balance.
   await expect(page.getByLabel("Month")).toHaveValue("2025-02");
