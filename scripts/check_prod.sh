@@ -27,11 +27,15 @@
 # entries, those of the matchings, and a third load must add none; the
 # books, the statements and the documents are checked by the product's own
 # commands, for the two closed months of assoc-001 and for December 2025
-# and the year end of assoc-002; the demo's packet is made once more, which
+# and the year end of assoc-002, and the vendors' records by
+# `verify_vendor_records`, which must find the last load a replay; the
+# demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
 # its open March, the eleven proposals that wait, the two lender
-# questionnaires, the two drafted board reports, and the open January 2025
-# of assoc-003 with its one preparation at the close desk; the probe asks the
+# questionnaires, the two drafted board reports, the open January 2025
+# of assoc-003 with its one preparation at the close desk, and as many rows
+# of the three tables of the vendors' records as the file beside the world
+# has lines of each kind; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
@@ -44,14 +48,16 @@
 # leaves the invoice in the inbox to be approved, one lender
 # questionnaire drafted and one new, two board reports drafted, each
 # with its packet proposed, and one month whose close is prepared and
-# waits at the close desk with nothing of it carried out, serves the
+# waits at the close desk with nothing of it carried out, and every
+# vendor's records, once, serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
 # check cannot touch the development stack;
 # fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3, or the
 # lender questionnaires, the drafted board reports or the month at the
-# close desk are not what the demo's last seven steps leave;
+# close desk are not what the demo's 53rd to 59th steps leave, or the
+# vendors' records are not what its 60th and 61st leave, once;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -64,7 +70,9 @@
 # months or decided one of the two drafts, is
 # server/agents/tests/test_report_demo.py's; that of one that holds the
 # first 55, and of one where a visitor approved or rejected the steps of
-# the close, is server/agents/tests/test_close_demo.py's;
+# the close, is server/agents/tests/test_close_demo.py's; that of one that
+# holds the first 59, and of one where a visitor recorded something for a
+# vendor, is server/world/tests/test_vendor_records_demo.py's;
 # the eleven proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -175,11 +183,15 @@ $C up -d --wait prod-app
 # the demo's fifty-fourth and fifty-fifth steps and no other: January 2025
 # of assoc-001 and December 2025 of assoc-002, each drafted by the
 # stand-in, each with a pending proposal of make_board_packet. And what
-# the demo's last four steps leave at the close desk: January 2025 of
+# the demo's 56th to 59th steps leave at the close desk: January 2025 of
 # assoc-003 is open, the company holds one preparation, of that month,
 # `prepared`, number 1, whose seven proposals are pending in the order of
 # the steps, and nothing of the close is carried out: the association has
-# no match, no reconciliation and no bank's item in its journal.
+# no match, no reconciliation and no bank's item in its journal. And what
+# the demo's 60th and 61st steps leave: the vendors' records, which
+# `verify_vendor_records` holds to the file row by row, and of which the
+# company holds as many tax forms, certificates and licenses as the file
+# has lines of each kind, and no more.
 $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py load_demo --expect-replay --expect-entries 28 \
   && python manage.py load_demo --expect-replay --expect-entries 0 \
@@ -188,6 +200,7 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py verify_ledger --dir $W --association assoc-001 --period 2025-02 --expect-replay \
   && python manage.py verify_statements --dir $W --association assoc-001 --period 2025-02 \
   && python manage.py verify_documents --dir $W --expect-replay \
+  && python manage.py verify_vendor_records --dir $W --expect-replay \
   && python manage.py verify_ledger --dir $W --association assoc-002 --period 2025-12 --expect-replay \
   && python manage.py verify_statements --dir $W --association assoc-002 --period 2025-12 \
   && python manage.py verify_year_end --dir $W --association assoc-002 --year 2025 \
@@ -203,9 +216,11 @@ from agents.models import BoardReportDraft, ClosePreparation, LenderQuestionnair
 from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
 from packets.models import BoardPacket
 from tenancy.context import set_company
+from vendors.models import VendorInsuranceCertificate, VendorLicense, VendorTaxForm
 
 world = json.load(open('$W/world.json'))
 ids = json.load(open('$W/id-map.json'))
+records = [json.loads(line)['record'] for line in open('$W/vendor-records.jsonl')]
 association = ids['associations']['assoc-001']
 second = ids['associations']['assoc-002']
 third = ids['associations']['assoc-003']
@@ -240,8 +255,10 @@ with transaction.atomic():
         for one in ClosePreparation.objects.select_related('period')
     ]
     carried_out = (BankMatch.objects.filter(association_id=third).count(), BankReconciliation.objects.filter(association_id=third).count(), JournalEntry.objects.filter(association_id=third, kind='bank_item').count())
-found = {'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
+    vendor_records = (VendorTaxForm.objects.count(), VendorInsuranceCertificate.objects.count(), VendorLicense.objects.count())
+found = {'tax forms, certificates and licenses of the vendors': vendor_records, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
 wanted = {
+    'tax forms, certificates and licenses of the vendors': tuple(records.count(kind) for kind in ('tax_form', 'insurance', 'license')),
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
     'pending proposals': 11,
@@ -261,7 +278,7 @@ wanted = {
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
-sys.exit(0 if len(assigned) == 1 and found == wanted else 1)
+sys.exit(0 if len(assigned) == 1 and len(records) > 600 and found == wanted else 1)
 \""
 
 # Inside the running app.

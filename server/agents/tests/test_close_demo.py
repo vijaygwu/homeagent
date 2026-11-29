@@ -47,14 +47,17 @@ from agents.tests.close_world import (
 from conftest import PASSWORD, staff_actor
 from ledger.models import Fund, Period
 from tenancy.context import set_company
+from vendors.tests.support import vendor_record_commands
 from world import demo
 from world.management.commands import load_demo as command
 from world.tests.loading import Ran, read_id_map, read_world, run
 
 # The steps a hosted copy had run before this piece, and the list's length
-# with it. Written out here, not taken from the code.
+# today: the two steps of the vendors' records
+# (docs/specs/v2-vendor-records.md) come after this piece's four. Written
+# out here, not taken from the code.
 BEFORE = 55
-ALL = 59
+ALL = 61
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -132,8 +135,8 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     gains the month that waits at the close desk at its next load, with
     its seven steps proposed and nothing carried out; and no release after
     that fails at the steps because of what a visitor did with them;
-    fails_when=the four steps are not the last four, fail on the 55's
-    database, prepare another month, carry anything out, or execute
+    fails_when=the four steps are not the 56th to the 59th, fail on the
+    55's database, prepare another month, carry anything out, or execute
     another number of commands than the events give; or a later load
     executes anything on a copy nobody touched; or a whole load exits
     other than 0 where a visitor approved every step, approved three and
@@ -165,19 +168,25 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     assert pending(company_id) == WAITING_BEFORE
 
     # 2. The next release: the whole list on that database. The 55 are
-    # found there, but for the matchings; the last four steps execute.
+    # found there, but for the matchings; this piece's four steps execute,
+    # and the two of the vendors' records after them.
     ran = load_demo(folder)
     executed = close_desk_commands(folder)
-    assert gained(ran) == MATCHINGS + executed
+    records = vendor_record_commands(folder)
+    assert gained(ran) == MATCHINGS + executed + records
     lines = ran.output.splitlines()
-    assert lines[-5:-1] == [
+    assert lines[-7:-3] == [
         f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
         f"{' '.join(arguments)}"
         for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
     ]
+    assert lines[-3:-1] == [
+        f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_vendor_records) of {ALL}: --dir {folder}",
+    ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + executed} audit entries"
+        f"{MATCHINGS + executed + records} audit entries"
     )
     # The month waits: one preparation, its seven steps proposed in order
     # by the close agent, and nothing of the close carried out.

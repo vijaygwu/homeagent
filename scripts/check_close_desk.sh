@@ -17,8 +17,9 @@
 # proposals are pending, in the order of the spec's "The steps", and that
 # nothing of the close was carried out: the association has no match, no
 # reconciliation and no bank's item in its journal, and its January is
-# open. The same four commands are the last four steps of the demo a hosted
-# copy shows (`DEMO_STEPS` of server/world/demo.py).
+# open. The same four commands are the 56th to the 59th steps of the demo a
+# hosted copy shows (`DEMO_STEPS` of server/world/demo.py): the two of the
+# vendors' records follow them there.
 #
 # protects=a month's close is prepared through the action layer, with no
 # model call and no key, once, and nothing of it is carried out before a

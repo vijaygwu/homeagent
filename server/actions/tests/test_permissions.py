@@ -93,14 +93,17 @@ SYSTEM_ACTOR_FILES = {
     # records what that agent did. The seeding command prepares a month by
     # the runner's own code.
     "agents/close.py",
+    # The vendors' records: the step that loads the world's vendor
+    # records, which records each one as the system actor.
+    "world/vendor_records_load.py",
 }
 
 
 def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     """`Actor.system(` appears in no file under server/ outside
     world/loader.py, world/replay.py, agents/invoice.py, world/documents_load.py,
-    agents/questionnaire.py, agents/report.py, agents/close.py and tests/
-    folders."""
+    agents/questionnaire.py, agents/report.py, agents/close.py,
+    world/vendor_records_load.py and tests/ folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0

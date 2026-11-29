@@ -174,10 +174,54 @@ export const SECTION: Record<"replaced", State> = {
   replaced: { text: "Replaced", colour: "grey" },
 };
 
-/** A vendor's Status, which a later piece takes away. */
-export const VENDOR: Record<"active" | "inactive", State> = {
-  active: { text: "Active", colour: "green" },
+/** A vendor that is not active, on the list and on a vendor's page. One
+ * that is active has no pill: its standing says what there is to say. */
+export const VENDOR: Record<"inactive", State> = {
   inactive: { text: "Inactive", colour: "grey" },
+};
+
+type Standing = Schemas["VendorStandingOut"];
+
+/**
+ * A vendor's standing, where its words are fixed
+ * (docs/specs/v2-vendor-records.md): on the list of the vendors, on a
+ * vendor's page and on a bill's row. A person must act, so each is amber.
+ * The two standings that expire soon carry the server's number of days
+ * and stand in no table: `standingState` gives them.
+ */
+export const VENDOR_STANDING: Record<
+  Extract<
+    Standing["state"],
+    "no_tax_form" | "insurance_expired" | "license_expired"
+  >,
+  State
+> = {
+  no_tax_form: { text: "No tax form on file", colour: "amber" },
+  insurance_expired: { text: "Insurance expired", colour: "amber" },
+  license_expired: { text: "License expired", colour: "amber" },
+};
+
+/** A vendor in good standing: plain words on a vendor's page, and nothing
+ * on the list and on a bill's row. It is no state that waits and has no
+ * pill. */
+export const IN_GOOD_STANDING = "In good standing";
+
+/** A certificate or a license of a vendor that has run out. One that
+ * expires soon carries the server's number of days: `recordState` gives
+ * it. */
+export const VENDOR_RECORD: Record<"expired", State> = {
+  expired: { text: "Expired", colour: "amber" },
+};
+
+/** The states of a certificate, a license and a tax form that ask nothing
+ * of a person: plain words with no pill. */
+export const VENDOR_RECORD_WORDS: Record<
+  "in_force" | "replaced" | "on_file",
+  string
+> = {
+  in_force: "In force",
+  replaced: "Replaced",
+  on_file: "On file",
 };
 
 /**
@@ -226,6 +270,8 @@ export const STATES = {
   ownerAccess: OWNER_ACCESS,
   section: SECTION,
   vendor: VENDOR,
+  vendorStanding: VENDOR_STANDING,
+  vendorRecord: VENDOR_RECORD,
   outcome: OUTCOME,
 } as const;
 
@@ -257,4 +303,55 @@ export function runState(kind: RunKind, outcome: string): State {
   const table = RUN[kind];
   const found = Object.hasOwn(table, outcome) ? table[outcome] : undefined;
   return found ?? { text: outcome, colour: "grey" };
+}
+
+/**
+ * The state of a vendor's standing, as a pill shows it: the table's for
+ * the three whose words are fixed; for the two that expire soon, their
+ * words with the answer's own number of days, amber; and none for a
+ * vendor in good standing, and for an answer that holds no standing.
+ */
+export function standingState(
+  standing: Standing | null | undefined,
+): State | null {
+  if (standing === null || standing === undefined) {
+    return null;
+  }
+  switch (standing.state) {
+    case "no_tax_form":
+    case "insurance_expired":
+    case "license_expired":
+      return VENDOR_STANDING[standing.state];
+    case "insurance_expiring":
+      return {
+        text: `Insurance expires within ${standing.soon_days} days`,
+        colour: "amber",
+      };
+    case "license_expiring":
+      return {
+        text: `License expires within ${standing.soon_days} days`,
+        colour: "amber",
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The state of one row of a certificate or of a license, as a pill shows
+ * it: the table's for one that has run out; "Expires within" and the
+ * number of days handed in for one that expires soon, amber; and none for
+ * the three that are plain words, which `VENDOR_RECORD_WORDS` holds.
+ */
+export function recordState(
+  state: string | null | undefined,
+  soonDays: number,
+): State | null {
+  if (state === "expired") {
+    return VENDOR_RECORD.expired;
+  }
+  if (state === "expiring") {
+    return { text: `Expires within ${soonDays} days`, colour: "amber" };
+  }
+  return null;
 }

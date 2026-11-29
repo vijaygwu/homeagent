@@ -1398,6 +1398,129 @@ test("on paper a statement has no title, no tabs and no row of the month, and a 
   }
 });
 
+// --- The vendors' records (docs/specs/v2-vendor-records.md, V2-30) ----------
+
+// The classes the vendors' records add to the screens, each of which a
+// rule of the style sheet names. The line of a form's two buttons is not
+// among them: `form-buttons` is the class what waits first gives every
+// form, with its one rule, and the three forms of a vendor's page use it.
+const RECORD_CLASSES = [
+  "vendor-standing-day",
+  "standing-good",
+  "vendor-record",
+  "record-actions",
+  "record-form",
+  "record-fields",
+  "record-message",
+  "vendor-years",
+  "vendor-year",
+  "year-threshold",
+  "year-note",
+  "year-tax-form",
+  "year-total",
+  "standing-note",
+  "vendor-field",
+];
+const NAMES_A_RECORD_CLASS = new RegExp(
+  `\\.(${RECORD_CLASSES.join("|")})(?![\\w-])`,
+);
+
+// protects=V2-30: on paper the buttons that open a form and a form that is open are not printed, and what a card says stands at the edge of the paper; and the rules the vendors' records add write no colour, add no value to the first block, make nothing scroll sideways, and name no class of the money pages, of a statement, of a packet's own page or of what the close desk shares, so that no other page is drawn otherwise;
+// fails_when=the block for paper does not hide the button's line or the form, a rule of the piece writes a colour or a value of its own for one, declares `overflow`, begins with `.bank-page` or `.statements-page`, names a class the four digests hold or one of the money pages' fifteen, or a class of the list has no rule;
+// no_claim=the style sheet is read as text; the list of the piece's classes is written out here. That the four digests and the list of the selectors that scroll sideways are as they were is held by their own tests above, which are unchanged; how the new parts look is judged from the photographs.
+test("the rules of the vendors' records hide a form on paper, write no colour and reach no other page", () => {
+  // On paper: the line of the button and the form are not displayed.
+  const paper = printRules();
+  for (const selector of [
+    ".vendor-record .record-actions",
+    ".vendor-record .record-form",
+  ]) {
+    expect(ruleOf(selector, paper).get("display"), selector).toBe("none");
+    // On a screen each is laid out by a rule that names it no more
+    // closely, so that the rule for paper is not outranked.
+    expect(ruleOf(selector).size, selector).toBeGreaterThan(0);
+  }
+  for (const selector of [
+    ".vendor-record > .status",
+    ".vendor-record > .record-message",
+    ".vendor-years > p",
+  ]) {
+    expect(ruleOf(selector, paper).get("padding-left"), selector).toBe("0");
+    expect(ruleOf(selector, paper).get("padding-right"), selector).toBe("0");
+  }
+  // A bill's mark is a block of its own under the vendor's name, so that
+  // the column is no wider for it, and the fields of a row have one
+  // height, so that their labels stand in one line.
+  expect(ruleOf(":where(.bills) .row-link + .pill").get("display")).toBe(
+    "flex",
+  );
+  expect(ruleOf(".vendor-field").get("height")).toBe("38px");
+  // The four new cards are cards that scroll, `div.table-card`, which the
+  // block for paper names: no selector of this piece scrolls.
+  expect(ruleOf(".table-card", paper).get("overflow")).toBe("visible");
+
+  // Every rule of the piece, in every block.
+  const rules = everyBlock().flatMap((block) =>
+    rulesNaming(NAMES_A_RECORD_CLASS, block.rules).map(
+      ([selectors, body]): [string, string, string] => [
+        block.query,
+        selectors,
+        body,
+      ],
+    ),
+  );
+  expect(rules.length).toBeGreaterThan(15);
+  // Each class of the list has a rule.
+  for (const name of RECORD_CLASSES) {
+    const naming = new RegExp(`\\.${name}(?![\\w-])`);
+    expect(
+      rules.some(([, selectors]) => naming.test(selectors)),
+      name,
+    ).toBe(true);
+  }
+  const held = HELD.map(([, names]) => names);
+  for (const [query, selectors, body] of rules) {
+    const where = `${query} ${selectors}`;
+    // No colour of its own: a colour is a name of the first block.
+    expect(body, where).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    for (const [, value] of body.matchAll(
+      /(?:^|;)\s*(?:color|background|border[a-z-]*|box-shadow|outline)\s*:\s*([^;]+)/g,
+    )) {
+      for (const word of (value ?? "").split(/\s+/)) {
+        // What is no length, no keyword and no name of the first block
+        // would be a colour's name.
+        expect(word, `${where}: ${value}`).toMatch(
+          /^(var\(--[a-z-]+\)|[0-9.]+(px|rem)?|0|none|solid|inherit)$/,
+        );
+      }
+    }
+    // Nothing of the piece scrolls sideways, and none defines a value.
+    expect(body, where).not.toMatch(/overflow/);
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    // None begins with a money page's class, names one of its fifteen,
+    // or names a class one of the four digests holds.
+    for (const selector of selectors.split(",")) {
+      const one = selector.trim();
+      expect(one, where).not.toMatch(MONEY_PAGES);
+      expect(one, where).not.toMatch(NAMES_A_MONEY_CLASS);
+      for (const names of held) {
+        expect(one, where).not.toMatch(names);
+      }
+    }
+    // A rule of the piece stands on a screen of any width or on paper,
+    // and in no block for a small window.
+    expect(["", "print"], where).toContain(query);
+  }
+  // The first block holds the values it held: none was added for this
+  // piece.
+  expect([...named().keys()].sort()).toEqual(
+    [...Object.keys(VALUES), ...Object.keys(ADDED)].sort(),
+  );
+  // The check sees a colour and a value written in a rule.
+  expect("color: #8a5a0c").toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+  expect("--amber: 1px").toMatch(/--[a-z-]+\s*:/);
+});
+
 // --- What waits first (docs/specs/u4-what-waits-first.md, U4-31) ----------
 
 // The classes that piece adds to the screens, each of which a rule of the

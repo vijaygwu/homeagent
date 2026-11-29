@@ -1,0 +1,274 @@
+"""The demo's two steps of the vendors' records, with real commands, on
+the world of seed 1 at the small scale (V2-23; hosting rule 4 of
+CLAUDE.md).
+
+A hosted copy holds what the first 59 steps loaded. Its next release runs
+the whole list on that database: the 59 are found there, and the two steps
+of the vendors' records execute: the file is written beside the world and
+each of its lines is recorded as the system actor. Every release after
+that runs the two again, on a database that visitors have used, and they
+must then end well: a release that fails is a deploy that fails.
+
+Nothing is stubbed. The one thing that differs from a host is the scale:
+`DEMO_STEPS` of the command's module is put in place with `--scale small`
+in its first step, as server/agents/tests/test_close_demo.py does.
+scripts/check_prod.sh runs the full world in the image a host runs.
+"""
+
+import dataclasses
+import datetime
+import json
+import re
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+
+from conftest import PASSWORD, executed, staff_actor
+from tenancy.context import set_company
+from tenancy.models import Vendor
+from vendors.models import VendorInsuranceCertificate, VendorLicense, VendorTaxForm
+from vendors.standing import standing_facts, vendor_standing
+from world import demo
+from world.management.commands import load_demo as command
+from world.tests.loading import Json, Ran, read_id_map, read_json, read_world, run
+from world.tests.test_load_demo import expected_steps
+from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
+
+# The steps a hosted copy had run before this piece, and the list's length
+# with it. Written out here, not taken from the code.
+BEFORE = 59
+ALL = 61
+# What a whole load executes after the first, apart from the steps: the two
+# matchings of each of the fourteen reconciled months, once more.
+MATCHINGS = 28
+
+GAINED = re.compile(r"; the company gained (\d+) audit entries$")
+
+
+@pytest.fixture
+def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The demo's own steps, with the small scale in the first: step 1 then
+    generates the world of seed 1 at the small scale. The staff password is
+    set as the loader reads it."""
+    monkeypatch.setenv("HA_STAFF_PASSWORD", PASSWORD)
+    first = demo.DEMO_STEPS[0]
+    assert first.command == "generate_world"
+    assert first.arguments == ("--seed", "1", "--scale", "full", "--out", demo.FOLDER)
+    small = dataclasses.replace(
+        first, arguments=("--seed", "1", "--scale", "small", "--out", demo.FOLDER)
+    )
+    monkeypatch.setattr(command, "DEMO_STEPS", (small, *demo.DEMO_STEPS[1:]))
+
+
+def load_demo(folder: Path, *flags: str) -> Ran:
+    """Run `load_demo` on `folder`, as `manage.py` does."""
+    return run("load_demo", folder, *flags)
+
+
+def gained(ran: Ran) -> int:
+    """How many audit entries a load that ended well said its company
+    gained."""
+    assert ran.exit_code == 0, ran.output
+    found = GAINED.search(ran.output.splitlines()[-1])
+    assert found is not None, ran.output
+    return int(found.group(1))
+
+
+def rows(company_id: UUID) -> dict[str, int]:
+    """How many rows of each of the three tables the company holds."""
+    set_company(company_id)
+    return {
+        "tax_form": VendorTaxForm.objects.count(),
+        "insurance": VendorInsuranceCertificate.objects.count(),
+        "license": VendorLicense.objects.count(),
+    }
+
+
+def test_the_two_steps_are_the_demos_last() -> None:
+    """protects=a copy that holds what the first 59 steps loaded gains the
+    vendors' records at its next load, since the two steps come after;
+    fails_when=the two steps are missing, stand before the close desk's
+    four or anywhere but last, one of the 59 before them is changed, moved
+    or renumbered, or the second writes no report;
+    no_claim=the list alone: the test below runs it.
+    """
+    folder = Path("/repo/var/world/seed-1-full")
+    assert len(demo.DEMO_STEPS) == ALL
+    lines = [
+        (step.command, step.command_line(folder, expect_replay=False), step.report)
+        for step in demo.DEMO_STEPS
+    ]
+    assert lines[BEFORE:] == [
+        ("build_vendor_records", ["--dir", str(folder)], None),
+        ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
+    ]
+    assert REPORT_FILE == "vendor-records-report.json"
+    # The 59 before them are as they were, the close desk's four the 56th
+    # to the 59th.
+    assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
+        expected_steps(folder)[:BEFORE]
+    )
+    assert [name for name, _, _ in lines[BEFORE - 4 : BEFORE]] == [
+        "replay_events",
+        "adopt_world_budget",
+        "import_statements",
+        "seed_close_desk",
+    ]
+    assert not any(step.takes_expect_replay for step in demo.DEMO_STEPS[BEFORE:])
+    # Neither step is given an association, a month or a day.
+    for step in demo.DEMO_STEPS[BEFORE:]:
+        assert step.arguments == ("--dir", demo.FOLDER)
+
+
+@pytest.mark.django_db
+def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
+    tmp_path: Path, small_demo: None
+) -> None:
+    """protects=a hosted copy that holds what the first 59 steps loaded
+    gains the vendors' records at its next load, once; and no release after
+    that fails at the two steps, or records anything, because of what a
+    visitor recorded for a vendor;
+    fails_when=the two steps fail on the 59's database, execute another
+    number of commands than the file has lines, execute anything at a later
+    load, or a whole load exits other than 0 or records a row where a
+    visitor has recorded a tax form, a newer certificate and a license and
+    has made a vendor inactive, or the visitor's rows are gone;
+    no_claim=seed 1 at the small scale, in one process; the full world, a
+    new process and a new disk for each load are scripts/check_prod.sh's;
+    the visitor is the world's admin, and the commands are called as the
+    page calls them, not through a browser.
+    """
+    folder = tmp_path / "world"
+
+    # 1. What a hosted copy holds today: the first 59 steps and nothing
+    # more. No file of the records, and no row of the three tables.
+    ran = load_demo(folder, "--steps", str(BEFORE))
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines()[-1].startswith(
+        f"load_demo: the first {BEFORE} of {ALL} steps ran; "
+    )
+    world, ids = read_world(folder), read_id_map(folder)
+    assert (world["seed"], world["scale"]) == (1, "small")
+    company_id = UUID(ids["company"])
+    assert not (folder / VENDOR_RECORDS_FILE).exists()
+    assert rows(company_id) == {"tax_form": 0, "insurance": 0, "license": 0}
+
+    # 2. The next release: the whole list on that database. The 59 are
+    # found there, but for the matchings; the two steps execute one
+    # command for each line of the file the first of them wrote.
+    ran = load_demo(folder)
+    lines: list[Json] = [
+        json.loads(line)
+        for line in (folder / VENDOR_RECORDS_FILE).read_bytes().splitlines()
+    ]
+    assert len(lines) > 90
+    assert gained(ran) == MATCHINGS + len(lines)
+    said = ran.output.splitlines()
+    assert said[-3:-1] == [
+        f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_vendor_records) of {ALL}: --dir {folder}",
+    ]
+    report = read_json(folder / REPORT_FILE)
+    assert (report["commands_issued"], report["commands_executed"]) == (
+        len(lines),
+        len(lines),
+    )
+    loaded = {
+        kind: sum(1 for line in lines if line["record"] == kind)
+        for kind in ("tax_form", "insurance", "license")
+    }
+    assert rows(company_id) == loaded
+    assert run("verify_vendor_records", folder).exit_code == 0
+    # On the stated day the five that differ stand one in each state, and
+    # the database's own facts say so.
+    set_company(company_id)
+    facts = standing_facts(UUID(value) for value in ids["vendors"].values())
+    day = datetime.date.fromisoformat(STATED_DAY)
+    states = sorted(
+        state
+        for state in (vendor_standing(one, day) for one in facts.values())
+        if state != "good"
+    )
+    assert states == [
+        "insurance_expired",
+        "insurance_expiring",
+        "license_expired",
+        "license_expiring",
+        "no_tax_form",
+    ]
+
+    # 3. The release after that executes nothing at all.
+    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    assert rows(company_id) == loaded
+    assert run("verify_vendor_records", folder, "--expect-replay").exit_code == 0
+
+    # 4. What a visitor may have done before a release: recorded a tax
+    # form for the vendor that had none, a newer certificate and a
+    # license, and made one vendor inactive.
+    without_form = sorted(vendor["key"] for vendor in world["vendors"])[
+        (4 * len(world["vendors"])) // 12
+    ]
+    assert not any(
+        line["vendor"] == without_form and line["record"] == "tax_form"
+        for line in lines
+    )
+    (admin_key,) = [row["key"] for row in world["staff"] if row["role"] == "admin"]
+    set_company(company_id)
+    admin = staff_actor(UUID(ids["staff"][admin_key]))
+    form_id = executed(
+        "record_vendor_tax_form",
+        {
+            "vendor_id": ids["vendors"][without_form],
+            "received_on": "2026-12-16",
+            "tax_classification": "s_corporation",
+        },
+        admin,
+    )["tax_form_id"]
+    certificate_id = executed(
+        "record_vendor_insurance",
+        {
+            "vendor_id": ids["vendors"]["vendor-001"],
+            "kind": "general_liability",
+            "carrier": "Dunmere Property Mutual",
+            "policy_number": "DEMO-GL-000777",
+            "expires_on": "2032-01-01",
+        },
+        admin,
+    )["certificate_id"]
+    license_id = executed(
+        "record_vendor_license",
+        {
+            "vendor_id": ids["vendors"]["vendor-002"],
+            "license_number": "DEMO-LIC-000777",
+            "issued_by": "Demo licensing board",
+            "expires_on": "2032-01-01",
+        },
+        admin,
+    )["license_id"]
+    executed(
+        "update_vendor",
+        {"vendor_id": ids["vendors"]["vendor-003"], "is_active": False},
+        admin,
+    )
+    visited = {kind: count + 1 for kind, count in loaded.items()}
+    assert rows(company_id) == visited
+
+    # A whole load ends well and executes none, and the visitor's rows are
+    # there, with the vendor still inactive.
+    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    assert rows(company_id) == visited
+    set_company(company_id)
+    assert VendorTaxForm.objects.filter(pk=form_id).exists()
+    assert VendorInsuranceCertificate.objects.filter(pk=certificate_id).exists()
+    assert VendorLicense.objects.filter(pk=license_id).exists()
+    assert Vendor.objects.get(pk=ids["vendors"]["vendor-003"]).is_active is False
+    # The vendor that had no tax form is in good standing now: the
+    # visitor's form stands.
+    (now,) = standing_facts([UUID(ids["vendors"][without_form])]).values()
+    assert vendor_standing(now, day) == "good"
+    # The check of the world's own rows fails then, by design: it is no
+    # step of the demo.
+    ran = run("verify_vendor_records", folder)
+    assert ran.exit_code == 1
+    assert "3 problems" in ran.output

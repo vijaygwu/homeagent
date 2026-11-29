@@ -2,7 +2,8 @@
 `make check` leave it, then the fiscal year 2025 of a second association
 and one board packet, then two lender questionnaires, then two drafted
 board reports, then a month of a third association that waits at the close
-desk, and how a load on a new disk finds its company again.
+desk, then what is on file for every vendor, and how a load on a new disk
+finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -26,6 +27,11 @@ replayed, its budget adopted, its two bank statements taken in and nothing
 after them, and its close prepared: seven steps, each proposed by the
 close agent, wait at the close desk for a person to approve. No other step
 posts into that association's books.
+And after them the two commands of scripts/check_vendor_records.sh
+(docs/specs/v2-vendor-records.md): the vendors' records are written beside
+the world, a tax form, insurance certificates and licenses, which fails
+unless the file is the pinned one, and each line is recorded as the system
+actor. They post nothing into any books.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -35,8 +41,9 @@ closed month.
 `manage.py load_demo` runs the steps in this order. Run again on a database
 that holds the demo they load nothing: every command of the loader, the
 replays, the adoptions of the budgets, the opening and the closing of the
-year, the making of the packet, the recording of the documents and the
-taking in of the questionnaires is a replay, and a questionnaire that has
+year, the making of the packet, the recording of the documents and of the
+vendors' records and the taking in of the questionnaires is a replay,
+whatever a visitor has recorded for a vendor since, and a questionnaire that has
 a draft or an answer sheet is not drafted again, whatever a visitor has
 done with it; and a month that has a draft of its report is left as it is,
 as is one a visitor has made a packet of; and a month whose prepared steps
@@ -83,6 +90,7 @@ from world.loader import (
     write_json,
 )
 from world.replay import REPLAY_REPORT_FILE
+from world.vendor_records import REPORT_FILE as VENDOR_RECORDS_REPORT_FILE
 
 # Where the release job writes the world: inside the image, on a disk that
 # is new each time.
@@ -226,6 +234,12 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     _budget(CLOSE_ASSOCIATION, YEAR),
     _month("import_statements", CLOSE_ASSOCIATION, CLOSE_PERIOD),
     _month("seed_close_desk", CLOSE_ASSOCIATION, CLOSE_PERIOD),
+    # What is on file for every vendor: a tax form, insurance certificates
+    # and licenses, written beside the world, which fails unless the file
+    # is the pinned one, and recorded line by line as the system actor.
+    # Five vendors are not in good standing on 2026-12-15.
+    DemoStep("build_vendor_records"),
+    DemoStep("load_vendor_records", report=VENDOR_RECORDS_REPORT_FILE),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

@@ -149,3 +149,27 @@ export function Time({
     </time>
   );
 }
+
+/**
+ * The reader's own day (docs/specs/v2-vendor-records.md): the day of the
+ * browser's clock in the browser's zone, written with four digits of the
+ * year, two of the month and two of the day, as a day the server sends is
+ * written. It is read from the parts the formatter gives, as `timeInWords`
+ * reads the day of a time, and the zone is the browser's each time it is
+ * asked.
+ *
+ * It is how the reader's day reaches a page, through `today()` of
+ * `web/src/today.ts`: no page and no other file reads a clock.
+ */
+export function readersDay(): string {
+  const given = new Map<string, string>();
+  for (const part of new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())) {
+    given.set(part.type, part.value);
+  }
+  const part = (type: string) => given.get(type) ?? "";
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
+}

@@ -63,9 +63,10 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # questionnaires (docs/specs/m4-6-lender-questionnaire.md), and after it
 # the two of the drafted board reports
 # (docs/specs/m4-4-board-report-agent.md), and after those the four of the
-# close desk (docs/specs/m4-5-1-close-desk.md).
+# close desk (docs/specs/m4-5-1-close-desk.md), and after those the two of
+# the vendors' records (docs/specs/v2-vendor-records.md).
 BEFORE = 12
-ALL = 59
+ALL = 61
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -182,6 +183,15 @@ def close_desk_commands(events: list[Json]) -> int:
     )
 
 
+def vendor_record_commands(folder: Path) -> int:
+    """How many commands the two steps of the vendors' records execute on a
+    database that does not hold them: one for each line of the file the
+    first of the two writes beside the world, counted here from the file."""
+    lines = (folder / "vendor-records.jsonl").read_bytes().splitlines()
+    assert len(lines) > 90
+    return len(lines)
+
+
 def verify(command_name: str, folder: Path, *flags: str) -> None:
     ran = run(command_name, folder, *flags)
     assert ran.exit_code == 0, ran.output
@@ -239,7 +249,8 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # found there, but for the four matchings of their two months, which
     # execute once more and match nothing; the forty execute, the step of
     # the lender questionnaires after them, the two of the drafted board
-    # reports after that, and the four of the close desk last.
+    # reports after that, the four of the close desk after those, and the
+    # two of the vendors' records last.
     upgrade = gained(load_demo(folder))
     assert upgrade == (
         4
@@ -248,6 +259,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         + QUESTIONNAIRES
         + REPORTS
         + close_desk_commands(events)
+        + vendor_record_commands(folder)
     )
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]

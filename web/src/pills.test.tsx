@@ -21,6 +21,8 @@ import { Owners } from "./pages/Owners";
 import { SignIn } from "./pages/SignIn";
 import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
+import { Vendor } from "./pages/Vendor";
+import { Vendors } from "./pages/Vendors";
 import { Root } from "./Root";
 import { SESSION_KEY } from "./session";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "./test/helpers";
@@ -83,7 +85,11 @@ function cellOf(text: string, column: number): Element | undefined {
 test("a bill's status is a pill: To approve and To pay amber, Paid green", async () => {
   const bill = (number: number, status: Bill["status"]): Bill => ({
     id: `01960000-0000-7000-8000-0000000000b${number}`,
-    vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
+    vendor: {
+      id: "01960000-0000-7000-8000-0000000000c1",
+      name: "Evergreen",
+      standing: null,
+    },
     invoice_number: `LS-00${number}`,
     invoice_date: "2025-01-20",
     description: "January mowing",
@@ -127,7 +133,11 @@ test("a bill's status is a pill: To approve and To pay amber, Paid green", async
 test("a row's button is a button, and the approver's sentence is no pill", async () => {
   const bill = (number: number, status: Bill["status"]): Bill => ({
     id: `01960000-0000-7000-8000-0000000000b${number}`,
-    vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
+    vendor: {
+      id: "01960000-0000-7000-8000-0000000000c1",
+      name: "Evergreen",
+      standing: null,
+    },
     invoice_number: `LS-00${number}`,
     invoice_date: "2025-01-20",
     description: "January mowing",
@@ -842,4 +852,269 @@ test("the states of the close desk are pills of the look's colours", async () =>
   expect(screen.getAllByText("Rejected")).toHaveLength(1);
   // And nothing else on the page reads "To decide": one card and two steps.
   expect(screen.getAllByText("To decide")).toHaveLength(3);
+});
+
+// --- The vendors' records (docs/specs/v2-vendor-records.md, V2-30) ----------
+
+type VendorDetail = components["schemas"]["VendorDetailOut"];
+type VendorItem = components["schemas"]["VendorListOut"];
+
+const VENDOR_ID = "01960000-0000-7000-8000-0000000000e1";
+
+// protects=V2-30: a vendor's standing that is not good is an amber pill on the list of the vendors, on a vendor's page and on a bill's row, since a person must act; a vendor that is not active is a grey pill; and good standing, a row that is in force, replaced or on file, and a year's verdict are plain words and no pills;
+// fails_when=the standing's pill has another colour on one of the three pages or is plain text, "Inactive" is not grey, or "In good standing", "In force", "Replaced", "On file", "Reached" or "Not reached" stands in a pill;
+// no_claim=requests are stubbed, and the pages read the clock for the day they ask with: nothing here depends on that day. The colours are the style sheet's.
+test("a standing is an amber pill on its three pages, and good standing and a verdict are plain words", async () => {
+  const item = (number: number, more: Partial<VendorItem>): VendorItem => ({
+    id: `01960000-0000-7000-8000-0000000000e${number}`,
+    name: `Vendor ${number}`,
+    trade: "plumbing",
+    is_active: true,
+    bill_count: 0,
+    billed_cents: 0,
+    paid_cents: 0,
+    waiting_cents: 0,
+    standing: { state: "good", soon_days: 30 },
+    ...more,
+  });
+  const detail: VendorDetail = {
+    id: VENDOR_ID,
+    name: "Evergreen Landscaping",
+    trade: "landscaping",
+    email: null,
+    phone: null,
+    is_active: false,
+    totals: {
+      bill_count: 0,
+      billed_cents: 0,
+      paid_count: 0,
+      paid_cents: 0,
+      approved_count: 0,
+      approved_cents: 0,
+      open_count: 0,
+      open_cents: 0,
+      waiting_count: 0,
+      waiting_cents: 0,
+      days_to_pay: null,
+    },
+    by_association: [],
+    by_month: [],
+    standing: {
+      state: "insurance_expiring",
+      soon_days: 30,
+      on: "2026-12-15",
+      tax_form_on_file: true,
+      insured_through: "2027-01-09",
+      licensed_through: "2031-03-01",
+    },
+    tax_forms: [
+      {
+        id: "01960000-0000-7000-8000-0000000000f2",
+        received_on: "2024-10-11",
+        tax_classification: "partnership",
+        state: "on_file",
+      },
+      {
+        id: "01960000-0000-7000-8000-0000000000f1",
+        received_on: "2023-10-11",
+        tax_classification: "partnership",
+        state: "replaced",
+      },
+    ],
+    insurance: [
+      {
+        id: "01960000-0000-7000-8000-0000000000c2",
+        kind: "general_liability",
+        carrier: "Elmhollow General Mutual",
+        policy_number: "DEMO-GL-324798",
+        expires_on: "2027-01-09",
+        state: "expiring",
+      },
+      {
+        id: "01960000-0000-7000-8000-0000000000c1",
+        kind: "general_liability",
+        carrier: "Elmhollow General Mutual",
+        policy_number: "DEMO-GL-324798",
+        expires_on: "2026-05-01",
+        state: "replaced",
+      },
+    ],
+    licenses: [
+      {
+        id: "01960000-0000-7000-8000-0000000000d2",
+        license_number: "DEMO-LIC-517231",
+        issued_by: "Demo licensing board",
+        expires_on: "2031-09-01",
+        state: "in_force",
+      },
+      {
+        id: "01960000-0000-7000-8000-0000000000d1",
+        license_number: "DEMO-LIC-517232",
+        issued_by: "Demo licensing board",
+        expires_on: "2026-09-01",
+        state: "expired",
+      },
+    ],
+    by_year: [
+      {
+        year: 2025,
+        threshold: { cents: 60000, read_in: "The instructions of the test" },
+        associations: [
+          { association: ASSOCIATION, paid_cents: 60000, reached: true },
+          {
+            association: {
+              id: "01960000-0000-7000-8000-0000000000a2",
+              name: "Baker Condominiums",
+            },
+            paid_cents: 59999,
+            reached: false,
+          },
+        ],
+        paid_cents: 119999,
+      },
+    ],
+  };
+  const marked: Bill = {
+    id: "01960000-0000-7000-8000-0000000000b1",
+    vendor: {
+      id: VENDOR_ID,
+      name: "Evergreen Landscaping",
+      standing: { state: "license_expired", soon_days: 30 },
+    },
+    invoice_number: "LS-001",
+    invoice_date: "2025-01-20",
+    description: "January mowing",
+    amount_cents: 1250000,
+    account: { code: "6100", name: "Landscaping" },
+    fund: "operating",
+    status: "paid",
+    approval: null,
+    payment: null,
+  };
+  stubFetch({
+    "GET /api/vendors": () =>
+      json(200, {
+        items: [
+          item(1, {
+            name: "No Form Paving",
+            is_active: false,
+            standing: { state: "no_tax_form", soon_days: 30 },
+          }),
+          item(2, { name: "Good Plumbing" }),
+        ],
+        next_cursor: null,
+      }),
+    [`GET /api/vendors/${VENDOR_ID}`]: () => json(200, detail),
+    [`GET ${UNDER}/bills`]: () =>
+      json(200, { items: [marked], next_cursor: null }),
+    [`GET ${UNDER}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 0, amount_cents: 0 },
+        approved: { count: 0, amount_cents: 0 },
+        waiting: { count: 0, amount_cents: 0 },
+      }),
+  });
+  const pills = (scope: ParentNode) =>
+    Array.from(scope.querySelectorAll(".pill"), (pill) => [
+      pill.textContent,
+      pill.className,
+    ]);
+  /** Whether those words stand in the page, and in no pill. */
+  const plain = (scope: HTMLElement, words: string) => {
+    const found = within(scope).getAllByText(words);
+    expect(found.length, words).toBeGreaterThan(0);
+    for (const element of found) {
+      expect(element.closest(".pill"), words).toBeNull();
+    }
+  };
+
+  // The list: the grey pill and the amber one, and nothing for a vendor
+  // in good standing.
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  const list = renderAt(
+    "/vendors",
+    <Routes>
+      <Route path="/vendors" element={<Vendors />} />
+    </Routes>,
+  );
+  await screen.findByText("Good Plumbing");
+  expect(pills(list.container)).toEqual([
+    ["Inactive", "pill grey"],
+    ["No tax form on file", "pill amber"],
+  ]);
+  list.unmount();
+  queryClient.clear();
+
+  // A vendor's page: the grey pill, the standing's amber one, and an
+  // amber one for each row that expires soon or has run out.
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  const page = renderAt(
+    `/vendors/${VENDOR_ID}`,
+    <Routes>
+      <Route path="/vendors/:vendorId" element={<Vendor />} />
+    </Routes>,
+  );
+  await screen.findByRole("table", { name: "Payments by year" });
+  expect(pills(page.container)).toEqual([
+    ["Inactive", "pill grey"],
+    ["Insurance expires within 30 days", "pill amber"],
+    ["Expires within 30 days", "pill amber"],
+    ["Expired", "pill amber"],
+  ]);
+  // A row that is in force, replaced or on file, and a year's verdict,
+  // are plain words.
+  for (const words of [
+    "In force",
+    "Replaced",
+    "On file",
+    "Reached",
+    "Not reached",
+  ]) {
+    plain(page.container, words);
+  }
+  page.unmount();
+  queryClient.clear();
+
+  // Good standing on a vendor's page: plain words.
+  stubFetch({
+    [`GET /api/vendors/${VENDOR_ID}`]: () =>
+      json(200, {
+        ...detail,
+        is_active: true,
+        standing: { ...detail.standing, state: "good" },
+        insurance: [],
+        licenses: [],
+      }),
+  });
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  const good = renderAt(
+    `/vendors/${VENDOR_ID}`,
+    <Routes>
+      <Route path="/vendors/:vendorId" element={<Vendor />} />
+    </Routes>,
+  );
+  await screen.findByText("In good standing");
+  plain(good.container, "In good standing");
+  expect(pills(good.container)).toEqual([]);
+  good.unmount();
+  queryClient.clear();
+
+  // A bill's row: the amber pill after the vendor's link, beside the
+  // bill's own status.
+  stubFetch({
+    [`GET ${UNDER}/bills`]: () =>
+      json(200, { items: [marked], next_cursor: null }),
+    [`GET ${UNDER}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 0, amount_cents: 0 },
+        approved: { count: 0, amount_cents: 0 },
+        waiting: { count: 0, amount_cents: 0 },
+      }),
+  });
+  const bills = renderPage("bills", <Bills />, "?status=all");
+  await screen.findByText("LS-001");
+  expect(pills(bills.container)).toEqual([
+    ["License expired", "pill amber"],
+    ["Paid", "pill green"],
+  ]);
 });

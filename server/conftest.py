@@ -221,6 +221,13 @@ class CompanyData:
     # What the board report agent made of the second association's closed
     # January 2025, as the system logged it: it needs a person.
     board_report_draft_id: UUID
+    # What is on file for the company's one vendor: a tax form, a general
+    # liability certificate and a license, the last two of which end on
+    # 2025-12-31. So the vendor is not in good standing on any day from
+    # 2025-12-01 on.
+    tax_form_id: UUID
+    certificate_id: UUID
+    license_id: UUID
 
 
 @dataclass(frozen=True)
@@ -732,6 +739,40 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         system_actor(company_id),
     )
+    # The vendors' records. Three more commands, the fixture's last, as the
+    # admin, for the company's one vendor: a tax form, a general liability
+    # certificate and a license. Every number begins DEMO- and the carrier
+    # is one of the world's made-up insurers.
+    tax_form_id = executed(
+        "record_vendor_tax_form",
+        {
+            "vendor_id": vendor_id,
+            "received_on": "2024-03-01",
+            "tax_classification": "limited_liability_company",
+        },
+        admin,
+    )["tax_form_id"]
+    certificate_id = executed(
+        "record_vendor_insurance",
+        {
+            "vendor_id": vendor_id,
+            "kind": "general_liability",
+            "carrier": "Alderwick Casualty Mutual",
+            "policy_number": "DEMO-GL-000001",
+            "expires_on": "2025-12-31",
+        },
+        admin,
+    )["certificate_id"]
+    license_id = executed(
+        "record_vendor_license",
+        {
+            "vendor_id": vendor_id,
+            "license_number": "DEMO-LIC-000001",
+            "issued_by": "Demo licensing board",
+            "expires_on": "2025-12-31",
+        },
+        admin,
+    )["license_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -757,6 +798,9 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         questionnaire_draft_id=UUID(questionnaire_draft_id),
         answer_sheet_id=UUID(answer_sheet_id),
         board_report_draft_id=UUID(board_report_draft_id),
+        tax_form_id=UUID(tax_form_id),
+        certificate_id=UUID(certificate_id),
+        license_id=UUID(license_id),
     )
 
 
@@ -835,6 +879,15 @@ def two_companies(db: None) -> TwoCompanies:
     fixture's last command: it needs a person, with the disposition
     `refused` and a `figures_sha256` of sixty-four zeros. No proposal and
     no packet came of it.
+
+    Since the vendors' records the one vendor of each company has a tax
+    form, received 2024-03-01 and classified `limited_liability_company`, a
+    general liability certificate of "Alderwick Casualty Mutual",
+    `DEMO-GL-000001`, and a license `DEMO-LIC-000001`, issued by "Demo
+    licensing board", both of which end on 2025-12-31: recorded by the
+    admin as the fixture's last three commands. So each company holds one
+    row of each of the three tables, and its vendor is not in good standing
+    on any day from 2025-12-01 on.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

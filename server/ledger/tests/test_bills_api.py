@@ -77,7 +77,11 @@ def _listed(world: World) -> Listed:
         number, description = _number_and_description(bill_id)
         return {
             "id": str(bill_id),
-            "vendor": {"id": str(vendor_id), "name": names[vendor_id]},
+            "vendor": {
+                "id": str(vendor_id),
+                "name": names[vendor_id],
+                "standing": None,
+            },
             "invoice_number": number,
             "invoice_date": invoice_date,
             "description": description,

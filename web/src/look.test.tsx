@@ -427,6 +427,12 @@ function bill(number: number, status: Bill["status"]): Bill {
     vendor: {
       id: "01960000-0000-7000-8000-0000000000c1",
       name: "Evergreen Landscaping",
+      // The second bill's vendor carries a mark, and the other two bills'
+      // vendors are in good standing.
+      standing: {
+        state: number === 2 ? "no_tax_form" : "good",
+        soon_days: 30,
+      },
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
@@ -462,9 +468,9 @@ function bill(number: number, status: Bill["status"]): Bill {
   };
 }
 
-// protects=the bills page says the words docs/specs/u2-bills-and-trial-balance.md gives it, and no other: its three figures, its list with each bill's account and its day in words, and a confirmation that is open, to approve and to pay, before a day is chosen and with the balance shown;
-// fails_when=a word, a label or a count is added to, taken from or changed in the page, or the page holds a line of links again;
-// no_claim=requests are stubbed; a confirmation for one bill of each kind is opened, not one for several, and no run is sent.
+// protects=the bills page says the words docs/specs/u2-bills-and-trial-balance.md gives it, and those of docs/specs/v2-vendor-records.md for a bill whose vendor is not in good standing, and no other: its three figures, its list with each bill's account and its day in words, the mark after the vendor's name in the row of the one bill that carries it, and a confirmation that is open, to approve and to pay, before a day is chosen and with the balance shown, the one to pay with the mark and the line that the payment is not refused;
+// fails_when=a word, a label or a count is added to, taken from or changed in the page, the page holds a line of links again, a bill whose vendor is in good standing gains a word, or the mark or its line is missing, worded otherwise or stands elsewhere;
+// no_claim=requests are stubbed; a confirmation for one bill of each kind is opened, not one for several, and no run is sent. The page reads the clock for the day it asks with, and nothing here depends on that day.
 test("the bills page says what it said before the look", async () => {
   stubFetch({
     ...SESSION,
@@ -538,6 +544,9 @@ test("the bills page says what it said before the look", async () => {
   const second = [
     "Jan 20, 2025",
     "Evergreen Landscaping",
+    // The mark, after the vendor's name.
+    " ",
+    "No tax form on file",
     "LS-2025-002",
     "January mowing",
     "6100 Landscaping",
@@ -624,12 +633,17 @@ test("the bills page says what it said before the look", async () => {
     "Bank transfer",
     "Check number",
     ...confirmed,
+    // The mark, after the vendor's name.
+    " ",
+    "No tax form on file",
     "LS-2025-002",
     "6100 Landscaping",
     "Operating",
     "12,500.00",
     "Total",
     "12,500.00",
+    // The line after the table and before the cash.
+    "1 bill here is for a vendor that is not in good standing. The payment is not refused.",
   ];
   expect(mainText()).toBe(
     [

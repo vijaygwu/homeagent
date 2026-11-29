@@ -363,6 +363,11 @@ def test_a_vendors_figures_are_those_of_its_bills(world: World) -> None:
         "totals",
         "by_association",
         "by_month",
+        "standing",
+        "tax_forms",
+        "insurance",
+        "licenses",
+        "by_year",
     }
     assert (body["id"], body["name"], body["trade"]) == (
         str(billed.vendor_id),
@@ -589,6 +594,7 @@ def test_vendors_are_listed_by_name_with_their_figures(world: World) -> None:
                 "billed_cents": 12_500,
                 "paid_cents": 12_500,
                 "waiting_cents": 0,
+                "standing": None,
             },
             {
                 "id": str(beta),
@@ -599,6 +605,7 @@ def test_vendors_are_listed_by_name_with_their_figures(world: World) -> None:
                 "billed_cents": 6_000,
                 "paid_cents": 3_000,
                 "waiting_cents": 3_000,
+                "standing": None,
             },
             {
                 "id": str(zeta),
@@ -609,6 +616,7 @@ def test_vendors_are_listed_by_name_with_their_figures(world: World) -> None:
                 "billed_cents": 0,
                 "paid_cents": 0,
                 "waiting_cents": 0,
+                "standing": None,
             },
         ],
         "next_cursor": None,

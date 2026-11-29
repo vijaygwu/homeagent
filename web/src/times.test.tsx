@@ -304,3 +304,33 @@ test("one file builds a calendar object, and no page cuts a time", () => {
     ].join("\n"),
   );
 });
+
+// protects=V2-25 of docs/specs/v2-vendor-records.md: the reader's own day is read here, in the one file that builds a calendar object: the day of the browser's clock in the browser's zone, written as a day the server sends is written;
+// fails_when=`readersDay` gives the UTC day or the day of a zone the reader is not in, writes a month or a day of one digit, or keeps the zone it was first asked in;
+// no_claim=the clock is set by the test, around one midnight and in three zones; that a page gets its day through `today()` of `today.ts` is `today.test.ts`'s.
+test("the reader's day is the day of the clock in the reader's zone", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { readersDay } = await import("./times");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    // The last second of Dec 15, 2026 in Los Angeles, and the first of
+    // Dec 16.
+    vi.setSystemTime(new Date("2026-12-16T07:59:59Z"));
+    expect(readersDay()).toBe("2026-12-15");
+    vi.setSystemTime(new Date("2026-12-16T08:00:00Z"));
+    expect(readersDay()).toBe("2026-12-16");
+    // At that last second, for a reader in Kolkata and for one in New
+    // York: the zone is read each time the day is asked.
+    vi.setSystemTime(new Date("2026-12-16T07:59:59Z"));
+    zoneForThisTest("Asia/Kolkata");
+    expect(readersDay()).toBe("2026-12-16");
+    zoneForThisTest("America/New_York");
+    expect(readersDay()).toBe("2026-12-16");
+    // A month and a day of one digit are written with two.
+    vi.setSystemTime(new Date("2027-03-05T20:00:00Z"));
+    expect(readersDay()).toBe("2027-03-05");
+    expect(dayInWords(readersDay())).toBe("Mar 5, 2027");
+  } finally {
+    vi.useRealTimers();
+  }
+});

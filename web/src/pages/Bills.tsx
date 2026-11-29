@@ -7,7 +7,8 @@ import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
-import { BILL, pillClass, UNPAID } from "../states";
+import { BILL, pillClass, standingState, UNPAID } from "../states";
+import { today } from "../today";
 import { amountText } from "./packetText";
 
 type Bill = components["schemas"]["BillOut"];
@@ -34,6 +35,35 @@ const FUND_TEXT: Record<Fund, string> = {
 };
 // The funds in the order their cards stand: operating first.
 const FUNDS: readonly Fund[] = ["operating", "reserve"];
+
+/**
+ * The mark of a bill's vendor that is not in good standing
+ * (docs/specs/v2-vendor-records.md): after the vendor's name, an amber
+ * pill with the words `web/src/states.ts` gives the standing. It warns and
+ * blocks nothing: no button is disabled for it and no payload changes.
+ * Nothing is drawn for a vendor in good standing, for a null standing and
+ * for an answer that holds none.
+ */
+function StandingMark({ vendor }: { vendor: Bill["vendor"] }) {
+  const mark = standingState(vendor.standing);
+  if (mark === null) {
+    return null;
+  }
+  return (
+    <>
+      {" "}
+      <span className={pillClass(mark)}>{mark.text}</span>
+    </>
+  );
+}
+
+/** What the confirmation to pay says of the bills in it whose vendor
+ * carries a mark: that the payment is not refused. */
+function standingNote(marked: number): string {
+  return marked === 1
+    ? "1 bill here is for a vendor that is not in good standing. The payment is not refused."
+    : `${marked} bills here are for vendors that are not in good standing. The payments are not refused.`;
+}
 
 // What the list is filtered by. With no `?status=` the page shows the
 // bills that are not paid yet; `all` shows every bill. A choice reads as
@@ -719,6 +749,10 @@ function Confirmation({
   );
   const byCheck = paying && method === "check";
   const byTransfer = paying && method === "ach";
+  // How many of the bills still here are for a vendor that carries a mark.
+  const marked = left.filter(
+    (bill) => standingState(bill.vendor.standing) !== null,
+  ).length;
 
   return (
     <section className="confirmation" ref={wrapper}>
@@ -824,7 +858,10 @@ function Confirmation({
             <tbody>
               {left.map((bill) => (
                 <tr key={bill.id}>
-                  <td>{bill.vendor.name}</td>
+                  <td>
+                    {bill.vendor.name}
+                    <StandingMark vendor={bill.vendor} />
+                  </td>
                   <td>{bill.invoice_number}</td>
                   <td>
                     {bill.account.code} {bill.account.name}
@@ -868,6 +905,9 @@ function Confirmation({
             </tfoot>
           </table>
         </div>
+        {paying && marked > 0 && (
+          <p className="standing-note">{standingNote(marked)}</p>
+        )}
         {paying && (
           <div className="cash-cards">
             {paidOn === "" ? (
@@ -992,6 +1032,7 @@ function BillRow({ bill, user, withTicks, ticked, onTick, onOpen }: RowProps) {
         <Link className="row-link" to={`/vendors/${bill.vendor.id}`}>
           {bill.vendor.name}
         </Link>
+        <StandingMark vendor={bill.vendor} />
       </td>
       <td>{bill.invoice_number}</td>
       <td>{bill.description}</td>
@@ -1073,6 +1114,9 @@ function BillsOf({ associationId }: { associationId: string }) {
               status: filter === "all" ? undefined : filter,
               limit: PAGE_SIZE,
               cursor: pageParam,
+              // The reader's own day, for the standing of each bill's
+              // vendor. The page reads no day from its address.
+              on: today(),
             },
           },
         }),

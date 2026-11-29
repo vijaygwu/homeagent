@@ -6,9 +6,18 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
+import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { SESSION_KEY } from "../session";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Vendor } from "./Vendor";
+
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file.
+vi.mock("../times", async (original) => ({
+  ...(await original<typeof import("../times")>()),
+  readersDay: () => "2026-12-15",
+}));
 
 type VendorDetail = components["schemas"]["VendorDetailOut"];
 type Totals = components["schemas"]["VendorTotalsOut"];
@@ -20,6 +29,8 @@ const ABBOTT_ID = "01960000-0000-7000-8000-0000000000a1";
 const BAKER_ID = "01960000-0000-7000-8000-0000000000a2";
 const PAGE = `/vendors/${VENDOR_ID}`;
 const DETAIL = `GET /api/vendors/${VENDOR_ID}`;
+// The request as it is sent: with the day the page asks with.
+const ASKED = `${DETAIL}?on=2026-12-15`;
 const BILLS = `GET /api/vendors/${VENDOR_ID}/bills`;
 
 const NO_BILL: Totals = {
@@ -81,6 +92,13 @@ const EVERGREEN: VendorDetail = {
     { month: "2025-02", billed_cents: 0, paid_cents: 1250000 },
     { month: "2025-01", billed_cents: 1250000, paid_cents: 0 },
   ],
+  // No standing in the answer, nothing on file and no year, but for what
+  // a test gives.
+  standing: null,
+  tax_forms: [],
+  insurance: [],
+  licenses: [],
+  by_year: [],
 };
 
 function bill(number: number, more: Partial<VendorBill> = {}): VendorBill {
@@ -256,12 +274,12 @@ test("says that it is loading, that it failed, and that the vendor was not found
     }),
   ).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(seen()).toEqual([DETAIL, DETAIL]);
+  expect(seen()).toEqual([ASKED, ASKED]);
 });
 
-// protects=a vendor's page is headed by its name, says its trade and how to reach it in one line, with the email and the phone only where it has them, and shows whether it is active as a pill in an element of its own;
-// fails_when=the heading is not the name, the line holds a word for a missing email or phone or a separator with nothing after it, the state is inside the line, is not a pill or has the wrong colour;
-// no_claim=three vendors, none with a bill, answered by the test.
+// protects=a vendor's page is headed by its name, says its trade and how to reach it in one line, with the email and the phone only where it has them, and shows a vendor that is not active by the grey pill "Inactive" in an element of its own; "Active" is no longer written;
+// fails_when=the heading is not the name, the line holds a word for a missing email or phone or a separator with nothing after it, the state is inside the line, an active vendor has a pill, or the pill of one that is not active is not grey;
+// no_claim=three vendors, none with a bill and none with a standing in the answer, answered by the test; the standing in its place is held by the test of the standing below.
 test.each([
   [
     "with an email and a phone",
@@ -316,12 +334,20 @@ test.each([
     expect(lineElement?.textContent).toBe(line);
     expect(lineElement?.children).toHaveLength(0);
     const pill = lineElement?.nextElementSibling;
-    expect(pill?.textContent).toBe(active ? "Active" : "Inactive");
-    expect(pill?.children).toHaveLength(0);
-    expect(pill?.classList.contains("pill")).toBe(true);
-    expect(pill?.classList.contains(active ? "green" : "grey")).toBe(true);
-    expect(pill?.classList.contains(active ? "grey" : "green")).toBe(false);
-    expect(container.querySelectorAll(".pill")).toHaveLength(1);
+    // No pill "Active": with no standing in the answer an active vendor
+    // has nothing between its line and its figures.
+    expect(screen.queryByText("Active")).toBeNull();
+    if (active) {
+      expect(pill?.className).toBe("vendor-figures");
+    } else {
+      // The grey pill for a vendor that is not active, alone in its line.
+      expect(pill?.className).toBe("vendor-status");
+      expect(pill?.textContent).toBe("Inactive");
+      expect(pill?.children).toHaveLength(1);
+      expect(pill?.firstElementChild?.className).toBe("pill grey");
+      expect(pill?.nextElementSibling?.className).toBe("vendor-figures");
+    }
+    expect(container.querySelectorAll(".pill")).toHaveLength(active ? 0 : 1);
   },
 );
 
@@ -416,7 +442,7 @@ test.each([
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.queryByLabelText("Status")).toBeNull();
       await new Promise((resolve) => setTimeout(resolve, 25));
-      expect(seen()).toEqual([DETAIL]);
+      expect(seen()).toEqual([ASKED]);
     } else {
       expect(screen.queryByText("No bills yet.")).toBeNull();
       expect(await screen.findByRole("table", { name: "Bills" })).toBeTruthy();
@@ -446,7 +472,9 @@ test("the three tables, their columns and their words", async () => {
     expect(table.parentElement?.tagName).toBe("DIV");
     expect(table.parentElement?.className).toBe("table-card");
   }
-  expect(container.querySelectorAll("div.table-card")).toHaveLength(3);
+  // Seven cards: the four of what is on file and of the year's payments,
+  // and the three of the bills.
+  expect(container.querySelectorAll("div.table-card")).toHaveLength(7);
 
   expect(headersOf(byAssociation)).toEqual([
     "Association",
@@ -544,7 +572,7 @@ test("the three tables, their columns and their words", async () => {
     Array.from(filter.options).map((option) => option.textContent),
   ).toEqual(["All", "To approve", "To pay", "Paid"]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-  expect(seen()).toEqual([DETAIL, `${BILLS}?limit=50`]);
+  expect(seen()).toEqual([ASKED, `${BILLS}?limit=50`]);
 });
 
 // protects=the filter of a vendor's bills is kept in the address and sent to the server, "Load more" asks for the next page with the cursor under the same filter, and a filter that finds none says so;
@@ -604,7 +632,7 @@ test("the filter is kept in the address, and Load more asks with the cursor and 
   // at once from what was read before, and are read again behind it.
   await vi.waitFor(() => expect(seen()).toHaveLength(6));
   expect(seen()).toEqual([
-    DETAIL,
+    ASKED,
     `${BILLS}?limit=50`,
     `${BILLS}?status=approved&limit=50`,
     `${BILLS}?status=approved&limit=50&cursor=after-the-first`,
@@ -666,7 +694,7 @@ test("the bills load and fail in their own place, while the vendor stays shown",
   expect(await screen.findByText("LS-2025-003")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
-    DETAIL,
+    ASKED,
     `${BILLS}?status=paid&limit=50`,
     `${BILLS}?status=paid&limit=50`,
   ]);
@@ -706,6 +734,7 @@ function associationBill(number: number, vendorName: string): AssociationBill {
     vendor: {
       id: `01960000-0000-7000-8000-0000000000e${number}`,
       name: vendorName,
+      standing: null,
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
@@ -800,8 +829,1116 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
     // The header above the tabs asks its one reading of the association.
     // The test gives it no answer, and the header says it could not load.
     `GET /api/work/associations/${ABBOTT_ID}`,
-    `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50`,
+    `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50&on=2026-12-15`,
     `GET /api/associations/${ABBOTT_ID}/bills/summary`,
-    DETAIL,
+    ASKED,
   ]);
+});
+
+// --- The vendors' records (docs/specs/v2-vendor-records.md, V2-27, V2-28) ---
+
+type Standing = NonNullable<VendorDetail["standing"]>;
+type Role = StaffUser["role"];
+type Sent = { idempotency_key: string; payload: Record<string, unknown> };
+
+const TAX_FORM = "/api/commands/record_vendor_tax_form";
+const INSURANCE = "/api/commands/record_vendor_insurance";
+const LICENSE = "/api/commands/record_vendor_license";
+// A name for the instructions a threshold was read in: the page shows the
+// name the answer holds, whatever it is.
+const READ_IN = "The instructions of the test (Rev. of the test)";
+
+function staff(role: Role): StaffUser {
+  return { ...ADMIN, role, email: `${role}@alder.example.com` };
+}
+
+function standing(
+  state: Standing["state"],
+  more: Partial<Standing> = {},
+): Standing {
+  return {
+    state,
+    soon_days: 30,
+    on: "2026-12-15",
+    tax_form_on_file: true,
+    insured_through: null,
+    licensed_through: null,
+    ...more,
+  };
+}
+
+/** A vendor with no bill, and with what a test gives it. */
+function withRecords(more: Partial<VendorDetail>): VendorDetail {
+  return {
+    ...EVERGREEN,
+    totals: NO_BILL,
+    by_association: [],
+    by_month: [],
+    standing: standing("good"),
+    ...more,
+  };
+}
+
+// What is on file for the vendor of these tests: two tax forms, four
+// certificates of two kinds and three licenses of two numbers.
+const ON_FILE: Pick<VendorDetail, "tax_forms" | "insurance" | "licenses"> = {
+  tax_forms: [
+    {
+      id: "01960000-0000-7000-8000-0000000000f2",
+      received_on: "2024-10-11",
+      tax_classification: "individual",
+      state: "on_file",
+    },
+    {
+      id: "01960000-0000-7000-8000-0000000000f1",
+      received_on: "2023-02-03",
+      tax_classification: "limited_liability_company",
+      state: "replaced",
+    },
+  ],
+  insurance: [
+    {
+      id: "01960000-0000-7000-8000-0000000000c2",
+      kind: "general_liability",
+      carrier: "Fenwright <b>Surety</b> Mutual",
+      policy_number: "DEMO-GL-458311",
+      expires_on: "2027-01-09",
+      state: "expiring",
+    },
+    {
+      id: "01960000-0000-7000-8000-0000000000c1",
+      kind: "general_liability",
+      carrier: "Fenwright <b>Surety</b> Mutual",
+      policy_number: "DEMO-GL-458311",
+      expires_on: "2026-06-30",
+      state: "replaced",
+    },
+    {
+      id: "01960000-0000-7000-8000-0000000000c4",
+      kind: "workers_compensation",
+      carrier: "Corvane General Mutual",
+      policy_number: "DEMO-WC-000042",
+      expires_on: "2031-05-01",
+      state: "in_force",
+    },
+  ],
+  licenses: [
+    {
+      id: "01960000-0000-7000-8000-0000000000d2",
+      license_number: "DEMO-LIC-000100",
+      issued_by: "Demo licensing board",
+      expires_on: "2031-03-01",
+      state: "in_force",
+    },
+    {
+      id: "01960000-0000-7000-8000-0000000000d1",
+      license_number: "DEMO-LIC-000200",
+      issued_by: "Demo licensing board",
+      expires_on: "2026-09-30",
+      state: "expired",
+    },
+  ],
+};
+
+/** The page as a signed-in user sees it: the session the app fills is
+ * set, as it is before any page is drawn. */
+function renderAs(user: StaffUser | null, path = PAGE) {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return renderPage(path);
+}
+
+/** The card of that heading. */
+function cardOf(heading: string): HTMLElement {
+  const card = screen
+    .getByRole("heading", { level: 2, name: heading })
+    .closest("div.table-card");
+  expect(card).not.toBeNull();
+  return card as HTMLElement;
+}
+
+/** Each cell of a table's body: its text, and the class of each element
+ * it holds. */
+function cellsOf(table: HTMLElement): [string, string[]][][] {
+  const [, ...bodyRows] = within(table).getAllByRole("row");
+  return bodyRows.map((row) =>
+    Array.from(row.children, (cell) => [
+      cell.textContent ?? "",
+      Array.from(cell.children, (child) => child.className),
+    ]),
+  );
+}
+
+function sentTo(calls: Request[], path: string): Promise<Sent[]> {
+  return Promise.all(
+    calls
+      .filter(
+        (request) =>
+          request.method === "POST" && new URL(request.url).pathname === path,
+      )
+      .map((request) => request.clone().json() as Promise<Sent>),
+  );
+}
+
+/** Gives a field a value as a browser does when one is chosen or typed in
+ * it whole. The event is taken here, so that no line this file held
+ * before is changed. */
+async function fill(field: HTMLElement, value: string) {
+  const { fireEvent } = await import("@testing-library/react");
+  fireEvent.change(field, { target: { value } });
+}
+
+// protects=V2-27: a vendor's standing stands where "Active" stood: an amber pill with the words of a state that is not good, plain words for good standing, the grey pill before it for a vendor that is not active, and under them a quiet line with the day the standing is of, which is the answer's own;
+// fails_when=a state has other words or another colour, "In good standing" is drawn as a pill, the grey pill is missing or stands after the standing, the number of days is not the answer's, or the line shows the day the page asked with and not the day the answer holds;
+// no_claim=twelve answers, given by the test; a null standing, which shows nothing, is held by the test of the name and the line above.
+test.each([
+  ["no_tax_form", 30, true, ["No tax form on file", "pill amber"]],
+  ["insurance_expired", 30, true, ["Insurance expired", "pill amber"]],
+  ["license_expired", 30, true, ["License expired", "pill amber"]],
+  [
+    "insurance_expiring",
+    30,
+    true,
+    ["Insurance expires within 30 days", "pill amber"],
+  ],
+  [
+    "license_expiring",
+    45,
+    true,
+    ["License expires within 45 days", "pill amber"],
+  ],
+  ["good", 30, true, ["In good standing", "standing-good"]],
+  ["no_tax_form", 30, false, ["No tax form on file", "pill amber"]],
+  ["good", 30, false, ["In good standing", "standing-good"]],
+] as const)(
+  "the standing %s, of %i days, active %s, in its place",
+  async (state, soonDays, active, expected) => {
+    stubFetch({
+      [DETAIL]: () =>
+        json(
+          200,
+          withRecords({
+            is_active: active,
+            // The answer's day is not the day the page asked with.
+            standing: standing(state, {
+              soon_days: soonDays,
+              on: "2026-11-28",
+            }),
+          }),
+        ),
+    });
+    const { container } = renderPage();
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: EVERGREEN.name,
+    });
+
+    // The name, the line of links, the line under it, the standing, the
+    // line of its day, and then the four figures.
+    const line = heading.nextElementSibling?.nextElementSibling;
+    expect(line?.className).toBe("vendor-line");
+    const status = line?.nextElementSibling as HTMLElement;
+    expect(status.tagName).toBe("P");
+    expect(status.className).toBe("vendor-status");
+    const parts = Array.from(status.children, (child) => [
+      child.textContent,
+      child.className,
+    ]);
+    expect(parts).toEqual(
+      active ? [expected] : [["Inactive", "pill grey"], expected],
+    );
+    for (const part of status.children) {
+      expect(part.tagName).toBe("SPAN");
+      expect(part.children).toHaveLength(0);
+    }
+    const day = status.nextElementSibling as HTMLElement;
+    expect(day.tagName).toBe("P");
+    expect(day.className).toBe("vendor-standing-day");
+    // The answer's own day, in words, and not the day asked.
+    expect(day.textContent).toBe("Standing as of Nov 28, 2026");
+    expect(day.children).toHaveLength(0);
+    expect(day.nextElementSibling?.className).toBe("vendor-figures");
+    expect(container.querySelector(".vendor-status .pill.green")).toBeNull();
+    expect(screen.queryByText("Active")).toBeNull();
+  },
+);
+
+// protects=V2-27: what is on file for a vendor stands in three cards, each a table in a card that scrolls sideways, with the spec's columns, its days in words and each row's state as plain words or as an amber pill, and with the number of days the answer gives;
+// fails_when=a column, a word or a pill differs from the spec's, a day is left as stored, "In force", "Replaced" or "On file" is a pill, "Expired" or "Expires within" is not an amber one, a card is no `div.table-card` or stands out of order, or a carrier that holds markup becomes an element;
+// no_claim=one vendor with nine rows on file and no bill, answered by the test; which row stands and what state it has is the server's to say.
+test("the three cards of what is on file, their columns, their days and their states", async () => {
+  stubFetch({
+    [DETAIL]: () =>
+      json(
+        200,
+        withRecords({
+          ...ON_FILE,
+          standing: standing("license_expired", { soon_days: 45 }),
+        }),
+      ),
+  });
+  const { container } = renderAs(staff("read_only"));
+
+  const forms = await screen.findByRole("table", { name: "Tax form" });
+  const cover = screen.getByRole("table", { name: "Insurance" });
+  const licenses = screen.getByRole("table", { name: "Licenses" });
+  expect(screen.getAllByRole("table")).toEqual([forms, cover, licenses]);
+  for (const table of [forms, cover, licenses]) {
+    expect(table.parentElement?.tagName).toBe("DIV");
+    expect(table.parentElement?.classList.contains("table-card")).toBe(true);
+  }
+  // A vendor with no bill: four cards, in order, after the four figures,
+  // and then the one line.
+  const cards = Array.from(container.querySelectorAll("div.table-card"));
+  expect(cards).toHaveLength(4);
+  expect(
+    cards.map((card) => card.querySelector("h2.vendor-heading")?.textContent),
+  ).toEqual(["Tax form", "Insurance", "Licenses", "Payments by year"]);
+  expect(cards[0]?.previousElementSibling?.className).toBe("vendor-figures");
+  expect(screen.getByText("No bills yet.")).toBeTruthy();
+
+  expect(headersOf(forms)).toEqual(["Received", "Classification", "State"]);
+  expect(cellsOf(forms)).toEqual([
+    [
+      ["Oct 11, 2024", []],
+      ["Individual or sole proprietor", []],
+      ["On file", []],
+    ],
+    [
+      ["Feb 3, 2023", []],
+      ["Limited liability company", []],
+      ["Replaced", []],
+    ],
+  ]);
+  expect(headersOf(cover)).toEqual([
+    "Cover",
+    "Carrier",
+    "Policy number",
+    "Expires",
+    "State",
+  ]);
+  expect(cellsOf(cover)).toEqual([
+    [
+      ["General liability", []],
+      ["Fenwright <b>Surety</b> Mutual", []],
+      ["DEMO-GL-458311", []],
+      ["Jan 9, 2027", []],
+      // The number is the answer's.
+      ["Expires within 45 days", ["pill amber"]],
+    ],
+    [
+      ["General liability", []],
+      ["Fenwright <b>Surety</b> Mutual", []],
+      ["DEMO-GL-458311", []],
+      ["Jun 30, 2026", []],
+      ["Replaced", []],
+    ],
+    [
+      ["Workers' compensation", []],
+      ["Corvane General Mutual", []],
+      ["DEMO-WC-000042", []],
+      ["May 1, 2031", []],
+      ["In force", []],
+    ],
+  ]);
+  expect(headersOf(licenses)).toEqual([
+    "License number",
+    "Issued by",
+    "Expires",
+    "State",
+  ]);
+  expect(cellsOf(licenses)).toEqual([
+    [
+      ["DEMO-LIC-000100", []],
+      ["Demo licensing board", []],
+      ["Mar 1, 2031", []],
+      ["In force", []],
+    ],
+    [
+      ["DEMO-LIC-000200", []],
+      ["Demo licensing board", []],
+      ["Sep 30, 2026", []],
+      ["Expired", ["pill amber"]],
+    ],
+  ]);
+  // A carrier that holds markup is shown as the text it is.
+  expect(container.querySelector("b")).toBeNull();
+  // No day of the cards is left as stored.
+  for (const card of cards) {
+    expect(card.textContent).not.toMatch(/[0-9]{4}-[0-9]{2}-[0-9]{2}/);
+  }
+});
+
+// protects=V2-27: each of the seven classifications a vendor can give reads in the spec's words, and each card with nothing on file says so in one line, in a card of its own;
+// fails_when=a classification has another word or is shown as stored, an empty card shows a table or other words, or is no `div.table-card`;
+// no_claim=answers are given by the test.
+test("the seven classifications in words, and the one line of an empty card", async () => {
+  const stored = [
+    "individual",
+    "c_corporation",
+    "s_corporation",
+    "partnership",
+    "trust_or_estate",
+    "limited_liability_company",
+    "other",
+  ];
+  stubFetch({
+    [DETAIL]: () =>
+      json(
+        200,
+        withRecords({
+          tax_forms: stored.map((classification, place) => ({
+            id: `01960000-0000-7000-8000-0000000000f${place}`,
+            received_on: "2024-01-02",
+            tax_classification: classification,
+            state: place === 0 ? "on_file" : "replaced",
+          })),
+        }),
+      ),
+  });
+  const first = renderPage();
+  const forms = await screen.findByRole("table", { name: "Tax form" });
+  expect(rowsOf(forms).map((row) => row[1])).toEqual([
+    "Individual or sole proprietor",
+    "C corporation",
+    "S corporation",
+    "Partnership",
+    "Trust or estate",
+    "Limited liability company",
+    "Other",
+  ]);
+  // The other two cards and the year's have nothing: one line each.
+  expect(
+    ["Insurance", "Licenses", "Payments by year"].map(
+      (heading) => cardOf(heading).querySelector("p.status")?.textContent,
+    ),
+  ).toEqual([
+    "No certificate on file.",
+    "No license on file.",
+    "No payment yet.",
+  ]);
+  expect(screen.getAllByRole("table")).toEqual([forms]);
+  expect(screen.queryByLabelText("Year")).toBeNull();
+  first.unmount();
+  queryClient.clear();
+
+  // With no tax form on file either: four cards of one line.
+  stubFetch({
+    [DETAIL]: () =>
+      json(200, withRecords({ standing: standing("no_tax_form") })),
+  });
+  const { container } = renderPage();
+  await screen.findByText("No tax form on file.");
+  expect(
+    Array.from(
+      container.querySelectorAll("div.table-card"),
+      (card) => card.textContent,
+    ),
+  ).toEqual([
+    "Tax formNo tax form on file.",
+    "InsuranceNo certificate on file.",
+    "LicensesNo license on file.",
+    "Payments by yearNo payment yet.",
+  ]);
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+const TAYLOR = { id: ABBOTT_ID, name: "Abbott Townhomes" };
+const BOONE = { id: BAKER_ID, name: "Baker Condominiums" };
+// Three years: one whose two associations are each below the threshold
+// and together above it, one with an association at it, and one that has
+// no threshold.
+const YEARS: VendorDetail["by_year"] = [
+  {
+    year: 2026,
+    threshold: { cents: 200000, read_in: READ_IN },
+    associations: [
+      { association: TAYLOR, paid_cents: 150000, reached: false },
+      { association: BOONE, paid_cents: 120000, reached: false },
+    ],
+    paid_cents: 270000,
+  },
+  {
+    year: 2025,
+    threshold: { cents: 60000, read_in: "Other instructions of the test" },
+    associations: [{ association: TAYLOR, paid_cents: 60000, reached: true }],
+    paid_cents: 60000,
+  },
+  {
+    year: 2024,
+    threshold: null,
+    associations: [
+      { association: TAYLOR, paid_cents: 990000, reached: null },
+      { association: BOONE, paid_cents: 10000, reached: null },
+    ],
+    paid_cents: 1000000,
+  },
+];
+
+// The three sentences of the card's limits, word for word.
+const LIMITS =
+  "The amounts are the books' own, by the day each payment was made. " +
+  '"Reached" compares the two amounts and says nothing of whether a ' +
+  "payment is to be reported. This page gives no tax advice and files " +
+  "nothing.";
+
+// protects=V2-27: the card of a year states what each association paid the vendor in that year, the threshold of that year with the name of the instructions it was read in and the words that it is a setting, and whether each association reached it; the sum of the rows carries no verdict; and the card says what "Reached" does not say and that the page gives no tax advice;
+// fails_when=a verdict is written in the row "All associations", two associations that are each below the threshold read "Reached" because their sum is above it, a year with no threshold shows one or a verdict, the name of the instructions or the words that it is a setting are missing, the line of the tax form or one of the three sentences of the limits differs by a word, or a verdict is a pill;
+// no_claim=three years, answered by the test; what was paid and whether it reached the threshold is the server's to work out.
+test("the card of a year: the threshold, each association's row, the sum and the limits", async () => {
+  stubFetch({
+    [DETAIL]: () => json(200, withRecords({ ...ON_FILE, by_year: YEARS })),
+  });
+  const { container } = renderPage();
+  const table = await screen.findByRole("table", { name: "Payments by year" });
+  const card = cardOf("Payments by year");
+  const lines = () =>
+    Array.from(card.querySelectorAll(":scope > p"), (p) => p.textContent);
+
+  // The newest year is shown when the address names none.
+  const year = screen.getByLabelText("Year") as HTMLSelectElement;
+  expect(Array.from(year.options, (option) => option.textContent)).toEqual([
+    "2026",
+    "2025",
+    "2024",
+  ]);
+  expect(year.value).toBe("2026");
+  expect(address()).toBe(PAGE);
+  // The field stands above the card, as the bills' filter stands above
+  // its card.
+  expect(year.closest("div.filters")?.nextElementSibling).toBe(card);
+
+  // In the card, in order: the threshold and where it was read, the
+  // table, the tax form, and the limits.
+  expect(lines()).toEqual([
+    "Reporting threshold for payments made in 2026: 2,000.00 for each association that pays.",
+    `Read in ${READ_IN}. A setting: check it against the IRS's own text.`,
+    "Tax form: On file, received Oct 11, 2024",
+    LIMITS,
+  ]);
+  expect(
+    Array.from(card.children, (child) => child.tagName.toLowerCase()),
+  ).toEqual(["h2", "p", "p", "table", "p", "p"]);
+  expect(headersOf(table)).toEqual([
+    "Association",
+    "Paid in 2026",
+    "Against the threshold",
+  ]);
+  // Each below the threshold, and together above it: both read "Not
+  // reached", and the sum has an empty last cell.
+  expect(rowsOf(table)).toEqual([
+    ["Abbott Townhomes", "1,500.00", "Not reached"],
+    ["Baker Condominiums", "1,200.00", "Not reached"],
+    ["All associations", "2,700.00", ""],
+  ]);
+  // A verdict is plain words, and no state.
+  expect(table.querySelector(".pill")).toBeNull();
+  expect(card.querySelector(".pill")).toBeNull();
+
+  // 2025: at the threshold, which is that year's own.
+  await userEvent.selectOptions(year, "2025");
+  expect(address()).toBe(`${PAGE}?year=2025`);
+  expect(lines().slice(0, 2)).toEqual([
+    "Reporting threshold for payments made in 2025: 600.00 for each association that pays.",
+    "Read in Other instructions of the test. A setting: check it against the IRS's own text.",
+  ]);
+  expect(headersOf(table)[1]).toBe("Paid in 2025");
+  expect(
+    rowsOf(screen.getByRole("table", { name: "Payments by year" })),
+  ).toEqual([
+    ["Abbott Townhomes", "600.00", "Reached"],
+    ["All associations", "600.00", ""],
+  ]);
+
+  // 2024: no threshold is set, and no row has a verdict.
+  await userEvent.selectOptions(year, "2024");
+  expect(address()).toBe(`${PAGE}?year=2024`);
+  expect(lines()).toEqual([
+    "No threshold is set for 2024.",
+    "Tax form: On file, received Oct 11, 2024",
+    LIMITS,
+  ]);
+  expect(
+    rowsOf(screen.getByRole("table", { name: "Payments by year" })),
+  ).toEqual([
+    ["Abbott Townhomes", "9,900.00", ""],
+    ["Baker Condominiums", "100.00", ""],
+    ["All associations", "10,000.00", ""],
+  ]);
+  expect(card.textContent).not.toContain("Reached ");
+  expect(container.querySelector(".vendor-years .pill")).toBeNull();
+});
+
+// protects=V2-27: the line of the tax form in the year's card says that none is on file where none is, and the year of the address is the one shown, the newest where the address names none it has;
+// fails_when=the line says a form is on file where the answer holds none, an address with `?year=` shows another year, or a year the vendor has no payment in shows anything but the newest;
+// no_claim=answers are given by the test.
+test.each([
+  ["?year=2025", "2025"],
+  ["?year=2024&on=2026-11-28", "2024"],
+  ["?year=1999", "2026"],
+  ["?year=", "2026"],
+])(
+  "the address %s shows the year %s, and the tax form's line says none is on file",
+  async (search, shown) => {
+    stubFetch({
+      [DETAIL]: () =>
+        json(
+          200,
+          withRecords({ by_year: YEARS, standing: standing("no_tax_form") }),
+        ),
+    });
+    renderPage(`${PAGE}${search}`);
+    await screen.findByRole("table", { name: "Payments by year" });
+
+    expect((screen.getByLabelText("Year") as HTMLSelectElement).value).toBe(
+      shown,
+    );
+    const card = cardOf("Payments by year");
+    expect(
+      Array.from(card.querySelectorAll(":scope > p"), (p) => p.textContent),
+    ).toContain("Tax form: No tax form on file");
+    expect(card.textContent).toContain(LIMITS);
+    expect(address()).toBe(`${PAGE}${search}`);
+  },
+);
+
+// protects=V2-27: the field Year and the filter of the bills each keep the other's part of the address, and the day; the vendor is asked with the day the address names, and the link back to the list carries it;
+// fails_when=choosing a year drops the bills' filter or the day, choosing a filter drops the year or the day, the vendor is asked with today where the address names a day, or the link to the list loses the day;
+// no_claim=answers are given by the test, which puts a fixed day in the place of today.
+test("the year, the bills' filter and the day keep each other in the address", async () => {
+  const { seen } = stubFetch({
+    [DETAIL]: () =>
+      json(200, {
+        ...EVERGREEN,
+        ...ON_FILE,
+        by_year: YEARS,
+        standing: standing("good", { on: "2026-11-28" }),
+      }),
+    [BILLS]: () => json(200, billPage([PAID])),
+  });
+  renderPage(`${PAGE}?on=2026-11-28`);
+  await screen.findByRole("table", { name: "Bills" });
+
+  // The vendor is asked with the address's day, and the link back to
+  // the list carries it.
+  expect(seen()[0]).toBe(`${DETAIL}?on=2026-11-28`);
+  expect(
+    screen.getByRole("link", { name: "Vendors" }).getAttribute("href"),
+  ).toBe("/vendors?on=2026-11-28");
+  // Seven cards for a vendor with bills.
+  expect(document.querySelectorAll("div.table-card")).toHaveLength(7);
+
+  await userEvent.selectOptions(screen.getByLabelText("Year"), "2025");
+  expect(address()).toBe(`${PAGE}?on=2026-11-28&year=2025`);
+  await userEvent.selectOptions(screen.getByLabelText("Status"), "Paid");
+  expect(address()).toBe(`${PAGE}?on=2026-11-28&year=2025&status=paid`);
+  expect((screen.getByLabelText("Year") as HTMLSelectElement).value).toBe(
+    "2025",
+  );
+  await userEvent.selectOptions(screen.getByLabelText("Year"), "2024");
+  expect(address()).toBe(`${PAGE}?on=2026-11-28&year=2024&status=paid`);
+  await userEvent.selectOptions(screen.getByLabelText("Status"), "All");
+  expect(address()).toBe(`${PAGE}?on=2026-11-28&year=2024`);
+  // The vendor was asked once, with that day, and never without one.
+  await vi.waitFor(() =>
+    expect(seen().filter((request) => request.includes("/bills"))).toEqual([
+      `${BILLS}?limit=50`,
+      `${BILLS}?status=paid&limit=50`,
+      `${BILLS}?limit=50`,
+    ]),
+  );
+  expect(seen().filter((request) => !request.includes("/bills"))).toEqual([
+    `${DETAIL}?on=2026-11-28`,
+  ]);
+});
+
+// protects=V2-28: no form is open when the page opens, each of the three cards offers its button to an admin, a manager and an accountant and to no one else, and pressing one opens its form in the card, under the table, with the spec's fields;
+// fails_when=a form is open at first, a read-only member or a page with no session is offered a button, a role of the three is not, a form has another field, lacks a limit or its "Cancel", or opens outside its card;
+// no_claim=the server decides who may record: the page only chooses who is offered a button.
+test.each([
+  ["admin", true],
+  ["manager", true],
+  ["accountant", true],
+  ["read_only", false],
+  [null, false],
+] as const)("the buttons that open a form, for %s", async (role, offered) => {
+  stubFetch({
+    [DETAIL]: () => json(200, withRecords({ ...ON_FILE, by_year: YEARS })),
+  });
+  const { container } = renderAs(role === null ? null : staff(role));
+  await screen.findByRole("table", { name: "Tax form" });
+
+  // No form is open when the page opens.
+  expect(container.querySelector("form")).toBeNull();
+  const opening = [
+    "Record a tax form",
+    "Record a certificate",
+    "Record a license",
+  ];
+  expect(
+    screen.queryAllByRole("button").map((button) => button.textContent),
+  ).toEqual(offered ? opening : []);
+  if (!offered) {
+    return;
+  }
+
+  // Each button stands in its own card, under the table, and opens its
+  // form there.
+  const cards = ["Tax form", "Insurance", "Licenses"].map(cardOf);
+  for (const [place, words] of opening.entries()) {
+    const card = cards[place] as HTMLElement;
+    const button = within(card).getByRole("button", { name: words });
+    expect(button.closest("p")?.previousElementSibling?.tagName).toBe("TABLE");
+    await userEvent.click(button);
+    expect(within(card).queryByRole("button", { name: words })).toBeNull();
+    const form = card.querySelector("form");
+    expect(form?.previousElementSibling?.tagName).toBe("TABLE");
+  }
+  expect(container.querySelectorAll("form")).toHaveLength(3);
+  // The fields of each form, each required, with the server's limits.
+  const fields = cards.map((card) =>
+    Array.from(card.querySelectorAll("form label"), (label) => {
+      const field = label.querySelector("input, select") as
+        | HTMLInputElement
+        | HTMLSelectElement;
+      return [
+        label.firstChild?.textContent,
+        field.tagName === "SELECT"
+          ? "select"
+          : (field as HTMLInputElement).type,
+        field.required,
+        field.tagName === "SELECT" ? -1 : (field as HTMLInputElement).maxLength,
+      ];
+    }),
+  );
+  expect(fields).toEqual([
+    [
+      ["Received on", "date", true, -1],
+      ["Tax classification", "select", true, -1],
+    ],
+    [
+      ["Cover", "select", true, -1],
+      ["Carrier", "text", true, 200],
+      ["Policy number", "text", true, 40],
+      ["Expires on", "date", true, -1],
+    ],
+    [
+      ["License number", "text", true, 40],
+      ["Issued by", "text", true, 200],
+      ["Expires on", "date", true, -1],
+    ],
+  ]);
+  // The seven classifications, after an empty choice, and the two kinds
+  // of cover.
+  expect(
+    Array.from(
+      (
+        within(cards[0] as HTMLElement).getByLabelText(
+          "Tax classification",
+        ) as HTMLSelectElement
+      ).options,
+      (option) => [option.value, option.textContent],
+    ),
+  ).toEqual([
+    ["", "Choose a classification"],
+    ["individual", "Individual or sole proprietor"],
+    ["c_corporation", "C corporation"],
+    ["s_corporation", "S corporation"],
+    ["partnership", "Partnership"],
+    ["trust_or_estate", "Trust or estate"],
+    ["limited_liability_company", "Limited liability company"],
+    ["other", "Other"],
+  ]);
+  expect(
+    Array.from(
+      (
+        within(cards[1] as HTMLElement).getByLabelText(
+          "Cover",
+        ) as HTMLSelectElement
+      ).options,
+      (option) => [option.value, option.textContent],
+    ),
+  ).toEqual([
+    ["general_liability", "General liability"],
+    ["workers_compensation", "Workers' compensation"],
+  ]);
+  // Each form has its own button and "Cancel", which closes it and sends
+  // nothing.
+  expect(
+    cards.map((card) =>
+      Array.from(card.querySelectorAll("form button"), (button) => [
+        button.textContent,
+        (button as HTMLButtonElement).type,
+      ]),
+    ),
+  ).toEqual([
+    [
+      ["Record tax form", "submit"],
+      ["Cancel", "button"],
+    ],
+    [
+      ["Record certificate", "submit"],
+      ["Cancel", "button"],
+    ],
+    [
+      ["Record license", "submit"],
+      ["Cancel", "button"],
+    ],
+  ]);
+  for (const card of cards) {
+    await userEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+  }
+  expect(container.querySelector("form")).toBeNull();
+  expect(
+    screen.getAllByRole("button").map((button) => button.textContent),
+  ).toEqual(opening);
+});
+
+// protects=V2-28: each form sends its one command through the action layer with the payload the spec gives it and nothing else, under a key that a second press of an unchanged form sends again; when the command is carried out the form closes, the vendor is read again and a line says what was recorded;
+// fails_when=a form sends another command, a field more or less, a text with the spaces it was typed with, a new key for an unchanged form or the same key for a changed one; the form stays open after the command was carried out, the vendor is not read again, or the line has other words;
+// no_claim=the commands are answered by the test; what the server stores is the server's tests'.
+test("each form sends its one command, and a carried-out command closes the form and reads the vendor again", async () => {
+  let recorded = 0;
+  const done = (result: Record<string, string>) => () => {
+    recorded += 1;
+    return json(200, {
+      outcome: "executed",
+      result,
+      audit_id: "01960000-0000-7000-8000-00000000aaaa",
+    });
+  };
+  const { calls, seen } = stubFetch({
+    [DETAIL]: () => json(200, withRecords(recorded === 0 ? {} : ON_FILE)),
+    [`POST ${TAX_FORM}`]: done({ tax_form_id: VENDOR_ID }),
+    [`POST ${INSURANCE}`]: done({ certificate_id: VENDOR_ID }),
+    [`POST ${LICENSE}`]: done({ license_id: VENDOR_ID }),
+  });
+  renderAs(staff("accountant"));
+  await screen.findByText("No tax form on file.");
+
+  // The tax form: a day and a classification.
+  let card = cardOf("Tax form");
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record a tax form" }),
+  );
+  await fill(within(card).getByLabelText("Received on"), "2024-10-11");
+  await userEvent.selectOptions(
+    within(card).getByLabelText("Tax classification"),
+    "Limited liability company",
+  );
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record tax form" }),
+  );
+  // The form closes, the vendor is read again, and a line says so.
+  const said = await within(card).findByRole("status");
+  expect(said.textContent).toBe("Tax form recorded.");
+  expect(card.querySelector("form")).toBeNull();
+  expect(await within(card).findByRole("table")).toBeTruthy();
+  expect(
+    within(card).getByRole("button", { name: "Record a tax form" }),
+  ).toBeTruthy();
+  expect(seen()).toEqual([ASKED, `POST ${TAX_FORM}`, ASKED]);
+  const forms = await sentTo(calls, TAX_FORM);
+  expect(forms.map((sent) => sent.payload)).toEqual([
+    {
+      vendor_id: VENDOR_ID,
+      received_on: "2024-10-11",
+      tax_classification: "limited_liability_company",
+    },
+  ]);
+
+  // The certificate: a text typed with a space before and after is sent
+  // without them.
+  card = cardOf("Insurance");
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record a certificate" }),
+  );
+  await userEvent.selectOptions(
+    within(card).getByLabelText("Cover"),
+    "Workers' compensation",
+  );
+  await userEvent.type(
+    within(card).getByLabelText("Carrier"),
+    " Corvane General Mutual ",
+  );
+  await userEvent.type(
+    within(card).getByLabelText("Policy number"),
+    "DEMO-WC-000042",
+  );
+  await fill(within(card).getByLabelText("Expires on"), "2031-05-01");
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record certificate" }),
+  );
+  expect((await within(card).findByRole("status")).textContent).toBe(
+    "Certificate recorded.",
+  );
+  expect(card.querySelector("form")).toBeNull();
+  expect((await sentTo(calls, INSURANCE)).map((sent) => sent.payload)).toEqual([
+    {
+      vendor_id: VENDOR_ID,
+      kind: "workers_compensation",
+      carrier: "Corvane General Mutual",
+      policy_number: "DEMO-WC-000042",
+      expires_on: "2031-05-01",
+    },
+  ]);
+
+  // The license.
+  card = cardOf("Licenses");
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record a license" }),
+  );
+  await userEvent.type(
+    within(card).getByLabelText("License number"),
+    "DEMO-LIC-000100",
+  );
+  await userEvent.type(
+    within(card).getByLabelText("Issued by"),
+    "Demo licensing board",
+  );
+  await fill(within(card).getByLabelText("Expires on"), "2031-03-01");
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record license" }),
+  );
+  expect((await within(card).findByRole("status")).textContent).toBe(
+    "License recorded.",
+  );
+  expect((await sentTo(calls, LICENSE)).map((sent) => sent.payload)).toEqual([
+    {
+      vendor_id: VENDOR_ID,
+      license_number: "DEMO-LIC-000100",
+      issued_by: "Demo licensing board",
+      expires_on: "2031-03-01",
+    },
+  ]);
+  // Three commands, each followed by one reading of the vendor, and
+  // nothing else was sent.
+  expect(seen()).toEqual([
+    ASKED,
+    `POST ${TAX_FORM}`,
+    ASKED,
+    `POST ${INSURANCE}`,
+    ASKED,
+    `POST ${LICENSE}`,
+    ASKED,
+  ]);
+  // Each command under a key of its own.
+  const keys = [
+    ...(await sentTo(calls, TAX_FORM)),
+    ...(await sentTo(calls, INSURANCE)),
+    ...(await sentTo(calls, LICENSE)),
+  ].map((sent) => sent.idempotency_key);
+  expect(new Set(keys).size).toBe(3);
+  for (const key of keys) {
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+  }
+});
+
+// protects=V2-28: a command that is not carried out leaves the form as it is and says why in the spec's words: that the role cannot do it, that it could not be saved, or that the result is not known, after which the vendor is read again; a second press of the unchanged form sends the same key, so that a command that had in fact been carried out replays, and a changed form sends a new one; while a command is sent both buttons of the form are disabled; "Cancel" and a required field left empty send nothing;
+// fails_when=a refusal closes the form or empties it, shows other words, a 403 reads as a failure to save, no answer is shown as a refusal or does not read the vendor again, an unchanged form is sent under a new key or a changed one under the old, a button can be pressed while a command is sent, or an empty required field or "Cancel" sends a command;
+// no_claim=the answers are given by the test; a browser's own hint for an empty required field is not tried.
+test("a refusal keeps the form and says why, and an unchanged form is sent again under its key", async () => {
+  let answer: (() => Response | Promise<Response>) | undefined;
+  const { calls, seen } = stubFetch({
+    [DETAIL]: () => json(200, withRecords({})),
+    [`POST ${LICENSE}`]: () => {
+      if (answer === undefined) {
+        throw new TypeError("Failed to fetch");
+      }
+      return answer();
+    },
+  });
+  const refused = (status: number, code: string) => () =>
+    json(status, {
+      outcome: status === 403 ? "denied_permission" : "rejected_invalid",
+      error_code: code,
+      detail: code,
+      audit_id: "01960000-0000-7000-8000-00000000aaaa",
+    });
+  renderAs(staff("manager"));
+  await screen.findByText("No license on file.");
+  const card = cardOf("Licenses");
+  const number = () => within(card).getByLabelText("License number");
+  const submit = () =>
+    within(card).getByRole("button", { name: "Record license" });
+  const cancel = () => within(card).getByRole("button", { name: "Cancel" });
+  const sent = async () =>
+    (await sentTo(calls, LICENSE)).map((one) => [
+      one.idempotency_key,
+      one.payload.license_number,
+    ]);
+
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record a license" }),
+  );
+  // A required field left empty sends nothing: first every field, then
+  // the day alone.
+  await userEvent.click(submit());
+  await userEvent.type(number(), "DEMO-LIC-000300");
+  await userEvent.type(within(card).getByLabelText("Issued by"), "   ");
+  await userEvent.click(submit());
+  await userEvent.type(
+    within(card).getByLabelText("Issued by"),
+    "Demo licensing board",
+  );
+  await userEvent.click(submit());
+  expect(await sent()).toEqual([]);
+  expect(card.querySelector("form")).not.toBeNull();
+  await fill(within(card).getByLabelText("Expires on"), "2031-03-01");
+
+  // 403: the role cannot do this. The form stays, with what was typed.
+  answer = refused(403, "forbidden");
+  await userEvent.click(submit());
+  const alert = await within(card).findByRole("alert");
+  expect(alert.textContent).toBe("Your role cannot do this.");
+  expect(alert.classList.contains("error")).toBe(true);
+  expect((number() as HTMLInputElement).value).toBe("DEMO-LIC-000300");
+  expect(seen()).toEqual([ASKED, `POST ${LICENSE}`]);
+
+  // 422: could not save. The unchanged form goes under the same key.
+  answer = refused(422, "validation_error");
+  await userEvent.click(submit());
+  await vi.waitFor(() =>
+    expect(within(card).getByRole("alert").textContent).toBe(
+      "Could not save. Try again.",
+    ),
+  );
+  expect(card.querySelector("form")).not.toBeNull();
+  // And a 409 or a 500 reads the same.
+  answer = refused(500, "internal_error");
+  await userEvent.click(submit());
+  await vi.waitFor(async () => expect(await sent()).toHaveLength(3));
+  expect(within(card).getByRole("alert").textContent).toBe(
+    "Could not save. Try again.",
+  );
+  const first = await sent();
+  expect(new Set(first.map(([key]) => key)).size).toBe(1);
+
+  // No answer: the result is not known, the vendor is read again, and the
+  // form stays, so that the same press sends the same key.
+  answer = undefined;
+  await userEvent.click(submit());
+  await vi.waitFor(() =>
+    expect(within(card).getByRole("alert").textContent).toBe(
+      "The result is not known. The page has been read again.",
+    ),
+  );
+  expect(seen().slice(-2)).toEqual([`POST ${LICENSE}`, ASKED]);
+  expect(card.querySelector("form")).not.toBeNull();
+  expect((number() as HTMLInputElement).value).toBe("DEMO-LIC-000300");
+  expect(new Set((await sent()).map(([key]) => key)).size).toBe(1);
+
+  // A changed form is another submission: a new key.
+  await userEvent.type(number(), "-B");
+  answer = refused(422, "validation_error");
+  await userEvent.click(submit());
+  await vi.waitFor(async () => expect(await sent()).toHaveLength(5));
+  const all = await sent();
+  expect(all[4]?.[1]).toBe("DEMO-LIC-000300-B");
+  expect(all[4]?.[0]).not.toBe(all[3]?.[0]);
+
+  // While a command is sent, both buttons of the form are disabled.
+  let release: ((response: Response) => void) | undefined;
+  answer = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  await userEvent.click(submit());
+  await vi.waitFor(() => expect(release).toBeDefined());
+  expect((submit() as HTMLButtonElement).disabled).toBe(true);
+  expect((cancel() as HTMLButtonElement).disabled).toBe(true);
+  // A press while it is sent sends nothing more.
+  await userEvent.click(submit());
+  expect(await sent()).toHaveLength(6);
+  release?.(refused(409, "conflict")());
+  await vi.waitFor(() =>
+    expect((submit() as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect((cancel() as HTMLButtonElement).disabled).toBe(false);
+
+  // "Cancel" sends nothing and closes the form; opened again it is empty.
+  const before = seen().length;
+  await userEvent.click(cancel());
+  expect(card.querySelector("form")).toBeNull();
+  expect(seen()).toHaveLength(before);
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Record a license" }),
+  );
+  expect((number() as HTMLInputElement).value).toBe("");
+  expect(within(card).queryByRole("alert")).toBeNull();
+});
+
+// protects=look rule 14, for the three forms of what is on file: when a form opens the keyboard's place is in its first field, and when it closes, on "Cancel" and once its command is carried out, the keyboard's place is on the button that opened it;
+// fails_when=a form opens with the keyboard's place left on the page, in another field or in another card's form, or a form that closes leaves it on nothing, on the form's own button or on another card's button;
+// no_claim=the three forms as jsdom draws them, with the commands answered by the test; what a screen reader says when the place moves is not heard here.
+test("a form opens with the keyboard's place in its first field, and gives it back to its button", async () => {
+  stubFetch({
+    [DETAIL]: () => json(200, withRecords(ON_FILE)),
+    [`POST ${LICENSE}`]: () =>
+      json(200, {
+        outcome: "executed",
+        result: { license_id: VENDOR_ID },
+        audit_id: "01960000-0000-7000-8000-00000000aaaa",
+      }),
+  });
+  renderAs(staff("manager"));
+  await screen.findByRole("table", { name: "Tax form" });
+
+  const forms: [string, string, string][] = [
+    ["Tax form", "Record a tax form", "Received on"],
+    ["Insurance", "Record a certificate", "Cover"],
+    ["Licenses", "Record a license", "License number"],
+  ];
+  for (const [heading, words, first] of forms) {
+    const card = cardOf(heading);
+    await userEvent.click(within(card).getByRole("button", { name: words }));
+    // The first field of that card's form, and no other.
+    expect(document.activeElement).toBe(within(card).getByLabelText(first));
+    expect(card.querySelector("form label")?.firstChild?.textContent).toBe(
+      first,
+    );
+    // "Cancel" closes the form and gives the place back to its button.
+    await userEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    expect(card.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(
+      within(card).getByRole("button", { name: words }),
+    );
+  }
+
+  // A second form, opened while a first is open, takes the place into its
+  // own first field, and closing the first leaves it there.
+  const taxes = cardOf("Tax form");
+  const licenses = cardOf("Licenses");
+  await userEvent.click(
+    within(taxes).getByRole("button", { name: "Record a tax form" }),
+  );
+  await userEvent.click(
+    within(licenses).getByRole("button", { name: "Record a license" }),
+  );
+  expect(document.activeElement).toBe(
+    within(licenses).getByLabelText("License number"),
+  );
+
+  // A command that is carried out closes its form: the place is on the
+  // button that opened it, and the line says what was recorded.
+  await userEvent.type(
+    within(licenses).getByLabelText("License number"),
+    "DEMO-LIC-000042",
+  );
+  await userEvent.type(
+    within(licenses).getByLabelText("Issued by"),
+    "Demo licensing board",
+  );
+  await fill(within(licenses).getByLabelText("Expires on"), "2031-05-01");
+  await userEvent.click(
+    within(licenses).getByRole("button", { name: "Record license" }),
+  );
+  expect((await within(licenses).findByRole("status")).textContent).toBe(
+    "License recorded.",
+  );
+  expect(licenses.querySelector("form")).toBeNull();
+  expect(document.activeElement).toBe(
+    within(licenses).getByRole("button", { name: "Record a license" }),
+  );
+  // The other form is as it was, open.
+  expect(taxes.querySelector("form")).not.toBeNull();
 });

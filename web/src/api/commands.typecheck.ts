@@ -8,6 +8,7 @@
 // and record_document of M2 piece 1
 // and the 2 year-end commands of M1 child 9
 // and the 2 staff commands of the lender questionnaire agent
+// and the 3 commands of the vendors' records
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -1070,6 +1071,86 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // record_vendor_tax_form. The payload holds the day the form was
+  // received and one of the seven classifications, and no field of text:
+  // no taxpayer number can be put into it.
+  const taxForm = await api.POST("/api/commands/record_vendor_tax_form", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+        received_on: "2024-10-11",
+        tax_classification: "limited_liability_company",
+      },
+    },
+  });
+  const taxFormId: string | undefined = taxForm.data?.result.tax_form_id;
+  await api.POST("/api/commands/record_vendor_tax_form", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+        received_on: "2024-10-11",
+        // @ts-expect-error tax_classification is one of the seven
+        tax_classification: "llc",
+      },
+    },
+  });
+
+  // record_vendor_insurance. The kind of cover is one of two.
+  const certificate = await api.POST("/api/commands/record_vendor_insurance", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+        kind: "general_liability",
+        carrier: "Alderwick Casualty Mutual",
+        policy_number: "DEMO-GL-000001",
+        expires_on: "2031-06-01",
+      },
+    },
+  });
+  const certificateId: string | undefined =
+    certificate.data?.result.certificate_id;
+  await api.POST("/api/commands/record_vendor_insurance", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+        // @ts-expect-error kind is one of the two kinds of cover
+        kind: "umbrella",
+        carrier: "Alderwick Casualty Mutual",
+        policy_number: "DEMO-GL-000001",
+        expires_on: "2031-06-01",
+      },
+    },
+  });
+
+  // record_vendor_license.
+  const license = await api.POST("/api/commands/record_vendor_license", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        vendor_id: id,
+        license_number: "DEMO-LIC-000001",
+        issued_by: "Demo licensing board",
+        expires_on: "2031-06-01",
+      },
+    },
+  });
+  const licenseId: string | undefined = license.data?.result.license_id;
+  await api.POST("/api/commands/record_vendor_license", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error issued_by is required
+      payload: {
+        vendor_id: id,
+        license_number: "DEMO-LIC-000001",
+        expires_on: "2031-06-01",
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1103,5 +1184,8 @@ export async function commandBodiesTypeCheck() {
     firstFundNetCents,
     questionnaireId,
     answerSheetId,
+    taxFormId,
+    certificateId,
+    licenseId,
   };
 }

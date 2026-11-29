@@ -147,10 +147,21 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
   section: {
     replaced: ["Replaced", "grey"],
   },
-  // A vendor's Status, left as it is.
+  // A vendor that is not active. "Active" went with the vendors' records
+  // (docs/specs/v2-vendor-records.md): a vendor's standing says what there
+  // is to say, and `vendor` holds `inactive` alone.
   vendor: {
-    active: ["Active", "green"],
     inactive: ["Inactive", "grey"],
+  },
+  // A vendor's standing, where its words are fixed.
+  vendorStanding: {
+    no_tax_form: ["No tax form on file", "amber"],
+    insurance_expired: ["Insurance expired", "amber"],
+    license_expired: ["License expired", "amber"],
+  },
+  // A certificate or a license that has run out.
+  vendorRecord: {
+    expired: ["Expired", "amber"],
   },
   // How a call ended, in the Audit log and in a run's trail.
   outcome: {
@@ -176,7 +187,7 @@ function everyState(): { place: string; state: State }[] {
 
 // protects=U3-8: a state has one name and one colour on every page, the ones the spec's two tables give it, and the colour says who must act: amber where a person must, blue where nothing is for a person yet, green where a thing is done, grey where there is nothing to do, a proposal a person rejected among them, and red where a call failed or was refused;
 // fails_when=a state's words or colour differ from the spec's, a state is left out or one more stands in the table, "To decide" or "Needs a person" is drawn anything but amber, "Rejected" or "Not used" is drawn anything but grey, a refusal or a failure is not red or anything else is, a colour is not one of the five, or a word the table fixes begins with a small letter;
-// no_claim=the table is held to the spec's as written out here; whether amber is the right colour for a thing is the spec's to say. That each page shows what the table holds is the pages' own tests'.
+// no_claim=the table is held to the spec's as written out here, and since docs/specs/v2-vendor-records.md to that spec's too: a vendor that is not active, the three standings whose words are fixed and a record that has run out; whether amber is the right colour for a thing is the spec's to say. A standing and a record that carry the server's number of days stand in no table: the two functions that give them are held by the test of the vendors' records below. That each page shows what the table holds is the pages' own tests'.
 test("the table of states is the spec's, and its colours say who must act", () => {
   expect(
     Object.fromEntries(
@@ -195,7 +206,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(56);
+  expect(all).toHaveLength(59);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -366,7 +377,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Refused: [a-z ]+|Held: [a-z ]+)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
@@ -418,4 +429,118 @@ test("no page writes a pill's class or a state's words, and the pages export no 
   // the Bank page.
   expect(code("src/pages/Work.tsx")).not.toMatch(/from "\.\/Bank"/);
   expect(code("src/pages/Work.tsx")).toMatch(/\bRECONCILIATION\b/);
+});
+
+// --- The vendors' records (docs/specs/v2-vendor-records.md, V2-30) ----------
+
+// protects=V2-30: a vendor's standing and the state of a certificate or a license have one name and one colour on every page, which the pages ask of this file: the three standings whose words are fixed, the two that expire soon with the number of days the server sent, an amber pill for each, none for good standing; "Expired" and "Expires within" for a row, and plain words for the three states that ask nothing of a person;
+// fails_when=a standing or a row's state has other words or another colour, the number of days is written here and not taken from the answer, good standing or a row in force is given a pill, "Active" is a state of a vendor again, or a page writes one of the standing's words as a text of its own;
+// no_claim=the words are held to the spec's as written out here. That each page shows what these functions give is the pages' own tests' and `pills.test.tsx`'s.
+test("a standing and a record's state are the table's, with the server's number of days", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const {
+    IN_GOOD_STANDING,
+    recordState,
+    standingState,
+    VENDOR,
+    VENDOR_RECORD,
+    VENDOR_RECORD_WORDS,
+    VENDOR_STANDING,
+  } = await import("./states");
+  const standing = (state: string, soon_days = 30) =>
+    standingState({ state, soon_days } as Parameters<typeof standingState>[0]);
+
+  // A vendor has one state of its own: "Inactive", grey.
+  expect(VENDOR).toEqual({ inactive: { text: "Inactive", colour: "grey" } });
+  expect(Object.keys(VENDOR)).toEqual(["inactive"]);
+  // The three standings whose words are fixed are the table's own.
+  expect(standing("no_tax_form")).toBe(VENDOR_STANDING.no_tax_form);
+  expect(standing("insurance_expired")).toBe(VENDOR_STANDING.insurance_expired);
+  expect(standing("license_expired")).toBe(VENDOR_STANDING.license_expired);
+  expect(
+    ["no_tax_form", "insurance_expired", "license_expired"].map((state) => [
+      standing(state)?.text,
+      standing(state)?.colour,
+    ]),
+  ).toEqual([
+    ["No tax form on file", "amber"],
+    ["Insurance expired", "amber"],
+    ["License expired", "amber"],
+  ]);
+  // The two that expire soon carry the number handed in: 30 and 45.
+  expect(standing("insurance_expiring", 30)).toEqual({
+    text: "Insurance expires within 30 days",
+    colour: "amber",
+  });
+  expect(standing("insurance_expiring", 45)).toEqual({
+    text: "Insurance expires within 45 days",
+    colour: "amber",
+  });
+  expect(standing("license_expiring", 30)).toEqual({
+    text: "License expires within 30 days",
+    colour: "amber",
+  });
+  expect(standing("license_expiring", 45)).toEqual({
+    text: "License expires within 45 days",
+    colour: "amber",
+  });
+  // Good standing has no pill, and neither has an answer with no
+  // standing, or a state this file does not know.
+  expect(standing("good")).toBeNull();
+  expect(standingState(null)).toBeNull();
+  expect(standingState(undefined)).toBeNull();
+  expect(standing("something_new")).toBeNull();
+  expect(IN_GOOD_STANDING).toBe("In good standing");
+
+  // A row: "Expired" from the table, "Expires within" with the number
+  // handed in, and none for the three that are plain words.
+  expect(recordState("expired", 30)).toBe(VENDOR_RECORD.expired);
+  expect(recordState("expired", 45)).toEqual({
+    text: "Expired",
+    colour: "amber",
+  });
+  expect(recordState("expiring", 45)).toEqual({
+    text: "Expires within 45 days",
+    colour: "amber",
+  });
+  expect(recordState("expiring", 30)).toEqual({
+    text: "Expires within 30 days",
+    colour: "amber",
+  });
+  for (const state of ["in_force", "replaced", "on_file", null, undefined]) {
+    expect(recordState(state, 30), String(state)).toBeNull();
+  }
+  expect(VENDOR_RECORD_WORDS).toEqual({
+    in_force: "In force",
+    replaced: "Replaced",
+    on_file: "On file",
+  });
+  // Every state these give that asks a person to act is amber.
+  for (const state of [
+    ...Object.values(VENDOR_STANDING),
+    ...Object.values(VENDOR_RECORD),
+  ]) {
+    expect(state.colour).toBe("amber");
+  }
+
+  // No page writes one of the standing's words as a text of its own, in
+  // quotation marks or between two tags: each asks this file.
+  const sources = pagesAndShell();
+  for (const page of ["Vendors.tsx", "Vendor.tsx", "Bills.tsx"]) {
+    expect(sources).toContain(`src/pages/${page}`);
+  }
+  const written =
+    /No tax form on file|Insurance expired|License expired|In good standing|Insurance expires within|License expires within|Expires within/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  // The scan sees what it looks for.
+  expect(
+    written.test('<span className="pill amber">Insurance expired</span>'),
+  ).toBe(true);
+  expect(written.test('const WORDS = "In good standing";')).toBe(true);
+  // The three pages do ask this file for a standing.
+  for (const page of ["Vendors.tsx", "Vendor.tsx", "Bills.tsx"]) {
+    expect(code(`src/pages/${page}`), page).toMatch(/\bstandingState\b/);
+  }
+  expect(code("src/pages/Vendor.tsx")).toMatch(/\brecordState\b/);
+  expect(code("src/pages/Vendor.tsx")).toMatch(/\bIN_GOOD_STANDING\b/);
 });

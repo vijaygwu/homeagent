@@ -178,6 +178,11 @@ def expected_counts(world: Json) -> dict[str, int]:
         "board_report_draft": 0,
         # The loader prepares no close.
         "close_preparation": 0,
+        # The loader records nothing of what is on file for a vendor:
+        # loading the vendors' records is a step of its own.
+        "vendor_tax_form": 0,
+        "vendor_insurance_certificate": 0,
+        "vendor_license": 0,
     }
 
 

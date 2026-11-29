@@ -144,7 +144,8 @@ export interface paths {
          * @description An association's vendor bills, newest invoice date first, each with
          *     its status, the account it is coded to, its approval and its payment,
          *     one page at a time. `status=waiting` keeps the bills that are open or
-         *     approved.
+         *     approved. With `on`, each bill's vendor carries its standing on that
+         *     day, which warns and blocks nothing.
          */
         get: operations["ledger_api_list_bills"];
         put?: never;
@@ -1224,6 +1225,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_vendor_insurance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Vendor Insurance
+         * @description Run the record_vendor_insurance command as the signed-in staff user.
+         */
+        post: operations["command_record_vendor_insurance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_vendor_invoice": {
         parameters: {
             query?: never;
@@ -1238,6 +1259,46 @@ export interface paths {
          * @description Run the record_vendor_invoice command as the signed-in staff user.
          */
         post: operations["command_record_vendor_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_vendor_license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Vendor License
+         * @description Run the record_vendor_license command as the signed-in staff user.
+         */
+        post: operations["command_record_vendor_license"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_vendor_tax_form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Vendor Tax Form
+         * @description Run the record_vendor_tax_form command as the signed-in staff user.
+         */
+        post: operations["command_record_vendor_tax_form"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1791,7 +1852,9 @@ export interface paths {
         /**
          * List Vendors
          * @description The company's vendors by name and then id, those with no bill among
-         *     them, each with what it was billed, one page at a time.
+         *     them, each with what it was billed, one page at a time. With `on`,
+         *     each with its standing on that day; with `attention=true` as well,
+         *     only those that are not in good standing on it.
          */
         get: operations["ledger_vendors_api_list_vendors"];
         put?: never;
@@ -1812,8 +1875,11 @@ export interface paths {
         /**
          * Vendor Detail
          * @description One vendor of the company: who it is, its eleven figures, five of
-         *     them for each association it has a bill in, and what it was billed and
-         *     paid month by month.
+         *     them for each association it has a bill in, what it was billed and
+         *     paid month by month, what is on file for it, and what each association
+         *     paid it in each calendar year against that year's threshold. With
+         *     `on`, its standing on that day and the state of each certificate and
+         *     license.
          */
         get: operations["ledger_vendors_api_vendor_detail"];
         put?: never;
@@ -2204,6 +2270,8 @@ export interface components {
              * @default 50
              */
             limit: number;
+            /** On */
+            on?: string | null;
             /** Status */
             status?: ("open" | "approved" | "paid" | "waiting") | null;
         };
@@ -2624,6 +2692,7 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            standing: components["schemas"]["VendorStandingOut"] | null;
         };
         /** BoardItemOut */
         BoardItemOut: {
@@ -3700,6 +3769,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["RecordOwnerPaymentResult"];
         };
+        /** Command_record_vendor_insurance_Body */
+        Command_record_vendor_insurance_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordVendorInsurancePayload"];
+        };
+        /** Command_record_vendor_insurance_Response */
+        Command_record_vendor_insurance_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordVendorInsuranceResult"];
+        };
         /** Command_record_vendor_invoice_Body */
         Command_record_vendor_invoice_Body: {
             /** Idempotency Key */
@@ -3719,6 +3808,46 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["RecordVendorInvoiceResult"];
+        };
+        /** Command_record_vendor_license_Body */
+        Command_record_vendor_license_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordVendorLicensePayload"];
+        };
+        /** Command_record_vendor_license_Response */
+        Command_record_vendor_license_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordVendorLicenseResult"];
+        };
+        /** Command_record_vendor_tax_form_Body */
+        Command_record_vendor_tax_form_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordVendorTaxFormPayload"];
+        };
+        /** Command_record_vendor_tax_form_Response */
+        Command_record_vendor_tax_form_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordVendorTaxFormResult"];
         };
         /** Command_reject_proposal_Body */
         Command_reject_proposal_Body: {
@@ -5836,6 +5965,36 @@ export interface components {
             /** Prepaid Cents */
             prepaid_cents: number;
         };
+        /** RecordVendorInsurancePayload */
+        RecordVendorInsurancePayload: {
+            /** Carrier */
+            carrier: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "general_liability" | "workers_compensation";
+            /** Policy Number */
+            policy_number: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** RecordVendorInsuranceResult */
+        RecordVendorInsuranceResult: {
+            /**
+             * Certificate Id
+             * Format: uuid
+             */
+            certificate_id: string;
+        };
         /** RecordVendorInvoicePayload */
         RecordVendorInvoicePayload: {
             /** Amount Cents */
@@ -5877,6 +6036,57 @@ export interface components {
              * Format: uuid
              */
             entry_id: string;
+        };
+        /** RecordVendorLicensePayload */
+        RecordVendorLicensePayload: {
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /** Issued By */
+            issued_by: string;
+            /** License Number */
+            license_number: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** RecordVendorLicenseResult */
+        RecordVendorLicenseResult: {
+            /**
+             * License Id
+             * Format: uuid
+             */
+            license_id: string;
+        };
+        /** RecordVendorTaxFormPayload */
+        RecordVendorTaxFormPayload: {
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /**
+             * Tax Classification
+             * @enum {string}
+             */
+            tax_classification: "individual" | "c_corporation" | "s_corporation" | "partnership" | "trust_or_estate" | "limited_liability_company" | "other";
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** RecordVendorTaxFormResult */
+        RecordVendorTaxFormResult: {
+            /**
+             * Tax Form Id
+             * Format: uuid
+             */
+            tax_form_id: string;
         };
         /** RejectProposalPayload */
         RejectProposalPayload: {
@@ -6655,6 +6865,8 @@ export interface components {
             by_association: components["schemas"]["VendorAssociationOut"][];
             /** By Month */
             by_month: components["schemas"]["VendorMonthOut"][];
+            /** By Year */
+            by_year: components["schemas"]["VendorYearOut"][];
             /** Email */
             email: string | null;
             /**
@@ -6662,15 +6874,70 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Insurance */
+            insurance: components["schemas"]["VendorInsuranceOut"][];
             /** Is Active */
             is_active: boolean;
+            /** Licenses */
+            licenses: components["schemas"]["VendorLicenseOut"][];
             /** Name */
             name: string;
             /** Phone */
             phone: string | null;
+            standing: components["schemas"]["VendorStandingDetailOut"] | null;
+            /** Tax Forms */
+            tax_forms: components["schemas"]["VendorTaxFormOut"][];
             totals: components["schemas"]["VendorTotalsOut"];
             /** Trade */
             trade: string;
+        };
+        /** VendorDetailParams */
+        VendorDetailParams: {
+            /** On */
+            on?: string | null;
+        };
+        /** VendorInsuranceOut */
+        VendorInsuranceOut: {
+            /** Carrier */
+            carrier: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "general_liability" | "workers_compensation";
+            /** Policy Number */
+            policy_number: string;
+            /** State */
+            state: ("in_force" | "expiring" | "expired" | "replaced") | null;
+        };
+        /** VendorLicenseOut */
+        VendorLicenseOut: {
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Issued By */
+            issued_by: string;
+            /** License Number */
+            license_number: string;
+            /** State */
+            state: ("in_force" | "expiring" | "expired" | "replaced") | null;
         };
         /** VendorListOut */
         VendorListOut: {
@@ -6689,6 +6956,7 @@ export interface components {
             name: string;
             /** Paid Cents */
             paid_cents: number;
+            standing: components["schemas"]["VendorStandingOut"] | null;
             /** Trade */
             trade: string;
             /** Waiting Cents */
@@ -6696,6 +6964,11 @@ export interface components {
         };
         /** VendorListParams */
         VendorListParams: {
+            /**
+             * Attention
+             * @default false
+             */
+            attention: boolean;
             /** Cursor */
             cursor?: string | null;
             /**
@@ -6703,6 +6976,8 @@ export interface components {
              * @default 50
              */
             limit: number;
+            /** On */
+            on?: string | null;
             /** Q */
             q?: string | null;
         };
@@ -6721,6 +6996,64 @@ export interface components {
             items: components["schemas"]["VendorListOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** VendorStandingDetailOut */
+        VendorStandingDetailOut: {
+            /** Insured Through */
+            insured_through: string | null;
+            /** Licensed Through */
+            licensed_through: string | null;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /** Soon Days */
+            soon_days: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_tax_form" | "insurance_expired" | "license_expired" | "insurance_expiring" | "license_expiring" | "good";
+            /** Tax Form On File */
+            tax_form_on_file: boolean;
+        };
+        /** VendorStandingOut */
+        VendorStandingOut: {
+            /** Soon Days */
+            soon_days: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_tax_form" | "insurance_expired" | "license_expired" | "insurance_expiring" | "license_expiring" | "good";
+        };
+        /** VendorTaxFormOut */
+        VendorTaxFormOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "on_file" | "replaced";
+            /** Tax Classification */
+            tax_classification: string;
+        };
+        /** VendorThresholdOut */
+        VendorThresholdOut: {
+            /** Cents */
+            cents: number;
+            /** Read In */
+            read_in: string;
         };
         /** VendorTotalsOut */
         VendorTotalsOut: {
@@ -6746,6 +7079,24 @@ export interface components {
             waiting_cents: number;
             /** Waiting Count */
             waiting_count: number;
+        };
+        /** VendorYearAssociationOut */
+        VendorYearAssociationOut: {
+            association: components["schemas"]["AssociationRef"];
+            /** Paid Cents */
+            paid_cents: number;
+            /** Reached */
+            reached: boolean | null;
+        };
+        /** VendorYearOut */
+        VendorYearOut: {
+            /** Associations */
+            associations: components["schemas"]["VendorYearAssociationOut"][];
+            /** Paid Cents */
+            paid_cents: number;
+            threshold: components["schemas"]["VendorThresholdOut"] | null;
+            /** Year */
+            year: number;
         };
         /** WeakPasswordOut */
         WeakPasswordOut: {
@@ -7012,6 +7363,7 @@ export interface operations {
                 status?: ("open" | "approved" | "paid" | "waiting") | null;
                 cursor?: string | null;
                 limit?: number;
+                on?: string | null;
             };
             header?: never;
             path: {
@@ -9947,6 +10299,75 @@ export interface operations {
             };
         };
     };
+    command_record_vendor_insurance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_vendor_insurance_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_vendor_insurance_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_vendor_invoice: {
         parameters: {
             query?: never;
@@ -9967,6 +10388,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_record_vendor_invoice_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_vendor_license: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_vendor_license_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_vendor_license_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_vendor_tax_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_vendor_tax_form_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_vendor_tax_form_Response"];
                 };
             };
             /** @description Forbidden */
@@ -11233,6 +11792,8 @@ export interface operations {
                 q?: string | null;
                 cursor?: string | null;
                 limit?: number;
+                on?: string | null;
+                attention?: boolean;
             };
             header?: never;
             path?: never;
@@ -11262,7 +11823,9 @@ export interface operations {
     };
     ledger_vendors_api_vendor_detail: {
         parameters: {
-            query?: never;
+            query?: {
+                on?: string | null;
+            };
             header?: never;
             path: {
                 vendor_id: string;
