@@ -420,6 +420,49 @@ def test_a_draft_is_logged_once_for_a_closed_month_of_its_association(
     assert draft.unusable == [{"question": 1, "rule": "missing_answer"}]
 
 
+@pytest.mark.django_db
+def test_a_draft_is_logged_with_how_often_its_reply_was_asked_for(desk: Desk) -> None:
+    """protects=a draft's row says how many replies were asked for it, from
+    1 to 3, and a caller that names no number still fits and stores 1;
+    fails_when=0, 4 or a text is taken, a number from 1 to 3 is refused or
+    stored as another, or a payload without `calls` is refused;
+    no_claim=the payload is the test's own; that the runner hands in the
+    number of its calls is held in `test_lender_runner.py`. (S2-11)
+    """
+    system = system_actor(desk.company_id)
+    for calls in (1, 2, 3):
+        logged = executed(
+            "log_questionnaire_draft",
+            log_payload(desk, desk.take_in(), calls=calls),
+            system,
+        )
+        assert QuestionnaireDraft.objects.get(pk=logged["draft_id"]).calls == calls
+    # A payload that names none, as a caller written before the runner
+    # asked again sends it: 1.
+    unnamed = log_payload(desk, desk.take_in())
+    assert "calls" not in unnamed
+    logged = executed("log_questionnaire_draft", unnamed, system)
+    assert QuestionnaireDraft.objects.get(pk=logged["draft_id"]).calls == 1
+
+    # Any other value is refused as any payload that does not fit is, and
+    # stores nothing.
+    questionnaire_id = desk.take_in()
+    before = table_counts()["questionnaire_draft"]
+    outside: list[Any] = [0, 4, "two", "2", -1, 2.0, True, None]
+    for given in outside:
+        outcome = run_command(
+            "log_questionnaire_draft",
+            log_payload(desk, questionnaire_id, calls=given),
+            system,
+        )
+        assert refused(outcome) == ("rejected_invalid", "validation_error"), given
+        assert "payload.calls" in (outcome.detail or ""), outcome.detail
+    assert table_counts()["questionnaire_draft"] == before
+    assert not QuestionnaireDraft.objects.filter(
+        questionnaire_id=questionnaire_id
+    ).exists()
+
+
 # --- A6-9, A6-10: finalize_lender_questionnaire --------------------------------------
 
 

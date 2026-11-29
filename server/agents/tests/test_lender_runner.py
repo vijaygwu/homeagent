@@ -1,6 +1,9 @@
 """The lender questionnaire agent's runner (A6-3 to A6-9): a questionnaire
 becomes a draft that waits for a person, a reply is checked before
-anything is proposed, and the agent only proposes."""
+anything is proposed, and the agent only proposes. And its second piece
+(S2-1 to S2-10 and S2-17): a reply that is not whole is asked for again,
+up to three calls, and the reply that leaves the fewest questions without a
+usable answer stands."""
 
 import datetime
 from typing import Any
@@ -16,8 +19,10 @@ from agents import questionnaire as runner
 from agents import questionnaire_model
 from agents import spend as spend_module
 from agents.files import AgentFiles
-from agents.invoice import RunStopped
+from agents.invoice import MAX_ATTEMPTS, RunStopped
+from agents.model import ModelNoAnswer, ModelRejected, ModelRetryable
 from agents.models import (
+    MAX_DRAFT_CALLS,
     PLACEHOLDER_ANSWER,
     UNUSABLE_RULES,
     QuestionnaireAnswerSheet,
@@ -25,6 +30,7 @@ from agents.models import (
 )
 from agents.questionnaire import (
     AGENT_NAME,
+    REPLY_CALLS,
     CheckedDraft,
     Drafted,
     NeedsPerson,
@@ -37,9 +43,13 @@ from agents.questionnaire_model import (
     CURRENT_LENDER_PROMPT,
     NOTHING_ANSWERS,
     DraftAnswer,
+    QuestionnaireReply,
     QuestionnaireRequest,
     StandInQuestionnaireModel,
+    system_texts,
+    user_text,
 )
+from agents.spend import SpendRefused
 from agents.tests.lender_support import (
     FINALIZE,
     Desk,
@@ -984,17 +994,19 @@ def test_a_questionnaire_finalized_during_the_call_gets_nothing(desk: Desk) -> N
     }
     sheet = desk.sheet_of(questionnaire_id)
     assert sheet is not None and sheet.finalized_by_id == manager.id
-    # The same for a reply that is no draft.
+    # The same for a reply that is no draft. A refusal is asked for again,
+    # so the person finalizes during the first call, and the two calls
+    # after it are refused as well.
     other = desk.take_in(["One?"])
 
     def finalizes_and_refuses(request: QuestionnaireRequest) -> Any:
         assert desk.finalize(other, [not_found(1)], manager).outcome == "executed"
         return no_draft("refused")
 
-    (done,) = draft_questionnaires(
-        desk.company_id, [other], ScriptedQuestionnaireModel(finalizes_and_refuses)
-    )
+    refusing = ScriptedQuestionnaireModel(finalizes_and_refuses, no_draft("refused"))
+    (done,) = draft_questionnaires(desk.company_id, [other], refusing)
     assert done.state == "finalized" and desk.draft_of(other) is None
+    assert len(refusing.requests) == 3
 
 
 @pytest.mark.django_db
@@ -1434,3 +1446,791 @@ def test_a_reply_is_checked_with_no_database(
     ]
     assert runner.reply_answers(no_draft("refused"), request) is None
     assert UUID(str(desk.declaration_id)) == request.documents[0].id
+
+
+# --- S2-1 to S2-10: a reply that is not whole is asked for again ---------------------
+
+ALL = tuple(range(1, 11))
+# What the scripted model reports for a reply unless a test says otherwise.
+TOKENS = (11, 7, 5, 3)
+# `good_ten` is handed a request and reads nothing of it.
+NO_REQUEST = QuestionnaireRequest(
+    prompt=CURRENT_LENDER_PROMPT,
+    documents=(),
+    figures=(),
+    lender_name="",
+    unit_label="",
+    questions=(),
+    purpose={},
+)
+
+
+def reply_to(
+    *numbers: int,
+    said: str = "Answer",
+    broken: tuple[int, ...] = (),
+    tokens: tuple[int, int, int, int] = TOKENS,
+    model: str = "scripted",
+    version: str = CURRENT_LENDER_PROMPT.version,
+) -> QuestionnaireReply:
+    """A reply to the ten questions as a model would return it: a usable
+    answer to each question named, an answer that breaks a rule, a value
+    with no source, to each of `broken`, and no answer to any other. Every
+    sentence starts with `said`, so that one reply's answers can be told
+    from another's, and the tokens, the model and the version are the
+    test's to give."""
+    answers = []
+    for one in good_ten(NO_REQUEST):
+        sentence = f"{said} {one.question}."
+        if one.question in broken:
+            answers.append(answer(one.question, "3", sentence=sentence))
+        elif one.question in numbers:
+            answers.append(
+                answer(one.question, one.value, *one.sources, sentence=sentence)
+            )
+    return QuestionnaireReply(
+        draft=drafted(*answers),
+        no_draft=None,
+        model=model,
+        prompt_version=version,
+        input_tokens=tokens[0],
+        output_tokens=tokens[1],
+        cache_read_tokens=tokens[2],
+        cache_write_tokens=tokens[3],
+    )
+
+
+def tokens_of(draft: QuestionnaireDraft) -> tuple[int, int, int, int]:
+    return (
+        draft.input_tokens,
+        draft.output_tokens,
+        draft.cache_read_tokens,
+        draft.cache_write_tokens,
+    )
+
+
+def missing(*numbers: int) -> list[Json]:
+    """The questions a draft's `unusable` lists as left out."""
+    return [{"question": number, "rule": "missing_answer"} for number in numbers]
+
+
+def sentences(done: Drafted) -> list[str]:
+    """The sentence of each answer of the proposal a run made."""
+    return [one["answer"] for one in the_proposal(done).payload["answers"]]
+
+
+def said_by(said: str, *numbers: int) -> list[str]:
+    """The ten sentences of a proposal made from one reply of `reply_to`:
+    the reply's own for each question named, and the placeholder's for
+    every other. Questions 6 and 9 are answered as not found, with a
+    sentence of their reply like any other."""
+    return [
+        f"{said} {number}." if number in numbers else PLACEHOLDER_ANSWER
+        for number in ALL
+    ]
+
+
+def lender_commands_since(audit_before: int) -> list[str]:
+    """The agent's two commands among those recorded since a count of
+    audit entries was taken."""
+    return [
+        name
+        for name, _, _ in commands_since(audit_before)
+        if name in (FINALIZE, "log_questionnaire_draft")
+    ]
+
+
+@pytest.mark.django_db
+def test_a_whole_reply_is_asked_for_once(desk: Desk) -> None:
+    """protects=a reply that answers every question is taken with one call,
+    as it always was;
+    fails_when=a whole reply is asked for again, also one in which an
+    answer breaks a rule, or its draft holds another number of calls or
+    other tokens than the one call's;
+    no_claim=scripted replies; what a live model returns is the eval's to
+    measure. (S2-1)
+    """
+    # The runner's number is the most the column and the command take.
+    assert REPLY_CALLS == MAX_DRAFT_CALLS == 3
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        reply_to(*ALL, tokens=(101, 41, 9, 2)), reply_to(*ALL, said="Later")
+    )
+    before = table_counts()
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == 1
+    assert (done.state, done.outcome, done.disposition, done.unusable) == (
+        "drafted",
+        "proposed",
+        "drafted",
+        (),
+    )
+    assert (done.calls, done.stood, len(done.replies)) == (1, 1, 1)
+    draft = the_draft(done)
+    assert draft.calls == 1 and tokens_of(draft) == (101, 41, 9, 2)
+    # Everything else is as it was: the row, the proposal and what was
+    # written.
+    assert (
+        draft.outcome,
+        draft.disposition,
+        draft.reason,
+        draft.unusable,
+        draft.model,
+        draft.prompt_version,
+        draft.proposal_id,
+    ) == (
+        "proposed",
+        "drafted",
+        None,
+        [],
+        "scripted",
+        CURRENT_LENDER_PROMPT.version,
+        done.proposal_id,
+    )
+    assert sentences(done) == said_by("Answer", *ALL)
+    assert table_counts() == {
+        **before,
+        "agent": before["agent"] + 1,
+        "proposal": before["proposal"] + 1,
+        "questionnaire_draft": before["questionnaire_draft"] + 1,
+        # create_agent, the proposal and the log.
+        "command_result": before["command_result"] + 3,
+        "audit_entry": before["audit_entry"] + 3,
+    }
+
+    # A whole draft in which an answer breaks a rule: one call. An answer
+    # that breaks a rule does not make a reply less than whole.
+    other = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        reply_to(*ALL, broken=(4, 7)), reply_to(*ALL, said="Later")
+    )
+    (done,) = draft_questionnaires(desk.company_id, [other], model)
+    assert len(model.requests) == 1
+    assert done.unusable == ((4, "uncited_value"), (7, "uncited_value"))
+    draft = the_draft(done)
+    assert (draft.calls, done.calls, done.stood) == (1, 1, 1)
+    assert tokens_of(draft) == TOKENS
+    assert sentences(done) == said_by("Answer", 1, 2, 3, 5, 6, 8, 9, 10)
+
+
+@pytest.mark.django_db
+def test_a_short_reply_is_asked_for_again(desk: Desk) -> None:
+    """protects=a reply that leaves questions out is asked for again with
+    the same request, and a whole second reply is what a person is given;
+    fails_when=no second call is made, the second request differs from the
+    first, an answer of the short reply is kept or joined to the second, or
+    the row holds one call or one reply's tokens;
+    no_claim=scripted replies; that the bytes sent over HTTP are equal is
+    held by the command's test, with a transport. (S2-2)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        reply_to(1, 2, said="First", tokens=(1_000, 200, 30, 4)),
+        reply_to(*ALL, said="Second", tokens=(1_001, 900, 50, 6)),
+        reply_to(*ALL, said="Third"),
+    )
+    before = table_counts()
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    # Two calls, the second request equal to the first.
+    assert len(model.requests) == 2
+    first, second = model.requests
+    assert second == first
+    assert system_texts(second) == system_texts(first)
+    assert user_text(second).encode() == user_text(first).encode()
+    assert (second.prompt, second.purpose) == (first.prompt, first.purpose)
+    # The proposal holds the second reply's ten answers, and none of the
+    # first's.
+    assert (done.state, done.outcome, done.disposition) == (
+        "drafted",
+        "proposed",
+        "drafted",
+    )
+    assert sentences(done) == said_by("Second", *ALL)
+    draft = the_draft(done)
+    assert draft.unusable == [] and done.unusable == ()
+    assert draft.calls == 2
+    # Each token column is the sum of the two replies'.
+    assert tokens_of(draft) == (2_001, 1_100, 80, 10)
+    # What the eval is handed: both replies, and which one stands.
+    assert (done.calls, done.stood) == (2, 2)
+    assert [one.unusable_count for one in done.replies] == [8, 0]
+    assert done.reply is done.replies[1].reply
+    # One proposal and one draft: nothing of the first reply is stored.
+    assert table_counts() == {
+        **before,
+        "agent": before["agent"] + 1,
+        "proposal": before["proposal"] + 1,
+        "questionnaire_draft": before["questionnaire_draft"] + 1,
+        "command_result": before["command_result"] + 3,
+        "audit_entry": before["audit_entry"] + 3,
+    }
+
+
+@pytest.mark.django_db
+def test_three_short_replies_and_the_first_stands(desk: Desk) -> None:
+    """protects=the runner asks for a reply three times and no more, and of
+    replies that leave as many questions out the earlier stands;
+    fails_when=a third call is left out, a fourth is made, or a later reply
+    is taken on a tie;
+    no_claim=scripted replies. (S2-3)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        reply_to(1, 2, 3, said="First", tokens=(100, 10, 1, 0)),
+        # As many answers as the first, to other questions.
+        reply_to(4, 5, 6, said="Second", tokens=(200, 20, 2, 0)),
+        reply_to(7, 8, said="Third", tokens=(400, 40, 4, 1)),
+        reply_to(*ALL, said="Fourth"),
+    )
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == 3
+    assert model.requests[0] == model.requests[1] == model.requests[2]
+    assert (done.calls, done.stood) == (3, 1)
+    assert [one.unusable_count for one in done.replies] == [7, 7, 8]
+    draft = the_draft(done)
+    assert draft.calls == 3
+    assert draft.unusable == missing(4, 5, 6, 7, 8, 9, 10)
+    assert sentences(done) == said_by("First", 1, 2, 3)
+    assert (draft.outcome, draft.disposition) == ("proposed", "drafted")
+    # The tokens of all three replies, though only the first stands.
+    assert tokens_of(draft) == (700, 70, 7, 1)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("replies", "calls", "stood", "said", "kept", "unusable"),
+    [
+        # Two answers, then five, then four: the second stands.
+        (
+            [(1, 2), (1, 2, 3, 4, 5), (7, 8, 9, 10)],
+            3,
+            2,
+            "Reply 2",
+            (1, 2, 3, 4, 5),
+            [(n, "missing_answer") for n in (6, 7, 8, 9, 10)],
+        ),
+        # Two answers, then two, then a whole one: the third stands.
+        ([(1, 2), (3, 4), ALL], 3, 3, "Reply 3", ALL, []),
+        # More answers each time: the last stands.
+        (
+            [(1,), (1, 2), (1, 2, 3)],
+            3,
+            3,
+            "Reply 3",
+            (1, 2, 3),
+            [(n, "missing_answer") for n in (4, 5, 6, 7, 8, 9, 10)],
+        ),
+        # Fewer answers each time: the first stands.
+        (
+            [(1, 2, 3, 4), (1, 2, 3), (1, 2)],
+            3,
+            1,
+            "Reply 1",
+            (1, 2, 3, 4),
+            [(n, "missing_answer") for n in (5, 6, 7, 8, 9, 10)],
+        ),
+    ],
+    ids=["two-five-four", "two-two-whole", "rising", "falling"],
+)
+def test_the_reply_that_leaves_the_fewest_questions_stands(
+    desk: Desk,
+    replies: list[tuple[int, ...]],
+    calls: int,
+    stood: int,
+    said: str,
+    kept: tuple[int, ...],
+    unusable: list[tuple[int, str]],
+) -> None:
+    """protects=of the replies that came, the one that leaves the fewest
+    questions without a usable answer is the one a person is given;
+    fails_when=the first, the last or the reply with more questions
+    unusable is taken, or answers of two replies are joined;
+    no_claim=scripted replies. (S2-4)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        *(
+            reply_to(*numbers, said=f"Reply {place}")
+            for place, numbers in enumerate(replies, start=1)
+        ),
+        reply_to(*ALL, said="One too many"),
+    )
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == calls
+    assert (done.calls, done.stood) == (calls, stood)
+    draft = the_draft(done)
+    assert draft.calls == calls
+    assert done.unusable == tuple(unusable)
+    assert draft.unusable == [
+        {"question": number, "rule": rule} for number, rule in unusable
+    ]
+    # Every answer of the proposal is the standing reply's own.
+    assert sentences(done) == said_by(said, *kept)
+
+
+@pytest.mark.django_db
+def test_a_reply_with_one_gap_stands_over_a_whole_one_with_three_broken(
+    desk: Desk,
+) -> None:
+    """protects=what decides between two replies is how many questions each
+    leaves without a usable answer, whatever the reason, and a whole reply
+    ends the asking;
+    fails_when=a whole reply with more unusable answers is taken over an
+    earlier one with fewer, or a third call is made after a whole reply;
+    no_claim=scripted replies. (S2-4)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        # Nine good answers and one missing.
+        reply_to(1, 2, 3, 4, 5, 6, 7, 8, 9, said="First"),
+        # A whole reply in which three answers break a rule.
+        reply_to(*ALL, said="Second", broken=(2, 5, 8)),
+        reply_to(*ALL, said="Third"),
+    )
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == 2
+    assert (done.calls, done.stood) == (2, 1)
+    assert [one.unusable_count for one in done.replies] == [1, 3]
+    draft = the_draft(done)
+    assert draft.calls == 2 and draft.unusable == missing(10)
+    assert sentences(done) == said_by("First", 1, 2, 3, 4, 5, 6, 7, 8, 9)
+
+
+def twice_answered() -> QuestionnaireReply:
+    """A reply that answers its first question twice: no draft."""
+    return QuestionnaireReply(
+        draft=drafted(nothing(1), nothing(1)),
+        no_draft=None,
+        model="first-model",
+        prompt_version="first-version",
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["refused", "truncated", "unparsed", "invalid_answer"])
+def test_a_reply_that_is_no_draft_is_asked_for_again(desk: Desk, kind: str) -> None:
+    """protects=a refusal, a reply cut off, one that does not parse and one
+    that does not answer each question once are each asked for again, and
+    a whole second reply is proposed under its own model and fixed text;
+    fails_when=the first reply's disposition is logged though a draft came,
+    or the first reply's model or version is logged with the second's
+    answers;
+    no_claim=scripted replies; whether a live model refuses again is not
+    known. (S2-5)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    first = twice_answered() if kind == "invalid_answer" else no_draft(kind)
+    model = ScriptedQuestionnaireModel(
+        first,
+        reply_to(*ALL, said="Second", model="second-model", version="second-version"),
+        reply_to(*ALL, said="Third"),
+    )
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == 2
+    assert (done.state, done.outcome, done.disposition, done.reason) == (
+        "drafted",
+        "proposed",
+        "drafted",
+        None,
+    )
+    assert (done.calls, done.stood) == (2, 2)
+    # A reply that is no draft leaves every question without an answer.
+    assert [one.unusable_count for one in done.replies] == [10, 0]
+    assert sentences(done) == said_by("Second", *ALL)
+    draft = the_draft(done)
+    assert (draft.calls, draft.unusable) == (2, [])
+    assert (draft.model, draft.prompt_version) == ("second-model", "second-version")
+    assert (draft.outcome, draft.disposition, draft.reason) == (
+        "proposed",
+        "drafted",
+        None,
+    )
+
+
+@pytest.mark.django_db
+def test_three_replies_that_are_no_draft_need_a_person(desk: Desk) -> None:
+    """protects=after three replies of which none is a draft the
+    questionnaire goes to a person with what the first reply was;
+    fails_when=a fourth call is made, a later reply's disposition or reason
+    is logged, or a proposal is made;
+    no_claim=scripted replies. (S2-5)
+    """
+    proposals = Proposal.objects.count()
+    for replies, disposition, reason in (
+        (
+            [no_draft("refused"), no_draft("truncated"), no_draft("unparsed")],
+            "refused",
+            "The model refused to answer for this questionnaire.",
+        ),
+        (
+            [twice_answered(), no_draft("refused"), no_draft("refused")],
+            "invalid_answer",
+            "The model's reply was not a draft: it answers question 1 twice.",
+        ),
+        (
+            [no_draft("unparsed"), twice_answered(), no_draft("truncated")],
+            "unparsed",
+            "The model's reply could not be read as a draft.",
+        ),
+    ):
+        questionnaire_id = desk.take_in(TEN)
+        model = ScriptedQuestionnaireModel(*replies, reply_to(*ALL, said="Fourth"))
+        (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+        assert len(model.requests) == 3
+        assert (done.state, done.outcome, done.disposition, done.reason) == (
+            "drafted",
+            "needs_person",
+            disposition,
+            reason,
+        )
+        assert (done.calls, done.stood, done.proposal_id) == (3, 1, None)
+        draft = the_draft(done)
+        assert (draft.calls, draft.outcome, draft.disposition, draft.reason) == (
+            3,
+            "needs_person",
+            disposition,
+            reason,
+        )
+        assert (draft.model, draft.prompt_version) == (
+            replies[0].model,
+            replies[0].prompt_version,
+        )
+        assert draft.unusable == [] and draft.proposal_id is None
+    assert Proposal.objects.count() == proposals
+
+
+@pytest.mark.django_db
+def test_a_short_draft_stands_over_replies_that_are_no_draft(desk: Desk) -> None:
+    """protects=a draft that leaves questions out is what a person is given
+    when the replies after it are no drafts at all;
+    fails_when=a later reply that is no draft replaces the draft, so that
+    the answers it held are lost;
+    no_claim=scripted replies. (S2-6)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        reply_to(1, 2, 3, 4, 5, 6, 7, 8, 9, said="First", tokens=(50, 5, 0, 0)),
+        no_draft("refused"),
+        twice_answered(),
+        reply_to(*ALL, said="Fourth"),
+    )
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == 3
+    assert (done.outcome, done.disposition, done.calls, done.stood) == (
+        "proposed",
+        "drafted",
+        3,
+        1,
+    )
+    assert [one.unusable_count for one in done.replies] == [1, 10, 10]
+    draft = the_draft(done)
+    assert draft.calls == 3 and draft.unusable == missing(10)
+    assert (draft.model, draft.prompt_version) == (
+        "scripted",
+        CURRENT_LENDER_PROMPT.version,
+    )
+    assert sentences(done) == said_by("First", 1, 2, 3, 4, 5, 6, 7, 8, 9)
+    # A reply that is no draft holds no tokens of the scripted model.
+    assert tokens_of(draft) == (50, 5, 0, 0)
+
+
+@pytest.mark.django_db
+def test_a_request_too_large_is_asked_for_once(desk: Desk) -> None:
+    """protects=a request that is too large to send is not asked for a
+    second time, since the same request would be too large again;
+    fails_when=a second call is made for `too_large`, or its draft holds
+    more than one call;
+    no_claim=a scripted model that says the request was too large; that a
+    request over the limit is not sent and not reserved for is
+    `test_a_request_that_is_too_large_is_not_sent`'s. (S2-7)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(no_draft("too_large"), reply_to(*ALL))
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    assert len(model.requests) == 1
+    assert (done.state, done.outcome, done.disposition) == (
+        "drafted",
+        "needs_person",
+        "too_large",
+    )
+    assert (done.calls, done.stood, done.proposal_id) == (1, 1, None)
+    draft = the_draft(done)
+    assert (draft.calls, draft.disposition, draft.proposal_id) == (
+        1,
+        "too_large",
+        None,
+    )
+    assert tokens_of(draft) == (0, 0, 0, 0)
+
+
+@pytest.mark.django_db
+def test_a_later_call_that_fails_leaves_the_best_reply(desk: Desk) -> None:
+    """protects=when a later call brings no reply after its attempts, the
+    best of the replies that came is what a person is given, and the row
+    says that a second reply was asked for;
+    fails_when=a third call is made after the failed one, the questionnaire
+    is left with no draft, `calls` is 1, or tokens are added for a reply
+    that never came;
+    no_claim=a scripted model that raises a retryable error. (S2-8)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(
+        reply_to(1, 2, said="First", tokens=(300, 60, 9, 1)),
+        ModelRetryable("the API answered 500 (server error)"),
+    )
+    pauses: list[float] = []
+
+    (done,) = draft_questionnaires(
+        desk.company_id, [questionnaire_id], model, pause=pauses.append
+    )
+
+    # The first call, and the three attempts of the second: no third call.
+    assert MAX_ATTEMPTS == 3
+    assert len(model.requests) == 1 + MAX_ATTEMPTS
+    assert pauses == [5.0, 30.0]
+    assert (done.state, done.outcome, done.disposition) == (
+        "drafted",
+        "proposed",
+        "drafted",
+    )
+    assert (done.calls, done.stood, len(done.replies)) == (2, 1, 1)
+    draft = the_draft(done)
+    assert draft.calls == 2
+    assert tokens_of(draft) == (300, 60, 9, 1)
+    assert draft.unusable == missing(3, 4, 5, 6, 7, 8, 9, 10)
+    assert sentences(done) == said_by("First", 1, 2)
+
+    # A first call that brings no reply leaves the questionnaire as it
+    # always did, with one call asked for and nothing logged.
+    other = desk.take_in(TEN)
+    failing = ScriptedQuestionnaireModel(
+        ModelRetryable("the API answered 500 (server error)")
+    )
+    (left,) = draft_questionnaires(
+        desk.company_id, [other], failing, pause=pauses.append
+    )
+    assert (left.state, left.why) == ("left", "the API answered 500 (server error)")
+    assert (left.calls, left.stood, left.replies) == (1, None, ())
+    assert len(failing.requests) == MAX_ATTEMPTS and desk.draft_of(other) is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("failure", "stops_with", "said"),
+    [
+        (
+            ModelNoAnswer("the call timed out with no answer"),
+            RunStopped,
+            "the call timed out with no answer",
+        ),
+        (
+            ModelRejected("the API answered 400 (invalid_request_error)"),
+            RunStopped,
+            "the API answered 400",
+        ),
+        (
+            SpendRefused("an attempt would take this run past its limit"),
+            SpendRefused,
+            "an attempt would take this run past its limit",
+        ),
+    ],
+    ids=["no-answer", "rejected", "guard-refusal"],
+)
+def test_a_later_call_that_stops_the_run_leaves_nothing(
+    desk: Desk, failure: Exception, stops_with: type[Exception], said: str
+) -> None:
+    """protects=a second call that stops the run stops it as a first call
+    does, and nothing of the questionnaire's first reply is kept, so that a
+    later run drafts it afresh;
+    fails_when=the run goes on, the first reply is proposed or logged, or
+    the questionnaire can no longer be drafted;
+    no_claim=a scripted model that raises what the client raises; the
+    guard's own refusal is raised by the script and not by a ledger.
+    (S2-9)
+    """
+    # How the same failure of a first call stops the run today.
+    first_call = desk.take_in(TEN)
+    with pytest.raises(stops_with) as today:
+        draft_questionnaires(
+            desk.company_id, [first_call], ScriptedQuestionnaireModel(failure)
+        )
+    assert said in str(today.value)
+
+    questionnaire_id = desk.take_in(TEN)
+    after = desk.take_in(TEN)
+    model = ScriptedQuestionnaireModel(reply_to(1, 2, said="First"), failure)
+    audit_before = AuditEntry.objects.count()
+    before = table_counts()
+    with pytest.raises(stops_with) as stopped:
+        draft_questionnaires(desk.company_id, [questionnaire_id, after], model)
+
+    # The same error, and the run stopped there: the questionnaire after it
+    # was not reached.
+    assert type(stopped.value) is type(today.value)
+    assert str(stopped.value) == str(today.value)
+    assert len(model.requests) == 2
+    assert {request.purpose["questionnaire"] for request in model.requests} == {
+        str(questionnaire_id)
+    }
+    # No draft row, no proposal, and no audit entry of either command.
+    assert desk.draft_of(questionnaire_id) is None and desk.draft_of(after) is None
+    assert lender_commands_since(audit_before) == []
+    assert table_counts() == before
+
+    # A later run with a model that answers drafts it.
+    answering = ScriptedQuestionnaireModel(reply_to(*ALL, said="Later run"))
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], answering)
+    assert (done.state, done.outcome, done.calls, done.stood) == (
+        "drafted",
+        "proposed",
+        1,
+        1,
+    )
+    assert the_draft(done).calls == 1
+    assert sentences(done) == said_by("Later run", *ALL)
+    assert lender_commands_since(audit_before) == [
+        FINALIZE,
+        "log_questionnaire_draft",
+    ]
+
+
+@pytest.mark.django_db
+def test_a_questionnaire_finalized_between_two_calls_gets_nothing(desk: Desk) -> None:
+    """protects=a questionnaire that a person finalizes while the runner
+    asks again gets neither a proposal nor a draft, and the runner reads
+    nothing between its calls to find that out;
+    fails_when=the second call is not made, a proposal or a draft is
+    written beside the person's answer sheet, or the run stops;
+    no_claim=the person's finalize is made by the scripted model as its
+    first call returns, in the test's own transaction. (S2-10)
+    """
+    questionnaire_id = desk.take_in(TEN)
+    manager = desk.world.actors["manager"]
+
+    def finalizes(request: QuestionnaireRequest) -> Any:
+        """The first call: a manager finalizes as it returns a reply that
+        leaves questions out, so the questionnaire is finalized before the
+        second call is made."""
+        answers = [not_found(number) for number in ALL]
+        assert desk.finalize(questionnaire_id, answers, manager).outcome == "executed"
+        return reply_to(1, 2, said="First")
+
+    model = ScriptedQuestionnaireModel(finalizes, reply_to(*ALL, said="Second"))
+    before = table_counts()
+    audit_before = AuditEntry.objects.count()
+
+    (done,) = draft_questionnaires(desk.company_id, [questionnaire_id], model)
+
+    # The second call is made all the same: the runner looks at nothing
+    # between its calls. The write finds the answer sheet, and nothing of
+    # the run is kept.
+    assert len(model.requests) == 2
+    assert done.reply is not None and done.reply.draft is not None
+    assert len(done.reply.draft.answers) == 10
+    assert (done.state, done.why) == (
+        "finalized",
+        "a person finalized it while the model was being called",
+    )
+    assert (done.draft_id, done.proposal_id, done.stood) == (None, None, None)
+    assert (done.calls, len(done.replies)) == (2, 2)
+    assert desk.draft_of(questionnaire_id) is None
+    assert lender_commands_since(audit_before) == [FINALIZE]
+    assert commands_since(audit_before) == [
+        ("create_agent", "system", "executed"),
+        (FINALIZE, "staff", "executed"),
+    ]
+    assert table_counts() == {
+        **before,
+        "agent": before["agent"] + 1,
+        "questionnaire_answer_sheet": before["questionnaire_answer_sheet"] + 1,
+        # create_agent and the manager's finalize.
+        "command_result": before["command_result"] + 2,
+        "audit_entry": before["audit_entry"] + 2,
+    }
+    sheet = desk.sheet_of(questionnaire_id)
+    assert sheet is not None and sheet.finalized_by_id == manager.id
+
+
+# --- S2-17: the command says when a reply was asked for again ------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("marker_key")
+def test_the_command_says_when_a_reply_was_asked_for_again(
+    desk: Desk, files: AgentFiles, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=`draft_lender_questionnaires` says of a questionnaire that
+    its reply was asked for twice, and both calls are the same bytes and
+    are paid for under the same purpose;
+    fails_when=the line of a questionnaire asked twice reads as today's,
+    one asked once gains words, the second request differs by a byte, or a
+    call is made that the guard did not reserve for;
+    no_claim=a transport that answers from canned replies; nothing is
+    sent. (S2-17, and S2-2's request byte for byte)
+    """
+    twice, once = desk.take_in(["One?", "Two?"]), desk.take_in(["Three?", "Four?"])
+    both = canned_draft(nothing(1), nothing(2))
+    transport = CannedTransport(canned_draft(nothing(1)), both, both)
+    monkeypatch.setattr(model_module, "testing_transport", transport)
+
+    ran = manage(
+        "draft_lender_questionnaires",
+        "--company",
+        str(desk.company_id),
+        "--model",
+        MODEL,
+    )
+
+    assert ran.exit_code == 0, ran.output
+    first, second = desk.draft_of(twice), desk.draft_of(once)
+    assert first is not None and second is not None
+    assert ran.output.splitlines() == [
+        f"{twice}: drafted, proposal {first.proposal_id} (asked 2 times)",
+        f"{once}: drafted, proposal {second.proposal_id}",
+        (
+            "2 questionnaires: 2 drafted, 0 need a person, 0 left with no draft, "
+            "0 passed over"
+        ),
+    ]
+    # Three requests: two for the first questionnaire, byte for byte the
+    # same, and one for the second.
+    assert len(transport.requests) == 3
+    assert transport.bodies[0] == transport.bodies[1] != transport.bodies[2]
+    # Each went through the guard under the questionnaire's own purpose.
+    ledger = jsonl(files.spend_ledger)
+    assert [line["type"] for line in ledger] == ["reserved", "settled"] * 3
+    assert [line["for"] for line in ledger if line["type"] == "reserved"] == [
+        {"questionnaire": str(twice)},
+        {"questionnaire": str(twice)},
+        {"questionnaire": str(once)},
+    ]
+    # The row of the first holds two calls and the tokens of both replies.
+    assert (first.calls, second.calls) == (2, 1)
+    assert tokens_of(first) == (240, 160, 1800, 0)
+    assert tokens_of(second) == (120, 80, 900, 0)
+    assert first.unusable == [] and second.unusable == []
+    # The `inbox` line of the record is as it was.
+    assert jsonl(files.lender_runs_record) == [
+        {
+            "kind": "inbox",
+            "at": jsonl(files.lender_runs_record)[0]["at"],
+            "model": MODEL,
+            "prompt_version": CURRENT_LENDER_PROMPT.version,
+        }
+    ]

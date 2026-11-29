@@ -33,10 +33,24 @@ WorkKind = Literal[
     "packet_to_make",
 ]
 TargetPage = Literal[
-    "invoices", "audit", "bills", "bank", "trial-balance", "board-packets"
+    "invoices",
+    "audit",
+    "bills",
+    "bank",
+    "trial-balance",
+    "board-packets",
+    "questionnaire",
+    "board-reports",
 ]
-# The pages of an association: a target of one of these names it.
-_ASSOCIATION_PAGES = ("bills", "bank", "trial-balance", "board-packets")
+# The pages of an association: a target of one of these names it. A
+# questionnaire's page is a page of the company, as the inbox is.
+_ASSOCIATION_PAGES = (
+    "bills",
+    "bank",
+    "trial-balance",
+    "board-packets",
+    "board-reports",
+)
 
 
 class BoardParams(Schema):
@@ -92,6 +106,8 @@ class TargetOut(Schema):
     period: str | None
     bank_account_id: UUID | None
     status: Literal["open", "approved"] | None
+    # The questionnaire whose page it is, for the page `questionnaire`.
+    questionnaire_id: UUID | None
 
 
 class WorkItemOut(Schema):
@@ -199,13 +215,15 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
         "reconciliation": item.reconciliation,
         "target": {
             "page": item.page,
-            # The inbox and the audit log are pages of the company.
+            # The inbox, a questionnaire's page and the audit log are pages
+            # of the company.
             "association_id": item.association_id
             if item.page in _ASSOCIATION_PAGES
             else None,
             "period": item.period if item.page in ("bank", "trial-balance") else None,
             "bank_account_id": item.bank_account_id,
             "status": item.status,
+            "questionnaire_id": item.questionnaire_id,
         },
     }
 

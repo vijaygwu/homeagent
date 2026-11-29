@@ -21,7 +21,7 @@ from pydantic_core import PydanticCustomError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from ledger.api import (
-    _AFTER_CURSOR_SQL,
+    AFTER_CURSOR_SQL,
     MAX_SAFE_CENTS,
     AssociationRef,
     BillListParams,
@@ -555,7 +555,7 @@ def list_vendor_bills(
             sql_params += [datetime.date.fromisoformat(invoice_date), bill_id]
         except ValueError as exc:
             raise _bad_cursor(exc) from exc
-        after = _AFTER_CURSOR_SQL
+        after = AFTER_CURSOR_SQL
     status = "" if params.status is None else BILL_STATUS_SQL[params.status]
     # One row more than asked for: its presence means another page exists.
     sql_params.append(params.limit + 1)

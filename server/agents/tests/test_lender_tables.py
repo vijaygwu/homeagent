@@ -649,6 +649,61 @@ def test_the_database_refuses_a_draft_whose_fields_do_not_go_together(
 
 
 @pytest.mark.django_db
+def test_the_database_keeps_a_drafts_calls_from_one_to_three(
+    two_companies: TwoCompanies,
+) -> None:
+    """protects=every draft row says how many replies were asked for it,
+    and a row written without the number, as every row written before the
+    runner asked again was, reads 1;
+    fails_when=a row inserted without `calls` reads anything but 1, or the
+    database takes 0, 4 or no number at all;
+    no_claim=rows written by raw SQL as the app role; the migration's
+    reverse is not run here. (S2-11)
+    """
+    a = two_companies.a
+    set_company(a.id)
+    january = _closed_january(a)
+
+    def draft(**columns: Any) -> dict[str, Any]:
+        """A draft of a questionnaire of its own."""
+        questionnaire_id = _insert(
+            "lender_questionnaire",
+            _questionnaire(a.id, a.association_ids[1], a.unit_ids[1]),
+        )
+        return _draft(a.id, questionnaire_id, a.agent_id, january, **columns)
+
+    def calls_of(draft_id: UUID) -> list[tuple[Any, ...]]:
+        return run_sql(
+            "SELECT calls FROM questionnaire_draft WHERE id = %s", [draft_id]
+        )
+
+    # The fixture's draft was logged by a call that names no number.
+    assert calls_of(a.questionnaire_draft_id) == [(1,)]
+    # A row inserted without `calls` is given 1 by the database.
+    unnamed = draft()
+    assert "calls" not in unnamed
+    assert calls_of(_insert("questionnaire_draft", unnamed)) == [(1,)]
+    for calls in (1, 2, 3):
+        assert calls_of(_insert("questionnaire_draft", draft(calls=calls))) == [
+            (calls,)
+        ]
+    for calls in (0, 4, -1, 32_767):
+        _refused(
+            "questionnaire_draft_calls_check",
+            "questionnaire_draft",
+            draft(calls=calls),
+        )
+    with pytest.raises(IntegrityError, match="calls"), transaction.atomic():
+        _insert("questionnaire_draft", draft(calls=None))
+    # The column as the migration made it.
+    assert run_sql(
+        "SELECT data_type, column_default, is_nullable FROM "
+        "information_schema.columns WHERE table_name = 'questionnaire_draft' "
+        "AND column_name = 'calls'"
+    ) == [("smallint", "1", "NO")]
+
+
+@pytest.mark.django_db
 def test_the_database_refuses_a_second_answer_sheet(
     two_companies: TwoCompanies,
 ) -> None:

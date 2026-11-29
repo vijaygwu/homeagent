@@ -27,7 +27,14 @@ from agents.spend import SpendError, SpendGuard
 
 
 def drafted_line(drafted: Drafted) -> str:
-    """One questionnaire of a run, as the command prints it."""
+    """One questionnaire of a run, as the command prints it: what became
+    of it, followed by how often its reply was asked for when that was
+    more than once."""
+    asked = f" (asked {drafted.calls} times)" if drafted.calls > 1 else ""
+    return f"{_what_became(drafted)}{asked}"
+
+
+def _what_became(drafted: Drafted) -> str:
     name = drafted.questionnaire_id
     if drafted.state == "skipped":
         return f"{name}: skipped: {drafted.why}"
@@ -50,8 +57,10 @@ class Command(BaseCommand):
         "Draft answers to one company's lender questionnaires that have "
         "neither a draft nor an answer sheet, whose association has a closed "
         "month and where agents are not switched off for "
-        "finalize_lender_questionnaire, oldest first, one model call each, "
-        "and print one line for each and the totals. --limit counts only "
+        "finalize_lender_questionnaire, oldest first, one model call each "
+        "and up to three when a reply is not whole, and print one line for "
+        "each, which says when a reply was asked for more than once, and the "
+        "totals. --limit counts only "
         "those. The model is the setting LENDER_AGENT_MODEL unless --model "
         "names another; `stand-in` calls nothing. With a real model the "
         "command takes the spend guard's lock, and before its first request "

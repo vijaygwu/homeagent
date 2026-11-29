@@ -25,7 +25,7 @@ const MAY_MAKE: readonly Role[] = ["admin", "accountant", "manager"];
  * with a changed report. */
 export const MADE_WITH_CHANGES = "made with changes";
 
-const KIND_TEXT: Record<Statement["kind"], string> = {
+export const KIND_TEXT: Record<Statement["kind"], string> = {
   cash: "Cash",
   result: "Result",
   over_budget: "Over budget",
@@ -35,13 +35,13 @@ const KIND_TEXT: Record<Statement["kind"], string> = {
 
 // What a draft has come to, in words, and the colour of its pill.
 type State = "pending" | "approved" | "rejected" | "needs_person";
-const STATE_TEXT: Record<State, string> = {
+export const STATE_TEXT: Record<State, string> = {
   pending: "Waiting",
   approved: "Made as drafted",
   rejected: "Not used",
   needs_person: "Needs a person",
 };
-const STATE_PILL: Record<State, string> = {
+export const STATE_PILL: Record<State, string> = {
   pending: "pill amber",
   approved: "pill green",
   rejected: "pill grey",
