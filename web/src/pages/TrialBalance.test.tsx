@@ -1,13 +1,35 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient } from "../api/client";
 import type { components } from "../api/schema";
+import { csvBytes } from "../csv";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Associations } from "./Associations";
+import { trialBalanceCsv } from "./reportCsv";
 import { TrialBalance } from "./TrialBalance";
+
+// What the page handed over when "Download CSV" was pressed, in the place
+// of a real file (docs/specs/b1-the-boards-monthly-list.md): no test makes
+// one. `fails` makes the hand-over throw.
+const handed = vi.hoisted(() => ({
+  files: [] as { name: string; bytes: Uint8Array }[],
+  fails: false,
+}));
+vi.mock("../download", () => ({
+  saveFile: (name: string, bytes: Uint8Array) => {
+    if (handed.fails) {
+      throw new Error("the browser refused the file");
+    }
+    handed.files.push({ name, bytes });
+  },
+}));
+beforeEach(() => {
+  handed.files.length = 0;
+  handed.fails = false;
+});
 
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
@@ -1148,4 +1170,171 @@ test("a further page of entries that failed is asked for again with its cursor",
   ]);
   expect(within(card).queryByRole("alert")).toBeNull();
   expect(within(card).queryByRole("button", { name: "Load more" })).toBeNull();
+});
+
+// --- The table as a file (docs/specs/b1-the-boards-monthly-list.md) -------
+
+/** The row of the button, or null where the page draws none. */
+function tools(): HTMLElement | null {
+  return document.querySelector("div.table-tools");
+}
+
+function downloadButton(): HTMLElement | null {
+  return screen.queryByRole("button", { name: "Download CSV" });
+}
+
+// protects=B1-11: the trial balance can be taken away as a file: the button "Download CSV" stands in a row of its own, directly under the row of the month and above the first fund's table, where the page shows its tables, and nowhere else;
+// fails_when=the row is a child of the row of the month, so that the month's state is no longer that row's last child, stands under a table or elsewhere, holds anything but the button, the button is no button or has another name, or the row or the button is drawn while the page loads, when a read failed or for an association with no ledger;
+// no_claim=requests are stubbed; that the row is not printed is the style sheet's, held by styles.test.ts and by the browser test.
+test("the button that takes the trial balance away stands in a row of its own, with the tables alone", async () => {
+  // While the periods, and then the trial balance, are on their way.
+  let answerPeriods: ((response: Response) => void) | undefined;
+  let answerBalance: ((response: Response) => void) | undefined;
+  stubFetch({
+    [PERIODS_ROUTE]: () =>
+      new Promise<Response>((resolve) => {
+        answerPeriods = resolve;
+      }),
+    [BALANCE_ROUTE]: () =>
+      new Promise<Response>((resolve) => {
+        answerBalance = resolve;
+      }),
+  });
+  let page = renderPage();
+  expect(screen.getByText("Loading trial balance…")).toBeTruthy();
+  expect([tools(), downloadButton()]).toEqual([null, null]);
+  await vi.waitFor(() => expect(answerPeriods).toBeDefined());
+  answerPeriods?.(json(200, { items: PERIODS }));
+  await vi.waitFor(() => expect(answerBalance).toBeDefined());
+  expect([tools(), downloadButton()]).toEqual([null, null]);
+
+  // The tables are there: the row stands directly after the row of the
+  // month, of which it is no child, and directly before the first fund's
+  // card.
+  answerBalance?.(json(200, firstMonth("2025-02", true)));
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  const row = tools() as HTMLElement;
+  const filters = monthSelect().closest(".filters") as HTMLElement;
+  expect(row.previousElementSibling).toBe(filters);
+  expect(filters.contains(row)).toBe(false);
+  expect(row.nextElementSibling?.className).toBe("table-card");
+  expect(row.nextElementSibling).toBe(
+    screen.getByRole("table", { name: "Operating fund" }).parentElement,
+  );
+  expect(document.querySelectorAll("div.table-tools")).toHaveLength(1);
+  const button = downloadButton() as HTMLElement;
+  expect(Array.from(row.children)).toEqual([button]);
+  expect([button.tagName, button.getAttribute("type")]).toEqual([
+    "BUTTON",
+    "button",
+  ]);
+  // The row of the month keeps its four children, the month's state last.
+  expect(Array.from(filters.children, (child) => child.tagName)).toEqual([
+    "A",
+    "LABEL",
+    "A",
+    "SPAN",
+  ]);
+  expect(filters.lastElementChild?.textContent).toBe("Closed");
+  page.unmount();
+  queryClient.clear();
+
+  // A read that failed, and an association with no ledger: no row.
+  stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: () => json(500, { detail: "figure too large" }),
+  });
+  page = renderPage();
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Could not load the trial balance.",
+  );
+  expect([tools(), downloadButton()]).toEqual([null, null]);
+  page.unmount();
+  queryClient.clear();
+  stubFetch({ [PERIODS_ROUTE]: () => json(404, { detail: "not found" }) });
+  renderPage();
+  expect(
+    await screen.findByText("This association has no ledger yet."),
+  ).toBeTruthy();
+  expect([tools(), downloadButton()]).toEqual([null, null]);
+});
+
+// protects=B1-11: a press on "Download CSV" hands over one file, made in the page from the answer the page holds for the month shown: its name says the association, the report and that month, its bytes are the writer's for the rows of that answer, and nothing is asked of the server; and where the file cannot be handed over the page says so beside the button and stays as it is;
+// fails_when=a press sends a request, hands over no file or two, a name that is not the association's, `trial-balance` and the month shown, or bytes other than `csvBytes` gives the rows `trialBalanceCsv` makes of the answer shown; after another month is chosen a press hands over the first month's file; a hand-over that throws leaves the page with no word of it, says it outside the button's row or in other words, takes the tables away, or the words stay after a press that worked;
+// no_claim=requests are stubbed and the hand-over is this file's own function: that a browser saves a file is held by the browser test. What the rows hold is held by reportCsv.test.tsx.
+test("a press hands over the file of the month shown, and says so when it could not", async () => {
+  const { seen } = stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: (request) => {
+      const asked = new URL(request.url).searchParams.get("period") ?? "";
+      const body = firstMonth(asked, asked !== "2025-03");
+      // March holds another figure, so that its file is not February's.
+      const cash = body.funds[0]?.accounts[0];
+      if (asked === "2025-03" && cash !== undefined) {
+        cash.debit_cents = 777;
+      }
+      return json(200, body);
+    },
+  });
+  renderPage();
+  expect(await screen.findByText("In balance")).toBeTruthy();
+
+  let asked = seen().length;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files).toHaveLength(1);
+  expect(handed.files[0]?.name).toBe(
+    "abbott-townhomes-trial-balance-2025-02.csv",
+  );
+  const february = trialBalanceCsv(firstMonth("2025-02", true));
+  expect(Array.from(handed.files[0]?.bytes ?? [])).toEqual(
+    Array.from(csvBytes(february.columns, february.rows)),
+  );
+  // Three accounts, three groups and a total; two accounts, two groups and
+  // a total.
+  expect(february.rows).toHaveLength(7 + 5);
+  expect(seen()).toHaveLength(asked);
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // Another month is chosen: a press hands over that month's file.
+  await userEvent.click(screen.getByRole("link", { name: "Next month" }));
+  expect(await screen.findByText("Open")).toBeTruthy();
+  asked = seen().length;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files.map((file) => file.name)).toEqual([
+    "abbott-townhomes-trial-balance-2025-02.csv",
+    "abbott-townhomes-trial-balance-2025-03.csv",
+  ]);
+  const march = firstMonth("2025-03", false);
+  const cash = march.funds[0]?.accounts[0];
+  if (cash === undefined) {
+    throw new Error("the answer has no account");
+  }
+  cash.debit_cents = 777;
+  const marchFile = trialBalanceCsv(march);
+  expect(Array.from(handed.files[1]?.bytes ?? [])).toEqual(
+    Array.from(csvBytes(marchFile.columns, marchFile.rows)),
+  );
+  expect(Array.from(handed.files[1]?.bytes ?? [])).not.toEqual(
+    Array.from(handed.files[0]?.bytes ?? []),
+  );
+  expect(seen()).toHaveLength(asked);
+
+  // The hand-over throws: the page says so in the button's row, and the
+  // tables stay as they are.
+  const before = rowTexts("Operating fund");
+  handed.fails = true;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files).toHaveLength(2);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toBe("Could not make the file.");
+  expect(alert.parentElement).toBe(tools());
+  expect(alert.previousElementSibling).toBe(downloadButton());
+  expect(rowTexts("Operating fund")).toEqual(before);
+  expect(screen.getAllByRole("table")).toHaveLength(2);
+  expect(seen()).toHaveLength(asked);
+  // A press that works again takes the words away.
+  handed.fails = false;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files).toHaveLength(3);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

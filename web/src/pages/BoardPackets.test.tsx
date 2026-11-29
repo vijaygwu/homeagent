@@ -1471,3 +1471,738 @@ test("with make in the address the form opens on that month, and closing it take
   await userEvent.click(screen.getByRole("button", { name: "Go back" }));
   await vi.waitFor(() => expect(place()).toBe("/work"));
 });
+
+// --- What boards commonly review (docs/specs/b1-the-boards-monthly-list.md) ---
+
+const STATEMENTS = `/associations/${ASSOCIATION_ID}/statements`;
+const BANK_PAGE = `/associations/${ASSOCIATION_ID}/bank`;
+
+// The two sentences that say what the list is and what it is not, word
+// for word, and the two that stand in a cell.
+const WHAT_IT_IS =
+  "Things boards commonly review each month, drawn from public guidance for community associations, with where each one is in the product for the month chosen and whether that month's latest packet holds it.";
+const WHAT_IT_IS_NOT =
+  "This is not a statement of what any law or any association's documents ask for. A board's own counsel and documents decide that.";
+const BANK_STATEMENTS =
+  "Not held as a document. The lines of each statement, as they were taken in, stand under its reconciliation on the Bank page.";
+const IN_PART =
+  "In part The packet lists the payments made to vendors. It does not list a bank's fee or a transfer between the funds.";
+
+/** The list's section: the region its heading names. */
+function listSection(): HTMLElement {
+  return screen.getByRole("region", { name: LIST_HEADING });
+}
+
+/** The list's table, once its reads have come back. */
+async function listTable(): Promise<HTMLElement> {
+  return screen.findByRole("table", { name: LIST_HEADING });
+}
+
+/** The field that chooses the list's month. */
+function listFor(): HTMLSelectElement {
+  return screen.getByLabelText("List for") as HTMLSelectElement;
+}
+
+/** The rows of the list's table, as the texts of their cells. */
+function listRows(): string[][] {
+  const table = screen.getByRole("table", { name: LIST_HEADING });
+  return Array.from(table.querySelectorAll("tbody tr"), (row) =>
+    Array.from(row.children, (cell) => cell.textContent ?? ""),
+  );
+}
+
+function listColumns(): string[] {
+  const table = screen.getByRole("table", { name: LIST_HEADING });
+  return Array.from(
+    table.querySelectorAll("thead th"),
+    (cell) => cell.textContent ?? "",
+  );
+}
+
+/** The line about the month's packet, above the list's table. */
+function packetLine(): string {
+  return listSection().querySelector(".board-list-packet")?.textContent ?? "";
+}
+
+/**
+ * Every name the section gives an element, as assistive technology and a
+ * query by a label read one: the whole text of each `label`, each
+ * `aria-label`, and the text each `aria-labelledby` points at.
+ */
+function namesIn(section: HTMLElement): string[] {
+  const names: string[] = [];
+  for (const element of [section, ...section.querySelectorAll("*")]) {
+    if (element.tagName === "LABEL") {
+      names.push(element.textContent ?? "");
+    }
+    const label = element.getAttribute("aria-label");
+    if (label !== null) {
+      names.push(label);
+    }
+    const ids = element.getAttribute("aria-labelledby");
+    if (ids !== null) {
+      names.push(
+        ids
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent ?? "")
+          .join(" "),
+      );
+    }
+  }
+  return names;
+}
+
+/** Holds the section to no name with "month" in it, in any case: the
+ * browser tests find the packet form's field by the label "Month", which
+ * answers to every name that holds the word. */
+function expectNoNameWithMonth(state: string) {
+  const names = namesIn(listSection());
+  expect(names.length, state).toBeGreaterThan(0);
+  for (const name of names) {
+    expect(name, state).not.toMatch(/month/i);
+  }
+  // The scan sees what it looks for.
+  expect("List for the Month").toMatch(/month/i);
+}
+
+/** The eight things, in the order of the list. */
+const REVIEWED = [
+  "Reconciliation of the operating account",
+  "Reconciliation of the reserve account",
+  "Actual income and expenses against the budget",
+  "The bank's statements",
+  "Income and expense statement",
+  "Check register",
+  "General ledger",
+  "Owners who are behind",
+];
+
+/** Where each of the eight is in the product, as the list words it, with
+ * a bank account behind each fund. */
+const IN_PRODUCT = [
+  "Bank reconciliation: Operating account",
+  "Bank reconciliation: Reserve account",
+  "Income statement",
+  BANK_STATEMENTS,
+  "Income statement",
+  "Check register",
+  "General ledger",
+  "Owners' balances by age",
+];
+
+// protects=B1-16, packet rule 2 and the rule that the list states what the product holds: on the Board packets page, under the table of packets, a section says for the latest closed month what boards commonly review, where each of the eight things is in the product, and whether the month's latest packet holds it, in the words the spec gives it and no other, and asks the bank accounts once and that packet once;
+// fails_when=the section is not the last element under the page's `section`, stands above the table of packets or holds a `form`, its heading or one of its two sentences differs by a word, the field "List for" does not hold the two closed months in words, the latest first and chosen, or holds an open month, the line names the month's first packet and not its highest version or leads elsewhere, a column or a row is missing, out of order or worded otherwise, an answer differs from what the packet's content holds, a link leaves the month out or leads to another page or another bank account, the page's headings of level 2 are not the list's alone before the button is pressed or not the form's and then the list's with the form open, the packet the line names is not the packet of the month's first row of the table above it, the section asks anything but the bank accounts and that packet or asks one of them twice, a word is added to the section, the name of a law or of a state among them, or an element of the section is named with "month";
+// no_claim=requests are stubbed; the packet is the sample's content: that the eight answers follow the content is held by boardList.test.ts.
+test("the list of what boards commonly review stands last, with its words, its links and what the latest packet holds", async () => {
+  const { seen } = stubFetch(readRoutes());
+  renderPage(staff("manager"));
+  const table = await listTable();
+  const section = listSection();
+
+  // Last under the page's section, after the table of packets, with no
+  // form in it.
+  const page = screen.getByRole("heading", { level: 1 })
+    .parentElement as HTMLElement;
+  expect(page.lastElementChild).toBe(section);
+  expect([section.tagName, section.className]).toEqual([
+    "SECTION",
+    "board-list",
+  ]);
+  const packets = screen.getByRole("table", { name: "Board packets" });
+  expect(section.previousElementSibling).toBe(packets.parentElement);
+  expect(
+    packets.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(section.querySelector("form")).toBeNull();
+  expect(section.querySelector("button")).toBeNull();
+  expect(section.querySelector(".pill")).toBeNull();
+
+  // Its heading, of level 2, and the page's headings of level 2: the
+  // list's alone, and with the form open the form's and then the list's.
+  expect(section.firstElementChild?.tagName).toBe("H2");
+  expect(level2()).toEqual([LIST_HEADING]);
+  // Its two sentences, word for word.
+  expect(
+    Array.from(
+      section.querySelectorAll(":scope > p"),
+      (line) => line.textContent,
+    ),
+  ).toEqual([
+    WHAT_IT_IS,
+    WHAT_IT_IS_NOT,
+    "Latest packet: February 2025, version 2",
+  ]);
+  // The field: the closed months in words, the latest first and chosen.
+  expect(
+    Array.from(listFor().options, (option) => [
+      option.value,
+      option.textContent,
+    ]),
+  ).toEqual([
+    ["2025-02", "February 2025"],
+    ["2025-01", "January 2025"],
+  ]);
+  expect(listFor().value).toBe("2025-02");
+
+  // The line about the packet: the highest version of the month, which
+  // is not the first made, with a link to it. It is the packet of the
+  // month's first row in the table above.
+  expect(packetLine()).toBe("Latest packet: February 2025, version 2");
+  const latest = within(section).getByRole("link", {
+    name: "February 2025, version 2",
+  });
+  expect(latest.getAttribute("href")).toBe(`${PAGE}/${THIRD}`);
+  const firstRow = within(packets).getAllByRole("link", {
+    name: "February 2025",
+  })[0];
+  expect(firstRow?.getAttribute("href")).toBe(latest.getAttribute("href"));
+
+  // The table, in a card, named by the section's heading: three columns
+  // and eight rows, each cell as the spec words it.
+  expect(table.parentElement?.className).toBe("table-card");
+  expect(table.parentElement?.parentElement).toBe(section);
+  expect(listColumns()).toEqual([
+    "A board commonly reviews",
+    "In the product",
+    "In the packet",
+  ]);
+  const held = [
+    "In the packet",
+    "In the packet",
+    "In the packet",
+    "Not in the packet",
+    "In the packet",
+    IN_PART,
+    "Not in the packet",
+    "In the packet",
+  ];
+  expect(listRows()).toEqual(
+    REVIEWED.map((reviews, at) => [reviews, IN_PRODUCT[at], held[at]]),
+  );
+  // Each link's address, with the month and, for a reconciliation, the
+  // bank account's id.
+  expect(
+    within(table)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    [
+      "Bank reconciliation: Operating account",
+      `${BANK_PAGE}?account=${OPERATING_BANK}&period=2025-02`,
+    ],
+    [
+      "Bank reconciliation: Reserve account",
+      `${BANK_PAGE}?account=${RESERVE_BANK}&period=2025-02`,
+    ],
+    ["Income statement", `${STATEMENTS}?period=2025-02&view=income-statement`],
+    ["Income statement", `${STATEMENTS}?period=2025-02&view=income-statement`],
+    ["Check register", `${STATEMENTS}?period=2025-02&view=check-register`],
+    ["General ledger", `${STATEMENTS}?period=2025-02&view=general-ledger`],
+    [
+      "Owners' balances by age",
+      `${STATEMENTS}?period=2025-02&view=receivables`,
+    ],
+  ]);
+  // No link leads out of the product.
+  for (const link of within(section).getAllByRole("link")) {
+    expect(link.getAttribute("href")).toMatch(/^\/associations\//);
+  }
+
+  // The section's whole text, for a month with a packet: a word that is
+  // added, the name of a law or of a state among them, fails this.
+  expect(section.textContent).toBe(
+    [
+      LIST_HEADING,
+      WHAT_IT_IS,
+      WHAT_IT_IS_NOT,
+      "List for",
+      "February 2025",
+      "January 2025",
+      "Latest packet: February 2025, version 2",
+      "A board commonly reviews",
+      "In the product",
+      "In the packet",
+      ...REVIEWED.flatMap((reviews, at) => [reviews, IN_PRODUCT[at], held[at]]),
+    ].join(""),
+  );
+  // Nothing in it is named with "month", and its table and its section
+  // are named by its heading.
+  expectNoNameWithMonth("with a packet");
+  expect(namesIn(section)).toEqual([
+    LIST_HEADING,
+    "List forFebruary 2025January 2025",
+    LIST_HEADING,
+  ]);
+  expect(screen.queryByLabelText("Month")).toBeNull();
+
+  // The page asked its own two reads, and then the bank accounts once
+  // and that packet once.
+  expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
+  ]);
+
+  // With the form open: the form's heading, and then the list's. The
+  // form's field is the one the label "Month" finds.
+  await openForm();
+  expect(level2()).toEqual(["Make a packet", LIST_HEADING]);
+  expect(screen.getAllByLabelText("Month")).toEqual([monthSelect()]);
+  expect(page.lastElementChild).toBe(section);
+  expectNoNameWithMonth("with the form open");
+  expect(seen()).toHaveLength(4);
+});
+
+// protects=B1-16: the list is for a closed month, the one the address names or else the latest: `period` of the address chooses it, the field puts the month in the address as a new step of the history and leaves every other parameter as it is, and a packet the page holds is not asked for again;
+// fails_when=`?period=2025-01` does not show January and its packet, an open month or a value that is no month shows anything but the latest closed month, a change of the field does not change the address, replaces the step of the history, takes `make` out or closes the form, the month's packet is not the one the line names, a month with no packet does not read "has no packet yet.", shows a third column or asks for a packet, or a packet that was read is read again when its month is chosen again;
+// no_claim=requests are stubbed, and the history is the router's in memory.
+test("the list's month is the address's, and its field puts the month in the address", async () => {
+  // January has a packet of its own; March is closed too, and has none.
+  const periods = [
+    period("2025-01", true),
+    period("2025-02", true),
+    period("2025-03", true),
+    period("2025-04", false),
+  ];
+  let fetched = stubFetch(readRoutes(ITEMS, periods));
+  const first = renderFrom("/work", `${PAGE}?period=2025-01`, staff("manager"));
+  await listTable();
+  expect(listFor().value).toBe("2025-01");
+  expect(packetLine()).toBe("Latest packet: January 2025, version 1");
+  expect(
+    within(listSection())
+      .getByRole("link", { name: "January 2025, version 1" })
+      .getAttribute("href"),
+  ).toBe(`${PAGE}/${FIRST}`);
+  // Every link of the list carries the month shown.
+  for (const link of within(await listTable()).getAllByRole("link")) {
+    expect(link.getAttribute("href")).toContain("period=2025-01");
+  }
+  expect(listColumns()).toHaveLength(3);
+  expect(fetched.seen().slice(2)).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${FIRST}`,
+  ]);
+
+  // The field: March, which has no packet. The address holds the month,
+  // as a new step of the history.
+  await userEvent.selectOptions(listFor(), "March 2025");
+  await vi.waitFor(() => expect(place()).toBe(`${PAGE}?period=2025-03`));
+  expect(listFor().value).toBe("2025-03");
+  expect(packetLine()).toBe("March 2025 has no packet yet.");
+  expect(
+    within(
+      listSection().querySelector(".board-list-packet") as HTMLElement,
+    ).queryByRole("link"),
+  ).toBeNull();
+  // Two columns, and no request for a packet.
+  expect(listColumns()).toEqual(["A board commonly reviews", "In the product"]);
+  expect(listRows()).toEqual(
+    REVIEWED.map((reviews, at) => [reviews, IN_PRODUCT[at]]),
+  );
+  expect(fetched.seen()).toHaveLength(4);
+  // The section's whole text, for a month with no packet.
+  expect(listSection().textContent).toBe(
+    [
+      LIST_HEADING,
+      WHAT_IT_IS,
+      WHAT_IT_IS_NOT,
+      "List for",
+      "March 2025",
+      "February 2025",
+      "January 2025",
+      "March 2025 has no packet yet.",
+      "A board commonly reviews",
+      "In the product",
+      ...REVIEWED.flatMap((reviews, at) => [reviews, IN_PRODUCT[at]]),
+    ].join(""),
+  );
+  expectNoNameWithMonth("with no packet");
+  // The sentence is another text than the table's "No packet yet."
+  expect(screen.queryByText("No packet yet.")).toBeNull();
+
+  // February: its latest packet is read, once.
+  await userEvent.selectOptions(listFor(), "February 2025");
+  await vi.waitFor(() =>
+    expect(packetLine()).toBe("Latest packet: February 2025, version 2"),
+  );
+  expect(place()).toBe(`${PAGE}?period=2025-02`);
+  expect(fetched.seen().slice(4)).toEqual([`GET /api/board-packets/${THIRD}`]);
+  // January again: the packet the page holds is not asked for again.
+  await userEvent.selectOptions(listFor(), "January 2025");
+  await vi.waitFor(() =>
+    expect(packetLine()).toBe("Latest packet: January 2025, version 1"),
+  );
+  await userEvent.selectOptions(listFor(), "February 2025");
+  await vi.waitFor(() =>
+    expect(packetLine()).toBe("Latest packet: February 2025, version 2"),
+  );
+  expect(fetched.seen()).toHaveLength(5);
+
+  // Each change was a step of the history: one step back is January, and
+  // four more lead to the page before.
+  await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+  await vi.waitFor(() => expect(place()).toBe(`${PAGE}?period=2025-01`));
+  expect(listFor().value).toBe("2025-01");
+  for (const before of [
+    "?period=2025-02",
+    "?period=2025-03",
+    "?period=2025-01",
+  ]) {
+    await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+    await vi.waitFor(() => expect(place()).toBe(`${PAGE}${before}`));
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+  await vi.waitFor(() => expect(place()).toBe("/work"));
+  first.unmount();
+  queryClient.clear();
+
+  // An open month and a value that is no month show the latest closed
+  // month, and leave the address as it is.
+  for (const search of ["?period=2025-04", "?period=soon", ""]) {
+    fetched = stubFetch(readRoutes(ITEMS, periods));
+    const view = renderFrom("/work", `${PAGE}${search}`, staff("read_only"));
+    await listTable();
+    expect(listFor().value, search).toBe("2025-03");
+    expect(packetLine(), search).toBe("March 2025 has no packet yet.");
+    expect(place(), search).toBe(`${PAGE}${search}`);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // With `make` in the address the form is open, and a change of the
+  // field keeps `make` and leaves the form as it was.
+  fetched = stubFetch(readRoutes(ITEMS, periods));
+  renderFrom("/work", `${PAGE}?make=2025-01`, staff("manager"));
+  const month = (await screen.findByLabelText("Month")) as HTMLSelectElement;
+  expect(month.value).toBe("2025-01");
+  await listTable();
+  await userEvent.type(noteBox(), "A note that stays.");
+  await userEvent.selectOptions(listFor(), "February 2025");
+  await vi.waitFor(() =>
+    expect(place()).toBe(`${PAGE}?make=2025-01&period=2025-02`),
+  );
+  expect(monthSelect().value).toBe("2025-01");
+  expect(noteBox().value).toBe("A note that stays.");
+  expect(level2()).toEqual(["Make a packet", LIST_HEADING]);
+  expect(listFor().value).toBe("2025-02");
+  // The form closes: `make` leaves the address, and `period` stays.
+  await userEvent.click(cancelButton());
+  await vi.waitFor(() => expect(place()).toBe(`${PAGE}?period=2025-02`));
+  expect(listFor().value).toBe("2025-02");
+  expect(fetched.seen().filter((call) => call.startsWith("POST"))).toEqual([]);
+});
+
+// protects=B1-16 and packet rule 2: the list never says of a packet what was not read in it: of a packet whose content version it has no rule for it says so and shows no answer, and it says where a fund has no bank account behind its cash;
+// fails_when=a packet of `content_version` 2 is read by the rule of version 1, so that the third column is drawn, the sentence for such a packet is missing or worded otherwise or still links to the packet as its latest, a fund with no bank account gets a link, no sentence or another fund's, or the reserve reconciliation reads "In the packet" for a packet that holds the operating account alone;
+// no_claim=requests are stubbed; the packets are copies of the sample altered here.
+test("the list says nothing of a packet of a form it does not know, and says where a fund has no bank account", async () => {
+  // A packet of content version 2.
+  stubFetch({
+    ...readRoutes(),
+    [`GET /api/board-packets/${THIRD}`]: () =>
+      json(200, { ...packetOf(ITEMS[0] as PacketItem), content_version: 2 }),
+  });
+  const first = renderPage(staff("accountant"));
+  await listTable();
+  expect(packetLine()).toBe(
+    "The latest packet of February 2025 is of a form this page does not know, so the list does not say what it holds.",
+  );
+  expect(listColumns()).toEqual(["A board commonly reviews", "In the product"]);
+  expect(listRows()).toEqual(
+    REVIEWED.map((reviews, at) => [reviews, IN_PRODUCT[at]]),
+  );
+  expect(listSection().textContent).not.toContain("In the packet");
+  expect(listSection().textContent).not.toContain("In part");
+  expectNoNameWithMonth("a form the page does not know");
+  first.unmount();
+  queryClient.clear();
+
+  // No bank account behind the reserve fund's cash, and a packet that
+  // holds the operating account alone.
+  const one = packetOf(ITEMS[0] as PacketItem);
+  stubFetch({
+    ...readRoutes(),
+    [BANK_ROUTE]: () => json(200, { items: BANK_ACCOUNTS.slice(0, 1) }),
+    [`GET /api/board-packets/${THIRD}`]: () =>
+      json(200, {
+        ...one,
+        content: {
+          ...one.content,
+          bank_accounts: one.content.bank_accounts.filter(
+            (account) => account.fund.code === "operating",
+          ),
+        },
+      }),
+  });
+  const second = renderPage(staff("accountant"));
+  const table = await listTable();
+  expect(listRows().slice(0, 2)).toEqual([
+    [
+      "Reconciliation of the operating account",
+      "Bank reconciliation: Operating account",
+      "In the packet",
+    ],
+    [
+      "Reconciliation of the reserve account",
+      "No bank account is opened for the reserve fund.",
+      "Not in the packet",
+    ],
+  ]);
+  expect(
+    within(table)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([
+    "Bank reconciliation: Operating account",
+    "Income statement",
+    "Income statement",
+    "Check register",
+    "General ledger",
+    "Owners' balances by age",
+  ]);
+  second.unmount();
+  queryClient.clear();
+
+  // No bank account at all: both sentences.
+  stubFetch({ ...readRoutes(), [BANK_ROUTE]: () => json(200, { items: [] }) });
+  renderPage(staff("accountant"));
+  await listTable();
+  expect(
+    listRows()
+      .slice(0, 2)
+      .map((row) => row[1]),
+  ).toEqual([
+    "No bank account is opened for the operating fund.",
+    "No bank account is opened for the reserve fund.",
+  ]);
+});
+
+// protects=B1-16: while one of the list's reads is on its way the section says so, and when one failed it says so with a button of its own that reads again; in both the rest of the page, the title, the link, the button "Make a packet", the form and the table of packets, is as it is;
+// fails_when=while the bank accounts or the packet are on their way the section shows a table, an answer or nothing at all, a read that failed, or one answered 404, is shown as a list with no answer, the failure is no alert, is said twice or in other words, its button is named "Try again" or does not read again, or the failure or the wait takes the title, the link, the button "Make a packet", the form or the table of packets off the page;
+// no_claim=requests are stubbed.
+test("the list says when it loads and when a read failed, and the page above it stays", async () => {
+  // The page above the list, as it is in every state of the list.
+  const above = (state: string) => {
+    expect(screen.getByRole("heading", { level: 1 }).textContent, state).toBe(
+      "Board packets",
+    );
+    expect(document.querySelector(".page-links")?.textContent, state).toBe(
+      "Drafted reports",
+    );
+    expect(rowTexts(), state).toHaveLength(3);
+    expect(listSection().querySelector("h2")?.textContent, state).toBe(
+      LIST_HEADING,
+    );
+    expect(listFor().value, state).toBe("2025-02");
+  };
+
+  // The bank accounts are on their way, and then the packet.
+  let answerBank: ((response: Response) => void) | undefined;
+  let answerPacket: ((response: Response) => void) | undefined;
+  stubFetch({
+    ...readRoutes(),
+    [BANK_ROUTE]: () =>
+      new Promise<Response>((resolve) => {
+        answerBank = resolve;
+      }),
+    [`GET /api/board-packets/${THIRD}`]: () =>
+      new Promise<Response>((resolve) => {
+        answerPacket = resolve;
+      }),
+  });
+  const first = renderPage(staff("manager"));
+  await vi.waitFor(() => expect(answerBank).toBeDefined());
+  await vi.waitFor(() => expect(answerPacket).toBeDefined());
+  const loading = (state: string) => {
+    expect(
+      within(listSection()).getByText("Loading the list…"),
+      state,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("table", { name: LIST_HEADING }),
+      state,
+    ).toBeNull();
+    expect(listSection().querySelector(".board-list-packet"), state).toBeNull();
+    expect(screen.queryByRole("alert"), state).toBeNull();
+    expect(openButton(), state).not.toBeNull();
+    above(state);
+    expectNoNameWithMonth(state);
+  };
+  loading("both on their way");
+  answerBank?.(json(200, { items: BANK_ACCOUNTS }));
+  await settled(["bank-accounts", ASSOCIATION_ID]);
+  loading("the packet on its way");
+  // The form opens above a list that is still loading.
+  await openForm();
+  expect(level2()).toEqual(["Make a packet", LIST_HEADING]);
+  expect(within(listSection()).getByText("Loading the list…")).toBeTruthy();
+  answerPacket?.(json(200, packetOf(ITEMS[0] as PacketItem)));
+  await listTable();
+  expect(within(listSection()).queryByText("Loading the list…")).toBeNull();
+  expect(monthSelect().value).toBe("2025-02");
+  first.unmount();
+  queryClient.clear();
+
+  // A read that failed: the bank accounts, the packet, and each of the
+  // two answered 404.
+  const failures: [string, Record<string, () => Response>][] = [
+    ["the bank accounts failed", { [BANK_ROUTE]: () => json(500, {}) }],
+    [
+      "the packet failed",
+      { [`GET /api/board-packets/${THIRD}`]: () => json(500, {}) },
+    ],
+    [
+      "the bank accounts answered 404",
+      { [BANK_ROUTE]: () => json(404, { detail: "not found" }) },
+    ],
+    [
+      "the packet answered 404",
+      {
+        [`GET /api/board-packets/${THIRD}`]: () =>
+          json(404, { detail: "not found" }),
+      },
+    ],
+  ];
+  for (const [state, failing] of failures) {
+    let fails = true;
+    const { seen } = stubFetch({
+      ...Object.fromEntries(
+        Object.entries(readRoutes()).map(([route, answer]) => [
+          route,
+          () => (fails && failing[route] ? failing[route]() : answer()),
+        ]),
+      ),
+    });
+    const view = renderPage(staff("manager"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent, state).toBe(
+      "Could not load the list. Read the list again",
+    );
+    expect(screen.getAllByRole("alert"), state).toHaveLength(1);
+    expect(listSection().contains(alert), state).toBe(true);
+    expect(
+      screen.queryByRole("table", { name: LIST_HEADING }),
+      state,
+    ).toBeNull();
+    expect(listSection().querySelector(".board-list-packet"), state).toBeNull();
+    // The button is the list's own, and not a second "Try again".
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+      state,
+    ).toEqual(["Make a packet", "Read the list again"]);
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+      state,
+    ).toBeNull();
+    above(state);
+    expectNoNameWithMonth(state);
+    // The form opens and closes above a list that failed, as it does.
+    await openForm();
+    expect(level2(), state).toEqual(["Make a packet", LIST_HEADING]);
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+      state,
+    ).toBeNull();
+    expect(screen.getAllByLabelText("Month"), state).toEqual([monthSelect()]);
+    await userEvent.click(cancelButton());
+
+    // "Read the list again" reads again: the list is there.
+    const asked = seen().length;
+    fails = false;
+    await userEvent.click(
+      screen.getByRole("button", { name: "Read the list again" }),
+    );
+    await listTable();
+    expect(screen.queryByRole("alert"), state).toBeNull();
+    expect(packetLine(), state).toBe("Latest packet: February 2025, version 2");
+    // What was read again is the list's, and not the page's own two.
+    expect(seen().slice(asked).sort(), state).toEqual([
+      `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+      `GET /api/board-packets/${THIRD}`,
+    ]);
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+// protects=B1-16: the list is drawn where the association has a closed month, to every role, and nowhere else: not while the page loads, when the page's own read failed, for no such association, with no ledger and with no closed month;
+// fails_when=the section is drawn, or one of its two reads is asked, while the page loads, after a read of the page failed, where the list of packets answers 404, for an association with no ledger or with no closed month; or a read-only person, a manager, an accountant or an admin is not shown it;
+// no_claim=requests are stubbed: a request with no route fails the test, so that a read of the list where it is not drawn would be seen.
+test("the list is drawn where a month is closed, to every role, and nowhere else", async () => {
+  const noList = (state: string) => {
+    expect(document.querySelector(".board-list"), state).toBeNull();
+    expect(screen.queryByText(LIST_HEADING), state).toBeNull();
+    expect(screen.queryByLabelText("List for"), state).toBeNull();
+  };
+  // The page's own two reads and no other: a read of the list would have
+  // no route.
+  const states: [
+    string,
+    () => Response | Promise<Response>,
+    () => Response | Promise<Response>,
+    string,
+  ][] = [
+    [
+      "loading",
+      () => new Promise<Response>(() => {}),
+      () => new Promise<Response>(() => {}),
+      "Loading packets…",
+    ],
+    [
+      "a failed read",
+      () => json(500, { detail: "Server error" }),
+      () => json(200, { items: PERIODS }),
+      "Could not load the packets.",
+    ],
+    [
+      "no such association",
+      () => json(404, { detail: "not found" }),
+      () => json(200, { items: PERIODS }),
+      "No such association.",
+    ],
+    [
+      "no ledger",
+      () => json(200, list([])),
+      () => json(404, { detail: "not found" }),
+      "This association has no ledger yet.",
+    ],
+    [
+      "no closed month",
+      () => json(200, list([])),
+      () => json(200, { items: [period("2025-01", false)] }),
+      "No month is closed yet.",
+    ],
+  ];
+  for (const [state, packets, months, words] of states) {
+    const { seen } = stubFetch({
+      [LIST_ROUTE]: packets,
+      [PERIODS_ROUTE]: months,
+    });
+    const view = renderPage(staff("manager"));
+    expect(
+      await screen.findByText(words, { exact: false }),
+      state,
+    ).toBeTruthy();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    noList(state);
+    expect(seen(), state).toHaveLength(2);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // Every role sees it, a read-only person among them.
+  for (const role of ["admin", "manager", "accountant", "read_only"] as const) {
+    stubFetch(readRoutes());
+    const view = renderPage(staff(role));
+    const table = await listTable();
+    expect(table.querySelectorAll("tbody tr"), role).toHaveLength(8);
+    expect(packetLine(), role).toBe("Latest packet: February 2025, version 2");
+    expect(listFor().value, role).toBe("2025-02");
+    view.unmount();
+    queryClient.clear();
+  }
+});

@@ -1460,6 +1460,352 @@ test("the statements page says what the money pages give it, on each of its four
   expect(main.textContent).not.toContain("Abbott Townhomes");
 });
 
+// protects=B1-17 and look rule 8: the two new tabs of the Statements page say the words docs/specs/b1-the-boards-monthly-list.md gives them, and no other: the six names as links, the month in words between its two links, the button's words, each report's heading with its month in words and the currency, the check register with each cash account's fund and bank account, its count with its noun, its seven columns and its total, and the general ledger with each account's code and name, its opening balance, its lines, its total and its closing balance;
+// fails_when=a word, a label, a count or a figure is added to, taken from or changed on one of the two tabs, a day or a month is written as stored, a kind of entry is shown as stored, one payment is written in the plural, a balance has no side or a balance of nothing is not the dash alone, a negative has a minus sign, or the association's name is written on the page;
+// no_claim=requests are stubbed; the tabs and the header above `main` are the shell's and are not compared here; a closed month, one register of two accounts and one ledger of two funds: the other states of the two tabs are held by ledgerSheets.test.tsx.
+test("the two new tabs of the statements page say what the board's monthly list gives them", async () => {
+  const under = `GET /api/associations/${ASSOCIATION_ID}`;
+  const association = { id: ASSOCIATION_ID, name: "Abbott Townhomes" };
+  const register: components["schemas"]["CheckRegisterOut"] = {
+    association,
+    period: period("2025-02", true),
+    complete: true,
+    max_lines: 10000,
+    accounts: [
+      {
+        fund: { code: "operating", name: "Operating fund" },
+        account: { code: "1000", name: "Operating cash" },
+        bank_account: { id: OPERATING_ACCOUNT_ID, name: "Operating account" },
+        count: 3,
+        total_cents: 105874 + 2359600 + 2500,
+        lines: [
+          {
+            id: "01960000-0000-7000-8000-0000000000d1",
+            entry_date: "2025-02-10",
+            kind: "vendor_payment",
+            method: "check",
+            check_number: 1017,
+            reference: null,
+            payee: {
+              id: "01960000-0000-7000-8000-0000000000d2",
+              name: "Gonzalez, King and Dodson",
+            },
+            invoice_number: "GKD-7",
+            description: "Monthly grounds maintenance",
+            memo: "Payment of invoice GKD-7",
+            amount_cents: 105874,
+          },
+          {
+            id: "01960000-0000-7000-8000-0000000000d3",
+            entry_date: "2025-02-25",
+            kind: "interfund_transfer",
+            method: null,
+            check_number: null,
+            reference: null,
+            payee: null,
+            invoice_number: null,
+            description: null,
+            memo: "Transfer to reserve",
+            amount_cents: 2359600,
+          },
+          {
+            id: "01960000-0000-7000-8000-0000000000d4",
+            entry_date: "2025-02-28",
+            kind: "bank_item",
+            method: null,
+            check_number: null,
+            reference: null,
+            payee: null,
+            invoice_number: null,
+            description: null,
+            memo: "Monthly service fee",
+            amount_cents: 2500,
+          },
+        ],
+      },
+      {
+        fund: { code: "reserve", name: "Reserve fund" },
+        account: { code: "1500", name: "Reserve cash" },
+        bank_account: null,
+        count: 1,
+        total_cents: 509241,
+        lines: [
+          {
+            id: "01960000-0000-7000-8000-0000000000d5",
+            entry_date: "2025-02-19",
+            kind: "vendor_payment",
+            method: "ach",
+            check_number: null,
+            reference: "ACH-000030",
+            payee: {
+              id: "01960000-0000-7000-8000-0000000000d6",
+              name: "Brown, Phillips and Brown",
+            },
+            invoice_number: "BPB-2",
+            description: "Seal coating of the parking lot",
+            memo: "Payment of invoice BPB-2",
+            amount_cents: 509241,
+          },
+        ],
+      },
+    ],
+  };
+  const ledger: components["schemas"]["GeneralLedgerOut"] = {
+    association,
+    period: period("2025-02", true),
+    complete: true,
+    max_lines: 10000,
+    funds: [
+      {
+        code: "operating",
+        name: "Operating fund",
+        debit_cents: 140574,
+        credit_cents: 140574,
+        accounts: [
+          {
+            code: "1000",
+            name: "Operating cash",
+            type: "asset",
+            opening_debit_cents: 25307734,
+            opening_credit_cents: 0,
+            debit_cents: 34700,
+            credit_cents: 105874,
+            closing_debit_cents: 25236560,
+            closing_credit_cents: 0,
+            lines: [
+              {
+                id: "01960000-0000-7000-8000-0000000000d7",
+                entry_date: "2025-02-03",
+                memo: "Payment received",
+                unit_label: null,
+                vendor_name: null,
+                debit_cents: 34700,
+                credit_cents: 0,
+                posted_by: "system",
+              },
+              {
+                id: "01960000-0000-7000-8000-0000000000d8",
+                entry_date: "2025-02-10",
+                memo: "Payment of invoice GKD-7",
+                unit_label: null,
+                vendor_name: null,
+                debit_cents: 0,
+                credit_cents: 105874,
+                posted_by: "accountant1@example.com",
+              },
+            ],
+          },
+          {
+            code: "1200",
+            name: "Assessments receivable",
+            type: "asset",
+            opening_debit_cents: 34700,
+            opening_credit_cents: 0,
+            debit_cents: 0,
+            credit_cents: 34700,
+            closing_debit_cents: 0,
+            closing_credit_cents: 0,
+            lines: [
+              {
+                id: "01960000-0000-7000-8000-0000000000d9",
+                entry_date: "2025-02-03",
+                memo: "Payment received",
+                unit_label: "101",
+                vendor_name: null,
+                debit_cents: 0,
+                credit_cents: 34700,
+                posted_by: "system",
+              },
+            ],
+          },
+          {
+            code: "2000",
+            name: "Accounts payable",
+            type: "liability",
+            opening_debit_cents: 0,
+            opening_credit_cents: 300000,
+            debit_cents: 105874,
+            credit_cents: 0,
+            closing_debit_cents: 0,
+            closing_credit_cents: 194126,
+            lines: [
+              {
+                id: "01960000-0000-7000-8000-0000000000da",
+                entry_date: "2025-02-10",
+                memo: "Payment of invoice GKD-7",
+                unit_label: null,
+                vendor_name: "Gonzalez, King and Dodson",
+                debit_cents: 105874,
+                credit_cents: 0,
+                posted_by: "accountant1@example.com",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: "reserve",
+        name: "Reserve fund",
+        debit_cents: 0,
+        credit_cents: 0,
+        accounts: [
+          {
+            code: "1500",
+            name: "Reserve cash",
+            type: "asset",
+            opening_debit_cents: 0,
+            opening_credit_cents: 0,
+            debit_cents: 0,
+            credit_cents: 0,
+            closing_debit_cents: 0,
+            closing_credit_cents: 0,
+            lines: [],
+          },
+        ],
+      },
+    ],
+  };
+  stubFetch({
+    ...SESSION,
+    [`${under}/periods`]: () => json(200, MONTHS),
+    [`${under}/check-register`]: () => json(200, register),
+    [`${under}/general-ledger`]: () => json(200, ledger),
+  });
+  renderAt(
+    `/associations/${ASSOCIATION_ID}/statements?view=check-register`,
+    <App />,
+  );
+
+  // What stands above both reports: the title, the six tabs, the row of
+  // the month and the button.
+  const above = [
+    "Statements",
+    "Balance sheet",
+    "Income statement",
+    "Owners' balances by age",
+    "Vendors' bills by age",
+    "Check register",
+    "General ledger",
+    "Previous month",
+    "Month",
+    "January 2025",
+    "February 2025",
+    "March 2025",
+    "Next month",
+    "Closed",
+    "Download CSV",
+  ];
+  const DASH = "–";
+
+  // The check register.
+  const main = await screen.findByRole("main");
+  await within(main).findByRole("table", { name: "Operating cash" });
+  const registerColumns = [
+    "Day",
+    "Paid by",
+    "Number or reference",
+    "Paid to",
+    "Invoice",
+    "For",
+    "Amount",
+  ];
+  expect(mainText()).toBe(
+    [
+      ...above,
+      "Check register",
+      "For February 2025",
+      "Amounts in US dollars",
+      "Operating cash",
+      "Operating fund · Operating account",
+      "3 payments",
+      ...registerColumns,
+      ...[
+        "Feb 10, 2025",
+        "Check",
+        "1017",
+        "Gonzalez, King and Dodson",
+        "GKD-7",
+        "Monthly grounds maintenance",
+        "1,058.74",
+      ],
+      ...["Feb 25, 2025", "Transfer between funds", "Transfer to reserve"],
+      "23,596.00",
+      ...["Feb 28, 2025", "Bank fee", "Monthly service fee", "25.00"],
+      ...["Total", "24,679.74"],
+      "Reserve cash",
+      "Reserve fund",
+      "1 payment",
+      ...registerColumns,
+      ...[
+        "Feb 19, 2025",
+        "Bank transfer",
+        "ACH-000030",
+        "Brown, Phillips and Brown",
+        "BPB-2",
+        "Seal coating of the parking lot",
+        "5,092.41",
+      ],
+      ...["Total", "5,092.41"],
+    ].join(""),
+  );
+
+  // The general ledger.
+  await userEvent.click(
+    within(
+      within(main).getByRole("navigation", { name: "Statement" }),
+    ).getByRole("link", { name: "General ledger" }),
+  );
+  await within(main).findByRole("table", { name: "Operating fund" });
+  const ledgerColumns = [
+    "Day",
+    "Entry",
+    "Posted by",
+    "Debit",
+    "Credit",
+    "Balance",
+  ];
+  expect(mainText()).toBe(
+    [
+      ...above,
+      "General ledger",
+      "For February 2025",
+      "Amounts in US dollars",
+      "Operating fund",
+      ...ledgerColumns,
+      "1000 Operating cash",
+      ...["Opening balance", "253,077.34 Dr"],
+      ...["Feb 3, 2025", "Payment received", "system", "347.00"],
+      ...["Feb 10, 2025", "Payment of invoice GKD-7"],
+      ...["accountant1@example.com", "1,058.74"],
+      ...["Total", "347.00", "1,058.74"],
+      ...["Closing balance", "252,365.60 Dr"],
+      "1200 Assessments receivable",
+      ...["Opening balance", "347.00 Dr"],
+      ...["Feb 3, 2025", "Payment received · Unit 101", "system", "347.00"],
+      ...["Total", DASH, "347.00"],
+      ...["Closing balance", DASH],
+      "2000 Accounts payable",
+      ...["Opening balance", "3,000.00 Cr"],
+      "Feb 10, 2025",
+      "Payment of invoice GKD-7 · Gonzalez, King and Dodson",
+      ...["accountant1@example.com", "1,058.74"],
+      ...["Total", "1,058.74", DASH],
+      ...["Closing balance", "1,941.26 Cr"],
+      ...["Total", "1,405.74", "1,405.74"],
+      "Reserve fund",
+      ...ledgerColumns,
+      "1500 Reserve cash",
+      ...["Opening balance", DASH],
+      ...["Total", DASH, DASH],
+      ...["Closing balance", DASH],
+      ...["Total", DASH, DASH],
+    ].join(""),
+  );
+  // No line of links and no line with the name, on either tab.
+  expect(main.querySelector("p.page-links, h2.association-name")).toBeNull();
+  expect(main.textContent).not.toContain("Abbott Townhomes");
+});
+
 // --- No link under a title that the side navigation has -------------------
 // (docs/specs/u4-what-waits-first.md, U4-38)
 
