@@ -39,5 +39,8 @@ export function useWaiting(): Waiting | undefined {
     // the next page.
     retryOnMount: false,
   });
-  return waiting.data;
+  // A reading that failed gives nothing, also where an earlier one was
+  // answered: a page asked again because what waits had changed, so the
+  // numbers of before are not shown as the numbers of now.
+  return waiting.isError ? undefined : waiting.data;
 }

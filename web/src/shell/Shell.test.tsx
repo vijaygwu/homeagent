@@ -18,6 +18,7 @@ import {
 } from "../test/helpers";
 import { associationPlace, isAtOrUnder, rowPositionFor, TABS } from "./Shell";
 import shellSource from "./Shell.tsx?raw";
+import { WAITING_KEY } from "./waiting";
 
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const OTHER_ID = "01960000-0000-7000-8000-0000000000a2";
@@ -327,10 +328,10 @@ test("the links of both navigations lead to their pages, and the marks follow", 
   expect(marked(side())).toEqual(["Associations"]);
 });
 
-// protects=the shell asks the server nothing but the header's one request on a page of an association: a page makes the requests it made before, and no other is made around it;
-// fails_when=the shell, its navigation or its tabs make a request, the header asks more than its one reading or asks where there is no association, or a page's own requests change;
-// no_claim=two pages, the associations and a trial balance; a request the test does not list fails the test by itself, through stubFetch.
-test("the shell asks the server nothing but the header's one request", async () => {
+// protects=the shell asks the server two things and no other: the header's one request on a page of an association, and the count of what waits, once when it is drawn; a page makes the requests it made before, and no other is made around it;
+// fails_when=the shell, its navigation or its tabs make another request, the header asks more than its one reading or asks where there is no association, the count of what waits is asked twice or not at all, or a page's own requests change;
+// no_claim=two pages, the associations and a trial balance; a request the test does not list fails the test by itself, through stubFetch, but for the count, which stubFetch answers with three zeros.
+test("the shell asks the server nothing but the header's one request and the count of what waits", async () => {
   // The associations page: the session's two requests, and the list.
   const first = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
@@ -342,10 +343,11 @@ test("the shell asks the server nothing but the header's one request", async () 
   expect(screen.getByRole("navigation", { name: "Main" })).toBeTruthy();
   // Long enough for a request that was going to be made to have been made.
   await new Promise((resolve) => setTimeout(resolve, 25));
-  expect(first.seen()).toEqual([
+  expect(first.seenAll()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
     "GET /api/work/associations",
+    "GET /api/work/waiting",
   ]);
   page.unmount();
   const { queryClient } = await import("../api/client");
@@ -395,11 +397,12 @@ test("the shell asks the server nothing but the header's one request", async () 
     }),
   ).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 25));
-  expect(second.seen()).toEqual([
+  expect(second.seenAll()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
     `GET /api/work/associations/${ASSOCIATION_ID}`,
     `GET /api${UNDER}/periods`,
+    "GET /api/work/waiting",
     `GET /api${UNDER}/trial-balance?period=2025-02`,
   ]);
 });
@@ -876,3 +879,589 @@ test("a tab pressed with a pointer gives the keyboard's place up, and one presse
   expect(shellSource.match(/scrollIntoView/gi)).toBeNull();
   expect(shellSource.match(/focus/gi)).toBeNull();
 });
+
+// --- The counts beside three links (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+// The shell's own reading, as a request is written.
+const WAITING = "GET /api/work/waiting";
+
+/**
+ * A fetch that answers the two requests of the session, answers the
+ * shell's reading as `waiting` says, and fails every other request with a
+ * 500, so that a page can be drawn at any route without its data. Returns
+ * the requests made, as "METHOD /path".
+ */
+function stubWithCounts(waiting: () => Response | Promise<Response>): string[] {
+  const seen: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const key = `${request.method} ${new URL(request.url).pathname}`;
+      seen.push(key);
+      if (key === "GET /api/auth/csrf") {
+        return noContent();
+      }
+      if (key === "GET /api/me") {
+        return json(200, ADMIN);
+      }
+      if (key === WAITING) {
+        return waiting();
+      }
+      return json(500, { detail: "Server error" });
+    }),
+  );
+  return seen;
+}
+
+/** The side navigation. */
+function side(): HTMLElement {
+  return screen.getByRole("navigation", { name: "Main" });
+}
+
+/**
+ * What a link is described by: the text of the element its
+ * `aria-describedby` names, or null where it names none. A browser reads
+ * the description of a link from that element, also where the element is
+ * hidden from the link's name.
+ */
+function describedBy(link: HTMLElement): string | null {
+  const id = link.getAttribute("aria-describedby");
+  if (id === null) {
+    return null;
+  }
+  return document.getElementById(id)?.textContent ?? null;
+}
+
+/** What the side navigation shows beside each of its links: the link's
+ * label and its count's own number, or null where it has no count. */
+function counts(): [string | null, string | null][] {
+  return within(side())
+    .getAllByRole("link")
+    .map((link) => {
+      const count = link.querySelector("span.place-count");
+      return [
+        link.querySelector("span.place-label")?.textContent ?? null,
+        // The number is the count's own text; the words after it stand in
+        // an element of their own.
+        count === null ? null : (count.firstChild?.textContent ?? null),
+      ];
+    });
+}
+
+// protects=U5-20: beside Work, Invoice inbox and Lender questionnaires stands how many things wait there, and a place keeps its name: the count is the link's description and no part of its name, a zero is not drawn, and the other five links hold none;
+// fails_when=a link is no longer found by its name alone, as when the count is written into it, a count is missing or stands beside another link, a count is not hidden from the name or is not what the link's `aria-describedby` names, Work is not described as "27 items waiting" or one item as "1 item waiting", a list is not described by its number and "Not finished", a count of zero is drawn, a label stands outside `span.place-label`, or two counts share an id;
+// no_claim=the reading is stubbed with two answers; every other request but the session's is answered 500. How a count looks is the style sheet's and the photographs'; what a screen reader says aloud was not heard, only the name and the description a browser would work out.
+test("three links hold a count that is their description, and a place keeps its name", async () => {
+  const { queryClient } = await import("../api/client");
+  stubWithCounts(() =>
+    json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+  );
+  const first = renderAt("/audit", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("27");
+
+  // The eight links are found by their eight names, each exact, and each
+  // label stands in an element of its own after the icon.
+  for (const [name, address] of MAIN_LINKS) {
+    const link = within(side()).getByRole("link", { name });
+    expect(link.getAttribute("href"), name).toBe(address);
+    const [icon, label] = Array.from(link.children);
+    expect(icon?.tagName.toLowerCase(), name).toBe("svg");
+    expect([label?.tagName, label?.className, label?.textContent]).toEqual([
+      "SPAN",
+      "place-label",
+      name,
+    ]);
+    expect(link.querySelectorAll("span.place-label"), name).toHaveLength(1);
+  }
+  expect(within(side()).getAllByRole("link")).toHaveLength(8);
+  expect(counts()).toEqual([
+    ["Today", null],
+    ["Work", "27"],
+    ["Associations", null],
+    ["Vendors", null],
+    ["Invoice inbox", "2"],
+    ["Lender questionnaires", "1"],
+    ["Agents", null],
+    ["Audit log", null],
+  ]);
+
+  // Each count: inside its link after the label, hidden from the link's
+  // name, and what the link names as its description.
+  const described: [string, string, string][] = [
+    ["Work", "27", " items waiting"],
+    ["Invoice inbox", "2", " Not finished"],
+    ["Lender questionnaires", "1", " Not finished"],
+  ];
+  const ids = new Set<string>();
+  for (const [name, number, words] of described) {
+    const link = within(side()).getByRole("link", { name });
+    const count = link.querySelector("span.place-count") as HTMLElement;
+    expect(link.lastElementChild, name).toBe(count);
+    expect(count.previousElementSibling?.className, name).toBe("place-label");
+    expect(count.getAttribute("aria-hidden"), name).toBe("true");
+    expect(count.id, name).not.toBe("");
+    expect(link.getAttribute("aria-describedby"), name).toBe(count.id);
+    ids.add(count.id);
+    // The number, and after it the words of what it counts, which are
+    // not drawn.
+    expect(count.childNodes, name).toHaveLength(2);
+    expect(count.firstChild?.nodeType, name).toBe(Node.TEXT_NODE);
+    expect(count.firstChild?.textContent, name).toBe(number);
+    const hidden = count.lastElementChild;
+    expect([hidden?.tagName, hidden?.className, hidden?.textContent]).toEqual([
+      "SPAN",
+      "visually-hidden",
+      words,
+    ]);
+    // The name is the label alone, and the description the count's words.
+    expect(describedBy(link), name).toBe(`${number}${words}`);
+    // The test library works a description out as well, through the
+    // hidden count, and finds the link by its exact name with it. It
+    // drops the space an inline element begins with, which a browser
+    // keeps, so the words are held to a pattern here and to the letter
+    // above.
+    expect(
+      within(side()).getByRole("link", {
+        name,
+        description: new RegExp(`^${number} ?${words.trim()}$`),
+      }),
+      name,
+    ).toBe(link);
+  }
+  expect(ids.size).toBe(3);
+  expect(describedBy(within(side()).getByRole("link", { name: "Work" }))).toBe(
+    "27 items waiting",
+  );
+  expect(
+    describedBy(within(side()).getByRole("link", { name: "Invoice inbox" })),
+  ).toBe("2 Not finished");
+  expect(
+    describedBy(
+      within(side()).getByRole("link", { name: "Lender questionnaires" }),
+    ),
+  ).toBe("1 Not finished");
+  // The other five links are described by nothing.
+  for (const name of [
+    "Today",
+    "Associations",
+    "Vendors",
+    "Agents",
+    "Audit log",
+  ]) {
+    const link = within(side()).getByRole("link", { name });
+    expect(link.hasAttribute("aria-describedby"), name).toBe(false);
+    expect(link.querySelector("span.place-count"), name).toBeNull();
+  }
+  expect(document.querySelectorAll("span.place-count")).toHaveLength(3);
+  first.unmount();
+  queryClient.clear();
+
+  // One item reads "1 item waiting", and a zero is not drawn: the link is
+  // described by nothing.
+  stubWithCounts(() =>
+    json(200, { work: 1, invoice_emails: 12, questionnaires: 0 }),
+  );
+  renderAt("/audit", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("12");
+  expect(counts()).toEqual([
+    ["Today", null],
+    ["Work", "1"],
+    ["Associations", null],
+    ["Vendors", null],
+    ["Invoice inbox", "12"],
+    ["Lender questionnaires", null],
+    ["Agents", null],
+    ["Audit log", null],
+  ]);
+  expect(describedBy(within(side()).getByRole("link", { name: "Work" }))).toBe(
+    "1 item waiting",
+  );
+  expect(
+    describedBy(within(side()).getByRole("link", { name: "Invoice inbox" })),
+  ).toBe("12 Not finished");
+  const questionnaires = within(side()).getByRole("link", {
+    name: "Lender questionnaires",
+  });
+  expect(questionnaires.querySelector("span.place-count")).toBeNull();
+  expect(questionnaires.hasAttribute("aria-describedby")).toBe(false);
+  expect(questionnaires.textContent).toBe("Lender questionnaires");
+});
+
+// protects=U5-20: the links work without the counts: while the reading is on its way, and when it fails, no count is drawn, nothing in the shell says so, and every link leads to its page;
+// fails_when=a count, a zero or a placeholder is drawn before the answer or after a 500, the shell shows an alert or a word about the reading, a link is described by a count that is not there, a link does not lead to its page meanwhile, or the counts do not come when the answer does;
+// no_claim=the reading is held back by the test and then answered, and answered 500 in a second draw, and again 500 after counts were drawn; every other request but the session's is answered 500, so the pages show their own failed states inside `main`.
+test("with the count on its way or failed no count is drawn, and the links work", async () => {
+  const { queryClient } = await import("../api/client");
+  let answer: ((response: Response) => void) | undefined;
+  stubWithCounts(
+    () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  );
+  const first = renderAt("/audit", <App />);
+  await screen.findByRole("main");
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  const shellWords = () =>
+    document.querySelector("header.app-header")?.textContent;
+  const bare = `homeagent${MAIN_LINKS.map(([name]) => name).join("")}${ADMIN.email}Sign out`;
+  const heading = () =>
+    within(screen.getByRole("main")).getByRole("heading", { level: 1 })
+      .textContent;
+
+  // On its way: the eight labels and nothing else, and no link described.
+  expect(shellWords()).toBe(bare);
+  expect(document.querySelector("span.place-count")).toBeNull();
+  expect(document.querySelector("header.app-header [role='alert']")).toBeNull();
+  expect(linksOf(side())).toEqual(MAIN_LINKS);
+  expect(side().querySelector("[aria-describedby]")).toBeNull();
+  await userEvent.click(within(side()).getByRole("link", { name: "Work" }));
+  expect(heading()).toBe("Work");
+  expect(marked(side())).toEqual(["Work"]);
+  expect(shellWords()).toBe(bare);
+
+  // The answer comes: the counts are drawn where a person now is.
+  answer?.(json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }));
+  await within(side()).findByText("27");
+  expect(heading()).toBe("Work");
+  first.unmount();
+  queryClient.clear();
+
+  // Answered 500: no count, no word, and every link leads to its page.
+  const seen = stubSessionOnly();
+  const second = renderAt("/audit", <App />);
+  await screen.findByRole("main");
+  await vi.waitFor(() => expect(seen).toContain(WAITING));
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(shellWords()).toBe(bare);
+  expect(document.querySelector("span.place-count")).toBeNull();
+  expect(document.querySelector("header.app-header [role='alert']")).toBeNull();
+  expect(side().querySelector("[aria-describedby]")).toBeNull();
+  for (const [name, , , title] of [
+    ["Work", "", "", "Work"],
+    ["Invoice inbox", "", "", "Invoice inbox"],
+    ["Lender questionnaires", "", "", "Lender questionnaires"],
+    ["Today", "", "", "Today"],
+    ["Vendors", "", "", "Vendors"],
+    ["Agents", "", "", "Agents"],
+    ["Associations", "", "", "Associations"],
+    ["Audit log", "", "", "Audit log"],
+  ] as const) {
+    await userEvent.click(within(side()).getByRole("link", { name }));
+    expect(heading(), name).toBe(title);
+    expect(marked(side()), name).toEqual([name]);
+  }
+  expect(shellWords()).toBe(bare);
+  // The failed reading was asked once, and not again for a page.
+  expect(seen.filter((request) => request === WAITING)).toHaveLength(1);
+  second.unmount();
+  queryClient.clear();
+
+  // Counts that were drawn, and then a reading that fails after a page
+  // said that what waits has changed: no count is drawn, and nothing is
+  // said.
+  let fails = false;
+  stubWithCounts(() =>
+    fails
+      ? json(500, { detail: "Server error" })
+      : json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+  );
+  renderAt("/audit", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("27");
+  fails = true;
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector("span.place-count")).toBeNull(),
+  );
+  expect(shellWords()).toBe(bare);
+  expect(side().querySelector("[aria-describedby]")).toBeNull();
+  expect(document.querySelector("header.app-header [role='alert']")).toBeNull();
+});
+
+// protects=U5-20: the count is asked as seldom as keeps it true: once when the shell is drawn, and once more after a page says that what waits has changed, when the numbers follow; it is not asked when a person moves between pages;
+// fails_when=moving through four places asks the reading again, as when it is asked on every change of page, invalidating `WAITING_KEY` asks nothing or asks more than once, or the counts stay as they were after the second answer;
+// no_claim=the reading is stubbed, with another answer the second time; the pages that invalidate the key are held by their own tests, and here the test invalidates it as a page does. Every other request but the session's is answered 500.
+test("the count is asked once, not for a change of page, and once more when its key is invalidated", async () => {
+  const { queryClient } = await import("../api/client");
+  let asked = 0;
+  const seen = stubWithCounts(() => {
+    asked += 1;
+    return asked === 1
+      ? json(200, { work: 27, invoice_emails: 2, questionnaires: 1 })
+      : json(200, { work: 26, invoice_emails: 0, questionnaires: 3 });
+  });
+  renderAt(
+    `${UNDER}/bills`,
+    <>
+      <App />
+      <Lead />
+    </>,
+  );
+  await screen.findByRole("main");
+  await within(side()).findByText("27");
+  const heading = () =>
+    within(screen.getByRole("main")).getByRole("heading", { level: 1 })
+      .textContent;
+  const waitingAsked = () =>
+    seen.filter((request) => request === WAITING).length;
+  expect(waitingAsked()).toBe(1);
+
+  // Through four places: a tab of the association, two places of the side
+  // navigation and an address a page leads to.
+  await userEvent.click(
+    within(screen.getByRole("navigation", { name: "Association" })).getByRole(
+      "link",
+      { name: "Owners" },
+    ),
+  );
+  expect(heading()).toBe("Owners");
+  await userEvent.click(within(side()).getByRole("link", { name: "Work" }));
+  expect(heading()).toBe("Work");
+  await userEvent.click(
+    within(side()).getByRole("link", { name: "Invoice inbox" }),
+  );
+  expect(heading()).toBe("Invoice inbox");
+  act(() => lead(`/questionnaires/${QUESTIONNAIRE_ID}`));
+  expect(heading()).toBe("Lender questionnaires");
+  // Long enough for a request that was going to be made to have been made.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(waitingAsked()).toBe(1);
+  expect(counts().filter(([, count]) => count !== null)).toEqual([
+    ["Work", "27"],
+    ["Invoice inbox", "2"],
+    ["Lender questionnaires", "1"],
+  ]);
+
+  // A page says that what waits has changed: asked once more, and the
+  // numbers follow, a zero among them.
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+  });
+  await within(side()).findByText("26");
+  expect(waitingAsked()).toBe(2);
+  expect(counts().filter(([, count]) => count !== null)).toEqual([
+    ["Work", "26"],
+    ["Lender questionnaires", "3"],
+  ]);
+  expect(
+    describedBy(
+      within(side()).getByRole("link", { name: "Lender questionnaires" }),
+    ),
+  ).toBe("3 Not finished");
+  expect(
+    describedBy(within(side()).getByRole("link", { name: "Invoice inbox" })),
+  ).toBeNull();
+  await userEvent.click(within(side()).getByRole("link", { name: "Agents" }));
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(waitingAsked()).toBe(2);
+});
+
+// protects=U5-20 and look rule 4: a count makes a link wider, so in a row that scrolls the shell looks at the row once more when the counts first arrive and brings the marked link wholly into view, by the row's own position alone; a row a person has moved since is left where it is, and an answer that comes later moves nothing;
+// fails_when=the row is not looked at when the counts first arrive, so that the marked link is cut; the look scrolls anything into view, scrolls the window or moves the keyboard's place; a row a person moved before the counts arrived is moved by them; or a second answer, after the key was invalidated, moves a row nobody touched, though by then the marked link no longer stands wholly in view;
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, eight links of 100 with 4 between them in a row of 366, a link with a count wider by what the test says, which are not the style sheet's; the browser test measures the real row.
+test("in a row that scrolls the counts' first arrival brings the marked link into view, once", async () => {
+  const { queryClient } = await import("../api/client");
+  // How much wider a link with a count is.
+  let wider = 30;
+  const isRow = (element: Element) => element.matches('nav[aria-label="Main"]');
+  const widthOf = (link: Element) =>
+    100 + (link.querySelector(".place-count") === null ? 0 : wider);
+  // Where a link starts, from the start of what the row scrolls.
+  const startOf = (row: Element, link: Element) => {
+    let start = 4;
+    for (const before of Array.from(row.children)) {
+      if (before === link) {
+        break;
+      }
+      start += widthOf(before) + 4;
+    }
+    return start;
+  };
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
+    function (this: Element) {
+      return isRow(this) ? 366 : 0;
+    },
+  );
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(
+    function (this: Element) {
+      if (!isRow(this)) {
+        return 0;
+      }
+      return Array.from(this.children).reduce(
+        (sum, link) => sum + widthOf(link) + 4,
+        4,
+      );
+    },
+  );
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const row = this.parentElement;
+      if (row !== null && isRow(row)) {
+        return new DOMRect(
+          12 + startOf(row, this) - row.scrollLeft,
+          0,
+          widthOf(this),
+          30,
+        );
+      }
+      return new DOMRect(isRow(this) ? 12 : 0, 0, isRow(this) ? 366 : 0, 30);
+    },
+  );
+  let moved: number[] = [];
+  const scrollLeft = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "scrollLeft",
+  ) as PropertyDescriptor;
+  vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (
+    this: Element,
+    value: number,
+  ) {
+    moved.push(value);
+    scrollLeft.set?.call(this, value);
+  });
+  // Nothing else may be moved.
+  const intoView = vi.fn();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const element = Element.prototype as unknown as {
+    scrollIntoView?: () => void;
+  };
+  const before = element.scrollIntoView;
+  element.scrollIntoView = intoView;
+  /** Whether the marked link stands wholly in the row, with its room. */
+  const markedInView = () => {
+    const row = side();
+    const link = row.querySelector('a[aria-current="page"]') as Element;
+    const start = startOf(row, link);
+    return (
+      start - 4 >= row.scrollLeft &&
+      start + widthOf(link) + 4 <= row.scrollLeft + 366
+    );
+  };
+
+  try {
+    // The counts are held back. Lender questionnaires, the sixth, from 524
+    // to 624: the row stands at 624 + 4 - 366.
+    const held: { answer?: (response: Response) => void } = {};
+    // The answer of the first draw is given; the second draw holds its own.
+    const forget = () => {
+      held.answer = undefined;
+    };
+    let again = { work: 28, invoice_emails: 3, questionnaires: 2 };
+    let asked = 0;
+    stubWithCounts(() => {
+      asked += 1;
+      if (asked > 1) {
+        return json(200, again);
+      }
+      return new Promise<Response>((resolve) => {
+        held.answer = resolve;
+      });
+    });
+    const first = renderAt("/questionnaires", <App />);
+    await screen.findByRole("main");
+    await vi.waitFor(() => expect(held.answer).toBeDefined());
+    expect(side().scrollLeft).toBe(262);
+    expect(moved).toEqual([262]);
+    expect(markedInView()).toBe(true);
+    const placeBefore = document.activeElement;
+
+    // The counts arrive: Work, Invoice inbox and Lender questionnaires are
+    // each wider by 30, so the sixth link stands from 584 to 714, cut by
+    // the row's end at 628. The row is looked at once more: 714 + 4 - 366.
+    held.answer?.(
+      json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+    );
+    await within(side()).findByText("27");
+    expect(side().scrollLeft).toBe(352);
+    expect(moved).toEqual([262, 352]);
+    expect(markedInView()).toBe(true);
+    // Nothing but the row's own position was set.
+    expect(intoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(placeBefore);
+
+    // A second answer, after the key was invalidated, with links that are
+    // by now wider still: the sixth stands from 684 to 864 and is cut, so
+    // a look would move the row to 502. Nobody touched the row, and it is
+    // not looked at: it stays.
+    wider = 80;
+    expect(markedInView()).toBe(false);
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+    });
+    await within(side()).findByText("28");
+    expect(asked).toBe(2);
+    expect(side().scrollLeft).toBe(352);
+    expect(moved).toEqual([262, 352]);
+    // And a third answer the same.
+    again = { work: 29, invoice_emails: 3, questionnaires: 2 };
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+    });
+    await within(side()).findByText("29");
+    expect(moved).toEqual([262, 352]);
+    // A change of path still moves the row, as it did: Today, the first.
+    await userEvent.click(within(side()).getByRole("link", { name: "Today" }));
+    expect(side().scrollLeft).toBe(0);
+    expect(moved).toEqual([262, 352, 0]);
+    first.unmount();
+    queryClient.clear();
+
+    // A row a person moved before the counts arrived is left where it is.
+    wider = 30;
+    moved = [];
+    asked = 0;
+    forget();
+    renderAt("/questionnaires", <App />);
+    await screen.findByRole("main");
+    await vi.waitFor(() => expect(held.answer).toBeDefined());
+    expect(moved).toEqual([262]);
+    side().scrollLeft = 30;
+    expect(moved.pop()).toBe(30);
+    held.answer?.(
+      json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+    );
+    await within(side()).findByText("27");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(side().scrollLeft).toBe(30);
+    expect(moved).toEqual([262]);
+    expect(intoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+  } finally {
+    if (before === undefined) {
+      delete element.scrollIntoView;
+    } else {
+      element.scrollIntoView = before;
+    }
+  }
+});
+
+// protects=U5-22: at every route of the staff app the shell asks its one reading of what waits, and asks it once: no page's test has to name it, since `stubFetch` answers it, and this test holds it for every route;
+// fails_when=a route is drawn in a shell that does not ask the reading, or one that asks it twice, as when a page asks it for itself or the shell asks it for each of two navigations;
+// no_claim=the reading is answered with three counts and every other request but the session's 500; that the counts are right is the server's test, and that they are asked again after a command is held by the pages' own tests.
+test.each(ROUTES)(
+  "at %s the shell asks the count of what waits exactly once",
+  async (path) => {
+    const seen = stubWithCounts(() =>
+      json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+    );
+    renderAt(path, <App />);
+    await screen.findByRole("main");
+    // The counts are drawn: the reading was asked and answered.
+    await within(side()).findByText("27");
+    // Long enough for a request that was going to be made to have been
+    // made.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(seen.filter((request) => request === WAITING)).toEqual([WAITING]);
+    expect(counts().filter(([, count]) => count !== null)).toEqual([
+      ["Work", "27"],
+      ["Invoice inbox", "2"],
+      ["Lender questionnaires", "1"],
+    ]);
+  },
+);
