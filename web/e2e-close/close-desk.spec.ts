@@ -134,6 +134,9 @@ async function photograph(page: Page, name: string, since: number) {
   // An older run's file is taken away first, so that a photograph that
   // could not be written is not mistaken for one that was.
   rmSync(path, { force: true });
+  // From the page's top: the side navigation stays where the window is,
+  // and a press at the foot of the page has moved the window there.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path, fullPage: true });
   const written = statSync(path);
   expect(written.size, name).toBeGreaterThan(0);

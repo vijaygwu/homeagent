@@ -588,9 +588,7 @@ function PreparationCard({ preparation, user, onRefresh }: CardProps) {
           <table className="close-steps">
             <thead>
               <tr>
-                <th scope="col" className="number">
-                  Step
-                </th>
+                <th scope="col">Step</th>
                 <th scope="col">What it does</th>
                 <th scope="col">Account</th>
                 <th scope="col" className="number">
@@ -602,7 +600,7 @@ function PreparationCard({ preparation, user, onRefresh }: CardProps) {
             <tbody>
               {preparation.steps.map((step) => (
                 <tr key={step.proposal_id}>
-                  <td className="number">{step.number}</td>
+                  <td className="close-step-number">{step.number}</td>
                   <td>{stepText(step)}</td>
                   <td>{step.bank_account?.name ?? ""}</td>
                   <td className="number">

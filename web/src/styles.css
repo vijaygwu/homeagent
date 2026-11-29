@@ -1435,6 +1435,12 @@ p.vendor-status {
   white-space: nowrap;
 }
 
+/* A condition's words take a second line in a narrow window, so that its
+   state stays in view. */
+.close-checks .row-heading {
+  white-space: normal;
+}
+
 .close-checks tr:last-child .row-heading {
   border-bottom: 0;
 }
@@ -1541,6 +1547,13 @@ p.vendor-status {
   display: grid;
   gap: 12px;
   max-width: 44rem;
+}
+
+/* A step's number stands at the card's edge, as narrow as it is. */
+.close-step-number {
+  width: 1%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* "Step 3 of 7", while the steps are approved one by one. */
