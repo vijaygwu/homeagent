@@ -51,6 +51,7 @@ from agents.model import (
     text_blocks,
 )
 from agents.spend import SpendGuard
+from agents.tracing import TracedAgent, Tracer
 from world.questions import F_KINDS
 
 # What the API is asked for and how long it is waited for. Twelve thousand
@@ -64,6 +65,8 @@ TIMEOUT_SECONDS = 420.0
 # reserved for: its questionnaire goes to a person.
 MAX_REQUEST_BYTES = 600_000
 SENDER = "the lender questionnaire agent"
+# The agent's name in a trace.
+AGENT_NAME = "lender-agent"
 
 
 # --- What the model returns --------------------------------------------------------
@@ -600,6 +603,8 @@ class AnthropicQuestionnaireModel(AnthropicStructuredModel):
         model_id: str,
         guard: SpendGuard,
         transport: httpx2.BaseTransport | None = None,
+        *,
+        tracer: Tracer | None = None,
     ) -> None:
         super().__init__(
             model_id,
@@ -608,6 +613,7 @@ class AnthropicQuestionnaireModel(AnthropicStructuredModel):
             timeout_seconds=TIMEOUT_SECONDS,
             max_body_bytes=MAX_REQUEST_BYTES,
             sender=SENDER,
+            tracer=tracer,
         )
 
     def answer(self, request: QuestionnaireRequest) -> QuestionnaireReply:
@@ -618,6 +624,9 @@ class AnthropicQuestionnaireModel(AnthropicStructuredModel):
             user=user_text(request),
             effort=request.prompt.effort,
             output_format=QuestionnaireDraft,
+            traced=lambda: TracedAgent(
+                AGENT_NAME, request.prompt.version, fixed_text_sha256(request.prompt)
+            ),
         )
         draft = parsed.output if isinstance(parsed.output, QuestionnaireDraft) else None
         no_draft = parsed.no_output
@@ -699,15 +708,16 @@ class StandInQuestionnaireModel:
 
 
 def build_questionnaire_model(
-    model_id: str, guard: SpendGuard | None
+    model_id: str, guard: SpendGuard | None, *, tracer: Tracer | None = None
 ) -> QuestionnaireModel:
     """The model a command asked for by id: the stand-in for `stand-in`,
     and the real one, behind the spend guard, for anything else. Under
     HA_TESTING the real one is handed the transport a test left in
-    agents/model.py, as the invoice agent's is."""
+    agents/model.py, as the invoice agent's is. `tracer` is handed to the
+    real one; only the eval hands one in."""
     if not model_module.is_live(model_id):
         return StandInQuestionnaireModel()
     if guard is None:
         raise ModelUnavailable("a model that is paid for is called only behind a guard")
     transport = model_module.testing_transport if settings.TESTING else None
-    return AnthropicQuestionnaireModel(model_id, guard, transport)
+    return AnthropicQuestionnaireModel(model_id, guard, transport, tracer=tracer)

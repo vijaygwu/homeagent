@@ -130,6 +130,7 @@ from agents.spend import (
     read_ledger,
     utc_now,
 )
+from agents.tracing import Tracer, tracer_for_eval
 from documents.models import Document
 from tenancy.context import set_company
 from world.documents import REPORT_FILE as DOCUMENTS_REPORT_FILE
@@ -861,15 +862,19 @@ def run_eval(
     guard = (
         SpendGuard(files.spend, run_max_micro=max_micro, clock=clock) if live else None
     )
+    # A run on `dev` may be traced (agents/tracing.py), and no other run is.
+    tracer: Tracer | None = None
     try:
         # 1. The lock, then the ledger, then the model; and only then is
-        # anything marked.
+        # anything marked. The tracer is asked for once, for a real model
+        # only, directly before the model is built.
         ledger = Ledger()
         if guard is not None:
             guard.lock()
             ledger = guard.ready()
+            tracer = tracer_for_eval(set_name)
         try:
-            model = build_questionnaire_model(model_id, guard)
+            model = build_questionnaire_model(model_id, guard, tracer=tracer)
         except UnknownPrice as exc:
             raise EvalError(f"{exc.model} cannot be called: {exc.reason}") from None
         lines = read_record(files.lender_runs_record)
@@ -1040,6 +1045,10 @@ def run_eval(
     finally:
         if guard is not None:
             guard.unlock()
+        # After the lock is let go: what was kept is sent now, once, and
+        # nothing of it can break or hold the run's end.
+        if tracer is not None:
+            tracer.close()
 
 
 def _close(

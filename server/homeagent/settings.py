@@ -69,7 +69,8 @@ def _https() -> bool:
 
 def _refuse_on_a_host() -> None:
     """What a copy on the internet must not run on: a secret that is in git,
-    a key that can spend, and the switch that is for tests alone."""
+    a key that can spend, a key that sends an eval's calls to be read
+    elsewhere, and the switch that is for tests alone."""
     for name in _secrets:
         if os.environ.get(name, "").startswith(_development_secret):
             raise ImproperlyConfigured(
@@ -79,6 +80,11 @@ def _refuse_on_a_host() -> None:
     if os.environ.get("ANTHROPIC_API_KEY"):
         raise ImproperlyConfigured(
             "ANTHROPIC_API_KEY is set; HA_HTTPS=1 refuses it, since no key "
+            "goes on a host"
+        )
+    if os.environ.get("BRAINTRUST_API_KEY"):
+        raise ImproperlyConfigured(
+            "BRAINTRUST_API_KEY is set; HA_HTTPS=1 refuses it, since no key "
             "goes on a host"
         )
     if TESTING:
@@ -100,9 +106,10 @@ def _screens_dir() -> Path | None:
 
 # HA_HTTPS=1 is a copy behind a host's edge, which serves HTTPS: the cookies
 # are marked Secure, the local names are left out, and the development
-# secrets, a model key and the testing switch are refused. Nothing here
-# redirects to HTTPS or trusts a header of a proxy: the server itself sees
-# plain HTTP, and a redirect would turn the host's health check away.
+# secrets, a model key, a Braintrust key and the testing switch are refused.
+# Nothing here redirects to HTTPS or trusts a header of a proxy: the server
+# itself sees plain HTTP, and a redirect would turn the host's health check
+# away.
 _hosted = _https()
 if _hosted:
     _refuse_on_a_host()
@@ -242,6 +249,10 @@ LENDER_AGENT_MODEL = os.environ.get("HA_LENDER_AGENT_MODEL") or "claude-opus-5-5
 # The model the board report agent calls, with the same default, read and
 # passed to the containers as the lender questionnaire agent's is.
 REPORT_AGENT_MODEL = os.environ.get("HA_REPORT_AGENT_MODEL") or "claude-opus-5-5"
+# The Braintrust project an eval's run on `dev` is traced to, when a
+# Braintrust key is set as well (agents/tracing.py). It has no default: with
+# no name here nothing is traced.
+BRAINTRUST_PROJECT = os.environ.get("HA_BRAINTRUST_PROJECT") or ""
 
 LOGGING = {
     "version": 1,
