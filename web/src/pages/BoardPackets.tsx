@@ -2,6 +2,11 @@
 // makes one, which waits behind a button and says which version it would
 // make (docs/specs/u4-what-waits-first.md). With `?make=YYYY-MM` in the
 // address the form opens on that month.
+//
+// The page also says what waits and what is missing
+// (docs/specs/u5-rows-that-name-the-thing.md): a line for each month whose
+// drafted report waits for a decision, which leads to that draft, and a row
+// for every closed month, also for one that has no packet yet.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -10,6 +15,7 @@ import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
 import { randomKey } from "../idempotency";
 import { useSession } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { makerText, monthInWords, utcDay } from "./packetText";
 
 type PacketList = components["schemas"]["BoardPacketList"];
@@ -107,16 +113,41 @@ function charactersLeft(typed: number): string {
     : `${left.toLocaleString("en-US")} characters left`;
 }
 
+/** The address of the drafted report of one month, where that month's
+ * draft stands alone. */
+function draftPath(associationId: string, month: string): string {
+  return `/associations/${associationId}/board-packets/reports?period=${month}`;
+}
+
+/**
+ * The table of the packets, by month: every closed month of the
+ * association, the latest first, and with them the month of any packet the
+ * page does not hold as closed, in its place. A month that has packets
+ * holds their rows in the order the list gave them, the highest version
+ * first, so its first row is its latest packet. A month with none holds one
+ * row that says so. With no closed month and no packet there is no table.
+ */
 function PacketTable({
   associationId,
   items,
+  closed,
 }: {
   associationId: string;
   items: PacketItem[];
+  /** The association's closed months. */
+  closed: Period[];
 }) {
-  if (items.length === 0) {
+  if (items.length === 0 && closed.length === 0) {
     return <p className="status">No packet yet.</p>;
   }
+  // A month is written YYYY-MM, so the order of the texts is the order of
+  // the months.
+  const months = Array.from(
+    new Set([
+      ...closed.map((period) => period.label),
+      ...items.map((item) => item.period.label),
+    ]),
+  ).sort((left, right) => (left < right ? 1 : -1));
   return (
     <div className="table-card">
       <table className="packets" aria-label="Board packets">
@@ -132,23 +163,39 @@ function PacketTable({
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <Link
-                  className="row-link"
-                  to={packetPath(associationId, item.id)}
-                >
-                  {monthInWords(item.period.label)}
-                </Link>
-              </td>
-              <td className="number">{item.version}</td>
-              {/* The UTC day the packet was made, in words. */}
-              <td>{dayInWords(utcDay(item.made_at))}</td>
-              <td>{makerText(item.made_by)}</td>
-              <td>{item.has_note ? "With a note" : ""}</td>
-            </tr>
-          ))}
+          {months.map((month) => {
+            const ofMonth = items.filter((item) => item.period.label === month);
+            if (ofMonth.length === 0) {
+              // A closed month with no packet: the month as text, since
+              // there is nothing to open, and one cell across the other
+              // four.
+              return (
+                <tr key={month}>
+                  <td>{monthInWords(month)}</td>
+                  <td className="no-packet" colSpan={4}>
+                    No packet yet
+                  </td>
+                </tr>
+              );
+            }
+            return ofMonth.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <Link
+                    className="row-link"
+                    to={packetPath(associationId, item.id)}
+                  >
+                    {monthInWords(item.period.label)}
+                  </Link>
+                </td>
+                <td className="number">{item.version}</td>
+                {/* The UTC day the packet was made, in words. */}
+                <td>{dayInWords(utcDay(item.made_at))}</td>
+                <td>{makerText(item.made_by)}</td>
+                <td>{item.has_note ? "With a note" : ""}</td>
+              </tr>
+            ));
+          })}
         </tbody>
       </table>
     </div>
@@ -225,6 +272,9 @@ function PacketForm({
       // and each packet, so that both are read afresh: every earlier
       // version of that month now names a newer one.
       queryClient.removeQueries({ queryKey: packetsKey(associationId) });
+      // A packet that was made changes what waits: the count beside the
+      // side links is asked again.
+      queryClient.invalidateQueries({ queryKey: WAITING_KEY });
       onMade(answer.packetId);
       return;
     }
@@ -374,7 +424,7 @@ export function BoardPackets() {
       throw new Error(`GET board-packets answered ${response.status}`);
     },
   });
-  // The months: the form offers the closed ones.
+  // The months: the table lists the closed ones, and the form offers them.
   const periods = useQuery({
     queryKey: ["periods", associationId],
     queryFn: async () => {
@@ -502,10 +552,25 @@ export function BoardPackets() {
     }
     return (
       <>
-        {/* Under the line of links and above the table: the button, and in
-            its place the form while it is open. */}
+        {/* Under the line of links, above the button and the table: one
+            line for each month whose drafted report waits for a decision,
+            the earliest first, as the list gave them. */}
+        {packets.data.drafts_to_decide.map((month) => (
+          <p key={month.label} className="waiting-note">
+            A drafted report waits for a decision.{" "}
+            <Link to={draftPath(associationId, month.label)}>
+              Read the draft of {monthInWords(month.label)}
+            </Link>
+          </p>
+        ))}
+        {/* Above the table: the button, and in its place the form while it
+            is open. */}
         {mayMake && making()}
-        <PacketTable associationId={associationId} items={packets.data.items} />
+        <PacketTable
+          associationId={associationId}
+          items={packets.data.items}
+          closed={closed}
+        />
       </>
     );
   }
