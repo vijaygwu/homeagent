@@ -125,6 +125,7 @@ test("a manager approves the agent's coding and finds the bill", async ({
   await expect(row).toHaveCount(1);
   await row.getByRole("link", { name: "Bills" }).click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/bills$/);
+  await expect(page.getByRole("heading", { name: "Bills" })).toBeVisible();
   const bills = page.locator("tbody tr");
   const bill = bills.filter({
     has: page.getByRole("cell", { name: INVOICE_NUMBER, exact: true }),
