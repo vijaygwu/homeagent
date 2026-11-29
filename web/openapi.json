@@ -1879,6 +1879,193 @@
         "title": "BoardReportDraftOut",
         "type": "object"
       },
+      "CloseAccountOut": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloseAfterOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bank_account": {
+            "$ref": "#/components/schemas/BankAccountRef"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/CloseLineCountsOut"
+          },
+          "statement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloseStatementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to_record": {
+            "items": {
+              "$ref": "#/components/schemas/BankLineOut"
+            },
+            "title": "To Record",
+            "type": "array"
+          },
+          "unplaced": {
+            "items": {
+              "$ref": "#/components/schemas/BankLineOut"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bank_account",
+          "statement",
+          "lines",
+          "to_record",
+          "unplaced",
+          "after"
+        ],
+        "title": "CloseAccountOut",
+        "type": "object"
+      },
+      "CloseAfterOut": {
+        "description": "The figures as they will stand once the prepared steps are carried\nout. They are not yet in the books.",
+        "properties": {
+          "deposits_in_transit_cents": {
+            "title": "Deposits In Transit Cents",
+            "type": "integer"
+          },
+          "difference_cents": {
+            "title": "Difference Cents",
+            "type": "integer"
+          },
+          "ledger_balance_cents": {
+            "title": "Ledger Balance Cents",
+            "type": "integer"
+          },
+          "outstanding_payments_cents": {
+            "title": "Outstanding Payments Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ledger_balance_cents",
+          "deposits_in_transit_cents",
+          "outstanding_payments_cents",
+          "difference_cents"
+        ],
+        "title": "CloseAfterOut",
+        "type": "object"
+      },
+      "CloseConditionOut": {
+        "description": "One thing the close checks, in the close's own order.",
+        "properties": {
+          "bank_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankAccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "enum": [
+              "earlier_period_open",
+              "prior_year_open",
+              "not_tied",
+              "not_reconciled"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "holds": {
+            "title": "Holds",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "holds",
+          "detail",
+          "bank_account"
+        ],
+        "title": "CloseConditionOut",
+        "type": "object"
+      },
+      "CloseDeskOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloseMonthOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preparations": {
+            "items": {
+              "$ref": "#/components/schemas/ClosePreparationOut"
+            },
+            "title": "Preparations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association",
+          "month",
+          "preparations"
+        ],
+        "title": "CloseDeskOut",
+        "type": "object"
+      },
+      "CloseDeskPeriodOut": {
+        "properties": {
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "first_day",
+          "last_day"
+        ],
+        "title": "CloseDeskPeriodOut",
+        "type": "object"
+      },
       "CloseFiscalYearFund": {
         "description": "What one fund's balance took in: the year's revenue less its\nexpenses, a signed whole number of cents. Negative for a loss, and zero\nfor a fund with nothing to close.",
         "properties": {
@@ -1954,6 +2141,83 @@
         "title": "CloseFiscalYearResult",
         "type": "object"
       },
+      "CloseLineCountsOut": {
+        "description": "How many lines of the statement are in each of the four places.",
+        "properties": {
+          "by_rule": {
+            "title": "By Rule",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "to_record": {
+            "title": "To Record",
+            "type": "integer"
+          },
+          "unplaced": {
+            "title": "Unplaced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matched",
+          "by_rule",
+          "to_record",
+          "unplaced"
+        ],
+        "title": "CloseLineCountsOut",
+        "type": "object"
+      },
+      "CloseMonthOut": {
+        "description": "The association's earliest open month.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/CloseAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/CloseConditionOut"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "period": {
+            "$ref": "#/components/schemas/CloseDeskPeriodOut"
+          },
+          "readiness": {
+            "enum": [
+              "not_ended",
+              "no_statement",
+              "prior_year_open",
+              "not_tied",
+              "unplaced_line",
+              "out_of_balance",
+              "ready"
+            ],
+            "title": "Readiness",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "readiness",
+          "entries",
+          "conditions",
+          "accounts"
+        ],
+        "title": "CloseMonthOut",
+        "type": "object"
+      },
       "ClosePeriodPayload": {
         "additionalProperties": false,
         "properties": {
@@ -2002,6 +2266,225 @@
           "closing_credit_cents"
         ],
         "title": "ClosePeriodResult",
+        "type": "object"
+      },
+      "ClosePreparationOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "prepared",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/CloseDeskPeriodOut"
+          },
+          "prepared_at": {
+            "title": "Prepared At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prior_year_open",
+                  "not_tied",
+                  "unplaced_line",
+                  "out_of_balance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "needs_person",
+              "closed",
+              "not_used",
+              "changed",
+              "waiting"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CloseStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "period",
+          "outcome",
+          "reason",
+          "prepared_at",
+          "state",
+          "steps"
+        ],
+        "title": "ClosePreparationOut",
+        "type": "object"
+      },
+      "CloseStatementOut": {
+        "properties": {
+          "closing_balance_cents": {
+            "title": "Closing Balance Cents",
+            "type": "integer"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "opening_balance_cents": {
+            "title": "Opening Balance Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opening_balance_cents",
+          "closing_balance_cents",
+          "line_count"
+        ],
+        "title": "CloseStatementOut",
+        "type": "object"
+      },
+      "CloseStepLineOut": {
+        "description": "The fee or interest line a `record_bank_item` step records.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "deposit",
+              "check",
+              "ach",
+              "transfer",
+              "fee",
+              "interest"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line_no",
+          "kind",
+          "amount_cents"
+        ],
+        "title": "CloseStepLineOut",
+        "type": "object"
+      },
+      "CloseStepOut": {
+        "properties": {
+          "bank_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankAccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "enum": [
+              "match_bank_statement",
+              "record_bank_item",
+              "reconcile_bank_account",
+              "close_period"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloseStepLineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "command",
+          "proposal_id",
+          "status",
+          "bank_account",
+          "line"
+        ],
+        "title": "CloseStepOut",
+        "type": "object"
+      },
+      "CloseStepPayload": {
+        "additionalProperties": false,
+        "description": "One step of a prepared close: the command, and the proposal of it.",
+        "properties": {
+          "command": {
+            "enum": [
+              "match_bank_statement",
+              "record_bank_item",
+              "reconcile_bank_account",
+              "close_period"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "proposal_id"
+        ],
+        "title": "CloseStepPayload",
         "type": "object"
       },
       "CodeAndNameOut": {
@@ -2743,6 +3226,49 @@
           "result"
         ],
         "title": "Command_log_board_report_draft_Response",
+        "type": "object"
+      },
+      "Command_log_close_preparation_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogClosePreparationPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_close_preparation_Body",
+        "type": "object"
+      },
+      "Command_log_close_preparation_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogClosePreparationResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_close_preparation_Response",
         "type": "object"
       },
       "Command_log_invoice_coding_Body": {
@@ -5725,6 +6251,107 @@
           "draft_id"
         ],
         "title": "LogBoardReportDraftResult",
+        "type": "object"
+      },
+      "LogClosePreparationPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "figures_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figures Sha256"
+          },
+          "number": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "prepared",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "period": {
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prior_year_open",
+                  "not_tied",
+                  "unplaced_line",
+                  "out_of_balance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CloseStepPayload"
+            },
+            "maxItems": 1005,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "association_id",
+          "period",
+          "number",
+          "outcome",
+          "steps"
+        ],
+        "title": "LogClosePreparationPayload",
+        "type": "object"
+      },
+      "LogClosePreparationResult": {
+        "properties": {
+          "preparation_id": {
+            "format": "uuid",
+            "title": "Preparation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preparation_id"
+        ],
+        "title": "LogClosePreparationResult",
         "type": "object"
       },
       "LogInvoiceCodingPayload": {
@@ -11453,6 +12080,62 @@
         "summary": "List Board Report Drafts"
       }
     },
+    "/api/associations/{association_id}/close-desk": {
+      "get": {
+        "description": "The close desk of one association: its earliest open month, with\nwhat the close checks, each bank account's lines by their places and\nits figures after the prepared steps; and every preparation, the newest\nfirst. An association that is not the company's, or has no ledger,\nanswers 404. Nothing is written and no lock is taken.",
+        "operationId": "agents_close_api_close_desk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseDeskOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Close Desk"
+      }
+    },
     "/api/associations/{association_id}/document-search": {
       "get": {
         "description": "Up to twenty sections of one association's documents that match the\ntext asked for, best first, each with a part of its body.",
@@ -13659,6 +14342,91 @@
           }
         ],
         "summary": "Command Log Board Report Draft"
+      }
+    },
+    "/api/commands/log_close_preparation": {
+      "post": {
+        "description": "Run the log_close_preparation command as the signed-in staff user.",
+        "operationId": "command_log_close_preparation",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_close_preparation_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_close_preparation_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Close Preparation"
       }
     },
     "/api/commands/log_invoice_coding": {

@@ -36,6 +36,8 @@ AGENT_ROLE_TABLE: dict[str, frozenset[str]] = {
     "log_questionnaire_draft": frozenset(),
     # M4 agent 4, from docs/specs/m4-4-board-report-agent.md.
     "log_board_report_draft": frozenset(),
+    # M4 agent 5, first piece, from docs/specs/m4-5-1-close-desk.md.
+    "log_close_preparation": frozenset(),
 }
 
 
@@ -47,10 +49,10 @@ def _agent_commands() -> dict[str, Any]:
     }
 
 
-def test_registry_holds_exactly_the_six_agent_commands() -> None:
-    """The agents app registers its six commands and no other, each under
+def test_registry_holds_exactly_the_seven_agent_commands() -> None:
+    """The agents app registers its seven commands and no other, each under
     its own name and for the roles the spec gives it. None moves money.
-    The three that log what an agent did are control commands, which keeps
+    The four that log what an agent did are control commands, which keeps
     every agent out; the other three are not."""
     commands = _agent_commands()
     assert set(commands) == set(AGENT_ROLE_TABLE)
@@ -61,6 +63,7 @@ def test_registry_holds_exactly_the_six_agent_commands() -> None:
     assert "log_invoice_coding" in CONTROL_COMMANDS
     assert "log_questionnaire_draft" in CONTROL_COMMANDS
     assert "log_board_report_draft" in CONTROL_COMMANDS
+    assert "log_close_preparation" in CONTROL_COMMANDS
     assert "receive_invoice_email" not in CONTROL_COMMANDS
     assert "receive_lender_questionnaire" not in CONTROL_COMMANDS
     assert "finalize_lender_questionnaire" not in CONTROL_COMMANDS
@@ -90,6 +93,7 @@ def test_agent_commands_register_at_start_up(testing: bool) -> None:
     assert done.stdout.split() == [
         "finalize_lender_questionnaire",
         "log_board_report_draft",
+        "log_close_preparation",
         "log_invoice_coding",
         "log_questionnaire_draft",
         "receive_invoice_email",

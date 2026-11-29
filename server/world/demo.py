@@ -1,7 +1,8 @@
 """The demo a hosted copy shows: the made-up company as the four scripts of
 `make check` leave it, then the fiscal year 2025 of a second association
 and one board packet, then two lender questionnaires, then two drafted
-board reports, and how a load on a new disk finds its company again.
+board reports, then a month of a third association that waits at the close
+desk, and how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -19,6 +20,12 @@ And after it the command of scripts/check_board_report.sh
 (docs/specs/m4-4-board-report-agent.md), twice: the manager's report of the
 first association's January and of the second association's December,
 each drafted by the stand-in and waiting for a person.
+And last the four commands of scripts/check_close_desk.sh
+(docs/specs/m4-5-1-close-desk.md): January 2025 of a third association is
+replayed, its budget adopted, its two bank statements taken in and nothing
+after them, and its close prepared: seven steps, each proposed by the
+close agent, wait at the close desk for a person to approve. No other step
+posts into that association's books.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -32,9 +39,11 @@ year, the making of the packet, the recording of the documents and the
 taking in of the questionnaires is a replay, and a questionnaire that has
 a draft or an answer sheet is not drafted again, whatever a visitor has
 done with it; and a month that has a draft of its report is left as it is,
-as is one a visitor has made a packet of. No step calls a model: the
-invoice emails are coded by a stand-in, and the questionnaire and the two
-reports are drafted by one.
+as is one a visitor has made a packet of; and a month whose prepared steps
+still wait is left as it is, as is one a visitor has closed, while a month
+whose steps a visitor rejected is prepared again. No step calls a model:
+the invoice emails are coded by a stand-in, the questionnaire and the two
+reports are drafted by one, and the close is prepared by code alone.
 
 A host's disk is new on every deploy, and the first step removes the
 loader's files in any case. The loader continues a load only from
@@ -86,6 +95,11 @@ ASSOCIATION = "assoc-001"
 # The association with a whole closed fiscal year, and the year.
 YEAR_ASSOCIATION = "assoc-002"
 YEAR = 2025
+# The association whose first month waits at the close desk, and the
+# month. No other step posts into its books.
+CLOSE_ASSOCIATION = "assoc-003"
+CLOSE_PERIOD = "2025-01"
+CLOSE_THROUGH = "2025-01-31"
 
 
 # Stands in a step's arguments for the folder the demo is written in.
@@ -203,6 +217,15 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # second association's closed year.
     _month("seed_board_report", ASSOCIATION, "2025-01"),
     _month("seed_board_report", YEAR_ASSOCIATION, f"{YEAR:04d}-12"),
+    # A month that waits at the close desk: the first month of a third
+    # association is replayed, its budget adopted and its two bank
+    # statements taken in, with nothing matched, recorded or reconciled;
+    # and the close agent prepares its close, seven steps that are each
+    # proposed and wait for an accountant or an admin to approve.
+    _replay(CLOSE_ASSOCIATION, CLOSE_THROUGH),
+    _budget(CLOSE_ASSOCIATION, YEAR),
+    _month("import_statements", CLOSE_ASSOCIATION, CLOSE_PERIOD),
+    _month("seed_close_desk", CLOSE_ASSOCIATION, CLOSE_PERIOD),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

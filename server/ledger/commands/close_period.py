@@ -1,7 +1,13 @@
 """close_period: check that a month's books tie, store every account's
-figures for it, and lock the month. A closed month does not reopen."""
+figures for it, and lock the month. A closed month does not reopen.
+
+What stops a close is one rule, `close_conditions`: the handler refuses
+with the first condition that does not hold, and the close desk
+(docs/specs/m4-5-1-close-desk.md) asks for all of them, to show them."""
 
 import datetime
+from collections.abc import Iterator
+from dataclasses import dataclass
 from uuid import UUID
 
 from django.db import models
@@ -86,6 +92,97 @@ def first_problem(association_id: UUID, as_of: datetime.date) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class CloseCondition:
+    """One thing a month's close checks, and whether it holds now."""
+
+    # The code the close refuses with when the condition does not hold.
+    code: str
+    holds: bool
+    # What the refusal carries besides its code: the first problem of the
+    # books, cut to DETAIL_LENGTH, for `not_tied` that does not hold; the
+    # bank account's name, cut the same way, for `not_reconciled`; None
+    # otherwise, and the refusal's detail is then its code.
+    detail: str | None = None
+    # For `not_reconciled`: the bank account the condition is about.
+    bank_account_id: UUID | None = None
+    bank_account_name: str | None = None
+
+
+def close_conditions(period: Period) -> Iterator[CloseCondition]:
+    """What the close of a month checks, one condition for each check, in
+    the order the close refuses: `earlier_period_open`, `prior_year_open`,
+    `not_tied`, and one `not_reconciled` for each bank account opened by the
+    month's last day, in the order of its cash account's code.
+
+    A condition is worked out only when it is asked for: nothing is read
+    for one until the one before it has been taken. The handler stops at
+    the first that does not hold, and so reads no more than it did when the
+    four checks were written in it. It asks after it has locked the month;
+    the close desk asks for all of them, with no lock.
+    """
+    association_id = period.association_id
+
+    # Months close in order.
+    yield CloseCondition(
+        "earlier_period_open",
+        not Period.objects.filter(
+            association_id=association_id,
+            first_day__lt=period.first_day,
+            status="open",
+        ).exists(),
+    )
+
+    # The first month of a fiscal year does not close until the year before
+    # it is closed: the entry that closes that year is dated this month's
+    # first day, so this month must still be open when it is posted. The
+    # ledger's own first month has no year before it in the books and is
+    # not held up.
+    yield CloseCondition(
+        "prior_year_open",
+        not (
+            period.first_day.month
+            == Association.objects.values_list(
+                "fiscal_year_start_month", flat=True
+            ).get(pk=association_id)
+            and Period.objects.filter(
+                association_id=association_id, first_day__lt=period.first_day
+            ).exists()
+            and not FiscalYearClose.objects.filter(
+                association_id=association_id,
+                last_day=period.first_day - datetime.timedelta(days=1),
+            ).exists()
+        ),
+    )
+
+    # The books tie as of the month's last day. The bank check is the last
+    # of the five, so a reconciliation the books have moved away from ends
+    # here.
+    problem = first_problem(association_id, period.last_day)
+    yield CloseCondition(
+        "not_tied",
+        problem is None,
+        None if problem is None else problem[:DETAIL_LENGTH],
+    )
+
+    # Ledger rule 9: every bank account opened by the month's last day has
+    # a statement for the month, and the statement has a reconciliation.
+    # The bank check above has found the latest one sound. An association
+    # with no bank account closes without one.
+    for account in BankAccount.objects.filter(
+        association_id=association_id, opened_on__lte=period.last_day
+    ).order_by("cash_account__code", "id"):
+        yield CloseCondition(
+            "not_reconciled",
+            BankReconciliation.objects.filter(
+                statement__bank_account_id=account.id, statement__period_id=period.id
+            ).exists(),
+            account.name[:DETAIL_LENGTH],
+            bank_account_id=account.id,
+            bank_account_name=account.name,
+        )
+
+
 def period_figures(period: Period) -> dict[UUID, tuple[int, int, int]]:
     """(opening, debits, credits) for every account of the period's
     association, from the journal lines: the signed sum of the lines dated
@@ -153,55 +250,15 @@ class ClosePeriod(Command):
         if period.status != "open":
             raise CommandError("period_closed")
 
-        # 2. Months close in order.
-        if Period.objects.filter(
-            association_id=association_id,
-            first_day__lt=period.first_day,
-            status="open",
-        ).exists():
-            raise CommandError("earlier_period_open")
-
-        # 2a. The first month of a fiscal year does not close until the
-        # year before it is closed: the entry that closes that year is
-        # dated this month's first day, so this month must still be open
-        # when it is posted. The ledger's own first month has no year
-        # before it in the books and is not held up. The row is read after
-        # the period's lock is held.
-        if (
-            period.first_day.month
-            == Association.objects.values_list(
-                "fiscal_year_start_month", flat=True
-            ).get(pk=association_id)
-            and Period.objects.filter(
-                association_id=association_id, first_day__lt=period.first_day
-            ).exists()
-            and not FiscalYearClose.objects.filter(
-                association_id=association_id,
-                last_day=period.first_day - datetime.timedelta(days=1),
-            ).exists()
-        ):
-            raise CommandError("prior_year_open")
-
-        # 3. The books tie as of the month's last day. The bank check is the
-        # last of the five, so a reconciliation the books have moved away
-        # from ends here.
-        problem = first_problem(association_id, period.last_day)
-        if problem is not None:
-            raise CommandError("not_tied", detail=problem[:DETAIL_LENGTH])
-
-        # 3a. Ledger rule 9: every bank account opened by the month's last
-        # day has a statement for the month, and the statement has a
-        # reconciliation. The bank check above has found the latest one
-        # sound. An association with no bank account closes without one.
-        for account in BankAccount.objects.filter(
-            association_id=association_id, opened_on__lte=period.last_day
-        ).order_by("cash_account__code", "id"):
-            if not BankReconciliation.objects.filter(
-                statement__bank_account_id=account.id, statement__period_id=period.id
-            ).exists():
-                raise CommandError(
-                    "not_reconciled", detail=account.name[:DETAIL_LENGTH]
-                )
+        # 2 to 3a. What a close checks, in its order: months close in
+        # order; the first month of a fiscal year waits for the year before
+        # it; the books tie as of the month's last day; and every bank
+        # account opened by then is reconciled for the month. The first
+        # condition that does not hold refuses the close, and none after it
+        # is worked out. Each is read after the period's lock is held.
+        for condition in close_conditions(period):
+            if not condition.holds:
+                raise CommandError(condition.code, detail=condition.detail)
 
         # 4. One balance per account, with zeros for an account with no line.
         balances = PeriodBalance.objects.bulk_create(

@@ -1,0 +1,291 @@
+"""The demo's four steps of the close desk, with real commands, on the
+world of seed 1 at the small scale (hosting rule 4 of CLAUDE.md, and CD-15
+of docs/specs/m4-5-1-close-desk.md).
+
+A hosted copy holds what the first 55 steps loaded. Its next release runs
+the whole list on that database: the 55 are found there, and the four
+steps of the close desk execute: January 2025 of a third association is
+replayed, its budget adopted, its two statements taken in and its close
+prepared. Every release after that runs the steps again, on a database
+that visitors have used, and they must then end well: a release that fails
+is a deploy that fails. Where a visitor closed the month or left its steps
+waiting they execute nothing, and where a visitor rejected its steps the
+month is prepared again.
+
+Nothing is stubbed. The one thing that differs from a host is the scale:
+`DEMO_STEPS` of the command's module is put in place with `--scale small`
+in its first step, as server/agents/tests/test_report_demo.py does.
+scripts/check_prod.sh runs the full world in the image a host runs.
+"""
+
+import dataclasses
+import re
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import pytest
+
+from actions.models import Agent, Proposal
+from agents.close import AGENT_NAME
+from agents.models import ClosePreparation
+from agents.tests.close_support import (
+    SEVEN,
+    approve_steps,
+    carried_out,
+    preparations,
+    proposals_of,
+    reject_pending,
+)
+from agents.tests.close_world import (
+    ASSOCIATION,
+    CLOSE_STEPS_SORTED,
+    MONTH,
+    close_desk_commands,
+    rolled_back,
+)
+from conftest import PASSWORD, staff_actor
+from ledger.models import Fund, Period
+from tenancy.context import set_company
+from world import demo
+from world.management.commands import load_demo as command
+from world.tests.loading import Ran, read_id_map, read_world, run
+
+# The steps a hosted copy had run before this piece, and the list's length
+# with it. Written out here, not taken from the code.
+BEFORE = 55
+ALL = 59
+# The four steps, in order: their commands, and what follows `--dir`.
+STEPS = [
+    ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
+    ("adopt_world_budget", ["--association", ASSOCIATION, "--year", "2025"]),
+    ("import_statements", ["--association", ASSOCIATION, "--period", MONTH]),
+    ("seed_close_desk", ["--association", ASSOCIATION, "--period", MONTH]),
+]
+# What a whole load executes after the first, apart from the steps: the two
+# matchings of each of the fourteen reconciled months, once more.
+MATCHINGS = 28
+# The proposals that wait before the four steps: the invoice's, the lender
+# questionnaire's draft, and the packets of the two drafted board reports.
+WAITING_BEFORE = [
+    "finalize_lender_questionnaire",
+    "make_board_packet",
+    "make_board_packet",
+    "record_vendor_invoice",
+]
+STEPS_WAIT = "it has a preparation whose steps wait for a person"
+
+GAINED = re.compile(r"; the company gained (\d+) audit entries$")
+
+
+@pytest.fixture
+def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The demo's own steps, with the small scale in the first: step 1 then
+    generates the world of seed 1 at the small scale. The staff password is
+    set as the loader reads it."""
+    monkeypatch.setenv("HA_STAFF_PASSWORD", PASSWORD)
+    first = demo.DEMO_STEPS[0]
+    assert first.command == "generate_world"
+    assert first.arguments == ("--seed", "1", "--scale", "full", "--out", demo.FOLDER)
+    small = dataclasses.replace(
+        first, arguments=("--seed", "1", "--scale", "small", "--out", demo.FOLDER)
+    )
+    monkeypatch.setattr(command, "DEMO_STEPS", (small, *demo.DEMO_STEPS[1:]))
+
+
+def load_demo(folder: Path, *flags: str) -> Ran:
+    """Run `load_demo` on `folder`, as `manage.py` does."""
+    return run("load_demo", folder, *flags)
+
+
+def gained(ran: Ran) -> int:
+    """How many audit entries a load that ended well said its company
+    gained."""
+    assert ran.exit_code == 0, ran.output
+    found = GAINED.search(ran.output.splitlines()[-1])
+    assert found is not None, ran.output
+    return int(found.group(1))
+
+
+def pending(company_id: UUID) -> list[str]:
+    """The commands of every proposal of the company that waits, sorted."""
+    set_company(company_id)
+    return sorted(
+        Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
+    )
+
+
+def the_seed(folder: Path, company_id: UUID) -> str:
+    """The last step by itself, as `load_demo` calls it: what it printed.
+    It must end well."""
+    ran = run("seed_close_desk", folder, *STEPS[3][1])
+    assert ran.exit_code == 0, ran.output
+    set_company(company_id)
+    return ran.output.strip()
+
+
+@pytest.mark.django_db
+def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitors(
+    tmp_path: Path, small_demo: None
+) -> None:
+    """protects=a hosted copy that holds what the first 55 steps loaded
+    gains the month that waits at the close desk at its next load, with
+    its seven steps proposed and nothing carried out; and no release after
+    that fails at the steps because of what a visitor did with them;
+    fails_when=the four steps are not the last four, fail on the 55's
+    database, prepare another month, carry anything out, or execute
+    another number of commands than the events give; or a later load
+    executes anything on a copy nobody touched; or a whole load exits
+    other than 0 where a visitor approved every step, approved three and
+    rejected the rest, or rejected all; or the month does not wait again
+    with new proposals after its steps were rejected;
+    no_claim=seed 1 at the small scale, in one process; the full world, a
+    new process and a new disk for each load are scripts/check_prod.sh's;
+    the commands are called as the page calls them, not through a browser;
+    the visitor is the world's admin.
+    """
+    folder = tmp_path / "world"
+
+    # 1. What a hosted copy holds today: the first 55 steps and nothing
+    # more. No preparation, no agent of that name, no ledger for the third
+    # association, and four proposals that wait.
+    ran = load_demo(folder, "--steps", str(BEFORE))
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines()[-1].startswith(
+        f"load_demo: the first {BEFORE} of {ALL} steps ran; "
+    )
+    world, ids = read_world(folder), read_id_map(folder)
+    assert (world["seed"], world["scale"]) == (1, "small")
+    company_id = UUID(ids["company"])
+    association_id = UUID(ids["associations"][ASSOCIATION])
+    set_company(company_id)
+    assert not ClosePreparation.objects.exists()
+    assert not Agent.objects.filter(name=AGENT_NAME).exists()
+    assert not Fund.objects.filter(association_id=association_id).exists()
+    assert pending(company_id) == WAITING_BEFORE
+
+    # 2. The next release: the whole list on that database. The 55 are
+    # found there, but for the matchings; the last four steps execute.
+    ran = load_demo(folder)
+    executed = close_desk_commands(folder)
+    assert gained(ran) == MATCHINGS + executed
+    lines = ran.output.splitlines()
+    assert lines[-5:-1] == [
+        f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
+        f"{' '.join(arguments)}"
+        for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
+    ]
+    assert lines[-1] == (
+        f"load_demo: all {ALL} steps ran; the company gained "
+        f"{MATCHINGS + executed} audit entries"
+    )
+    # The month waits: one preparation, its seven steps proposed in order
+    # by the close agent, and nothing of the close carried out.
+    set_company(company_id)
+    (first,) = ClosePreparation.objects.select_related("period")
+    assert (first.association_id, first.period.first_day.isoformat()[:7]) == (
+        association_id,
+        MONTH,
+    )
+    assert (first.number, first.outcome, first.reason) == (1, "prepared", None)
+    assert [step["command"] for step in first.steps] == SEVEN
+    proposals = proposals_of(first)
+    assert [proposal.command_name for proposal in proposals] == SEVEN
+    assert {proposal.status for proposal in proposals} == {"pending"}
+    agent = Agent.objects.get(name=AGENT_NAME)
+    assert {proposal.proposed_by_agent_id for proposal in proposals} == {agent.id}
+    nothing = {"matches": 0, "bank_items": 0, "reconciliations": 0, "closed": []}
+    assert carried_out(association_id) == nothing
+    assert pending(company_id) == sorted([*WAITING_BEFORE, *CLOSE_STEPS_SORTED])
+
+    # 3. The release after that executes nothing at all, and the month is
+    # as it was; and so does the last step by itself.
+    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    set_company(company_id)
+    assert preparations(association_id) == [first]
+    assert the_seed(folder, company_id) == (
+        f"{ASSOCIATION} {MONTH}: not prepared: {STEPS_WAIT}"
+    )
+    assert carried_out(association_id) == nothing
+
+    # 4. What a visitor may have done before a release, each time on the
+    # demo as it was loaded. The visitor is the world's admin.
+    (admin_key,) = [row["key"] for row in world["staff"] if row["role"] == "admin"]
+    admin = staff_actor(UUID(ids["staff"][admin_key]))
+
+    def whole_load() -> int:
+        """A whole load on the database as it is: it ends well, and no
+        loader, replay, budget or document executes a command."""
+        count = gained(load_demo(folder, "--expect-replay"))
+        set_company(company_id)
+        return count
+
+    def january() -> str:
+        return str(
+            Period.objects.values_list("status", flat=True).get(
+                association_id=association_id, first_day=f"{MONTH}-01"
+            )
+        )
+
+    # A visitor approved every step: the month is closed, and the load
+    # executes nothing.
+    with rolled_back(company_id):
+        approve_steps(admin, first, 7)
+        assert january() == "closed"
+        assert whole_load() == 0
+        assert preparations(association_id) == [first]
+        assert the_seed(folder, company_id) == (
+            f"{ASSOCIATION} {MONTH}: not prepared: {MONTH} is not its earliest "
+            "open month"
+        )
+        assert pending(company_id) == WAITING_BEFORE
+
+    # A visitor approved three steps and left four: they still wait, and
+    # the load executes nothing.
+    with rolled_back(company_id):
+        approve_steps(admin, first, 3)
+        assert whole_load() == 0
+        assert preparations(association_id) == [first]
+        assert [proposal.status for proposal in proposals_of(first)] == [
+            "approved"
+        ] * 3 + ["pending"] * 4
+
+    # A visitor approved three and rejected the rest: the load prepares the
+    # four steps still needed, as number 2, with new proposals: four
+    # proposals and the log.
+    with rolled_back(company_id):
+        approve_steps(admin, first, 3)
+        assert reject_pending(admin, first) == 4
+        assert whole_load() == 4 + 1
+        _, second = preparations(association_id)
+        assert (second.number, second.outcome) == (2, "prepared")
+        assert [step["command"] for step in second.steps] == SEVEN[3:]
+        assert {proposal.status for proposal in proposals_of(second)} == {"pending"}
+        assert january() == "open"
+        # And the load after that executes nothing.
+        assert whole_load() == 0
+        assert len(preparations(association_id)) == 2
+
+    # A visitor rejected every step: the month waits again, with seven new
+    # proposals, as number 2.
+    with rolled_back(company_id):
+        assert reject_pending(admin, first, "not now") == 7
+        assert pending(company_id) == WAITING_BEFORE
+        assert whole_load() == 7 + 1
+        _, second = preparations(association_id)
+        assert (second.number, second.outcome) == (2, "prepared")
+        assert [step["command"] for step in second.steps] == SEVEN
+        again: list[Any] = proposals_of(second)
+        assert {proposal.status for proposal in again} == {"pending"}
+        assert not {proposal.id for proposal in again} & {
+            proposal.id for proposal in proposals
+        }
+        assert {proposal.status for proposal in proposals_of(first)} == {"rejected"}
+        assert carried_out(association_id) == nothing
+        assert pending(company_id) == sorted([*WAITING_BEFORE, *CLOSE_STEPS_SORTED])
+        assert whole_load() == 0
+
+    # The visits are undone, and the demo is as it was loaded.
+    assert preparations(association_id) == [first]
+    assert {proposal.status for proposal in proposals_of(first)} == {"pending"}
+    assert carried_out(association_id) == nothing

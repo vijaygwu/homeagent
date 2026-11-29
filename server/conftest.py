@@ -716,6 +716,22 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         system_actor(company_id),
     )["draft_id"]
+    # M4 agent 5, first piece. The close agent's preparation of the second
+    # association's open February 2025, as the fixture's last command: the
+    # system actor logs that the month needs a person, with the reason
+    # `not_tied`, as number 1. It makes no proposal.
+    executed(
+        "log_close_preparation",
+        {
+            "association_id": closed_association_id,
+            "period": "2025-02",
+            "number": 1,
+            "outcome": "needs_person",
+            "reason": "not_tied",
+            "steps": [],
+        },
+        system_actor(company_id),
+    )
     return CompanyData(
         id=company_id,
         name=name,

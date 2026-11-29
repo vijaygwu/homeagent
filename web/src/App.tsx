@@ -10,6 +10,7 @@ import { Bills } from "./pages/Bills";
 import { BoardPacket } from "./pages/BoardPacket";
 import { BoardPackets } from "./pages/BoardPackets";
 import { BoardReports } from "./pages/BoardReports";
+import { CloseDesk } from "./pages/CloseDesk";
 import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
@@ -83,6 +84,10 @@ export function App() {
       <Route
         path="/associations/:associationId/bank"
         element={signedInPage(<Bank />)}
+      />
+      <Route
+        path="/associations/:associationId/close"
+        element={signedInPage(<CloseDesk />)}
       />
       <Route
         path="/associations/:associationId/owners"
