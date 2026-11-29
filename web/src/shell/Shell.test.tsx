@@ -27,18 +27,19 @@ const MAIN_LINKS = [
   ["Audit log", "/audit"],
 ];
 
-// The seven tabs of an association, in order, with their addresses.
+// The eight tabs of an association, in order, with their addresses.
 const TAB_LINKS = [
   ["Trial balance", `${UNDER}/trial-balance`],
   ["Bills", `${UNDER}/bills`],
   ["Bank", `${UNDER}/bank`],
+  ["Close", `${UNDER}/close`],
   ["Statements", `${UNDER}/statements`],
   ["Packets", `${UNDER}/board-packets`],
   ["Owners", `${UNDER}/owners`],
   ["Documents", `${UNDER}/documents`],
 ];
 
-// The seventeen routes of the staff app that draw a page inside the shell:
+// The eighteen routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -48,6 +49,8 @@ const ROUTES: [string, string, string | null, string][] = [
   [`${UNDER}/trial-balance`, "Associations", "Trial balance", "Trial balance"],
   [`${UNDER}/bills`, "Associations", "Bills", "Bills"],
   [`${UNDER}/bank`, "Associations", "Bank", "Bank reconciliation"],
+  // The close desk, with the tab after Bank.
+  [`${UNDER}/close`, "Associations", "Close", "Close desk"],
   [`${UNDER}/owners`, "Associations", "Owners", "Owners"],
   [`${UNDER}/statements`, "Associations", "Statements", "Statements"],
   [`${UNDER}/board-packets`, "Associations", "Packets", "Board packets"],
@@ -127,7 +130,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its eight links and one of them marked, the seven tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its eight links and one of them marked, the eight tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
