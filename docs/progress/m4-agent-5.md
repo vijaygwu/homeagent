@@ -294,7 +294,25 @@ On the word of the founder's session, which approves no merge into `main`. `main
 - With `c1` on `main`, what this piece leaves undone shows more: the close agent's runs are not on the Agents page, and the seven proposals of a close lead to the audit log from the Work page (`server/work/items.py`, `page_of`), where the other three agents' lead to the page they are decided on. This piece's table forbids both files. See item 5 under "For the founder to decide".
 - The session's working directory was reported as another piece's checkout while the join was made. Nothing was read or run there: every command of the join ran in this worktree.
 
-**5. The gates after the join** are recorded here when they have run: PENDING
+**5. The gates after the join**, from a clean state at `8504f5f` with a clean working tree, `ANTHROPIC_API_KEY` exported empty, the default of 4 workers, and another piece's gate running in its own Compose project at the same time. For comparison, `main` at `6961723` has 2,085 server tests, 393 screen tests in 28 files and 33 browser tests.
+
+| Command | Exit | Time |
+|---|---|---|
+| `make down` | 0 | 4 seconds |
+| `git clean -Xdf -- server web` | 0 | under a second |
+| `docker compose --profile tools build --no-cache` | 0 | 97 seconds |
+| `make up` | 0 | 22 seconds |
+| `make check` | 0 | 1,476 seconds |
+| `make check-prod` | 0 | 209 seconds |
+| `make check-years SCALE=small` | 0 | 171 seconds |
+| `make down` | 0 | 3 seconds |
+
+- `make check` printed `server tests: 2139 collected, 2110 passed side by side, 29 passed one after another`: 54 more than `main`'s 2,085, one of them among the 29, this piece's test of two runs at once. No test failed side by side, and none was run a second time. Then **427 screen tests in 30 files**, 34 more than `main`'s 393 in two more files; the first run of the browser files, **33 passed**, as on `main`, from the 17 spec files under `web/e2e/` and no other; `scripts/check_close_desk.sh`, which printed `assoc-003 2025-01: prepared as number 1, 7 steps proposed` and, for the seed run again, that the steps wait; the close desk's own file, **1 passed**; and `scripts/check_close_desk_closed.sh`, with `all 52 checks hold`, `all 36 checks hold` and `January 2025 of assoc-003 was closed by an accountant, who approved each of the seven steps`. `var/look/` then held 29 photographs: `c1`'s 27, and `28` and `29`, and `28` was looked at again and is as before the join.
+- `make check-prod`: 59 steps, each load ending `load_demo: all 59 steps ran`; **the three loads gained 25,790, 28 and 0 audit entries**, as before the join; **eleven proposals wait**; January 2025 of `assoc-003` is open with no match, no reconciliation and no bank's item; the browser's sign-in, 1 passed.
+- `make check-years SCALE=small`: `4 shards: 3 associations, 72 months closed, 6 years closed`, `the summary holds`, and `assoc-002` run again executed 0 commands.
+- No container was killed for memory, and no Docker setting was changed.
+
+Not verified in the join: `make check-years SCALE=full`, which the founder's session runs; the waiting desk on the production stack, which was looked at before the join and not again; the hosted demo; and `make check JOBS=1`, which was not run.
 
 ## One read of the desk's endpoint at full scale
 
