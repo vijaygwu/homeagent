@@ -3,7 +3,7 @@
 // app at a page's address and compares the whole text of `main` with text
 // written out below, which is what the page said on the commit the branch
 // was cut from, 63ea868: the tests were first run against that commit.
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -190,6 +190,22 @@ const TRIAL_BALANCE: TrialBalanceData = {
           closing_credit_cents: 14000000,
         },
       ],
+      groups: [
+        {
+          type: "asset",
+          debit_cents: 1000000,
+          credit_cents: 0,
+          closing_debit_cents: 14000000,
+          closing_credit_cents: 0,
+        },
+        {
+          type: "equity",
+          debit_cents: 0,
+          credit_cents: 1000000,
+          closing_debit_cents: 0,
+          closing_credit_cents: 14000000,
+        },
+      ],
       debit_cents: 1000000,
       credit_cents: 1000000,
       closing_debit_cents: 14000000,
@@ -222,6 +238,22 @@ const TRIAL_BALANCE: TrialBalanceData = {
           closing_credit_cents: 100000000,
         },
       ],
+      groups: [
+        {
+          type: "asset",
+          debit_cents: 100000000,
+          credit_cents: 0,
+          closing_debit_cents: 100000000,
+          closing_credit_cents: 0,
+        },
+        {
+          type: "equity",
+          debit_cents: 0,
+          credit_cents: 100000000,
+          closing_debit_cents: 0,
+          closing_credit_cents: 100000000,
+        },
+      ],
       debit_cents: 100000000,
       credit_cents: 100000000,
       closing_debit_cents: 100000000,
@@ -232,9 +264,9 @@ const TRIAL_BALANCE: TrialBalanceData = {
   closing_credit_cents: 114000000,
 };
 
-// protects=the trial balance page says what it said before the look, word for word;
-// fails_when=a word, a label or a count is added to, taken from or changed in the page;
-// no_claim=requests are stubbed; the tabs above `main` are the shell's and are not compared here.
+// protects=the trial balance page says the words docs/specs/u2-bills-and-trial-balance.md gives it, and no other: its month in words between the links to the months beside it, its accounts in groups with their totals, and an account's entries under it when it is opened;
+// fails_when=a word, a label or a count is added to, taken from or changed in the page, or the page holds a line of links again;
+// no_claim=requests are stubbed; the tabs above `main` are the shell's and are not compared here; one account is opened, not every one.
 test("the trial balance page says what it said before the look", async () => {
   stubFetch({
     ...SESSION,
@@ -248,65 +280,137 @@ test("the trial balance page says what it said before the look", async () => {
       }),
     [`GET /api/associations/${ASSOCIATION_ID}/trial-balance`]: () =>
       json(200, TRIAL_BALANCE),
+    [`GET /api/associations/${ASSOCIATION_ID}/accounts/1500/entries`]: (
+      request,
+    ) =>
+      new URL(request.url).searchParams.get("cursor") === null
+        ? json(200, {
+            items: [
+              {
+                id: "01960000-0000-7000-8000-0000000000e1",
+                entry_date: "2025-02-01",
+                memo: "Assessment 2025-02",
+                unit_label: "101",
+                vendor_name: null,
+                debit_cents: 100000000,
+                credit_cents: 0,
+                posted_by: "system",
+              },
+            ],
+            next_cursor: "after-one",
+          })
+        : json(500, { detail: "figure too large" }),
   });
   renderAt(`/associations/${ASSOCIATION_ID}/trial-balance`, <App />);
 
   expect(await screen.findByText("In balance")).toBeTruthy();
+  // The association's name is not among the words: it stands in the header
+  // above the tabs, outside `main`.
+  const head = [
+    "Trial balance",
+    "Previous month",
+    "Month",
+    "January 2025",
+    "February 2025",
+    "March 2025",
+    "Next month",
+    "Closed",
+    "Operating fund",
+    "Code",
+    "Account",
+    "Opening",
+    "Debits",
+    "Credits",
+    "Closing debit",
+    "Closing credit",
+    "Assets",
+    "1000",
+    "Operating cash",
+    "130,000.00 Dr",
+    "10,000.00",
+    "140,000.00",
+    "Total assets",
+    "10,000.00",
+    "140,000.00",
+    "Fund balance",
+    "3000",
+    "Operating fund balance",
+    "130,000.00 Cr",
+    "10,000.00",
+    "140,000.00",
+    "Total fund balance",
+    "10,000.00",
+    "140,000.00",
+    "Total",
+    "10,000.00",
+    "10,000.00",
+    "140,000.00",
+    "140,000.00",
+    "Reserve fund",
+    "Code",
+    "Account",
+    "Opening",
+    "Debits",
+    "Credits",
+    "Closing debit",
+    "Closing credit",
+    "Assets",
+    "1500",
+    "Reserve cash",
+    "1,000,000.00",
+    "1,000,000.00",
+  ];
+  const foot = [
+    "Total assets",
+    "1,000,000.00",
+    "1,000,000.00",
+    "Fund balance",
+    "3500",
+    "Replacement fund balance",
+    "1,000,000.00",
+    "1,000,000.00",
+    "Total fund balance",
+    "1,000,000.00",
+    "1,000,000.00",
+    "Total",
+    "1,000,000.00",
+    "1,000,000.00",
+    "1,000,000.00",
+    "1,000,000.00",
+    "In balance",
+  ];
+  expect(mainText()).toBe([...head, ...foot].join(""));
+  // Neither a line of links nor the link it held, and no line with the
+  // association's name.
+  const main = screen.getByRole("main");
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
+  expect(within(main).queryByRole("link", { name: "Associations" })).toBeNull();
+
+  // With Reserve cash opened to its entries of the month.
+  await userEvent.click(screen.getByRole("button", { name: "Reserve cash" }));
+  await screen.findByRole("table", { name: "Entries of 1500 Reserve cash" });
+  const entries = [
+    "Day",
+    "Entry",
+    "Debit",
+    "Credit",
+    "Posted by",
+    "Feb 1, 2025",
+    "Assessment 2025-02 · Unit 101",
+    "1,000,000.00",
+    "system",
+  ];
+  expect(mainText()).toBe([...head, ...entries, "Load more", ...foot].join(""));
+  // And when a further page of them cannot be read.
+  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await within(main).findByRole("alert");
   expect(mainText()).toBe(
     [
-      "Trial balance",
-      "Associations",
-      "Abbott Townhomes",
-      "Month",
-      "2025-01",
-      "2025-02",
-      "2025-03",
-      "Closed",
-      "Operating fund",
-      "Code",
-      "Account",
-      "Opening",
-      "Debits",
-      "Credits",
-      "Closing debit",
-      "Closing credit",
-      "1000",
-      "Operating cash",
-      "130,000.00 Dr",
-      "10,000.00",
-      "140,000.00",
-      "3000",
-      "Operating fund balance",
-      "130,000.00 Cr",
-      "10,000.00",
-      "140,000.00",
-      "Total",
-      "10,000.00",
-      "10,000.00",
-      "140,000.00",
-      "140,000.00",
-      "Reserve fund",
-      "Code",
-      "Account",
-      "Opening",
-      "Debits",
-      "Credits",
-      "Closing debit",
-      "Closing credit",
-      "1500",
-      "Reserve cash",
-      "1,000,000.00",
-      "1,000,000.00",
-      "3500",
-      "Replacement fund balance",
-      "1,000,000.00",
-      "1,000,000.00",
-      "Total",
-      "1,000,000.00",
-      "1,000,000.00",
-      "1,000,000.00",
-      "1,000,000.00",
-      "In balance",
+      ...head,
+      ...entries,
+      "Could not load the entries. Try again",
+      ...foot,
     ].join(""),
   );
 });
@@ -322,6 +426,10 @@ function bill(number: number, status: Bill["status"]): Bill {
     invoice_date: "2025-01-20",
     description: "January mowing",
     amount_cents: 1250000,
+    account:
+      number === 3
+        ? { code: "7100", name: "Roofing" }
+        : { code: "6100", name: "Landscaping" },
     fund: number === 3 ? "reserve" : "operating",
     status,
     approval:
@@ -348,9 +456,9 @@ function bill(number: number, status: Bill["status"]): Bill {
   };
 }
 
-// protects=the bills page says what it said before the look, word for word, with a row's form open;
-// fails_when=a word, a label or a count is added to, taken from or changed in the page;
-// no_claim=requests are stubbed; one form of one row is opened, not every one.
+// protects=the bills page says the words docs/specs/u2-bills-and-trial-balance.md gives it, and no other: its three figures, its list with each bill's account and its day in words, and a confirmation that is open, to approve and to pay, before a day is chosen and with the balance shown;
+// fails_when=a word, a label or a count is added to, taken from or changed in the page, or the page holds a line of links again;
+// no_claim=requests are stubbed; a confirmation for one bill of each kind is opened, not one for several, and no run is sent.
 test("the bills page says what it said before the look", async () => {
   stubFetch({
     ...SESSION,
@@ -359,71 +467,192 @@ test("the bills page says what it said before the look", async () => {
         items: [bill(1, "open"), bill(2, "approved"), bill(3, "paid")],
         next_cursor: "after-three",
       }),
+    [`GET /api/associations/${ASSOCIATION_ID}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 1, amount_cents: 1250000 },
+        approved: { count: 1, amount_cents: 1250000 },
+        waiting: { count: 2, amount_cents: 2500000 },
+      }),
+    [`GET /api/associations/${ASSOCIATION_ID}/cash`]: () =>
+      json(200, {
+        on: "2025-02-05",
+        accounts: [
+          {
+            fund: { code: "operating", name: "Operating fund" },
+            account: { code: "1000", name: "Operating cash" },
+            bank_account: {
+              id: "01960000-0000-7000-8000-0000000000f1",
+              name: "Operating account",
+            },
+            balance_cents: 26403293,
+            spare_cents: 1000000,
+          },
+          {
+            fund: { code: "reserve", name: "Reserve fund" },
+            account: { code: "1500", name: "Reserve cash" },
+            bank_account: null,
+            balance_cents: 78442494,
+            spare_cents: 78442494,
+          },
+        ],
+      }),
   });
   renderAt(`/associations/${ASSOCIATION_ID}/bills`, <App />);
 
   expect(await screen.findByText("LS-2025-003")).toBeTruthy();
-  const head = [
+  const top = [
     "Bills",
-    "Associations · Trial balance",
+    "Needs a person",
+    "25,000.00",
+    "2 bills",
+    "To approve",
+    "12,500.00",
+    "1 bill",
+    "To pay",
+    "12,500.00",
+    "1 bill",
+  ];
+  const head = [
     "Status",
-    "All",
+    "Needs a person",
     "Open",
     "Approved",
     "Paid",
+    "All",
     "Invoice date",
     "Vendor",
     "Invoice number",
     "Description",
+    "Account",
     "Fund",
     "Amount",
     "Status",
     "Action",
   ];
   const second = [
-    "2025-01-20",
+    "Jan 20, 2025",
     "Evergreen Landscaping",
     "LS-2025-002",
     "January mowing",
+    "6100 Landscaping",
     "Operating",
     "12,500.00",
     "Approved",
     "Pay",
   ];
   const third = [
-    "2025-01-20",
+    "Jan 20, 2025",
     "Evergreen Landscaping",
     "LS-2025-003",
     "January mowing",
+    "7100 Roofing",
     "Reserve",
     "12,500.00",
     "Paid",
   ];
   const first = [
-    "2025-01-20",
+    "Jan 20, 2025",
     "Evergreen Landscaping",
     "LS-2025-001",
     "January mowing",
+    "6100 Landscaping",
     "Operating",
     "12,500.00",
     "Open",
+    "Approve",
   ];
   expect(mainText()).toBe(
-    [...head, ...first, "Approve", ...second, ...third, "Load more"].join(""),
+    [...top, ...head, ...first, ...second, ...third, "Load more"].join(""),
   );
+  // Neither a line of links nor the links it held, and no line with the
+  // association's name.
+  const main = screen.getByRole("main");
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
+  expect(within(main).queryByRole("link", { name: "Associations" })).toBeNull();
+  expect(
+    within(main).queryByRole("link", { name: "Trial balance" }),
+  ).toBeNull();
 
-  // With the first row's form open.
+  // With the confirmation to approve the first bill open, in the place of
+  // the filter and the list.
+  const confirmed = [
+    "Vendor",
+    "Invoice number",
+    "Account",
+    "Fund",
+    "Amount",
+    "Evergreen Landscaping",
+  ];
   await userEvent.click(screen.getByRole("button", { name: "Approve" }));
   expect(mainText()).toBe(
     [
-      ...head,
-      ...first,
+      ...top,
+      "Approve 1 bill",
       "Approved on",
+      ...confirmed,
+      "LS-2025-001",
+      "6100 Landscaping",
+      "Operating",
+      "12,500.00",
+      "Total",
+      "12,500.00",
       "Record approval",
       "Cancel",
-      ...second,
-      ...third,
-      "Load more",
+    ].join(""),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(mainText()).toBe(
+    [...top, ...head, ...first, ...second, ...third, "Load more"].join(""),
+  );
+
+  // With the confirmation to pay the second bill open: before a day is
+  // chosen, and with what the cash account holds on the day.
+  await userEvent.click(screen.getByRole("button", { name: "Pay" }));
+  const paying = [
+    ...top,
+    "Pay 1 bill",
+    "Paid on",
+    "Method",
+    "Check",
+    "Bank transfer",
+    "Check number",
+    ...confirmed,
+    "LS-2025-002",
+    "6100 Landscaping",
+    "Operating",
+    "12,500.00",
+    "Total",
+    "12,500.00",
+  ];
+  expect(mainText()).toBe(
+    [
+      ...paying,
+      "Choose the day of payment to see what the account holds.",
+      "Record payment",
+      "Cancel",
+    ].join(""),
+  );
+  fireEvent.change(screen.getByLabelText("Paid on"), {
+    target: { value: "2025-02-05" },
+  });
+  await within(main).findByText("Operating cash");
+  expect(mainText()).toBe(
+    [
+      ...paying,
+      "Operating cash",
+      "Operating account",
+      "Balance in the books on Feb 5, 2025",
+      "264,032.93",
+      "Available from that day on",
+      "10,000.00",
+      "To pay, 1 bill",
+      "12,500.00",
+      "Balance after",
+      "251,532.93",
+      "This account cannot cover 12,500.00 from Feb 5, 2025 on. The ledger refuses a payment it cannot cover.",
+      "Record payment",
+      "Cancel",
     ].join(""),
   );
 });

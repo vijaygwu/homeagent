@@ -145,8 +145,11 @@ button:disabled {
 }
 
 /* A button in a row of a table is smaller and casts no shadow. The one a
-   row offers stands on the primary tint, so that a table of fifty rows is
-   not a column of filled buttons; a form's own button is filled there too. */
+   row offers stands on the surface with a border and words in the primary
+   value, so that a table of fifty rows is not a column of filled buttons,
+   and is filled under the pointer. It never stands on a tint: a tint is
+   the ground of a pill, which has no border and is fully round. A form's
+   own button is filled there too. */
 td button,
 td button.primary,
 td button[type="submit"] {
@@ -156,9 +159,15 @@ td button[type="submit"] {
 }
 
 td button.primary {
-  border-color: var(--primary-tint);
-  background: var(--primary-tint);
-  color: var(--primary-ink);
+  border-color: var(--primary);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--primary);
+}
+
+td button.primary:hover:enabled {
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 /* A button that reads as a link: the subject of an email in the inbox. */
@@ -581,6 +590,8 @@ p.in-balance {
 .questionnaire-detail,
 .vendor-search,
 .vendor-figures,
+.bill-figures,
+.cash-card,
 .portal-balance,
 main.signin {
   border: 1px solid var(--line);
@@ -604,6 +615,7 @@ main.signin {
 .statement-receivables,
 .reconciliation-summary,
 .vendor-figures,
+.bill-figures,
 .packet-cover,
 .packet-section {
   margin-bottom: 22px;
@@ -838,14 +850,16 @@ th button.sort:hover {
 }
 
 .reconciliation-summary dt,
-.vendor-figures dt {
+.vendor-figures dt,
+.bill-figures dt {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
 
 .reconciliation-summary dd,
-.vendor-figures dd {
+.vendor-figures dd,
+.bill-figures dd {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
@@ -947,19 +961,23 @@ p.vendor-status {
 }
 
 /* The four figures of a vendor, as the bank's four are drawn, each with a
-   line of small text under it. On a telephone they stand two by two. */
-.vendor-figures {
+   line of small text under it. On a telephone they stand two by two. The
+   three figures of an association's bills are drawn the same way. */
+.vendor-figures,
+.bill-figures {
   padding: 20px 22px;
 }
 
-.vendor-figures dl {
+.vendor-figures dl,
+.bill-figures dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: 16px 24px;
   margin: 0;
 }
 
-.vendor-figures .figure-note {
+.vendor-figures .figure-note,
+.bill-figures .figure-note {
   margin-top: 2px;
   font-size: 12px;
   font-weight: 500;
@@ -999,6 +1017,232 @@ p.vendor-status {
 
 .vendor-bills td:nth-child(4) {
   min-width: 12rem;
+}
+
+/* --- The bills that need a person ----------------------------------------- */
+
+/* The page has no links under its title: the three figures stand apart
+   from it. */
+.bill-figures {
+  margin-top: 18px;
+}
+
+/* What a role may not do, above the list: a quiet line. */
+.bills-note {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The bills have ten columns: a cell is set a little smaller and closer
+   than elsewhere, as a vendor's bills are, and a day stays on one line. */
+.bills th,
+.bills td {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+.bills th:first-child,
+.bills td:first-child {
+  padding-left: 22px;
+}
+
+.bills th:last-child,
+.bills td:last-child {
+  padding-right: 22px;
+}
+
+.bills td {
+  font-size: 14px;
+}
+
+/* The column of ticks is as narrow as its box. */
+.bills .tick {
+  width: 1%;
+  padding-right: 4px;
+}
+
+.tick-box {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
+/* Counted from the row's end, since the column of ticks is not drawn for
+   every role: the invoice date and the account each stay on one line, and
+   what the bill is for breaks where it must and keeps room enough that it
+   does not stand a word to a line. */
+.bills td:nth-last-child(9),
+.bills td:nth-last-child(5) {
+  white-space: nowrap;
+}
+
+.bills td:nth-last-child(6) {
+  min-width: 9rem;
+}
+
+/* Why a person who approved a bill is offered no button: a sentence, and
+   no pill. */
+.approver-note {
+  display: block;
+  min-width: 9rem;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The line above the list when a confirmation has closed: what was done,
+   or what stopped it. The keyboard is put on it, and it shows no outline,
+   since it is no stop of the Tab key. */
+.bills-notice {
+  margin: 0 0 14px;
+}
+
+.bills-notice:focus {
+  outline: none;
+}
+
+.done-line {
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--green-tint);
+  color: var(--green-ink);
+}
+
+/* --- Bills: the confirmation before anything is approved or paid --------- */
+
+/* It stands in the page, in the place of the list: a heading, and one form
+   with its fields, the bills in a card, what the cash account holds, what
+   a run said, and its two buttons. */
+.confirmation > h2 {
+  margin: 0 0 14px;
+}
+
+.confirmation > h2:focus {
+  outline: none;
+}
+
+.confirmation-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+/* A day, a method and a number are fields of one height, so that their
+   labels stand in one line. */
+.confirmation-field {
+  height: 38px;
+}
+
+/* A reference for each bill, in the bill's own row. */
+.bill-reference {
+  width: 100%;
+  min-width: 10rem;
+  padding: 5px 9px;
+}
+
+/* A bill stays on one line: where the table is wider than its card, the
+   card scrolls. */
+.confirmation-bills td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* What each fund's cash account holds on the day of payment: a card for
+   each fund among the bills, side by side where there is room. */
+.cash-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.cash-cards > .status {
+  padding: 0;
+}
+
+.cash-card {
+  flex: 1 1 19rem;
+  min-width: 0;
+  max-width: 32rem;
+  padding: 18px 22px;
+}
+
+.cash-bank {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cash-card dl {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+}
+
+/* A line of the card: what the figure is, and the figure at its right. */
+.cash-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cash-line dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cash-line dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* The balance after the bills is the figure the card is read for. */
+.cash-after {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cash-after dd {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* The account cannot cover the bills: what needs a person, on the amber
+   ground. */
+.cash-warning {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  font-size: 13px;
+  color: var(--amber-ink);
+}
+
+/* What is being sent, and what a run that stopped said, above the two
+   buttons. */
+.sending-line {
+  padding: 0 0 14px;
+}
+
+.confirmation-message {
+  margin-bottom: 14px;
+}
+
+.confirmation-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* --- The invoice inbox: the list in one card, the email in a second ------ */
@@ -1265,6 +1509,81 @@ p.vendor-status {
   background: var(--head);
   font-weight: 600;
   color: var(--ink);
+}
+
+/* --- The trial balance: groups, the month, an account's entries ----------- */
+
+/* A group begins with a heading row and ends with a row of its subtotals,
+   as the sections of a balance sheet are drawn. The rules stand here, after
+   the statements', and name the trial balance: those of a statement, which
+   a board packet of version 1 is drawn with, are as they were. */
+.trial-balance .group-heading th {
+  color: var(--ink);
+}
+
+.trial-balance .group-total td {
+  border-bottom: 1px solid var(--line);
+  background: var(--head);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The month before and the month after stand beside the field that
+   chooses the month, in line with it. */
+.filters .month-link {
+  margin-bottom: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* An account's name opens its entries: it reads as a link, and weighs
+   what a name in a table weighs. */
+.trial-balance .account-name {
+  font-weight: 500;
+}
+
+/* The entries of an account stand under its row, inside the fund's card,
+   set in from the account's code, smaller than the rows around them. */
+.trial-balance .entries-row > td {
+  padding: 4px 22px 16px 54px;
+  background: var(--head);
+}
+
+.entries-panel {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.trial-balance .entries th,
+.trial-balance .entries td {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+/* An entry's day stays on one line, and what the entry was keeps room
+   enough that it does not stand a word to a line. */
+.entry-day {
+  white-space: nowrap;
+}
+
+.entry-text {
+  min-width: 14rem;
+}
+
+.entries-panel > .status {
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.entries-panel > .error {
+  margin: 10px 12px;
+  font-size: 13px;
+}
+
+.entries-panel > .load-more {
+  margin: 10px 12px;
 }
 
 /* The heading of a row reads as the row's label, not as a column's heading. */
@@ -2407,9 +2726,8 @@ table[aria-label="Payments made"] td:first-child {
   background: var(--surface);
 }
 
-/* A message under a row's form or button. */
-.row-form + .error,
-.bills button + .error {
+/* A message under a row's form. */
+.row-form + .error {
   margin-top: 8px;
 }
 
@@ -2669,6 +2987,9 @@ h1 + .list-note {
   .questionnaire-detail,
   .vendor-search,
   .vendor-figures,
+  .bill-figures,
+  .cash-card,
+  .entries-panel,
   .portal-balance,
   main.signin {
     overflow: visible;
@@ -2687,6 +3008,8 @@ h1 + .list-note {
   .document-shown,
   .vendor-search,
   .vendor-figures,
+  .bill-figures,
+  .cash-card,
   .portal-balance {
     padding: 0;
   }
@@ -2735,6 +3058,31 @@ h1 + .list-note {
 
   .board-packet tr {
     break-inside: avoid;
+  }
+
+  /* A trial balance on paper holds its groups, their subtotals and each
+     fund's totals. An account's entries are not printed, though they were
+     open on the screen, nor the links to the month before and after; the
+     month's field is drawn as its words, with no border and no arrow; and
+     an account's name is drawn as words, not as a button. */
+  .trial-balance .entries-row {
+    display: none;
+  }
+
+  .filters .month-link {
+    display: none;
+  }
+
+  .filters .month-select {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .trial-balance .account-name {
+    font-weight: inherit;
+    color: inherit;
   }
 
   /* Of the lender questionnaires the answer sheet is printed and nothing

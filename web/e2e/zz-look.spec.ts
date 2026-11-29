@@ -11,10 +11,15 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// thirty-one screens, three of them in a window of 390 by 844 and the
-// others at 1440 by 960, written to var/look/ at the top of the
-// repository, over what is there. The look is judged by eye from them; no
-// test compares pictures. Of a screen this file checks no more than that
+// thirty-five screens, five of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36` and `37`) and the others at 1440 by 960, written to
+// var/look/ at the top of the repository, over what is there. The numbers
+// `28` and `29` are the close desk's, which its own file writes; `30` to
+// `33` are those of the association in view, and `34` to `37` those of
+// the Bills page and the Trial balance page
+// (docs/specs/u2-bills-and-trial-balance.md, U2-25). The look is judged
+// by eye from them; no test compares pictures. Of a screen this file
+// checks no more than that
 // it shows its heading. Its name puts it after the files that change the
 // world, so that there is a packet and an approved email to photograph,
 // and it issues no command.
@@ -54,6 +59,10 @@ const NAMES = [
   "31-change-association",
   "32-association-header-small",
   "33-tab-after-click",
+  "34-bills-confirmation",
+  "35-trial-balance-entries",
+  "36-bills-small",
+  "37-trial-balance-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -462,6 +471,87 @@ test("photographs the association in view", async ({ page }) => {
   await headerShows(page, name);
   await page.keyboard.press("Shift");
   await photograph(page, "33-tab-after-click");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=U2-25: the founder can look at the confirmation before bills are paid, with what the cash account holds, at an account of the trial balance opened to its entries, and at both pages on a telephone, as they are drawn with the world's data in them;
+// fails_when=the confirmation does not show its heading, its two bills or the card of the cash account, the entries of Operating cash are not fifty or the account's name is not marked as open, a page does not show its heading at 390 by 844, the header does not show the association's name before a photograph, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only; the first two are photographed whole at 1440 wide and the last two as the window shows them; nothing is paid: the confirmation is cancelled.
+test("photographs the confirmation, an account's entries and the two pages on a telephone", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const association = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // The confirmation to pay the two newest approved bills, with a day of
+  // March 2025 chosen and the balance shown.
+  await page.goto(`${under}/bills`);
+  await expect(heading("Bills")).toBeVisible();
+  const approved = page.locator("table.bills tbody tr").filter({
+    has: page.locator(".pill", { hasText: /^Approved$/ }),
+  });
+  await approved.first().waitFor();
+  await approved.nth(0).getByRole("checkbox").check();
+  await approved.nth(1).getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Pay 2 bills", exact: true }).click();
+  const paying = page.locator("section.confirmation");
+  await expect(
+    paying.getByRole("heading", { name: "Pay 2 bills", exact: true }),
+  ).toBeVisible();
+  await expect(paying.locator("table.confirmation-bills tbody tr")).toHaveCount(
+    2,
+  );
+  await paying.getByLabel("Paid on").fill("2025-03-14");
+  await paying.getByLabel("First check number").fill("3001");
+  await expect(
+    paying
+      .locator(".cash-card")
+      .getByRole("heading", { name: "Operating cash" }),
+  ).toBeVisible();
+  await expect(
+    paying.getByText("Balance in the books on Mar 14, 2025", { exact: true }),
+  ).toBeVisible();
+  await headerShows(page, association);
+  await photographWhole(page, "34-bills-confirmation");
+  // Nothing is paid: Cancel brings the list back.
+  await paying.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(paying).toHaveCount(0);
+  await expect(page.locator("table.bills")).toBeVisible();
+
+  // February 2025 with Operating cash open on its first fifty entries.
+  await page.goto(`${under}/trial-balance?period=2025-02`);
+  await expect(heading("Trial balance")).toBeVisible();
+  const operatingCash = page.getByRole("button", {
+    name: "Operating cash",
+    exact: true,
+  });
+  await operatingCash.click();
+  await expect(operatingCash).toHaveAttribute("aria-expanded", "true");
+  const entries = page.getByRole("table", {
+    name: "Entries of 1000 Operating cash",
+  });
+  await expect(entries.locator("tbody tr")).toHaveCount(50);
+  await headerShows(page, association);
+  await photographWhole(page, "35-trial-balance-entries");
+
+  // Both pages on a telephone, as the window shows them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${under}/bills`);
+  await expect(heading("Bills")).toBeVisible();
+  await page.locator("table.bills tbody tr").first().waitFor();
+  await headerShows(page, association);
+  await photograph(page, "36-bills-small");
+
+  await page.goto(`${under}/trial-balance?period=2025-02`);
+  await expect(heading("Trial balance")).toBeVisible();
+  await page.getByRole("table").first().waitFor();
+  await headerShows(page, association);
+  await photograph(page, "37-trial-balance-small");
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });

@@ -5,7 +5,7 @@ import binascii
 import datetime
 import json
 from collections.abc import Iterable
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from django.db import models
@@ -125,7 +125,21 @@ class AuditPage(Schema):
     next_cursor: str | None
 
 
-def actor_labels(entries: Iterable[AuditEntry]) -> dict[UUID, str]:
+class HasActor(Protocol):
+    """Anything that holds an id of its own and an actor: an audit entry,
+    and a line of a journal entry with the actor that posted the entry."""
+
+    @property
+    def id(self) -> UUID: ...
+
+    @property
+    def actor_type(self) -> str: ...
+
+    @property
+    def actor_id(self) -> UUID | None: ...
+
+
+def actor_labels(entries: Iterable[HasActor]) -> dict[UUID, str]:
     """What each of these entries calls its actor, by the entry's id: a
     staff member's email, an agent's name, and `system` for the system
     actor. The audit log and the trail of an agent's run both name an actor

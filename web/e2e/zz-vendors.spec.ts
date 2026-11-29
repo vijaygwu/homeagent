@@ -176,11 +176,13 @@ test("an admin finds a vendor and reads its page against the world's files", asy
   await association.click();
   await expect(page).toHaveURL(new RegExp(`${under}/bills$`));
   await expect(heading(page, "Bills")).toBeVisible();
+  // The vendor's cell is the third: a tick and the invoice date stand
+  // before it.
   const vendor = page
     .locator("table.bills tbody tr")
     .first()
     .locator("td")
-    .nth(1)
+    .nth(2)
     .getByRole("link");
   await expect(vendor).toBeVisible();
   const name = (await vendor.textContent()) ?? "";
