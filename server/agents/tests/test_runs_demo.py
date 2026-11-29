@@ -29,7 +29,9 @@ from world.tests.loading import read_id_map, read_world, run
 FIRST = "assoc-001"
 SECOND = "assoc-002"
 LENDER = "Larkmoor Home Loans"
-ALL = 55
+# The demo's steps: the 55 through the two drafted reports, and the four of
+# the month at the close desk after them, whose agent has no run here.
+ALL = 59
 RUNS = "/api/agent-runs"
 QUEUE = "/api/work/queue"
 
@@ -106,7 +108,7 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
     client = ApiClient()
     assert client.login(admin_email).status_code == 200
 
-    # The six runs, newest first: the last two steps' reports, the 53rd
+    # The six runs, newest first: the 54th and 55th steps' reports, the 53rd
     # step's draft, and the three codings of the inbox.
     listed = _get(client, RUNS)
     assert listed["next_cursor"] is None

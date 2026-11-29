@@ -324,16 +324,16 @@ export function BoardPacket() {
     },
   });
 
+  // A packet is read on its own and printed: this one link leads back to
+  // its list.
   const links = (
     <p className="page-links">
-      <Link to="/associations">Associations</Link>
-      {" · "}
       <Link to={`/associations/${associationId}/board-packets`}>Packets</Link>
     </p>
   );
 
-  /** The page while there is no packet to show: its heading, the two
-   * links, and what is the matter. */
+  /** The page while there is no packet to show: its heading, the link
+   * back, and what is the matter. */
   function without(status: ReactNode) {
     return (
       <section className="board-packet">

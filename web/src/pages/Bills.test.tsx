@@ -1340,10 +1340,12 @@ test("after a lost answer the row waits for the list to be fetched again", async
 // the app routes the link to the page for a signed-in user, who is asked
 // for once.
 test("the associations page links to the bills page at its route", async () => {
+  // A row's one link to a page is its name. Reached by the header's link
+  // from the bills of an association, the name leads to the bills.
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, staff("manager")),
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
           {
@@ -1352,15 +1354,21 @@ test("the associations page links to the bills page at its route", async () => {
             kind: "townhome",
             state: "TX",
             unit_count: 84,
+            waiting: 0,
+            closed_through: null,
+            open_from: null,
+            operating_cash_cents: null,
+            reserve_cash_cents: null,
           },
         ],
-        next_cursor: null,
       }),
     ...reads(() => [OPEN, APPROVED]),
   });
-  const list = renderAt("/associations", <Associations />);
-  const link = await screen.findByRole("link", { name: "Bills" });
+  const list = renderAt("/associations?tab=bills", <Associations />);
+  const link = await screen.findByRole("link", { name: "Abbott Townhomes" });
   expect(link.getAttribute("href")).toBe(PAGE);
+  // The name is the row's one link: no row links to the bills by name.
+  expect(screen.queryByRole("link", { name: "Bills" })).toBeNull();
   list.unmount();
   queryClient.clear();
 

@@ -14,6 +14,7 @@ import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
 import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
+import { CloseDesk } from "./pages/CloseDesk";
 import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
@@ -489,12 +490,21 @@ test("an owner's access is a pill, but for the sentence that begins Invited", as
 // no_claim=requests are stubbed; upper case is the style sheet's, which styles.test.ts reads.
 test("the kind of an association, an outcome and a replaced mark are quiet pills", async () => {
   stubFetch({
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          { ...ASSOCIATION, kind: "townhome", state: "TX", unit_count: 84 },
+          {
+            ...ASSOCIATION,
+            kind: "townhome",
+            state: "TX",
+            unit_count: 84,
+            waiting: 0,
+            closed_through: null,
+            open_from: null,
+            operating_cash_cents: null,
+            reserve_cash_cents: null,
+          },
         ],
-        next_cursor: null,
       }),
   });
   const list = renderAt("/associations", <Associations />);
@@ -502,12 +512,12 @@ test("the kind of an association, an outcome and a replaced mark are quiet pills
   const kind = cellOf("Abbott Townhomes", 1);
   expect(pillIn(kind)).toBe("pill grey kind");
   expect(kind?.textContent).toBe("townhome");
-  // The row's links stay links, with a dot between them, and are no pills.
-  const ledger = cellOf("Abbott Townhomes", 4);
-  expect(ledger?.textContent).toBe(
-    "Trial balance · Bills · Bank · Statements · Packets",
-  );
-  expect(ledger?.querySelector(".pill")).toBeNull();
+  // The row's one link to a page is the name, which stays a link and is no
+  // pill.
+  const name = cellOf("Abbott Townhomes", 0);
+  expect(name?.textContent).toBe("Abbott Townhomes");
+  expect(name?.querySelector("a")?.textContent).toBe("Abbott Townhomes");
+  expect(name?.querySelector(".pill")).toBeNull();
   list.unmount();
   queryClient.clear();
 
@@ -696,4 +706,121 @@ test.each([
   expect(main.className).toBe("signin");
   expect(container.firstElementChild).toBe(main);
   expect(container.querySelector("header, nav, svg")).toBeNull();
+});
+
+// protects=the states of the close desk are pills of the colours the look spec's table gives them: a condition that holds green and one that stops the close amber; a card Waiting, Out of date or Needs a person amber, Closed green, Not used grey; a step Proposed blue, Approved green, Rejected grey; and "In balance" green by the style sheet with no class added;
+// fails_when=one of them is plain text, has another colour, shares its pill with other text, or `p.in-balance` is given a class;
+// no_claim=requests are stubbed; the page's own test holds every word of it.
+test("the states of the close desk are pills of the look's colours", async () => {
+  const period = {
+    label: "2025-01",
+    first_day: "2025-01-01",
+    last_day: "2025-01-31",
+  };
+  const account = {
+    id: "01960000-0000-7000-8000-0000000000d1",
+    name: "Operating account",
+  };
+  const step = (number: number, status: string) => ({
+    number,
+    command: "close_period",
+    proposal_id: `01960000-0000-7000-8000-0000000000e${number}`,
+    status,
+    bank_account: null,
+    line: null,
+  });
+  const preparation = (number: number, state: string, statuses: string[]) => ({
+    id: `01960000-0000-7000-8000-0000000000f${number}`,
+    number,
+    period,
+    outcome: state === "needs_person" ? "needs_person" : "prepared",
+    reason: state === "needs_person" ? "not_tied" : null,
+    prepared_at: "2026-12-01T17:03:11.482913Z",
+    state,
+    steps: statuses.map((status, index) => step(index + 1, status)),
+  });
+  stubFetch({
+    [`GET ${UNDER}/close-desk`]: () =>
+      json(200, {
+        association: ASSOCIATION,
+        month: {
+          period,
+          readiness: "ready",
+          entries: 3,
+          conditions: [
+            { code: "not_tied", holds: true, detail: null, bank_account: null },
+            {
+              code: "not_reconciled",
+              holds: false,
+              detail: account.name,
+              bank_account: account,
+            },
+          ],
+          accounts: [
+            {
+              bank_account: account,
+              statement: {
+                opening_balance_cents: 0,
+                closing_balance_cents: 100,
+                line_count: 0,
+              },
+              lines: { matched: 0, by_rule: 0, to_record: 0, unplaced: 0 },
+              to_record: [],
+              unplaced: [],
+              after: {
+                ledger_balance_cents: 100,
+                deposits_in_transit_cents: 0,
+                outstanding_payments_cents: 0,
+                difference_cents: 0,
+              },
+            },
+          ],
+        },
+        preparations: [
+          preparation(5, "waiting", ["pending"]),
+          preparation(4, "changed", ["pending"]),
+          preparation(3, "not_used", ["approved", "rejected"]),
+          preparation(2, "needs_person", []),
+          preparation(1, "closed", ["approved"]),
+        ],
+      }),
+  });
+  renderPage("close", <CloseDesk />);
+
+  // A condition of the close: alone in its cell.
+  const holds = await screen.findByText("Holds");
+  expect(pillIn(holds.closest("td"))).toBe("pill green");
+  expect(pillIn(screen.getByText("Stops the close").closest("td"))).toBe(
+    "pill amber",
+  );
+  // In balance: green by the style sheet, with no class added.
+  expect(screen.getByText("In balance").className).toBe("in-balance");
+  expect(screen.getByText("In balance").tagName).toBe("P");
+
+  // What a card has come to.
+  for (const [text, colour] of [
+    ["Waiting", "amber"],
+    ["Out of date", "amber"],
+    ["Needs a person", "amber"],
+    ["Closed", "green"],
+    ["Not used", "grey"],
+  ]) {
+    const pill = screen.getByText(text as string);
+    expect(pill.className, text).toBe(`pill ${colour}`);
+    expect(pill.tagName, text).toBe("SPAN");
+    expect(pill.children, text).toHaveLength(0);
+  }
+  // Where a step's proposal stands: alone in its cell.
+  for (const [text, colour] of [
+    ["Proposed", "blue"],
+    ["Approved", "green"],
+    ["Rejected", "grey"],
+  ]) {
+    for (const pill of screen.getAllByText(text as string)) {
+      expect(pillIn(pill.closest("td")), text).toBe(`pill ${colour}`);
+    }
+  }
+  expect(screen.getAllByText("Proposed")).toHaveLength(2);
+  expect(screen.getAllByText("Approved")).toHaveLength(2);
+  expect(screen.getAllByText("Rejected")).toHaveLength(1);
 });

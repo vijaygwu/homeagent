@@ -176,6 +176,8 @@ def expected_counts(world: Json) -> dict[str, int]:
         "questionnaire_answer_sheet": 0,
         # The loader drafts no board report.
         "board_report_draft": 0,
+        # The loader prepares no close.
+        "close_preparation": 0,
     }
 
 

@@ -546,9 +546,17 @@ test("shows the error state when a request fails", async () => {
 
 // Each row of the associations page links to that association's trial
 // balance, and the app routes the link to the page.
-test("each association row links to its trial balance", async () => {
+test("each association's name links to its trial balance", async () => {
+  // The name is a row's one link to a page.
+  const noBooks = {
+    waiting: 0,
+    closed_through: null,
+    open_from: null,
+    operating_cash_cents: null,
+    reserve_cash_cents: null,
+  };
   stubFetch({
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
           {
@@ -557,6 +565,7 @@ test("each association row links to its trial balance", async () => {
             kind: "townhome",
             state: "TX",
             unit_count: 84,
+            ...noBooks,
           },
           {
             id: "01960000-0000-7000-8000-0000000000a2",
@@ -564,23 +573,28 @@ test("each association row links to its trial balance", async () => {
             kind: "condo",
             state: "FL",
             unit_count: 212,
+            ...noBooks,
           },
         ],
-        next_cursor: null,
       }),
   });
   renderAt("/associations", <Associations />);
 
   const row = (await screen.findByText("Baker Condominiums")).closest("tr");
   expect(row).not.toBeNull();
-  const links = screen.getAllByRole("link", { name: "Trial balance" });
-  expect(links.map((link) => link.getAttribute("href"))).toEqual([
-    `/associations/${ASSOCIATION_ID}/trial-balance`,
-    "/associations/01960000-0000-7000-8000-0000000000a2/trial-balance",
+  const links = screen.getAllByRole("link");
+  expect(
+    links.map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["Abbott Townhomes", `/associations/${ASSOCIATION_ID}/trial-balance`],
+    [
+      "Baker Condominiums",
+      "/associations/01960000-0000-7000-8000-0000000000a2/trial-balance",
+    ],
   ]);
   expect(
     within(row as HTMLElement)
-      .getByRole("link", { name: "Trial balance" })
+      .getByRole("link", { name: "Baker Condominiums" })
       .getAttribute("href"),
   ).toBe("/associations/01960000-0000-7000-8000-0000000000a2/trial-balance");
 });

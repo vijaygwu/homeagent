@@ -60,12 +60,17 @@ test("an admin opens the reconciliation of the latest closed month", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
 
-  // Follow "Bank" on the row that holds the association's name.
+  // Follow the association's name on the row that holds it, and then the
+  // tab "Bank".
   const row = page
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
-  await row.getByRole("link", { name: "Bank", exact: true }).click();
+  await row.getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Bank", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/bank$/);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 

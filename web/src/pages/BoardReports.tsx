@@ -570,11 +570,6 @@ export function BoardReports() {
   return (
     <section className="board-reports">
       <h1>Drafted reports</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/board-packets`}>Packets</Link>
-      </p>
       {content()}
     </section>
   );
@@ -602,7 +597,6 @@ export function BoardReports() {
     }
     return (
       <>
-        <h2 className="association-name">{drafts.data.association.name}</h2>
         {drafts.data.items.length === 0 ? (
           <p className="status">No report was drafted yet.</p>
         ) : (

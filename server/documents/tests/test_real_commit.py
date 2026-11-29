@@ -9,6 +9,7 @@ ledger/tests/test_real_commit.py do.
 from typing import Any
 from uuid import uuid4
 
+import pytest
 from django.db import connection, transaction
 
 from actions.execute import execute
@@ -23,6 +24,8 @@ from tenancy.context import set_company
 from tenancy.models import Unit
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_recordings(django_db_blocker: Any) -> None:
     """protects=two recordings of one title at once leave one document;
     fails_when=both are stored, or one ends `duplicate`;

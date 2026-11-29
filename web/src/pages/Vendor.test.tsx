@@ -797,6 +797,9 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
   expect(seen()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
+    // The header above the tabs asks its one reading of the association.
+    // The test gives it no answer, and the header says it could not load.
+    `GET /api/work/associations/${ABBOTT_ID}`,
     `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50`,
     `GET /api/associations/${ABBOTT_ID}/bills/summary`,
     DETAIL,

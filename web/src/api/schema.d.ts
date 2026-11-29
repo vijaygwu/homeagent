@@ -244,6 +244,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/close-desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Close Desk
+         * @description The close desk of one association: its earliest open month, with
+         *     what the close checks, each bank account's lines by their places and
+         *     its figures after the prepared steps; and every preparation, the newest
+         *     first. An association that is not the company's, or has no ledger,
+         *     answers 404. Nothing is written and no lock is taken.
+         */
+        get: operations["agents_close_api_close_desk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/document-search": {
         parameters: {
             query?: never;
@@ -874,6 +898,26 @@ export interface paths {
          * @description Run the log_board_report_draft command as the signed-in staff user.
          */
         post: operations["command_log_board_report_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/log_close_preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Close Preparation
+         * @description Run the log_close_preparation command as the signed-in staff user.
+         */
+        post: operations["command_log_close_preparation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1798,6 +1842,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/work/associations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Associations In View
+         * @description Every association of the company, by name and then id, in one
+         *     answer: what it is, what waits there, where its books stand and what
+         *     its two cash accounts closed its latest closed month with.
+         */
+        get: operations["work_api_associations_in_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work/associations/{association_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Association In View
+         * @description One association, for the header above its tabs: its name, its kind,
+         *     the number of its units and where its books stand. An id that is not
+         *     an association of the company answers 404.
+         */
+        get: operations["work_api_association_in_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work/board": {
         parameters: {
             query?: never;
@@ -2113,6 +2201,68 @@ export interface components {
             limit: number;
             /** Status */
             status?: ("open" | "approved" | "paid" | "waiting") | null;
+        };
+        /**
+         * AssociationInViewOut
+         * @description One association as the header above its tabs shows it.
+         */
+        AssociationInViewOut: {
+            /** Closed Through */
+            closed_through: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hoa" | "condo" | "townhome";
+            /** Name */
+            name: string;
+            /** Open From */
+            open_from: string | null;
+            /** Unit Count */
+            unit_count: number;
+        };
+        /**
+         * AssociationListItemOut
+         * @description One association as the list of the associations shows it: what the
+         *     header shows, and four things more.
+         */
+        AssociationListItemOut: {
+            /** Closed Through */
+            closed_through: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hoa" | "condo" | "townhome";
+            /** Name */
+            name: string;
+            /** Open From */
+            open_from: string | null;
+            /** Operating Cash Cents */
+            operating_cash_cents: number | null;
+            /** Reserve Cash Cents */
+            reserve_cash_cents: number | null;
+            /** State */
+            state: string;
+            /** Unit Count */
+            unit_count: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** AssociationListOut */
+        AssociationListOut: {
+            /** Items */
+            items: components["schemas"]["AssociationListItemOut"][];
         };
         /** AssociationOut */
         AssociationOut: {
@@ -2631,6 +2781,70 @@ export interface components {
              */
             on: string;
         };
+        /** CloseAccountOut */
+        CloseAccountOut: {
+            after: components["schemas"]["CloseAfterOut"] | null;
+            bank_account: components["schemas"]["BankAccountRef"];
+            lines: components["schemas"]["CloseLineCountsOut"];
+            statement: components["schemas"]["CloseStatementOut"] | null;
+            /** To Record */
+            to_record: components["schemas"]["BankLineOut"][];
+            /** Unplaced */
+            unplaced: components["schemas"]["BankLineOut"][];
+        };
+        /**
+         * CloseAfterOut
+         * @description The figures as they will stand once the prepared steps are carried
+         *     out. They are not yet in the books.
+         */
+        CloseAfterOut: {
+            /** Deposits In Transit Cents */
+            deposits_in_transit_cents: number;
+            /** Difference Cents */
+            difference_cents: number;
+            /** Ledger Balance Cents */
+            ledger_balance_cents: number;
+            /** Outstanding Payments Cents */
+            outstanding_payments_cents: number;
+        };
+        /**
+         * CloseConditionOut
+         * @description One thing the close checks, in the close's own order.
+         */
+        CloseConditionOut: {
+            bank_account: components["schemas"]["BankAccountRef"] | null;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "earlier_period_open" | "prior_year_open" | "not_tied" | "not_reconciled";
+            /** Detail */
+            detail: string | null;
+            /** Holds */
+            holds: boolean;
+        };
+        /** CloseDeskOut */
+        CloseDeskOut: {
+            association: components["schemas"]["AssociationRef"];
+            month: components["schemas"]["CloseMonthOut"] | null;
+            /** Preparations */
+            preparations: components["schemas"]["ClosePreparationOut"][];
+        };
+        /** CloseDeskPeriodOut */
+        CloseDeskPeriodOut: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /** Label */
+            label: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
         /**
          * CloseFiscalYearFund
          * @description What one fund's balance took in: the year's revenue less its
@@ -2665,6 +2879,38 @@ export interface components {
             /** Funds */
             funds: components["schemas"]["CloseFiscalYearFund"][];
         };
+        /**
+         * CloseLineCountsOut
+         * @description How many lines of the statement are in each of the four places.
+         */
+        CloseLineCountsOut: {
+            /** By Rule */
+            by_rule: number;
+            /** Matched */
+            matched: number;
+            /** To Record */
+            to_record: number;
+            /** Unplaced */
+            unplaced: number;
+        };
+        /**
+         * CloseMonthOut
+         * @description The association's earliest open month.
+         */
+        CloseMonthOut: {
+            /** Accounts */
+            accounts: components["schemas"]["CloseAccountOut"][];
+            /** Conditions */
+            conditions: components["schemas"]["CloseConditionOut"][];
+            /** Entries */
+            entries: number;
+            period: components["schemas"]["CloseDeskPeriodOut"];
+            /**
+             * Readiness
+             * @enum {string}
+             */
+            readiness: "not_ended" | "no_statement" | "prior_year_open" | "not_tied" | "unplaced_line" | "out_of_balance" | "ready";
+        };
         /** ClosePeriodPayload */
         ClosePeriodPayload: {
             /**
@@ -2688,6 +2934,95 @@ export interface components {
              * Format: uuid
              */
             period_id: string;
+        };
+        /** ClosePreparationOut */
+        ClosePreparationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "prepared" | "needs_person";
+            period: components["schemas"]["CloseDeskPeriodOut"];
+            /** Prepared At */
+            prepared_at: string;
+            /** Reason */
+            reason: ("prior_year_open" | "not_tied" | "unplaced_line" | "out_of_balance") | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "needs_person" | "closed" | "not_used" | "changed" | "waiting";
+            /** Steps */
+            steps: components["schemas"]["CloseStepOut"][];
+        };
+        /** CloseStatementOut */
+        CloseStatementOut: {
+            /** Closing Balance Cents */
+            closing_balance_cents: number;
+            /** Line Count */
+            line_count: number;
+            /** Opening Balance Cents */
+            opening_balance_cents: number;
+        };
+        /**
+         * CloseStepLineOut
+         * @description The fee or interest line a `record_bank_item` step records.
+         */
+        CloseStepLineOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deposit" | "check" | "ach" | "transfer" | "fee" | "interest";
+            /** Line No */
+            line_no: number;
+        };
+        /** CloseStepOut */
+        CloseStepOut: {
+            bank_account: components["schemas"]["BankAccountRef"] | null;
+            /**
+             * Command
+             * @enum {string}
+             */
+            command: "match_bank_statement" | "record_bank_item" | "reconcile_bank_account" | "close_period";
+            line: components["schemas"]["CloseStepLineOut"] | null;
+            /** Number */
+            number: number;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
+        /**
+         * CloseStepPayload
+         * @description One step of a prepared close: the command, and the proposal of it.
+         */
+        CloseStepPayload: {
+            /**
+             * Command
+             * @enum {string}
+             */
+            command: "match_bank_statement" | "record_bank_item" | "reconcile_bank_account" | "close_period";
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
         };
         /** CodeAndNameOut */
         CodeAndNameOut: {
@@ -3035,6 +3370,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["LogBoardReportDraftResult"];
+        };
+        /** Command_log_close_preparation_Body */
+        Command_log_close_preparation_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogClosePreparationPayload"];
+        };
+        /** Command_log_close_preparation_Response */
+        Command_log_close_preparation_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogClosePreparationResult"];
         };
         /** Command_log_invoice_coding_Body */
         Command_log_invoice_coding_Body: {
@@ -4288,6 +4643,41 @@ export interface components {
              * Format: uuid
              */
             draft_id: string;
+        };
+        /** LogClosePreparationPayload */
+        LogClosePreparationPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /** Figures Sha256 */
+            figures_sha256?: string | null;
+            /** Number */
+            number: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "prepared" | "needs_person";
+            /** Period */
+            period: string;
+            /** Reason */
+            reason?: ("prior_year_open" | "not_tied" | "unplaced_line" | "out_of_balance") | null;
+            /** Sheet */
+            sheet?: {
+                [key: string]: unknown;
+            } | null;
+            /** Steps */
+            steps: components["schemas"]["CloseStepPayload"][];
+        };
+        /** LogClosePreparationResult */
+        LogClosePreparationResult: {
+            /**
+             * Preparation Id
+             * Format: uuid
+             */
+            preparation_id: string;
         };
         /** LogInvoiceCodingPayload */
         LogInvoiceCodingPayload: {
@@ -6789,6 +7179,46 @@ export interface operations {
             };
         };
     };
+    agents_close_api_close_desk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseDeskOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     documents_api_search_documents: {
         parameters: {
             query: {
@@ -8358,6 +8788,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_log_board_report_draft_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_log_close_preparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_close_preparation_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_close_preparation_Response"];
                 };
             };
             /** @description Forbidden */
@@ -10817,6 +11316,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorBillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    work_api_associations_in_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociationListOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    work_api_association_in_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociationInViewOut"];
                 };
             };
             /** @description Not Found */

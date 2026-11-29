@@ -98,11 +98,13 @@ def laptop(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
 def hosted(laptop: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """An environment the settings load under with `HA_HTTPS=1`: the four
     secrets have values of the test's own, which do not begin `dev-only-`,
-    and neither the testing switch nor a model key is set."""
+    and neither the testing switch nor a model key nor a Braintrust key is
+    set."""
     for name in SECRETS:
         laptop.setenv(name, f"made-up-for-this-test-{name.lower()}")
     laptop.delenv("HA_TESTING", raising=False)
     laptop.delenv("ANTHROPIC_API_KEY", raising=False)
+    laptop.delenv("BRAINTRUST_API_KEY", raising=False)
     laptop.setenv("HA_HTTPS", "1")
     return laptop
 
@@ -335,3 +337,50 @@ def test_hosted_copy_refuses_a_model_key_and_the_testing_switch(
     module = load_settings()
     assert module.TESTING is True
     assert module.SESSION_COOKIE_SECURE is False
+
+
+def test_hosted_copy_refuses_a_braintrust_key(hosted: pytest.MonkeyPatch) -> None:
+    """protects=a copy on the internet holds no key that sends an eval's
+    calls to be read elsewhere;
+    fails_when=under `HA_HTTPS=1` a Braintrust key that is set and not empty
+    is accepted, the message repeats the key or does not name its variable,
+    an empty key is taken for one, or the key is refused on the laptop;
+    no_claim=the settings file is run afresh in the test's process; what a
+    host is given is not looked at. (T1-9)
+    """
+    key = "made-up-braintrust-key-of-no-account"
+    hosted.setenv("BRAINTRUST_API_KEY", key)
+    message = refusal("BRAINTRUST_API_KEY")
+    assert key not in message
+    # In the model key's words, and naming no other variable of a key.
+    assert message == (
+        "BRAINTRUST_API_KEY is set; HA_HTTPS=1 refuses it, since no key goes on a host"
+    )
+    assert "ANTHROPIC_API_KEY" not in message
+    # An empty key is no key.
+    hosted.setenv("BRAINTRUST_API_KEY", "")
+    assert load_settings().SESSION_COOKIE_SECURE is True
+    hosted.delenv("BRAINTRUST_API_KEY")
+    assert load_settings().SESSION_COOKIE_SECURE is True
+
+    # Without HA_HTTPS the key is accepted, as on the laptop: unset, empty
+    # and 0.
+    hosted.setenv("BRAINTRUST_API_KEY", key)
+    for off in (None, "", "0"):
+        if off is None:
+            hosted.delenv("HA_HTTPS")
+        else:
+            hosted.setenv("HA_HTTPS", off)
+        assert load_settings().SESSION_COOKIE_SECURE is False
+
+    # The project's name is a setting, read from its variable; unset and
+    # empty are no name, and a name is no key: a host may hold one.
+    hosted.delenv("HA_BRAINTRUST_PROJECT", raising=False)
+    assert load_settings().BRAINTRUST_PROJECT == ""
+    hosted.setenv("HA_BRAINTRUST_PROJECT", "")
+    assert load_settings().BRAINTRUST_PROJECT == ""
+    hosted.setenv("HA_BRAINTRUST_PROJECT", "a-made-up-project")
+    assert load_settings().BRAINTRUST_PROJECT == "a-made-up-project"
+    hosted.delenv("BRAINTRUST_API_KEY")
+    hosted.setenv("HA_HTTPS", "1")
+    assert load_settings().BRAINTRUST_PROJECT == "a-made-up-project"

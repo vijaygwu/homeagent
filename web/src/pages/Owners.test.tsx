@@ -10,7 +10,14 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  ADMIN,
+  associationRow,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+} from "../test/helpers";
 import { Owners } from "./Owners";
 
 type Owner = components["schemas"]["OwnerOut"];
@@ -813,38 +820,97 @@ test("shows its loading, failure and empty texts, and loads more", async () => {
 // The associations page links to an association's owners, and that address
 // is a signed-in page of the staff app.
 test("the associations page links to the owners page", async () => {
+  // A row's one link to a page is its name. Reached by the header's link
+  // from the owners of an association, the name leads to the owners; that
+  // page has no line of links, and the side navigation leads back.
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, staff("read_only")),
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          {
+          associationRow({
             id: ASSOCIATION_ID,
             name: "Abbott Townhomes",
             kind: "townhome",
-            state: "TX",
             unit_count: 84,
-          },
+          }),
         ],
-        next_cursor: null,
+      }),
+    [`GET /api/work/associations/${ASSOCIATION_ID}`]: () =>
+      json(200, {
+        id: ASSOCIATION_ID,
+        name: "Abbott Townhomes",
+        kind: "townhome",
+        unit_count: 84,
+        closed_through: null,
+        open_from: null,
       }),
     [LIST]: () => json(200, page([owner(1, "invited")])),
   });
-  renderAt("/associations", <App />);
+  renderAt("/associations?tab=owners", <App />);
 
-  await userEvent.click(await screen.findByRole("link", { name: "Owners" }));
-  expect(await screen.findByRole("heading", { name: "Owners" })).toBeTruthy();
+  // The name is the one link of the row, and leads to the owners.
+  const main = screen.findByRole("main");
+  await userEvent.click(
+    await within(await main).findByRole("link", { name: "Abbott Townhomes" }),
+  );
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Owners" }),
+  ).toBeTruthy();
   const row = await rowOf(owner(1, "invited"));
   // A read-only user reads the list and is offered nothing.
   expect(buttonsIn(row)).toEqual([]);
   expect(seen()).toContain(`${LIST}?limit=50`);
+  // The page has no line of links, and no link to the associations.
+  expect(screen.getByRole("main").querySelector("p.page-links")).toBeNull();
+  expect(
+    within(screen.getByRole("main")).queryByRole("link", {
+      name: "Associations",
+    }),
+  ).toBeNull();
   await userEvent.click(
-    within(screen.getByRole("main")).getByRole("link", {
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
       name: "Associations",
     }),
   );
   expect(
     await screen.findByRole("heading", { name: "Associations" }),
   ).toBeTruthy();
+});
+
+// protects=U1-14: the owners page has no line of links under its title, while it loads, when a read failed and with its rows: the side navigation has the associations, and the address owners sign in at stands right under the title;
+// fails_when=the page shows `p.page-links`, a link named Associations or a line with the association's name in one of the three states;
+// no_claim=requests are stubbed; the page is drawn alone, without the shell that draws the header.
+test("the owners page has no line of links in any state", async () => {
+  const noLine = (state: string) => {
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent, state).toBe("Owners");
+    expect(heading.nextElementSibling?.className, state).toBe("owners-address");
+    expect(document.querySelector("p.page-links"), state).toBeNull();
+    expect(document.querySelector("h2.association-name"), state).toBeNull();
+    expect(screen.queryByRole("link"), state).toBeNull();
+  };
+
+  // While it loads.
+  stubFetch({ [LIST]: () => new Promise<Response>(() => {}) });
+  let view = renderPage();
+  expect(screen.getByText("Loading owners…")).toBeTruthy();
+  noLine("loading");
+  view.unmount();
+  queryClient.clear();
+
+  // When the read failed.
+  stubFetch({ [LIST]: () => json(500, { detail: "Server error" }) });
+  view = renderPage();
+  await screen.findByRole("alert");
+  noLine("failed");
+  view.unmount();
+  queryClient.clear();
+
+  // With its rows.
+  stubFetch({ [LIST]: () => json(200, page([owner(1, "none")])) });
+  renderPage();
+  await rowOf(owner(1, "none"));
+  noLine("loaded");
 });

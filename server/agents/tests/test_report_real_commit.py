@@ -33,6 +33,8 @@ from tenancy.models import Unit
 JANUARY = "2025-01"
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_two_runs_at_once_leave_one_draft_and_one_proposal(
     django_db_blocker: Any,
 ) -> None:

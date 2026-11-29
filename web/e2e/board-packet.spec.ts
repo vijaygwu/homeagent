@@ -146,15 +146,17 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
 
-  // Follow "Packets" on the row that holds the association's name.
+  // Follow the association's name on the row that holds it, and then the
+  // tab "Packets".
   const row = page
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole("cell").nth(4)).toHaveText(
-    "Trial balance · Bills · Bank · Statements · Packets",
-  );
-  await row.getByRole("link", { name: "Packets", exact: true }).click();
+  await row.getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Packets", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Board packets" }),
   ).toBeVisible();
@@ -335,8 +337,9 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   for (const part of notPrinted(page)) {
     await expect(part).toBeVisible();
   }
+  // The link back to the packets and the one to the latest version.
   const links = page.locator(".board-packet a");
-  expect(await links.count()).toBeGreaterThanOrEqual(3);
+  expect(await links.count()).toBeGreaterThanOrEqual(2);
   const breakBefore = (name: string) =>
     section(page, name)
       .locator("h2")
@@ -382,7 +385,8 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   ).toBeVisible();
 
   // Last: the statements page under print media. Its header is not
-  // printed, and its links are: only a packet hides them.
+  // printed, and it has no line of links and no link to print: the tabs
+  // and the side navigation have them, and neither is printed.
   const statements = latest.replace(/\/board-packets\/.*$/, "/statements");
   await page.emulateMedia({ media: "print" });
   await page.goto(statements);
@@ -390,8 +394,6 @@ test("a manager makes three packets of a closed month, reads one and prints it",
     page.getByRole("heading", { level: 1, name: "Statements" }),
   ).toBeVisible();
   await expect(page.locator("header.app-header")).toBeHidden();
-  await expect(page.locator("p.page-links")).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Associations", exact: true }),
-  ).toBeVisible();
+  await expect(page.locator("p.page-links")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
 });

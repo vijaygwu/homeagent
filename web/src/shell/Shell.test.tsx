@@ -1,16 +1,26 @@
 // The shell of the staff's screens (docs/specs/d1-look-of-the-screens.md,
 // D1-1 to D1-4): the side navigation, the tabs of an association and
 // `main`, at every route of the staff app that draws a page.
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
+import { useNavigate } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import appSource from "../App.tsx?raw";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
-import { associationPlace, isAtOrUnder, rowPositionFor } from "./Shell";
+import {
+  ADMIN,
+  associationRow,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+} from "../test/helpers";
+import { associationPlace, isAtOrUnder, rowPositionFor, TABS } from "./Shell";
 import shellSource from "./Shell.tsx?raw";
 
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
+const OTHER_ID = "01960000-0000-7000-8000-0000000000a2";
 const PACKET_ID = "01960000-0000-7000-8000-0000000000c1";
 const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000d1";
 const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
@@ -18,6 +28,30 @@ const VENDOR_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up run's id: its kind, a colon and the id of the row it is read from.
 const RUN_ID = "invoice-coding:01960000-0000-7000-8000-0000000000f1";
 const UNDER = `/associations/${ASSOCIATION_ID}`;
+
+// The header's one request for the association, and what answers it.
+const HEADER_ROUTE = `GET /api/work/associations/${ASSOCIATION_ID}`;
+const ABBOTT = {
+  id: ASSOCIATION_ID,
+  name: "Abbott Townhomes",
+  kind: "townhome",
+  unit_count: 84,
+  closed_through: "2025-02",
+  open_from: "2025-03",
+};
+const BAKER = {
+  id: OTHER_ID,
+  name: "Baker Condominiums",
+  kind: "condo",
+  unit_count: 212,
+  closed_through: null,
+  open_from: null,
+};
+
+/** The header of an association, which stands above the tabs. */
+function header(): HTMLElement {
+  return screen.getByRole("region", { name: "Association in view" });
+}
 
 // The eight links of the side navigation, in order, with their addresses.
 const MAIN_LINKS = [
@@ -31,18 +65,19 @@ const MAIN_LINKS = [
   ["Audit log", "/audit"],
 ];
 
-// The seven tabs of an association, in order, with their addresses.
+// The eight tabs of an association, in order, with their addresses.
 const TAB_LINKS = [
   ["Trial balance", `${UNDER}/trial-balance`],
   ["Bills", `${UNDER}/bills`],
   ["Bank", `${UNDER}/bank`],
+  ["Close", `${UNDER}/close`],
   ["Statements", `${UNDER}/statements`],
   ["Packets", `${UNDER}/board-packets`],
   ["Owners", `${UNDER}/owners`],
   ["Documents", `${UNDER}/documents`],
 ];
 
-// The twenty-one routes of the staff app that draw a page inside the shell:
+// The twenty-two routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -52,6 +87,8 @@ const ROUTES: [string, string, string | null, string][] = [
   [`${UNDER}/trial-balance`, "Associations", "Trial balance", "Trial balance"],
   [`${UNDER}/bills`, "Associations", "Bills", "Bills"],
   [`${UNDER}/bank`, "Associations", "Bank", "Bank reconciliation"],
+  // The close desk, with the tab after Bank.
+  [`${UNDER}/close`, "Associations", "Close", "Close desk"],
   [`${UNDER}/owners`, "Associations", "Owners", "Owners"],
   [`${UNDER}/statements`, "Associations", "Statements", "Statements"],
   [`${UNDER}/board-packets`, "Associations", "Packets", "Board packets"],
@@ -136,7 +173,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its eight links and one of them marked, the seven tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its eight links and one of them marked, the eight tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
@@ -284,15 +321,15 @@ test("the links of both navigations lead to their pages, and the marks follow", 
   expect(marked(side())).toEqual(["Associations"]);
 });
 
-// protects=the shell asks the server nothing: a page makes the requests it made before the look and no other;
-// fails_when=the shell, its navigation or its tabs make a request, for an association's name or for anything else;
+// protects=the shell asks the server nothing but the header's one request on a page of an association: a page makes the requests it made before, and no other is made around it;
+// fails_when=the shell, its navigation or its tabs make a request, the header asks more than its one reading or asks where there is no association, or a page's own requests change;
 // no_claim=two pages, the associations and a trial balance; a request the test does not list fails the test by itself, through stubFetch.
-test("the shell asks the server nothing", async () => {
+test("the shell asks the server nothing but the header's one request", async () => {
   // The associations page: the session's two requests, and the list.
   const first = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": () => json(200, { items: [], next_cursor: null }),
+    "GET /api/work/associations": () => json(200, { items: [] }),
   });
   const page = renderAt("/associations", <App />);
   expect(await screen.findByText("No associations yet")).toBeTruthy();
@@ -302,16 +339,18 @@ test("the shell asks the server nothing", async () => {
   expect(first.seen()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
-    "GET /api/associations?limit=50",
+    "GET /api/work/associations",
   ]);
   page.unmount();
   const { queryClient } = await import("../api/client");
   queryClient.clear();
 
-  // A trial balance: the session's two, the periods and the month.
+  // A trial balance: the session's two, the header's one, and the page's
+  // two, the periods and the month.
   const second = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
+    [HEADER_ROUTE]: () => json(200, ABBOTT),
     [`GET /api${UNDER}/periods`]: () =>
       json(200, {
         items: [
@@ -342,10 +381,18 @@ test("the shell asks the server nothing", async () => {
   renderAt(`${UNDER}/trial-balance`, <App />);
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(screen.getByRole("navigation", { name: "Association" })).toBeTruthy();
+  // The header has its answer: the association's name, above the tabs.
+  expect(
+    await within(header()).findByRole("heading", {
+      level: 2,
+      name: "Abbott Townhomes",
+    }),
+  ).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 25));
   expect(second.seen()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
+    `GET /api/work/associations/${ASSOCIATION_ID}`,
     `GET /api${UNDER}/periods`,
     `GET /api${UNDER}/trial-balance?period=2025-02`,
   ]);
@@ -420,7 +467,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(21);
+  expect(ROUTES).toHaveLength(22);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);
@@ -587,4 +634,237 @@ test("in a row that scrolls the shell brings the marked link into view", async (
   expect(marked(side)).toEqual(["Audit log"]);
   expect(side.scrollLeft).toBe(30);
   expect(moved).toEqual([470, 0, 262]);
+});
+
+// --- The header of an association (docs/specs/u1-the-association-in-view.md) ---
+
+// protects=U1-8 and U1-9: on every page of an association the header stands as the first thing beside the navigation, above the tabs and outside the page, with the way to another association that keeps the tab; where there is no association there is no header, and nothing is asked for one;
+// fails_when=at a route that has tabs the header is missing, is drawn twice, stands after the tabs, inside `main` or inside the app's header, or its link does not lead to the associations with the tab the tabs are marked by; or at a route with no tabs a header is drawn or its reading is asked;
+// no_claim=every request but the session's is answered 500, so the header shows that it could not load; what it shows of an association is held by the header's own tests.
+test.each(ROUTES)(
+  "at %s the header of an association stands above the tabs, or there is none",
+  async (path, _place, tab) => {
+    const seen = stubSessionOnly();
+    const { container } = renderAt(path, <App />);
+    const main = await screen.findByRole("main");
+    const found = container.querySelectorAll("section.association-header");
+    const asked = () =>
+      seen.filter((request) =>
+        request.startsWith("GET /api/work/associations/"),
+      );
+
+    if (tab === null) {
+      expect(found).toHaveLength(0);
+      expect(container.querySelector(".association-header")).toBeNull();
+      expect(
+        screen.queryByRole("region", { name: "Association in view" }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "Change association" }),
+      ).toBeNull();
+      // Long enough for a request that was going to be made to have been
+      // made.
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(asked()).toEqual([]);
+      return;
+    }
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toBe(header());
+    // The first thing in `div.shell-content`: then the tabs, then `main`.
+    const content = container.querySelector("div.shell-content");
+    const tabs = screen.getByRole("navigation", { name: "Association" });
+    expect(Array.from(content?.children ?? [])).toEqual([header(), tabs, main]);
+    expect(main.contains(header())).toBe(false);
+    expect(
+      container.querySelector("header.app-header")?.contains(header()),
+    ).toBe(false);
+
+    // Change association leads to the associations with the tab the tabs
+    // are marked by: the tab of its list for a packet, the drafted reports
+    // and a document.
+    const marks = marked(tabs);
+    expect(marks).toEqual([tab]);
+    const segment = TABS.find((entry) => entry.label === tab)?.segment;
+    expect(segment).toBeTruthy();
+    expect(
+      within(header())
+        .getByRole("link", { name: "Change association" })
+        .getAttribute("href"),
+    ).toBe(`/associations?tab=${segment}`);
+    // The header asked its one reading, for this association.
+    await vi.waitFor(() =>
+      expect(asked()).toEqual([`GET /api/work/associations/${ASSOCIATION_ID}`]),
+    );
+  },
+);
+
+// protects=U1-9: the way to another association carries the tab and nothing else, so that the list opens the same tab of another association and no month, account, packet, document or search of this one;
+// fails_when=the link's address holds anything of the page's own address but the tab: a month, a bank account, a packet's or a document's id, or a search;
+// no_claim=four addresses; every request but the session's is answered 500.
+test.each([
+  [`${UNDER}/trial-balance?period=2025-01`, "trial-balance"],
+  [`${UNDER}/bank?account=${VENDOR_ID}&period=2025-01`, "bank"],
+  [`${UNDER}/board-packets/${PACKET_ID}`, "board-packets"],
+  [`${UNDER}/board-packets/reports`, "board-packets"],
+  [`${UNDER}/documents/${DOCUMENT_ID}?q=pets#s-2`, "documents"],
+])(
+  "at %s Change association leads to the associations with the tab %s alone",
+  async (path, segment) => {
+    stubSessionOnly();
+    renderAt(path, <App />);
+    await screen.findByRole("main");
+    expect(
+      within(header())
+        .getByRole("link", { name: "Change association" })
+        .getAttribute("href"),
+    ).toBe(`/associations?tab=${segment}`);
+  },
+);
+
+// Leads the app to an address as a link would, from outside the pages.
+let lead: (to: string) => void = () => {};
+function Lead() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    lead = navigate;
+  }, [navigate]);
+  return null;
+}
+
+// protects=U1-8: the header asks its reading when an association is entered and not while a person moves between its tabs; it asks for another association when the address names another, and shows no other association's name meanwhile; and it keeps no answer as fresh, so that entering an association again asks again;
+// fails_when=moving through three tabs of one association asks more than once, another association in the address is not asked for or the first one's name stays while its answer is on its way, or going to the list and back into the same association asks nothing;
+// no_claim=requests are stubbed, and every page's own request is answered 500; the browser test counts the requests against the real server.
+test("the header asks once for an association, for another one when the address names it, and again when one is entered again", async () => {
+  const asked: string[] = [];
+  let answerOther: ((response: Response) => void) | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const key = `${request.method} ${new URL(request.url).pathname}`;
+      if (key === "GET /api/auth/csrf") {
+        return noContent();
+      }
+      if (key === "GET /api/me") {
+        return json(200, ADMIN);
+      }
+      if (key === HEADER_ROUTE) {
+        asked.push("Abbott");
+        return json(200, ABBOTT);
+      }
+      if (key === `GET /api/work/associations/${OTHER_ID}`) {
+        asked.push("Baker");
+        return new Promise<Response>((resolve) => {
+          answerOther = resolve;
+        });
+      }
+      if (key === "GET /api/work/associations") {
+        return json(200, {
+          items: [
+            associationRow({ id: ASSOCIATION_ID, name: "Abbott Townhomes" }),
+          ],
+        });
+      }
+      return json(500, { detail: "Server error" });
+    }),
+  );
+  renderAt(
+    `${UNDER}/bills`,
+    <>
+      <App />
+      <Lead />
+    </>,
+  );
+  const name = (text: string) =>
+    within(header()).findByRole("heading", { level: 2, name: text });
+  const heading = () =>
+    within(screen.getByRole("main")).getByRole("heading", { level: 1 })
+      .textContent;
+  await screen.findByRole("main");
+  expect(await name("Abbott Townhomes")).toBeTruthy();
+
+  // Through three tabs of the one association: asked once.
+  const tabs = () => screen.getByRole("navigation", { name: "Association" });
+  await userEvent.click(within(tabs()).getByRole("link", { name: "Owners" }));
+  expect(heading()).toBe("Owners");
+  await userEvent.click(within(tabs()).getByRole("link", { name: "Packets" }));
+  expect(heading()).toBe("Board packets");
+  expect(await name("Abbott Townhomes")).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(asked).toEqual(["Abbott"]);
+
+  // Another association in the address: asked for that one, and the
+  // first one's name is not shown while the answer is on its way.
+  act(() => lead(`/associations/${OTHER_ID}/bank`));
+  await vi.waitFor(() => expect(answerOther).toBeDefined());
+  expect(heading()).toBe("Bank reconciliation");
+  expect(asked).toEqual(["Abbott", "Baker"]);
+  expect(header().textContent).toBe(
+    "Loading the association…Change association",
+  );
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
+  answerOther?.(json(200, BAKER));
+  expect(await name("Baker Condominiums")).toBeTruthy();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
+
+  // To the list by the side navigation, where there is no header, and
+  // back into the first association by its name: asked again.
+  await userEvent.click(
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+      name: "Associations",
+    }),
+  );
+  expect(heading()).toBe("Associations");
+  expect(
+    screen.queryByRole("region", { name: "Association in view" }),
+  ).toBeNull();
+  await userEvent.click(
+    await within(screen.getByRole("main")).findByRole("link", {
+      name: "Abbott Townhomes",
+    }),
+  );
+  expect(heading()).toBe("Trial balance");
+  expect(await name("Abbott Townhomes")).toBeTruthy();
+  await vi.waitFor(() => expect(asked).toEqual(["Abbott", "Baker", "Abbott"]));
+});
+
+// protects=U1-13: a tab that was pressed with a pointer gives the keyboard's place up, so that no outline stays on it once a key is pressed, and a tab pressed with Enter keeps the keyboard's place; both lead to the tab's page;
+// fails_when=a tab clicked with a count of presses above zero still holds the keyboard's place, a tab clicked with a count of zero, as Enter clicks it, loses it, either click does not lead to the tab's page, or the source of the shell names scrollIntoView or the word the repairs' test forbids;
+// no_claim=jsdom draws no outline: the browser test reads the outline itself after a click and a key; a click is made here with the count a pointer and Enter give it.
+test("a tab pressed with a pointer gives the keyboard's place up, and one pressed with Enter keeps it", async () => {
+  stubSessionOnly();
+  renderAt(`${UNDER}/bills`, <App />);
+  await screen.findByRole("main");
+  const tabs = screen.getByRole("navigation", { name: "Association" });
+  const heading = () =>
+    within(screen.getByRole("main")).getByRole("heading", { level: 1 })
+      .textContent;
+
+  // A click made with a pointer counts its presses: one.
+  const statements = within(tabs).getByRole("link", { name: "Statements" });
+  act(() => statements.focus());
+  expect(document.activeElement).toBe(statements);
+  fireEvent.click(statements, { detail: 1 });
+  expect(document.activeElement).not.toBe(statements);
+  expect(heading()).toBe("Statements");
+  expect(marked(tabs)).toEqual(["Statements"]);
+
+  // A click made with Enter counts none.
+  const bank = within(tabs).getByRole("link", { name: "Bank" });
+  act(() => bank.focus());
+  expect(document.activeElement).toBe(bank);
+  fireEvent.click(bank, { detail: 0 });
+  expect(document.activeElement).toBe(bank);
+  expect(heading()).toBe("Bank reconciliation");
+  expect(marked(tabs)).toEqual(["Bank"]);
+
+  // A second press of a pointer on a tab, the second of two: given up too.
+  act(() => bank.focus());
+  fireEvent.click(bank, { detail: 2 });
+  expect(document.activeElement).not.toBe(bank);
+
+  // The shell's source still names neither, in its code or in a comment.
+  expect(shellSource).toContain(".blur()");
+  expect(shellSource.match(/scrollIntoView/gi)).toBeNull();
+  expect(shellSource.match(/focus/gi)).toBeNull();
 });

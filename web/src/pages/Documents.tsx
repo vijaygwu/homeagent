@@ -211,9 +211,6 @@ export function Documents() {
   return (
     <section>
       <h1>Documents</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-      </p>
       {content()}
     </section>
   );
@@ -238,7 +235,6 @@ export function Documents() {
     const items = list.data.items;
     return (
       <>
-        <h2 className="association-name">{list.data.association.name}</h2>
         {/* Made anew when the address asks for another search, so that the
             box always starts with what the address holds. */}
         <SearchBox key={asked} asked={asked} onSearch={search} />

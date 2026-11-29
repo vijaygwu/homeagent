@@ -324,9 +324,8 @@ export function BoardPackets() {
   return (
     <section>
       <h1>Board packets</h1>
+      {/* The one link that neither the tabs nor the side navigation has. */}
       <p className="page-links">
-        <Link to="/associations">Associations</Link>
-        {" · "}
         <Link to={`/associations/${associationId}/board-packets/reports`}>
           Drafted reports
         </Link>
@@ -368,7 +367,6 @@ export function BoardPackets() {
       .sort((left, right) => (left.label < right.label ? 1 : -1));
     return (
       <>
-        <h2 className="association-name">{packets.data.association.name}</h2>
         {periods.data === null ? (
           <p className="status">This association has no ledger yet.</p>
         ) : (

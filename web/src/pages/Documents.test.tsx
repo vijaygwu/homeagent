@@ -293,16 +293,24 @@ test("shows its heading, its link and the association's name once the list is re
   expect(
     screen.getByRole("heading", { name: "Documents", level: 1 }),
   ).toBeTruthy();
-  const pageLinks = document.querySelector("p.page-links") as HTMLElement;
-  expect(links(pageLinks)).toEqual([["Associations", "/associations"]]);
+  // No line of links under the title: the side navigation has the
+  // associations.
+  expect(document.querySelector("p.page-links")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
   expect(screen.getByText("Loading documents…")).toBeTruthy();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 
   await vi.waitFor(() => expect(answer).toBeDefined());
   answer?.(json(200, LISTED));
+  // Once the list is read the page shows it, and names the association in
+  // no line of its own: the header above the tabs names it.
   expect(
-    await screen.findByRole("heading", { name: "Abbott Townhomes", level: 2 }),
+    await screen.findByRole("navigation", { name: "Documents" }),
   ).toBeTruthy();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(document.querySelector("h2.association-name")).toBeNull();
+  expect(document.querySelector("p.page-links")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Associations" })).toBeNull();
   await shown(DECLARATION.title);
   expect(screen.queryByText("Loading documents…")).toBeNull();
 });
@@ -395,8 +403,9 @@ test("a failed read shows its text with a button that reads again", async () => 
     within(alert).getByRole("button", { name: "Try again" }),
   );
   expect(
-    await screen.findByRole("heading", { name: "Abbott Townhomes", level: 2 }),
+    await screen.findByRole("navigation", { name: "Documents" }),
   ).toBeTruthy();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 
   // The list is there; the document on the right could not be read.
   alert = await screen.findByRole("alert");
@@ -660,9 +669,10 @@ test("server text that holds a tag is shown as text and creates no element", asy
   renderPage(`${PAGE}?q=img`);
 
   const article = await shown(`Declaration ${HOSTILE}`);
-  expect(
-    screen.getByRole("heading", { name: `Abbott ${HOSTILE}`, level: 2 }),
-  ).toBeTruthy();
+  // The page shows no name of the association: that a name with a tag in
+  // it is shown as text is held where the name is shown, in the header's
+  // test.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(article.querySelector(".document-body")?.textContent).toBe(
     `Body ${HOSTILE}`,
   );
@@ -768,9 +778,8 @@ test("shows No documents yet, Nothing found and No such association or document 
   );
   let page = renderPage();
   expect(await screen.findByText("No documents yet.")).toBeTruthy();
-  expect(
-    screen.getByRole("heading", { name: "Abbott Townhomes", level: 2 }),
-  ).toBeTruthy();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(document.querySelector("p.page-links")).toBeNull();
   expect(stub.seen()).toEqual([
     `GET /api/associations/${ASSOCIATION_ID}/documents`,
   ]);
@@ -877,6 +886,37 @@ test("the app shows the page at both of its routes", async () => {
 
   page = renderAt(`${PAGE}/${id(2)}`, <App />);
   await shown(BYLAWS.title);
+});
+
+// protects=U1-14: the documents and a document at its own address have no line of links under their title and no line with the association's name: the side navigation, the tabs and the header above the tabs have them;
+// fails_when=the list or a document at its own address shows `p.page-links`, a link named Associations, or `h2.association-name`;
+// no_claim=requests are stubbed; the page is drawn alone, without the shell that draws the header.
+test("the documents and a document have no line of links and no line with the name", async () => {
+  stubFetch(routes());
+  for (const [path, title] of [
+    [PAGE, DECLARATION.title],
+    [`${PAGE}/${id(2)}`, BYLAWS.title],
+  ] as const) {
+    const page = renderPage(path);
+    await shown(title);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent, path).toBe("Documents");
+    expect(document.querySelector("p.page-links"), path).toBeNull();
+    expect(document.querySelector("h2.association-name"), path).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2 }), path).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Associations" }),
+      path,
+    ).toBeNull();
+    // The search stands right under the title.
+    expect(
+      heading.nextElementSibling?.contains(
+        screen.getByLabelText("Search the documents"),
+      ),
+      path,
+    ).toBe(true);
+    leave(page);
+  }
 });
 
 // A snippet is split on the markers in the page.

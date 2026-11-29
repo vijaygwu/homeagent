@@ -711,23 +711,26 @@ test("after a lost answer nothing is sent until the email is fetched again", asy
 
 // The associations page links to the inbox, and /invoices is a signed-in
 // page.
-test("the associations page links to the inbox at its route", async () => {
+test("from the associations the side navigation leads to the inbox at its route", async () => {
+  // The associations page has no line of links of its own: the side
+  // navigation has the inbox.
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": () => json(200, { items: [], next_cursor: null }),
+    "GET /api/work/associations": () => json(200, { items: [] }),
     [LIST]: () => json(200, page([HANDED])),
   });
   renderAt("/associations", <App />);
   const main = await screen.findByRole("main");
-  const links = (
-    await within(main).findByRole("link", { name: "Invoice inbox" })
-  ).parentElement;
-  expect(links?.textContent).toBe(
-    "Audit log · Invoice inbox · Lender questionnaires",
-  );
+  await within(main).findByText("No associations yet");
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(
+    within(main).queryByRole("link", { name: "Invoice inbox" }),
+  ).toBeNull();
   await userEvent.click(
-    within(main).getByRole("link", { name: "Invoice inbox" }),
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+      name: "Invoice inbox",
+    }),
   );
   expect(
     await screen.findByRole("heading", { name: "Invoice inbox" }),

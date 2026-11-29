@@ -26,6 +26,7 @@ from django.db import transaction
 
 from actions.models import Agent, Proposal
 from agents.models import BoardReportDraft
+from agents.tests.close_world import CLOSE_STEPS_SORTED, close_desk_commands
 from conftest import PASSWORD, run_command, staff_actor
 from packets.models import BoardPacket
 from tenancy.context import set_company
@@ -40,10 +41,12 @@ FIRST = ("assoc-001", "2025-01")
 SECOND = ("assoc-002", "2025-12")
 AGENT = "Board report agent"
 MAKE = "make_board_packet"
-# The steps a hosted copy had run before this piece, and the list's length
-# with it.
+# The steps a hosted copy had run before this piece, the places of this
+# piece's two steps, and the list's length today: the four steps of the
+# close desk (docs/specs/m4-5-1-close-desk.md) come after them.
 BEFORE = 53
-ALL = 55
+PLACES = (54, 55)
+ALL = 59
 STEP = "seed_board_report"
 # What the two steps execute on a database that does not hold them: the
 # agent created, and for each month the packet proposed as the agent and
@@ -199,7 +202,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     proposed and waiting; and no release after that fails at the steps
     because of what a visitor did with them: run again they execute
     nothing and exit 0, and so does the whole load;
-    fails_when=the steps are not the last two, fail on the 53's database,
+    fails_when=the steps are not the 54th and the 55th, fail on the 53's database,
     draft another month, with another model or with no proposal, make a
     packet, or execute another number of commands than five; or a step,
     run again, drafts a month a second time, executes any command, changes
@@ -235,28 +238,46 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     assert [(row[2].isoformat(), row[3]) for row in the_packet] == [("2025-02-01", 1)]
 
     # 2. The next release: the whole list on that database. The 53 are
-    # found there, but for the matchings; the last two steps execute.
+    # found there, but for the matchings; this piece's two steps execute,
+    # and the four of the close desk after them.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + SEEDED
-    # The steps are the last two, in this order, and the load says so.
-    assert ran.output.splitlines()[-3:] == [
+    close_desk = close_desk_commands(folder)
+    assert gained(ran) == MATCHINGS + SEEDED + close_desk
+    # The steps are the 54th and the 55th, in this order, the four of the
+    # close desk come after them, and the load says so.
+    lines = ran.output.splitlines()
+    assert lines[-7:-5] == [
         (
-            f"load_demo: step {ALL - 1} ({STEP}) of {ALL}: --dir {folder} "
+            f"load_demo: step {PLACES[0]} ({STEP}) of {ALL}: --dir {folder} "
             f"--association {FIRST[0]} --period {FIRST[1]}"
         ),
         (
-            f"load_demo: step {ALL} ({STEP}) of {ALL}: --dir {folder} "
+            f"load_demo: step {PLACES[1]} ({STEP}) of {ALL}: --dir {folder} "
             f"--association {SECOND[0]} --period {SECOND[1]}"
         ),
-        (
-            f"load_demo: all {ALL} steps ran; the company gained "
-            f"{MATCHINGS + SEEDED} audit entries"
-        ),
     ]
+    assert [line.split(" of ")[0] for line in lines[-5:-1]] == [
+        "load_demo: step 56 (replay_events)",
+        "load_demo: step 57 (adopt_world_budget)",
+        "load_demo: step 58 (import_statements)",
+        f"load_demo: step {ALL} (seed_close_desk)",
+    ]
+    assert lines[-1] == (
+        f"load_demo: all {ALL} steps ran; the company gained "
+        f"{MATCHINGS + SEEDED + close_desk} audit entries"
+    )
     first, second = assert_seeded(folder)
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
-    ) == ["finalize_lender_questionnaire", MAKE, MAKE, "record_vendor_invoice"]
+    ) == sorted(
+        [
+            "finalize_lender_questionnaire",
+            MAKE,
+            MAKE,
+            "record_vendor_invoice",
+            *CLOSE_STEPS_SORTED,
+        ]
+    )
     # No packet came of it: the agent only proposes.
     assert stored(company_id)["packets"] == the_packet
 
@@ -368,9 +389,10 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
     assert not Agent.objects.filter(name=AGENT).exists()
 
     # The whole load ends well. The first step executes nothing; the
-    # second creates the agent, proposes and logs: three commands.
+    # second creates the agent, proposes and logs: three commands. The
+    # four steps of the close desk execute after them.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + 3
+    assert gained(ran) == MATCHINGS + 3 + close_desk_commands(folder)
     set_company(company_id)
     (draft,) = BoardReportDraft.objects.select_related("period")
     assert draft.association_id == UUID(ids["associations"][SECOND[0]])

@@ -1296,8 +1296,7 @@ test("Root asks /api/me on a staff page and never on a portal page", async () =>
     const { seen } = stubFetch({
       [CSRF]: () => noContent(),
       "GET /api/me": () => json(200, ADMIN),
-      "GET /api/associations": () =>
-        json(200, { items: [], next_cursor: null }),
+      "GET /api/work/associations": () => json(200, { items: [] }),
     });
     const view = renderRoot(path);
     await vi.waitFor(() =>

@@ -4,7 +4,14 @@ import { Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  ADMIN,
+  associationRow,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+} from "../test/helpers";
 import { Associations } from "./Associations";
 import { Bank } from "./Bank";
 
@@ -193,9 +200,16 @@ test("shows the figures, Reconciled, In balance and both tables for a reconciled
   expect(
     screen.getByRole("heading", { name: "Bank reconciliation" }),
   ).toBeTruthy();
+  // The header above the tabs names the association: the page has no line
+  // with the name, no line of links and no link.
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
   expect(
-    screen.getByRole("heading", { name: "Abbott Townhomes" }),
-  ).toBeTruthy();
+    screen.getAllByRole("heading").map((heading) => heading.textContent),
+  ).not.toContain("Abbott Townhomes");
+  expect(
+    document.querySelector("h2.association-name, p.page-links"),
+  ).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
   expect(summary()).toEqual([
     ["Statement closing balance", "1,160.00"],
     ["Balance in the books", "1,290.00"],
@@ -499,40 +513,29 @@ test("says the association has no ledger when the bank accounts answer 404", asy
 // after the trial balance and the bills, and the app routes the link to the
 // page.
 test("each association row links to its bank page, which the app shows at its route", async () => {
+  // A row has one link to a page, its name. Reached by the header's link
+  // from a bank page, the name leads to that association's bank page.
   stubFetch({
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          {
+          associationRow({
             id: ASSOCIATION_ID,
             name: "Abbott Townhomes",
             kind: "townhome",
-            state: "TX",
             unit_count: 84,
-          },
+          }),
         ],
-        next_cursor: null,
       }),
   });
-  const list = renderAt("/associations", <Associations />);
+  const list = renderAt("/associations?tab=bank", <Associations />);
   const row = (await screen.findByText("Abbott Townhomes")).closest("tr");
   expect(row).not.toBeNull();
   expect(
     within(row as HTMLElement)
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([
-    ["Trial balance", `/associations/${ASSOCIATION_ID}/trial-balance`],
-    ["Bills", `/associations/${ASSOCIATION_ID}/bills`],
-    ["Bank", `/associations/${ASSOCIATION_ID}/bank`],
-    ["Statements", `/associations/${ASSOCIATION_ID}/statements`],
-    // Since M3 piece 2 the Ledger cell ends with the link to the packets.
-    ["Packets", `/associations/${ASSOCIATION_ID}/board-packets`],
-    // Since M3 piece 1 the row ends with the link to the owners page.
-    ["Owners", `/associations/${ASSOCIATION_ID}/owners`],
-    // Since M2 piece 1 the "Records" cell follows, with the documents page.
-    ["Documents", `/associations/${ASSOCIATION_ID}/documents`],
-  ]);
+  ).toEqual([["Abbott Townhomes", `/associations/${ASSOCIATION_ID}/bank`]]);
   list.unmount();
 
   stubFetch({
@@ -548,13 +551,10 @@ test("each association row links to its bank page, which the app shows at its ro
   ).toBeTruthy();
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
-  expect(
-    within(screen.getByRole("main"))
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([
-    ["Associations", "/associations"],
-    ["Trial balance", `/associations/${ASSOCIATION_ID}/trial-balance`],
-    ["Bills", `/associations/${ASSOCIATION_ID}/bills`],
-  ]);
+  // The page has no line of links and no link at all: the tabs have the
+  // trial balance and the bills, and the side navigation the associations.
+  const main = screen.getByRole("main");
+  expect(within(main).queryAllByRole("link")).toEqual([]);
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
 });

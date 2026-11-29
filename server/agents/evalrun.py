@@ -15,7 +15,6 @@ resumed: one that stops is closed by `--finalize`, which calls nothing and
 grades the cases the run did not reach as errors.
 """
 
-import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -50,8 +49,8 @@ from agents.invoice import (
 from agents.model import (
     CURRENT_PROMPT,
     ModelError,
-    Prompt,
     build_model,
+    instructions_sha256,
     is_live,
 )
 from agents.prices import UnknownPrice, dollars_to_micro, micro_to_dollars
@@ -77,6 +76,7 @@ from agents.spend import (
     read_ledger,
     utc_now,
 )
+from agents.tracing import Tracer, tracer_for_eval
 from ledger.models import Account, Fund
 from tenancy.context import set_company
 from world.loader import LoadError, read_id_map, read_world
@@ -178,10 +178,6 @@ def company_of(world_dir: Path) -> Company:
 def run_id_at(clock: Clock) -> str:
     """A run's id: the time it started, in UTC, to the microsecond."""
     return clock().strftime("%Y%m%dT%H%M%S%fZ")
-
-
-def instructions_sha256(prompt: Prompt) -> str:
-    return hashlib.sha256(prompt.instructions.encode("utf-8")).hexdigest()
 
 
 # --- Results -------------------------------------------------------------------
@@ -491,14 +487,18 @@ def run_eval(
     guard = (
         SpendGuard(files.spend, run_max_micro=max_micro, clock=clock) if live else None
     )
+    # A run on `dev` may be traced (agents/tracing.py), and no other run is.
+    tracer: Tracer | None = None
     try:
         # 1. The lock, then the ledger, then the model; and only then is
-        # anything marked.
+        # anything marked. The tracer is asked for once, for a real model
+        # only, directly before the model is built.
         if guard is not None:
             guard.lock()
             guard.ready()
+            tracer = tracer_for_eval(set_name)
         try:
-            model = build_model(model_id, guard)
+            model = build_model(model_id, guard, tracer=tracer)
         except UnknownPrice as exc:
             raise EvalError(f"{exc.model} cannot be called: {exc.reason}") from None
         opening: Json | None = None
@@ -614,6 +614,10 @@ def run_eval(
     finally:
         if guard is not None:
             guard.unlock()
+        # After the lock is let go: what was kept is sent now, once, and
+        # nothing of it can break or hold the run's end.
+        if tracer is not None:
+            tracer.close()
 
 
 def _close(

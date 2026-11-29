@@ -361,7 +361,7 @@ def _first_bills(kind: str, scope: Scope) -> list[Item]:
 
 
 @dataclass(frozen=True)
-class _Month:
+class Month:
     """One month of an association's books."""
 
     id: UUID
@@ -370,13 +370,23 @@ class _Month:
 
 
 @dataclass(frozen=True)
+class BookMonths:
+    """Where the books of each association stand: its earliest open month
+    and its latest closed month, by association. An association in neither
+    has no month at all: it has no books."""
+
+    earliest_open: dict[UUID, Month]
+    latest_closed: dict[UUID, Month]
+
+
+@dataclass(frozen=True)
 class _Books:
     """What the three kinds that rest on the books are worked out from."""
 
-    # Each association's earliest open month and its latest closed month.
-    # An association in neither has no month at all.
-    earliest_open: dict[UUID, _Month]
-    latest_closed: dict[UUID, _Month]
+    # Each association's earliest open month and its latest closed month,
+    # as `book_months` gives them.
+    earliest_open: dict[UUID, Month]
+    latest_closed: dict[UUID, Month]
     # The statements of open months, each with how it stands: `none` with
     # no reconciliation, and `current` or `stale` by its latest one.
     statements: tuple[tuple[BankStatement, str], ...]
@@ -386,16 +396,30 @@ class _Books:
     with_packet: frozenset[UUID]
 
 
-def _one_month_each(periods: QuerySet[Period], order: str) -> dict[UUID, _Month]:
+def _one_month_each(periods: QuerySet[Period], order: str) -> dict[UUID, Month]:
     """The first month of each association in `order`, by association."""
     return {
-        association_id: _Month(period_id, association_id, first_day)
+        association_id: Month(period_id, association_id, first_day)
         for association_id, period_id, first_day in periods.order_by(
             "association_id", order
         )
         .distinct("association_id")
         .values_list("association_id", "id", "first_day")
     }
+
+
+def book_months(scope: Scope) -> BookMonths:
+    """Each association's earliest open month and its latest closed month,
+    for the associations of the scope. It is the one rule for where an
+    association's books stand: the board, the queue, the header of an
+    association and the list of the associations all read it
+    (docs/specs/u1-the-association-in-view.md). Two statements, however
+    many associations there are."""
+    periods = _of_scope(Period.objects.all(), scope)
+    return BookMonths(
+        earliest_open=_one_month_each(periods.filter(status="open"), "first_day"),
+        latest_closed=_one_month_each(periods.filter(status="closed"), "-first_day"),
+    )
 
 
 def _statement_states(
@@ -434,10 +458,14 @@ def _statement_states(
     return states
 
 
-def _books(scope: Scope) -> _Books:
-    periods = _of_scope(Period.objects.all(), scope)
-    earliest_open = _one_month_each(periods.filter(status="open"), "first_day")
-    latest_closed = _one_month_each(periods.filter(status="closed"), "-first_day")
+def _books(scope: Scope, months: BookMonths | None = None) -> _Books:
+    """What the three kinds that rest on the books are worked out from.
+    The two months of each association are `book_months`': those handed
+    in, where a caller has read them already, and otherwise read here."""
+    if months is None:
+        months = book_months(scope)
+    earliest_open = months.earliest_open
+    latest_closed = months.latest_closed
     statements = list(
         _of_scope(BankStatement.objects.filter(period__status="open"), scope)
         .select_related("period", "bank_account")
@@ -565,8 +593,10 @@ def queue(scope: Scope) -> list[KindItems]:
     return kinds
 
 
-def tally(scope: Scope) -> Tally:
-    """The items of a scope, counted by association and by kind."""
+def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
+    """The items of a scope, counted by association and by kind. A caller
+    that has read `book_months(scope)` hands it in as `months`, so that the
+    months are read once; with none handed in they are read here."""
     by_association: dict[UUID, Counter[str]] = {}
 
     def add(kind: str, association_id: UUID, waiting: int = 1) -> None:
@@ -583,7 +613,7 @@ def tally(scope: Scope) -> Tally:
     for kind in _BILL_KINDS:
         for association_id, waiting in _bill_counts(kind, scope).items():
             add(kind, association_id, waiting)
-    books = _books(scope)
+    books = _books(scope, months)
     for item in (*_bank_items(books), *_month_items(books), *_packet_items(books)):
         if item.association_id is not None:
             add(item.kind, item.association_id)

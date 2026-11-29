@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { keyFor } from "../idempotency";
@@ -398,9 +398,6 @@ export function Owners() {
   return (
     <section>
       <h1>Owners</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-      </p>
       {session.data && (
         <p className="owners-address">
           Owners sign in at{" "}

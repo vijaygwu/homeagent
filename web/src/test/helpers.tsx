@@ -5,6 +5,9 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { queryClient, type StaffUser } from "../api/client";
+import type { components } from "../api/schema";
+
+type AssociationRow = components["schemas"]["AssociationListItemOut"];
 
 export const ADMIN: StaffUser = {
   id: "01960000-0000-7000-8000-000000000001",
@@ -15,6 +18,27 @@ export const ADMIN: StaffUser = {
     name: "Alder Management",
   },
 };
+
+/**
+ * A row of the list of the associations, as `GET /api/work/associations`
+ * answers one: an HOA in Texas with no unit, no books and nothing waiting,
+ * but for what a test gives it.
+ */
+export function associationRow(
+  given: Partial<AssociationRow> & Pick<AssociationRow, "id" | "name">,
+): AssociationRow {
+  return {
+    kind: "hoa",
+    state: "TX",
+    unit_count: 0,
+    waiting: 0,
+    closed_through: null,
+    open_from: null,
+    operating_cash_cents: null,
+    reserve_cash_cents: null,
+    ...given,
+  };
+}
 
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
