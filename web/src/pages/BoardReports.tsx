@@ -5,6 +5,7 @@ import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { keyFor } from "../idempotency";
 import { useSession } from "../session";
+import { pillClass, REPORT } from "../states";
 import { MAX_NOTE_LENGTH, packetPath, packetsKey } from "./BoardPackets";
 import { monthInWords } from "./packetText";
 
@@ -33,20 +34,10 @@ export const KIND_TEXT: Record<Statement["kind"], string> = {
   bills_waiting: "Bills waiting",
 };
 
-// What a draft has come to, in words, and the colour of its pill.
-type State = "pending" | "approved" | "rejected" | "needs_person";
-export const STATE_TEXT: Record<State, string> = {
-  pending: "Waiting",
-  approved: "Made as drafted",
-  rejected: "Not used",
-  needs_person: "Needs a person",
-};
-export const STATE_PILL: Record<State, string> = {
-  pending: "pill amber",
-  approved: "pill green",
-  rejected: "pill grey",
-  needs_person: "pill amber",
-};
+// What a draft has come to has its words and its colour in
+// `web/src/states.ts`, as the Agents page has
+// (docs/specs/u3-one-set-of-words.md).
+type State = keyof typeof REPORT;
 
 const PACKET_MADE_SINCE = "A packet of this month was made since.";
 const FIGURES_CHANGED = "The figures changed since this draft.";
@@ -497,7 +488,7 @@ function DraftCard({ associationId, draft, user, onRefresh }: DraftCardProps) {
     <section className="report-draft" aria-labelledby={headingId}>
       <div className="report-head">
         <h3 id={headingId}>{monthInWords(draft.period.label)}</h3>
-        <span className={STATE_PILL[state]}>{STATE_TEXT[state]}</span>
+        <span className={pillClass(REPORT[state])}>{REPORT[state].text}</span>
       </div>
       {state === "needs_person" && (
         // The stored reason is a fixed sentence of the server's; it is

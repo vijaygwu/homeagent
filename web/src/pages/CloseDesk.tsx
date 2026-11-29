@@ -13,10 +13,12 @@ import { type FormEvent, useState } from "react";
 import { useParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
 import { associationHeaderKey } from "../shell/AssociationHeader";
+import { CLOSE_CONDITION, CLOSE_STEP, PREPARATION, pillClass } from "../states";
 import { monthInWords } from "./packetText";
 
 type Desk = components["schemas"]["CloseDeskOut"];
@@ -30,7 +32,6 @@ type ApprovePayload = components["schemas"]["ApproveProposalPayload"];
 type RejectPayload = components["schemas"]["RejectProposalPayload"];
 type Role = StaffUser["role"];
 type Readiness = Month["readiness"];
-type State = Preparation["state"];
 
 // The roles the ledger lets carry a step of a close out, and the roles the
 // action layer lets reject a proposal.
@@ -50,33 +51,9 @@ const READINESS_TEXT: Record<Readiness, string> = {
     "Nothing is prepared yet. The agent prepares this month at its next run.",
 };
 
-// What a preparation has come to, in words, and the colour of its pill.
-const STATE_TEXT: Record<State, string> = {
-  waiting: "Waiting",
-  changed: "Out of date",
-  closed: "Closed",
-  not_used: "Not used",
-  needs_person: "Needs a person",
-};
-const STATE_PILL: Record<State, string> = {
-  waiting: "pill amber",
-  changed: "pill amber",
-  closed: "pill green",
-  not_used: "pill grey",
-  needs_person: "pill amber",
-};
-
-// Where a step's proposal stands, in words, and the colour of its pill.
-const STATUS_TEXT: Record<Step["status"], string> = {
-  pending: "Proposed",
-  approved: "Approved",
-  rejected: "Rejected",
-};
-const STATUS_PILL: Record<Step["status"], string> = {
-  pending: "pill blue",
-  approved: "pill green",
-  rejected: "pill grey",
-};
+// What a preparation has come to, where a step's proposal stands and
+// whether a condition of the close holds have their words and their
+// colours in `web/src/states.ts` (docs/specs/u3-one-set-of-words.md).
 
 const KIND_TEXT: Record<Line["kind"], string> = {
   deposit: "Deposit",
@@ -121,6 +98,11 @@ function conditionText(condition: Condition): string {
     case "not_reconciled":
       return `${condition.bank_account?.name ?? ""} is reconciled`;
   }
+}
+
+/** Whether a condition holds or stops the close, as the one table has it. */
+function conditionState(condition: Condition) {
+  return condition.holds ? CLOSE_CONDITION.holds : CLOSE_CONDITION.stops;
 }
 
 /** What a step does, in words. */
@@ -281,7 +263,7 @@ function LinesTable({
           {lines.map((line) =>
             unplaced ? (
               <tr key={line.line_no}>
-                <td>{line.posted_date}</td>
+                <td>{dayInWords(line.posted_date)}</td>
                 <td>{KIND_TEXT[line.kind]}</td>
                 <td>{line.reference}</td>
                 <td>{line.description}</td>
@@ -298,7 +280,7 @@ function LinesTable({
               </tr>
             ) : (
               <tr key={line.line_no}>
-                <td>{line.posted_date}</td>
+                <td>{dayInWords(line.posted_date)}</td>
                 <td>{KIND_TEXT[line.kind]}</td>
                 <td>{line.description}</td>
                 <td className="number">{formatCents(line.amount_cents)}</td>
@@ -434,10 +416,8 @@ function MonthView({
                     )}
                 </th>
                 <td className="close-holds">
-                  <span
-                    className={condition.holds ? "pill green" : "pill amber"}
-                  >
-                    {condition.holds ? "Holds" : "Stops the close"}
+                  <span className={pillClass(conditionState(condition))}>
+                    {conditionState(condition).text}
                   </span>
                 </td>
               </tr>
@@ -585,7 +565,9 @@ function PreparationCard({
           {monthInWords(preparation.period.label)}, preparation{" "}
           {preparation.number}
         </h3>
-        <span className={STATE_PILL[state]}>{STATE_TEXT[state]}</span>
+        <span className={pillClass(PREPARATION[state])}>
+          {PREPARATION[state].text}
+        </span>
       </div>
       {preparation.outcome === "needs_person" &&
         preparation.reason !== null && (
@@ -616,8 +598,8 @@ function PreparationCard({
                     {step.line ? formatCents(step.line.amount_cents) : ""}
                   </td>
                   <td>
-                    <span className={STATUS_PILL[step.status]}>
-                      {STATUS_TEXT[step.status]}
+                    <span className={pillClass(CLOSE_STEP[step.status])}>
+                      {CLOSE_STEP[step.status].text}
                     </span>
                   </td>
                 </tr>

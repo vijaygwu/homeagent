@@ -288,9 +288,9 @@ test("lists the emails with their status, filters and loads more", async () => {
     screen.getAllByRole("columnheader").map((header) => header.textContent),
   ).toEqual(["Received", "From", "Subject", "Status"]);
   expect(texts()).toEqual([
-    ["2025-03-10", NEW.from_address, "Invoice GW-1001", "New"],
-    ["2025-03-10", NEW.from_address, "Invoice GW-1002", "Proposed"],
-    ["2025-03-10", NEW.from_address, "Invoice GW-1003", "Needs a person"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1001", "New"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1002", "To decide"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1003", "Needs a person"],
   ]);
   expect(screen.getByText("Choose an email to see it here.")).toBeTruthy();
 
@@ -298,7 +298,7 @@ test("lists the emails with their status, filters and loads more", async () => {
   expect(await screen.findByText("Invoice GW-1005")).toBeTruthy();
   expect(texts().map((row) => row[3])).toEqual([
     "New",
-    "Proposed",
+    "To decide",
     "Needs a person",
     "Approved",
     "Rejected",
@@ -309,7 +309,7 @@ test("lists the emails with their status, filters and loads more", async () => {
   expect(Array.from(select.options).map((option) => option.text)).toEqual([
     "All",
     "New",
-    "Proposed",
+    "To decide",
     "Needs a person",
     "Approved",
     "Rejected",
@@ -362,13 +362,13 @@ test("shows the chosen email beside the list with its coding", async () => {
     ]);
   expect(terms()).toEqual([
     ["From", PROPOSED.from_address],
-    ["Received", "2025-03-10"],
-    ["Status", "Proposed"],
+    ["Received", "Mar 10, 2025"],
+    ["Status", "To decide"],
     ["Association", "Abbott Townhomes"],
     ["Vendor", "Greenway Lawn Care"],
     ["Account", "6100 Landscaping (Operating fund)"],
     ["Invoice number", "GW-1002"],
-    ["Invoice date", "2025-03-10"],
+    ["Invoice date", "Mar 10, 2025"],
     ["Amount", "1,250.00"],
     ["Description", "Mowing of the common areas"],
     ["Proposed by", "Invoice agent"],
