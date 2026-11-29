@@ -1424,6 +1424,17 @@ test("a decision that was carried out says that what waits has changed, and a re
       invoice_emails: 2,
       questionnaires: 1,
     });
+    // How many times the list had been asked when the key was invalidated.
+    const listsWhenStale: number[] = [];
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (
+        event.query.queryKey[0] === WAITING_KEY[0] &&
+        event.query.state.isInvalidated &&
+        listsWhenStale.length === 0
+      ) {
+        listsWhenStale.push(lists(seen()).length);
+      }
+    });
     await choose(PROPOSED);
     // Reading the list and an email changes nothing that waits.
     expect(stale(), decision).toBe(false);
@@ -1444,8 +1455,11 @@ test("a decision that was carried out says that what waits has changed, and a re
       await within(pane()).findByText("Rejected");
     }
     await waitFor(() => expect(stale(), decision).toBe(true));
-    // By then the page's own list was asked again.
+    // The page's own list was asked again first: it had been asked twice
+    // when the key was invalidated, and has not been asked since.
+    expect(listsWhenStale, decision).toEqual([2]);
     expect(lists(seen()), decision).toHaveLength(2);
+    unsubscribe();
     expect(
       await sentTo(calls, decision === "approve" ? APPROVE_PATH : REJECT_PATH),
     ).toHaveLength(1);
