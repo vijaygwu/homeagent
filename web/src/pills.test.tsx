@@ -113,10 +113,10 @@ test("a bill's status is a pill: Open and Approved blue, Paid green", async () =
   // The status is the ninth cell of an admin's row: a tick, the invoice
   // date, the vendor, the invoice number, the description, the account,
   // the fund and the amount stand before it.
-  expect(pillIn(cellOf("LS-001", 8))).toBe("pill blue");
-  expect(cellOf("LS-001", 8)?.textContent).toBe("Open");
-  expect(pillIn(cellOf("LS-002", 8))).toBe("pill blue");
-  expect(cellOf("LS-002", 8)?.textContent).toBe("Approved");
+  expect(pillIn(cellOf("LS-001", 8))).toBe("pill amber");
+  expect(cellOf("LS-001", 8)?.textContent).toBe("To approve");
+  expect(pillIn(cellOf("LS-002", 8))).toBe("pill amber");
+  expect(cellOf("LS-002", 8)?.textContent).toBe("To pay");
   expect(pillIn(cellOf("LS-003", 8))).toBe("pill green");
   expect(cellOf("LS-003", 8)?.textContent).toBe("Paid");
 });
@@ -180,7 +180,7 @@ test("a row's button is a button, and the approver's sentence is no pill", async
     expect(button?.textContent).toBe(name);
     expect(button?.className).toBe("primary");
     // The status beside it is still a pill.
-    expect(pillIn(cellOf(number, 8))).toBe("pill blue");
+    expect(pillIn(cellOf(number, 8))).toBe("pill amber");
   }
   // The bill this person approved: the sentence, which is no pill, and no
   // button.
@@ -189,7 +189,7 @@ test("a row's button is a button, and the approver's sentence is no pill", async
   expect(cell?.querySelector("button")).toBeNull();
   expect(cell?.querySelector(".pill")).toBeNull();
   expect(cell?.firstElementChild?.className).toBe("approver-note");
-  expect(pillIn(cellOf("LS-002", 8))).toBe("pill blue");
+  expect(pillIn(cellOf("LS-002", 8))).toBe("pill amber");
 });
 
 // protects=an invoice email's status is a pill of the spec's colour in the list and beside it, and a state inside a sentence is not;
@@ -241,7 +241,7 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
 
   const expected: [string, string, string][] = [
     ["Invoice 1", "New", "pill blue"],
-    ["Invoice 2", "Proposed", "pill blue"],
+    ["Invoice 2", "To decide", "pill amber"],
     ["Invoice 3", "Needs a person", "pill amber"],
     ["Invoice 4", "Approved", "pill green"],
     ["Invoice 5", "Rejected", "pill grey"],
@@ -481,7 +481,7 @@ test("an owner's access is a pill, but for the sentence that begins Invited", as
   expect(cellOf("Owner Number 4", 3)?.textContent).toBe("Disabled");
   // A sentence: text alone in its cell, and no pill.
   const invited = cellOf("Owner Number 2", 3);
-  expect(invited?.textContent).toBe("Invited, link expires 2026-12-03");
+  expect(invited?.textContent).toBe("Invited, link expires Dec 3, 2026");
   expect(invited?.children).toHaveLength(0);
 });
 
@@ -542,7 +542,7 @@ test("the kind of an association, an outcome and a replaced mark are quiet pills
   // by who acted.
   await screen.findByText("admin@alder.example.com");
   expect(pillIn(cellOf("admin@alder.example.com", 3))).toBe("pill grey");
-  expect(cellOf("admin@alder.example.com", 3)?.textContent).toBe("executed");
+  expect(cellOf("admin@alder.example.com", 3)?.textContent).toBe("Done");
   audit.unmount();
   queryClient.clear();
 
@@ -797,30 +797,40 @@ test("the states of the close desk are pills of the look's colours", async () =>
   expect(screen.getByText("In balance").className).toBe("in-balance");
   expect(screen.getByText("In balance").tagName).toBe("P");
 
+  // A card that waits and a step that waits both read "To decide": a
+  // card's pill is found in its head, and a step's in its row.
+  const pillsIn = (place: string, text: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>(place)).filter(
+      (pill) => pill.textContent === text,
+    );
+
   // What a card has come to.
   for (const [text, colour] of [
-    ["Waiting", "amber"],
+    ["To decide", "amber"],
     ["Out of date", "amber"],
     ["Needs a person", "amber"],
     ["Closed", "green"],
     ["Not used", "grey"],
   ]) {
-    const pill = screen.getByText(text as string);
-    expect(pill.className, text).toBe(`pill ${colour}`);
-    expect(pill.tagName, text).toBe("SPAN");
-    expect(pill.children, text).toHaveLength(0);
+    const [pill, ...others] = pillsIn(".close-head .pill", text as string);
+    expect(others, text).toEqual([]);
+    expect(pill?.className, text).toBe(`pill ${colour}`);
+    expect(pill?.tagName, text).toBe("SPAN");
+    expect(pill?.children, text).toHaveLength(0);
   }
   // Where a step's proposal stands: alone in its cell.
   for (const [text, colour] of [
-    ["Proposed", "blue"],
+    ["To decide", "amber"],
     ["Approved", "green"],
     ["Rejected", "grey"],
   ]) {
-    for (const pill of screen.getAllByText(text as string)) {
+    for (const pill of pillsIn(".close-steps tbody .pill", text as string)) {
       expect(pillIn(pill.closest("td")), text).toBe(`pill ${colour}`);
     }
   }
-  expect(screen.getAllByText("Proposed")).toHaveLength(2);
+  expect(pillsIn(".close-steps tbody .pill", "To decide")).toHaveLength(2);
   expect(screen.getAllByText("Approved")).toHaveLength(2);
   expect(screen.getAllByText("Rejected")).toHaveLength(1);
+  // And nothing else on the page reads "To decide": one card and two steps.
+  expect(screen.getAllByText("To decide")).toHaveLength(3);
 });
