@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { formatCents } from "../money";
@@ -293,15 +293,6 @@ export function Bank() {
   return (
     <section>
       <h1>Bank reconciliation</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/trial-balance`}>
-          Trial balance
-        </Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/bills`}>Bills</Link>
-      </p>
       {content()}
     </section>
   );
@@ -334,7 +325,6 @@ export function Bank() {
     const statement = data.statement;
     return (
       <>
-        <h2 className="association-name">{data.association.name}</h2>
         <div className="filters">
           <label>
             Account

@@ -410,7 +410,7 @@ test("the Vendors link of the side navigation leads to the list", async () => {
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": () => json(200, { items: [], next_cursor: null }),
+    "GET /api/work/associations": () => json(200, { items: [] }),
     [LIST]: () => json(200, page([EVERGREEN])),
   });
   renderAt("/associations", <App />);
@@ -438,7 +438,7 @@ test("the Vendors link of the side navigation leads to the list", async () => {
   expect(seen()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
-    "GET /api/associations?limit=50",
+    "GET /api/work/associations",
     `${LIST}?limit=50`,
   ]);
 });

@@ -4,7 +4,14 @@ import { Route, Routes, useLocation } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  ADMIN,
+  associationRow,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+} from "../test/helpers";
 import { Associations } from "./Associations";
 import { chooseView, Statements } from "./Statements";
 
@@ -486,16 +493,17 @@ test("shows a loading state until the periods and the statement arrive", async (
   expect(select("Month").value).toBe("2025-02");
   expect(select("Statement").value).toBe("balance-sheet");
   expect(screen.queryByRole("table")).toBeNull();
-  // The association's name and the month's state come with the statement.
+  // The month's state comes with the statement. The page names the
+  // association nowhere, before the statement or after it: the header
+  // above the tabs does.
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByText("Closed")).toBeNull();
 
   answerStatement?.(json(200, balanceSheet()));
   expect(await screen.findAllByText("In balance")).toHaveLength(2);
   expect(screen.queryByText("Loading statement…")).toBeNull();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "Abbott Townhomes",
-  );
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
   expect(screen.getByText("Closed")).toBeTruthy();
 });
 
@@ -510,19 +518,15 @@ test("shows the balance sheet of the latest closed month, fund by fund", async (
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
     `GET /api/associations/${ASSOCIATION_ID}/balance-sheet?period=2025-02`,
   ]);
-  // The page's heading, then the link back to the associations page, as on
-  // the trial balance page.
+  // The page's heading, and under it no line of links and no line with the
+  // association's name: the tabs, the side navigation and the header above
+  // the tabs have them.
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Statements");
-  expect(heading.nextElementSibling?.textContent).toBe("Associations");
-  expect(
-    screen
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([["Associations", "/associations"]]);
-  expect(
-    screen.getByRole("heading", { name: "Abbott Townhomes" }),
-  ).toBeTruthy();
+  expect(document.querySelector("p.page-links")).toBeNull();
+  expect(document.querySelector("h2.association-name")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
   expect(select("Month").value).toBe("2025-02");
   expect(
     within(select("Month"))
@@ -540,13 +544,10 @@ test("shows the balance sheet of the latest closed month, fund by fund", async (
     "Owners' balances by age",
     "Vendors' bills by age",
   ]);
-  // The association's name is above the two selects, and the month's state
+  // The two selects stand right under the title, and the month's state
   // stands beside the month, before the second select.
   const filters = select("Month").closest(".filters");
-  expect(
-    screen.getByRole("heading", { level: 2, name: "Abbott Townhomes" })
-      .nextElementSibling,
-  ).toBe(filters);
+  expect(heading.nextElementSibling).toBe(filters);
   const state = screen.getByText("Closed");
   expect(state.parentElement).toBe(filters);
   expect(state.previousElementSibling).toBe(select("Month").closest("label"));
@@ -990,8 +991,7 @@ test("says there are no books for the month when the statement answers 404", asy
   expect(screen.queryByText("Could not load the statement.")).toBeNull();
   expect(select("Month").value).toBe("2025-02");
   expect(select("Statement").value).toBe("income-statement");
-  // No statement arrived, so nothing names the association or says
-  // whether the month is closed.
+  // No statement arrived, so nothing says whether the month is closed.
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByText("Closed")).toBeNull();
   expect(screen.queryByText("Open")).toBeNull();
@@ -999,9 +999,9 @@ test("says there are no books for the month when the statement answers 404", asy
   await userEvent.selectOptions(select("Statement"), "Balance sheet");
   expect(await screen.findAllByText("In balance")).toHaveLength(2);
   expect(screen.queryByText("No books for that month.")).toBeNull();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "Abbott Townhomes",
-  );
+  // The statement says the month's state, and still names no association.
+  expect(screen.getByText("Closed")).toBeTruthy();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 });
 
 // A request that fails is an alert with a way to try again, for the
@@ -1051,32 +1051,31 @@ test("says when a request failed and tries again on request", async () => {
 // The association list links to the page, and the app serves it at its
 // route with the links back.
 test("each association row links to its statements, which the app shows at its route", async () => {
+  // A row's one link to a page is its name. Reached by the header's link
+  // from the statements of an association, the name leads to the
+  // statements, and the page has no line of links.
   stubFetch({
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          {
+          associationRow({
             id: ASSOCIATION_ID,
             name: "Abbott Townhomes",
             kind: "townhome",
-            state: "TX",
             unit_count: 84,
-          },
+          }),
         ],
-        next_cursor: null,
       }),
   });
-  const list = renderAt("/associations", <Associations />);
+  const list = renderAt("/associations?tab=statements", <Associations />);
   const row = (await screen.findByText("Abbott Townhomes")).closest("tr");
   expect(row).not.toBeNull();
-  const cells = within(row as HTMLElement).getAllByRole("cell");
-  expect(cells[4]?.textContent).toBe(
-    "Trial balance · Bills · Bank · Statements · Packets",
-  );
-  const link = within(row as HTMLElement).getByRole("link", {
-    name: "Statements",
-  });
-  expect(link.getAttribute("href")).toBe(PAGE);
+  // The name is the row's one link, and leads to the statements.
+  expect(
+    within(row as HTMLElement)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([["Abbott Townhomes", PAGE]]);
   list.unmount();
 
   stubFetch({
@@ -1090,9 +1089,9 @@ test("each association row links to its statements, which the app shows at its r
   ).toBeTruthy();
   expect(await screen.findByText("Nothing is owed.")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
-  expect(
-    within(screen.getByRole("main"))
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([["Associations", "/associations"]]);
+  // The page has no link: the side navigation has the associations.
+  const main = screen.getByRole("main");
+  expect(within(main).queryAllByRole("link")).toEqual([]);
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(main.querySelector("h2.association-name")).toBeNull();
 });

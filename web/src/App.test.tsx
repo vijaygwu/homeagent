@@ -11,7 +11,7 @@ import {
   stubLocation,
 } from "./test/helpers";
 
-const NO_ASSOCIATIONS = () => json(200, { items: [], next_cursor: null });
+const NO_ASSOCIATIONS = () => json(200, { items: [] });
 
 // A visitor with no session lands on sign-in by router navigation alone.
 test("a 401 from the startup /me call renders sign-in with no call to window.location.assign", async () => {
@@ -34,7 +34,7 @@ test("a 200 from the startup /me call keeps the requested route and shows the us
   stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": NO_ASSOCIATIONS,
+    "GET /api/work/associations": NO_ASSOCIATIONS,
   });
   renderAt("/associations", <App />);
 
@@ -49,7 +49,7 @@ test("/ redirects to /associations", async () => {
   stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": NO_ASSOCIATIONS,
+    "GET /api/work/associations": NO_ASSOCIATIONS,
   });
   renderAt("/", <App />);
 
@@ -64,7 +64,7 @@ test("a successful sign-in navigates to /associations", async () => {
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(401, { detail: "Unauthorized" }),
     "POST /api/auth/login": () => json(200, ADMIN),
-    "GET /api/associations": NO_ASSOCIATIONS,
+    "GET /api/work/associations": NO_ASSOCIATIONS,
   });
   renderAt("/signin", <App />);
   const user = userEvent.setup();
@@ -86,7 +86,7 @@ test("Sign out calls the logout endpoint and goes to /signin", async () => {
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": NO_ASSOCIATIONS,
+    "GET /api/work/associations": NO_ASSOCIATIONS,
     "POST /api/auth/logout": () => noContent(),
   });
   renderAt("/associations", <App />);
@@ -105,17 +105,22 @@ test("Sign out calls the logout endpoint and goes to /signin", async () => {
 });
 
 // The associations page links to the audit log, and /audit is a signed-in page.
-test("the associations page links to the audit log at /audit", async () => {
+test("from the associations the side navigation leads to the audit log at /audit", async () => {
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    "GET /api/associations": NO_ASSOCIATIONS,
+    "GET /api/work/associations": NO_ASSOCIATIONS,
     "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
   });
   renderAt("/associations", <App />);
 
+  await screen.findByText("No associations yet");
+  // The page itself has no such link: the side navigation has it.
+  expect(
+    within(screen.getByRole("main")).queryByRole("link", { name: "Audit log" }),
+  ).toBeNull();
   await userEvent.click(
-    await within(await screen.findByRole("main")).findByRole("link", {
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
       name: "Audit log",
     }),
   );
