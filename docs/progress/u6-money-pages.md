@@ -689,3 +689,21 @@ From the brief:
 - **A statement of more than two funds in a browser.** Three funds are drawn in jsdom alone; the world has two.
 - **A balance sheet out of balance, a statement that does not add up and a sum too large in a browser**: jsdom alone.
 - **The deliberate breaks in a browser** were made for the breaks the spec's table gives a browser criterion, and for no other.
+
+## Merged
+
+Merged into `main` on 2026-11-29 as the merge of `2f01f8f`, by the founder's session, on the user's word that each new piece is merged as it passes the founder's session's checks. `2f01f8f` holds the shared words piece, on top of which this piece was joined; the merge differs from it in three files of record alone, which `main` gained when that piece was merged.
+
+**Settled by the founder's session, of what the build left to decide:** the two lines edited outside rule 4's list stand; the state "Reconciled", green, which the join added to the one table of states, stays; the single rule of 2px above a double of 3px stands as it reads in the photographs.
+
+**The founder's session's own checks, on `2f01f8f`:**
+
+- Fifteen breaks, one at a time, each restored, each run against every test of the screens, all caught: the sum adding the outstanding payments; the statement's proof adding the money out; the difference always reading nothing; the matched lines listed as not matched; a negative with a minus sign; a zero left as an empty cell; the total leaving a fund out; every fund's column holding the first fund's figures; the line about the total gone; a difference from the budget turned round; a day in full with a short month; the page opening on another statement; a double rule too thin to be drawn; the currency not said; the days waited counted backwards.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty and nothing else running: `make check` exit 0 in 1,277 seconds. `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`; 614 Vitest in 37 files; 53 Playwright and then 1 for the close desk; 47 photographs; the tree unchanged after it.
+- `make check-prod`: exit 0 in 190 seconds on the branch, and again on `main` after the merge.
+- The diff of `web/src/styles.css` was read, as U6-27 asks: seven lines are gone, each naming `.statement-receivables`; two whole blocks are added, 192 lines of rules for the two pages and 39 in the block for paper; no line is added inside a rule that stood, and no other line is changed. No file under `server/`, `db/` or `scripts/` is changed, nor a generated file or a package file.
+- The photographs `06` and `43` were looked at: the balance sheet with its two funds side by side and a total, a dash where a fund has nothing, a rule above "Total assets" and a double rule under it, under the heading with "As of February 28, 2025" and "Amounts in US dollars"; and the Bank page of a month that is not reconciled, its sum ending in "(1,309.50)", the two lists that explain the sum with the days each item has waited, the two bank lines not matched, and the statement with its totals and its proof in one line. They read as an accountant's pages. The build found a packet's own photographs byte for byte as before.
+
+**Recorded with this merge:** `CLAUDE.md` takes the proposed text, a section "Money page rules" among it, and the look spec takes the seven amendments of this piece's spec.
+
+**What stays open:** at 390 pixels "Previous month" wraps beside the Account field on the Bank page; three funds, a sheet out of balance and a sum too large were seen in page tests only; the Bank page on paper is not designed.
