@@ -452,4 +452,30 @@ The spec's "Where this piece meets the others" lists the files. What this build 
 
 ## The two gates
 
-To be run from a clean state on the commit that holds everything but this section.
+Run on 2026-11-28 on commit `cf41545`, which holds everything but this section, with the working tree as committed and `ANTHROPIC_API_KEY` exported empty, one command after the other by a script that stops at the first that fails. The laptop was busy with other builds throughout: its load average was between 9 and 12 while the server's tests ran.
+
+| Command | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 47 |
+| `make up` | 0 | 22 |
+| `make check` | 0 | 3,309 |
+| `make check-prod` | 0 | 218 |
+
+`make check`, 55 minutes, of which the server's tests took 48:
+
+- the two generated files are as committed; ruff "All checks passed!"; "437 files already formatted"; mypy "no issues found in 437 source files";
+- pytest: **2,090 passed** in 2,877 seconds, where the commit the branch was cut from runs 2,080;
+- Biome: "Checked 99 files", no fixes applied; `tsc --noEmit` clean;
+- Vitest: **450 passed, in 29 files**, where that commit runs 393 in 28;
+- the six check scripts each ended well; the third run of the replay executed no command, 1,507 of 1,507 replayed;
+- Playwright: **39 passed**, one worker, in 43 seconds, where that commit runs 33;
+- **31 photographs** in `var/look/`, `01` to `27` and `30` to `33`, each written by this run, where that commit writes 27. `33-tab-after-click.png` is byte for byte `06-statements.png`: the Statements page after a click on its tab and a press of Shift is drawn as the page reached by its address.
+- the working tree was as committed after it.
+
+`make check-prod`: exit 0 in 218 seconds. The demo loaded in its 55 steps, the database held what the script says it must, the probe answered, and `web/e2e/smoke.spec.ts` passed in Chromium, 1 of 1. The working tree was as committed after it, and no container of the project `homeagent-u1-prod` was left.
+
+No timing check failed, so none was run a second time. The photographs `02` to `11`, `23` and `30` to `33` of this run were looked at once more; they are as "The photographs" says.
+
+The commit after `cf41545` changes this file alone. `make down` was run last.
