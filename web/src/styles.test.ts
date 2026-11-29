@@ -1698,11 +1698,12 @@ const NAMES_A_ROWS_CLASS = new RegExp(
 );
 // The rules of the piece that name no class of its own: the two columns
 // the inbox gained for what the agent found, and the Audit log's column
-// What.
+// What, which is the fourth cell of a row that has cells after it: the
+// trail of a run is a table of the same class with four cells.
 const ROWS_COLUMNS = [
   ".emails td:nth-child(4)",
   ".emails td:nth-child(5)",
-  ".audit td:nth-child(4)",
+  ".audit td:nth-child(4):not(:last-child)",
 ];
 
 // protects=U5-24 and look rules 1, 5, 6 and 7: a count beside a side link is a number on the tint of the primary value in its ink, inside its link, and no pill; the line of a drafted report that waits is a sentence on the amber pair whose link keeps a link's colour; a reason under a subject is quiet and has no ground of its own, so that in the row of the open email it stands on that row's tint; and the rules the piece adds write no colour, add no value to the first block, make nothing scroll sideways and reach neither a board packet nor the money pages; on paper the count is not displayed, since it stands in the navigation;
@@ -1780,6 +1781,9 @@ test("a count, a line of a draft that waits and a reason are drawn on pairs the 
   for (const selector of ROWS_COLUMNS) {
     expect(ruleOf(selector).get("min-width"), selector).toMatch(/^[0-9]+rem$/);
   }
+  // No rule gives the fourth cell of a run's trail a width: the rule of
+  // the log's column does not name a row's last cell.
+  expect(ruleOf(".audit td:nth-child(4)").size).toBe(0);
 
   // The rules of the piece, in every block.
   const ofThePiece = everywhere.filter(

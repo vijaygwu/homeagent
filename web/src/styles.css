@@ -2986,8 +2986,11 @@ h1 + .run-trigger {
 
 /* What an entry of the Audit log touched
    (docs/specs/u5-rows-that-name-the-thing.md): its words keep a measure
-   that reads, also where the table is wider than its card. */
-.audit td:nth-child(4) {
+   that reads, also where the table is wider than its card. It is the
+   fourth cell of a row that has cells after it: the trail of a run is
+   drawn as the log is, in four cells, and its fourth, the last, is left
+   as it was. */
+.audit td:nth-child(4):not(:last-child) {
   min-width: 9rem;
 }
 
