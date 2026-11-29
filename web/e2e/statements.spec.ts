@@ -132,37 +132,49 @@ test("an admin opens the four statements of the latest closed month", async ({
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
   // The latest closed month is shown, February 2025, as a balance sheet:
-  // two tables, one per fund, each in balance, with the spec's totals.
+  // one table with a column for each fund, in balance, with the spec's
+  // totals. The four statements are tabs, and the one shown is marked.
   const month = page.getByLabel("Month");
-  const statement = page.getByLabel("Statement");
+  const tabs = page
+    .getByRole("main")
+    .getByRole("navigation", { name: "Statement", exact: true });
+  const marked = tabs.locator('a[aria-current="page"]');
+  const tab = (words: string) =>
+    tabs.getByRole("link", { name: words, exact: true });
   await expect(month).toHaveValue("2025-02");
-  await expect(statement.locator("option:checked")).toHaveText("Balance sheet");
+  await expect(marked).toHaveText(["Balance sheet"]);
   await expect(page.getByText("Closed", { exact: true })).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(2);
-  for (const [fundName, total] of [
-    ["Operating fund", OPERATING_TOTAL],
-    ["Reserve fund", RESERVE_TOTAL],
-  ]) {
-    const section = fund(page, fundName);
-    const table = section.getByRole("table", { name: fundName, exact: true });
-    await expect(table).toBeVisible();
-    await expect(
-      section.getByText("In balance", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      table
-        .locator("tbody tr")
-        .filter({ hasText: "Total assets" })
-        .locator("td")
-        .last(),
-    ).toHaveText(total);
-    await expect(table.locator("tfoot td").last()).toHaveText(total);
+  await expect(page.getByRole("table")).toHaveCount(1);
+  const sheet = page.getByRole("table", { name: "Balance sheet", exact: true });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator("thead th")).toHaveText([
+    "Account",
+    "Operating fund",
+    "Reserve fund",
+    "Total",
+  ]);
+  // Each fund's total stands in its own column, the operating fund's
+  // first: on the row "Total assets" and on the table's last row.
+  const totalAssets = sheet
+    .locator("tbody tr")
+    .filter({ hasText: "Total assets" })
+    .locator("td");
+  const last = sheet.locator("tfoot td");
+  for (const [column, total] of [
+    [1, OPERATING_TOTAL],
+    [2, RESERVE_TOTAL],
+  ] as const) {
+    await expect(totalAssets.nth(column)).toHaveText(total);
+    await expect(last.nth(column)).toHaveText(total);
   }
+  // One verdict for the whole table.
+  await expect(page.getByText("In balance", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("In balance", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   // The income statement, against the budget the replay adopted. The
   // annual budget of Assessments is the figure worked out from world.json.
-  await statement.selectOption({ label: "Income statement" });
+  await tab("Income statement").click();
   await expect(page).toHaveURL(/period=2025-02&view=income-statement$/);
   const operating = fund(page, "Operating fund").getByRole("table");
   await expect(operating).toBeVisible();
@@ -179,7 +191,7 @@ test("an admin opens the four statements of the latest closed month", async ({
 
   // Owners' balances by age agree with the books, and the table's body has
   // one row for each unit that owes or is in credit.
-  await statement.selectOption({ label: "Owners' balances by age" });
+  await tab("Owners' balances by age").click();
   await expect(page).toHaveURL(/period=2025-02&view=receivables$/);
   const owners = page.getByRole("table", {
     name: "Owners' balances by age",
@@ -197,7 +209,7 @@ test("an admin opens the four statements of the latest closed month", async ({
 
   // Vendors' bills by age: the operating fund agrees with the books, and
   // the reserve fund owes nothing.
-  await statement.selectOption({ label: "Vendors' bills by age" });
+  await tab("Vendors' bills by age").click();
   await expect(page).toHaveURL(/period=2025-02&view=payables$/);
   await expect(
     fund(page, "Operating fund").getByText("Agrees with the books", {
@@ -216,9 +228,7 @@ test("an admin opens the four statements of the latest closed month", async ({
   // A reload keeps the month and the statement.
   await page.reload();
   await expect(month).toHaveValue("2025-02");
-  await expect(statement.locator("option:checked")).toHaveText(
-    "Vendors' bills by age",
-  );
+  await expect(marked).toHaveText(["Vendors' bills by age"]);
   await expect(
     fund(page, "Reserve fund").getByText("Nothing is owed.", { exact: true }),
   ).toBeVisible();

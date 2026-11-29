@@ -815,8 +815,9 @@ test.each([
 });
 
 // Without the packet's setting the shared component shows what the
-// statements page shows: every unit that owes or is in credit, the "Credit"
-// column, and no line about what was paid ahead.
+// statements page showed while it drew this table: every unit that owes or
+// is in credit, the "Credit" column, and no line about what was paid ahead.
+// Since `u6` that page draws tables of its own, from `statementSheets.tsx`.
 test("without the setting, owners' balances by age are as the statements page shows them", () => {
   const data = withUnits([
     unit("101", 34700, 0),
@@ -836,7 +837,7 @@ test("without the setting, owners' balances by age are as the statements page sh
   ]);
   first.unmount();
 
-  // With no unit at all, the statements page's own words.
+  // With no unit at all, the words the statements page has for it too.
   const none = render(
     <Receivables data={withUnits([]).content.receivables_aging} />,
   );
@@ -848,7 +849,7 @@ test("without the setting, owners' balances by age are as the statements page sh
   ]);
   none.unmount();
 
-  // Only units in credit: the statements page still lists them.
+  // Only units in credit: without the setting they are still listed.
   const credit = render(
     <Receivables
       data={withUnits([unit("102", 0, 45000)]).content.receivables_aging}

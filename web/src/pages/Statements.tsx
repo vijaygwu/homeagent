@@ -1,16 +1,31 @@
+// The four statements of one month of an association
+// (docs/specs/u6-money-pages.md): a balance sheet with the funds side by
+// side, an income statement by fund against the budget, owners' balances
+// by age and vendors' bills by age. Each has an address of its own, and
+// the four are tabs: links, so that one can be opened from anywhere and
+// the browser's Back returns to the statement before.
+//
+// The page draws tables of its own, from `statementSheets.tsx`. A board
+// packet is drawn with the tables of `statementTables.tsx`, which this
+// page no longer uses.
 import { useQuery } from "@tanstack/react-query";
-import { useParams, useSearchParams } from "react-router";
+import type { ReactNode } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { MONTH, pillClass } from "../states";
+import { MonthControl } from "./MonthControl";
 import {
   BalanceSheet,
   type BalanceSheetData,
+  balanceSheetOf,
   IncomeStatement,
   type IncomeStatementData,
+  incomeStatementOf,
   Payables,
   type PayablesData,
   Receivables,
   type ReceivablesData,
-} from "./statementTables";
+} from "./statementSheets";
 import { choosePeriod } from "./TrialBalance";
 
 /** The four statements, by the name the URL gives each. */
@@ -89,12 +104,18 @@ async function loadStatement(
   throw new Error(`GET ${view} answered ${status}`);
 }
 
-function StatementView({ loaded }: { loaded: Loaded }) {
+/**
+ * The statement as its sheet. Where a statement adds, across the funds of
+ * a balance sheet and for the differences of an income statement, it adds
+ * here, before anything is drawn, and a sum a browser cannot hold exactly
+ * is thrown as a `RangeError`.
+ */
+function sheetOf(loaded: Loaded): ReactNode {
   if (loaded.view === "balance-sheet") {
-    return <BalanceSheet data={loaded.body} />;
+    return <BalanceSheet sheet={balanceSheetOf(loaded.body)} />;
   }
   if (loaded.view === "income-statement") {
-    return <IncomeStatement data={loaded.body} />;
+    return <IncomeStatement sheet={incomeStatementOf(loaded.body)} />;
   }
   if (loaded.view === "receivables") {
     return <Receivables data={loaded.body} />;
@@ -136,7 +157,7 @@ export function Statements() {
   });
 
   return (
-    <section>
+    <section className="statements-page">
       <h1>Statements</h1>
       {content()}
     </section>
@@ -152,54 +173,41 @@ export function Statements() {
     if (periods.data === null || period === "") {
       return <p className="status">This association has no ledger yet.</p>;
     }
-    // The two selects are there as soon as the periods are known. The
-    // month's status beside the month comes from the statement's body, once
-    // it has loaded.
+    // A statement of a month has one address, written whole, the month
+    // first: the tabs and the two links of the month lead to it.
+    const address = (month: string, shown: View) =>
+      `/associations/${associationId}/statements?period=${month}&view=${shown}`;
+    // The tabs and the month are there as soon as the periods are known.
+    // The month's status beside the month comes from the statement's body,
+    // once it has loaded.
     const loaded = statement.data;
     return (
       <>
-        <div className="filters">
-          <label>
-            Month
-            <select
-              value={period}
-              onChange={(event) =>
-                setSearchParams({ period: event.target.value, view })
-              }
+        <nav className="sheet-tabs" aria-label="Statement">
+          {VIEWS.map((option) => (
+            <Link
+              key={option.value}
+              to={address(period, option.value)}
+              aria-current={option.value === view ? "page" : undefined}
             >
-              {periods.data.map((option) => (
-                <option key={option.label} value={option.label}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              {option.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="filters">
+          <MonthControl
+            periods={periods.data}
+            period={period}
+            addressOf={(month) => address(month, view)}
+            onChoose={(month) => setSearchParams({ period: month, view })}
+          />
           {loaded && (
             <span
-              className={
-                loaded.body.period.status === "closed"
-                  ? "period-status pill green"
-                  : "period-status pill blue"
-              }
+              className={`period-status ${pillClass(MONTH[loaded.body.period.status])}`}
             >
-              {loaded.body.period.status === "closed" ? "Closed" : "Open"}
+              {MONTH[loaded.body.period.status].text}
             </span>
           )}
-          <label>
-            Statement
-            <select
-              value={view}
-              onChange={(event) =>
-                setSearchParams({ period, view: event.target.value })
-              }
-            >
-              {VIEWS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
         {shown()}
       </>
@@ -217,12 +225,21 @@ export function Statements() {
     if (loaded === null) {
       return <p className="status">No books for that month.</p>;
     }
-    // Around the statement, so that a wide table scrolls inside it and
-    // never the page: the tables themselves are not this page's to change.
+    // A sum the page cannot hold exactly is shown as what it is: a
+    // statement that could not be loaded.
+    let sheet: ReactNode;
+    try {
+      sheet = sheetOf(loaded);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        return failed(() => statement.refetch());
+      }
+      throw error;
+    }
+    // Around the statement: its heading, its lines and its tables, each
+    // table in a card or a fund's section that scrolls, never the page.
     return (
-      <div className={`statement-view statement-${loaded.view}`}>
-        <StatementView loaded={loaded} />
-      </div>
+      <div className={`statement-view statement-${loaded.view}`}>{sheet}</div>
     );
   }
 

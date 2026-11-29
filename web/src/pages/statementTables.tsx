@@ -1,13 +1,16 @@
 // The four statements as tables: a balance sheet and an income statement by
 // fund against the budget, owners' balances by age and vendors' bills by
-// age. The statements page and the board packet both draw them from here.
+// age. The board packet draws them from here. The statements page drew
+// them from here too until `u6`, and since draws tables of its own, from
+// `statementSheets.tsx`; no packet is drawn with those.
 //
 // A board packet of content_version 1 holds what the four statements
-// return today, so these components draw its saved figures as well.
+// return today, so these components draw its saved figures.
 // Whoever changes the shape a statement returns, or one of these
 // components, keeps today's for packets of version 1, by a copy chosen by
 // content_version: `board-packet-v1.sample.json` and the page test that
-// draws it hold that to account.
+// draws it hold that to account, and `statementTables.test.tsx` holds each
+// of the four tables alone.
 import { type ReactNode, useId } from "react";
 import type { components } from "../api/schema";
 import { formatCents } from "../money";

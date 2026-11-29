@@ -12,7 +12,6 @@ import {
   type Colour,
   pillClass,
   pillOf,
-  RECONCILIATION,
   runState,
   STATES,
   type State,
@@ -122,10 +121,14 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     open: ["Open", "blue"],
     closed: ["Closed", "green"],
   },
-  // A reconciliation, on Work.
+  // A reconciliation: the two that wait, on Work and on the Bank page, and
+  // the one that stands, on the Bank page (docs/specs/u6-money-pages.md),
+  // which wrote "Reconciled" on green itself until the two pieces were
+  // joined.
   reconciliation: {
     none: ["Not reconciled", "amber"],
     stale: ["Needs reconciling again", "amber"],
+    current: ["Reconciled", "green"],
   },
   // The books of an association, in the list and in the header.
   books: {
@@ -191,7 +194,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(55);
+  expect(all).toHaveLength(56);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -319,11 +322,6 @@ test("a pill's class is its colour's, and a run's state is its thing's", () => {
   });
 });
 
-// The two pages of the sibling piece (docs/specs/u6-money-pages.md), which
-// keep their own copies of a month's state and of a reconciliation's words
-// until the two pieces are joined.
-const THE_SIBLINGS = ["Bank.tsx", "Statements.tsx"];
-
 /** The pages and the shell's files that are no test, by their paths. */
 function pagesAndShell(): string[] {
   return ["src/pages", "src/shell"].flatMap((folder) =>
@@ -334,40 +332,38 @@ function pagesAndShell(): string[] {
   );
 }
 
-// protects=U3-9: a state's words and its class stand in one place: no page and nothing of the shell writes the class of a pill of a colour, the three agents' pages export no table of their own for the Agents page to take, and the one copy the sibling's Bank page still holds says what the table says;
-// fails_when=a page writes `pill blue`, `pill green`, `pill amber`, `pill grey` or `pill red` again, a page declares a table of states of its own or writes the table's words in a text of its own, `InvoiceInbox.tsx`, `Questionnaires.tsx` or `BoardReports.tsx` exports `STATUS_TEXT`, `STATUS_PILL`, `STATE_TEXT`, `STATE_PILL` or `LABEL_TEXT` again, `KIND_TEXT` of the drafted reports is gone, or `RECONCILIATION_TEXT` of the Bank page differs from the table;
-// no_claim=the sources are read as text, without their comments: a class put together another way would not be seen. `Bank.tsx` and `Statements.tsx` are the sibling piece's and are left out until the two are joined; their month's words are held to "Closed" on green and "Open" on blue by `pills.test.tsx`.
+// protects=U3-9: a state's words and its class stand in one place: no page and nothing of the shell writes the class of a pill of a colour, the three agents' pages export no table of their own for the Agents page to take, and the Bank page and the Statements page (docs/specs/u6-money-pages.md), which were left out of this test until the two pieces were joined, take a month's state and a reconciliation's from the table and keep no copy;
+// fails_when=a page, the Bank page and the Statements page among them, writes `pill blue`, `pill green`, `pill amber`, `pill grey` or `pill red` again, a page declares a table of states of its own or writes the table's words in a text of its own, `InvoiceInbox.tsx`, `Questionnaires.tsx` or `BoardReports.tsx` exports `STATUS_TEXT`, `STATUS_PILL`, `STATE_TEXT`, `STATE_PILL` or `LABEL_TEXT` again, `KIND_TEXT` of the drafted reports is gone, the Bank page exports or holds `RECONCILIATION_TEXT` again, or one of the two pages writes "Open", "Closed", "Reconciled" or "Not reconciled" itself;
+// no_claim=the sources are read as text, without their comments: a class or a word put together another way would not be seen. That the two pages show "Closed" on green, "Open" on blue and the three states of a reconciliation is held by `pills.test.tsx` and by the pages' own tests.
 test("no page writes a pill's class or a state's words, and the pages export no table of states", () => {
   const sources = pagesAndShell();
   expect(sources.length).toBeGreaterThan(20);
-  for (const name of THE_SIBLINGS) {
+  // Every page is read, the two of the money pages among them.
+  for (const name of ["Bank.tsx", "Statements.tsx"]) {
     expect(sources).toContain(`src/pages/${name}`);
   }
-  const ours = sources.filter(
-    (path) => !THE_SIBLINGS.some((name) => path === `src/pages/${name}`),
-  );
-  expect(ours).toHaveLength(sources.length - 2);
 
-  // No class of a pill of a colour, in any file but the sibling's two.
-  const writers = ours.filter((path) =>
-    /pill (blue|green|amber|grey|red)\b/.test(read(path)),
-  );
+  // No class of a pill of a colour, in any file.
+  const pillOfAColour = /pill (blue|green|amber|grey|red)\b/;
+  const writers = sources.filter((path) => pillOfAColour.test(read(path)));
   expect(writers).toEqual([]);
-  // The scan sees what it looks for: the sibling's two still write one.
-  expect(
-    THE_SIBLINGS.filter((name) =>
-      /pill (blue|green|amber|grey|red)\b/.test(read(`src/pages/${name}`)),
-    ),
-  ).toEqual(THE_SIBLINGS);
+  // The scan sees what it looks for: the two lines the money pages wrote
+  // before they were joined.
+  for (const written of [
+    '? "period-status pill green"',
+    '<p className="reconciliation-state pill amber">',
+  ]) {
+    expect(pillOfAColour.test(written), written).toBe(true);
+  }
 
   // No table of states of a page's own, and none of the table's words
   // that wait for a person written as a text of a page.
   const tables =
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
-  expect(ours.filter((path) => tables.test(code(path)))).toEqual([]);
+  expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Refused: [a-z ]+|Held: [a-z ]+)"/;
-  expect(ours.filter((path) => words.test(code(path)))).toEqual([]);
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Refused: [a-z ]+|Held: [a-z ]+)"/;
+  expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
   for (const [name, page] of Object.entries({
@@ -398,15 +394,22 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     bills_waiting: "Bills waiting",
   });
 
-  // While the Bank page keeps its own copy, it says what the table says.
-  expect(bank.RECONCILIATION_TEXT).toEqual({
-    none: RECONCILIATION.none.text,
-    stale: RECONCILIATION.stale.text,
-  });
-  expect(bank.RECONCILIATION_TEXT).toEqual({
-    none: "Not reconciled",
-    stale: "Needs reconciling again",
-  });
+  // The Bank page keeps no copy of a reconciliation's words: it went when
+  // the two pieces were joined, and the page takes the three states of a
+  // reconciliation, as both money pages take a month's state, from the
+  // table.
+  expect(Object.keys(bank)).not.toContain("RECONCILIATION_TEXT");
+  expect(read("src/pages/Bank.tsx")).not.toMatch(/\bRECONCILIATION_TEXT\b/);
+  expect(code("src/pages/Bank.tsx")).toMatch(/\bRECONCILIATION\b/);
+  for (const page of ["src/pages/Bank.tsx", "src/pages/Statements.tsx"]) {
+    expect(code(page), page).toMatch(/\bMONTH\b/);
+    // Neither writes a month's or a reconciliation's words itself, as a
+    // text between two tags or as a text of the code.
+    expect(code(page), page).not.toMatch(
+      />\s*(Open|Closed|Reconciled|Not reconciled|Needs reconciling again)\s*</,
+    );
+    expect(code(page), page).not.toMatch(/"(Open|Closed)"/);
+  }
   // The Work page takes those words from the table, and no longer from
   // the Bank page.
   expect(code("src/pages/Work.tsx")).not.toMatch(/from "\.\/Bank"/);

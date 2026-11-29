@@ -540,8 +540,12 @@ test("on paper a page of an association carries its name alone, and a packet not
   ).toHaveCount(1);
   await expect(page.locator("header.app-header")).toBeHidden();
   await expect(page.locator('nav[aria-label="Association"]')).toBeHidden();
+  // The page's title is not printed: under the association's name stands
+  // the statement's own heading.
+  await expect(page.locator("main h1")).toHaveText("Statements");
+  await expect(page.locator("main h1")).toBeHidden();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Statements" }),
+    page.getByRole("heading", { level: 2, name: "Balance sheet", exact: true }),
   ).toBeVisible();
   await page.emulateMedia({ media: "screen" });
 

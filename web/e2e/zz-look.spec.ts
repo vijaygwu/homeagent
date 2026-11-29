@@ -11,16 +11,19 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// thirty-nine screens, six of them in a window of 390 by 844 (`26`,
-// `27`, `32`, `36`, `37` and `41`) and the others at 1440 by 960, written
-// to var/look/ at the top of the repository, over what is there. The
-// numbers `28` and `29` are the close desk's, which its own file writes;
-// `30` to `33` are those of the association in view, `34` to `37` those
-// of the Bills page and the Trial balance page
-// (docs/specs/u2-bills-and-trial-balance.md, U2-25), and `38` to `41`
-// those of the one set of words (docs/specs/u3-one-set-of-words.md,
-// U3-25). Every photograph is taken in the zone of Los Angeles, so that
-// it shows a time of day as a reader there sees it. The look is judged
+// forty-five screens, eight of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37`, `41`, `46` and `47`), one under print media
+// (`45`) and the others at 1440 by 960, written to var/look/ at the top
+// of the repository, over what is there. The numbers `28` and `29` are
+// the close desk's, which its own file writes; `30` to `33` are those of
+// the association in view, `34` to `37` those of the Bills page and the
+// Trial balance page (docs/specs/u2-bills-and-trial-balance.md, U2-25),
+// `38` to `41` those of the one set of words
+// (docs/specs/u3-one-set-of-words.md, U3-25), and `42` to `47` those of
+// the Bank reconciliation page and the Statements page
+// (docs/specs/u6-money-pages.md, U6-25). Every photograph is taken in the
+// zone of Los Angeles, so that it shows a time of day as a reader there
+// sees it. The look is judged
 // by eye from them; no test compares pictures. Of a screen this file
 // checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -70,6 +73,12 @@ const NAMES = [
   "39-work-proposals",
   "40-inbox-states",
   "41-audit-log-small",
+  "42-bank-whole",
+  "43-bank-difference",
+  "44-income-statement",
+  "45-balance-sheet-paper",
+  "46-bank-small",
+  "47-statements-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -846,6 +855,233 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// A month of one bank account that nobody has reconciled, made up for
+// photograph `43`: the bank has paid a check and taken a fee that the
+// books do not hold, so two of its six lines are not matched and the bank
+// stands 1,309.50 below the books; one deposit is in transit and two
+// payments are outstanding. The statement adds up, each total is the sum
+// of its items, and the difference is the closing balance, plus the
+// deposits in transit, less the outstanding payments, less the balance in
+// the books, as the server's own answer holds it.
+const UNRECONCILED_MONTH = {
+  bank_account: {
+    id: "01960000-0000-7000-8000-0000000000b1",
+    name: "Operating account",
+  },
+  association: {
+    id: "01960000-0000-7000-8000-0000000000a1",
+    name: "Alder Homeowners Association",
+  },
+  period: {
+    label: "2025-03",
+    first_day: "2025-03-01",
+    last_day: "2025-03-31",
+    status: "open",
+    closed_at: null,
+  },
+  statement: {
+    opening_balance_cents: 25_000_000,
+    closing_balance_cents: 22_507_305,
+    lines: [
+      {
+        line_no: 1,
+        posted_date: "2025-03-03",
+        kind: "deposit",
+        direction: "in",
+        amount_cents: 416_400,
+        reference: "DEP-ach-2025-03-02",
+        description: "Deposit of ach payments received 2025-03-02",
+        matched: true,
+      },
+      {
+        line_no: 2,
+        posted_date: "2025-03-07",
+        kind: "check",
+        direction: "out",
+        amount_cents: 231_045,
+        reference: "1031",
+        description: "Check 1031",
+        matched: true,
+      },
+      {
+        line_no: 3,
+        posted_date: "2025-03-12",
+        kind: "ach",
+        direction: "out",
+        amount_cents: 187_500,
+        reference: "ACH-000041",
+        description: "ACH payment ACH-000041",
+        matched: true,
+      },
+      {
+        line_no: 4,
+        posted_date: "2025-03-18",
+        kind: "check",
+        direction: "out",
+        amount_cents: 128_450,
+        reference: "1034",
+        description: "Check 1034",
+        matched: false,
+      },
+      {
+        line_no: 5,
+        posted_date: "2025-03-25",
+        kind: "transfer",
+        direction: "out",
+        amount_cents: 2_359_600,
+        reference: "TRF-2025-03",
+        description: "Transfer to reserve account",
+        matched: true,
+      },
+      {
+        line_no: 6,
+        posted_date: "2025-03-31",
+        kind: "fee",
+        direction: "out",
+        amount_cents: 2_500,
+        reference: "FEE-2025-03",
+        description: "Monthly service fee",
+        matched: false,
+      },
+    ],
+  },
+  ledger_balance_cents: 22_518_961,
+  deposits_in_transit: {
+    total_cents: 69_400,
+    items: [
+      {
+        entry_date: "2025-03-29",
+        memo: "Payment received",
+        amount_cents: 69_400,
+      },
+    ],
+  },
+  outstanding_payments: {
+    total_cents: 188_694,
+    items: [
+      {
+        entry_date: "2025-03-14",
+        memo: "Payment of invoice INV-vendor-042-00004",
+        amount_cents: 106_991,
+      },
+      {
+        entry_date: "2025-03-28",
+        memo: "Payment of invoice INV-vendor-055-00003",
+        amount_cents: 81_703,
+      },
+    ],
+  },
+  difference_cents: -130_950,
+  reconciliation: null,
+};
+
+// protects=U6-25: the founder can look at the two money pages as they are drawn, with the world's data in them: the Bank page whole, with its sum, its lists and its statement; the same page for a month that does not reconcile, with every list filled and a difference below zero; the income statement whole; the balance sheet as it prints; and both pages on a telephone;
+// fails_when=a page does not show its heading, its sum, its statement's proof or its table, the made-up month does not show its two unmatched lines and its difference in parentheses, the answer made up for it does not hold the server's identity or its statement does not add up, the balance sheet's title is shown under print media, the header does not show the association's name before a photograph, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here: whether the single and the double rule show, and whether a figure in parentheses stands in line, are seen in the photographs; Chromium only; `42` to `45` are photographed whole at 1440 wide and `46` and `47` as the window shows them; for `43` the reconciliation's request is answered by the test itself with made-up values, and no month of the world is touched.
+test("photographs the two money pages", async ({ page }) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const sum = page.getByRole("table", { name: "Reconciliation", exact: true });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // The whole Bank page of the operating account for February 2025.
+  await page.goto(`${under}/bank?period=2025-02`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await expect(sum).toBeVisible();
+  await expect(page.locator(".proof")).toBeVisible();
+  await headerShows(page, name);
+  await photographWhole(page, "42-bank-whole");
+
+  // The same page for a month that does not reconcile, with the
+  // reconciliation's request answered here. The answer holds the server's
+  // identity, and its statement adds up.
+  const month = UNRECONCILED_MONTH;
+  const lines = month.statement.lines;
+  const moved = (direction: string) =>
+    lines
+      .filter((line) => line.direction === direction)
+      .reduce((total, line) => total + line.amount_cents, 0);
+  expect(
+    month.statement.opening_balance_cents + moved("in") - moved("out"),
+  ).toBe(month.statement.closing_balance_cents);
+  expect(
+    month.statement.closing_balance_cents +
+      month.deposits_in_transit.total_cents -
+      month.outstanding_payments.total_cents -
+      month.ledger_balance_cents,
+  ).toBe(month.difference_cents);
+  for (const list of [month.deposits_in_transit, month.outstanding_payments]) {
+    expect(
+      list.items.reduce((total, item) => total + item.amount_cents, 0),
+    ).toBe(list.total_cents);
+  }
+  const answered =
+    /\/api\/bank-accounts\/[0-9a-f-]{36}\/reconciliation\?period=2025-03$/;
+  await page.route(answered, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(month),
+    }),
+  );
+  await page.goto(`${under}/bank?period=2025-03`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await expect(page.getByText("Not reconciled", { exact: true })).toBeVisible();
+  await expect(sum.locator("tr td.number").last()).toHaveText("(1,309.50)");
+  await expect(
+    page
+      .getByRole("table", { name: "Bank lines not matched", exact: true })
+      .locator("tbody tr"),
+  ).toHaveCount(2);
+  await expect(page.locator(".proof")).toBeVisible();
+  await headerShows(page, name);
+  await photographWhole(page, "43-bank-difference");
+  await page.unroute(answered);
+
+  // The whole Statements page on the tab of the income statement.
+  await page.goto(`${under}/statements?period=2025-02&view=income-statement`);
+  await expect(heading("Income statement", 2)).toBeVisible();
+  await page
+    .getByRole("table", { name: "Reserve fund", exact: true })
+    .waitFor();
+  await headerShows(page, name);
+  await photographWhole(page, "44-income-statement");
+
+  // The balance sheet under print media: the association's name, the
+  // statement's heading with its lines, and its table.
+  await page.goto(`${under}/statements?period=2025-02&view=balance-sheet`);
+  await page
+    .getByRole("table", { name: "Balance sheet", exact: true })
+    .waitFor();
+  await headerShows(page, name);
+  await page.emulateMedia({ media: "print" });
+  await expect(heading("Balance sheet", 2)).toBeVisible();
+  await expect(page.getByRole("main").locator("h1")).toBeHidden();
+  await photographWhole(page, "45-balance-sheet-paper");
+  await page.emulateMedia({ media: "screen" });
+
+  // Both pages on a telephone, as the window shows them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${under}/bank?period=2025-02`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await expect(sum).toBeVisible();
+  await headerShows(page, name);
+  await photograph(page, "46-bank-small");
+
+  await page.goto(`${under}/statements?period=2025-02`);
+  await expect(heading("Statements")).toBeVisible();
+  await page
+    .getByRole("table", { name: "Balance sheet", exact: true })
+    .waitFor();
+  await headerShows(page, name);
+  await photograph(page, "47-statements-small");
+
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
