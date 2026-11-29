@@ -6,7 +6,7 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-The piece is built and every criterion but one is met. **U2-26 is not met: `make check` does not exit 0.** One existing browser test, `web/e2e/invoice-inbox.spec.ts`, fails in its last, reading part, and needs one line that the spec's rule 4 does not allow this piece to add. The line was not added. See "The stop". On `126743a`, from a clean state, `make check` ended with exit 2 after 55 minutes: ruff, mypy, 2,097 server tests, Biome, `tsc`, 421 screen tests and the six scripts passed, and of the 37 browser tests 36 passed and that one failed. `make check-prod` ended with exit 0 from the same commit. See "The two gates".
+The piece is built. **U2-26 is not yet shown: no full gate has been run since the one line below was added.** On `126743a` every criterion but U2-26 was met, and `make check` did not exit 0: one existing browser test, `web/e2e/invoice-inbox.spec.ts`, failed in its last, reading part, and needed one line that the spec's rule 4 does not list. The work stopped there and reported. The founder's session, as the spec's owner, then allowed the line, and it was added in `76f9547` and nothing else of that test changed; the session amends rule 4 on `main` at the merge. By its word the full gate is not run again now: it is run once, after this branch is joined with `main`, which will by then hold `g1` and the sibling `u1`. See "The stop". On `126743a`, from a clean state, `make check` ended with exit 2 after 55 minutes: ruff, mypy, 2,097 server tests, Biome, `tsc`, 421 screen tests and the six scripts passed, and of the 37 browser tests 36 passed and that one failed. `make check-prod` ended with exit 0 from the same commit. See "The two gates".
 
 ## Steps
 
@@ -20,10 +20,13 @@ The piece is built and every criterion but one is met. **U2-26 is not met: `make
 - 2026-11-28: The deliberate breaks: 20 of the server and 46 of the screens. Two of the screens' were caught by no test. The tests were strengthened, three small things were added to the pages with a test each, and five more breaks were written for them (`7d67ac7`). Every break of the screens was then made again on that commit: all 48 were caught.
 - 2026-11-28: Decision log `0057`, and this file (`126743a`).
 - 2026-11-28: The two gates on `126743a`; then the timings and the last part of the failing test with its one line, from a scratch file; then the gate's photographs were looked at. This file was brought up to date, and the stack was stopped with `make down`.
+- 2026-11-28: The stop was reported. The founder's session allowed the one line in `web/e2e/invoice-inbox.spec.ts`, kept items 9, 10, 11, 14 and 24 of decision log `0057` as built, and kept the three small additions. The line was added (`76f9547`); Biome and `tsc` were run on it and found nothing. The full gate was not run again, by that session's word, and the browser file was not run alone: see "The stop". What is left: the join with `main` once it holds `g1` and `u1`, on that session's instruction, and the one full gate after it.
 
 ## The stop: one existing browser test needs a change the spec does not list
 
-`make check` does not exit 0 on this branch. Everything it runs passes but one browser test, `web/e2e/invoice-inbox.spec.ts`, which fails in its last, reading part. To pass, that test needs one line the spec's rule 4 does not allow, so the line was not added and U2-26 is not met. The founder decides.
+**Decided, after the report: the line is allowed.** The founder's session, as the spec's owner, read lines 115 to 141 of the test at `37eb566`, agreed that the wait removes a race and weakens nothing, and had the line added: `76f9547`, item 41 of "Edits to existing tests". It amends rule 4 of the spec on `main` at the merge. That is not the user's word, and no merge is approved by it. The full gate was not run again, by that session's word: it is run once, after the join with `main`. The browser file was not run alone either: its first part approves the agent's coding of an email, which the world the gate left already holds approved, so on that world the file fails before it comes to the line. What shows the line is the scratch copy of the test's last part, below, which passed on that world. What follows is the stop as it was reported, on `126743a`.
+
+`make check` does not exit 0 on `126743a`. Everything it runs passes but one browser test, `web/e2e/invoice-inbox.spec.ts`, which fails in its last, reading part. To pass, that test needs one line the spec's rule 4 does not allow, so the line was not added and U2-26 is not met. The founder decides.
 
 - **What the test does.** After it has approved the agent's coding, it follows the row's link **Bills** of the associations page, waits for the address, waits for the first `tbody tr` of the page, and then presses "Load more" until a row holds `DEMO-0001` (lines 124 to 138 of `37eb566`).
 - **What happens.** The page a link leads from stays in view for a moment after the address has changed. Measured in a scratch browser test on this branch, from the click: the rows of the associations were still in view 4 to 9 ms later, the new page's title came at 17 to 45 ms, and its rows at 75 to 88 ms, for the bills, the trial balance and the bank alike. So the first `tbody tr` the test finds is a row of the associations, no row there holds the invoice, and the test presses "Load more".
@@ -70,7 +73,7 @@ Before the browser tests were written, both pages were photographed in the brows
 
 ## Edits to existing tests
 
-Every change to an existing test, one to a line. Line numbers are those of the commit the branch was cut from, `37eb566`; the spec's are of `beb450b`, before the repairs piece moved some. Each is a change the spec's rule 4 allows. No other line of an existing test was changed, no test was weakened, skipped or deleted, and no validator, timeout, threshold, snapshot or suppression was touched. **One existing test needs a change that rule 4 does not list, and it was not made**: see "The stop".
+Every change to an existing test, one to a line. Line numbers are those of the commit the branch was cut from, `37eb566`; the spec's are of `beb450b`, before the repairs piece moved some. Items 1 to 40 are changes the spec's rule 4 allows. No other line of an existing test was changed, no test was weakened, skipped or deleted, and no validator, timeout, threshold, snapshot or suppression was touched. **Item 41 is the one change rule 4 does not list.** It was not made until the founder's session allowed it: see "The stop".
 
 Server:
 
@@ -120,6 +123,7 @@ Browser:
 38. `web/e2e/zz-look.spec.ts:14-16`: the head comment counts thirty-one photographs.
 39. `web/e2e/zz-look.spec.ts:52`: `NAMES` gains `34` to `37`.
 40. `web/e2e/zz-look.spec.ts:384`: the new test, before the last.
+41. `web/e2e/invoice-inbox.spec.ts`, after line 125: one line added after the address is checked and before the rows are looked for, `await expect(page.getByRole("heading", { name: "Bills" })).toBeVisible();`. Reason: the page a link leads from stays in view for a moment after the address has changed, so the test read the associations' rows and pressed "Load more", which the Bills page no longer has for the 25 bills that need a person. The wait removes that race and weakens nothing: the loop, its comment "With no further page the bill is not in the list, and this fails" and every expectation are as they were. **Rule 4 does not list this line.** It was added after the stop was reported, on the word of the founder's session, which amends rule 4 on `main` at the merge (`76f9547`).
 
 A few of these stand a line or two outside the ranges rule 4 gives, each for what the rule itself asks: items 5, 6 and 15 are imports and helpers for the new answers and the new tests; item 33 is a helper for the new steps of U2-23 and item 34 the first of those steps; items 28 and 31 begin with the comment above the line the rule names. Items 3, 14, 21, 27 and 40 are new tests in existing files and change no existing line.
 
@@ -303,7 +307,7 @@ The other words of part 5 of the spec are held by `Bills.test.tsx` and `TrialBal
 
 ## The two gates
 
-Both were run once, on `126743a`, the last commit that changes anything but this file. The working tree was clean before and after each. The commits after `126743a` change this file alone. `ANTHROPIC_API_KEY` was exported empty in the shell that ran them.
+Both were run once, on `126743a`. The working tree was clean before and after each. The commits after `126743a` change this file and, in `76f9547`, the one line of "The stop" in `web/e2e/invoice-inbox.spec.ts`; no gate has been run on that line, by the word of the founder's session, which has the one full gate run after the join with `main`. `ANTHROPIC_API_KEY` was exported empty in the shell that ran them.
 
 **`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-u2`, in this order and without `make reset`:
 
@@ -404,7 +408,7 @@ Of the other twenty-four of the gate's, none was looked at after it: this piece 
 The spec's list, "Where this piece meets the others", holds. What the build adds to it is marked.
 
 - **The name.** In this branch the trial balance keeps its own line with the association's name, `h2.association-name`. The second to merge takes it out, on a screen and on paper; changes the trial balance's text in `look.test.tsx` and the rows the tests of `TrialBalance.test.tsx` read under it; and points `web/e2e/trial-balance.spec.ts:45` at the header. The new browser file reads that line in its test of paper: it goes to the header's name too.
-- **`web/e2e/invoice-inbox.spec.ts`. Added by the build.** Each piece changes lines of its own, and the file also needs the wait for the Bills page's heading before its rows are looked for, whichever way it comes into the association. See "The stop".
+- **`web/e2e/invoice-inbox.spec.ts`. Added by the build.** Each piece changes lines of its own, and the file keeps the wait for the Bills page's heading before its rows are looked for, which this branch has since `76f9547`, whichever way it comes into the association. See "The stop".
 - **`web/src/look.test.tsx`**: the two texts above, with the sibling's changes to the same two pages.
 - **`web/src/styles.css` with `web/src/styles.test.ts`**. This piece's rules stand in three places: the row's button, a block for the Bills page and its confirmation after the vendors' rules, and a block for the trial balance after the statements'. The sheet has no warning from Biome; the order of the rules is what keeps it so.
 - **`web/e2e/zz-look.spec.ts`**: `NAMES` and the head comment. The sibling has `30` to `33`, this piece `34` to `37`; the count in the comment is then thirty-five.
@@ -428,7 +432,7 @@ The spec's list, "Where this piece meets the others", holds. What the build adds
 
 ## Not verified
 
-- **`make check` with the one line added to `invoice-inbox.spec.ts`**, as a whole. Only the test's last part was run with it, from a scratch file.
+- **`make check` with the one line added to `invoice-inbox.spec.ts`**, as a whole: no gate has been run on `76f9547` or after it. Only the test's last part was run with the line, from a scratch file, before the line was committed; on the committed file Biome and `tsc` found nothing.
 - **`make check-years`** was not run: the piece changes no replay, no oracle, no verify command and not `prove_years`, and no code a command runs.
 - **Any browser but Chromium**, and paper itself: print is read under Chromium's print media and from one scratch photograph of it.
 - **A run of several commands in a browser.** No browser test sends more than one command from one confirmation, as the spec accepts. The order, the stop, the keys, the numbers and the references are held by Vitest with stubbed answers.
@@ -439,7 +443,10 @@ The spec's list, "Where this piece meets the others", holds. What the build adds
 
 ## For the founder to decide
 
-1. **The one line in `web/e2e/invoice-inbox.spec.ts`.** Either the line under "The stop" is added, by this piece or at the merge, and rule 4 is amended to name it; or the test's last part is written otherwise. Until then `make check` fails on this branch in that one test.
-2. **Items 9, 10, 11, 14 and 24 of decision log `0057`**: when a confirmation counts as opened for several, the largest first check number once bills have left, that Cancel waits with the list after no answer, that a confirmation with no bill left closes with its message above the list, and that the three figures are asked with the list's first page.
-3. **The three small things under "Deviations"**, which the spec does not ask for.
-4. **The text for `CLAUDE.md`** above, and the amendments to the look spec the spec itself lists, which are the founder's session's to make.
+The first three were put in the report and answered by the founder's session, as the spec's owner. Its answers are not the user's word, and no merge is approved by them.
+
+1. **The one line in `web/e2e/invoice-inbox.spec.ts`.** Answered: allowed, and added in `76f9547` (item 41 of the edits). The session amends rule 4 of the spec on `main` at the merge.
+2. **Items 9, 10, 11, 14 and 24 of decision log `0057`**: when a confirmation counts as opened for several, the largest first check number once bills have left, that Cancel waits with the list after no answer, that a confirmation with no bill left closes with its message above the list, and that the three figures are asked with the list's first page. Answered: all five are kept as built.
+3. **The three small things under "Deviations"**, which the spec does not ask for. Answered: kept, each with its test and its break.
+4. **The text for `CLAUDE.md`** above, and the amendments to the look spec the spec itself lists, which are the founder's session's to make. Open.
+5. **The one full gate** is still to be run, after this branch is joined with `main` once it holds `g1` and `u1`. Until it has passed, U2-26 is not shown.
