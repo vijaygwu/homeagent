@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { keyFor } from "../idempotency";
@@ -532,6 +532,11 @@ function DraftCard({ associationId, draft, user, onRefresh }: DraftCardProps) {
 
 export function BoardReports() {
   const { associationId = "" } = useParams();
+  // With `?period=YYYY-MM` the page shows the draft of that month alone,
+  // and a link to all of them (docs/specs/u4-what-waits-first.md). The
+  // page asks what it asks without it.
+  const [searchParams] = useSearchParams();
+  const month = searchParams.get("period");
   const session = useSession();
 
   const drafts = useQuery({
@@ -561,6 +566,16 @@ export function BoardReports() {
   return (
     <section className="board-reports">
       <h1>Drafted reports</h1>
+      {/* The one link that neither the tabs nor the side navigation has:
+          it stands in every state of the page while the address names a
+          month. */}
+      {month !== null && (
+        <p className="page-links">
+          <Link to={`/associations/${associationId}/board-packets/reports`}>
+            All drafted reports
+          </Link>
+        </p>
+      )}
       {content()}
     </section>
   );
@@ -586,12 +601,21 @@ export function BoardReports() {
     if (drafts.data === undefined) {
       return <p className="status">Loading drafted reports…</p>;
     }
+    // A month has one draft. A value that is no month names none.
+    const shown =
+      month === null
+        ? drafts.data.items
+        : drafts.data.items.filter((draft) => draft.period.label === month);
     return (
       <>
-        {drafts.data.items.length === 0 ? (
-          <p className="status">No report was drafted yet.</p>
+        {shown.length === 0 ? (
+          <p className="status">
+            {month === null
+              ? "No report was drafted yet."
+              : "No report was drafted for that month."}
+          </p>
         ) : (
-          drafts.data.items.map((draft) => (
+          shown.map((draft) => (
             // A draft keeps its own state: another month's is not carried
             // over, and it stays while the drafts are read again.
             <DraftCard

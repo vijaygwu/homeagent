@@ -1,6 +1,13 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useLocation } from "react-router";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
@@ -191,6 +198,21 @@ function makeButton(): HTMLButtonElement {
   }) as HTMLButtonElement;
 }
 
+/** The button that opens the form, or null where the page offers none. */
+function openButton(): HTMLButtonElement | null {
+  return screen.queryByRole("button", {
+    name: "Make a packet",
+  }) as HTMLButtonElement | null;
+}
+
+/** Opens the form that makes a packet by its button, once the button is
+ * there: the form waits behind it. */
+async function openForm(): Promise<void> {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Make a packet" }),
+  );
+}
+
 function rowTexts(): string[][] {
   const table = screen.getByRole("table", { name: "Board packets" });
   return Array.from(table.querySelectorAll("tbody tr")).map((row) =>
@@ -251,9 +273,8 @@ test("test_packets_list_page", async () => {
       (link) => [link.textContent, link.getAttribute("href")],
     ),
   ).toEqual([["Drafted reports", `${PAGE}/reports`]]);
-  expect(
-    screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Make a packet"]);
+  // No heading of level 2 until the button that opens the form is pressed.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(document.querySelector("h2.association-name")).toBeNull();
   expect(screen.queryByText("Abbott Townhomes")).toBeNull();
 
@@ -285,8 +306,13 @@ test("test_packets_list_page", async () => {
     ["January 2025", `${PAGE}/${FIRST}`],
   ]);
 
-  // The form: the closed months only, the latest first, in words; the
-  // note box and how much it still takes.
+  // The form, once its button is pressed: its heading, the closed months
+  // only, the latest first, in words; the note box and how much it still
+  // takes.
+  await openForm();
+  expect(
+    screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
+  ).toEqual(["Make a packet"]);
   expect(
     Array.from(monthSelect().options).map((option) => [
       option.value,
@@ -373,7 +399,8 @@ test("shows the loading text, and no table and no form, until both reads have co
     await screen.findByRole("table", { name: "Board packets" }),
   ).toBeTruthy();
   expect(screen.queryByText("Loading packets…")).toBeNull();
-  expect(makeButton().disabled).toBe(false);
+  // The button that opens the form is there, and can be pressed.
+  expect(openButton()?.disabled).toBe(false);
 });
 
 // The months alone have come back: the page is still loading.
@@ -393,9 +420,12 @@ test("is still loading while the months are known and the list is not", async ()
   expect(screen.queryByRole("table")).toBeNull();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByLabelText("Month")).toBeNull();
+  // Nor is the button that opens the form.
+  expect(openButton()).toBeNull();
   expect(screen.queryByText("No such association.")).toBeNull();
   answerList?.(json(200, list([])));
   expect(await screen.findByText("No packet yet.")).toBeTruthy();
+  await openForm();
   expect(monthSelect().value).toBe("2025-02");
 });
 
@@ -429,6 +459,8 @@ test("says when a read failed, and reads both again", async () => {
   expect(screen.queryByText("Loading packets…")).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
   expect(screen.queryByLabelText("Month")).toBeNull();
+  // Nor is the button that opens the form.
+  expect(openButton()).toBeNull();
   const again = () =>
     screen.getByRole("button", { name: "Read again" }) as HTMLButtonElement;
   expect(again().disabled).toBe(true);
@@ -449,6 +481,7 @@ test("says when a read failed, and reads both again", async () => {
   );
   expect(screen.queryByRole("table")).toBeNull();
   expect(screen.queryByLabelText("Month")).toBeNull();
+  expect(openButton()).toBeNull();
 
   // Read again: both answer, and the page is there.
   periodsFail = false;
@@ -524,9 +557,9 @@ test("says when there is no packet yet and when no month is closed yet", async (
   expect(screen.queryByRole("table")).toBeNull();
   expect(screen.queryByLabelText("Month")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
-  expect(
-    screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Make a packet"]);
+  // With no closed month there is no heading of level 2 either: the line
+  // stands where the button would.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 });
 
 // An association with no ledger: its name, one line, and neither of the
@@ -579,6 +612,7 @@ test.each(["admin", "accountant", "manager"] as const)(
   async (role) => {
     stubFetch(readRoutes());
     renderPage(staff(role));
+    await openForm();
     expect(await screen.findByLabelText("Month")).toBeTruthy();
     expect(makeButton().disabled).toBe(false);
   },
@@ -606,6 +640,7 @@ test.each([
     [COMMAND_ROUTE]: () => refused(409, "period_open"),
   });
   renderPage();
+  await openForm();
   await screen.findByLabelText("Month");
   fireEvent.change(noteBox(), { target: { value: typed } });
   await userEvent.click(makeButton());
@@ -664,6 +699,7 @@ test.each([
 ])("shows the message of %s", async (_name, answer, message) => {
   const { calls } = stubFetch({ ...readRoutes(), [COMMAND_ROUTE]: answer });
   renderPage(staff("manager"));
+  await openForm();
   await screen.findByLabelText("Month");
   await userEvent.type(noteBox(), "A note.");
   await userEvent.click(makeButton());
@@ -694,6 +730,7 @@ test("the button is disabled while a call is on its way", async () => {
       }),
   });
   renderPage();
+  await openForm();
   await screen.findByLabelText("Month");
   expect(makeButton().disabled).toBe(false);
   await userEvent.click(makeButton());
@@ -721,6 +758,7 @@ test("the note box takes 5,000 characters and no more", async () => {
     [COMMAND_ROUTE]: () => refused(409, "period_open"),
   });
   renderPage();
+  await openForm();
   await screen.findByLabelText("Month");
   expect(screen.getByText("5,000 characters left")).toBeTruthy();
   fireEvent.change(noteBox(), { target: { value: "x".repeat(4998) } });
@@ -776,6 +814,7 @@ test("test_packet_form_keys", async () => {
       json(200, packet(SECOND, 3, 3, SECOND)),
   });
   renderPage(staff("accountant"));
+  await openForm();
   await screen.findByLabelText("Month");
   await userEvent.selectOptions(monthSelect(), "January 2025");
   await userEvent.type(noteBox(), "Once only.");
@@ -790,7 +829,16 @@ test("test_packet_form_keys", async () => {
     await vi.waitFor(() => expect(tryAgain().disabled).toBe(false));
     // In place of "Make packet"; the month and the note cannot be changed.
     expect(screen.queryByRole("button", { name: "Make packet" })).toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    // The two buttons: "Try again", and "Cancel", which cannot be pressed
+    // while a result is not known.
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((one) => [one.textContent, (one as HTMLButtonElement).disabled]),
+    ).toEqual([
+      ["Try again", false],
+      ["Cancel", true],
+    ]);
     expect(monthSelect().disabled).toBe(true);
     expect(noteBox().disabled).toBe(true);
     expect(monthSelect().value).toBe("2025-01");
@@ -853,6 +901,7 @@ test("test_packet_form_keys", async () => {
   // on purpose. Both this press and the last were answered `executed`:
   // they are two calls, under two different keys, and make two versions.
   await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
+  await openForm();
   await screen.findByLabelText("Month");
   expect(noteBox().value).toBe("");
   await userEvent.selectOptions(monthSelect(), "January 2025");
@@ -914,6 +963,7 @@ test("a packet opened before is read afresh after a newer version is made", asyn
   ).toBeNull();
   // To the list, and a second version of the same month is made.
   await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
+  await openForm();
   expect(await screen.findByLabelText("Month")).toBeTruthy();
   expect(rowTexts()).toHaveLength(1);
   await userEvent.click(makeButton());
@@ -991,6 +1041,7 @@ test("each association row links to its packets, which the app shows at their ro
   expect(
     await screen.findByRole("heading", { name: "Board packets" }),
   ).toBeTruthy();
+  await openForm();
   expect(await screen.findByLabelText("Month")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   list.unmount();
@@ -1001,4 +1052,337 @@ test("each association row links to its packets, which the app shows at their ro
   expect(screen.getByText("Version 1 of 2")).toBeTruthy();
   // The company's name on the cover is the one GET /api/me gave.
   expect(screen.getByText(ADMIN.company.name)).toBeTruthy();
+});
+
+// --- What waits first (docs/specs/u4-what-waits-first.md) ----------------
+
+/** Where the router is, with what follows the path, and a way back, so
+ * that a test can read the address and take the browser's Back. */
+function Place() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p data-testid="place">
+        {location.pathname}
+        {location.search}
+      </p>
+      <button type="button" onClick={() => navigate(-1)}>
+        Go back
+      </button>
+    </>
+  );
+}
+
+/** The page as a signed-in user sees it, reached from another page, so
+ * that the history holds a page before it. */
+function renderFrom(before: string, path: string, user: StaffUser = ADMIN) {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[before, path]} initialIndex={1}>
+        <Routes>
+          <Route
+            path="/associations/:associationId/board-packets"
+            element={<BoardPackets />}
+          />
+          <Route
+            path="/associations/:associationId/board-packets/:packetId"
+            element={<BoardPacket />}
+          />
+          <Route path="/work" element={<p>The work</p>} />
+        </Routes>
+        <Place />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function place(): string {
+  return screen.getByTestId("place").textContent ?? "";
+}
+
+function cancelButton(): HTMLButtonElement {
+  return screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
+}
+
+// protects=U4-25: the form that makes a packet waits behind a button and opens in the button's place: the page holds no heading of level 2 and no field until the button is pressed, the keyboard's place goes to Month when the form opens and to the button when it closes, and "Cancel" sends nothing;
+// fails_when=for one of the three roles the form, its heading or a field is drawn when the page opens, the button does not stand above the table, the page offers the button with no closed month, with no ledger or to a read-only person, the pressed button is still drawn beside the form, the form does not start on the latest closed month, the keyboard's place is not in Month once the form is open or not on the button once it is closed, "Cancel" sends the command or keeps what was typed, or "Cancel" can be pressed while a call is on its way or its result is not known;
+// no_claim=requests are stubbed. The Escape key closes nothing, by the spec's known limits.
+test("the form that makes a packet waits behind its button", async () => {
+  for (const role of ["admin", "accountant", "manager"] as const) {
+    stubFetch(readRoutes());
+    const view = renderPage(staff(role));
+    const table = await screen.findByRole("table", { name: "Board packets" });
+    // The button, above the table, and no heading of level 2 and no field.
+    const open = openButton() as HTMLButtonElement;
+    expect(open, role).not.toBeNull();
+    expect(open.getAttribute("type")).toBe("button");
+    expect(screen.getAllByRole("button"), role).toEqual([open]);
+    expect(screen.queryByRole("heading", { level: 2 }), role).toBeNull();
+    expect(document.querySelector("form"), role).toBeNull();
+    expect(screen.queryByLabelText("Month"), role).toBeNull();
+    expect(screen.queryByLabelText("Manager's note (optional)")).toBeNull();
+    expect(
+      screen.getByRole("heading", { level: 1 }).nextElementSibling?.className,
+    ).toBe("page-links");
+    expect(
+      open.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+      role,
+    ).toBeTruthy();
+    expect(
+      document.querySelector(".page-links")?.compareDocumentPosition(open) ?? 0,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // A ledger and no closed month: the line, no heading and no button. No
+  // ledger: its one line and no button. A read-only person: neither.
+  stubFetch(readRoutes(ITEMS, [period("2025-01", false)]));
+  let view = renderPage(staff("manager"));
+  expect(await screen.findByText("No month is closed yet.")).toBeTruthy();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+  stubFetch({
+    [LIST_ROUTE]: () => json(200, list([])),
+    [PERIODS_ROUTE]: () => json(404, { detail: "not found" }),
+  });
+  view = renderPage(staff("manager"));
+  expect(
+    await screen.findByText("This association has no ledger yet."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  view.unmount();
+  queryClient.clear();
+  stubFetch(readRoutes());
+  view = renderPage(staff("read_only"));
+  await screen.findByRole("table", { name: "Board packets" });
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByText("No month is closed yet.")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  // Pressed: the form stands in the button's place, above the table, with
+  // the keyboard's place in Month, on the latest closed month.
+  let answer: ((response: Response) => void) | undefined;
+  const { calls, seen } = stubFetch({
+    ...readRoutes(),
+    [COMMAND_ROUTE]: () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  });
+  renderPage(staff("accountant"));
+  await openForm();
+  expect(openButton()).toBeNull();
+  const form = document.querySelector("form.packet-form") as HTMLFormElement;
+  const table = screen.getByRole("table", { name: "Board packets" });
+  expect(
+    form.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(form.previousElementSibling?.className).toBe("page-links");
+  expect(
+    within(form)
+      .getAllByRole("heading", { level: 2 })
+      .map((h2) => h2.textContent),
+  ).toEqual(["Make a packet"]);
+  expect(document.activeElement).toBe(monthSelect());
+  expect(monthSelect().value).toBe("2025-02");
+  // The form's own button, and after it "Cancel".
+  expect(
+    Array.from(form.querySelectorAll("button")).map((one) => [
+      one.textContent,
+      one.getAttribute("type"),
+    ]),
+  ).toEqual([
+    ["Make packet", "submit"],
+    ["Cancel", "button"],
+  ]);
+
+  // "Cancel": the form closes, nothing is sent, and the keyboard's place
+  // is on the button that opened it.
+  await userEvent.type(noteBox(), "A note that is dropped.");
+  await userEvent.click(cancelButton());
+  expect(document.querySelector("form")).toBeNull();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(openButton()).not.toBeNull();
+  expect(document.activeElement).toBe(openButton());
+  expect(await sent(calls)).toEqual([]);
+  expect(seen().filter((call) => call.startsWith("POST"))).toEqual([]);
+  expect(address()).toBe(PAGE);
+  // Opened again it is empty, on the latest closed month.
+  await openForm();
+  expect(noteBox().value).toBe("");
+  expect(monthSelect().value).toBe("2025-02");
+  expect(document.activeElement).toBe(monthSelect());
+
+  // "Cancel" is disabled while a call is on its way, and while its result
+  // is not known.
+  expect(cancelButton().disabled).toBe(false);
+  await userEvent.click(makeButton());
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  expect(cancelButton().disabled).toBe(true);
+  await userEvent.click(cancelButton());
+  expect(document.querySelector("form")).not.toBeNull();
+  // An answer that says nothing of the command: the result is not known.
+  answer?.(new Response("Bad gateway", { status: 502 }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The result is not known.",
+  );
+  expect(cancelButton().disabled).toBe(true);
+  await userEvent.click(cancelButton());
+  expect(document.querySelector("form")).not.toBeNull();
+  expect(await sent(calls)).toHaveLength(1);
+});
+
+// protects=U4-26: the form says which version it would make, so that a person who makes a packet of a month that has one knows it: the month in words, the highest version of it in the list, and the next number;
+// fails_when=the sentence is missing for a month that has a packet, is shown for a month with none, names another version than the month's highest, as the number of the list's rows or of the month's rows, does not change when another month is chosen, or stands elsewhere than between the line of the characters left and the form's button;
+// no_claim=the lists are stubbed. The version is worked out from the list as the page read it: the command numbers the version, and a packet another person made since is not seen.
+test("the form says which version of the month it would make", async () => {
+  // March is closed too, and has no packet.
+  const periods = [
+    period("2025-01", true),
+    period("2025-02", true),
+    period("2025-03", true),
+    period("2025-04", false),
+  ];
+  stubFetch(readRoutes(ITEMS, periods));
+  const first = renderPage(staff("manager"));
+  await openForm();
+  const sentence = () =>
+    document.querySelector(".packet-version")?.textContent ?? null;
+
+  // The latest closed month has no packet: nothing of a version.
+  expect(monthSelect().value).toBe("2025-03");
+  expect(sentence()).toBeNull();
+  expect(document.querySelector("form")?.textContent).not.toMatch(/version/i);
+
+  // February has versions 1 and 2, January one packet.
+  await userEvent.selectOptions(monthSelect(), "February 2025");
+  expect(sentence()).toBe(
+    "February 2025 already has version 2. This makes version 3.",
+  );
+  await userEvent.selectOptions(monthSelect(), "January 2025");
+  expect(sentence()).toBe(
+    "January 2025 already has version 1. This makes version 2.",
+  );
+  // Between the line of the characters left and the form's buttons.
+  const line = document.querySelector(".packet-version") as HTMLElement;
+  expect(line.tagName).toBe("P");
+  expect(line.previousElementSibling?.className).toBe("characters-left");
+  expect(line.nextElementSibling?.contains(makeButton())).toBe(true);
+  await userEvent.selectOptions(monthSelect(), "March 2025");
+  expect(sentence()).toBeNull();
+  first.unmount();
+  queryClient.clear();
+
+  // The month's highest version, and not a number of rows: a list in
+  // which February has versions 5 and 1 alone.
+  stubFetch(
+    readRoutes(
+      [
+        item(THIRD, "2025-02", 5, false, BY_AGENT),
+        item(SECOND, "2025-02", 1, true, BY_MANAGER),
+        item(FIRST, "2025-01", 1, false, BY_SYSTEM),
+      ],
+      PERIODS,
+    ),
+  );
+  renderPage(staff("admin"));
+  await openForm();
+  expect(monthSelect().value).toBe("2025-02");
+  expect(sentence()).toBe(
+    "February 2025 already has version 5. This makes version 6.",
+  );
+});
+
+// protects=U4-27: a packet to make on Work opens the form on its month: with `make` in the address the form is open on that month, and a form that closes takes `make` out of the address, leaves the rest and adds no step of history;
+// fails_when=`?make=` of a closed month does not open the form on that month with the keyboard's place in Month, "Cancel" leaves `make` in the address, takes another parameter out with it or adds a step of history, so that Back leads to the address with `make`; or the form opens for an open month, for a value that is no month, for a read-only person or for an association with no ledger, or such a value is taken out of the address with no button pressed;
+// no_claim=requests are stubbed, and the history is the router's in memory; that Back leads to Work in a browser is held by the browser test.
+test("with make in the address the form opens on that month, and closing it takes make out", async () => {
+  stubFetch(readRoutes());
+  const first = renderFrom("/work", `${PAGE}?make=2025-01`, staff("manager"));
+  // Open on January, with no button pressed, and the keyboard in Month.
+  const month = (await screen.findByLabelText("Month")) as HTMLSelectElement;
+  expect(month.value).toBe("2025-01");
+  await vi.waitFor(() => expect(document.activeElement).toBe(month));
+  expect(openButton()).toBeNull();
+  expect(document.querySelector(".packet-version")?.textContent).toBe(
+    "January 2025 already has version 1. This makes version 2.",
+  );
+  expect(place()).toBe(`${PAGE}?make=2025-01`);
+
+  // "Cancel": the address holds no `make`, and Back leads to the page
+  // before, not to the address with `make`.
+  await userEvent.click(cancelButton());
+  await vi.waitFor(() => expect(place()).toBe(PAGE));
+  expect(document.querySelector("form")).toBeNull();
+  expect(openButton()).not.toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+  await vi.waitFor(() => expect(place()).toBe("/work"));
+  first.unmount();
+  queryClient.clear();
+
+  // The rest of the address is left as it is.
+  stubFetch(readRoutes());
+  const second = renderFrom(
+    "/work",
+    `${PAGE}?make=2025-01&period=2025-02`,
+    staff("admin"),
+  );
+  expect(
+    ((await screen.findByLabelText("Month")) as HTMLSelectElement).value,
+  ).toBe("2025-01");
+  await userEvent.click(cancelButton());
+  await vi.waitFor(() => expect(place()).toBe(`${PAGE}?period=2025-02`));
+  second.unmount();
+  queryClient.clear();
+
+  // Each of these leaves the form closed, with no button pressed, and the
+  // address as it was: an open month, a value that is no month, a
+  // read-only person, and an association with no ledger.
+  const ignored: [string, StaffUser, boolean][] = [
+    ["?make=2025-03", staff("manager"), true],
+    ["?make=soon", staff("manager"), true],
+    ["?make=2025-01", staff("read_only"), true],
+    ["?make=2025-01", staff("manager"), false],
+  ];
+  for (const [search, user, ledger] of ignored) {
+    stubFetch(
+      ledger
+        ? readRoutes()
+        : {
+            [LIST_ROUTE]: () => json(200, list([])),
+            [PERIODS_ROUTE]: () => json(404, { detail: "not found" }),
+          },
+    );
+    const view = renderFrom("/work", `${PAGE}${search}`, user);
+    await screen.findByText(
+      ledger ? "January 2025" : "This association has no ledger yet.",
+    );
+    await settled(["periods", ASSOCIATION_ID]);
+    expect(document.querySelector("form"), search).toBeNull();
+    expect(screen.queryByLabelText("Month"), search).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2 }), search).toBeNull();
+    expect(place(), search).toBe(`${PAGE}${search}`);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // A value the page ignores stays until a form that was opened by the
+  // button closes and takes it out.
+  stubFetch(readRoutes());
+  renderFrom("/work", `${PAGE}?make=soon`, staff("accountant"));
+  await openForm();
+  expect(monthSelect().value).toBe("2025-02");
+  expect(place()).toBe(`${PAGE}?make=soon`);
+  await userEvent.click(cancelButton());
+  await vi.waitFor(() => expect(place()).toBe(PAGE));
+  await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+  await vi.waitFor(() => expect(place()).toBe("/work"));
 });

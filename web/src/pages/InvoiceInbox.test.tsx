@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
@@ -109,20 +109,27 @@ function detailOf(item: Email) {
   return `GET ${LIST_PATH}/${item.id}`;
 }
 
-/** The page as a signed-in user sees it: the session App fills is set. */
-function renderPage(user: StaffUser | null = ADMIN, path = "/invoices") {
+/** The page as a signed-in user sees it: the session App fills is set. It
+ * is drawn at both of its routes, the list's and an email's. Where no path
+ * is given the list holds every email, as it did before it opened on those
+ * that are not finished: a test of the page as it opens gives its path. */
+function renderPage(
+  user: StaffUser | null = ADMIN,
+  path = "/invoices?status=all",
+) {
   queryClient.setQueryData(SESSION_KEY, user);
   return renderAt(
     path,
     <Routes>
       <Route path="/invoices" element={<InvoiceInbox />} />
+      <Route path="/invoices/:emailId" element={<InvoiceInbox />} />
     </Routes>,
   );
 }
 
 async function choose(item: Email) {
   await userEvent.click(
-    await screen.findByRole("button", { name: item.subject }),
+    await screen.findByRole("link", { name: item.subject }),
   );
   // The detail is shown once its heading is.
   await screen.findByRole("heading", { name: item.subject });
@@ -292,7 +299,9 @@ test("lists the emails with their status, filters and loads more", async () => {
     ["Mar 10, 2025", NEW.from_address, "Invoice GW-1002", "To decide"],
     ["Mar 10, 2025", NEW.from_address, "Invoice GW-1003", "Needs a person"],
   ]);
-  expect(screen.getByText("Choose an email to see it here.")).toBeTruthy();
+  // No pane while no email is open: the list stands alone.
+  expect(document.querySelector(".inbox-detail")).toBeNull();
+  expect(screen.queryByText("Choose an email to see it here.")).toBeNull();
 
   await userEvent.click(screen.getByRole("button", { name: "Load more" }));
   expect(await screen.findByText("Invoice GW-1005")).toBeTruthy();
@@ -307,12 +316,13 @@ test("lists the emails with their status, filters and loads more", async () => {
 
   const select = screen.getByLabelText("Status") as HTMLSelectElement;
   expect(Array.from(select.options).map((option) => option.text)).toEqual([
-    "All",
+    "Not finished",
     "New",
     "To decide",
     "Needs a person",
     "Approved",
     "Rejected",
+    "All",
   ]);
   await userEvent.selectOptions(select, "Needs a person");
   await screen.findByText("Invoice GW-1003");
@@ -334,11 +344,13 @@ test("uses ?status= only when it names a status", async () => {
   );
   view.unmount();
   queryClient.clear();
+  // A value that names no choice is ignored: the page asks for the emails
+  // that are not finished, as with no status in the address.
   renderPage(ADMIN, "/invoices?status=pending");
   await screen.findByText("Invoice GW-1004");
   expect(seen()).toEqual([
     "GET /api/invoice-emails?status=approved&limit=50",
-    "GET /api/invoice-emails?limit=50",
+    "GET /api/invoice-emails?status=waiting&limit=50",
   ]);
 });
 
@@ -386,9 +398,7 @@ test("shows the chosen email beside the list with its coding", async () => {
   expect(terms()).toHaveLength(3);
 
   // An email with no coding says so. With no subject it still has a name.
-  await userEvent.click(
-    screen.getByRole("button", { name: "Invoice GW-1001" }),
-  );
+  await userEvent.click(screen.getByRole("link", { name: "Invoice GW-1001" }));
   await screen.findByRole("heading", { name: "(no subject)" });
   expect(within(pane).getByText("Not coded yet.")).toBeTruthy();
   expect(pane.querySelector(".email-body")?.textContent).toBe("Hello");
@@ -424,12 +434,14 @@ test("shows loading, empty and error states", async () => {
   let fails = true;
   stubFetch({
     [LIST]: () => json(200, page([HANDED])),
+    // A read that failed: a 404 has words of its own, which a test of its
+    // own holds.
     [detailOf(HANDED)]: () =>
-      fails ? json(404, { detail: "not found" }) : json(200, detail(HANDED)),
+      fails ? json(500, { detail: "Server error" }) : json(200, detail(HANDED)),
   });
   renderPage();
   await userEvent.click(
-    await screen.findByRole("button", { name: HANDED.subject }),
+    await screen.findByRole("link", { name: HANDED.subject }),
   );
   expect((await screen.findByRole("alert")).textContent).toContain(
     "Could not load the email.",
@@ -481,7 +493,7 @@ test("approving calls the command once and shows the new status", async () => {
   ]);
   expect(sent[0]?.idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
   const row = (
-    await screen.findByRole("button", { name: PROPOSED.subject })
+    await screen.findByRole("link", { name: PROPOSED.subject })
   ).closest("tr");
   expect(row?.textContent).toContain("Approved");
   expect(seen().filter((call) => call.startsWith("GET"))).toEqual([
@@ -736,9 +748,18 @@ test("from the associations the side navigation leads to the inbox at its route"
     await screen.findByRole("heading", { name: "Invoice inbox" }),
   ).toBeTruthy();
   expect(await screen.findByText("Invoice GW-1003")).toBeTruthy();
-  expect(seen()).toContain("GET /api/invoice-emails?limit=50");
+  // The page reached by the side navigation opens on the emails that are
+  // not finished.
+  expect(seen()).toContain("GET /api/invoice-emails?status=waiting&limit=50");
+  // The inbox has no line of links under its title and no link to the
+  // associations of its own: the side navigation has it, and leads there.
+  const inbox = screen.getByRole("main");
+  expect(inbox.querySelector("p.page-links")).toBeNull();
+  expect(
+    within(inbox).queryByRole("link", { name: "Associations" }),
+  ).toBeNull();
   await userEvent.click(
-    within(screen.getByRole("main")).getByRole("link", {
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
       name: "Associations",
     }),
   );
@@ -779,12 +800,13 @@ test("each choice of Status reads its state's words and asks with the stored val
   expect(
     Array.from(select.options).map((option) => [option.text, option.value]),
   ).toEqual([
-    ["All", ""],
+    ["Not finished", ""],
     ["New", "new"],
     ["To decide", "proposed"],
     ["Needs a person", "needs_person"],
     ["Approved", "approved"],
     ["Rejected", "rejected"],
+    ["All", "all"],
   ]);
   await userEvent.selectOptions(
     select,
@@ -797,4 +819,365 @@ test("each choice of Status reads its state's words and asks with the stored val
     "GET /api/invoice-emails?limit=50",
     "GET /api/invoice-emails?status=proposed&limit=50",
   ]);
+});
+
+// --- What waits first (docs/specs/u4-what-waits-first.md) ----------------
+
+/** Where the router is, as text, so that a test can read the address. */
+function Address() {
+  const location = useLocation();
+  return (
+    <p data-testid="address">
+      {location.pathname}
+      {location.search}
+    </p>
+  );
+}
+
+/** The page at both of its routes, with the address beside it. */
+function renderWithAddress(path: string, user: StaffUser | null = ADMIN) {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return renderAt(
+    path,
+    <>
+      <Routes>
+        <Route path="/invoices" element={<InvoiceInbox />} />
+        <Route path="/invoices/:emailId" element={<InvoiceInbox />} />
+      </Routes>
+      <Address />
+    </>,
+  );
+}
+
+function address(): string | null {
+  return screen.getByTestId("address").textContent;
+}
+
+/** The subject of each row of the list, with whether the row is marked. */
+function listed() {
+  return Array.from(document.querySelectorAll(".emails tbody tr")).map(
+    (row) => {
+      const link = row.querySelector("a");
+      return [
+        link?.textContent,
+        link?.getAttribute("href"),
+        row.className,
+        link?.getAttribute("aria-current") ?? null,
+      ];
+    },
+  );
+}
+
+// protects=U4-20: an invoice email has an address of its own: the open email is the one the address names, its row is marked, and a row's subject is a link that opens the email as a step of the browser's history;
+// fails_when=at an email's address the page does not ask for that email or does not show it, as when the open email is kept in the page's memory; the open row is not `tr.chosen` or its link lacks `aria-current`; a row's subject is a button, or its link drops the list's filter or leads to the list; a row is marked where the list does not hold the open email; an id that names no email is shown as a failed read with "Try again"; or a read that failed for another reason loses its words or its "Try again";
+// no_claim=requests are stubbed; that Back returns to where a person was is held in a browser.
+test("an email is open at its own address, and its row is marked", async () => {
+  const { seen } = stubFetch({
+    [LIST]: (request) =>
+      json(
+        200,
+        page(
+          new URL(request.url).searchParams.get("status") === "approved"
+            ? [APPROVED]
+            : [PROPOSED, HANDED],
+        ),
+      ),
+    [detailOf(PROPOSED)]: () => json(200, detail(PROPOSED)),
+    [detailOf(HANDED)]: () => json(200, detail(HANDED)),
+  });
+  // Opened by its address alone: nothing is pressed.
+  const first = renderWithAddress(`/invoices/${HANDED.id}`);
+  expect(
+    await screen.findByRole("heading", { name: HANDED.subject }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText("Needs a person: no association is named"),
+  ).toBeTruthy();
+  expect(seen().sort()).toEqual(
+    [
+      "GET /api/invoice-emails?status=waiting&limit=50",
+      `GET /api/invoice-emails/${HANDED.id}`,
+    ].sort(),
+  );
+  // The open row is marked, and its link says it is the one shown.
+  await screen.findByRole("link", { name: HANDED.subject });
+  expect(listed()).toEqual([
+    [PROPOSED.subject, `/invoices/${PROPOSED.id}`, "", null],
+    [HANDED.subject, `/invoices/${HANDED.id}`, "chosen", "page"],
+  ]);
+  // A subject is a link and no button.
+  expect(screen.queryByRole("button", { name: HANDED.subject })).toBeNull();
+  expect(screen.getByRole("link", { name: PROPOSED.subject }).className).toBe(
+    "row-link",
+  );
+
+  // Following a row's link changes the address and the open email.
+  await userEvent.click(screen.getByRole("link", { name: PROPOSED.subject }));
+  expect(
+    await screen.findByRole("heading", { name: PROPOSED.subject }),
+  ).toBeTruthy();
+  expect(address()).toBe(`/invoices/${PROPOSED.id}`);
+  expect(listed().map((row) => [row[2], row[3]])).toEqual([
+    ["chosen", "page"],
+    ["", null],
+  ]);
+  expect(seen().filter((call) => call.includes(PROPOSED.id))).toEqual([
+    `GET /api/invoice-emails/${PROPOSED.id}`,
+  ]);
+  first.unmount();
+  queryClient.clear();
+
+  // With a filter in the address a row's link keeps it; and where the
+  // list does not hold the open email, no row is marked.
+  const second = renderWithAddress(`/invoices/${HANDED.id}?status=approved`);
+  await screen.findByRole("heading", { name: HANDED.subject });
+  await screen.findByRole("link", { name: APPROVED.subject });
+  expect(listed()).toEqual([
+    [APPROVED.subject, `/invoices/${APPROVED.id}?status=approved`, "", null],
+  ]);
+  expect(document.querySelectorAll("tr.chosen")).toHaveLength(0);
+  expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  second.unmount();
+  queryClient.clear();
+
+  // An id that names no email of the company: the pane says so, and offers
+  // nothing to try again.
+  const missing = "01960000-0000-7000-8000-00000000dead";
+  let status = 404;
+  stubFetch({
+    [LIST]: () => json(200, page([HANDED])),
+    [`GET ${LIST_PATH}/${missing}`]: () =>
+      json(status, { detail: "not found" }),
+  });
+  const third = renderWithAddress(`/invoices/${missing}`);
+  const pane = () => document.querySelector(".inbox-detail") as HTMLElement;
+  expect(await screen.findByText("No such email.")).toBeTruthy();
+  expect(pane().textContent).toBe("CloseNo such email.");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(document.querySelectorAll("tr.chosen")).toHaveLength(0);
+  third.unmount();
+  queryClient.clear();
+
+  // Any other failed read says what it said, with "Try again".
+  status = 500;
+  renderWithAddress(`/invoices/${missing}`);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("Could not load the email. Try again");
+  expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
+  expect(screen.queryByText("No such email.")).toBeNull();
+});
+
+// protects=U4-21: the inbox opens on the emails that are not finished, with the choice in the address: none for "Not finished", a state's stored value, and `all` for every email;
+// fails_when=with no status in the address the list is asked with no status or with another, Status does not show "Not finished", the seven choices stand in another order or hold other values, a state asks with another value than its stored one or "All" asks with a status, `?status=waiting` or a value that names no choice is not read as none, changing the choice closes the open email, an empty list under "Not finished" does not say "No email waits." with a link to every email, or an empty list under another choice says so too;
+// no_claim=requests are stubbed; that `status=waiting` lists the emails that are not finished is held by the server's tests.
+test("the inbox opens on the emails that are not finished, and keeps its choice in the address", async () => {
+  const { seen } = stubFetch({
+    [LIST]: () => json(200, page([HANDED])),
+    [detailOf(HANDED)]: () => json(200, detail(HANDED)),
+  });
+  // An email is open while the choice changes: it stays open.
+  const first = renderWithAddress(`/invoices/${HANDED.id}`);
+  await screen.findByRole("heading", { name: HANDED.subject });
+  const select = screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(select.selectedOptions[0]?.text).toBe("Not finished");
+  expect(select.value).toBe("");
+  // The seven choices, in order, each with what the address holds for it.
+  const choices: [string, string, string][] = [
+    ["Not finished", "", "status=waiting&"],
+    ["New", "new", "status=new&"],
+    ["To decide", "proposed", "status=proposed&"],
+    ["Needs a person", "needs_person", "status=needs_person&"],
+    ["Approved", "approved", "status=approved&"],
+    ["Rejected", "rejected", "status=rejected&"],
+    ["All", "all", ""],
+  ];
+  expect(
+    Array.from(select.options).map((option) => [option.text, option.value]),
+  ).toEqual(choices.map(([text, value]) => [text, value]));
+  expect(select.textContent).not.toMatch(/Open|Waiting/);
+
+  // Each choice asks with its own value, the last with no status, and the
+  // address holds the choice and still names the email.
+  const lists = () =>
+    seen().filter((call) => call.startsWith(`GET ${LIST_PATH}?`));
+  expect(lists()).toEqual(["GET /api/invoice-emails?status=waiting&limit=50"]);
+  for (const [text, value, asked] of [...choices.slice(1), choices[0]]) {
+    if (text === undefined) {
+      continue;
+    }
+    await userEvent.selectOptions(
+      select,
+      within(select).getByRole("option", { name: text }),
+    );
+    await waitFor(() =>
+      expect(address()).toBe(
+        `/invoices/${HANDED.id}${value === "" ? "" : `?status=${value}`}`,
+      ),
+    );
+    await waitFor(() =>
+      expect(lists().at(-1)).toBe(`GET /api/invoice-emails?${asked}limit=50`),
+    );
+    // The open email is still open, and was not asked for again.
+    expect(screen.getByRole("heading", { name: HANDED.subject })).toBeTruthy();
+    expect(select.selectedOptions[0]?.text).toBe(text);
+  }
+  expect(seen().filter((call) => call.includes(HANDED.id))).toHaveLength(1);
+  first.unmount();
+  queryClient.clear();
+
+  // What an address's `?status=` is read as: a state's value and `all`
+  // are the choices they name, and any other value, `waiting` among them,
+  // is none.
+  for (const [search, shown, asked] of [
+    ["", "Not finished", "status=waiting&"],
+    ["?status=all", "All", ""],
+    ["?status=approved", "Approved", "status=approved&"],
+    ["?status=waiting", "Not finished", "status=waiting&"],
+    ["?status=pending", "Not finished", "status=waiting&"],
+    ["?status=Approved", "Not finished", "status=waiting&"],
+  ] as const) {
+    const stub = stubFetch({ [LIST]: () => json(200, page([HANDED])) });
+    const view = renderWithAddress(`/invoices${search}`);
+    await screen.findByText(HANDED.subject);
+    expect(
+      (screen.getByLabelText("Status") as HTMLSelectElement).selectedOptions[0]
+        ?.text,
+      search,
+    ).toBe(shown);
+    expect(stub.seen(), search).toEqual([
+      `GET /api/invoice-emails?${asked}limit=50`,
+    ]);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // An empty list under "Not finished": nothing waits, and a link leads to
+  // every email. Under "All" the words are those of before.
+  stubFetch({ [LIST]: () => json(200, page([])) });
+  const empty = renderWithAddress("/invoices");
+  const none = await screen.findByText("No email waits.", { exact: false });
+  expect(none.textContent).toBe("No email waits. Show all emails");
+  const all = within(none).getByRole("link", { name: "Show all emails" });
+  expect(all.getAttribute("href")).toBe("/invoices?status=all");
+  expect(screen.queryByText("No emails to show.")).toBeNull();
+  await userEvent.click(all);
+  expect(await screen.findByText("No emails to show.")).toBeTruthy();
+  expect(screen.queryByText("No email waits.", { exact: false })).toBeNull();
+  expect(address()).toBe("/invoices?status=all");
+  empty.unmount();
+  queryClient.clear();
+  stubFetch({ [LIST]: () => json(200, page([])) });
+  renderWithAddress("/invoices?status=rejected");
+  expect(await screen.findByText("No emails to show.")).toBeTruthy();
+});
+
+// protects=U4-22: the list stands alone until a person opens an email: the page draws no pane and asks for no email the address does not name, and an open email's pane begins with the way back to the list; after a decision the pane says what became of the email, though it has left the list;
+// fails_when=a pane is drawn with no email in the address, an email is asked for or opened unasked, as the first that waits, the pane does not begin with the link "Close" or that link drops the filter or keeps the email, the list is not asked again after an approval, the approved email is still a row under "Not finished", or the pane does not show "Approved" in its green pill;
+// no_claim=requests are stubbed: the list under `status=waiting` answers without the email once it is approved, as the server does.
+test("the pane stands only while an email is open, and says what became of a decided one", async () => {
+  let approved = false;
+  const { calls, seen } = stubFetch({
+    [LIST]: (request) => {
+      const status = new URL(request.url).searchParams.get("status");
+      const decided = { ...PROPOSED, status: "approved" as const };
+      if (status === "waiting") {
+        // Not finished: the approved email is no row of it.
+        return json(200, page(approved ? [HANDED] : [PROPOSED, HANDED]));
+      }
+      return json(200, page([approved ? decided : PROPOSED, HANDED]));
+    },
+    [detailOf(PROPOSED)]: () =>
+      json(
+        200,
+        detail(approved ? { ...PROPOSED, status: "approved" } : PROPOSED),
+      ),
+    [APPROVE]: () => {
+      approved = true;
+      return executed({
+        proposal_id: proposal(2, "approved").id,
+        status: "approved",
+        result: {},
+      });
+    },
+  });
+  renderWithAddress("/invoices", staff("manager"));
+  await screen.findByRole("link", { name: PROPOSED.subject });
+
+  // The list holds an email that is "To decide", and nothing is opened:
+  // no pane, no words in its place, and no request for an email.
+  expect(listed()).toHaveLength(2);
+  expect(document.querySelector(".inbox-detail")).toBeNull();
+  expect(document.querySelector(".inbox")?.children).toHaveLength(1);
+  expect(screen.queryByText(/Choose an email/)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Close" })).toBeNull();
+  expect(seen()).toEqual(["GET /api/invoice-emails?status=waiting&limit=50"]);
+
+  // Opened: the pane stands after the list in the page, and begins with
+  // "Close".
+  await userEvent.click(screen.getByRole("link", { name: PROPOSED.subject }));
+  await screen.findByRole("heading", { name: PROPOSED.subject });
+  const inbox = document.querySelector(".inbox") as HTMLElement;
+  expect(Array.from(inbox.children).map((part) => part.className)).toEqual([
+    "inbox-list",
+    "inbox-detail",
+  ]);
+  const pane = document.querySelector(".inbox-detail") as HTMLElement;
+  const close = within(pane).getByRole("link", { name: "Close" });
+  expect(pane.firstElementChild?.contains(close)).toBe(true);
+  expect(pane.firstElementChild?.className).toBe("pane-head");
+  // The link stands in a paragraph with a class of its own, which is no
+  // line of links under a title.
+  expect(close.parentElement?.tagName).toBe("P");
+  expect(close.parentElement?.className).toBe("pane-close");
+  expect(pane.querySelector(".page-links")).toBeNull();
+  expect(pane.textContent?.startsWith("Close")).toBe(true);
+  expect(close.getAttribute("href")).toBe("/invoices");
+
+  // Approved under "Not finished": the list is asked again and no longer
+  // holds the email; the pane still shows it, as "Approved" on green.
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  const status = await within(pane).findByText("Approved");
+  expect(status.className).toBe("pill green");
+  await waitFor(() =>
+    expect(listed().map((row) => row[0])).toEqual([HANDED.subject]),
+  );
+  expect(document.querySelectorAll("tr.chosen")).toHaveLength(0);
+  expect(screen.getByRole("heading", { name: PROPOSED.subject })).toBeTruthy();
+  expect(decisionButtons()).toEqual([]);
+  expect(address()).toBe(`/invoices/${PROPOSED.id}`);
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
+  expect(seen().filter((call) => call.startsWith(`GET ${LIST_PATH}?`))).toEqual(
+    [
+      "GET /api/invoice-emails?status=waiting&limit=50",
+      "GET /api/invoice-emails?status=waiting&limit=50",
+    ],
+  );
+
+  // "Close" leads to the list alone.
+  await userEvent.click(close);
+  await waitFor(() =>
+    expect(document.querySelector(".inbox-detail")).toBeNull(),
+  );
+  expect(address()).toBe("/invoices");
+  expect(seen().filter((call) => call.includes(PROPOSED.id))).toHaveLength(2);
+
+  // With a filter in the address "Close" keeps it.
+  queryClient.clear();
+  await userEvent.selectOptions(
+    screen.getByLabelText("Status"),
+    within(screen.getByLabelText("Status")).getByRole("option", {
+      name: "All",
+    }),
+  );
+  await userEvent.click(
+    await screen.findByRole("link", { name: PROPOSED.subject }),
+  );
+  await screen.findByRole("heading", { name: PROPOSED.subject });
+  expect(address()).toBe(`/invoices/${PROPOSED.id}?status=all`);
+  expect(
+    within(document.querySelector(".inbox-detail") as HTMLElement)
+      .getByRole("link", { name: "Close" })
+      .getAttribute("href"),
+  ).toBe("/invoices?status=all");
 });
