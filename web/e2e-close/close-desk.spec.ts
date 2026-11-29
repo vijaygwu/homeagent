@@ -23,7 +23,8 @@ const LOOK_DIR = "/repo/var/look";
 // The two photographs this file writes, numbered after the others'.
 const WAITING = "28-close-desk-waiting";
 const CLOSED = "29-close-desk-closed";
-// The four words of the Bank page's summary, which the desk uses too.
+// The four words of the desk's summary. The Bank page has the same words:
+// the first two in its sum, and the other two as the headings of its lists.
 const SUMMARY_LABELS = [
   "Statement closing balance",
   "Balance in the books",
@@ -320,18 +321,24 @@ test("an accountant closes a month from the close desk with one press", async ({
     await expect(page.getByText("Reconciled", { exact: true })).toBeVisible();
     await expect(page.getByText("In balance", { exact: true })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(page.locator(".reconciliation-summary dd").first()).toHaveText(
-      statement.closing,
-    );
+    // The first figure of the sum is the statement's closing balance.
+    await expect(
+      page
+        .getByRole("table", { name: "Reconciliation", exact: true })
+        .locator("td.number")
+        .first(),
+    ).toHaveText(statement.closing);
     const lines = page
       .getByRole("table", { name: "Statement" })
       .locator("tbody tr");
     await expect(lines).toHaveCount(statement.lines);
+    // No line is left unmatched: the count above the table says so.
     await expect(
       page
-        .getByRole("table", { name: "Statement" })
-        .getByRole("cell", { name: "No", exact: true }),
-    ).toHaveCount(0);
+        .locator(".line-counts > div")
+        .filter({ hasText: "Not matched" })
+        .locator("dd"),
+    ).toHaveText("0");
   }
 
   // The trial balance of January is closed.

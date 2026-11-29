@@ -11,20 +11,34 @@ const WORLD_FILE = "/repo/var/world/seed-1-full/world.json";
 const ASSOCIATION_KEY = "assoc-001";
 // The February figures of `assoc-001`, from the table of reconciliations
 // under "What the founder should see" in
-// docs/specs/m1-7-bank-reconciliation.md: statement closing balance, balance
-// in the books, deposits in transit, outstanding payments.
+// docs/specs/m1-7-bank-reconciliation.md, as the rows of the sum: the
+// statement's closing balance, the deposits in transit, the outstanding
+// payments, the adjusted bank balance, which is the first plus the second
+// less the third and equals the fifth, the balance in the books, and the
+// difference.
 const OPERATING_FEBRUARY = [
   "263,276.34",
-  "264,032.93",
   "12,492.00",
   "11,735.41",
+  "264,032.93",
+  "264,032.93",
+  "0.00",
 ];
-const RESERVE_FEBRUARY = ["836,775.35", "831,682.94", "0.00", "5,092.41"];
+const RESERVE_FEBRUARY = [
+  "836,775.35",
+  "0.00",
+  "5,092.41",
+  "831,682.94",
+  "831,682.94",
+  "0.00",
+];
 const SUMMARY_LABELS = [
   "Statement closing balance",
+  "Plus deposits in transit",
+  "Less outstanding payments",
+  "Adjusted bank balance",
   "Balance in the books",
-  "Deposits in transit",
-  "Outstanding payments",
+  "Difference",
 ];
 
 function associationName(): string {
@@ -35,11 +49,11 @@ function associationName(): string {
   return association.name;
 }
 
-/** The summary's four figures, in the order of its four labels. */
+/** The six rows of the sum: their words and their figures, in order. */
 async function expectSummary(page: Page, figures: string[]) {
-  const summary = page.locator(".reconciliation-summary");
-  await expect(summary.locator("dt")).toHaveText(SUMMARY_LABELS);
-  await expect(summary.locator("dd")).toHaveText(figures);
+  const sum = page.getByRole("table", { name: "Reconciliation", exact: true });
+  await expect(sum.locator("tr td:first-child")).toHaveText(SUMMARY_LABELS);
+  await expect(sum.locator("tr td.number")).toHaveText(figures);
 }
 
 // protects=a person can open a reconciled month in a real browser and see that it agrees;
@@ -91,12 +105,17 @@ test("an admin opens the reconciliation of the latest closed month", async ({
   await expect(page.getByText("In balance", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expectSummary(page, OPERATING_FEBRUARY);
-  // Every one of the statement's 78 lines is matched.
+  // Every one of the statement's 78 lines is matched: the table lists
+  // them all, and the counts above it say that none is left.
   const statement = page.getByRole("table", { name: "Statement" });
   await expect(statement.locator("tbody tr")).toHaveCount(78);
-  await expect(
-    statement.getByRole("cell", { name: "No", exact: true }),
-  ).toHaveCount(0);
+  const counts = page.locator(".line-counts");
+  await expect(counts.locator("dt")).toHaveText([
+    "Lines of the statement",
+    "Matched",
+    "Not matched",
+  ]);
+  await expect(counts.locator("dd")).toHaveText(["78", "78", "0"]);
   // Six checks and one bank transfer have not reached the bank.
   await expect(
     page

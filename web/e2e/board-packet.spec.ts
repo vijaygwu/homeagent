@@ -386,13 +386,17 @@ test("a manager makes three packets of a closed month, reads one and prints it",
 
   // Last: the statements page under print media. Its header is not
   // printed, and it has no line of links and no link to print: the tabs
-  // and the side navigation have them, and neither is printed.
+  // of the association, the side navigation, the tabs of the statements
+  // and the links of the month are not printed. Nor is the page's title:
+  // the heading that is printed is the statement's own.
   const statements = latest.replace(/\/board-packets\/.*$/, "/statements");
   await page.emulateMedia({ media: "print" });
   await page.goto(statements);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Statements" }),
+    page.getByRole("heading", { level: 2, name: "Balance sheet", exact: true }),
   ).toBeVisible();
+  await expect(page.locator("main h1")).toHaveText("Statements");
+  await expect(page.locator("main h1")).toBeHidden();
   await expect(page.locator("header.app-header")).toBeHidden();
   await expect(page.locator("p.page-links")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
