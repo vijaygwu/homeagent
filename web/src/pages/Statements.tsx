@@ -1,19 +1,42 @@
 // The four statements of one month of an association
 // (docs/specs/u6-money-pages.md): a balance sheet with the funds side by
 // side, an income statement by fund against the budget, owners' balances
-// by age and vendors' bills by age. Each has an address of its own, and
-// the four are tabs: links, so that one can be opened from anywhere and
-// the browser's Back returns to the statement before.
+// by age and vendors' bills by age. And two reports of the month
+// (docs/specs/b1-the-boards-monthly-list.md): a check register and a
+// general ledger. Each has an address of its own, and the six are tabs:
+// links, so that one can be opened from anywhere and the browser's Back
+// returns to the one before.
 //
 // The page draws tables of its own, from `statementSheets.tsx`. A board
 // packet is drawn with the tables of `statementTables.tsx`, which this
-// page no longer uses.
+// page no longer uses. The two reports are drawn by `ledgerSheets.tsx`.
+//
+// Each of the six can be taken away as a file, made here from the answer
+// the page holds: the button stands in a row of its own between the row of
+// the month and the table.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { csvName, type Report } from "../csv";
 import { MONTH, pillClass } from "../states";
+import { DownloadCsv } from "./DownloadCsv";
+import {
+  CheckRegister,
+  type CheckRegisterData,
+  GeneralLedger,
+  type GeneralLedgerData,
+} from "./ledgerSheets";
 import { MonthControl } from "./MonthControl";
+import {
+  balanceSheetCsv,
+  type CsvTable,
+  checkRegisterCsv,
+  generalLedgerCsv,
+  incomeStatementCsv,
+  payablesCsv,
+  receivablesCsv,
+} from "./reportCsv";
 import {
   BalanceSheet,
   type BalanceSheetData,
@@ -28,12 +51,15 @@ import {
 } from "./statementSheets";
 import { choosePeriod } from "./TrialBalance";
 
-/** The four statements, by the name the URL gives each. */
+/** The four statements and the two reports, by the name the URL gives
+ * each. */
 const VIEWS = [
   { value: "balance-sheet", label: "Balance sheet" },
   { value: "income-statement", label: "Income statement" },
   { value: "receivables", label: "Owners' balances by age" },
   { value: "payables", label: "Vendors' bills by age" },
+  { value: "check-register", label: "Check register" },
+  { value: "general-ledger", label: "General ledger" },
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
 
@@ -42,10 +68,12 @@ type Loaded =
   | { view: "balance-sheet"; body: BalanceSheetData }
   | { view: "income-statement"; body: IncomeStatementData }
   | { view: "receivables"; body: ReceivablesData }
-  | { view: "payables"; body: PayablesData };
+  | { view: "payables"; body: PayablesData }
+  | { view: "check-register"; body: CheckRegisterData }
+  | { view: "general-ledger"; body: GeneralLedgerData };
 
 /**
- * The statement to show: the one asked for if it is one of the four, else
+ * The statement to show: the one asked for if it is one of the six, else
  * the balance sheet.
  */
 export function chooseView(asked: string | null): View {
@@ -87,9 +115,23 @@ async function loadStatement(
     );
     loaded = data && { view, body: data };
     status = response.status;
-  } else {
+  } else if (view === "payables") {
     const { data, response } = await api.GET(
       "/api/associations/{association_id}/payables-aging",
+      params,
+    );
+    loaded = data && { view, body: data };
+    status = response.status;
+  } else if (view === "check-register") {
+    const { data, response } = await api.GET(
+      "/api/associations/{association_id}/check-register",
+      params,
+    );
+    loaded = data && { view, body: data };
+    status = response.status;
+  } else {
+    const { data, response } = await api.GET(
+      "/api/associations/{association_id}/general-ledger",
       params,
     );
     loaded = data && { view, body: data };
@@ -120,7 +162,62 @@ function sheetOf(loaded: Loaded): ReactNode {
   if (loaded.view === "receivables") {
     return <Receivables data={loaded.body} />;
   }
-  return <Payables data={loaded.body} />;
+  if (loaded.view === "payables") {
+    return <Payables data={loaded.body} />;
+  }
+  if (loaded.view === "check-register") {
+    return <CheckRegister data={loaded.body} />;
+  }
+  return <GeneralLedger data={loaded.body} />;
+}
+
+/**
+ * The file a statement can be taken away as: the report its name holds,
+ * and its rows, made from the answer when the button is pressed. Null
+ * where the page shows no table or the table has no row to write: no
+ * unit, nothing owed in any fund, no payment in either account, and a
+ * month past the limit of a report.
+ */
+function fileOf(
+  loaded: Loaded,
+): { report: Report; table: () => CsvTable } | null {
+  if (loaded.view === "balance-sheet") {
+    const body = loaded.body;
+    return { report: "balance-sheet", table: () => balanceSheetCsv(body) };
+  }
+  if (loaded.view === "income-statement") {
+    const body = loaded.body;
+    return {
+      report: "income-statement",
+      table: () => incomeStatementCsv(body),
+    };
+  }
+  if (loaded.view === "receivables") {
+    const body = loaded.body;
+    return body.items.length === 0
+      ? null
+      : {
+          report: "owners-balances-by-age",
+          table: () => receivablesCsv(body),
+        };
+  }
+  if (loaded.view === "payables") {
+    const body = loaded.body;
+    return body.funds.every((fund) => fund.items.length === 0)
+      ? null
+      : { report: "vendors-bills-by-age", table: () => payablesCsv(body) };
+  }
+  if (loaded.view === "check-register") {
+    const body = loaded.body;
+    return !body.complete ||
+      body.accounts.every((account) => account.lines.length === 0)
+      ? null
+      : { report: "check-register", table: () => checkRegisterCsv(body) };
+  }
+  const body = loaded.body;
+  return body.complete
+    ? { report: "general-ledger", table: () => generalLedgerCsv(body) }
+    : null;
 }
 
 export function Statements() {
@@ -236,10 +333,23 @@ export function Statements() {
       }
       throw error;
     }
-    // Around the statement: its heading, its lines and its tables, each
-    // table in a card or a fund's section that scrolls, never the page.
+    // Above the statement, in a row of its own: the button that takes the
+    // table away as a file, where the table has a row to write. Then the
+    // statement: its heading, its lines and its tables, each table in a
+    // card or a fund's section that scrolls, never the page.
+    const file = fileOf(loaded);
+    const month = loaded.body.period.label;
     return (
-      <div className={`statement-view statement-${loaded.view}`}>{sheet}</div>
+      <>
+        {file !== null && (
+          <DownloadCsv
+            key={`${loaded.view} ${month}`}
+            name={csvName(loaded.body.association.name, file.report, month)}
+            table={file.table}
+          />
+        )}
+        <div className={`statement-view statement-${loaded.view}`}>{sheet}</div>
+      </>
     );
   }
 

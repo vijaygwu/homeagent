@@ -93,12 +93,12 @@ export function SheetHead({
 }
 
 /** The lines of a statement's heading, with one more for an open month. */
-function linesOf(period: Period, lines: string[]): string[] {
+export function linesOf(period: Period, lines: string[]): string[] {
   return period.status === "open" ? [...lines, OPEN_MONTH_LINE] : lines;
 }
 
 /** One fund of a statement: its name as a heading, and what is under it. */
-function FundSection({
+export function FundSection({
   name,
   children,
 }: {

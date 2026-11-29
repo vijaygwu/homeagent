@@ -321,6 +321,10 @@ test("the trial balance page says what it said before the look", async () => {
     "March 2025",
     "Next month",
     "Closed",
+    // The button that takes the tables away as a file
+    // (docs/specs/b1-the-boards-monthly-list.md), under the row of the
+    // month.
+    "Download CSV",
     "Operating fund",
     "Code",
     "Account",
@@ -1219,7 +1223,7 @@ test("the bank reconciliation page says what the money pages give it", async () 
   expect(main.textContent).not.toContain("Abbott Townhomes");
 });
 
-// protects=U6-16 and look rule 8: the Statements page says the words docs/specs/u6-money-pages.md gives it, and no other, on each of its four tabs: the four names as links, the month in words between its two links, each statement's heading with its lines in words and the currency, the balance sheet with its funds side by side, a total and the line that says what the total is, a negative in parentheses and a zero as a dash;
+// protects=U6-16 and look rule 8: the Statements page says the words docs/specs/u6-money-pages.md gives it, and no other, on each of its four tabs: the six names as links, the month in words between its two links, each statement's heading with its lines in words and the currency, the balance sheet with its funds side by side, a total and the line that says what the total is, a negative in parentheses and a zero as a dash;
 // fails_when=a word, a label, a count or a figure is added to, taken from or changed on one of the four tabs, the field "Statement" or the heading "Amount" is back, a day or a month is written as stored, a negative has a minus sign, a zero is an empty cell, "In balance" is said once for each fund, or the association's name is written on the page;
 // no_claim=requests are stubbed; the tabs and the header above `main` are the shell's and are not compared here; a closed month with a budget, in balance: the other states of the page are held by Statements.test.tsx.
 test("the statements page says what the money pages give it, on each of its four tabs", async () => {
@@ -1240,14 +1244,18 @@ test("the statements page says what the money pages give it, on each of its four
       }),
     ).getByRole("link", { name });
 
-  // What stands above every statement: the title, the four tabs and the
-  // row of the month.
+  // What stands above every statement: the title, the six tabs, of which
+  // the last two are the reports of
+  // docs/specs/b1-the-boards-monthly-list.md, the row of the month, and
+  // the button that takes the table away as a file.
   const above = [
     "Statements",
     "Balance sheet",
     "Income statement",
     "Owners' balances by age",
     "Vendors' bills by age",
+    "Check register",
+    "General ledger",
     "Previous month",
     "Month",
     "January 2025",
@@ -1255,6 +1263,7 @@ test("the statements page says what the money pages give it, on each of its four
     "March 2025",
     "Next month",
     "Closed",
+    "Download CSV",
   ];
   const DASH = "\u2013";
 

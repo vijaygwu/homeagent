@@ -3,9 +3,12 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { csvName } from "../csv";
 import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
 import { MONTH, pillClass } from "../states";
+import { DownloadCsv } from "./DownloadCsv";
+import { trialBalanceCsv } from "./reportCsv";
 
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
@@ -20,7 +23,10 @@ const ENTRIES_PAGE_SIZE = 50;
 // The words of a group of accounts: its heading and its row of subtotals.
 // The server groups and sums; the page puts each account under the group
 // of its type.
-const GROUP_TEXT: Record<Group["type"], { heading: string; total: string }> = {
+export const GROUP_TEXT: Record<
+  Group["type"],
+  { heading: string; total: string }
+> = {
   asset: { heading: "Assets", total: "Total assets" },
   liability: { heading: "Liabilities", total: "Total liabilities" },
   equity: { heading: "Fund balance", total: "Total fund balance" },
@@ -54,7 +60,7 @@ function openingText(debitCents: number, creditCents: number): string {
 }
 
 /** What an entry was: its memo, and the unit or the vendor its line is for. */
-function entryText(entry: Entry): string {
+export function entryText(entry: Entry): string {
   if (entry.unit_label !== null) {
     return `${entry.memo} · Unit ${entry.unit_label}`;
   }
@@ -459,6 +465,20 @@ export function TrialBalance() {
             {MONTH[data.period.status].text}
           </span>
         </div>
+        {/* The table as a file, made from the answer the page holds: the
+            button stands in a row of its own, where the page shows a
+            table that has a row to write. */}
+        {data.funds.some((fund) => fund.accounts.length > 0) && (
+          <DownloadCsv
+            key={data.period.label}
+            name={csvName(
+              data.association.name,
+              "trial-balance",
+              data.period.label,
+            )}
+            table={() => trialBalanceCsv(data)}
+          />
+        )}
         {data.funds.map((fund) => (
           <FundTable
             key={fund.code}

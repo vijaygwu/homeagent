@@ -281,7 +281,7 @@ test("shows the balance sheet of the latest closed month, the funds side by side
   ]);
   // The page's heading, and under it no line of links and no line with the
   // association's name: the tabs, the side navigation and the header above
-  // the tabs have them. The page's links are the four tabs of the
+  // the tabs have them. The page's links are the six tabs of the
   // statements and the two of the month, and no other.
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Statements");
@@ -296,6 +296,8 @@ test("shows the balance sheet of the latest closed month, the funds side by side
     ["Income statement", `${PAGE}?period=2025-02&view=income-statement`],
     ["Owners' balances by age", `${PAGE}?period=2025-02&view=receivables`],
     ["Vendors' bills by age", `${PAGE}?period=2025-02&view=payables`],
+    ["Check register", `${PAGE}?period=2025-02&view=check-register`],
+    ["General ledger", `${PAGE}?period=2025-02&view=general-ledger`],
     ["Previous month", `${PAGE}?period=2025-01&view=balance-sheet`],
     ["Next month", `${PAGE}?period=2025-03&view=balance-sheet`],
   ]);
@@ -310,7 +312,8 @@ test("shows the balance sheet of the latest closed month, the funds side by side
     ["February 2025", "2025-02"],
     ["March 2025", "2025-03"],
   ]);
-  // The four statements are tabs, the one shown marked.
+  // The four statements and the two reports are tabs, the one shown
+  // marked.
   expect(
     within(tabs())
       .getAllByRole("link")
@@ -320,15 +323,20 @@ test("shows the balance sheet of the latest closed month, the funds side by side
     "Income statement",
     "Owners' balances by age",
     "Vendors' bills by age",
+    "Check register",
+    "General ledger",
   ]);
   expect(marked()).toEqual(["Balance sheet"]);
-  // The tabs stand right under the title, then the row of the month, and
-  // then the statement. The month's state stands in that row, a direct
-  // child of it, after the month's control, which ends in its second link.
+  // The tabs stand right under the title, then the row of the month, then
+  // the row of the button that takes the table away as a file, and then
+  // the statement. The month's state stands in the row of the month, a
+  // direct child of it, after the month's control, which ends in its
+  // second link.
   const filters = select("Month").closest(".filters");
   expect(heading.nextElementSibling).toBe(tabs());
   expect(tabs().nextElementSibling).toBe(filters);
-  expect(filters?.nextElementSibling?.className).toBe(
+  expect(filters?.nextElementSibling?.className).toBe("table-tools");
+  expect(filters?.nextElementSibling?.nextElementSibling?.className).toBe(
     "statement-view statement-balance-sheet",
   );
   const state = screen.getByText("Closed");
@@ -889,7 +897,7 @@ test("each association row links to its statements, which the app shows at its r
   expect(await screen.findByText("Nothing is owed.")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   // The page has no line of links: the side navigation has the
-  // associations. Its links are the four tabs of the statements and the
+  // associations. Its links are the six tabs of the statements and the
   // two of the month, each with the month and the statement shown.
   const main = screen.getByRole("main");
   expect(
@@ -901,6 +909,8 @@ test("each association row links to its statements, which the app shows at its r
     ["Income statement", `${PAGE}?period=2025-02&view=income-statement`],
     ["Owners' balances by age", `${PAGE}?period=2025-02&view=receivables`],
     ["Vendors' bills by age", `${PAGE}?period=2025-02&view=payables`],
+    ["Check register", `${PAGE}?period=2025-02&view=check-register`],
+    ["General ledger", `${PAGE}?period=2025-02&view=general-ledger`],
     ["Previous month", `${PAGE}?period=2025-01&view=payables`],
     ["Next month", `${PAGE}?period=2025-03&view=payables`],
   ]);
@@ -948,12 +958,16 @@ function renderWithBack(path = PAGE) {
   );
 }
 
-/** The four tabs, in order, with the view each has in its address. */
+/** The six tabs, in order, with the view each has in its address: the
+ * four statements, and the two reports of
+ * docs/specs/b1-the-boards-monthly-list.md. */
 const TABS: [string, string][] = [
   ["Balance sheet", "balance-sheet"],
   ["Income statement", "income-statement"],
   ["Owners' balances by age", "receivables"],
   ["Vendors' bills by age", "payables"],
+  ["Check register", "check-register"],
+  ["General ledger", "general-ledger"],
 ];
 
 /** The tabs as they should be for a month, with one view marked. */
