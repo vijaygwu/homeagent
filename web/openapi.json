@@ -1928,6 +1928,24 @@
             "title": "Scope",
             "type": "string"
           },
+          "totals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "proposal",
+                "invoice_email",
+                "bill_to_approve",
+                "bill_to_pay",
+                "bank_to_reconcile",
+                "month_to_close",
+                "packet_to_make"
+              ]
+            },
+            "title": "Totals",
+            "type": "object"
+          },
           "unplaced": {
             "title": "Unplaced",
             "type": "integer"
@@ -1936,7 +1954,8 @@
         "required": [
           "scope",
           "items",
-          "unplaced"
+          "unplaced",
+          "totals"
         ],
         "title": "BoardOut",
         "type": "object"
@@ -6380,7 +6399,8 @@
                   "proposed",
                   "needs_person",
                   "approved",
-                  "rejected"
+                  "rejected",
+                  "waiting"
                 ],
                 "type": "string"
               },
@@ -8829,7 +8849,8 @@
                   "new",
                   "drafted",
                   "needs_person",
-                  "finalized"
+                  "finalized",
+                  "waiting"
                 ],
                 "type": "string"
               },
@@ -10970,6 +10991,18 @@
             ],
             "title": "Bank Account Id"
           },
+          "email_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Id"
+          },
           "page": {
             "enum": [
               "invoices",
@@ -10979,7 +11012,8 @@
               "trial-balance",
               "board-packets",
               "questionnaire",
-              "board-reports"
+              "board-reports",
+              "close"
             ],
             "title": "Page",
             "type": "string"
@@ -11029,7 +11063,8 @@
           "period",
           "bank_account_id",
           "status",
-          "questionnaire_id"
+          "questionnaire_id",
+          "email_id"
         ],
         "title": "TargetOut",
         "type": "object"
@@ -11969,7 +12004,7 @@
         "type": "object"
       },
       "WorkItemOut": {
-        "description": "One thing that waits for a person: names and values, and no\nsentence.",
+        "description": "One thing that waits for a person, or the bills of one state of one\nassociation as one line: names and values, and no sentence.",
         "properties": {
           "agent": {
             "anyOf": [
@@ -11982,17 +12017,6 @@
             ],
             "title": "Agent"
           },
-          "amount_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount Cents"
-          },
           "association": {
             "anyOf": [
               {
@@ -12003,21 +12027,21 @@
               }
             ]
           },
-          "date": {
-            "format": "date",
-            "title": "Date",
-            "type": "string"
+          "count": {
+            "title": "Count",
+            "type": "integer"
           },
-          "invoice_number": {
+          "date": {
             "anyOf": [
               {
+                "format": "date",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Invoice Number"
+            "title": "Date"
           },
           "period": {
             "anyOf": [
@@ -12077,10 +12101,9 @@
           "title",
           "agent",
           "reason",
-          "invoice_number",
-          "amount_cents",
           "period",
           "reconciliation",
+          "count",
           "target"
         ],
         "title": "WorkItemOut",
@@ -17513,7 +17536,7 @@
     },
     "/api/invoice-emails": {
       "get": {
-        "description": "The company's invoice emails, newest first, one page at a time.",
+        "description": "The company's invoice emails, newest first, one page at a time: all\nof them, those of one status, or with `waiting` those that are not\nfinished.",
         "operationId": "agents_api_list_invoice_emails",
         "parameters": [
           {
@@ -17528,7 +17551,8 @@
                     "proposed",
                     "needs_person",
                     "approved",
-                    "rejected"
+                    "rejected",
+                    "waiting"
                   ],
                   "type": "string"
                 },
@@ -17636,7 +17660,7 @@
     },
     "/api/lender-questionnaires": {
       "get": {
-        "description": "The company's lender questionnaires, newest first, one page at a\ntime.",
+        "description": "The company's lender questionnaires, newest first, one page at a\ntime: all of them, those of one status, or with `waiting` those that\nare not finished. Each item's status is worked out, whatever was asked\nfor.",
         "operationId": "agents_api_list_lender_questionnaires",
         "parameters": [
           {
@@ -17650,7 +17674,8 @@
                     "new",
                     "drafted",
                     "needs_person",
-                    "finalized"
+                    "finalized",
+                    "waiting"
                   ],
                   "type": "string"
                 },
@@ -18576,7 +18601,7 @@
     },
     "/api/work/queue": {
       "get": {
-        "description": "What waits for a person, by kind: each kind's count and its first\n20 items. An id that is not an association of the company answers\n404.",
+        "description": "What waits for a person, by kind: each kind's count and its first\n20 items, and for the two kinds of bill a line for each association\nthat has such bills. An id that is not an association of the company\nanswers 404.",
         "operationId": "work_api_work_queue",
         "parameters": [
           {

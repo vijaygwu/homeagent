@@ -2,6 +2,11 @@
 every association, and the queue of what waits for a person, by kind.
 Nothing here changes a row, and every role may read both.
 
+The board also says what waits by kind, over the associations of the scope
+and the items of no association together, and the queue gives the bills of
+a state as one line for each association, with how many
+(docs/specs/u4-what-waits-first.md).
+
 An association is mine for a staff member when a StaffAssignment links the
 two. A scope is `mine`, which holds the items of my associations and the
 items of no association, or `all`, which holds every item of the company.
@@ -14,6 +19,8 @@ either comes from a time a row was written or from the day's date.
 """
 
 import datetime
+from collections import Counter
+from collections.abc import Sequence
 from typing import Any, Literal
 from uuid import UUID
 
@@ -25,6 +32,8 @@ from ledger.api import MAX_SAFE_CENTS, DetailOut
 from ledger.balances import closing_cash
 from tenancy.models import Association, StaffAssignment
 from work.items import (
+    KINDS,
+    LINE_KINDS,
     BookMonths,
     Item,
     Scope,
@@ -57,6 +66,7 @@ TargetPage = Literal[
     "board-packets",
     "questionnaire",
     "board-reports",
+    "close",
 ]
 # The pages of an association: a target of one of these names it. A
 # questionnaire's page is a page of the company, as the inbox is.
@@ -66,6 +76,7 @@ _ASSOCIATION_PAGES = (
     "trial-balance",
     "board-packets",
     "board-reports",
+    "close",
 )
 
 
@@ -98,6 +109,9 @@ class BoardOut(Schema):
     items: list[BoardItemOut]
     # The number of items that belong to no association.
     unplaced: int
+    # What waits by kind: the items of the scope's associations and the
+    # items of no association together. A kind with none is no key.
+    totals: dict[WorkKind, int]
 
 
 class QueueParams(Schema):
@@ -124,31 +138,38 @@ class TargetOut(Schema):
     status: Literal["open", "approved"] | None
     # The questionnaire whose page it is, for the page `questionnaire`.
     questionnaire_id: UUID | None
+    # The email it opens, for the page `invoices`.
+    email_id: UUID | None
 
 
 class WorkItemOut(Schema):
-    """One thing that waits for a person: names and values, and no
-    sentence."""
+    """One thing that waits for a person, or the bills of one state of one
+    association as one line: names and values, and no sentence."""
 
     # Null for an item of no association.
     association: WorkAssociationOut | None
-    date: datetime.date
+    # Null for a line of bills, and for no other item.
+    date: datetime.date | None
     title: str | None
     agent: str | None
     reason: str | None
-    invoice_number: str | None
-    amount_cents: int | None
     # Written YYYY-MM.
     period: str | None
     reconciliation: Literal["none", "stale"] | None
+    # How many things the item stands for: 1, but for a line of bills,
+    # where it is the number of the association's bills of that state.
+    count: int
     target: TargetOut
 
 
 class WorkKindOut(Schema):
     kind: WorkKind
-    # Exact, however many items follow.
+    # Exact, however many items follow. For the two kinds of bill it is the
+    # number of bills, which the counts of the lines add up to.
     count: int
-    # The first 20, oldest date first and then by id.
+    # The first 20, oldest date first and then by id. For the two kinds of
+    # bill, a line for each association that has such bills, every one of
+    # them, by the association's name.
     items: list[WorkItemOut]
 
 
@@ -189,9 +210,13 @@ def board(request: StaffRequest, params: Query[BoardParams]) -> dict[str, Any]:
     if scope.association_ids is not None:
         associations = associations.filter(pk__in=scope.association_ids)
     counted = tally(scope)
+    # What waits by kind: the items of no association, and to them the
+    # items of each association of the answer.
+    waits = Counter(counted.unplaced_by_kind)
     items = []
     for association_id, association_name in associations.values_list("id", "name"):
         kinds = dict(counted.by_association.get(association_id, ()))
+        waits.update(kinds)
         waiting = sum(kinds.values())
         if waiting:
             state = "waiting"
@@ -210,7 +235,13 @@ def board(request: StaffRequest, params: Query[BoardParams]) -> dict[str, Any]:
                 "closed_through": counted.closed_through.get(association_id),
             }
         )
-    return {"scope": name, "items": items, "unplaced": counted.unplaced}
+    return {
+        "scope": name,
+        "items": items,
+        "unplaced": counted.unplaced,
+        # In the order of the kinds, and no kind with nothing.
+        "totals": {kind: waits[kind] for kind in KINDS if waits[kind]},
+    }
 
 
 def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
@@ -225,10 +256,10 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
         "title": item.title,
         "agent": item.agent,
         "reason": item.reason,
-        "invoice_number": item.invoice_number,
-        "amount_cents": item.amount_cents,
         "period": item.period,
         "reconciliation": item.reconciliation,
+        "count": item.count,
+        # What the address of the item's page needs, and nothing else.
         "target": {
             "page": item.page,
             # The inbox, a questionnaire's page and the audit log are pages
@@ -236,12 +267,30 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
             "association_id": item.association_id
             if item.page in _ASSOCIATION_PAGES
             else None,
-            "period": item.period if item.page in ("bank", "trial-balance") else None,
+            "period": item.target_period,
             "bank_account_id": item.bank_account_id,
             "status": item.status,
             "questionnaire_id": item.questionnaire_id,
+            "email_id": item.email_id,
         },
     }
+
+
+def _in_shown_order(
+    kind: str, items: Sequence[Item], names: dict[UUID, str]
+) -> list[Item]:
+    """The items of a kind in the order the queue shows them. The lines of
+    bills stand by their association's name, as the board's squares do: a
+    company holds no two associations of one name, so the name alone
+    decides. Every other kind comes in its order already."""
+    if kind not in LINE_KINDS:
+        return list(items)
+    return sorted(
+        items,
+        key=lambda item: (
+            "" if item.association_id is None else names[item.association_id]
+        ),
+    )
 
 
 @router.get(
@@ -253,8 +302,9 @@ def work_queue(
     request: StaffRequest, params: Query[QueueParams]
 ) -> Status[dict[str, Any]]:
     """What waits for a person, by kind: each kind's count and its first
-    20 items. An id that is not an association of the company answers
-    404."""
+    20 items, and for the two kinds of bill a line for each association
+    that has such bills. An id that is not an association of the company
+    answers 404."""
     asked_for = None
     if params.association_id is not None:
         asked_for = (
@@ -290,7 +340,10 @@ def work_queue(
                 {
                     "kind": kind.kind,
                     "count": kind.count,
-                    "items": [_item_out(item, names) for item in kind.items],
+                    "items": [
+                        _item_out(item, names)
+                        for item in _in_shown_order(kind.kind, kind.items, names)
+                    ],
                 }
                 for kind in kinds
             ],
