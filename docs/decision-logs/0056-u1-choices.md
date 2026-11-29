@@ -44,6 +44,13 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 24. **The formatter was run in the `web` service with `--write`** (`npx biome format --write`) on the files of this piece, in place of formatting by hand. It runs in a Compose service and changes layout only; no existing file it was run on changed but in lines this piece wrote.
 25. **The browser test of U1-17 waits for the Bank page to be drawn before it presses Enter on Change association.** Without the wait the press came between the address's change and the shell's next drawing, and the link still named the tab before. A person cannot press that fast; the test now waits for what a person sees.
 
+### Found while looking and while breaking
+
+26. **The header is 28px tall at the least**, in every state (`min-height: 28px`). The scratch photographs showed the tabs and the page under them move down by six pixels when the answer came, and by two more for the failure's button. Nothing holds that height but the eye.
+27. **A later reading that fails is said, and the earlier answer is not kept in view.** The header looks at the failure before it looks at an answer, so after a second reading has failed it says "Could not load the association." with "Try again", and not the name and the months of a reading that may be old. A deliberate break showed that no test held it; `AssociationHeader.test.tsx` now does. This narrows item 9: the last answer is shown while a new reading is on its way, and not after that reading has failed.
+28. **The sources of `AssociationHeader.tsx`, `Associations.tsx` and `marks.tsx` are read by a test** for a colour and for HTML set from a string (`dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`). The style sheet's own test holds the rules; this one holds the three files a rule of the look could be broken in without the style sheet.
+29. **The list's two extra lines in U1-6's test**: no statement names `inbound_email`, and exactly two statements read a month of each association. Two deliberate breaks change no answer and only have the list ask more, and the comparison of the list with itself would not have shown either.
+
 ## Why
 
 - The spec fixes what the two readings answer, what the header and the list hold, and where each line of links goes. These are the places it leaves open, or where the code as it stands asked for a choice.
@@ -53,3 +60,4 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 - Item 9: for the moment a second reading takes, the header can show the months it showed at the last visit.
 - Item 14: the page keeps the field's text in two places, and holds them together by how the router says the address changed.
 - Item 21: some comments above tests this piece changed now describe the page as it was.
+- Item 27: when a second reading fails, a person who saw the association's name a moment ago sees a failure in its place until "Try again" answers.
