@@ -857,8 +857,8 @@ function registerLine(
 }
 
 // A register of two accounts: two payments to vendors, one of them with a
-// comma in its name and a quote in what it was for, a transfer and a fee
-// from the operating account, and one check from the reserve account,
+// comma in its name and a quote in what it was for, a transfer, and a fee whose memo holds a quote,
+// all from the operating account, and one check from the reserve account,
 // which has no bank account behind it.
 const REGISTER: CheckRegisterData = {
   association: ASSOCIATION,
@@ -919,7 +919,7 @@ const REGISTER: CheckRegisterData = {
         registerLine(
           4,
           "2025-02-28",
-          { kind: "bank_item", memo: "Monthly service fee" },
+          { kind: "bank_item", memo: 'Monthly "service" fee' },
           2500,
         ),
       ],
@@ -1065,7 +1065,7 @@ test("the check register's file holds each payment and each account's total", ()
       "",
       "",
       "",
-      "Monthly service fee",
+      'Monthly "service" fee',
       "25.00",
     ],
     [
