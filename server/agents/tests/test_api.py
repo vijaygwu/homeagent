@@ -9,10 +9,17 @@ from django.test.utils import CaptureQueriesContext
 
 from actions.models import Agent
 from actions.tests.world import table_counts, table_rows
+from agents import api as agents_api
 from agents.invoice import AGENT_NAME, code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import InvoiceCoding
-from agents.tests.support import DESCRIPTION, Inbox, ScriptedInvoiceModel, needs_person
+from agents.tests.support import (
+    DESCRIPTION,
+    Inbox,
+    ScriptedInvoiceModel,
+    needs_person,
+    plain_body,
+)
 from audit.api import iso_utc
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed
@@ -426,3 +433,249 @@ def test_the_list_under_waiting_reads_and_shows_one_company(
     ]
     mine = _paged(client, status="waiting")
     assert len(mine) == 54 and str(two_companies.b.email_id) not in mine
+
+
+# --- U5-5 of docs/specs/u5-rows-that-name-the-thing.md ---------------------------
+
+# The four names a row of the list gains, with nothing in them.
+FOUR_NULLS = {"association": None, "vendor": None, "amount_cents": None, "reason": None}
+
+
+def _four(item: dict[str, Any]) -> dict[str, Any]:
+    """What a row of the list says the agent found, or why it stopped."""
+    return {name: item[name] for name in FOUR_NULLS}
+
+
+def _of_one_email(client: ApiClient, email_id: UUID | str) -> dict[str, Any]:
+    """The same four, as the reading of one email gives them under
+    `coding`: the three of the proposal, and the coding's reason."""
+    response = client.get(f"{LIST}/{email_id}")
+    assert response.status_code == 200, response.content
+    coding = response.json()["coding"]
+    proposal = None if coding is None else coding["proposal"]
+    return {
+        "association": None if proposal is None else proposal["association"],
+        "vendor": None if proposal is None else proposal["vendor"],
+        "amount_cents": None if proposal is None else proposal["amount_cents"],
+        "reason": None if coding is None else coding["reason"],
+    }
+
+
+@pytest.mark.django_db
+def test_a_row_of_the_list_holds_what_the_agent_found_or_why_it_stopped(
+    inbox: Inbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=U5-5: a row of the invoice inbox shows what an approver
+    needs before opening it: the association, the vendor and the amount
+    the agent found, or the reason it stopped, and nothing made up;
+    fails_when=for an email in any of the five states, or the fixture's,
+    a row's `association`, `vendor`, `amount_cents` or `reason` is not
+    what the reading of that one email gives under `coding`; a proposed,
+    an approved or a rejected email lacks one of the three or holds a
+    reason; an email that needs a person holds an association, a vendor or
+    an amount, or lacks its reason; a new email holds anything; of two
+    proposed emails of two vendors and two amounts a row holds the
+    other's; the same fails under `status=waiting`; or the four follow
+    the status the list writes and not the coding's rows;
+    no_claim=seven emails, coded by the stand-in; the status is replaced
+    by a function that answers `rejected` for every email, as
+    server/work/tests/test_one_rule.py replaces it.
+    """
+    emails = one_of_each(inbox)
+    # A second proposed email, of another vendor and another amount.
+    executed(
+        "create_vendor",
+        {
+            "name": "Hillside Paving",
+            "trade": "landscaping",
+            "email": "hillside-billing@example.com",
+        },
+        inbox.admin,
+    )
+    other = inbox.take_in(
+        number="GW-Q",
+        from_address="Hillside Paving <hillside-billing@example.com>",
+        body=plain_body(
+            inbox.association_name, "GW-Q", amount="$2,345.67", signed="Hillside Paving"
+        ),
+    )
+    code_emails(inbox.company_id, [other], StandInInvoiceModel())
+    fixture_email = inbox.world.company.email_id
+    client = inbox.world.client("read_only")
+
+    rows = {item["id"]: item for item in listed(client)["items"]}
+
+    assert len(rows) == 7
+    # Each row is what the reading of that one email gives.
+    for email_id in (*emails.values(), other, fixture_email):
+        assert _four(rows[str(email_id)]) == _of_one_email(client, email_id), email_id
+    # Written out. What the stand-in found for the three whose coding
+    # names a proposal, whatever became of it: the inbox's association, its
+    # vendor and 1,250.00, and no reason.
+    found = {
+        "association": {"id": str(inbox.association_id), "name": "Alder Association 1"},
+        "vendor": {"id": str(inbox.vendor_id), "name": "Greenway Lawn Care"},
+        "amount_cents": 125_000,
+        "reason": None,
+    }
+    for state in ("proposed", "approved", "rejected"):
+        assert _four(rows[str(emails[state])]) == found, state
+    # The other proposed email holds its own vendor and amount, and
+    # neither row holds the other's.
+    assert rows[str(other)]["vendor"]["name"] == "Hillside Paving"
+    assert rows[str(other)]["vendor"]["id"] != str(inbox.vendor_id)
+    assert rows[str(other)]["amount_cents"] == 234_567
+    assert rows[str(other)]["association"] == found["association"]
+    assert rows[str(other)]["reason"] is None
+    # One that needs a person holds its reason, and nothing the agent
+    # read: the server holds none.
+    assert _four(rows[str(emails["needs_person"])]) == {
+        **FOUR_NULLS,
+        "reason": "no association has the name on the Bill to line",
+    }
+    assert _four(rows[str(fixture_email)]) == {
+        **FOUR_NULLS,
+        "reason": "no association is named",
+    }
+    # A new email holds four nulls.
+    assert _four(rows[str(emails["new"])]) == FOUR_NULLS
+
+    # The same under `waiting`, for the five of the seven that wait.
+    waiting = {item["id"]: item for item in listed(client, status="waiting")["items"]}
+    assert set(waiting) == {
+        str(emails["new"]),
+        str(emails["proposed"]),
+        str(emails["needs_person"]),
+        str(other),
+        str(fixture_email),
+    }
+    for email_id, item in waiting.items():
+        assert _four(item) == _four(rows[email_id]), email_id
+    # And under one status.
+    (handed,) = [
+        item
+        for item in listed(client, status="needs_person")["items"]
+        if item["id"] == str(emails["needs_person"])
+    ]
+    assert _four(handed) == _four(rows[str(emails["needs_person"])])
+
+    # The four are read from the rows, and not from the status: with the
+    # status answered `rejected` for every email, the new email still holds
+    # four nulls and the one that needs a person its reason alone.
+    monkeypatch.setattr(
+        agents_api, "email_status", lambda outcome, proposal: "rejected"
+    )
+    renamed = {item["id"]: item for item in listed(client)["items"]}
+    assert {item["status"] for item in renamed.values()} == {"rejected"}
+    for email_id, item in renamed.items():
+        assert _four(item) == _four(rows[email_id]), email_id
+    assert _four(renamed[str(emails["new"])]) == FOUR_NULLS
+    assert _four(renamed[str(emails["needs_person"])]) == {
+        **FOUR_NULLS,
+        "reason": "no association has the name on the Bill to line",
+    }
+
+
+@pytest.mark.django_db
+def test_the_list_with_its_rows_reads_and_asks_as_often_for_fifty_as_for_two(
+    inbox: Inbox, api_client: ApiClient
+) -> None:
+    """protects=U5-5, U5-12 and work rules 1 and 6: the list of the emails
+    with what the agent found reads, and asks the database the same number
+    of times for a page of two as for a page of fifty;
+    fails_when=the list answers anything but 401 with no session or
+    anything but 200 to one of the four roles, it accepts a POST, a
+    request runs a statement that changes a row other than the session's
+    or takes a lock, a fenced table holds another row afterwards, or a
+    page of fifty runs a statement more than a page of two, with no status
+    or with `waiting`: as one statement for each email to read its vendor;
+    no_claim=fifty emails, a proposed one of two vendors in turn and one
+    that needs a person in turn, so that a page of two holds one of each;
+    the two counts are made inside this test and compared with each other.
+    """
+    world = inbox.world
+    executed(
+        "create_vendor",
+        {
+            "name": "Hillside Paving",
+            "trade": "landscaping",
+            "email": "hillside-billing@example.com",
+        },
+        inbox.admin,
+    )
+    senders = [
+        (inbox.vendor_name, inbox.vendor_email),
+        ("Hillside Paving", "hillside-billing@example.com"),
+    ]
+    taken = []
+    for number in range(25):
+        name, address = senders[number % 2]
+        taken.append(
+            inbox.take_in(
+                number=f"GW-C{number}",
+                from_address=f"{name} <{address}>",
+                body=plain_body(
+                    inbox.association_name,
+                    f"GW-C{number}",
+                    amount=f"${100 + number}.00",
+                    signed=name,
+                ),
+            )
+        )
+        taken.append(inbox.take_in(number=f"GW-D{number}", bill_to="Property Manager"))
+    code_emails(inbox.company_id, taken, StandInInvoiceModel())
+    assert api_client.get(LIST).status_code == 401
+    for role in ("admin", "manager", "accountant", "read_only"):
+        client = world.client(role)
+        page = listed(client, limit=50)
+        assert len(page["items"]) == 50, role
+        assert client.post(LIST, {}).status_code == 405, role
+
+    client = world.client("accountant")
+    set_company(world.company.id)
+    counts = table_counts()
+    rows = table_rows()
+    entries = AuditEntry.objects.count()
+
+    def asked(limit: int, **query: Any) -> list[str]:
+        """The statements one page of that size runs."""
+        with CaptureQueriesContext(connection) as captured:
+            page = listed(client, limit=limit, **query)
+        assert len(page["items"]) == limit
+        # A page of two holds one that needs a person and one proposed.
+        assert {item["status"] for item in page["items"]} == {
+            "needs_person",
+            "proposed",
+        }
+        return [entry["sql"] for entry in captured.captured_queries]
+
+    every_statement: list[str] = []
+    for query in ({}, {"status": "waiting"}):
+        of_two, of_fifty = asked(2, **query), asked(50, **query)
+        assert len(of_two) == len(of_fifty), query
+        # The associations and the vendors are each read once.
+        for table in ('"association"', '"vendor"'):
+            assert len([sql for sql in of_fifty if table in sql]) == 1, (query, table)
+        every_statement += [*of_two, *of_fifty]
+    # Twenty-five amounts of two vendors, each in its own row.
+    page = listed(client, limit=50)["items"]
+    assert sorted(
+        item["amount_cents"] for item in page if item["amount_cents"] is not None
+    ) == [(100 + number) * 100 for number in range(25)]
+    assert {item["vendor"]["name"] for item in page if item["vendor"] is not None} == {
+        "Greenway Lawn Care",
+        "Hillside Paving",
+    }
+    changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+    written = [
+        sql for sql in every_statement if sql.lstrip().upper().startswith(changing)
+    ]
+    # The session is the only thing a read may touch.
+    assert all("django_session" in sql for sql in written), written
+    assert not any(
+        "FOR UPDATE" in sql or "FOR NO KEY" in sql for sql in every_statement
+    )
+    set_company(world.company.id)
+    assert table_counts() == counts
+    assert table_rows() == rows
+    assert AuditEntry.objects.count() == entries
