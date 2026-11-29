@@ -6,7 +6,11 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-GATES-PENDING
+**Done, on 2026-11-29, and joined with `main` at `7aa13b9`.** Every criterion, V2-1 to V2-37, is shown by the test it names. The 44 deliberate breaks of the spec were each made and seen caught, two of them after the test was strengthened. From a clean state `make check` and `make check-prod` exit 0, on the piece alone (`37ad785`) and on the joined tree (`3e4f096`), which holds what waits first (`u4`) as `main` has it.
+
+The head is the commit that enters these lines; the tree under it is `3e4f096`'s but for this file. The tree is clean and both Compose projects are down. Nothing was pushed, and nothing was merged into `main`.
+
+Two stops were put to the founder's session and answered on the same day: three counts of `web/src/words.test.tsx` outside rule 4's list, and an early read in `web/e2e/zz-words.spec.ts`, a test of `main`, which `main` now holds repaired. The join is under its own heading, next.
 
 ## The join with `main`
 
@@ -32,7 +36,7 @@ On 2026-11-29 the founder's session merged what waits first (`u4`) into `main`, 
 
 Look rule 13 asks nothing of this piece: the list of the vendors is no list of things that are decided or finished one by one, and opens on all of them, as the spec says. Look rule 4 as `main` now words it names a vendor's link back to **Vendors**, and `look.test.tsx` holds `Vendor.tsx` among the five files that write such a line: the line stayed where it was.
 
-**No test of `u4` broke on the joined tree, and none was changed.** JOIN-TESTS
+**No test of `u4` broke on the joined tree, and none was changed.** Its 18 server tests, its 22 Vitest tests and its 6 browser tests passed in the gates below, beside this piece's.
 
 **The lines of rule 4 that `u4` moved**, each found again by what it holds. The first number is the line on `main` at `5eae4c1`, as "Edits to existing tests" gives it, and the second the line on the joined tree.
 
@@ -65,7 +69,27 @@ The other files of rule 4 were not changed by `u4`, and their lines are where "E
 
 **The counts of the joined tree.** Twelve files named `zz-…`, where `main` has eleven. Fifty-three photographs of `zz-look.spec.ts`, where `main` has fifty, and the close desk's two: 55 files in `var/look/`.
 
-**The gates on the joined tree.** JOIN-GATES
+**The gates on the joined tree**, from a clean state on `3e4f096`, the tree committed and `ANTHROPIC_API_KEY` exported empty, each step run once and in this order by the script that ran the piece's own gates. `git status` was empty before the first step and after the last.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 0 |
+| `git clean -Xdf -- server web` | 0 | 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 31 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 1,333 |
+| `make check-prod` | 0 | 201 |
+| `make down` | 0 | 3 |
+
+- `server tests: 2294 collected, 2265 passed side by side, 29 passed one after another`: the 2,276 of the piece alone and the 18 of `u4`. No test failed side by side.
+- Vitest: 683 passed in 39 files: the 660 of the piece alone, the 22 of `u4` and the one of the keyboard's place.
+- Playwright: 64 passed, and 1 for the close desk: `main` has 59 and 1.
+- The photographs: 55 files in `var/look/`, the 53 of `zz-look.spec.ts` and the close desk's two.
+- `scripts/check_vendor_records.sh`: the file is the pinned one; the first load executed 695 commands in 1.426 seconds and the second replayed 695 in 0.523 seconds; 121 tax forms, 439 certificates and 135 licenses after each.
+- `make check-prod`: the three loads gained 26,485, 28 and 0 audit entries, and the database holds 121 tax forms, 439 certificates and 135 licenses.
+- Ruff did not fail on its cache after the clean, no container was killed for memory, and nothing of Docker was changed.
+
+**The photographs of the joined tree, by eye.** `48`, `49` and `50` are as "The photographs" describes them. Of the pages both pieces touch: `04-bills` has the mark under the vendor's name and all ten columns in view; `21-vendors` and `22-vendor` are as described; `12-audit-log` has no line of links under its title, as `u4` left it, and its two filters; `54-packet-form-version`, a form of `u4` whose two buttons are laid out by the one rule this piece's forms now share, stands as that piece's progress file describes it. The three forms of a vendor's page were photographed open on the joined tree, apart from the list: in each the labels stand on one line, every field is 38px high, the two buttons stand side by side, and the keyboard's place is in the first field of the form opened last; in the browser each form took the place into its first field, and "Cancel" gave it back to "Record a tax form".
 
 ## Steps
 
@@ -185,7 +209,7 @@ No reading reads a clock, writes a row or takes a lock: `test_no_reading_reads_a
 
 ## Edits to existing tests
 
-Every edit is one rule 4 names, but for those of the last three tables. The lines are those of the file on `main` at `5eae4c1`.
+Every edit is one rule 4 names, but for those of the last three tables. The lines are those of the file on `main` at `5eae4c1`; where `u4` moved one, "The join with `main`" says where it stands on the joined tree.
 
 | File | Lines | What changed | Reason |
 |---|---|---|---|
@@ -271,7 +295,7 @@ Every edit is one rule 4 names, but for those of the last three tables. The line
 
 | File | Line | What changed | Reason |
 |---|---|---|---|
-| `web/e2e/zz-words.spec.ts` | after 569 | one new line, `await expect(main.locator("table thead th")).toHaveCount(7);` | the test read the head of the vendors' table at `:570` before the list was answered |
+| `web/e2e/zz-words.spec.ts` | after 569 | one new line, `await expect(main.locator("table thead th")).toHaveCount(7);` | the test read the head of the vendors' table at `:570` before the list was answered. Since the join the line is `main`'s own, and this branch adds nothing there |
 
 **Lines outside rule 4's list that are no assertion of a test**, each made because a new test or a named edit needs it. None changes what an existing test holds.
 
@@ -297,7 +321,18 @@ Every path changed is in the spec's closed list, and nothing else was touched. `
 
 ## Test counts
 
-COUNTS-PENDING
+| | `main` at `5eae4c1` | The piece alone, `37ad785` | `main` at `7aa13b9`, with `u4` | The joined tree, `3e4f096` |
+|---|---|---|---|---|
+| Server tests | 2,223 | 2,276 | 2,241 | 2,294 |
+| Vitest | 614 in 37 files | 660 in 38 | 636 in 38 | 683 in 39 |
+| Browser tests | 53, and 1 for the close desk | 58, and 1 | 59, and 1 | 64, and 1 |
+| Files named `zz-…` | 10 | 11 | 11 | 12 |
+| Photographs in `var/look/` | 47 | 50 | 52 | 55 |
+
+- **The server**: 53 tests more than `main` had: 22 in `server/vendors/tests/` (six files), 8 in `server/ledger/tests/test_vendor_standing_api.py`, 10 in `server/world/tests/test_vendor_records.py`, 5 in `test_vendor_records_load.py`, 2 in `test_vendor_records_demo.py`, 1 in `test_vendor_year_payments.py`, 1 in `test_money.py`, and 4 cases more of `test_load_demo.py`, whose tables run over the steps. On the joined tree the 18 of `u4` stand beside them.
+- **Vitest**: 46 tests more than `main` had, one file more, `today.test.ts`; on the joined tree one more, the test of the keyboard's place, beside the 22 of `u4`.
+- **The browser**: 5 more than `main` had, the four of `zz-vendor-records.spec.ts` and the one that photographs; on the joined tree the 6 of `u4` beside them.
+- None is skipped, none is marked `serial`, and none commits in a file of tests that are rolled back: `server/homeagent/tests/test_gate.py` passes as it is.
 
 ## Deliberate breaks
 
@@ -390,14 +425,38 @@ Each break was made alone in the worktree, the named test was run and seen to fa
 | x19 | a field of text in the tax form's payload | `test_payload_rules`, `test_registry_holds_the_three_commands` | a payload with a note is carried out; the payload's names hold one more |
 | x20 | a bill's mark beside the vendor's name again | `styles.test.ts`, and in a browser `zz-vendor-records.spec.ts`: "a bill of a vendor with no tax form carries the mark, and paying it is not refused" | `inline-flex` where `flex` is due; the mark's top stands above the name's foot |
 | x21 | the fields of a row left at their own heights | `styles.test.ts` | no height of 38px |
+| x22 | a form that closes leaves the keyboard's place where it was (made on the joined tree) | `Vendor.test.tsx`: "a form opens with the keyboard's place in its first field, and gives it back to its button" | the place is on the page's body where the button is due |
+| x23 | a form that opens leaves the keyboard's place where it was (made on the joined tree) | the same test | the place is on the page's body where the first field is due |
 
 ## The gates
 
-GATES-DETAIL-PENDING
+Every run had `ANTHROPIC_API_KEY` exported empty and called no model. The gates of the joined tree are under "The join with `main`"; these are the piece's alone.
+
+**The first whole `make check`**, on `93f0390`, with the sibling's gate running beside it: exit 2 after 1,353 seconds, in the browser files, 55 passed and 3 failed. Everything before them had passed: the types, `server tests: 2276 collected, 2247 passed side by side, 29 passed one after another`, 660 Vitest tests in 38 files, and the seven scripts. The three failures and their repair are "Deviations", items 1 and 4.
+
+**The gates from a clean state, on `37ad785`**, the tree committed, each step run once and in this order. The sibling's gate ran beside them for part of the time.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | 0 |
+| `docker compose --profile tools build --no-cache` | 0 | 59 |
+| `make up` | 0 | 23 |
+| `make check` | 0 | 1,471 |
+| `make check-prod` | 0 | 205 |
+| `make down` | 0 | 4 |
+
+- `server tests: 2276 collected, 2247 passed side by side, 29 passed one after another`. No test failed side by side, in this run or in the first.
+- Vitest: 660 passed in 38 files.
+- Playwright: 58 passed, and 1 for the close desk.
+- The photographs: 50 files in `var/look/`, the 48 of `zz-look.spec.ts` and the close desk's two.
+- `scripts/check_vendor_records.sh`, inside `make check`, before the browser files: the file is the pinned one, 695 lines for 122 vendors. **The first load** issued 695 commands and executed 695, in 1.316 seconds; **the second** issued 695 and replayed 695, in 0.808 seconds. After each, `verify_vendor_records` found 121 tax forms, 439 certificates and 135 licenses in the database as written. In the first gate the two loads took 1.606 and 0.701 seconds.
+- `make check-prod`: **the three loads gained 26,485, 28 and 0 audit entries**. The 28 are those of the matchings of the fourteen reconciled months, as before this piece; the vendors' records add none to a second load. `verify_vendor_records --expect-replay` ended well, and the database holds 121 tax forms, 439 certificates and 135 licenses, the file's lines of each kind.
+- After the clean, ruff did not fail on its cache: no step was run again.
 
 ## The photographs
 
-The photographs were looked at three times: after the first whole gate, after the repairs the look asked for, and after the last gate, whose files are the ones described here. They were taken in the zone of Los Angeles, as the admin, on 2026-11-29.
+The photographs were looked at four times: after the first whole gate, after the repairs the look asked for, after the gates of the piece alone, and after the gates of the joined tree, whose files are the ones described here. They were taken in the zone of Los Angeles, as the admin, on 2026-11-29.
 
 - **`48-vendors-attention`**, the list as of Dec 15, 2026 under "Needs attention". Five rows in the order of their names, each with an amber pill under **Standing**: Benjamin, Tucker and Moore, "No tax form on file"; Chan-Mitchell, "License expired"; Collins, Johnson and Bryant, "Insurance expired"; Reid, Scott and Cunningham, "License expires within 30 days"; Robinson Group 2, "Insurance expires within 30 days". **Show** and **As of** stand side by side under the search, their labels on one line. The amounts stand as they did, with an empty cell for nothing.
 - **`49-vendor-records`**, Collins, Johnson and Bryant as of that day, whole. Under the line of the trade the amber pill "Insurance expired", and under it in quiet words "Standing as of Dec 15, 2026". The four figures as before. **Tax form**: one row, Oct 11, 2024, "Individual or sole proprietor", "On file" in plain words. **Insurance**: General liability, Fenwright Surety Mutual, `DEMO-GL-458311`, Jun 30, 2026, and "Expired" as an amber pill. **Licenses**: two rows of `DEMO-LIC-408515`, "In force" and "Replaced", in plain words. Each of the three cards ends in its button, on the surface with a border. **Year** 2025 above **Payments by year**: the sentence of the threshold, 600.00 for each association that pays, and under it in quiet words where it was read and that it is a setting; one row, Taylor Homeowners Association, 2,373.80, "Reached" in plain words; "All associations", 2,373.80, on the ground of a row of totals with an empty cell under the verdict; "Tax form: On file, received Oct 11, 2024"; and the sentence that "Reached" says nothing of whether a payment is to be reported. The cards by association, by month and of the bills follow as they were.
@@ -412,7 +471,7 @@ The photographs were looked at three times: after the first whole gate, after th
 - After the first gate the mark stood beside the vendor's name, and the list of the bills was 108px wider than its card at 1440px: the column **Action** was out of view until the card was scrolled. Measured in a browser: the table 1,222px in a card of 1,114px, and 1,114px with the mark hidden. The mark now stands under the name and the table is 1,114px.
 - "Show" stood 4px lower than "As of": a day's field is 41px high by itself, a choice's 37px and a text's 39px. The three forms of a vendor's page had the same fault, seen on a photograph taken apart from the list, with the three forms open. The fields of a row now have one height.
 
-A photograph of the forms is not among the fifty: no photograph of the list opens a form.
+A photograph of the forms is not among the fifty-five: no photograph of the list opens a form. They were photographed open before the repair and again on the joined tree, as the join's section says.
 
 ## Proposed text for `CLAUDE.md`
 
@@ -463,7 +522,7 @@ The text below is fitted to `CLAUDE.md` as `main` has it at `7aa13b9`, with look
 
 From the spec and from the rules of the task, each one.
 
-1. **A repair of a test of `main`, and not of this piece.** `web/e2e/zz-words.spec.ts` gains one line after `:569`, `await expect(main.locator("table thead th")).toHaveCount(7);`, outside rule 4's list and allowed by the founder's session on 2026-11-29. The test waited for the heading "Vendors" and then read the head of the table at once, with a read that does not wait; the page draws its table only once the list is answered, so the test had read too early since it was written and lost when the laptop was busy. Measured with the sibling's gate running beside this one: the table came 20 to 50 ms after the heading and the read 3 ms after it, in 8 of 8 loads; the test as committed failed 3 times of 4, and failed the same way with the page as `main` has it put in this piece's place; with the line it passed 4 times of 4. The list's request takes 5 to 10 ms on the server with `on` and without. The line belongs in the spec's rule 4 or in the record of the merge, which is the founder's session's to write.
+1. **A repair of a test of `main`, and not of this piece.** `web/e2e/zz-words.spec.ts` gains one line after `:569`, `await expect(main.locator("table thead th")).toHaveCount(7);`, outside rule 4's list and allowed by the founder's session on 2026-11-29. The test waited for the heading "Vendors" and then read the head of the table at once, with a read that does not wait; the page draws its table only once the list is answered, so the test had read too early since it was written and lost when the laptop was busy. Measured with the sibling's gate running beside this one: the table came 20 to 50 ms after the heading and the read 3 ms after it, in 8 of 8 loads; the test as committed failed 3 times of 4, and failed the same way with the page as `main` has it put in this piece's place; with the line it passed 4 times of 4. The list's request takes 5 to 10 ms on the server with `on` and without. At the join `main` held the same repair, made there by the founder's session with a comment of two lines (`43f0684`), and one copy stands, `main`'s: against `main` the file now differs in the two lines rule 4 names and in nothing else.
 2. **Three counts of `web/src/words.test.tsx` outside rule 4's list**, `:235`, `:248` and `:251`, allowed by the founder's session on the same day: see "Edits to existing tests".
 3. **Lines outside rule 4's list that are no assertion of a test**: new import lines, two reflows of the formatter and two comments, listed in the same place.
 4. **The first whole `make check` failed**, exit 2 after 1,353 seconds, in the browser files, with everything before them passed: 55 passed and 3 failed. Two were faults of the new browser file, a label that named the year's field and the table under it, and a press on forms that had gone; the third was the words file's early read. All three were repaired (`18c6a1f`) and the gate was run again whole from a clean state, on the tree as it then stood.
