@@ -20,7 +20,13 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
@@ -288,6 +294,20 @@ function RecordCard<Payload>({
   } | null>(null);
   const { vendorId, user, onRead } = recording;
   const mayRecord = user !== null && MAY_RECORD.includes(user.role);
+  // The keyboard's place (look rule 14): in the form's first field when
+  // the form opens, and on the button that opened it when it closes, on
+  // Cancel and once its command is carried out.
+  const form = useRef<HTMLFormElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      form.current?.querySelector<HTMLElement>("input, select")?.focus();
+    } else if (!open && wasOpen.current) {
+      opener.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
 
   function close() {
     setOpen(false);
@@ -335,6 +355,7 @@ function RecordCard<Payload>({
         <p className="record-actions">
           <button
             type="button"
+            ref={opener}
             onClick={() => {
               setMessage(null);
               setOpen(true);
@@ -345,7 +366,7 @@ function RecordCard<Payload>({
         </p>
       )}
       {mayRecord && open && (
-        <form className="record-form" onSubmit={submit}>
+        <form className="record-form" ref={form} onSubmit={submit}>
           <div className="record-fields">{fields}</div>
           <div className="form-buttons">
             <button type="submit" className="primary" disabled={busy}>

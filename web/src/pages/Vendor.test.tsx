@@ -1866,3 +1866,79 @@ test("a refusal keeps the form and says why, and an unchanged form is sent again
   expect((number() as HTMLInputElement).value).toBe("");
   expect(within(card).queryByRole("alert")).toBeNull();
 });
+
+// protects=look rule 14, for the three forms of what is on file: when a form opens the keyboard's place is in its first field, and when it closes, on "Cancel" and once its command is carried out, the keyboard's place is on the button that opened it;
+// fails_when=a form opens with the keyboard's place left on the page, in another field or in another card's form, or a form that closes leaves it on nothing, on the form's own button or on another card's button;
+// no_claim=the three forms as jsdom draws them, with the commands answered by the test; what a screen reader says when the place moves is not heard here.
+test("a form opens with the keyboard's place in its first field, and gives it back to its button", async () => {
+  stubFetch({
+    [DETAIL]: () => json(200, withRecords(ON_FILE)),
+    [`POST ${LICENSE}`]: () =>
+      json(200, {
+        outcome: "executed",
+        result: { license_id: VENDOR_ID },
+        audit_id: "01960000-0000-7000-8000-00000000aaaa",
+      }),
+  });
+  renderAs(staff("manager"));
+  await screen.findByRole("table", { name: "Tax form" });
+
+  const forms: [string, string, string][] = [
+    ["Tax form", "Record a tax form", "Received on"],
+    ["Insurance", "Record a certificate", "Cover"],
+    ["Licenses", "Record a license", "License number"],
+  ];
+  for (const [heading, words, first] of forms) {
+    const card = cardOf(heading);
+    await userEvent.click(within(card).getByRole("button", { name: words }));
+    // The first field of that card's form, and no other.
+    expect(document.activeElement).toBe(within(card).getByLabelText(first));
+    expect(card.querySelector("form label")?.firstChild?.textContent).toBe(
+      first,
+    );
+    // "Cancel" closes the form and gives the place back to its button.
+    await userEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    expect(card.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(
+      within(card).getByRole("button", { name: words }),
+    );
+  }
+
+  // A second form, opened while a first is open, takes the place into its
+  // own first field, and closing the first leaves it there.
+  const taxes = cardOf("Tax form");
+  const licenses = cardOf("Licenses");
+  await userEvent.click(
+    within(taxes).getByRole("button", { name: "Record a tax form" }),
+  );
+  await userEvent.click(
+    within(licenses).getByRole("button", { name: "Record a license" }),
+  );
+  expect(document.activeElement).toBe(
+    within(licenses).getByLabelText("License number"),
+  );
+
+  // A command that is carried out closes its form: the place is on the
+  // button that opened it, and the line says what was recorded.
+  await userEvent.type(
+    within(licenses).getByLabelText("License number"),
+    "DEMO-LIC-000042",
+  );
+  await userEvent.type(
+    within(licenses).getByLabelText("Issued by"),
+    "Demo licensing board",
+  );
+  await fill(within(licenses).getByLabelText("Expires on"), "2031-05-01");
+  await userEvent.click(
+    within(licenses).getByRole("button", { name: "Record license" }),
+  );
+  expect((await within(licenses).findByRole("status")).textContent).toBe(
+    "License recorded.",
+  );
+  expect(licenses.querySelector("form")).toBeNull();
+  expect(document.activeElement).toBe(
+    within(licenses).getByRole("button", { name: "Record a license" }),
+  );
+  // The other form is as it was, open.
+  expect(taxes.querySelector("form")).not.toBeNull();
+});
