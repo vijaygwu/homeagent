@@ -276,19 +276,21 @@ test("one file builds a calendar object, and no page cuts a time", () => {
   );
   expect(builders).toEqual(["src/times.tsx"]);
 
-  // `packetText.ts` is no page: it holds `utcDay`, the one cut. The Bank
-  // page and the Statements page are the sibling piece's
-  // (docs/specs/u6-money-pages.md) and are not read here until the two
-  // pieces are joined: the Bank page cuts the day of a reconciliation.
-  const notRead = [
-    "src/pages/packetText.ts",
-    "src/pages/Bank.tsx",
-    "src/pages/Statements.tsx",
-  ];
+  // `packetText.ts` is no page: it holds `utcDay`, the one cut. Every
+  // page is read, the Bank page and the Statements page
+  // (docs/specs/u6-money-pages.md) among them: the Bank page took the day
+  // of a reconciliation with a cut of its own until the two pieces were
+  // joined, and takes it with `utcDay` since.
+  const notRead = ["src/pages/packetText.ts"];
   const pages = sources.filter(
     (path) => path.startsWith("src/pages/") && !notRead.includes(path),
   );
   expect(pages.length).toBeGreaterThan(15);
+  expect(pages).toContain("src/pages/Bank.tsx");
+  expect(pages).toContain("src/pages/Statements.tsx");
+  expect(read("src/pages/Bank.tsx")).toContain(
+    "utcDay(reconciliation.reconciled_at)",
+  );
   const cutters = pages.filter((path) =>
     /\.slice\(\s*0,\s*10\s*\)|\.slice\(\s*11,\s*19\s*\)/.test(read(path)),
   );

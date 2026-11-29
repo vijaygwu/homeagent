@@ -130,10 +130,17 @@ export const MONTH: Record<Schemas["PeriodOut"]["status"], State> = {
   closed: { text: "Closed", colour: "green" },
 };
 
-/** A bank statement that waits to be reconciled. */
-export const RECONCILIATION: Record<"none" | "stale", State> = {
+/**
+ * The reconciliation of a bank statement. Two of its states wait for a
+ * person, and Work lists a statement in one of them: with no reconciliation
+ * at all, and with one whose figures are no longer the books'. The third,
+ * a reconciliation that stands, is shown on the Bank page: the server says
+ * of a reconciliation whether it is `current`.
+ */
+export const RECONCILIATION: Record<"none" | "stale" | "current", State> = {
   none: { text: "Not reconciled", colour: "amber" },
   stale: { text: "Needs reconciling again", colour: "amber" },
+  current: { text: "Reconciled", colour: "green" },
 };
 
 /** The books of an association, in the list and in the header. */

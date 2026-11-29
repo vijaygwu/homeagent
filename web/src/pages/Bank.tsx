@@ -19,7 +19,9 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInFull, dayInWords, daysBetween } from "../dates";
 import { addCents, figureCents, tableCents } from "../money";
+import { MONTH, pillClass, RECONCILIATION } from "../states";
 import { MonthControl } from "./MonthControl";
+import { utcDay } from "./packetText";
 import { CURRENCY_LINE, FigureCell, SheetHead } from "./statementSheets";
 import { choosePeriod } from "./TrialBalance";
 
@@ -48,16 +50,6 @@ function chooseAccount(accounts: BankAccount[], asked: string | null): string {
   }
   return accounts[0]?.id ?? "";
 }
-
-/**
- * What a statement is called while it waits to be reconciled: with no
- * reconciliation at all, and with one whose figures are no longer the
- * books'. The work page says the same of it, and takes the words from here.
- */
-export const RECONCILIATION_TEXT = {
-  none: "Not reconciled",
-  stale: "Needs reconciling again",
-} as const;
 
 /** How many of something a list holds: "1 item", "7 items". */
 function countText(count: number, one: string): string {
@@ -122,30 +114,35 @@ function sumsOf(data: Reconciliation, statement: Statement): Sums {
 /**
  * Whether the month is reconciled. A reconciliation whose figures are no
  * longer the books' does not count, even when the difference is still zero.
+ * The words and the colour of each of the three states are the one table's
+ * (`web/src/states.ts`), which the work page reads as well.
  */
 function ReconciliationState({ data }: { data: Reconciliation }) {
   const reconciliation = data.reconciliation;
   if (!reconciliation) {
     return (
-      <p className="reconciliation-state pill amber">
-        {RECONCILIATION_TEXT.none}
+      <p className={`reconciliation-state ${pillClass(RECONCILIATION.none)}`}>
+        {RECONCILIATION.none.text}
       </p>
     );
   }
   if (!reconciliation.current) {
     return (
-      <p className="reconciliation-state pill amber">
-        {RECONCILIATION_TEXT.stale}
+      <p className={`reconciliation-state ${pillClass(RECONCILIATION.stale)}`}>
+        {RECONCILIATION.stale.text}
       </p>
     );
   }
-  // The UTC day of the time it was reconciled at: the first ten characters
-  // of a time written in UTC.
+  // The UTC day of the time it was reconciled at, by the one cut of the
+  // screens: the page shows no time of day, so the day is the same for
+  // every reader, whatever the zone.
   return (
     <p className="reconciliation-state">
-      <span className="pill green">Reconciled</span>{" "}
+      <span className={pillClass(RECONCILIATION.current)}>
+        {RECONCILIATION.current.text}
+      </span>{" "}
       <span className="reconciled-on">
-        on {dayInWords(reconciliation.reconciled_at.slice(0, 10))}
+        on {dayInWords(utcDay(reconciliation.reconciled_at))}
       </span>
     </p>
   );
@@ -616,13 +613,9 @@ export function Bank() {
             }
           />
           <span
-            className={
-              data.period.status === "closed"
-                ? "period-status pill green"
-                : "period-status pill blue"
-            }
+            className={`period-status ${pillClass(MONTH[data.period.status])}`}
           >
-            {data.period.status === "closed" ? "Closed" : "Open"}
+            {MONTH[data.period.status].text}
           </span>
         </div>
         {statement && sums ? (

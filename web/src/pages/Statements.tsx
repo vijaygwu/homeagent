@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { MONTH, pillClass } from "../states";
 import { MonthControl } from "./MonthControl";
 import {
   BalanceSheet,
@@ -202,13 +203,9 @@ export function Statements() {
           />
           {loaded && (
             <span
-              className={
-                loaded.body.period.status === "closed"
-                  ? "period-status pill green"
-                  : "period-status pill blue"
-              }
+              className={`period-status ${pillClass(MONTH[loaded.body.period.status])}`}
             >
-              {loaded.body.period.status === "closed" ? "Closed" : "Open"}
+              {MONTH[loaded.body.period.status].text}
             </span>
           )}
         </div>
