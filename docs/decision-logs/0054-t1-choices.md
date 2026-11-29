@@ -1,7 +1,7 @@
 # 0054: Choices made while building the tracing of the evals' `dev` runs
 
 Date: 2026-11-28
-Decided by: the implementing agent, inside the room `docs/specs/t1-model-call-traces.md` leaves. Nothing here was put to the founder item by item. Items 1, 2, 9 and 10 are the ones to look at first: what two fields of an event hold, a step added to the making of a refusal's text, and how the code swallows an error where the spec says it is swallowed.
+Decided by: the implementing agent, inside the room `docs/specs/t1-model-call-traces.md` leaves. Nothing here was put to the founder item by item. Items 1, 2, 9 and 16 are the ones to look at first: what two fields of an event hold, a step added to the making of a refusal's text, and how the code swallows an error where the spec says it is swallowed.
 
 ## Decision
 

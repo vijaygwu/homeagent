@@ -55,7 +55,7 @@ Nothing in these changed what was built.
 
 ## The gates
 
-Both were run on commit `409feaa`, with a clean tree, with both keys exported empty. The only commit after it changes this file.
+Both were run on commit `409feaa`, with a clean tree, with both keys exported empty. The commits after it change this file and one line of `docs/decision-logs/0054-t1-choices.md`, and no code.
 
 From a clean state, in order, each with its exit status and how long it took:
 
