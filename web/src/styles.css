@@ -552,6 +552,13 @@ main {
   color: var(--amber-ink);
 }
 
+/* Something went wrong: a call that failed or was refused. The two values
+   an error has. */
+.pill.red {
+  background: var(--red-tint);
+  color: var(--red);
+}
+
 .pill.kind {
   font-size: 11px;
   letter-spacing: 0.06em;
@@ -2621,7 +2628,12 @@ h1 + .run-trigger {
 }
 
 /* A step: its sign and its task, and what it established on the tint of
-   its state. The sign is drawn, and is not text. */
+   its state. The sign is drawn, and is not text. A step is no pill, and
+   takes the pair of its state's colour as a pill does, by the one table of
+   states (docs/specs/u3-one-set-of-words.md): the green pair where it is
+   done, the amber pair where a person must act, to decide or because the
+   agent could not go on, and the quiet pair where a person rejected what
+   it proposed. */
 .step-task {
   width: 38%;
   font-weight: 600;
@@ -2639,29 +2651,34 @@ h1 + .run-trigger {
   stroke-linejoin: round;
 }
 
-.step-sign.waiting {
-  stroke: var(--primary);
-}
-
+.step-sign.waiting,
 .step-sign.flagged {
   stroke: var(--amber-ink);
 }
 
+.step-sign.rejected {
+  stroke: var(--muted);
+}
+
 .step .step-result {
-  background: var(--green-tint);
   font-weight: 600;
-  color: var(--green-ink);
   overflow-wrap: anywhere;
 }
 
-.step.waiting .step-result {
-  background: var(--primary-tint);
-  color: var(--primary-ink);
+.step.done .step-result {
+  background: var(--green-tint);
+  color: var(--green-ink);
 }
 
+.step.waiting .step-result,
 .step.flagged .step-result {
   background: var(--amber-tint);
   color: var(--amber-ink);
+}
+
+.step.rejected .step-result {
+  background: var(--line-soft);
+  color: var(--muted);
 }
 
 /* The steps are worked out from the record: the line that says so. */
@@ -2673,6 +2690,16 @@ h1 + .run-trigger {
 
 .run-trail-heading {
   margin: 0 0 10px;
+}
+
+/* A command's name as stored, small and quiet on a line of its own under
+   its phrase in the Audit log: the one place a screen shows it. It is not
+   broken over two lines, so that it is read, found and copied whole. */
+.command-name {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* --- Rules that outrank others of their kind ----------------------------- */

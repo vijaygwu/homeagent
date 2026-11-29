@@ -265,15 +265,15 @@ test("test_packets_list_page", async () => {
     ),
   ).toEqual(["Month", "Version", "Made", "By", "Note"]);
   expect(rowTexts()).toEqual([
-    ["February 2025", "2", "2025-03-05", "An agent", ""],
+    ["February 2025", "2", "Mar 5, 2025", "An agent", ""],
     [
       "February 2025",
       "1",
-      "2025-03-05",
+      "Mar 5, 2025",
       "manager@alder.example.com",
       "With a note",
     ],
-    ["January 2025", "1", "2025-02-03", "The system", ""],
+    ["January 2025", "1", "Feb 3, 2025", "The system", ""],
   ]);
   expect(
     within(table)
@@ -852,7 +852,7 @@ test("test_packet_form_keys", async () => {
   // 6. Back on the list, the same month and the same note are sent again
   // on purpose. Both this press and the last were answered `executed`:
   // they are two calls, under two different keys, and make two versions.
-  await userEvent.click(screen.getByRole("link", { name: "Packets" }));
+  await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
   await screen.findByLabelText("Month");
   expect(noteBox().value).toBe("");
   await userEvent.selectOptions(monthSelect(), "January 2025");
@@ -913,13 +913,13 @@ test("a packet opened before is read afresh after a newer version is made", asyn
     screen.queryByText("A newer version of this packet exists."),
   ).toBeNull();
   // To the list, and a second version of the same month is made.
-  await userEvent.click(screen.getByRole("link", { name: "Packets" }));
+  await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
   expect(await screen.findByLabelText("Month")).toBeTruthy();
   expect(rowTexts()).toHaveLength(1);
   await userEvent.click(makeButton());
   expect(await screen.findByText("Version 2 of 2")).toBeTruthy();
   // Back to the list, which is read afresh and now holds both.
-  await userEvent.click(screen.getByRole("link", { name: "Packets" }));
+  await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
   await vi.waitFor(() => expect(rowTexts()).toHaveLength(2));
   expect(screen.queryByText("Loading packets…")).toBeNull();
   // The first version is opened again. What was read before is not shown:
@@ -977,7 +977,7 @@ test("each association row links to its packets, which the app shows at their ro
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([["Abbott Townhomes", PAGE]]);
   expect(
-    screen.getByText("Choose an association to open its Packets page."),
+    screen.getByText("Choose an association to open its Board packets page."),
   ).toBeTruthy();
   page.unmount();
 

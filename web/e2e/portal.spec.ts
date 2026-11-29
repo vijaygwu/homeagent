@@ -263,7 +263,7 @@ async function inviteAndRead(
   ).toBe(true);
   await expect(row.getByRole("alert")).toHaveCount(0);
   await expect(row.locator("td").nth(ACCESS_COLUMN)).toHaveText(
-    /^Invited, link expires \d{4}-\d{2}-\d{2}$/,
+    /^Invited, link expires [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
   );
   await expect(
     row.getByText(

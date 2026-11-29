@@ -1,49 +1,37 @@
+// The audit log: every call of a command, newest first. A command is named
+// by its phrase, with its name as stored small under it: the one place a
+// screen shows a name as stored, so that a person who knows it can read it,
+// find it with the browser's search and copy it. How a call ended is worded
+// and coloured by `web/src/states.ts`, and a time is written by
+// `web/src/times.tsx` (docs/specs/u3-one-set-of-words.md).
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { COMMAND_NAMES, commandPhrase, entryPhrase } from "../commands";
+import { OUTCOME, pillClass } from "../states";
+import { Time } from "../times";
 
 type AuditEntry = components["schemas"]["AuditEntryOut"];
 type Outcome = AuditEntry["outcome"];
 
 const PAGE_SIZE = 50;
 
-const OUTCOMES: Outcome[] = [
-  "executed",
-  "proposed",
-  "held_over_cap",
-  "blocked_off",
-  "denied_permission",
-  "rejected_invalid",
-  "failed",
-];
+// The seven ways a call ends, in the table's order. A choice's value is
+// the stored one.
+const OUTCOMES = Object.keys(OUTCOME) as Outcome[];
 
-// The 14 commands, and the two bootstrap commands that write their own
-// audit entries.
-const COMMANDS = [
-  "create_association",
-  "create_unit",
-  "create_person",
-  "set_ownership",
-  "set_residency",
-  "set_board_seat",
-  "create_vendor",
-  "update_vendor",
-  "assign_staff",
-  "create_agent",
-  "set_autonomy_level",
-  "set_spend_cap",
-  "approve_proposal",
-  "reject_proposal",
-  "bootstrap_company",
-  "create_staff",
-];
-
-/** "2026-12-01T17:03:11.482913Z" as "2026-12-01 17:03:11 UTC". */
-function formatTime(occurredAt: string): string {
-  return `${occurredAt.slice(0, 10)} ${occurredAt.slice(11, 19)} UTC`;
-}
+// Every command of the table by its proposed phrase, A to Z. A choice's
+// value is the name as stored, so the request is the one it always was.
+// The order is that of the letters themselves, whatever the browser's
+// language.
+const COMMANDS = COMMAND_NAMES.map((name) => ({
+  name,
+  phrase: commandPhrase(name, "proposed"),
+})).sort((one, other) =>
+  one.phrase < other.phrase ? -1 : one.phrase > other.phrase ? 1 : 0,
+);
 
 export function AuditLog() {
   // The empty string is the "All" option: no filter is sent.
@@ -89,21 +77,21 @@ export function AuditLog() {
             <option value="">All</option>
             {OUTCOMES.map((value) => (
               <option key={value} value={value}>
-                {value}
+                {OUTCOME[value].text}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Command
+          Action
           <select
             value={command}
             onChange={(event) => setCommand(event.target.value)}
           >
             <option value="">All</option>
-            {COMMANDS.map((value) => (
-              <option key={value} value={value}>
-                {value}
+            {COMMANDS.map(({ name, phrase }) => (
+              <option key={name} value={name}>
+                {phrase}
               </option>
             ))}
           </select>
@@ -139,7 +127,7 @@ export function AuditLog() {
               <tr>
                 <th scope="col">Time</th>
                 <th scope="col">Actor</th>
-                <th scope="col">Command</th>
+                <th scope="col">Action</th>
                 <th scope="col">Outcome</th>
                 <th scope="col">Association</th>
               </tr>
@@ -147,11 +135,24 @@ export function AuditLog() {
             <tbody>
               {rows.map((entry) => (
                 <tr key={entry.id}>
-                  <td>{formatTime(entry.occurred_at)}</td>
-                  <td>{entry.actor_label}</td>
-                  <td>{entry.command_name}</td>
+                  {/* Many entries share a minute, and their order matters. */}
                   <td>
-                    <span className="pill grey">{entry.outcome}</span>
+                    <Time value={entry.occurred_at} seconds />
+                  </td>
+                  <td>{entry.actor_label}</td>
+                  {/* Two lines: the phrase, done where the call was carried
+                      out and proposed for every other outcome, and under
+                      it the command's name as stored. */}
+                  <td>
+                    <span className="command-phrase">
+                      {entryPhrase(entry.command_name, entry.outcome)}
+                    </span>{" "}
+                    <span className="command-name">{entry.command_name}</span>
+                  </td>
+                  <td>
+                    <span className={pillClass(OUTCOME[entry.outcome])}>
+                      {OUTCOME[entry.outcome].text}
+                    </span>
                   </td>
                   <td>{entry.association_name ?? "Company"}</td>
                 </tr>

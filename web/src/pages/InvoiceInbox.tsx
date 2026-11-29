@@ -7,9 +7,11 @@ import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
+import { EMAIL, pillClass } from "../states";
 
 type Email = components["schemas"]["InvoiceEmailOut"];
 type EmailPage = components["schemas"]["InvoiceEmailPage"];
@@ -22,24 +24,10 @@ type Role = StaffUser["role"];
 
 const PAGE_SIZE = 50;
 
-// The words and the pill of a status. The agents' page shows a run's
-// outcome with the same, so they are taken from here.
-export const STATUS_TEXT: Record<Status, string> = {
-  new: "New",
-  proposed: "Proposed",
-  needs_person: "Needs a person",
-  approved: "Approved",
-  rejected: "Rejected",
-};
-const STATUSES = Object.keys(STATUS_TEXT) as Status[];
-// The colour of the pill a status is shown in.
-export const STATUS_PILL: Record<Status, string> = {
-  new: "pill blue",
-  proposed: "pill blue",
-  needs_person: "pill amber",
-  approved: "pill green",
-  rejected: "pill grey",
-};
+// An email's state has its words and its colour in `web/src/states.ts`, as
+// the Agents page has (docs/specs/u3-one-set-of-words.md). The choices of
+// Status stand in the table's order, and each sends the stored value.
+const STATUSES = Object.keys(EMAIL) as Status[];
 
 // The roles the server lets record an invoice, and so decide a proposal to
 // record one. The server decides; this only chooses whether the buttons
@@ -288,7 +276,7 @@ function ProposalFields({ proposal }: { proposal: Proposal }) {
       <dt>Invoice number</dt>
       <dd>{proposal.invoice_number}</dd>
       <dt>Invoice date</dt>
-      <dd>{proposal.invoice_date}</dd>
+      <dd>{dayInWords(proposal.invoice_date)}</dd>
       <dt>Amount</dt>
       <dd>{formatCents(proposal.amount_cents)}</dd>
       <dt>Description</dt>
@@ -358,10 +346,10 @@ function EmailView({ emailId, user, onChanged }: DetailProps) {
         <dt>From</dt>
         <dd>{shown.from_address}</dd>
         <dt>Received</dt>
-        <dd>{shown.received_date}</dd>
+        <dd>{dayInWords(shown.received_date)}</dd>
         <dt>Status</dt>
-        <dd className={STATUS_PILL[shown.status]}>
-          {STATUS_TEXT[shown.status]}
+        <dd className={pillClass(EMAIL[shown.status])}>
+          {EMAIL[shown.status].text}
         </dd>
       </dl>
       {/* The body is text and is shown as text: React escapes it, and
@@ -371,7 +359,7 @@ function EmailView({ emailId, user, onChanged }: DetailProps) {
       {coding === null && <p className="status">Not coded yet.</p>}
       {coding !== null && proposal === null && (
         <p className="needs-person">
-          Needs a person: {coding.reason ?? "no reason was recorded"}
+          {EMAIL.needs_person.text}: {coding.reason ?? "no reason was recorded"}
         </p>
       )}
       {proposal !== null && <ProposalFields proposal={proposal} />}
@@ -434,7 +422,7 @@ export function InvoiceInbox() {
             <option value="">All</option>
             {STATUSES.map((option) => (
               <option key={option} value={option}>
-                {STATUS_TEXT[option]}
+                {EMAIL[option].text}
               </option>
             ))}
           </select>
@@ -495,7 +483,7 @@ export function InvoiceInbox() {
                 key={email.id}
                 className={email.id === selected ? "chosen" : undefined}
               >
-                <td>{email.received_date}</td>
+                <td>{dayInWords(email.received_date)}</td>
                 <td>{email.from_address}</td>
                 <td>
                   <button
@@ -507,8 +495,8 @@ export function InvoiceInbox() {
                   </button>
                 </td>
                 <td>
-                  <span className={STATUS_PILL[email.status]}>
-                    {STATUS_TEXT[email.status]}
+                  <span className={pillClass(EMAIL[email.status])}>
+                    {EMAIL[email.status].text}
                   </span>
                 </td>
               </tr>

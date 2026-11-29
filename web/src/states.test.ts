@@ -1,0 +1,414 @@
+// The one table of states (docs/specs/u3-one-set-of-words.md, U3-8 and
+// U3-9): each state's words and colour are the spec's, the colour says who
+// must act, and no page writes a state's words or its class.
+import { expect, test } from "vitest";
+import * as bank from "./pages/Bank";
+import * as reports from "./pages/BoardReports";
+import * as inbox from "./pages/InvoiceInbox";
+import * as questionnaires from "./pages/Questionnaires";
+import {
+  ASSOCIATION_KIND,
+  BOARD_COUNT,
+  type Colour,
+  pillClass,
+  pillOf,
+  RECONCILIATION,
+  runState,
+  STATES,
+  type State,
+  UNPAID,
+} from "./states";
+
+/**
+ * The files of the screens, read from the disk. The tests run in Node,
+ * whose types the screens do not have, so the functions used are described
+ * here, as the style sheet's test describes its own. Vitest runs in `web/`.
+ */
+type FileSystem = {
+  readFileSync(path: string, encoding: "utf8"): string;
+  readdirSync(path: string): string[];
+};
+const node = globalThis as unknown as {
+  process: {
+    cwd(): string;
+    getBuiltinModule(name: "node:fs"): FileSystem;
+  };
+};
+const files = node.process.getBuiltinModule("node:fs");
+const WEB = node.process.cwd();
+
+function read(path: string): string {
+  return files.readFileSync(`${WEB}/${path}`, "utf8");
+}
+
+/** A file without its comments. */
+function code(path: string): string {
+  return read(path)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+}
+
+// The two tables of part 2 of the spec, written out: each state by the
+// value the server stores or sends, with its words and its colour.
+const TABLE: Record<string, Record<string, [string, Colour]>> = {
+  // A bill, on Bills and on a vendor's page.
+  bill: {
+    open: ["To approve", "amber"],
+    approved: ["To pay", "amber"],
+    paid: ["Paid", "green"],
+  },
+  // An invoice email, in the inbox and on the Agents page.
+  email: {
+    new: ["New", "blue"],
+    proposed: ["To decide", "amber"],
+    needs_person: ["Needs a person", "amber"],
+    approved: ["Approved", "green"],
+    rejected: ["Rejected", "grey"],
+  },
+  // A lender questionnaire, on its page and on the Agents page.
+  questionnaire: {
+    new: ["New", "blue"],
+    drafted: ["To decide", "amber"],
+    needs_person: ["Needs a person", "amber"],
+    finalized: ["Finalized", "green"],
+  },
+  // An answer's label.
+  answerLabel: {
+    supported: ["Supported", "green"],
+    needs_confirmation: ["Needs confirmation", "amber"],
+    not_found: ["Not found", "grey"],
+  },
+  // A source of an answer that a person must change.
+  answerSource: {
+    replaced: ["Source replaced", "amber"],
+    changed: ["Changed since the draft", "amber"],
+  },
+  // A drafted report, on its page and on the Agents page.
+  report: {
+    pending: ["To decide", "amber"],
+    approved: ["Made as drafted", "green"],
+    rejected: ["Not used", "grey"],
+    needs_person: ["Needs a person", "amber"],
+  },
+  // A preparation of a close.
+  preparation: {
+    waiting: ["To decide", "amber"],
+    changed: ["Out of date", "amber"],
+    closed: ["Closed", "green"],
+    not_used: ["Not used", "grey"],
+    needs_person: ["Needs a person", "amber"],
+  },
+  // A step of a preparation.
+  closeStep: {
+    pending: ["To decide", "amber"],
+    approved: ["Approved", "green"],
+    rejected: ["Rejected", "grey"],
+  },
+  // A condition of a close.
+  closeCondition: {
+    holds: ["Holds", "green"],
+    stops: ["Stops the close", "amber"],
+  },
+  // A step of a run: its word for a screen reader and the tint of its
+  // result. `rejected` is a step that proposes and was sent as `flagged`.
+  runStep: {
+    done: ["Done", "green"],
+    waiting: ["To decide", "amber"],
+    flagged: ["Needs a person", "amber"],
+    rejected: ["Rejected", "grey"],
+  },
+  // A month.
+  month: {
+    open: ["Open", "blue"],
+    closed: ["Closed", "green"],
+  },
+  // A reconciliation, on Work.
+  reconciliation: {
+    none: ["Not reconciled", "amber"],
+    stale: ["Needs reconciling again", "amber"],
+  },
+  // The books of an association, in the list and in the header.
+  books: {
+    no_books: ["No books yet", "grey"],
+    no_month_closed: ["No month closed", "grey"],
+    no_month_open: ["No month open", "grey"],
+  },
+  // An owner's access.
+  ownerAccess: {
+    active: ["Active", "green"],
+    disabled: ["Disabled", "grey"],
+    none: ["No login", "grey"],
+  },
+  // A section of a document.
+  section: {
+    replaced: ["Replaced", "grey"],
+  },
+  // A vendor's Status, left as it is.
+  vendor: {
+    active: ["Active", "green"],
+    inactive: ["Inactive", "grey"],
+  },
+  // How a call ended, in the Audit log and in a run's trail.
+  outcome: {
+    executed: ["Done", "grey"],
+    proposed: ["Proposed", "grey"],
+    held_over_cap: ["Held: over the spend cap", "grey"],
+    blocked_off: ["Refused: turned off for agents", "red"],
+    denied_permission: ["Refused: not allowed", "red"],
+    rejected_invalid: ["Refused: not valid", "red"],
+    failed: ["Failed", "red"],
+  },
+};
+
+/** Every state of the table: where it stands, its words and its colour. */
+function everyState(): { place: string; state: State }[] {
+  return Object.entries(STATES).flatMap(([thing, states]) =>
+    Object.entries(states as Record<string, State>).map(([stored, state]) => ({
+      place: `${thing}.${stored}`,
+      state,
+    })),
+  );
+}
+
+// protects=U3-8: a state has one name and one colour on every page, the ones the spec's two tables give it, and the colour says who must act: amber where a person must, blue where nothing is for a person yet, green where a thing is done, grey where there is nothing to do, a proposal a person rejected among them, and red where a call failed or was refused;
+// fails_when=a state's words or colour differ from the spec's, a state is left out or one more stands in the table, "To decide" or "Needs a person" is drawn anything but amber, "Rejected" or "Not used" is drawn anything but grey, a refusal or a failure is not red or anything else is, a colour is not one of the five, or a word the table fixes begins with a small letter;
+// no_claim=the table is held to the spec's as written out here; whether amber is the right colour for a thing is the spec's to say. That each page shows what the table holds is the pages' own tests'.
+test("the table of states is the spec's, and its colours say who must act", () => {
+  expect(
+    Object.fromEntries(
+      Object.entries(STATES).map(([thing, states]) => [
+        thing,
+        Object.fromEntries(
+          Object.entries(states as Record<string, State>).map(
+            ([stored, state]) => [stored, [state.text, state.colour]],
+          ),
+        ),
+      ]),
+    ),
+  ).toEqual(TABLE);
+  // A state holds its words and its colour and nothing else.
+  for (const { place, state } of everyState()) {
+    expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
+  }
+  const all = everyState();
+  expect(all).toHaveLength(55);
+
+  for (const { place, state } of all) {
+    // A colour is one of five.
+    expect(["amber", "blue", "green", "grey", "red"], place).toContain(
+      state.colour,
+    );
+    // Every state whose words the table fixes begins with a capital letter
+    // and is no stored value.
+    expect(state.text, place).toMatch(/^[A-Z]/);
+    expect(state.text, place).not.toContain("_");
+    expect(state.text, place).toBe(state.text.trim());
+    // The two states that wait for a person, by name, are amber.
+    if (state.text === "To decide" || state.text === "Needs a person") {
+      expect(state.colour, place).toBe("amber");
+    }
+    // A proposal a person rejected is grey: nothing went wrong.
+    if (state.text === "Rejected" || state.text === "Not used") {
+      expect(state.colour, place).toBe("grey");
+    }
+    // Red is for what went wrong, and for nothing else.
+    const wentWrong =
+      place.startsWith("outcome.") &&
+      (state.text.startsWith("Refused") || state.text === "Failed");
+    expect(state.colour === "red", place).toBe(wentWrong);
+  }
+  // Each of those words stands where the spec puts it.
+  const placesOf = (text: string) =>
+    all.filter(({ state }) => state.text === text).map(({ place }) => place);
+  expect(placesOf("To decide")).toEqual([
+    "email.proposed",
+    "questionnaire.drafted",
+    "report.pending",
+    "preparation.waiting",
+    "closeStep.pending",
+    "runStep.waiting",
+  ]);
+  expect(placesOf("Needs a person")).toEqual([
+    "email.needs_person",
+    "questionnaire.needs_person",
+    "report.needs_person",
+    "preparation.needs_person",
+    "runStep.flagged",
+  ]);
+  expect(placesOf("Rejected")).toEqual([
+    "email.rejected",
+    "closeStep.rejected",
+    "runStep.rejected",
+  ]);
+  expect(placesOf("Not used")).toEqual([
+    "report.rejected",
+    "preparation.not_used",
+  ]);
+  expect(
+    all.filter(({ state }) => state.colour === "red").map(({ place }) => place),
+  ).toEqual([
+    "outcome.blocked_off",
+    "outcome.denied_permission",
+    "outcome.rejected_invalid",
+    "outcome.failed",
+  ]);
+  // Nothing a call's entry says is "To decide": an entry is no state.
+  expect(
+    Object.values(STATES.outcome).map((state) => state.text),
+  ).not.toContain("To decide");
+  // Nothing of the old words is left.
+  for (const gone of ["Waiting", "Drafted", "Waiting for a person"]) {
+    expect(placesOf(gone), gone).toEqual([]);
+  }
+  expect(placesOf("Proposed")).toEqual(["outcome.proposed"]);
+  expect(placesOf("Approved")).toEqual([
+    "email.approved",
+    "closeStep.approved",
+  ]);
+
+  // What is no state of one thing: the bills that are open or approved,
+  // and the dollars of them, have a word and no pill.
+  expect(UNPAID).toBe("Unpaid");
+  // A count of Today and the kind of an association have a colour here,
+  // and words that are not the table's: a count, and the kind as it came.
+  expect(BOARD_COUNT).toEqual({
+    waiting: "amber",
+    clear: "green",
+    no_books: "grey",
+  });
+  expect(ASSOCIATION_KIND).toBe("grey");
+});
+
+// protects=a pill's class is made in one place from a state's colour, and a run's state on the Agents page is the state of the thing it worked on, by the same table;
+// fails_when=a pill's class is not `pill` and its colour, a run of a kind reads another kind's words, or a state a kind does not have is printed in a colour or fails the page;
+// no_claim=the eleven pairs are drawn on the Agents page by that page's own test.
+test("a pill's class is its colour's, and a run's state is its thing's", () => {
+  expect(
+    (["amber", "blue", "green", "grey", "red"] as const).map(pillOf),
+  ).toEqual(["pill amber", "pill blue", "pill green", "pill grey", "pill red"]);
+  expect(pillClass(STATES.bill.open)).toBe("pill amber");
+  expect(pillClass(STATES.outcome.failed)).toBe("pill red");
+
+  const pairs: [Parameters<typeof runState>[0], string, string, Colour][] = [
+    ["invoice_coding", "proposed", "To decide", "amber"],
+    ["invoice_coding", "needs_person", "Needs a person", "amber"],
+    ["invoice_coding", "approved", "Approved", "green"],
+    ["invoice_coding", "rejected", "Rejected", "grey"],
+    ["questionnaire_draft", "drafted", "To decide", "amber"],
+    ["questionnaire_draft", "needs_person", "Needs a person", "amber"],
+    ["questionnaire_draft", "finalized", "Finalized", "green"],
+    ["board_report_draft", "pending", "To decide", "amber"],
+    ["board_report_draft", "approved", "Made as drafted", "green"],
+    ["board_report_draft", "rejected", "Not used", "grey"],
+    ["board_report_draft", "needs_person", "Needs a person", "amber"],
+  ];
+  for (const [kind, outcome, text, colour] of pairs) {
+    expect(runState(kind, outcome), `${kind} ${outcome}`).toEqual({
+      text,
+      colour,
+    });
+  }
+  // A state the kind's table does not hold is shown as it came, quietly.
+  expect(runState("questionnaire_draft", "approved")).toEqual({
+    text: "approved",
+    colour: "grey",
+  });
+  expect(runState("invoice_coding", "toString")).toEqual({
+    text: "toString",
+    colour: "grey",
+  });
+});
+
+// The two pages of the sibling piece (docs/specs/u6-money-pages.md), which
+// keep their own copies of a month's state and of a reconciliation's words
+// until the two pieces are joined.
+const THE_SIBLINGS = ["Bank.tsx", "Statements.tsx"];
+
+/** The pages and the shell's files that are no test, by their paths. */
+function pagesAndShell(): string[] {
+  return ["src/pages", "src/shell"].flatMap((folder) =>
+    files
+      .readdirSync(`${WEB}/${folder}`)
+      .filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
+      .map((name) => `${folder}/${name}`),
+  );
+}
+
+// protects=U3-9: a state's words and its class stand in one place: no page and nothing of the shell writes the class of a pill of a colour, the three agents' pages export no table of their own for the Agents page to take, and the one copy the sibling's Bank page still holds says what the table says;
+// fails_when=a page writes `pill blue`, `pill green`, `pill amber`, `pill grey` or `pill red` again, a page declares a table of states of its own or writes the table's words in a text of its own, `InvoiceInbox.tsx`, `Questionnaires.tsx` or `BoardReports.tsx` exports `STATUS_TEXT`, `STATUS_PILL`, `STATE_TEXT`, `STATE_PILL` or `LABEL_TEXT` again, `KIND_TEXT` of the drafted reports is gone, or `RECONCILIATION_TEXT` of the Bank page differs from the table;
+// no_claim=the sources are read as text, without their comments: a class put together another way would not be seen. `Bank.tsx` and `Statements.tsx` are the sibling piece's and are left out until the two are joined; their month's words are held to "Closed" on green and "Open" on blue by `pills.test.tsx`.
+test("no page writes a pill's class or a state's words, and the pages export no table of states", () => {
+  const sources = pagesAndShell();
+  expect(sources.length).toBeGreaterThan(20);
+  for (const name of THE_SIBLINGS) {
+    expect(sources).toContain(`src/pages/${name}`);
+  }
+  const ours = sources.filter(
+    (path) => !THE_SIBLINGS.some((name) => path === `src/pages/${name}`),
+  );
+  expect(ours).toHaveLength(sources.length - 2);
+
+  // No class of a pill of a colour, in any file but the sibling's two.
+  const writers = ours.filter((path) =>
+    /pill (blue|green|amber|grey|red)\b/.test(read(path)),
+  );
+  expect(writers).toEqual([]);
+  // The scan sees what it looks for: the sibling's two still write one.
+  expect(
+    THE_SIBLINGS.filter((name) =>
+      /pill (blue|green|amber|grey|red)\b/.test(read(`src/pages/${name}`)),
+    ),
+  ).toEqual(THE_SIBLINGS);
+
+  // No table of states of a page's own, and none of the table's words
+  // that wait for a person written as a text of a page.
+  const tables =
+    /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
+  expect(ours.filter((path) => tables.test(code(path)))).toEqual([]);
+  const words =
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Refused: [a-z ]+|Held: [a-z ]+)"/;
+  expect(ours.filter((path) => words.test(code(path)))).toEqual([]);
+
+  // The exports that went, and the one that stays.
+  for (const [name, page] of Object.entries({
+    InvoiceInbox: inbox,
+    Questionnaires: questionnaires,
+    BoardReports: reports,
+  })) {
+    for (const gone of [
+      "STATUS_TEXT",
+      "STATUS_PILL",
+      "STATE_TEXT",
+      "STATE_PILL",
+      "LABEL_TEXT",
+    ]) {
+      expect(Object.keys(page), `${name} exports ${gone}`).not.toContain(gone);
+      expect(
+        read(`src/pages/${name}.tsx`),
+        `${name} holds ${gone}`,
+      ).not.toMatch(new RegExp(`\\b${gone}\\b`));
+    }
+  }
+  // The kinds of a report's statements are no states, and stay.
+  expect(reports.KIND_TEXT).toEqual({
+    cash: "Cash",
+    result: "Result",
+    over_budget: "Over budget",
+    owners: "Owners",
+    bills_waiting: "Bills waiting",
+  });
+
+  // While the Bank page keeps its own copy, it says what the table says.
+  expect(bank.RECONCILIATION_TEXT).toEqual({
+    none: RECONCILIATION.none.text,
+    stale: RECONCILIATION.stale.text,
+  });
+  expect(bank.RECONCILIATION_TEXT).toEqual({
+    none: "Not reconciled",
+    stale: "Needs reconciling again",
+  });
+  // The Work page takes those words from the table, and no longer from
+  // the Bank page.
+  expect(code("src/pages/Work.tsx")).not.toMatch(/from "\.\/Bank"/);
+  expect(code("src/pages/Work.tsx")).toMatch(/\bRECONCILIATION\b/);
+});

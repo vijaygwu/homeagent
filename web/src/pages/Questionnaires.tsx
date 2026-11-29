@@ -7,8 +7,16 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { type Association, api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { useSession } from "../session";
+import {
+  ANSWER_LABEL,
+  ANSWER_SOURCE,
+  pillClass,
+  QUESTIONNAIRE,
+} from "../states";
+import { utcDay } from "./packetText";
 
 type Item = components["schemas"]["QuestionnaireItemOut"];
 type ItemPage = components["schemas"]["QuestionnairePage"];
@@ -41,36 +49,13 @@ const MAX_LENDER_LENGTH = 200;
 const MAX_ANSWER_LENGTH = 600;
 const MAX_VALUE_LENGTH = 200;
 
-export const STATUS_TEXT: Record<Status, string> = {
-  new: "New",
-  drafted: "Drafted",
-  needs_person: "Needs a person",
-  finalized: "Finalized",
-};
-const STATUSES = Object.keys(STATUS_TEXT) as Status[];
-export const LABEL_TEXT: Record<Label, string> = {
-  supported: "Supported",
-  needs_confirmation: "Needs confirmation",
-  not_found: "Not found",
-};
-const LABELS = Object.keys(LABEL_TEXT) as Label[];
-
-// The colour of the pill a status is shown in, by the look's table: what
-// waits for a person's reading is blue, as a new or a proposed email is;
-// what an agent could not finish is amber; what is done is green.
-export const STATUS_PILL: Record<Status, string> = {
-  new: "pill blue",
-  drafted: "pill blue",
-  needs_person: "pill amber",
-  finalized: "pill green",
-};
-// And of an answer's label: one that stands on a source is green, one a
-// person is to confirm amber, and one that found nothing the quiet pill.
-const LABEL_PILL: Record<Label, string> = {
-  supported: "pill green",
-  needs_confirmation: "pill amber",
-  not_found: "pill grey",
-};
+// A questionnaire's state, an answer's label and the mark on a source a
+// person must change have their words and their colours in
+// `web/src/states.ts`, as the Agents page has
+// (docs/specs/u3-one-set-of-words.md). The choices of Status and of Label
+// stand in the table's order, and each sends the stored value.
+const STATUSES = Object.keys(QUESTIONNAIRE) as Status[];
+const LABELS = Object.keys(ANSWER_LABEL) as Label[];
 
 // The roles the server lets take a questionnaire in, and finalize one. The
 // server decides; these only choose what a person is shown.
@@ -313,7 +298,11 @@ function Sources({ associationId, sources }: SourcesProps) {
           <li key={key}>
             {"replaced" in source && source.replaced && (
               <>
-                <span className="replaced pill amber">Replaced</span>{" "}
+                <span
+                  className={`replaced ${pillClass(ANSWER_SOURCE.replaced)}`}
+                >
+                  {ANSWER_SOURCE.replaced.text}
+                </span>{" "}
               </>
             )}
             <Link
@@ -329,8 +318,8 @@ function Sources({ associationId, sources }: SourcesProps) {
             {"changed" in source && source.changed && (
               <>
                 {" "}
-                <span className="changed pill amber">
-                  Changed since the draft
+                <span className={`changed ${pillClass(ANSWER_SOURCE.changed)}`}>
+                  {ANSWER_SOURCE.changed.text}
                 </span>
               </>
             )}
@@ -348,7 +337,9 @@ type AnswerTextProps = { label: Label; answer: string; value: string | null };
 function AnswerText({ label, answer, value }: AnswerTextProps) {
   return (
     <>
-      <p className={`answer-label ${LABEL_PILL[label]}`}>{LABEL_TEXT[label]}</p>
+      <p className={`answer-label ${pillClass(ANSWER_LABEL[label])}`}>
+        {ANSWER_LABEL[label].text}
+      </p>
       <p className="answer-sentence">{answer}</p>
       {value !== null && (
         <p className="answer-value">
@@ -623,8 +614,9 @@ function Editor({
               onChange={(event) => setMonth(event.target.value)}
             >
               {months.map((option) => (
+                // The month's last day in words; the value is the month.
                 <option key={option.label} value={option.label}>
-                  {option.last_day}
+                  {dayInWords(option.last_day)}
                 </option>
               ))}
             </select>
@@ -632,7 +624,7 @@ function Editor({
         </div>
       ) : (
         <p className="figures-as-of">
-          Figures as of {basis.draft.as_of.last_day}
+          Figures as of {dayInWords(basis.draft.as_of.last_day)}
         </p>
       )}
       <ol className="answers">
@@ -653,7 +645,7 @@ function Editor({
                   >
                     {LABELS.map((label) => (
                       <option key={label} value={label}>
-                        {LABEL_TEXT[label]}
+                        {ANSWER_LABEL[label].text}
                       </option>
                     ))}
                   </select>
@@ -937,10 +929,10 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
         <dt>Home</dt>
         <dd>{shown.unit.label}</dd>
         <dt>Received</dt>
-        <dd>{shown.received_date}</dd>
+        <dd>{dayInWords(shown.received_date)}</dd>
         <dt>Status</dt>
-        <dd className={STATUS_PILL[shown.status]}>
-          {STATUS_TEXT[shown.status]}
+        <dd className={pillClass(QUESTIONNAIRE[shown.status])}>
+          {QUESTIONNAIRE[shown.status].text}
         </dd>
       </dl>
     </>
@@ -961,14 +953,18 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
       <>
         <div className="answer-sheet">
           {head}
+          {/* The UTC day of the finalizing, in words: a sheet reads the
+              same for every reader, and the page shows no time of day. */}
           <p className="finalized-line">
-            Finalized {sheet.finalized_at.slice(0, 10)} by{" "}
+            Finalized {dayInWords(utcDay(sheet.finalized_at))} by{" "}
             {sheet.finalized_by.email ??
               (sheet.finalized_by.type === "system"
                 ? "the system"
                 : "an agent")}
           </p>
-          <p className="figures-as-of">Figures as of {sheet.as_of.last_day}</p>
+          <p className="figures-as-of">
+            Figures as of {dayInWords(sheet.as_of.last_day)}
+          </p>
           <AnswerList
             questionnaire={shown}
             answers={sheet.answers}
@@ -1004,7 +1000,7 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
       {draft !== null && proposal === null && (
         // A reason is text and is shown as text.
         <p className="needs-person">
-          Needs a person:{" "}
+          {QUESTIONNAIRE.needs_person.text}:{" "}
           <span className="draft-reason">
             {draft.reason ?? "no reason was recorded"}
           </span>
@@ -1029,7 +1025,7 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
         <>
           {basis !== null && (
             <p className="figures-as-of">
-              Figures as of {basis.draft.as_of.last_day}
+              Figures as of {dayInWords(basis.draft.as_of.last_day)}
             </p>
           )}
           <AnswerList
@@ -1292,7 +1288,7 @@ function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
         />
       </label>
       <button type="submit" disabled={blocked}>
-        Take in
+        Add questionnaire
       </button>
       {message !== null && (
         <p className="error" role="alert">
@@ -1367,7 +1363,7 @@ export function Questionnaires() {
             <option value="">All</option>
             {STATUSES.map((option) => (
               <option key={option} value={option}>
-                {STATUS_TEXT[option]}
+                {QUESTIONNAIRE[option].text}
               </option>
             ))}
           </select>
@@ -1446,7 +1442,7 @@ export function Questionnaires() {
                   key={item.id}
                   className={item.id === questionnaireId ? "chosen" : undefined}
                 >
-                  <td>{item.received_date}</td>
+                  <td>{dayInWords(item.received_date)}</td>
                   <td>
                     <Link
                       className="row-link"
@@ -1462,8 +1458,8 @@ export function Questionnaires() {
                   <td>{item.unit.label}</td>
                   <td className="number">{item.question_count}</td>
                   <td>
-                    <span className={STATUS_PILL[item.status]}>
-                      {STATUS_TEXT[item.status]}
+                    <span className={pillClass(QUESTIONNAIRE[item.status])}>
+                      {QUESTIONNAIRE[item.status].text}
                     </span>
                   </td>
                 </tr>

@@ -39,7 +39,7 @@ test("an admin signs in, browses and signs out", async ({ page }) => {
   await expect(page).toHaveURL(/\/audit$/);
   await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
   await expect(
-    page.getByRole("columnheader", { name: "Command" }),
+    page.getByRole("columnheader", { name: "Action" }),
   ).toBeVisible();
   await expect(rows).toHaveCount(AUDIT_PAGE);
   await loadMore.click();

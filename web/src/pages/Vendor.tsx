@@ -1,14 +1,18 @@
 // One vendor's page (docs/specs/m3-3-vendor-page.md): what the firm's
-// associations were billed by the vendor, what they have paid, what waits
-// and how long payment takes, then the same by association and by month,
-// and the vendor's bills in every association. The page reads and changes
-// nothing.
+// associations were billed by the vendor, what they have paid, what is
+// unpaid and how long payment takes, then the same by association and by
+// month, and the vendor's bills in every association. The page reads and
+// changes nothing. A bill's state is worded and coloured by
+// `web/src/states.ts`, and a day and a month are written in words
+// (docs/specs/u3-one-set-of-words.md).
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
+import { BILL, pillClass, UNPAID } from "../states";
 import { amountText } from "./packetText";
 import { activePill, activeText, tradeText } from "./Vendors";
 
@@ -22,19 +26,9 @@ type Status = Bill["status"];
 
 const PAGE_SIZE = 50;
 
-// The words and the pills of a bill's state and the words of a fund, as
+// The states of a bill, in the table's order, and the words of a fund, as
 // the bills page of an association shows them.
-const STATUS_TEXT: Record<Status, string> = {
-  open: "Open",
-  approved: "Approved",
-  paid: "Paid",
-};
-const STATUSES = Object.keys(STATUS_TEXT) as Status[];
-const STATUS_PILL: Record<Status, string> = {
-  open: "pill blue",
-  approved: "pill blue",
-  paid: "pill green",
-};
+const STATUSES = Object.keys(BILL) as Status[];
 const FUND_TEXT: Record<Bill["fund"], string> = {
   operating: "Operating",
   reserve: "Reserve",
@@ -79,13 +73,15 @@ function Figures({ totals }: { totals: Totals }) {
         <div>
           <dt>Paid</dt>
           <dd>{amountText(totals.paid_cents)}</dd>
-          <dd className="figure-note">{totals.paid_count} paid</dd>
+          <dd className="figure-note">{billsText(totals.paid_count)}</dd>
         </div>
         <div>
-          <dt>Waiting</dt>
+          <dt>{UNPAID}</dt>
           <dd>{amountText(totals.waiting_cents)}</dd>
+          {/* Each count with its noun and what its bills wait for. */}
           <dd className="figure-note">
-            {totals.open_count} open, {totals.approved_count} approved
+            {billsText(totals.open_count)} to approve,{" "}
+            {billsText(totals.approved_count)} to pay
           </dd>
         </div>
         <div>
@@ -116,7 +112,7 @@ function ByAssociation({ rows }: { rows: AssociationRow[] }) {
               Paid
             </th>
             <th scope="col" className="number">
-              Waiting
+              {UNPAID}
             </th>
             <th scope="col" className="number">
               Days to pay
@@ -166,7 +162,7 @@ function ByMonth({ rows }: { rows: MonthRow[] }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.month}>
-              <td>{row.month}</td>
+              <td>{monthInWords(row.month)}</td>
               <td className="number">{formatCents(row.billed_cents)}</td>
               <td className="number">{formatCents(row.paid_cents)}</td>
             </tr>
@@ -224,7 +220,7 @@ function VendorBills({ vendorId }: { vendorId: string }) {
             <option value="">All</option>
             {STATUSES.map((option) => (
               <option key={option} value={option}>
-                {STATUS_TEXT[option]}
+                {BILL[option].text}
               </option>
             ))}
           </select>
@@ -287,20 +283,20 @@ function VendorBills({ vendorId }: { vendorId: string }) {
         <tbody>
           {rows.map((bill) => (
             <tr key={bill.id}>
-              <td>{bill.invoice_date}</td>
+              <td>{dayInWords(bill.invoice_date)}</td>
               <td>{bill.association.name}</td>
               <td>{bill.invoice_number}</td>
               <td>{bill.description}</td>
               <td>{FUND_TEXT[bill.fund]}</td>
               <td className="number">{formatCents(bill.amount_cents)}</td>
               <td>
-                <span className={STATUS_PILL[bill.status]}>
-                  {STATUS_TEXT[bill.status]}
+                <span className={pillClass(BILL[bill.status])}>
+                  {BILL[bill.status].text}
                 </span>
               </td>
               {/* A bill with no approval or no payment has an empty cell. */}
-              <td>{bill.approved_on ?? ""}</td>
-              <td>{bill.paid_date ?? ""}</td>
+              <td>{dayInWords(bill.approved_on ?? "")}</td>
+              <td>{dayInWords(bill.paid_date ?? "")}</td>
             </tr>
           ))}
         </tbody>

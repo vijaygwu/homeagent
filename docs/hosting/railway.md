@@ -176,11 +176,11 @@ Found on 2026-11-27, on the plan the project was on that day: the first `release
 6. Its documents page lists five documents.
 7. Its packets list at least one packet of February 2025. The demo's own is made by the manager the made-up company gives that association. It is version 1, or the next version where a visitor had made a packet of that month before.
 8. Open Boone Townhomes. It is `assoc-002`, the association whose whole fiscal year 2025 is closed. Its trial balance for December 2025 opens.
-9. **Lender questionnaires** in the side navigation lists two from Larkmoor Home Loans. The one for Taylor Homeowners Association is Drafted, or what a visitor has since made of it, and opens with five answers and figures as of 2025-02-28. The one for Boone Townhomes is New.
-10. Under **Packets** of Taylor Homeowners Association and of Boone Townhomes, **Drafted reports** shows one draft that waits, or what a visitor has since made of it.
+9. **Lender questionnaires** in the side navigation lists two from Larkmoor Home Loans. The one for Taylor Homeowners Association is To decide, or what a visitor has since made of it, and opens with five answers and figures as of Feb 28, 2025. The one for Boone Townhomes is New.
+10. Under **Board packets** of Taylor Homeowners Association and of Boone Townhomes, **Drafted reports** shows one draft that waits, or what a visitor has since made of it.
 11. **Agents** lists six runs: two of the board report agent, one of the lender questionnaire agent and three of the invoice agent.
 12. **Work**, opened from the square of Taylor Homeowners Association on **Today**, lists three proposals to decide, or fewer where a visitor has decided one. Their links lead to the invoice inbox, to the questionnaire and to the drafted reports.
-13. Open Gallagher Townhomes. It is `assoc-003`, the association whose January 2025 waits at the close desk. Under **Close**, the card "January 2025, preparation 1" is Waiting, with seven steps Proposed and the buttons **Approve and close** and **Reject**, or what a visitor has since made of it: once a visitor has approved it the card is Closed, and February 2025 stands above it and waits for its bank statements.
+13. Open Gallagher Townhomes. It is `assoc-003`, the association whose January 2025 waits at the close desk. Under **Close**, the card "January 2025, preparation 1" is To decide, with seven steps To decide and the buttons **Approve and close** and **Reject**, or what a visitor has since made of it: once a visitor has approved it the card is Closed, and February 2025 stands above it and waits for its bank statements.
 
 Lines 9 to 12 came with the two newer agents and with the Agents and Work pages, and are to be checked after the first release that carries them. Line 13 came with the close desk and is to be checked after the first release that carries it; on a laptop, on the image a host runs, it held on 2026-11-28 (`docs/progress/m4-agent-5.md`).
 

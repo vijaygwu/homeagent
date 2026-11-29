@@ -1,10 +1,13 @@
 // The board of every association (docs/specs/m2-2-work-in-view.md): one
 // square for each, saying whether anything waits there. It reads
-// GET /api/work/board and writes nothing.
+// GET /api/work/board and writes nothing. A count carries its noun, and a
+// month is written in words (docs/specs/u3-one-set-of-words.md).
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { monthInWords } from "../dates";
+import { BOARD_COUNT, BOOKS, pillOf } from "../states";
 
 type Board = components["schemas"]["BoardOut"];
 type Square = components["schemas"]["BoardItemOut"];
@@ -47,20 +50,38 @@ export function ScopeLinks({
   );
 }
 
-/** What a square says of its association. */
+/** What a square says of its association: the items that wait there are
+ * counted with their noun. */
 function stateText(square: Square): string {
   if (square.state === "no_books") {
-    return "No books yet";
+    return BOOKS.no_books.text;
   }
   if (square.state === "clear") {
     return "Nothing waiting";
   }
-  return `${square.waiting} waiting`;
+  return square.waiting === 1
+    ? "1 item waiting"
+    : `${square.waiting} items waiting`;
 }
 
 /** How many of the squares are in a state. */
 function inState(squares: Square[], state: Square["state"]): number {
   return squares.filter((square) => square.state === state).length;
+}
+
+// What each of the three counts says of the associations it counts.
+const COUNT_TEXT: Record<Square["state"], string> = {
+  waiting: "with work waiting",
+  clear: "with nothing waiting",
+  no_books: "with no books yet",
+};
+
+/** A count of associations with its noun: "2 associations with work
+ * waiting", and "1 association" for one. */
+function countText(squares: Square[], state: Square["state"]): string {
+  const count = inState(squares, state);
+  const noun = count === 1 ? "association" : "associations";
+  return `${count} ${noun} ${COUNT_TEXT[state]}`;
 }
 
 export function Today() {
@@ -117,14 +138,14 @@ export function Today() {
           </p>
         )}
         <p className="board-counts">
-          <span className="pill amber">
-            {inState(items, "waiting")} waiting
+          <span className={pillOf(BOARD_COUNT.waiting)}>
+            {countText(items, "waiting")}
           </span>{" "}
-          <span className="pill green">
-            {inState(items, "clear")} with nothing waiting
+          <span className={pillOf(BOARD_COUNT.clear)}>
+            {countText(items, "clear")}
           </span>{" "}
-          <span className="pill grey">
-            {inState(items, "no_books")} with no books yet
+          <span className={pillOf(BOARD_COUNT.no_books)}>
+            {countText(items, "no_books")}
           </span>
         </p>
         <ul className="board">
@@ -146,7 +167,7 @@ export function Today() {
                   <>
                     {" "}
                     <span className="square-closed">
-                      Closed through {square.closed_through}
+                      Closed through {monthInWords(square.closed_through)}
                     </span>
                   </>
                 )}

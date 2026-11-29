@@ -435,7 +435,7 @@ test("with no document chosen the first of the list is shown", async () => {
   const article = await shown(DECLARATION.title);
   expect(address()).toBe(PAGE);
   expect(article.querySelector(".document-meta")?.textContent).toBe(
-    "Declaration · 2020-01-01",
+    "Declaration · Jan 1, 2020",
   );
   expect(
     within(article)
@@ -481,7 +481,7 @@ test("choosing a document shows its sections", async () => {
   const article = await shown(BYLAWS.title);
   expect(address()).toBe(`${PAGE}/${id(2)}`);
   expect(article.querySelector(".document-meta")?.textContent).toBe(
-    "Bylaws · 2020-01-01",
+    "Bylaws · Jan 1, 2020",
   );
   expect(
     within(article)
@@ -500,7 +500,7 @@ test("choosing a document shows its sections", async () => {
   );
   const amendment = await shown(FIRST_AMENDMENT.title);
   expect(amendment.querySelector(".document-meta")?.textContent).toBe(
-    "Amendments · 2021-06-01",
+    "Amendments · Jun 1, 2021",
   );
 });
 

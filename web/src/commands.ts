@@ -1,0 +1,236 @@
+// A plain phrase for every command: the one table
+// (docs/specs/u3-one-set-of-words.md). A page names a command to a person
+// by its phrase here and never by its name in the code. Only the Audit log
+// shows the name as stored, small, under the phrase.
+//
+// The table is keyed by the names the generated schema holds under
+// `/api/commands/` and by the four names that are written outside the
+// action layer, so that `tsc` refuses a table with a command missing or
+// with a name no command has. `web/src/commands.test.ts` holds the same
+// against `web/openapi.json` and against the server's own files.
+import type { paths } from "./api/schema";
+
+/** The name of every command the action layer registers: what follows
+ * `/api/commands/` in the generated paths. */
+type Registered =
+  Extract<
+    keyof paths,
+    `/api/commands/${string}`
+  > extends `/api/commands/${infer Name}`
+    ? Name
+    : never;
+
+/**
+ * The four names that are written to the audit log outside the action
+ * layer: the two of the bootstrap (`server/accounts/bootstrap.py`) and the
+ * two of an owner's login (`server/portal/logins.py`).
+ */
+export const OUTSIDE_THE_ACTION_LAYER = [
+  "bootstrap_company",
+  "create_staff",
+  "take_portal_link",
+  "activate_portal_login",
+] as const;
+
+export type CommandName =
+  | Registered
+  | (typeof OUTSIDE_THE_ACTION_LAYER)[number];
+
+/** The two phrases of a command: one for a thing proposed or asked for,
+ * and one for a thing done. */
+export type Phrases = { proposed: string; done: string };
+export type PhraseForm = keyof Phrases;
+
+// A phrase begins with a capital letter, ends with no full stop, holds no
+// underscore and names no object: "Make a board packet", not which month.
+export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
+  adopt_budget: { proposed: "Adopt a budget", done: "Adopted a budget" },
+  approve_proposal: {
+    proposed: "Approve a proposal",
+    done: "Approved a proposal",
+  },
+  approve_vendor_bill: { proposed: "Approve a bill", done: "Approved a bill" },
+  assign_staff: {
+    proposed: "Assign a staff member to an association",
+    done: "Assigned a staff member to an association",
+  },
+  bill_assessment: {
+    proposed: "Bill an assessment",
+    done: "Billed an assessment",
+  },
+  close_fiscal_year: {
+    proposed: "Close a fiscal year",
+    done: "Closed a fiscal year",
+  },
+  close_period: { proposed: "Close a month", done: "Closed a month" },
+  create_agent: { proposed: "Add an agent", done: "Added an agent" },
+  create_association: {
+    proposed: "Add an association",
+    done: "Added an association",
+  },
+  create_person: { proposed: "Add a person", done: "Added a person" },
+  create_unit: { proposed: "Add a unit", done: "Added a unit" },
+  create_vendor: { proposed: "Add a vendor", done: "Added a vendor" },
+  finalize_lender_questionnaire: {
+    proposed: "Finalize a lender questionnaire",
+    done: "Finalized a lender questionnaire",
+  },
+  import_bank_statement: {
+    proposed: "Import a bank statement",
+    done: "Imported a bank statement",
+  },
+  invite_owner: {
+    proposed: "Invite an owner to the portal",
+    done: "Invited an owner to the portal",
+  },
+  log_board_report_draft: {
+    proposed: "Record a drafted board report",
+    done: "Recorded a drafted board report",
+  },
+  log_close_preparation: {
+    proposed: "Record a prepared close",
+    done: "Recorded a prepared close",
+  },
+  log_invoice_coding: {
+    proposed: "Record the coding of an invoice email",
+    done: "Recorded the coding of an invoice email",
+  },
+  log_questionnaire_draft: {
+    proposed: "Record a drafted questionnaire",
+    done: "Recorded a drafted questionnaire",
+  },
+  make_board_packet: {
+    proposed: "Make a board packet",
+    done: "Made a board packet",
+  },
+  match_bank_line: {
+    proposed: "Match a bank statement line",
+    done: "Matched a bank statement line",
+  },
+  match_bank_statement: {
+    proposed: "Match a bank statement by rule",
+    done: "Matched a bank statement by rule",
+  },
+  open_bank_account: {
+    proposed: "Add a bank account",
+    done: "Added a bank account",
+  },
+  open_next_year: {
+    proposed: "Open the next year's months",
+    done: "Opened the next year's months",
+  },
+  pay_vendor_bill: { proposed: "Pay a bill", done: "Paid a bill" },
+  post_journal_entry: {
+    proposed: "Post a journal entry",
+    done: "Posted a journal entry",
+  },
+  receive_invoice_email: {
+    proposed: "Receive an invoice email",
+    done: "Received an invoice email",
+  },
+  receive_lender_questionnaire: {
+    proposed: "Add a lender questionnaire",
+    done: "Added a lender questionnaire",
+  },
+  reconcile_bank_account: {
+    proposed: "Reconcile a bank account",
+    done: "Reconciled a bank account",
+  },
+  record_bank_item: {
+    proposed: "Record a bank fee or interest",
+    done: "Recorded a bank fee or interest",
+  },
+  record_document: {
+    proposed: "Record a governing document",
+    done: "Recorded a governing document",
+  },
+  record_owner_payment: {
+    proposed: "Record an owner's payment",
+    done: "Recorded an owner's payment",
+  },
+  record_vendor_invoice: { proposed: "Record a bill", done: "Recorded a bill" },
+  reject_proposal: {
+    proposed: "Reject a proposal",
+    done: "Rejected a proposal",
+  },
+  reverse_journal_entry: {
+    proposed: "Reverse a journal entry",
+    done: "Reversed a journal entry",
+  },
+  set_autonomy_level: {
+    proposed: "Change what an agent may do",
+    done: "Changed what an agent may do",
+  },
+  set_board_seat: {
+    proposed: "Change a board seat",
+    done: "Changed a board seat",
+  },
+  set_ownership: {
+    proposed: "Change who owns a unit",
+    done: "Changed who owns a unit",
+  },
+  set_portal_access: {
+    proposed: "Change an owner's portal access",
+    done: "Changed an owner's portal access",
+  },
+  set_residency: {
+    proposed: "Change who lives in a unit",
+    done: "Changed who lives in a unit",
+  },
+  set_spend_cap: {
+    proposed: "Change a spend cap",
+    done: "Changed a spend cap",
+  },
+  set_up_ledger: { proposed: "Start the books", done: "Started the books" },
+  transfer_between_funds: {
+    proposed: "Transfer between funds",
+    done: "Transferred between funds",
+  },
+  update_vendor: { proposed: "Change a vendor", done: "Changed a vendor" },
+  bootstrap_company: {
+    proposed: "Start the company",
+    done: "Started the company",
+  },
+  create_staff: {
+    proposed: "Add a staff member",
+    done: "Added a staff member",
+  },
+  take_portal_link: {
+    proposed: "Make a sign-up link for an owner",
+    done: "Made a sign-up link for an owner",
+  },
+  activate_portal_login: {
+    proposed: "Activate an owner's login",
+    done: "Activated an owner's login",
+  },
+};
+
+/** Every name of the table, in the table's order. */
+export const COMMAND_NAMES = Object.keys(COMMAND_PHRASES) as CommandName[];
+
+function isCommandName(name: string): name is CommandName {
+  return Object.hasOwn(COMMAND_PHRASES, name);
+}
+
+/**
+ * A command's phrase in one of its two forms. A name the table does not
+ * hold is written with a space for each underscore and a capital first
+ * letter, so that a page never fails and never prints a name as stored;
+ * the tests hold that no command of the product comes to that.
+ */
+export function commandPhrase(name: string, form: PhraseForm): string {
+  if (isCommandName(name)) {
+    return COMMAND_PHRASES[name][form];
+  }
+  const words = name.replaceAll("_", " ");
+  return `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`;
+}
+
+/**
+ * The phrase an entry of the audit log is read by: the done form where the
+ * call was carried out, and the proposed form for every other outcome,
+ * since nothing was done.
+ */
+export function entryPhrase(name: string, outcome: string): string {
+  return commandPhrase(name, outcome === "executed" ? "done" : "proposed");
+}

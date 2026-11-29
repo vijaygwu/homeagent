@@ -41,8 +41,49 @@ async function rows(table: Locator): Promise<string[][]> {
     );
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** A day in words read back as it is stored: "Feb 3, 2025" is
+ * "2025-02-03". A text that is no day in words is the empty text. */
+function storedDay(words: string): string {
+  const found = /^([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{4})$/.exec(words);
+  const month = MONTHS.indexOf(found?.[1] ?? "") + 1;
+  if (found === null || month === 0) {
+    return "";
+  }
+  return `${found[3]}-${String(month).padStart(2, "0")}-${(found[2] ?? "").padStart(2, "0")}`;
+}
+
+/** The moments of a table's times, as the server sent them: the
+ * `datetime` of each `time` element of its body, in the table's order.
+ * They are written in UTC, so their order as text is their order in time. */
+async function moments(table: Locator): Promise<string[]> {
+  const sent = await table
+    .locator("tbody time")
+    .evaluateAll((found) =>
+      found.map((time) => time.getAttribute("datetime") ?? ""),
+    );
+  for (const moment of sent) {
+    expect(moment).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/);
+  }
+  return sent;
+}
+
 // protects=W-13: after `make check` the founder finds the board of fifty squares with the one association that has work, that association's bills by kind, and the five runs of the three agents, with the steps and the trail of the invoice agent's approved one, each a click from the last;
-// fails_when=the board does not hold 50 squares, 49 of them with no books, the square of `assoc-001` does not say "25 waiting" and "Closed through 2025-02", the line of 2 unplaced items is missing, the work of that association is not 1 bill to approve and 24 to pay with twenty shown and "and 4 more", the agents' list is not the five runs with their agents' names in order, the invoice agent's three are not one Approved and two that need a person, the approved run does not say who approved it, its trail is not the four entries in order, the wrong link of the side navigation is marked on a page, a link of an item leads nowhere, or anything but the sign-in is sent;
+// fails_when=the board does not hold 50 squares, 49 of them with no books, the square of `assoc-001` does not say "25 items waiting" and "Closed through February 2025", the line of 2 unplaced items is missing, the work of that association is not 1 bill to approve and 24 to pay with twenty shown and "and 4 more", the agents' list is not the five runs with their agents' names in order, the invoice agent's three are not one Approved and two that need a person, the approved run does not say who approved it, its trail is not the four entries in order, the wrong link of the side navigation is marked on a page, a link of an item leads nowhere, or anything but the sign-in is sent;
 // no_claim=Chromium only; the admin, who is assigned no association; the world of seed 1 at full scale as the gate's earlier files leave it.
 test("the board, the work of an association and an agent's run show what the world holds", async ({
   page,
@@ -77,14 +118,14 @@ test("the board, the work of an association and an agent's run show what the wor
   const square = squares.filter({ hasText: name });
   await expect(square).toHaveCount(1);
   await expect(square).toHaveClass("square waiting");
-  await expect(square.locator(".square-state")).toHaveText("25 waiting");
+  await expect(square.locator(".square-state")).toHaveText("25 items waiting");
   await expect(square.locator(".square-closed")).toHaveText(
-    "Closed through 2025-02",
+    "Closed through February 2025",
   );
   await expect(main.locator(".board-counts span")).toHaveText([
-    "1 waiting",
-    "0 with nothing waiting",
-    "49 with no books yet",
+    "1 association with work waiting",
+    "0 associations with nothing waiting",
+    "49 associations with no books yet",
   ]);
   // Above them, the two emails that need a person: they belong to no
   // association.
@@ -124,17 +165,18 @@ test("the board, the work of an association and an agent's run show what the wor
   expect(toApprove).toHaveLength(1);
   expect(toApprove[0]?.slice(1)).toEqual([
     "DEMO-0001 · 1,250.00",
-    "2025-03-10",
+    "Mar 10, 2025",
     name,
   ]);
   // The first twenty of the bills to pay, oldest first, and how many more.
   const toPay = await rows(cards.nth(1));
   expect(toPay).toHaveLength(21);
   expect(toPay[20]).toEqual(["and 4 more"]);
-  const dates = toPay.slice(0, 20).map((row) => row[2] ?? "");
+  // The days are in words: read back, they stand oldest first.
+  const dates = toPay.slice(0, 20).map((row) => storedDay(row[2] ?? ""));
   expect(dates).toEqual([...dates].sort());
   for (const row of toPay.slice(0, 20)) {
-    expect(row[2]).toMatch(/^2025-0[12]-\d\d$/);
+    expect(storedDay(row[2] ?? ""), row[2]).toMatch(/^2025-0[12]-\d\d$/);
     expect(row[3]).toBe(name);
   }
   // A bill's link leads to the bills of that association, with the status
@@ -171,7 +213,7 @@ test("the board, the work of an association and an agent's run show what the wor
     "Invoice inbox",
     "Invoice inbox",
   ]);
-  expect(emails.map((row) => row[2])).toEqual(["2025-03-10", "2025-03-10"]);
+  expect(emails.map((row) => row[2])).toEqual(["Mar 10, 2025", "Mar 10, 2025"]);
   await expect(cards.nth(0).getByRole("link").first()).toHaveAttribute(
     "href",
     "/invoices",
@@ -224,9 +266,9 @@ test("the board, the work of an association and an agent's run show what the wor
   const found = await rows(steps);
   expect(found[0]?.[1]).toBe("Invoice DEMO-0001");
   expect(found[1]?.[1]).toBe(name);
-  expect(found[4]?.[1]).toBe("DEMO-0001 · 2025-03-10 · 1,250.00");
+  expect(found[4]?.[1]).toBe("DEMO-0001 · Mar 10, 2025 · 1,250.00");
   expect(found[5]?.[1]).toMatch(
-    /^Approved by manager1@example\.com on \d{4}-\d\d-\d\d$/,
+    /^Approved by manager1@example\.com on [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
   );
   await expect(
     main.getByText("Worked out from what the agent recorded.", { exact: true }),
@@ -236,12 +278,15 @@ test("the board, the work of an association and an agent's run show what the wor
   // approval.
   const trail = await rows(main.locator("table.audit"));
   expect(trail.map((row) => row.slice(1))).toEqual([
-    ["Invoice agent", "record_vendor_invoice", "proposed"],
-    ["system", "log_invoice_coding", "executed"],
-    ["manager1@example.com", "record_vendor_invoice", "executed"],
-    ["manager1@example.com", "approve_proposal", "executed"],
+    ["Invoice agent", "Record a bill", "Proposed"],
+    ["system", "Recorded the coding of an invoice email", "Done"],
+    ["manager1@example.com", "Recorded a bill", "Done"],
+    ["manager1@example.com", "Approved a proposal", "Done"],
   ]);
-  const times = trail.map((row) => row[0] ?? "");
+  // The order is held by the moments the server sent: a time's text is
+  // the reader's own, and does not sort.
+  const times = await moments(main.locator("table.audit"));
+  expect(times).toHaveLength(trail.length);
   expect(times).toEqual([...times].sort());
 
   // A run that needs a person: its reason, and a trail of the logging
@@ -261,7 +306,7 @@ test("the board, the work of an association and an agent's run show what the wor
   ]);
   expect(
     (await rows(main.locator("table.audit"))).map((row) => row.slice(1)),
-  ).toEqual([["system", "log_invoice_coding", "executed"]]);
+  ).toEqual([["system", "Recorded the coding of an invoice email", "Done"]]);
 
   // Nothing was sent but the sign-in: no command, and nothing else.
   expect(made).toEqual(["POST /api/auth/login"]);
@@ -353,7 +398,7 @@ test("the runs of the lender questionnaire agent and of the board report agent s
   await signInAsAdmin(page);
   const name = associationName();
   const main = page.getByRole("main");
-  const day = "\\d{4}-\\d\\d-\\d\\d";
+  const day = "[A-Z][a-z]{2} \\d{1,2}, \\d{4}";
 
   await side(page).getByRole("link", { name: "Agents", exact: true }).click();
   await expect(heading(page, "Agents")).toBeVisible();
@@ -363,7 +408,7 @@ test("the runs of the lender questionnaire agent and of the board report agent s
   // before, one Approved and two that need a person.
   const listed = await rows(main.locator("table.runs"));
   expect(listed.map((row) => row.slice(0, 3))).toEqual([
-    ["Board report agent", `${name} · 2025-01`, "Not used"],
+    ["Board report agent", `${name} · January 2025`, "Not used"],
     [
       "Lender questionnaire agent",
       `Larkmoor Home Loans · ${name}`,
@@ -382,7 +427,9 @@ test("the runs of the lender questionnaire agent and of the board report agent s
       .map((row) => row[2])
       .sort(),
   ).toEqual(["Approved", "Needs a person", "Needs a person"]);
-  const times = listed.map((row) => row[3] ?? "");
+  // Newest first, by the moments the server sent.
+  const times = await moments(main.locator("table.runs"));
+  expect(times).toHaveLength(listed.length);
   expect(times).toEqual([...times].sort().reverse());
   // Each outcome is its agent's own pill.
   await expect(runs.nth(0).locator("td:nth-child(3) span")).toHaveClass(
@@ -405,8 +452,8 @@ test("the runs of the lender questionnaire agent and of the board report agent s
   await expect(heading(page, "Lender questionnaire agent", 2)).toBeVisible();
   expect(await marked(page)).toEqual(["Agents"]);
   await expect(box).toHaveText([
-    "A lender's questionnaire was taken in",
-    "From Larkmoor Home Loans · 2025-03-10",
+    "A lender's questionnaire was added",
+    "From Larkmoor Home Loans · Mar 10, 2025",
     new RegExp(`^${name} · \\S.*$`),
   ]);
   await expect(outcome).toHaveText("Finalized");
@@ -416,12 +463,12 @@ test("the runs of the lender questionnaire agent and of the board report agent s
     "Done Read the questions",
     "Done Read the month's figures",
     "Done Draft the answers",
-    "Needs a person Propose the answers",
+    "Rejected Propose the answers",
     "Done Finalize the answers",
   ]);
   expect(answered.slice(0, 3).map((row) => row[1])).toEqual([
     "5 questions",
-    "2025-02",
+    "February 2025",
     "3 Supported · 1 Needs confirmation · 1 Not found",
   ]);
   expect(answered[3]?.[1]).toMatch(
@@ -436,11 +483,16 @@ test("the runs of the lender questionnaire agent and of the board report agent s
   // Oldest first: the proposal, the logging and the rejection.
   const answersTrail = await rows(trail);
   expect(answersTrail.map((row) => row.slice(1))).toEqual([
-    ["Lender questionnaire agent", "finalize_lender_questionnaire", "proposed"],
-    ["system", "log_questionnaire_draft", "executed"],
-    ["manager1@example.com", "reject_proposal", "executed"],
+    [
+      "Lender questionnaire agent",
+      "Finalize a lender questionnaire",
+      "Proposed",
+    ],
+    ["system", "Recorded a drafted questionnaire", "Done"],
+    ["manager1@example.com", "Rejected a proposal", "Done"],
   ]);
-  const answersTimes = answersTrail.map((row) => row[0] ?? "");
+  const answersTimes = await moments(trail);
+  expect(answersTimes).toHaveLength(answersTrail.length);
   expect(answersTimes).toEqual([...answersTimes].sort());
 
   // The report's run: January's draft, whose packet the manager made with
@@ -451,16 +503,19 @@ test("the runs of the lender questionnaire agent and of the board report agent s
   await expect(page).toHaveURL(/\/agents\/board-report-draft:[0-9a-f-]{36}$/);
   await expect(heading(page, "Board report agent", 2)).toBeVisible();
   expect(await marked(page)).toEqual(["Agents"]);
-  await expect(box).toHaveText(["A month was closed", `${name} · 2025-01`]);
+  await expect(box).toHaveText([
+    "A month was closed",
+    `${name} · January 2025`,
+  ]);
   await expect(outcome).toHaveText("Not used");
   await expect(outcome).toHaveClass("pill grey");
   const written = await rows(steps);
   expect(written.map((row) => row[0])).toEqual([
     "Done Read the month's figures",
     "Done Write the report",
-    "Needs a person Propose the packet",
+    "Rejected Propose the packet",
   ]);
-  expect(written[0]?.[1]).toBe("2025-01");
+  expect(written[0]?.[1]).toBe("January 2025");
   // The statements of the report, in its order, in the drafted reports'
   // words: from Cash to Bills waiting.
   const kinds = (written[1]?.[1] ?? "").split(" · ");
@@ -481,9 +536,9 @@ test("the runs of the lender questionnaire agent and of the board report agent s
   );
   const reportTrail = await rows(trail);
   expect(reportTrail.map((row) => row.slice(1))).toEqual([
-    ["Board report agent", "make_board_packet", "proposed"],
-    ["system", "log_board_report_draft", "executed"],
-    ["manager1@example.com", "reject_proposal", "executed"],
+    ["Board report agent", "Make a board packet", "Proposed"],
+    ["system", "Recorded a drafted board report", "Done"],
+    ["manager1@example.com", "Rejected a proposal", "Done"],
   ]);
   const reportAddress = new URL(page.url()).pathname;
 

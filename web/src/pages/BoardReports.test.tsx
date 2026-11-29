@@ -320,7 +320,7 @@ test("test_drafted_reports_page", async () => {
   expect(container.querySelector("h2.association-name")).toBeNull();
   expect(heading.nextElementSibling?.className).toBe("report-draft");
   expect(screen.queryByRole("link", { name: "Associations" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Packets" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Board packets" })).toBeNull();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByText("Abbott Townhomes")).toBeNull();
 
@@ -463,7 +463,7 @@ test("says that it is loading, that it could not load, that there is no such ass
 // no_claim=the colours behind the classes are the style sheet's, which styles.test.ts reads.
 test("each state of a draft is its pill", async () => {
   const months = [
-    ["2025-04", "pending", "Waiting", "pill amber"],
+    ["2025-04", "pending", "To decide", "pill amber"],
     ["2025-03", "approved", "Made as drafted", "pill green"],
     ["2025-02", "rejected", "Not used", "pill grey"],
   ] as const;
@@ -493,7 +493,7 @@ test("each state of a draft is its pill", async () => {
     pill.tagName,
   ]);
   expect(pills).toEqual([
-    ["April 2025", "Waiting", "pill amber", "SPAN"],
+    ["April 2025", "To decide", "pill amber", "SPAN"],
     ["March 2025", "Made as drafted", "pill green", "SPAN"],
     ["February 2025", "Not used", "pill grey", "SPAN"],
     ["December 2024", "Needs a person", "pill amber", "SPAN"],
@@ -532,7 +532,7 @@ test("Make packet as drafted approves the proposal and links to the packet", asy
   renderPage();
 
   const january = await card();
-  expect(within(january).getByText("Waiting")).toBeTruthy();
+  expect(within(january).getByText("To decide")).toBeTruthy();
   expect(
     within(january)
       .getAllByRole("button")
@@ -770,7 +770,7 @@ test.each([
     // The drafts were read again: the draft still waits, a packet of its
     // month exists, and so it is no longer offered as drafted.
     expect(reads(seen)).toBe(2);
-    expect(within(january).getByText("Waiting")).toBeTruthy();
+    expect(within(january).getByText("To decide")).toBeTruthy();
     expect(
       within(january).getByText("A packet of this month was made since."),
     ).toBeTruthy();
@@ -1029,7 +1029,7 @@ test.each([
     // in its card, and nothing more can be sent for it.
     expect(reads(seen)).toBe(2);
     expect(await within(january).findByText("Not used")).toBeTruthy();
-    expect(within(january).queryByText("Waiting")).toBeNull();
+    expect(within(january).queryByText("To decide")).toBeNull();
     expect(january.contains(alert)).toBe(true);
     expect(within(january).queryByRole("button")).toBeNull();
   },
@@ -1058,7 +1058,7 @@ test("a draft stays on the page while the drafts are read again", async () => {
   expect(reads(seen)).toBe(2);
   expect(screen.queryByText("Loading drafted reports…")).toBeNull();
   expect(document.body.contains(january)).toBe(true);
-  expect(within(january).getByText("Waiting")).toBeTruthy();
+  expect(within(january).getByText("To decide")).toBeTruthy();
 
   release?.(
     json(200, list([draft({ status: "approved", packet_made: true })])),
@@ -1110,7 +1110,7 @@ test("a read-only member is offered none of the three ways on", async () => {
   });
   renderPage(staff("read_only"));
   const january = await card();
-  expect(within(january).getByText("Waiting")).toBeTruthy();
+  expect(within(january).getByText("To decide")).toBeTruthy();
   expect(january.querySelectorAll(".report-statement")).toHaveLength(5);
   expect(screen.queryByRole("button")).toBeNull();
   expect(january.querySelector(".report-ways")).toBeNull();
@@ -1317,7 +1317,7 @@ test("the packets page links to the drafted reports in every state, and its othe
   }
 });
 
-// protects=the app draws the drafted reports at their own address, before the route of a packet, inside the shell with the Packets tab marked, and the packets page's link leads there;
+// protects=the app draws the drafted reports at their own address, before the route of a packet, inside the shell with the Board packets tab marked, and the packets page's link leads there;
 // fails_when=the address is taken for a packet's, the link leads elsewhere, or another tab is marked;
 // no_claim=requests are stubbed; the browser test follows the same link against the real server.
 test("the app shows the drafted reports at their route, and the packets page leads there", async () => {
@@ -1340,7 +1340,7 @@ test("the app shows the drafted reports at their route, and the packets page lea
       name: "Drafted reports",
     }),
   ).toBeTruthy();
-  expect(await within(main).findByText("Waiting")).toBeTruthy();
+  expect(await within(main).findByText("To decide")).toBeTruthy();
   // It is not read as a packet: no packet was asked for.
   expect(screen.queryByText("No such packet.")).toBeNull();
   expect(seen().filter((line) => line.includes("/api/board-packets/"))).toEqual(
@@ -1352,11 +1352,15 @@ test("the app shows the drafted reports at their route, and the packets page lea
       .getAllByRole("link")
       .filter((link) => link.hasAttribute("aria-current"))
       .map((link) => link.textContent),
-  ).toEqual(["Packets"]);
+  ).toEqual(["Board packets"]);
   // And back, by the tab: the drafted reports have no line of links.
   expect(main.querySelector("p.page-links")).toBeNull();
-  expect(within(main).queryByRole("link", { name: "Packets" })).toBeNull();
-  await userEvent.click(within(tabs).getByRole("link", { name: "Packets" }));
+  expect(
+    within(main).queryByRole("link", { name: "Board packets" }),
+  ).toBeNull();
+  await userEvent.click(
+    within(tabs).getByRole("link", { name: "Board packets" }),
+  );
   expect(
     await within(main).findByRole("heading", {
       level: 1,

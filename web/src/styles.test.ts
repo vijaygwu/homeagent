@@ -4,6 +4,7 @@
 // it nor index.html asks another origin for anything.
 import { expect, test } from "vitest";
 import indexHtml from "../index.html?raw";
+import { type Colour, RUN_STEP } from "./states";
 
 /**
  * The style sheet as the file holds it. It is read from the disk: a test
@@ -329,7 +330,7 @@ test("the style sheet and index.html name no other origin, and web/ holds no fon
 // fails_when=a pill's colour is not its pair of values, a heading of a column is not small and in upper case, an error is not red on its tint, the tick or the ground of the agent's coding is gone, or the keyboard's outline is not the primary colour;
 // no_claim=the style sheet is read as text: that a browser draws it so is judged from the photographs.
 test("the rules give the parts the look the spec names", () => {
-  // The four pills. A pill with no colour named is the quiet one.
+  // The five pills. A pill with no colour named is the quiet one.
   expect(ruleOf(".pill").get("background")).toBe("var(--line-soft)");
   expect(ruleOf(".pill").get("color")).toBe("var(--muted)");
   expect(ruleOf(".pill").get("border-radius")).toBe("999px");
@@ -590,6 +591,7 @@ test("a row's acting button is a button on the surface, and a pill has no border
     ".pill.blue",
     ".pill.green",
     ".pill.amber",
+    ".pill.red",
     ".pill.kind",
     ".in-balance",
   ]) {
@@ -936,6 +938,87 @@ test("a preparation of a close is a card of the look, and no card on paper", () 
   expect(
     ruleOf(".close-preparation .table-card", printRules()).get("border-top"),
   ).toBe("0");
+});
+
+// protects=U3-14: the fifth pill is red on the two values an error has, a step of a run stands on the pair of its state's colour as a pill does, by the one table of states, with a sign of that colour, and a command's name under its phrase is small, quiet and never broken over two lines;
+// fails_when=`.pill.red` names another ground or other words or gains a border, a step that waits is left on the blue tint, a rejected step stands on amber or a flagged one on the quiet ground, a step's result names another pair than the pill of its state's colour, the sign of a step that waits or was rejected keeps another state's colour, or `.command-name` may wrap or is not muted;
+// no_claim=the style sheet is read as text and the colours of a step's state are read from `states.ts`: that a browser draws them so is judged from the photographs. The contrast of the two pairs is held by the test of the pairs, as it was.
+test("a red pill, a step's tint by its state's colour, and a command's name on one line", () => {
+  // The pair of each colour is the pill's own: its ground and its words.
+  const pairOf = (colour: Colour) => {
+    // A pill with no colour named is the quiet one.
+    const pill = ruleOf(colour === "grey" ? ".pill" : `.pill.${colour}`);
+    return [pill.get("background"), pill.get("color")];
+  };
+  expect(pairOf("red")).toEqual(["var(--red-tint)", "var(--red)"]);
+  for (const property of ruleOf(".pill.red").keys()) {
+    expect(["background", "color"], property).toContain(property);
+  }
+  // The five pairs, each of two values of the first block and no other.
+  expect(
+    (["amber", "blue", "green", "grey", "red"] as const).map(pairOf),
+  ).toEqual([
+    ["var(--amber-tint)", "var(--amber-ink)"],
+    ["var(--primary-tint)", "var(--primary-ink)"],
+    ["var(--green-tint)", "var(--green-ink)"],
+    ["var(--line-soft)", "var(--muted)"],
+    ["var(--red-tint)", "var(--red)"],
+  ]);
+
+  // A step: the four states of the table, each on its colour's pair.
+  expect(Object.keys(RUN_STEP).sort()).toEqual([
+    "done",
+    "flagged",
+    "rejected",
+    "waiting",
+  ]);
+  for (const [state, { colour }] of Object.entries(RUN_STEP)) {
+    const result = ruleOf(`.step.${state} .step-result`);
+    expect([result.get("background"), result.get("color")], state).toEqual(
+      pairOf(colour),
+    );
+  }
+  // Written out, so that a table that changed is seen here too.
+  expect(ruleOf(".step.done .step-result").get("background")).toBe(
+    "var(--green-tint)",
+  );
+  expect(ruleOf(".step.done .step-result").get("color")).toBe(
+    "var(--green-ink)",
+  );
+  for (const state of ["waiting", "flagged"]) {
+    const result = ruleOf(`.step.${state} .step-result`);
+    expect(result.get("background"), state).toBe("var(--amber-tint)");
+    expect(result.get("color"), state).toBe("var(--amber-ink)");
+  }
+  expect(ruleOf(".step.rejected .step-result").get("background")).toBe(
+    "var(--line-soft)",
+  );
+  expect(ruleOf(".step.rejected .step-result").get("color")).toBe(
+    "var(--muted)",
+  );
+  // No rule of a step's result names the blue pair any more, and the rule
+  // every step has names no colour of its own.
+  const ofAStep = [...screenRules().matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+    ([, selectors]) => /\.step-result\b/.test(selectors ?? ""),
+  );
+  expect(ofAStep).toHaveLength(4);
+  for (const [, selectors, body] of ofAStep) {
+    expect(body, selectors).not.toMatch(/--primary/);
+  }
+  expect(ruleOf(".step .step-result").has("background")).toBe(false);
+  expect(ruleOf(".step .step-result").has("color")).toBe(false);
+
+  // The signs: green unless the state says otherwise.
+  expect(ruleOf(".step-sign").get("stroke")).toBe("var(--green)");
+  expect(ruleOf(".step-sign.waiting").get("stroke")).toBe("var(--amber-ink)");
+  expect(ruleOf(".step-sign.flagged").get("stroke")).toBe("var(--amber-ink)");
+  expect(ruleOf(".step-sign.rejected").get("stroke")).toBe("var(--muted)");
+
+  // A command's name as stored, under its phrase in the Audit log.
+  const name = ruleOf(".command-name");
+  expect(name.get("color")).toBe("var(--muted)");
+  expect(name.get("white-space")).toBe("nowrap");
+  expect(name.get("display")).toBe("block");
 });
 
 // --- The money pages (docs/specs/u6-money-pages.md, U6-17) -------------------

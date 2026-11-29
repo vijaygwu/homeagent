@@ -125,7 +125,7 @@ test("lists the vendors in a table in a card, with their words", async () => {
   ).toBeTruthy();
   expect(
     screen.getAllByRole("columnheader").map((header) => header.textContent),
-  ).toEqual(["Name", "Trade", "Status", "Bills", "Billed", "Paid", "Waiting"]);
+  ).toEqual(["Name", "Trade", "Status", "Bills", "Billed", "Paid", "Unpaid"]);
   expect(rowTexts()).toEqual([
     [
       "Evergreen Landscaping",

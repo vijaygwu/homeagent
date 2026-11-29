@@ -1,0 +1,1351 @@
+// One set of words, across the pages (docs/specs/u3-one-set-of-words.md,
+// U3-7 and U3-19): no page prints a command's name as stored, but for the
+// Audit log under its phrase, and no staff page this piece owns writes a
+// day, a month or a time as stored, moves a day by the reader's zone, or
+// says how long ago a thing was.
+//
+// Every page is drawn through the app, as a signed-in admin sees it, with
+// answers written here. Every text a person could have typed holds no
+// digit, so that what has the shape of a stored day is a day.
+import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { App } from "./App";
+import { queryClient } from "./api/client";
+import type { components } from "./api/schema";
+import { COMMAND_NAMES, COMMAND_PHRASES } from "./commands";
+import {
+  ADMIN,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+  zoneForThisTest,
+} from "./test/helpers";
+
+type Schemas = components["schemas"];
+
+const A = "01960000-0000-7000-8000-0000000000a1";
+const UNDER = `/api/associations/${A}`;
+const ABBOTT = { id: A, name: "Abbott Townhomes" };
+const AGENT = { id: "01960000-0000-7000-8000-0000000000e1", name: "An agent" };
+const EMAIL = "manager@alder.example.com";
+
+/** An id of the kind the server gives, numbered. */
+function id(number: number): string {
+  return `01960000-0000-7000-8000-${String(number).padStart(12, "0")}`;
+}
+
+type Answers = Record<string, unknown>;
+
+/** The app at a path, with the session and the header of an association
+ * answered, and the answers given: each a body the request is answered
+ * with, by "GET /path". A request with no answer fails the test. */
+function draw(path: string, answers: Answers) {
+  const header: Schemas["AssociationInViewOut"] = {
+    id: A,
+    name: ABBOTT.name,
+    kind: "townhome",
+    unit_count: 12,
+    closed_through: "2025-02",
+    open_from: "2025-03",
+  };
+  const all: Answers = {
+    [`GET /api/work/associations/${A}`]: header,
+    ...answers,
+  };
+  const fetched = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    ...Object.fromEntries(
+      Object.entries(all).map(([key, body]) => [key, () => json(200, body)]),
+    ),
+  });
+  renderAt(path, <App />);
+  return fetched;
+}
+
+/** The text of an element without the elements a selector finds in it. */
+function textWithout(element: HTMLElement, selector: string): string {
+  const copy = element.cloneNode(true) as HTMLElement;
+  for (const found of copy.querySelectorAll(selector)) {
+    found.remove();
+  }
+  return copy.textContent ?? "";
+}
+
+// --- U3-7: no name as stored ----------------------------------------------
+
+// The seven ways a call ends: each command is drawn with each.
+const OUTCOMES: Schemas["AuditEntryOut"]["outcome"][] = [
+  "executed",
+  "proposed",
+  "held_over_cap",
+  "blocked_off",
+  "denied_permission",
+  "rejected_invalid",
+  "failed",
+];
+
+/** Holds a page's text to no name of the table and no underscore. */
+function expectNoNameAsStored(text: string) {
+  expect(text.length).toBeGreaterThan(200);
+  expect(text).not.toContain("_");
+  for (const name of COMMAND_NAMES) {
+    expect(text, name).not.toContain(name);
+  }
+}
+
+// protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 48 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
+test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
+  expect(COMMAND_NAMES).toHaveLength(48);
+
+  // Work, with a proposal of every command.
+  const queue: Schemas["QueueOut"] = {
+    scope: "all",
+    association: null,
+    kinds: (
+      [
+        "proposal",
+        "invoice_email",
+        "bill_to_approve",
+        "bill_to_pay",
+        "bank_to_reconcile",
+        "month_to_close",
+        "packet_to_make",
+      ] as const
+    ).map((kind) => ({
+      kind,
+      count: kind === "proposal" ? COMMAND_NAMES.length : 0,
+      items:
+        kind === "proposal"
+          ? COMMAND_NAMES.map((name) => ({
+              association: ABBOTT,
+              date: "2025-03-01",
+              title: name,
+              agent: AGENT.name,
+              reason: null,
+              invoice_number: null,
+              amount_cents: null,
+              period: null,
+              reconciliation: null,
+              target: {
+                page: "audit" as const,
+                association_id: null,
+                period: null,
+                bank_account_id: null,
+                status: null,
+                questionnaire_id: null,
+              },
+            }))
+          : [],
+    })),
+  };
+  draw("/work?scope=all", { "GET /api/work/queue": queue });
+  let main = await screen.findByRole("main");
+  await within(main).findByText("Make a board packet");
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(48);
+  expect(
+    Array.from(main.querySelectorAll("th.work-what")).map(
+      (cell) => cell.textContent,
+    ),
+  ).toEqual(COMMAND_NAMES.map((name) => COMMAND_PHRASES[name].proposed));
+  expectNoNameAsStored(main.textContent ?? "");
+  cleanup();
+  queryClient.clear();
+
+  // A run, with a trail entry of every command, ended each of seven ways.
+  const runId = `invoice-coding:${id(1)}`;
+  const run: Schemas["AgentRunDetailOut"] = {
+    id: runId,
+    kind: "invoice_coding",
+    agent: AGENT,
+    outcome: "approved",
+    trigger: {
+      kind: "invoice_email",
+      from_address: "billing@example.com",
+      subject: "An invoice",
+      received_date: "2025-03-01",
+    },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: "2026-12-01T17:03:11.482913Z",
+    steps: [{ task: "read_email", result: "An invoice", state: "done" }],
+    trail: COMMAND_NAMES.map((name, place) => ({
+      occurred_at: "2026-12-01T17:03:11.100000Z",
+      actor_label: "system",
+      command_name: name,
+      outcome: OUTCOMES[place % OUTCOMES.length] ?? "executed",
+    })),
+  };
+  draw(`/agents/${runId}`, {
+    [`GET /api/agent-runs/${encodeURIComponent(runId)}`]: run,
+  });
+  main = await screen.findByRole("main");
+  await within(main).findByText("Worked out from what the agent recorded.");
+  const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
+  expect(trail).toHaveLength(48);
+  expect(trail.map((row) => row.children[2]?.textContent)).toEqual(
+    COMMAND_NAMES.map(
+      (name, place) =>
+        COMMAND_PHRASES[name][
+          OUTCOMES[place % OUTCOMES.length] === "executed" ? "done" : "proposed"
+        ],
+    ),
+  );
+  expect(main.querySelector(".command-name")).toBeNull();
+  expectNoNameAsStored(main.textContent ?? "");
+  cleanup();
+  queryClient.clear();
+
+  // The Audit log, with an entry of every command: one carried out and one
+  // that failed.
+  const entries: Schemas["AuditEntryOut"][] = COMMAND_NAMES.flatMap(
+    (name, place) =>
+      (["executed", "failed"] as const).map((outcome, half) => ({
+        id: id(1000 + place * 2 + half),
+        occurred_at: "2026-12-01T17:03:11.482913Z",
+        association_id: null,
+        association_name: null,
+        actor_type: "staff",
+        actor_id: ADMIN.id,
+        actor_label: ADMIN.email,
+        command_name: name,
+        payload: {},
+        outcome,
+        proposal_id: null,
+        error_code: null,
+        error_detail: null,
+      })),
+  );
+  draw("/audit", {
+    "GET /api/audit": { items: entries, next_cursor: null },
+  });
+  main = await screen.findByRole("main");
+  await within(main).findAllByText("Made a board packet");
+  const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
+  expect(rows).toHaveLength(96);
+  // Under each phrase stands the name as stored, in its own element.
+  expect(
+    rows.map((row) => [
+      row.querySelector("span.command-phrase")?.textContent,
+      row.querySelector("span.command-name")?.textContent,
+    ]),
+  ).toEqual(
+    COMMAND_NAMES.flatMap((name) => [
+      [COMMAND_PHRASES[name].done, name],
+      [COMMAND_PHRASES[name].proposed, name],
+    ]),
+  );
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(96);
+  // Outside those elements: no name, and no underscore. The filter's
+  // choices are among what is read.
+  expect(main.querySelectorAll("option").length).toBe(8 + 49);
+  expectNoNameAsStored(textWithout(main, "span.command-name"));
+  // And the scan sees a name where one stands.
+  expect(main.textContent).toContain("make_board_packet");
+});
+
+// --- U3-19: no day moves, and none is left --------------------------------
+
+// A time early in a UTC day, which is the day before in Los Angeles, and
+// one late in a UTC day, which is the day after in Kolkata: a page that
+// took its day from either through a calendar object would move it.
+const EARLY = "2026-12-01T02:30:00.000000Z";
+const LATE = "2026-11-27T22:30:00.000000Z";
+
+type Page = {
+  name: string;
+  path: string;
+  answers: Answers;
+  /** A text of `main` that is there once the page has its answers. */
+  ready: string;
+  /** What is pressed, if anything, before the page is read. */
+  open?: (main: HTMLElement) => Promise<void>;
+  /** Each day and month the page writes in words. */
+  words: string[];
+  /** How many times of day the page shows. */
+  times: number;
+};
+
+const period = (label: string, lastDay: string, closed: boolean) => ({
+  label,
+  first_day: `${label}-01`,
+  last_day: `${label}-${lastDay}`,
+  status: closed ? ("closed" as const) : ("open" as const),
+  closed_at: closed ? EARLY : null,
+});
+
+const target = (
+  page: Schemas["TargetOut"]["page"],
+  fields: Partial<Schemas["TargetOut"]> = {},
+): Schemas["TargetOut"] => ({
+  page,
+  association_id: null,
+  period: null,
+  bank_account_id: null,
+  status: null,
+  questionnaire_id: null,
+  ...fields,
+});
+
+const item = (
+  fields: Partial<Schemas["WorkItemOut"]> &
+    Pick<Schemas["WorkItemOut"], "target">,
+): Schemas["WorkItemOut"] => ({
+  association: ABBOTT,
+  date: "2025-03-01",
+  title: null,
+  agent: null,
+  reason: null,
+  invoice_number: null,
+  amount_cents: null,
+  period: null,
+  reconciliation: null,
+  ...fields,
+});
+
+const WORK: Record<Schemas["WorkKindOut"]["kind"], Schemas["WorkItemOut"][]> = {
+  proposal: [
+    item({
+      title: "make_board_packet",
+      agent: AGENT.name,
+      target: target("audit"),
+    }),
+  ],
+  invoice_email: [
+    item({
+      date: "2025-04-01",
+      title: "An invoice",
+      reason: "no association is named",
+      target: target("invoices"),
+    }),
+  ],
+  bill_to_approve: [
+    item({
+      date: "2025-05-01",
+      title: "Greenway Lawn Care",
+      invoice_number: "LS-A",
+      amount_cents: 125000,
+      target: target("bills", { association_id: A, status: "open" }),
+    }),
+  ],
+  bill_to_pay: [
+    item({
+      date: "2025-06-01",
+      title: "Hart Plumbing",
+      invoice_number: "HP-B",
+      amount_cents: 148200,
+      target: target("bills", { association_id: A, status: "approved" }),
+    }),
+  ],
+  bank_to_reconcile: [
+    item({
+      date: "2025-07-01",
+      title: "Operating account",
+      period: "2025-07",
+      reconciliation: "stale",
+      target: target("bank", {
+        association_id: A,
+        period: "2025-07",
+        bank_account_id: id(2),
+      }),
+    }),
+  ],
+  month_to_close: [
+    item({
+      date: "2025-08-01",
+      period: "2025-08",
+      target: target("trial-balance", { association_id: A, period: "2025-08" }),
+    }),
+  ],
+  packet_to_make: [
+    item({
+      date: "2025-09-01",
+      period: "2025-09",
+      target: target("board-packets", { association_id: A }),
+    }),
+  ],
+};
+
+const TRAIL: Schemas["RunTrailEntryOut"][] = [
+  {
+    occurred_at: EARLY,
+    actor_label: AGENT.name,
+    command_name: "record_vendor_invoice",
+    outcome: "proposed",
+  },
+  {
+    occurred_at: LATE,
+    actor_label: EMAIL,
+    command_name: "approve_proposal",
+    outcome: "executed",
+  },
+];
+
+const RUNS: Schemas["AgentRunDetailOut"][] = [
+  {
+    id: `invoice-coding:${id(11)}`,
+    kind: "invoice_coding",
+    agent: AGENT,
+    outcome: "approved",
+    trigger: {
+      kind: "invoice_email",
+      from_address: "billing@example.com",
+      subject: "An invoice",
+      received_date: "2025-03-01",
+    },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: EARLY,
+    steps: [
+      { task: "read_email", result: "An invoice", state: "done" },
+      {
+        task: "read_invoice",
+        result: ["LS-A", "2025-02-01", 125000],
+        state: "done",
+      },
+      { task: "propose_bill", result: [EMAIL, "2026-12-01"], state: "done" },
+    ],
+    trail: TRAIL,
+  },
+  {
+    id: `questionnaire-draft:${id(12)}`,
+    kind: "questionnaire_draft",
+    agent: AGENT,
+    outcome: "finalized",
+    trigger: {
+      kind: "lender_questionnaire",
+      lender_name: "Larkmoor Home Loans",
+      received_date: "2025-03-01",
+      association: ABBOTT,
+      unit: { id: id(3), label: "Unit A" },
+    },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: LATE,
+    steps: [
+      { task: "read_figures", result: "2025-02", state: "done" },
+      {
+        task: "propose_answers",
+        result: [EMAIL, "2026-11-01"],
+        state: "flagged",
+      },
+      {
+        task: "finalize_answers",
+        result: [EMAIL, "2026-10-01"],
+        state: "done",
+      },
+    ],
+    trail: TRAIL,
+  },
+  {
+    id: `board-report-draft:${id(13)}`,
+    kind: "board_report_draft",
+    agent: AGENT,
+    outcome: "pending",
+    trigger: { kind: "closed_month", association: ABBOTT, period: "2025-01" },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: EARLY,
+    steps: [
+      { task: "read_figures", result: "2025-01", state: "done" },
+      { task: "propose_packet", result: null, state: "waiting" },
+    ],
+    trail: TRAIL,
+  },
+];
+
+const QUESTIONNAIRE = {
+  id: id(21),
+  lender_name: "Larkmoor Home Loans",
+  received_date: "2025-03-01",
+  association: ABBOTT,
+  unit: { id: id(3), label: "Unit A" },
+};
+const ANSWER = {
+  question: 1,
+  label: "supported" as const,
+  answer: "Pets are limited.",
+  value: "Two",
+};
+const QUESTIONNAIRE_OPTIONS: Schemas["QuestionnaireOptionsOut"] = {
+  association: ABBOTT,
+  closed_months: [
+    { label: "2025-02", last_day: "2025-02-28" },
+    { label: "2025-01", last_day: "2025-01-31" },
+  ],
+  units: [{ id: id(3), label: "Unit A" }],
+};
+const DRAFTED: Schemas["QuestionnaireDetailOut"] = {
+  ...QUESTIONNAIRE,
+  status: "drafted",
+  questions: ["How many pets may a home keep?"],
+  answer_sheet: null,
+  draft: {
+    as_of: { label: "2025-02", last_day: "2025-02-28" },
+    disposition: "drafted",
+    documents_recorded_since: false,
+    drafted_at: EARLY,
+    model: "stand-in",
+    outcome: "proposed",
+    reason: null,
+    unusable: [],
+    proposal: {
+      id: id(22),
+      status: "pending",
+      answers: [
+        {
+          ...ANSWER,
+          sources: [
+            {
+              kind: "section",
+              document_id: id(31),
+              title: "Rules",
+              number: "A",
+              heading: "Pets",
+              replaced: true,
+            },
+            {
+              kind: "figure",
+              figure: "reserve_cash",
+              text: "Reserve cash",
+              value: "Plenty",
+              changed: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+const FINALIZED: Schemas["QuestionnaireDetailOut"] = {
+  ...QUESTIONNAIRE,
+  status: "finalized",
+  questions: ["How many pets may a home keep?"],
+  draft: null,
+  answer_sheet: {
+    id: id(23),
+    finalized_at: LATE,
+    finalized_by: { type: "staff", id: ADMIN.id, email: EMAIL },
+    as_of: { label: "2025-01", last_day: "2025-01-31" },
+    answers: [
+      {
+        ...ANSWER,
+        sources: [
+          {
+            kind: "section",
+            document_id: id(31),
+            title: "Rules",
+            number: "A",
+            heading: "Pets",
+          },
+        ],
+      },
+    ],
+  },
+};
+const questionnaires = (status: "drafted" | "finalized") => ({
+  items: [{ ...QUESTIONNAIRE, question_count: 1, status }],
+  next_cursor: null,
+});
+
+const BILL: Schemas["BillOut"] = {
+  id: id(41),
+  vendor: { id: id(42), name: "Greenway Lawn Care" },
+  invoice_number: "LS-A",
+  invoice_date: "2025-03-01",
+  description: "Mowing of the common areas",
+  amount_cents: 125000,
+  account: { code: "6100", name: "Landscaping" },
+  fund: "operating",
+  status: "open",
+  approval: null,
+  payment: null,
+};
+
+const VENDOR: Schemas["VendorDetailOut"] = {
+  id: id(42),
+  name: "Greenway Lawn Care",
+  trade: "landscaping",
+  email: "billing@example.com",
+  phone: null,
+  is_active: true,
+  totals: {
+    bill_count: 3,
+    billed_cents: 375000,
+    paid_cents: 125000,
+    paid_count: 1,
+    open_cents: 125000,
+    open_count: 1,
+    approved_cents: 125000,
+    approved_count: 1,
+    waiting_cents: 250000,
+    waiting_count: 2,
+    days_to_pay: 12,
+  },
+  by_association: [
+    {
+      association: ABBOTT,
+      bill_count: 3,
+      billed_cents: 375000,
+      paid_cents: 125000,
+      waiting_cents: 250000,
+      days_to_pay: 12,
+    },
+  ],
+  by_month: [
+    { month: "2025-03", billed_cents: 250000, paid_cents: 0 },
+    { month: "2025-01", billed_cents: 125000, paid_cents: 125000 },
+  ],
+};
+const VENDOR_BILLS: Schemas["VendorBillPage"] = {
+  items: [
+    {
+      id: id(43),
+      association: ABBOTT,
+      invoice_number: "LS-C",
+      invoice_date: "2025-01-01",
+      description: "Mowing",
+      fund: "operating",
+      amount_cents: 125000,
+      status: "paid",
+      approved_on: "2025-02-01",
+      paid_date: "2025-03-01",
+    },
+  ],
+  next_cursor: null,
+};
+
+const DESK_PERIOD = {
+  label: "2025-01",
+  first_day: "2025-01-01",
+  last_day: "2025-01-31",
+};
+const OPERATING = { id: id(2), name: "Operating account" };
+const CLOSE_DESK: Schemas["CloseDeskOut"] = {
+  association: ABBOTT,
+  month: {
+    period: DESK_PERIOD,
+    readiness: "unplaced_line",
+    entries: 3,
+    conditions: [
+      { code: "not_tied", holds: true, detail: null, bank_account: null },
+      {
+        code: "not_reconciled",
+        holds: false,
+        detail: null,
+        bank_account: OPERATING,
+      },
+    ],
+    accounts: [
+      {
+        bank_account: OPERATING,
+        statement: {
+          opening_balance_cents: 0,
+          closing_balance_cents: 100,
+          line_count: 2,
+        },
+        lines: { matched: 0, by_rule: 0, to_record: 1, unplaced: 1 },
+        to_record: [
+          {
+            line_no: 1,
+            posted_date: "2025-01-31",
+            kind: "fee",
+            reference: "",
+            description: "Monthly service fee",
+            direction: "out",
+            amount_cents: 2300,
+            matched: false,
+          },
+        ],
+        unplaced: [
+          {
+            line_no: 2,
+            posted_date: "2025-01-01",
+            kind: "deposit",
+            reference: "DEP-A",
+            description: "A deposit no rule places",
+            direction: "in",
+            amount_cents: 5000,
+            matched: false,
+          },
+        ],
+        after: {
+          ledger_balance_cents: 100,
+          deposits_in_transit_cents: 0,
+          outstanding_payments_cents: 0,
+          difference_cents: 0,
+        },
+      },
+    ],
+  },
+  preparations: [
+    {
+      id: id(51),
+      number: 1,
+      period: DESK_PERIOD,
+      outcome: "prepared",
+      reason: null,
+      prepared_at: EARLY,
+      state: "waiting",
+      steps: [
+        {
+          number: 1,
+          command: "close_period",
+          proposal_id: id(52),
+          status: "pending",
+          bank_account: null,
+          line: null,
+        },
+      ],
+    },
+  ],
+};
+
+const ACCOUNT = {
+  code: "1000",
+  name: "Operating cash",
+  type: "asset" as const,
+  opening_debit_cents: 100000,
+  opening_credit_cents: 0,
+  debit_cents: 5000,
+  credit_cents: 0,
+  closing_debit_cents: 105000,
+  closing_credit_cents: 0,
+};
+const TRIAL_BALANCE: Schemas["TrialBalanceOut"] = {
+  association: ABBOTT,
+  period: period("2025-02", "28", true),
+  closing_debit_cents: 105000,
+  closing_credit_cents: 105000,
+  funds: [
+    {
+      code: "operating",
+      name: "Operating fund",
+      debit_cents: 5000,
+      credit_cents: 5000,
+      closing_debit_cents: 105000,
+      closing_credit_cents: 105000,
+      accounts: [
+        ACCOUNT,
+        {
+          ...ACCOUNT,
+          code: "3000",
+          name: "Operating fund balance",
+          type: "equity",
+          opening_debit_cents: 0,
+          opening_credit_cents: 100000,
+          debit_cents: 0,
+          credit_cents: 5000,
+          closing_debit_cents: 0,
+          closing_credit_cents: 105000,
+        },
+      ],
+      groups: [
+        {
+          type: "asset",
+          debit_cents: 5000,
+          credit_cents: 0,
+          closing_debit_cents: 105000,
+          closing_credit_cents: 0,
+        },
+        {
+          type: "equity",
+          debit_cents: 0,
+          credit_cents: 5000,
+          closing_debit_cents: 0,
+          closing_credit_cents: 105000,
+        },
+      ],
+    },
+  ],
+};
+
+/** Presses a button of `main` by its name. */
+async function press(main: HTMLElement, name: string) {
+  await userEvent.click(within(main).getByRole("button", { name }));
+}
+
+const PAGES: Page[] = [
+  {
+    name: "Today",
+    path: "/today?scope=all",
+    answers: {
+      "GET /api/work/board": {
+        scope: "all",
+        unplaced: 0,
+        items: [
+          {
+            association_id: A,
+            name: ABBOTT.name,
+            mine: true,
+            state: "waiting",
+            waiting: 3,
+            kinds: { bill_to_pay: 3 },
+            closed_through: "2025-02",
+          },
+        ],
+      } satisfies Schemas["BoardOut"],
+    },
+    ready: "Abbott Townhomes",
+    words: ["Closed through February 2025"],
+    times: 0,
+  },
+  {
+    name: "Work",
+    path: "/work?scope=all",
+    answers: {
+      "GET /api/work/queue": {
+        scope: "all",
+        association: null,
+        kinds: Object.entries(WORK).map(([kind, items]) => ({
+          kind: kind as Schemas["WorkKindOut"]["kind"],
+          count: items.length,
+          items,
+        })),
+      } satisfies Schemas["QueueOut"],
+    },
+    ready: "Greenway Lawn Care",
+    words: [
+      "Mar 1, 2025",
+      "Apr 1, 2025",
+      "May 1, 2025",
+      "Jun 1, 2025",
+      "July 2025",
+      "Jul 1, 2025",
+      "August 2025",
+      "Aug 1, 2025",
+      "September 2025",
+      "Sep 1, 2025",
+    ],
+    times: 0,
+  },
+  {
+    name: "the Audit log",
+    path: "/audit",
+    answers: {
+      "GET /api/audit": {
+        items: [EARLY, LATE].map((occurredAt, place) => ({
+          id: id(60 + place),
+          occurred_at: occurredAt,
+          association_id: null,
+          association_name: null,
+          actor_type: "staff" as const,
+          actor_id: ADMIN.id,
+          actor_label: ADMIN.email,
+          command_name: "create_vendor",
+          payload: {},
+          outcome: "executed" as const,
+          proposal_id: null,
+          error_code: null,
+          error_detail: null,
+        })),
+        next_cursor: null,
+      } satisfies { items: Schemas["AuditEntryOut"][]; next_cursor: null },
+    },
+    ready: "Company",
+    words: [],
+    times: 2,
+  },
+  {
+    name: "the list of runs",
+    path: "/agents",
+    answers: {
+      "GET /api/agent-runs": {
+        items: RUNS.map((run, place) => ({
+          id: run.id,
+          kind: run.kind,
+          agent: run.agent,
+          outcome: run.outcome,
+          started_at: run.started_at,
+          subject: [
+            "An invoice",
+            ["Larkmoor Home Loans", ABBOTT.name],
+            [ABBOTT.name, "2025-01"],
+          ][place] as Schemas["AgentRunOut"]["subject"],
+        })),
+        next_cursor: null,
+      } satisfies Schemas["AgentRunPage"],
+    },
+    ready: "An invoice",
+    words: ["Abbott Townhomes · January 2025"],
+    times: 3,
+  },
+  {
+    name: "a run of an invoice's coding",
+    path: `/agents/${RUNS[0]?.id}`,
+    answers: {
+      [`GET /api/agent-runs/${encodeURIComponent(RUNS[0]?.id ?? "")}`]: RUNS[0],
+    },
+    ready: "Worked out from what the agent recorded.",
+    words: [
+      "billing@example.com · Mar 1, 2025",
+      "LS-A · Feb 1, 2025 · 1,250.00",
+      `Approved by ${EMAIL} on Dec 1, 2026`,
+    ],
+    times: 2,
+  },
+  {
+    name: "a run of a questionnaire's draft",
+    path: `/agents/${RUNS[1]?.id}`,
+    answers: {
+      [`GET /api/agent-runs/${encodeURIComponent(RUNS[1]?.id ?? "")}`]: RUNS[1],
+    },
+    ready: "Worked out from what the agent recorded.",
+    words: [
+      "From Larkmoor Home Loans · Mar 1, 2025",
+      "February 2025",
+      `Rejected by ${EMAIL} on Nov 1, 2026`,
+      `Finalized by ${EMAIL} on Oct 1, 2026`,
+    ],
+    times: 2,
+  },
+  {
+    name: "a run of a drafted report",
+    path: `/agents/${RUNS[2]?.id}`,
+    answers: {
+      [`GET /api/agent-runs/${encodeURIComponent(RUNS[2]?.id ?? "")}`]: RUNS[2],
+    },
+    ready: "Worked out from what the agent recorded.",
+    words: ["Abbott Townhomes · January 2025", "January 2025"],
+    times: 2,
+  },
+  {
+    name: "the inbox with an email open",
+    path: "/invoices",
+    answers: {
+      "GET /api/invoice-emails": {
+        items: [
+          {
+            id: id(71),
+            from_address: "billing@example.com",
+            subject: "An invoice",
+            received_date: "2025-03-01",
+            status: "proposed",
+          },
+        ],
+        next_cursor: null,
+      } satisfies Schemas["InvoiceEmailPage"],
+      [`GET /api/invoice-emails/${id(71)}`]: {
+        id: id(71),
+        from_address: "billing@example.com",
+        subject: "An invoice",
+        received_date: "2025-03-01",
+        status: "proposed",
+        body: "Please pay what is owed.",
+        coding: {
+          coded_at: EARLY,
+          model: "stand-in",
+          outcome: "proposed",
+          reason: null,
+          proposal: {
+            id: id(72),
+            status: "pending",
+            association: ABBOTT,
+            vendor: { id: id(42), name: "Greenway Lawn Care" },
+            account: { code: "6100", name: "Landscaping" },
+            fund: { code: "operating", name: "Operating fund" },
+            invoice_number: "LS-A",
+            invoice_date: "2025-02-01",
+            amount_cents: 125000,
+            description: "Mowing of the common areas",
+            proposed_by: { agent_id: AGENT.id, name: AGENT.name },
+          },
+        },
+      } satisfies Schemas["InvoiceEmailDetailOut"],
+    },
+    ready: "An invoice",
+    open: async (main) => {
+      await press(main, "An invoice");
+      await within(main).findByText("Please pay what is owed.");
+    },
+    words: ["Mar 1, 2025", "Feb 1, 2025"],
+    times: 0,
+  },
+  {
+    name: "the questionnaires with a draft open",
+    path: `/questionnaires/${QUESTIONNAIRE.id}`,
+    answers: {
+      "GET /api/lender-questionnaires": questionnaires("drafted"),
+      [`GET /api/lender-questionnaires/${QUESTIONNAIRE.id}`]: DRAFTED,
+      [`GET ${UNDER}/questionnaire-options`]: QUESTIONNAIRE_OPTIONS,
+    },
+    ready: "How many pets may a home keep?",
+    words: ["Mar 1, 2025", "Figures as of Feb 28, 2025"],
+    times: 0,
+  },
+  {
+    name: "the questionnaires with a sheet open",
+    path: `/questionnaires/${QUESTIONNAIRE.id}`,
+    answers: {
+      "GET /api/lender-questionnaires": questionnaires("finalized"),
+      [`GET /api/lender-questionnaires/${QUESTIONNAIRE.id}`]: FINALIZED,
+      [`GET ${UNDER}/questionnaire-options`]: QUESTIONNAIRE_OPTIONS,
+    },
+    ready: "How many pets may a home keep?",
+    words: [
+      "Mar 1, 2025",
+      `Finalized Nov 27, 2026 by ${EMAIL}`,
+      "Figures as of Jan 31, 2025",
+    ],
+    times: 0,
+  },
+  {
+    name: "the packets",
+    path: `/associations/${A}/board-packets`,
+    answers: {
+      [`GET ${UNDER}/board-packets`]: {
+        association: ABBOTT,
+        items: [
+          {
+            id: id(81),
+            version: 1,
+            has_note: false,
+            made_at: EARLY,
+            made_by: { type: "system", id: null, email: null },
+            period: {
+              label: "2025-02",
+              first_day: "2025-02-01",
+              last_day: "2025-02-28",
+            },
+          },
+          {
+            id: id(82),
+            version: 1,
+            has_note: true,
+            made_at: LATE,
+            made_by: { type: "staff", id: ADMIN.id, email: EMAIL },
+            period: {
+              label: "2025-01",
+              first_day: "2025-01-01",
+              last_day: "2025-01-31",
+            },
+          },
+        ],
+      } satisfies Schemas["BoardPacketList"],
+      [`GET ${UNDER}/periods`]: {
+        items: [period("2025-01", "31", true), period("2025-02", "28", true)],
+      },
+    },
+    ready: "The system",
+    words: ["February 2025", "Dec 1, 2026", "January 2025", "Nov 27, 2026"],
+    times: 0,
+  },
+  {
+    name: "the drafted reports",
+    path: `/associations/${A}/board-packets/reports`,
+    answers: {
+      [`GET ${UNDER}/board-report-drafts`]: {
+        association: ABBOTT,
+        items: [
+          {
+            id: id(91),
+            period: { label: "2025-01", first_day: "2025-01-01" },
+            outcome: "drafted",
+            status: "pending",
+            proposal_id: id(92),
+            disposition: null,
+            reason: null,
+            note: null,
+            packet_made: false,
+            figures_changed: false,
+            drafted_at: EARLY,
+            model: "stand-in",
+            prompt_version: "stand-in",
+            statements: [
+              {
+                kind: "cash",
+                text: "Cash stands where it stood.",
+                figures: [
+                  {
+                    name: "operating_cash",
+                    text: "Operating cash",
+                    value: "Plenty",
+                  },
+                ],
+                bills: [],
+              },
+            ],
+          },
+        ],
+      } satisfies Schemas["BoardReportDraftList"],
+    },
+    ready: "Cash stands where it stood.",
+    words: ["January 2025"],
+    times: 0,
+  },
+  {
+    name: "the owners",
+    path: `/associations/${A}/owners`,
+    answers: {
+      [`GET ${UNDER}/owners`]: {
+        items: [
+          {
+            unit: { id: id(3), label: "Unit A" },
+            person: { id: id(101), full_name: "Avery Lee", email: null },
+            portal: "invited",
+            invite: { id: id(102), kind: "new", expires_at: LATE },
+            last_invite_id: id(102),
+            access_changed_at: null,
+          },
+          {
+            unit: { id: id(4), label: "Unit B" },
+            person: { id: id(103), full_name: "Blake Ray", email: null },
+            portal: "invited",
+            invite: { id: id(104), kind: "reset", expires_at: EARLY },
+            last_invite_id: id(104),
+            access_changed_at: EARLY,
+          },
+        ],
+        next_cursor: null,
+      } satisfies Schemas["OwnerPage"],
+    },
+    ready: "Avery Lee",
+    words: [
+      "Invited, link expires Nov 27, 2026",
+      "Invited, link expires Dec 1, 2026",
+    ],
+    times: 0,
+  },
+  {
+    name: "the documents",
+    path: `/associations/${A}/documents`,
+    answers: {
+      [`GET ${UNDER}/documents`]: {
+        association: ABBOTT,
+        items: [
+          {
+            id: id(31),
+            kind: "rules",
+            title: "Rules",
+            effective_date: "2020-01-01",
+            recorded_at: EARLY,
+            section_count: 1,
+            amends_document_id: null,
+            amended_by: [],
+          },
+        ],
+      } satisfies Schemas["DocumentListOut"],
+      [`GET /api/documents/${id(31)}`]: {
+        id: id(31),
+        association_id: A,
+        kind: "rules",
+        title: "Rules",
+        effective_date: "2020-01-01",
+        recorded_at: EARLY,
+        section_count: 1,
+        amends_document_id: null,
+        amended_by: [],
+        sections: [
+          {
+            number: "A",
+            heading: "Pets",
+            body: "A home may keep two pets.",
+            replaced_by: null,
+          },
+        ],
+      } satisfies Schemas["DocumentOut"],
+    },
+    ready: "A home may keep two pets.",
+    words: ["Jan 1, 2020"],
+    times: 0,
+  },
+  {
+    name: "the vendors",
+    path: "/vendors",
+    answers: {
+      "GET /api/vendors": {
+        items: [
+          {
+            id: id(42),
+            name: "Greenway Lawn Care",
+            trade: "landscaping",
+            is_active: true,
+            bill_count: 3,
+            billed_cents: 375000,
+            paid_cents: 125000,
+            waiting_cents: 250000,
+          },
+        ],
+        next_cursor: null,
+      } satisfies Schemas["VendorPage"],
+    },
+    ready: "Greenway Lawn Care",
+    words: [],
+    times: 0,
+  },
+  {
+    name: "a vendor's page",
+    path: `/vendors/${id(42)}`,
+    answers: {
+      [`GET /api/vendors/${id(42)}`]: VENDOR,
+      [`GET /api/vendors/${id(42)}/bills`]: VENDOR_BILLS,
+    },
+    ready: "LS-C",
+    words: [
+      "March 2025",
+      "January 2025",
+      "Jan 1, 2025",
+      "Feb 1, 2025",
+      "Mar 1, 2025",
+    ],
+    times: 0,
+  },
+  {
+    name: "the close desk",
+    path: `/associations/${A}/close`,
+    answers: { [`GET ${UNDER}/close-desk`]: CLOSE_DESK },
+    ready: "Monthly service fee",
+    words: ["January 2025", "Jan 31, 2025", "Jan 1, 2025"],
+    times: 0,
+  },
+  {
+    name: "Bills",
+    path: `/associations/${A}/bills`,
+    answers: {
+      [`GET ${UNDER}/bills`]: { items: [BILL], next_cursor: null },
+      [`GET ${UNDER}/bills/summary`]: {
+        open: { count: 1, amount_cents: 125000 },
+        approved: { count: 0, amount_cents: 0 },
+        waiting: { count: 1, amount_cents: 125000 },
+      } satisfies Schemas["BillSummaryOut"],
+    },
+    ready: "LS-A",
+    words: ["Mar 1, 2025"],
+    times: 0,
+  },
+  {
+    name: "a trial balance",
+    path: `/associations/${A}/trial-balance`,
+    answers: {
+      [`GET ${UNDER}/periods`]: {
+        items: [period("2025-01", "31", true), period("2025-02", "28", true)],
+      },
+      [`GET ${UNDER}/trial-balance`]: TRIAL_BALANCE,
+      [`GET ${UNDER}/accounts/1000/entries`]: {
+        items: [
+          {
+            id: id(111),
+            entry_date: "2025-02-01",
+            memo: "A payment received",
+            debit_cents: 5000,
+            credit_cents: 0,
+            posted_by: "system",
+            unit_label: "Unit A",
+            vendor_name: null,
+          },
+        ],
+        next_cursor: null,
+      } satisfies Schemas["AccountEntryPage"],
+    },
+    ready: "Operating cash",
+    open: async (main) => {
+      await press(main, "Operating cash");
+      await within(main).findByText(/A payment received/);
+    },
+    words: ["January 2025", "February 2025", "Feb 1, 2025"],
+    times: 0,
+  },
+];
+
+// What a stored day, a stored month or a stored time has in it: a year, a
+// dash and a month from 01 to 12, where no digit and no dash stands before
+// the year, so that an id in an address is none. And what a relative time
+// reads like.
+const STORED = /(?<![0-9-])[0-9]{4}-(0[1-9]|1[0-2])(?![0-9])/;
+const RELATIVE =
+  /\b(yesterday|today at|tomorrow|just now|[0-9]+ (seconds?|minutes?|hours?|days?|weeks?|months?|years?) ago)\b/i;
+
+/** A page of the list, drawn and read: the text of `main` without its
+ * times of day, and each time's own text and title. */
+async function read(page: Page) {
+  draw(page.path, page.answers);
+  const main = await screen.findByRole("main");
+  await within(main).findAllByText(page.ready);
+  await page.open?.(main);
+  const whole = main.textContent ?? "";
+  const times = Array.from(main.querySelectorAll("time")).map((time) => ({
+    text: time.textContent ?? "",
+    title: time.getAttribute("title"),
+    sent: time.getAttribute("datetime"),
+  }));
+  const rest = textWithout(main, "time");
+  cleanup();
+  queryClient.clear();
+  return { whole, times, rest };
+}
+
+// protects=U3-19: on the staff pages of this piece no day, month or time is left as stored, none is written as how long ago it was, and no day moves with the reader's zone: a day the server sent as a day, and a day taken from a time by `utcDay`, read the same to a reader in Los Angeles and to one in Kolkata, and only a time of day is the reader's own;
+// fails_when=a page prints a day, a month or a time as stored, writes "N hours ago" or "yesterday", writes a day through a calendar object so that a reader west of UTC sees the day before or one east of it the day after, leaves a day or a month of the answers unwritten, or shows a time of day that is not in a `time` element with its UTC value;
+// no_claim=the answers are stubbed, and every text a person could have typed in them holds no digit, so a stored day in a subject or a memo is not tried: such text is shown as it came. A board packet's own page keeps its three days as stored and is not drawn, and the Bank and the Statements pages are the sibling piece's and join this list when the two are joined. Two zones are not every zone.
+test.each(PAGES.map((page) => [page.name, page] as const))(
+  "%s leaves no day as stored and moves none with the reader's zone",
+  async (_, page) => {
+    // In the zone of the run, Los Angeles.
+    const west = await read(page);
+    // And again for a reader in Kolkata.
+    zoneForThisTest("Asia/Kolkata");
+    const east = await read(page);
+
+    for (const [zone, shown] of [
+      ["America/Los_Angeles", west],
+      ["Asia/Kolkata", east],
+    ] as const) {
+      expect(shown.whole.length, zone).toBeGreaterThan(40);
+      expect(shown.whole, zone).not.toMatch(STORED);
+      expect(shown.whole, zone).not.toMatch(RELATIVE);
+      // Each day and month of the answers is there, in words.
+      for (const words of page.words) {
+        expect(shown.rest, `${zone}: ${words}`).toContain(words);
+      }
+      expect(shown.times, zone).toHaveLength(page.times);
+    }
+    // Everything but a time of day reads the same in both zones.
+    expect(east.rest).toBe(west.rest);
+    // A time of day is the reader's own, and its title is not.
+    for (const [place, time] of west.times.entries()) {
+      const other = east.times[place];
+      expect(time.text).toMatch(/ (AM|PM) P[SD]T$/);
+      expect(other?.text).toMatch(/ (AM|PM) GMT\+5:30$/);
+      expect(other?.text).not.toBe(time.text);
+      expect(time.title).toMatch(
+        /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} UTC$/,
+      );
+      expect(other?.title).toBe(time.title);
+      expect(other?.sent).toBe(time.sent);
+    }
+  },
+);
+
+// protects=the list above is the pages the spec names for U3-19, so that a page cannot drop out of it unseen;
+// fails_when=a page of the list is taken out, or one is drawn twice under two names;
+// no_claim=a page added to the app later is not seen here: whoever adds one adds it to the list.
+test("the pages drawn are the ones the spec names", () => {
+  expect(PAGES.map((page) => page.name)).toEqual([
+    "Today",
+    "Work",
+    "the Audit log",
+    "the list of runs",
+    "a run of an invoice's coding",
+    "a run of a questionnaire's draft",
+    "a run of a drafted report",
+    "the inbox with an email open",
+    "the questionnaires with a draft open",
+    "the questionnaires with a sheet open",
+    "the packets",
+    "the drafted reports",
+    "the owners",
+    "the documents",
+    "the vendors",
+    "a vendor's page",
+    "the close desk",
+    "Bills",
+    "a trial balance",
+  ]);
+  // Between them the pages show days, months and times.
+  expect(PAGES.flatMap((page) => page.words).length).toBeGreaterThan(40);
+  expect(PAGES.reduce((sum, page) => sum + page.times, 0)).toBe(11);
+});

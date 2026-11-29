@@ -139,7 +139,7 @@ function figure(page: Page, name: string) {
 /** The rows of the list whose status is Approved, in the list's order. */
 function approvedRows(page: Page): Locator {
   return page.locator("table.bills tbody tr").filter({
-    has: page.locator(".pill", { hasText: /^Approved$/ }),
+    has: page.locator(".pill", { hasText: /^To pay$/ }),
   });
 }
 
@@ -229,7 +229,7 @@ test("the bills that need a person are the world's, and paying asks first", asyn
     cents: toApprove.cents + toPay.cents,
   };
   for (const [name, expected] of [
-    ["Needs a person", waiting],
+    ["Unpaid", waiting],
     ["To approve", toApprove],
     ["To pay", toPay],
   ] as const) {
@@ -241,7 +241,7 @@ test("the bills that need a person are the world's, and paying asks first", asyn
     );
   }
   await expect(page.locator(".bill-figures dt")).toHaveText([
-    "Needs a person",
+    "Unpaid",
     "To approve",
     "To pay",
   ]);
@@ -252,7 +252,7 @@ test("the bills that need a person are the world's, and paying asks first", asyn
   const rows = page.locator("table.bills tbody tr");
   await expect(rows).toHaveCount(waiting.count);
   await expect(rows.locator(".pill", { hasText: /^Paid$/ })).toHaveCount(0);
-  await expect(rows.locator(".pill", { hasText: /^Open$/ })).toHaveCount(
+  await expect(rows.locator(".pill", { hasText: /^To approve$/ })).toHaveCount(
     toApprove.count,
   );
   await expect(approvedRows(page)).toHaveCount(toPay.count);
