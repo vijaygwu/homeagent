@@ -535,3 +535,34 @@ Run on 2026-11-28 on commit `cf41545`, which holds everything but this section, 
 No timing check failed, so none was run a second time. The photographs `02` to `11`, `23` and `30` to `33` of this run were looked at once more; they are as "The photographs" says.
 
 The commit after `cf41545` changes this file alone. `make down` was run last.
+
+## The two gates, after the join
+
+Run on 2026-11-28 on commit `484cf7f`, the joined tree with everything but this section, with the working tree as committed and `ANTHROPIC_API_KEY` exported empty, one command after the other by a script that stops at the first that fails. The server's tests ran in 4 workers, the gate's own number; another project's gate ran on the laptop at the same time. No container was killed, and no Docker setting was changed.
+
+| Command | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 51 |
+| `make up` | 0 | 22 |
+| `make check` | 0 | 1,463 |
+| `make check-prod` | 0 | 220 |
+| `make down` | 0 | 3 |
+
+`make check`, 24 minutes:
+
+- the two generated files are as committed; ruff "All checks passed!"; "462 files already formatted"; mypy "no issues found in 462 source files";
+- `server tests: 2206 collected, 2177 passed side by side, 29 passed one after another`: the side-by-side run "2177 passed in 923.76s", the marked ones "29 passed, 2177 deselected in 46.25s". The close desk's branch has 2,196, and this piece adds its 10. None failed side by side, none was skipped, and none was run a second time;
+- Biome: "Checked 104 files", no fixes applied; `tsc --noEmit` clean;
+- Vitest: **486 passed, in 31 files**: the close desk's 427 in 30, this piece's 57 with its one file, one more row of `ROUTES` for this piece's test of the header at every route, and the join's one new test;
+- the six check scripts, and after the browser files `scripts/check_close_desk.sh` and `scripts/check_close_desk_closed.sh`, each ended well;
+- Playwright: **39 passed** in the first run, one worker, in 42 seconds, and then **1 passed**, the close desk's own file, in 3 seconds;
+- **33 photographs** in `var/look/`, `01` to `33`, each written by this run: 31 by `zz-look.spec.ts` and `28` and `29` by the close desk's file. `29` of this run was looked at: the header says "Closed through January 2025" and "Open from February 2025" above the eight tabs, with **Close** marked.
+- the working tree was as committed after it.
+
+`make check-prod`: exit 0 in 220 seconds. The demo loaded in its 59 steps, the database held what the script says it must, eleven proposals waiting among it, and `web/e2e/smoke.spec.ts` passed in Chromium, 1 of 1. The working tree was as committed after it, and no container of the project `homeagent-u1-prod` was left.
+
+The commit after `484cf7f` changes this file alone.
+
+Not verified in the join: the gates on that last commit; `make check-years`; the join with the sibling, `u2`; the close desk's page by hand, at 390 by 844 and on paper, beyond what its own tests and the two photographs show; a rejection from the desk in a browser, which marks nothing for the header by the code and is held by no test; and the photographs of this run other than `29`: `28` and `29` were looked at as the dry run wrote them, and the others as the gate before the join did.
