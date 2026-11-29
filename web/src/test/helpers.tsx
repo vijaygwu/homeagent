@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 
@@ -92,6 +92,41 @@ export function stubLocation(pathname: string) {
   vi.stubGlobal("location", { pathname, assign });
   return assign;
 }
+
+/**
+ * Sets the machine's time zone for the length of the test that calls it,
+ * and puts back the one the run has, which `web/vite.config.ts` names. A
+ * time is written in the zone that holds when it is written, so a page
+ * drawn after this call reads as a reader in `zone` reads it.
+ *
+ * The tests run in Node, whose types the screens do not have, so what is
+ * used of `process` is described here.
+ */
+export function zoneForThisTest(zone: string): void {
+  const { env } = (
+    globalThis as unknown as {
+      process: { env: Record<string, string | undefined> };
+    }
+  ).process;
+  if (zoneBefore === null) {
+    // The first call of a test keeps the run's zone and puts it back when
+    // the test ends; a second call of the same test only changes the zone.
+    const before = { zone: env.TZ };
+    zoneBefore = before;
+    onTestFinished(() => {
+      if (before.zone === undefined) {
+        delete env.TZ;
+      } else {
+        env.TZ = before.zone;
+      }
+      zoneBefore = null;
+    });
+  }
+  env.TZ = zone;
+}
+
+// The zone a test began in, while that test has another; null otherwise.
+let zoneBefore: { zone: string | undefined } | null = null;
 
 export function renderAt(path: string, ui: ReactNode) {
   return render(

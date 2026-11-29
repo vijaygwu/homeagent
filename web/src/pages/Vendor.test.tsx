@@ -334,8 +334,8 @@ test.each([
     EVERGREEN.totals,
     [
       ["Billed", "18,750.00", "7 bills"],
-      ["Paid", "12,500.00", "3 paid"],
-      ["Waiting", "6,250.00", "2 open, 2 approved"],
+      ["Paid", "12,500.00", "3 bills"],
+      ["Unpaid", "6,250.00", "2 bills to approve, 2 bills to pay"],
       ["Days to pay", "26", "average of 3 paid bills"],
     ],
   ],
@@ -351,8 +351,8 @@ test.each([
     },
     [
       ["Billed", "1,058.74", "1 bill"],
-      ["Paid", "1,058.74", "1 paid"],
-      ["Waiting", "0.00", "0 open, 0 approved"],
+      ["Paid", "1,058.74", "1 bill"],
+      ["Unpaid", "0.00", "0 bills to approve, 0 bills to pay"],
       ["Days to pay", "0", "average of 1 paid bill"],
     ],
   ],
@@ -371,8 +371,8 @@ test.each([
     },
     [
       ["Billed", "2,318.71", "2 bills"],
-      ["Paid", "0.00", "0 paid"],
-      ["Waiting", "2,318.71", "1 open, 1 approved"],
+      ["Paid", "0.00", "0 bills"],
+      ["Unpaid", "2,318.71", "1 bill to approve, 1 bill to pay"],
       ["Days to pay", "—", "no paid bill yet"],
     ],
   ],
@@ -381,8 +381,8 @@ test.each([
     NO_BILL,
     [
       ["Billed", "0.00", "0 bills"],
-      ["Paid", "0.00", "0 paid"],
-      ["Waiting", "0.00", "0 open, 0 approved"],
+      ["Paid", "0.00", "0 bills"],
+      ["Unpaid", "0.00", "0 bills to approve, 0 bills to pay"],
       ["Days to pay", "—", "no paid bill yet"],
     ],
   ],
@@ -453,7 +453,7 @@ test("the three tables, their columns and their words", async () => {
     "Bills",
     "Billed",
     "Paid",
-    "Waiting",
+    "Unpaid",
     "Days to pay",
   ]);
   expect(rowsOf(byAssociation)).toEqual([
@@ -473,9 +473,9 @@ test("the three tables, their columns and their words", async () => {
 
   expect(headersOf(byMonth)).toEqual(["Month", "Billed", "Paid"]);
   expect(rowsOf(byMonth)).toEqual([
-    ["2025-03", "6,250.00", ""],
-    ["2025-02", "", "12,500.00"],
-    ["2025-01", "12,500.00", ""],
+    ["March 2025", "6,250.00", ""],
+    ["February 2025", "", "12,500.00"],
+    ["January 2025", "12,500.00", ""],
   ]);
   expect(within(byMonth).queryByRole("link")).toBeNull();
 
@@ -492,37 +492,37 @@ test("the three tables, their columns and their words", async () => {
   ]);
   expect(rowsOf(bills)).toEqual([
     [
-      "2025-03-12",
+      "Mar 12, 2025",
       "Baker Condominiums",
       "LS-2025-001",
       "March mowing",
       "Operating",
       "625.00",
-      "Open",
+      "To approve",
       "",
       "",
     ],
     [
-      "2025-03-10",
+      "Mar 10, 2025",
       "Abbott Townhomes",
       "LS-2025-002",
       "Tree removal",
       "Reserve",
       "2,500.00",
-      "Approved",
-      "2025-03-11",
+      "To pay",
+      "Mar 11, 2025",
       "",
     ],
     [
-      "2025-01-20",
+      "Jan 20, 2025",
       "Abbott Townhomes",
       "LS-2025-003",
       "January mowing",
       "Operating",
       "12,500.00",
       "Paid",
-      "2025-02-01",
-      "2025-02-15",
+      "Feb 1, 2025",
+      "Feb 15, 2025",
     ],
   ]);
   // A state is a pill and nothing else, as on the bills page: Open and
@@ -535,14 +535,14 @@ test("the three tables, their columns and their words", async () => {
     expect(cell?.firstElementChild?.textContent).toBe(cell?.textContent);
     return cell?.firstElementChild?.className;
   });
-  expect(pills).toEqual(["pill blue", "pill blue", "pill green"]);
+  expect(pills).toEqual(["pill amber", "pill amber", "pill green"]);
 
   // The filter stands at All, and nothing more is offered.
   const filter = screen.getByLabelText("Status") as HTMLSelectElement;
   expect(filter.value).toBe("");
   expect(
     Array.from(filter.options).map((option) => option.textContent),
-  ).toEqual(["All", "Open", "Approved", "Paid"]);
+  ).toEqual(["All", "To approve", "To pay", "Paid"]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   expect(seen()).toEqual([DETAIL, `${BILLS}?limit=50`]);
 });
@@ -572,7 +572,7 @@ test("the filter is kept in the address, and Load more asks with the cursor and 
   expect(address()).toBe(PAGE);
 
   const filter = () => screen.getByLabelText("Status") as HTMLSelectElement;
-  await userEvent.selectOptions(filter(), "Approved");
+  await userEvent.selectOptions(filter(), "To pay");
   await vi.waitFor(() => expect(rowsOf(table())).toHaveLength(1));
   expect(address()).toBe(`${PAGE}?status=approved`);
   expect(filter().value).toBe("approved");
@@ -585,7 +585,7 @@ test("the filter is kept in the address, and Load more asks with the cursor and 
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
 
   // A filter that finds none: the card says so, and holds no table.
-  await userEvent.selectOptions(filter(), "Open");
+  await userEvent.selectOptions(filter(), "To approve");
   const none = await screen.findByText("No bills to show.");
   expect(none.parentElement?.className).toBe("table-card");
   expect(screen.queryByRole("table", { name: "Bills" })).toBeNull();

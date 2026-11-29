@@ -213,7 +213,7 @@ test("an accountant closes a month from the close desk with one press", async ({
     page.getByRole("region", { name: MONTH, exact: true }),
   ).toBeVisible();
   const waiting = card(page);
-  await expect(waiting.locator(".close-head .pill")).toHaveText("Waiting");
+  await expect(waiting.locator(".close-head .pill")).toHaveText("To decide");
 
   // Each account: the statement's closing balance and number of lines and
   // the amount to record, as events.jsonl has them, and In balance.
@@ -266,7 +266,7 @@ test("an accountant closes a month from the close desk with one press", async ({
   await expect(steps).toHaveCount(7);
   for (const [index, words] of STEPS.entries()) {
     await expect(steps.nth(index).locator("td").nth(1)).toHaveText(words);
-    await expect(steps.nth(index).locator(".pill")).toHaveText("Proposed");
+    await expect(steps.nth(index).locator(".pill")).toHaveText("To decide");
   }
   await expect(steps.nth(1).locator("td").nth(3)).toHaveText(operating.item);
   await expect(steps.nth(4).locator("td").nth(3)).toHaveText(reserve.item);

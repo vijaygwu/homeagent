@@ -147,7 +147,7 @@ test("test_packet_page_sections", async () => {
     ]),
   ).toEqual([
     // The one link, back to the packet's list, and no other.
-    ["Packets", PACKETS],
+    ["Board packets", PACKETS],
   ]);
   const print = links.nextElementSibling as HTMLElement;
   expect([print.tagName, print.textContent]).toEqual(["BUTTON", "Print"]);
@@ -958,7 +958,7 @@ function withoutPacket(container: HTMLElement): Element {
     ]),
   ).toEqual([
     // The one link, back to the packet's list, and no other.
-    ["Packets", PACKETS],
+    ["Board packets", PACKETS],
   ]);
   expect(screen.queryByRole("button", { name: "Print" })).toBeNull();
   expect(screen.queryByRole("region")).toBeNull();
@@ -1069,7 +1069,9 @@ test("says there is no such packet for a 404 and for another association's packe
   ]);
   expect(outer.children[0]?.textContent).toBe("Board packet");
   expect(
-    within(outer).getByRole("link", { name: "Packets" }).getAttribute("href"),
+    within(outer)
+      .getByRole("link", { name: "Board packets" })
+      .getAttribute("href"),
   ).toBe(`/associations/${other}/board-packets`);
   expect(screen.queryByText("Abbott Townhomes")).toBeNull();
   expect(screen.queryByRole("region")).toBeNull();

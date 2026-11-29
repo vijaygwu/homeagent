@@ -252,18 +252,18 @@ test("each kind that has items is a card, and each item a row of four", async ()
       rows: [
         {
           cells: [
-            "record_vendor_invoice",
+            "Record a bill",
             "Proposed by Invoice agent",
-            "2025-03-11",
+            "Mar 11, 2025",
             "Abbott Townhomes",
           ],
           link: "/invoices",
         },
         {
           cells: [
-            "create_vendor",
+            "Add a vendor",
             "Proposed by Onboarding agent",
-            "2025-03-12",
+            "Mar 12, 2025",
             "Audit log",
           ],
           link: "/audit",
@@ -276,8 +276,8 @@ test("each kind that has items is a card, and each item a row of four", async ()
         {
           cells: [
             "Invoice DEMO-0002",
-            "no association is named",
-            "2025-03-01",
+            "Needs a person: no association is named",
+            "Mar 1, 2025",
             "Invoice inbox",
           ],
           link: "/invoices",
@@ -286,7 +286,7 @@ test("each kind that has items is a card, and each item a row of four", async ()
           cells: [
             "(no subject)",
             "Not coded yet",
-            "2025-03-02",
+            "Mar 2, 2025",
             "Invoice inbox",
           ],
           link: "/invoices",
@@ -300,7 +300,7 @@ test("each kind that has items is a card, and each item a row of four", async ()
           cells: [
             "Greenway Lawn Care",
             "DEMO-0001 · 1,250.00",
-            "2025-03-03",
+            "Mar 3, 2025",
             "Abbott Townhomes",
           ],
           link: `${under}/bills?status=open`,
@@ -314,7 +314,7 @@ test("each kind that has items is a card, and each item a row of four", async ()
           cells: [
             "Hart Plumbing",
             "INV-7 · 1,482.00",
-            "2025-02-03",
+            "Feb 3, 2025",
             "Baker Condominiums",
           ],
           link: `${underOther}/bills?status=approved`,
@@ -323,7 +323,7 @@ test("each kind that has items is a card, and each item a row of four", async ()
           cells: [
             "Hart Plumbing",
             "INV-8 · 0.05",
-            "2025-02-04",
+            "Feb 4, 2025",
             "Abbott Townhomes",
           ],
           link: `${under}/bills?status=approved`,
@@ -337,8 +337,8 @@ test("each kind that has items is a card, and each item a row of four", async ()
         {
           cells: [
             "Operating account",
-            "2025-03 Not reconciled",
-            "2025-03-01",
+            "March 2025 Not reconciled",
+            "Mar 1, 2025",
             "Abbott Townhomes",
           ],
           link: `${under}/bank?account=${ACCOUNT_ID}&period=2025-03`,
@@ -346,8 +346,8 @@ test("each kind that has items is a card, and each item a row of four", async ()
         {
           cells: [
             "Reserve account",
-            "2025-04 Needs reconciling again",
-            "2025-04-01",
+            "April 2025 Needs reconciling again",
+            "Apr 1, 2025",
             "Baker Condominiums",
           ],
           link: `${underOther}/bank?account=${ACCOUNT_ID}&period=2025-04`,
@@ -359,9 +359,9 @@ test("each kind that has items is a card, and each item a row of four", async ()
       rows: [
         {
           cells: [
-            "2025-05",
+            "May 2025",
             "Every bank account is reconciled",
-            "2025-05-01",
+            "May 1, 2025",
             "Baker Condominiums",
           ],
           link: `${underOther}/trial-balance?period=2025-05`,
@@ -373,9 +373,9 @@ test("each kind that has items is a card, and each item a row of four", async ()
       rows: [
         {
           cells: [
-            "2025-02",
+            "February 2025",
             "Closed, with no packet",
-            "2025-02-01",
+            "Feb 1, 2025",
             "Abbott Townhomes",
           ],
           link: `${under}/board-packets`,
@@ -447,7 +447,7 @@ test("with no association the page offers Mine and All, and says when nothing wa
   );
   renderAt("/work?scope=all", <App />);
   const shown = await screen.findByRole("main");
-  expect(await within(shown).findByText("2025-05")).toBeTruthy();
+  expect(await within(shown).findByText("May 2025")).toBeTruthy();
   expect(second.seen()[2]).toBe("GET /api/work/queue?scope=all");
   expect(cards(shown).map((card) => card.heading)).toEqual([
     "Months ready to close 1",
@@ -503,7 +503,7 @@ test("with an association the page shows its work alone, and leads back to all w
       "Bills to approve 1",
       "Greenway Lawn Care",
       "DEMO-0001 · 1,250.00",
-      "2025-03-10",
+      "Mar 10, 2025",
       "Abbott Townhomes",
     ].join(""),
   );
@@ -638,7 +638,7 @@ test("a waiting draft's row leads to the page where it is decided", async () => 
   renderAt("/work?scope=all", <App />);
   const main = await screen.findByRole("main");
   expect(
-    await within(main).findByText("finalize_lender_questionnaire"),
+    await within(main).findByText("Finalize a lender questionnaire"),
   ).toBeTruthy();
 
   expect(cards(main)).toEqual([
@@ -647,18 +647,18 @@ test("a waiting draft's row leads to the page where it is decided", async () => 
       rows: [
         {
           cells: [
-            "finalize_lender_questionnaire",
+            "Finalize a lender questionnaire",
             "Proposed by Lender questionnaire agent",
-            "2025-03-11",
+            "Mar 11, 2025",
             "Abbott Townhomes",
           ],
           link: `/questionnaires/${QUESTIONNAIRE_ID}`,
         },
         {
           cells: [
-            "make_board_packet",
+            "Make a board packet",
             "Proposed by Board report agent",
-            "2025-03-12",
+            "Mar 12, 2025",
             "Baker Condominiums",
           ],
           link: `/associations/${OTHER_ID}/board-packets/reports`,
@@ -673,13 +673,13 @@ test("a waiting draft's row leads to the page where it is decided", async () => 
       "Work",
       "MineAll",
       "Proposals to decide 2",
-      "finalize_lender_questionnaire",
+      "Finalize a lender questionnaire",
       "Proposed by Lender questionnaire agent",
-      "2025-03-11",
+      "Mar 11, 2025",
       "Abbott Townhomes",
-      "make_board_packet",
+      "Make a board packet",
       "Proposed by Board report agent",
-      "2025-03-12",
+      "Mar 12, 2025",
       "Baker Condominiums",
     ].join(""),
   );
@@ -717,4 +717,153 @@ test.each([
   expect(within(side).getAllByRole("link")).toHaveLength(8);
   expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
   expect(screen.getAllByRole("main")).toHaveLength(1);
+});
+
+// --- One set of words (docs/specs/u3-one-set-of-words.md) ----------------
+
+// protects=U3-21: on Work the reason an agent stopped is framed as the inbox frames it, "Needs a person: " and then the stored text, which stands in an element of its own and is shown character for character, as text;
+// fails_when=a reason stands alone in its cell, the frame is missing or reworded, the stored text is given a capital letter, a full stop or other words by the page, it shares its element with the frame so that it cannot be found by its own characters, or markup in it is drawn as markup; or an email that was not coded yet gains the frame;
+// no_claim=the answer is stubbed. Whole sentences for the stand-in's reasons are the server's, and a later piece's.
+test("a reason follows Needs a person, in an element of its own, as it was stored", async () => {
+  const reasons = [
+    "no association is named",
+    "<script>alert(1)</script>",
+    "The model's reply did not have the fields a coding needs.",
+    "  two  spaces, and an end with no stop ",
+  ];
+  stubQueue(
+    queue({
+      invoice_email: {
+        items: [
+          ...reasons.map((reason, place) =>
+            item({
+              title: `Invoice R-${place}`,
+              reason,
+              target: target("invoices"),
+            }),
+          ),
+          item({ title: "Invoice R-9", target: target("invoices") }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Invoice R-0");
+
+  const rows = Array.from(main.querySelectorAll("tbody tr"));
+  expect(rows).toHaveLength(5);
+  for (const [place, reason] of reasons.entries()) {
+    const detail = rows[place]?.children[1];
+    // The stored text, in an element that holds it and nothing else.
+    const own = detail?.querySelectorAll("span.work-reason");
+    expect(own).toHaveLength(1);
+    expect(own?.[0]?.textContent, reason).toBe(reason);
+    expect(own?.[0]?.children, reason).toHaveLength(0);
+    // The frame before it, and nothing after it.
+    expect(detail?.textContent, reason).toBe(`Needs a person: ${reason}`);
+    // A state inside a sentence is no pill.
+    expect(detail?.querySelector(".pill"), reason).toBeNull();
+  }
+  // Found by its own characters, each of them as stored.
+  expect(within(main).getByText("no association is named").tagName).toBe(
+    "SPAN",
+  );
+  expect(within(main).queryByText("No association is named")).toBeNull();
+  expect(within(main).getByText("<script>alert(1)</script>")).toBeTruthy();
+  expect(main.querySelector("script")).toBeNull();
+  // An email that was not coded yet has no reason and no frame.
+  expect(rows[4]?.children[1]?.textContent).toBe("Not coded yet");
+  expect(rows[4]?.querySelector(".work-reason")).toBeNull();
+});
+
+// protects=U3-4 and U3-18: on Work a proposal begins its row with the plain phrase of its command, as a thing proposed, and every day and every month of a row is written in words;
+// fails_when=a proposal's title is printed as it came, the done phrase is shown for a thing that waits, a command the table lacks is printed with its underscores, or a row's day or month is shown as stored;
+// no_claim=the answer is stubbed; the hosted demo is where proposals wait in the world.
+test("a proposal reads its command's phrase, and a row's day and month are in words", async () => {
+  const proposals: [string, string][] = [
+    ["record_vendor_invoice", "Record a bill"],
+    ["create_vendor", "Add a vendor"],
+    ["finalize_lender_questionnaire", "Finalize a lender questionnaire"],
+    ["make_board_packet", "Make a board packet"],
+    ["close_period", "Close a month"],
+    // A name the table does not hold is never printed as stored.
+    ["some_new_thing", "Some new thing"],
+  ];
+  stubQueue(
+    queue({
+      proposal: {
+        items: proposals.map(([title], place) =>
+          item({
+            association: ABBOTT,
+            date: `2025-0${place + 1}-0${place + 1}`,
+            title,
+            agent: "Invoice agent",
+            target: target("audit"),
+          }),
+        ),
+      },
+      month_to_close: {
+        items: [
+          item({
+            association: BAKER,
+            date: "2025-12-31",
+            period: "2025-12",
+            target: target("trial-balance", {
+              association_id: OTHER_ID,
+              period: "2025-12",
+            }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Record a bill");
+
+  expect(cards(main)).toEqual([
+    {
+      heading: "Proposals to decide 6",
+      rows: proposals.map(([, phrase], place) => ({
+        cells: [
+          phrase,
+          "Proposed by Invoice agent",
+          [
+            "Jan 1, 2025",
+            "Feb 2, 2025",
+            "Mar 3, 2025",
+            "Apr 4, 2025",
+            "May 5, 2025",
+            "Jun 6, 2025",
+          ][place],
+          "Abbott Townhomes",
+        ],
+        link: "/audit",
+      })),
+    },
+    {
+      heading: "Months ready to close 1",
+      rows: [
+        {
+          cells: [
+            "December 2025",
+            "Every bank account is reconciled",
+            "Dec 31, 2025",
+            "Baker Condominiums",
+          ],
+          // The address keeps the month as stored.
+          link: `/associations/${OTHER_ID}/trial-balance?period=2025-12`,
+        },
+      ],
+    },
+  ]);
+  // The row's first cell is its heading, and holds the phrase alone.
+  expect(
+    Array.from(main.querySelectorAll("th.work-what")).map(
+      (cell) => cell.textContent,
+    ),
+  ).toEqual([...proposals.map(([, phrase]) => phrase), "December 2025"]);
+  expect(main.textContent).not.toContain("_");
+  expect(main.textContent).not.toMatch(/[0-9]{4}-[0-9]{2}/);
 });

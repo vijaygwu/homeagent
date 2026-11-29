@@ -101,7 +101,7 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(rows).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
   const statuses = rows.locator(`td:nth-child(${STATUS_COLUMN + 1})`);
-  await expect(statuses.filter({ hasText: /^Drafted$/ })).toHaveCount(1);
+  await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(1);
   await expect(statuses.filter({ hasText: /^New$/ })).toHaveCount(1);
   await expect(
     rows.locator(`td:nth-child(${QUESTIONS_COLUMN + 1})`),
@@ -109,7 +109,7 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
 
   // Open the drafted one, which is the one of `assoc-001`.
   const drafted = rows.filter({
-    has: page.getByRole("cell", { name: "Drafted", exact: true }),
+    has: page.getByRole("cell", { name: "To decide", exact: true }),
   });
   await expect(
     drafted.getByRole("cell", { name: association, exact: true }),
@@ -121,15 +121,15 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   const field = (term: string) =>
     detail.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("+ dd");
   await expect(field("Association")).toHaveText(association);
-  await expect(field("Received")).toHaveText("2025-03-10");
-  await expect(field("Status")).toHaveText("Drafted");
+  await expect(field("Received")).toHaveText("Mar 10, 2025");
+  await expect(field("Status")).toHaveText("To decide");
 
   // Five questions, each with its label and its value, and the month the
   // figures are of.
   const answers = detail.locator(".answer");
   await expect(answers).toHaveCount(5);
   await expect(
-    detail.getByText("Figures as of 2025-02-28", { exact: true }),
+    detail.getByText("Figures as of Feb 28, 2025", { exact: true }),
   ).toBeVisible();
   for (const [index, expected] of DRAFTED.entries()) {
     const answer = answers.nth(index);
@@ -169,7 +169,9 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(detail.getByRole("alert")).toHaveCount(0);
   await expect(
     detail.getByText(
-      new RegExp(`^Finalized \\d{4}-\\d{2}-\\d{2} by ${MANAGER_EMAIL}$`),
+      new RegExp(
+        `^Finalized [A-Z][a-z]{2} \\d{1,2}, \\d{4} by ${MANAGER_EMAIL}$`,
+      ),
     ),
   ).toBeVisible();
   const sheet = detail.locator(".answer-sheet");
@@ -188,12 +190,12 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
     await expect(answer.locator(".value")).toHaveText(expected.value ?? "");
   }
   await expect(
-    sheet.getByText("Figures as of 2025-02-28", { exact: true }),
+    sheet.getByText("Figures as of Feb 28, 2025", { exact: true }),
   ).toBeVisible();
   await expect(detail.getByRole("button")).toHaveText(["Print"]);
   await expect(detail.locator("select, textarea, input")).toHaveCount(0);
   await expect(statuses.filter({ hasText: /^Finalized$/ })).toHaveCount(1);
-  await expect(statuses.filter({ hasText: /^Drafted$/ })).toHaveCount(0);
+  await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
   expect(posted).toEqual(["finalize_lender_questionnaire", "reject_proposal"]);
 
   // On paper the list, the form, the page's links and the button are not,
@@ -243,7 +245,7 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
     .fill(
       "How many units are in the project?\n\nIs the association a party to any pending litigation?",
     );
-  await form.getByRole("button", { name: "Take in" }).click();
+  await form.getByRole("button", { name: "Add questionnaire" }).click();
 
   await expect(rows).toHaveCount(3);
   const taken = rows.filter({

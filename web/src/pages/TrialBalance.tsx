@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
+import { MONTH, pillClass } from "../states";
 
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
@@ -450,14 +451,12 @@ export function TrialBalance() {
               Next month
             </Link>
           )}
+          {/* The month's state, in the words and the colour of the one
+              table. */}
           <span
-            className={
-              data.period.status === "closed"
-                ? "period-status pill green"
-                : "period-status pill blue"
-            }
+            className={`period-status ${pillClass(MONTH[data.period.status])}`}
           >
-            {data.period.status === "closed" ? "Closed" : "Open"}
+            {MONTH[data.period.status].text}
           </span>
         </div>
         {data.funds.map((fund) => (

@@ -1,13 +1,17 @@
 // What waits for a person, by kind (docs/specs/m2-2-work-in-view.md): a
 // staff member's own work, everybody's, or one association's. It reads
 // GET /api/work/queue and writes nothing. An item arrives as names and
-// values; this page words it, with the words the other pages have.
+// values; this page words it, with the words the other pages have: a
+// command by its phrase, a state by the one table, a day and a month in
+// words (docs/specs/u3-one-set-of-words.md).
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { commandPhrase } from "../commands";
+import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
-import { RECONCILIATION_TEXT } from "./Bank";
+import { EMAIL, pillClass, RECONCILIATION } from "../states";
 import { ScopeLinks, scopeOf } from "./Today";
 
 type Queue = components["schemas"]["QueueOut"];
@@ -56,10 +60,15 @@ export function addressOf(target: Target): string {
 /** What an item is. */
 function what(kind: Kind, item: Item): string {
   if (kind === "month_to_close" || kind === "packet_to_make") {
-    return item.period ?? "";
+    return monthInWords(item.period ?? "");
   }
   if (kind === "invoice_email") {
     return item.title ?? "(no subject)";
+  }
+  if (kind === "proposal") {
+    // A proposal's title is its command's name: the page writes the
+    // command's phrase, as a thing proposed, and never the name.
+    return commandPhrase(item.title ?? "", "proposed");
   }
   return item.title ?? "";
 }
@@ -70,7 +79,19 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "proposal":
       return <>Proposed by {item.agent}</>;
     case "invoice_email":
-      return <>{item.reason ?? "Not coded yet"}</>;
+      if (item.reason === null) {
+        return <>Not coded yet</>;
+      }
+      return (
+        // A reason is the stored text, framed as the inbox frames it. It
+        // stands in an element of its own and is shown character for
+        // character, as text: nothing here changes its case, its end or
+        // its words.
+        <>
+          {EMAIL.needs_person.text}:{" "}
+          <span className="work-reason">{item.reason}</span>
+        </>
+      );
     case "bill_to_approve":
     case "bill_to_pay":
       return (
@@ -81,15 +102,15 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
           <span className="nowrap">{formatCents(item.amount_cents ?? 0)}</span>
         </>
       );
-    case "bank_to_reconcile":
+    case "bank_to_reconcile": {
+      const state = RECONCILIATION[item.reconciliation ?? "none"];
       return (
         <>
-          {item.period}{" "}
-          <span className="pill amber">
-            {RECONCILIATION_TEXT[item.reconciliation ?? "none"]}
-          </span>
+          {monthInWords(item.period ?? "")}{" "}
+          <span className={pillClass(state)}>{state.text}</span>
         </>
       );
+    }
     case "month_to_close":
       return <>Every bank account is reconciled</>;
     case "packet_to_make":
@@ -137,7 +158,7 @@ function KindCard({ kind }: { kind: KindOfWork }) {
               <td>
                 <Detail kind={kind.kind} item={item} />
               </td>
-              <td>{item.date}</td>
+              <td>{dayInWords(item.date)}</td>
               <td>
                 <Link className="row-link" to={addressOf(item.target)}>
                   {linkText(item)}

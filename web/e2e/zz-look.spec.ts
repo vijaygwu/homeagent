@@ -11,13 +11,16 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// thirty-five screens, five of them in a window of 390 by 844 (`26`,
-// `27`, `32`, `36` and `37`) and the others at 1440 by 960, written to
-// var/look/ at the top of the repository, over what is there. The numbers
-// `28` and `29` are the close desk's, which its own file writes; `30` to
-// `33` are those of the association in view, and `34` to `37` those of
-// the Bills page and the Trial balance page
-// (docs/specs/u2-bills-and-trial-balance.md, U2-25). The look is judged
+// thirty-nine screens, six of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37` and `41`) and the others at 1440 by 960, written
+// to var/look/ at the top of the repository, over what is there. The
+// numbers `28` and `29` are the close desk's, which its own file writes;
+// `30` to `33` are those of the association in view, `34` to `37` those
+// of the Bills page and the Trial balance page
+// (docs/specs/u2-bills-and-trial-balance.md, U2-25), and `38` to `41`
+// those of the one set of words (docs/specs/u3-one-set-of-words.md,
+// U3-25). Every photograph is taken in the zone of Los Angeles, so that
+// it shows a time of day as a reader there sees it. The look is judged
 // by eye from them; no test compares pictures. Of a screen this file
 // checks no more than that
 // it shows its heading. Its name puts it after the files that change the
@@ -63,12 +66,19 @@ const NAMES = [
   "35-trial-balance-entries",
   "36-bills-small",
   "37-trial-balance-small",
+  "38-audit-log-outcomes",
+  "39-work-proposals",
+  "40-inbox-states",
+  "41-audit-log-small",
 ];
 
 // The photographs this run has taken, by name.
 const taken: string[] = [];
 
-test.use({ viewport: { width: 1440, height: 960 } });
+test.use({
+  viewport: { width: 1440, height: 960 },
+  timezoneId: "America/Los_Angeles",
+});
 
 /** Photograph the window as it is, into var/look/ under `name`. */
 async function photograph(page: Page, name: string) {
@@ -493,7 +503,7 @@ test("photographs the confirmation, an account's entries and the two pages on a 
   await page.goto(`${under}/bills`);
   await expect(heading("Bills")).toBeVisible();
   const approved = page.locator("table.bills tbody tr").filter({
-    has: page.locator(".pill", { hasText: /^Approved$/ }),
+    has: page.locator(".pill", { hasText: /^To pay$/ }),
   });
   await approved.first().waitFor();
   await approved.nth(0).getByRole("checkbox").check();
@@ -553,6 +563,289 @@ test("photographs the confirmation, an account's entries and the two pages on a 
   await headerShows(page, association);
   await photograph(page, "37-trial-balance-small");
 
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// What the three stubbed pages of the one set of words are answered with:
+// made-up values, written here. No name, address or number is a real one.
+const STUB_ASSOCIATION = "01960000-0000-7000-8000-0000000000a1";
+const STUB_ID = (number: number) =>
+  `01960000-0000-7000-8000-${String(number).padStart(12, "0")}`;
+
+// One entry of the log for each of the seven ways a call ends, newest
+// first, a minute apart on the evening of one day in Los Angeles.
+const STUB_ENTRIES = [
+  ["executed", "make_board_packet", "manager@example.com", "staff"],
+  ["proposed", "record_vendor_invoice", "Invoice agent", "agent"],
+  ["held_over_cap", "pay_vendor_bill", "Payments agent", "agent"],
+  [
+    "blocked_off",
+    "finalize_lender_questionnaire",
+    "Lender questionnaire agent",
+    "agent",
+  ],
+  ["denied_permission", "approve_vendor_bill", "viewer@example.com", "staff"],
+  [
+    "rejected_invalid",
+    "record_owner_payment",
+    "accountant@example.com",
+    "staff",
+  ],
+  ["failed", "reconcile_bank_account", "system", "system"],
+].map(([outcome, command, actor, type], place) => ({
+  id: STUB_ID(100 + place),
+  occurred_at: `2026-12-02T02:${String(40 - place).padStart(2, "0")}:07.000000Z`,
+  association_id: place === 6 ? null : STUB_ASSOCIATION,
+  association_name: place === 6 ? null : "Alder Homeowners Association",
+  actor_type: type,
+  actor_id: type === "system" ? null : STUB_ID(200 + place),
+  actor_label: actor,
+  command_name: command,
+  payload: {},
+  outcome,
+  proposal_id: null,
+  error_code: null,
+  error_detail: null,
+}));
+
+const stubTarget = (page: string, fields: Record<string, string> = {}) => ({
+  page,
+  association_id: null,
+  period: null,
+  bank_account_id: null,
+  status: null,
+  questionnaire_id: null,
+  ...fields,
+});
+const stubItem = (fields: Record<string, unknown>) => ({
+  association: {
+    id: STUB_ASSOCIATION,
+    name: "Alder Homeowners Association",
+  },
+  date: "2025-03-10",
+  title: null,
+  agent: null,
+  reason: null,
+  invoice_number: null,
+  amount_cents: null,
+  period: null,
+  reconciliation: null,
+  ...fields,
+});
+// Items of all seven kinds, three proposals among them.
+const STUB_WORK: Record<string, Record<string, unknown>[]> = {
+  proposal: [
+    stubItem({
+      date: "2025-03-12",
+      title: "record_vendor_invoice",
+      agent: "Invoice agent",
+      target: stubTarget("invoices"),
+    }),
+    stubItem({
+      date: "2025-03-11",
+      title: "finalize_lender_questionnaire",
+      agent: "Lender questionnaire agent",
+      target: stubTarget("questionnaire", { questionnaire_id: STUB_ID(301) }),
+    }),
+    stubItem({
+      date: "2025-03-10",
+      title: "make_board_packet",
+      agent: "Board report agent",
+      target: stubTarget("board-reports", {
+        association_id: STUB_ASSOCIATION,
+      }),
+    }),
+  ],
+  invoice_email: [
+    stubItem({
+      association: null,
+      title: "Invoice for the pool service",
+      reason: "no association has the name on the Bill to line",
+      target: stubTarget("invoices"),
+    }),
+    stubItem({
+      association: null,
+      title: "Statement of account",
+      target: stubTarget("invoices"),
+    }),
+  ],
+  bill_to_approve: [
+    stubItem({
+      title: "Greenway Lawn Care",
+      invoice_number: "GW-1002",
+      amount_cents: 125000,
+      target: stubTarget("bills", {
+        association_id: STUB_ASSOCIATION,
+        status: "open",
+      }),
+    }),
+  ],
+  bill_to_pay: [
+    stubItem({
+      date: "2025-02-18",
+      title: "Hart Plumbing",
+      invoice_number: "HP-0417",
+      amount_cents: 148200,
+      target: stubTarget("bills", {
+        association_id: STUB_ASSOCIATION,
+        status: "approved",
+      }),
+    }),
+  ],
+  bank_to_reconcile: [
+    stubItem({
+      date: "2025-03-01",
+      title: "Operating account",
+      period: "2025-03",
+      reconciliation: "stale",
+      target: stubTarget("bank", {
+        association_id: STUB_ASSOCIATION,
+        period: "2025-03",
+        bank_account_id: STUB_ID(302),
+      }),
+    }),
+  ],
+  month_to_close: [
+    stubItem({
+      date: "2025-03-01",
+      period: "2025-03",
+      target: stubTarget("trial-balance", {
+        association_id: STUB_ASSOCIATION,
+        period: "2025-03",
+      }),
+    }),
+  ],
+  packet_to_make: [
+    stubItem({
+      date: "2025-02-01",
+      period: "2025-02",
+      target: stubTarget("board-packets", {
+        association_id: STUB_ASSOCIATION,
+      }),
+    }),
+  ],
+};
+
+// One email of each of the five states.
+const STUB_EMAILS = [
+  ["new", "Invoice for the pool service"],
+  ["proposed", "Invoice GW-1002"],
+  ["needs_person", "Statement of account"],
+  ["approved", "Invoice HP-0417"],
+  ["rejected", "A second copy of an invoice"],
+].map(([status, subject], place) => ({
+  id: STUB_ID(400 + place),
+  from_address: "billing@example.com",
+  subject,
+  received_date: `2025-03-1${place}`,
+  status,
+}));
+
+/**
+ * Answer one reading of a page from a body written here. Any other request
+ * the page makes goes to the server as it is. The answer is given to a GET
+ * of exactly that path, whatever it asks for after the path.
+ */
+async function answer(page: Page, path: string, body: unknown) {
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fulfill({ status: 500, body: "not answered" });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(body),
+      });
+    },
+  );
+}
+
+// protects=U3-25: the founder can look at every way a call ends, the red ones among them, at a card of proposals in words, at the five states of an email, and at the Audit log on a telephone, as they are drawn for a reader in Los Angeles;
+// fails_when=one of the four does not show its heading or what it is photographed for, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. The first three are drawn from answers written in this file, made-up values that no world holds: the world after `make check` has no refused call and no proposal that waits. The fourth is the world's own log.
+test("photographs the outcomes, the proposals, the states of an email and the Audit log on a telephone", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  await signInAsAdmin(page);
+
+  // The Audit log, with its one reading answered here: seven entries, one
+  // of each outcome, four of them red.
+  await answer(page, "/api/audit", { items: STUB_ENTRIES, next_cursor: null });
+  await page.goto("/audit");
+  await expect(heading("Audit log")).toBeVisible();
+  await expect(main.locator("table.audit tbody tr")).toHaveCount(7);
+  await expect(main.locator("table.audit .pill")).toHaveText([
+    "Done",
+    "Proposed",
+    "Held: over the spend cap",
+    "Refused: turned off for agents",
+    "Refused: not allowed",
+    "Refused: not valid",
+    "Failed",
+  ]);
+  await expect(main.locator("table.audit .pill.red")).toHaveCount(4);
+  await expect(main.locator("table.audit tbody time").first()).toHaveText(
+    "Dec 1, 2026, 6:40:07 PM PST",
+  );
+  await photograph(page, "38-audit-log-outcomes");
+
+  // Work, with its one reading answered here: items of all seven kinds,
+  // three proposals among them.
+  await answer(page, "/api/work/queue", {
+    scope: "all",
+    association: null,
+    kinds: Object.entries(STUB_WORK).map(([kind, items]) => ({
+      kind,
+      count: items.length,
+      items,
+    })),
+  });
+  await page.goto("/work?scope=all");
+  await expect(heading("Work")).toBeVisible();
+  await expect(main.locator(".table-card caption")).toHaveCount(7);
+  await expect(main.locator(".table-card").first().locator("th")).toHaveText([
+    "Record a bill",
+    "Finalize a lender questionnaire",
+    "Make a board packet",
+  ]);
+  await photographWhole(page, "39-work-proposals");
+
+  // The invoice inbox, with its list answered here: one email of each of
+  // the five states.
+  await answer(page, "/api/invoice-emails", {
+    items: STUB_EMAILS,
+    next_cursor: null,
+  });
+  await page.goto("/invoices");
+  await expect(heading("Invoice inbox")).toBeVisible();
+  await expect(main.locator("table.emails tbody .pill")).toHaveText([
+    "New",
+    "To decide",
+    "Needs a person",
+    "Approved",
+    "Rejected",
+  ]);
+  await photograph(page, "40-inbox-states");
+
+  // The Audit log of the world, on a telephone: its own reading, from the
+  // server, now that nothing is answered here any more.
+  await page.unrouteAll({ behavior: "wait" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/audit");
+  await expect(heading("Audit log")).toBeVisible();
+  await main.locator("table.audit tbody tr").first().waitFor();
+  await expect(main.locator("table.audit tbody tr")).toHaveCount(50);
+  await photograph(page, "41-audit-log-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 

@@ -20,7 +20,7 @@ const TABS: [string, string, string][] = [
   ["Bank", "bank", "Bank reconciliation"],
   ["Close", "close", "Close desk"],
   ["Statements", "statements", "Statements"],
-  ["Packets", "board-packets", "Board packets"],
+  ["Board packets", "board-packets", "Board packets"],
   ["Owners", "owners", "Owners"],
   ["Documents", "documents", "Documents"],
 ];
@@ -165,7 +165,9 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   expect(width.is).toBeGreaterThan(1050);
 
   // A packet has the tab of its list, and so has a document.
-  await tabs(page).getByRole("link", { name: "Packets", exact: true }).click();
+  await tabs(page)
+    .getByRole("link", { name: "Board packets", exact: true })
+    .click();
   await page
     .getByRole("table", { name: "Board packets" })
     .locator("tbody tr")
@@ -176,7 +178,7 @@ test("an admin moves by the side navigation and by the tabs of an association", 
     new RegExp(`${under}/board-packets/[0-9a-f-]{36}$`),
   );
   await expect(heading(page, name)).toBeVisible();
-  expect(await marked(tabs(page))).toEqual(["Packets"]);
+  expect(await marked(tabs(page))).toEqual(["Board packets"]);
   await tabs(page)
     .getByRole("link", { name: "Documents", exact: true })
     .click();

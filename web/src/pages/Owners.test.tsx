@@ -194,7 +194,7 @@ test("test_owners_page_actions", async () => {
   // and a manager are offered.
   const access: Record<State, string> = {
     none: "No login",
-    invited: "Invited, link expires 2026-12-03",
+    invited: "Invited, link expires Dec 3, 2026",
     active: "Active",
     disabled: "Disabled",
   };
@@ -279,14 +279,14 @@ test("test_owners_page_actions", async () => {
   expect((field as HTMLInputElement).readOnly).toBe(true);
   expect(
     within(row).getByText(
-      "Give this link to the owner. It works once and expires on 2026-12-03.",
+      "Give this link to the owner. It works once and expires on Dec 3, 2026.",
     ),
   ).toBeTruthy();
   // The list was fetched again, and the row now offers a new link.
   await vi.waitFor(() =>
     expect(buttonsIn(row)).toEqual(["New link", "Disable", "Copy"]),
   );
-  expect(cellTexts(row)[3]).toBe("Invited, link expires 2026-12-03");
+  expect(cellTexts(row)[3]).toBe("Invited, link expires Dec 3, 2026");
   expect(within(row).queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
     `${LIST}?limit=50`,
@@ -604,7 +604,7 @@ test("a shown link stays in its row when the list is fetched again", async () =>
   expect(within(second).queryByLabelText("Sign-up link")).toBeNull();
   expect(
     within(first).getByText(
-      "Give this link to the owner. It works once and expires on 2026-12-03.",
+      "Give this link to the owner. It works once and expires on Dec 3, 2026.",
     ),
   ).toBeTruthy();
 });
@@ -657,7 +657,7 @@ test("a person with two units has the link and the message in the row that was p
   );
   expect(buttonsIn(second)).toEqual(["New link", "Disable", "Copy"]);
   for (const row of [first, second]) {
-    expect(cellTexts(row)[3]).toBe("Invited, link expires 2026-12-03");
+    expect(cellTexts(row)[3]).toBe("Invited, link expires Dec 3, 2026");
   }
 
   // A refusal is said in the row that was pressed, the first this time,

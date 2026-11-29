@@ -446,8 +446,8 @@ test("the desk of a month whose close is prepared", async () => {
     ),
   ).toEqual(["Date", "Kind", "Description", "Amount"]);
   expect(toRecord.map(rowsOf)).toEqual([
-    [["2025-01-31", "Fee", "Monthly service fee", "23.00"]],
-    [["2025-01-31", "Interest", "Interest earned", "829.10"]],
+    [["Jan 31, 2025", "Fee", "Monthly service fee", "23.00"]],
+    [["Jan 31, 2025", "Interest", "Interest earned", "829.10"]],
   ]);
   expect(
     screen.queryByRole("table", { name: "Lines that match no rule" }),
@@ -459,24 +459,24 @@ test("the desk of a month whose close is prepared", async () => {
     "pill amber",
   );
   expect(waiting.querySelector(".close-head .pill")?.textContent).toBe(
-    "Waiting",
+    "To decide",
   );
   const steps = waiting.querySelector("table.close-steps");
   expect(steps?.parentElement?.className).toBe("table-card");
   expect(rowsOf(steps)).toEqual([
-    ["1", "Match the statement by rule", "Operating account", "", "Proposed"],
-    ["2", "Record the fee", "Operating account", "23.00", "Proposed"],
-    ["3", "Reconcile the account", "Operating account", "", "Proposed"],
-    ["4", "Match the statement by rule", "Reserve account", "", "Proposed"],
-    ["5", "Record the interest", "Reserve account", "829.10", "Proposed"],
-    ["6", "Reconcile the account", "Reserve account", "", "Proposed"],
-    ["7", "Close the month", "", "", "Proposed"],
+    ["1", "Match the statement by rule", "Operating account", "", "To decide"],
+    ["2", "Record the fee", "Operating account", "23.00", "To decide"],
+    ["3", "Reconcile the account", "Operating account", "", "To decide"],
+    ["4", "Match the statement by rule", "Reserve account", "", "To decide"],
+    ["5", "Record the interest", "Reserve account", "829.10", "To decide"],
+    ["6", "Reconcile the account", "Reserve account", "", "To decide"],
+    ["7", "Close the month", "", "", "To decide"],
   ]);
   expect(
     Array.from(steps?.querySelectorAll("tbody .pill") ?? []).map(
       (pill) => pill.className,
     ),
-  ).toEqual(Array(7).fill("pill blue"));
+  ).toEqual(Array(7).fill("pill amber"));
   expect(
     within(waiting)
       .getAllByRole("button")
@@ -757,7 +757,7 @@ test("what stops the close, the lines no rule places, and text shown as text", a
   ]);
   expect(rowsOf(unplaced)).toEqual([
     [
-      "2025-01-28",
+      "Jan 28, 2025",
       "Check",
       "<b>9999</b>",
       "Check <b>9999</b> & more",
@@ -765,7 +765,7 @@ test("what stops the close, the lines no rule places, and text shown as text", a
       "900.00",
     ],
     [
-      "2025-01-29",
+      "Jan 29, 2025",
       "Deposit",
       "DEP-check-2025-01-10",
       "Deposit",
@@ -846,7 +846,7 @@ test("every pill of a card and of a step", async () => {
       one.querySelector(".close-head .pill")?.className,
     ]),
   ).toEqual([
-    ["January 2025, preparation 5", "Waiting", "pill amber"],
+    ["January 2025, preparation 5", "To decide", "pill amber"],
     ["January 2025, preparation 4", "Out of date", "pill amber"],
     ["January 2025, preparation 3", "Not used", "pill grey"],
     ["January 2025, preparation 2", "Needs a person", "pill amber"],
@@ -870,9 +870,9 @@ test("every pill of a card and of a step", async () => {
     ["Approved", "pill green"],
     ["Rejected", "pill grey"],
     ["Rejected", "pill grey"],
-    ["Proposed", "pill blue"],
-    ["Proposed", "pill blue"],
-    ["Proposed", "pill blue"],
+    ["To decide", "pill amber"],
+    ["To decide", "pill amber"],
+    ["To decide", "pill amber"],
   ]);
 
   // What each card says under its head: that the books changed, or the
@@ -1225,7 +1225,7 @@ test.each([
   [
     "waiting with other pending steps",
     preparation({ steps: sevenSteps(["approved"]) }),
-    "Waiting",
+    "To decide",
   ],
   [
     "waiting with another proposal for a step",
@@ -1234,7 +1234,7 @@ test.each([
         one.number === 7 ? { ...one, proposal_id: proposal(7, "e") } : one,
       ),
     }),
-    "Waiting",
+    "To decide",
   ],
   [
     "closed",
@@ -1269,7 +1269,7 @@ test.each([
       ),
     ).toEqual(
       now.steps.map((one) =>
-        one.status === "approved" ? "Approved" : "Proposed",
+        one.status === "approved" ? "Approved" : "To decide",
       ),
     );
     // Nothing was sent: a request for an approval has no route here and

@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { dayInWords } from "../dates";
 import { randomKey } from "../idempotency";
 import { useSession } from "../session";
 import { makerText, monthInWords, utcDay } from "./packetText";
@@ -138,7 +139,8 @@ function PacketTable({
                 </Link>
               </td>
               <td className="number">{item.version}</td>
-              <td>{utcDay(item.made_at)}</td>
+              {/* The UTC day the packet was made, in words. */}
+              <td>{dayInWords(utcDay(item.made_at))}</td>
               <td>{makerText(item.made_by)}</td>
               <td>{item.has_note ? "With a note" : ""}</td>
             </tr>

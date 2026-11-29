@@ -7,6 +7,7 @@ import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
+import { BILL, pillClass, UNPAID } from "../states";
 import { amountText } from "./packetText";
 
 type Bill = components["schemas"]["BillOut"];
@@ -24,17 +25,9 @@ type Method = PayPayload["method"];
 const PAGE_SIZE = 50;
 const MAX_CHECK_NUMBER = 999_999_999;
 
-const STATUS_TEXT: Record<Status, string> = {
-  open: "Open",
-  approved: "Approved",
-  paid: "Paid",
-};
-// The colour of the pill a status is shown in.
-const STATUS_PILL: Record<Status, string> = {
-  open: "pill blue",
-  approved: "pill blue",
-  paid: "pill green",
-};
+// A bill's state has its words and its colour in `web/src/states.ts`: "To
+// approve" and "To pay" in amber, since a person must act, and "Paid" in
+// green (docs/specs/u3-one-set-of-words.md).
 const FUND_TEXT: Record<Fund, string> = {
   operating: "Operating",
   reserve: "Reserve",
@@ -43,17 +36,18 @@ const FUND_TEXT: Record<Fund, string> = {
 const FUNDS: readonly Fund[] = ["operating", "reserve"];
 
 // What the list is filtered by. With no `?status=` the page shows the
-// bills that need a person; `all` shows every bill.
+// bills that are not paid yet; `all` shows every bill. A choice reads as
+// the state it asks for reads everywhere, and sends what it always sent.
 type Filter = "waiting" | Status | "all";
 const FILTER_TEXT: Record<Filter, string> = {
-  waiting: "Needs a person",
-  open: "Open",
-  approved: "Approved",
-  paid: "Paid",
+  waiting: UNPAID,
+  open: BILL.open.text,
+  approved: BILL.approved.text,
+  paid: BILL.paid.text,
   all: "All",
 };
 // The choices of the Status field, in order. A choice's value is what the
-// address holds for it: none for the bills that need a person.
+// address holds for it: none for the bills that are not paid yet.
 const FILTERS: readonly Filter[] = [
   "waiting",
   "open",
@@ -247,9 +241,9 @@ function offered(bill: Bill, user: StaffUser | null): Kind | null {
 /** The three figures of the association, whatever the list is filtered by. */
 function Figures({ summary }: { summary: Summary }) {
   const figures: [string, Summary["waiting"]][] = [
-    ["Needs a person", summary.waiting],
-    ["To approve", summary.open],
-    ["To pay", summary.approved],
+    [UNPAID, summary.waiting],
+    [BILL.open.text, summary.open],
+    [BILL.approved.text, summary.approved],
   ];
   return (
     <div className="bill-figures">
@@ -1007,8 +1001,8 @@ function BillRow({ bill, user, withTicks, ticked, onTick, onOpen }: RowProps) {
       <td>{FUND_TEXT[bill.fund]}</td>
       <td className="number">{formatCents(bill.amount_cents)}</td>
       <td>
-        <span className={STATUS_PILL[bill.status]}>
-          {STATUS_TEXT[bill.status]}
+        <span className={pillClass(BILL[bill.status])}>
+          {BILL[bill.status].text}
         </span>
       </td>
       <td>

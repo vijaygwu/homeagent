@@ -40,6 +40,11 @@ function figure(page: Page, label: string): { value: Locator; note: Locator } {
   };
 }
 
+/** A count of bills with its noun: "1 bill", and "0 bills" or "7 bills". */
+function billsText(count: number): string {
+  return count === 1 ? "1 bill" : `${count} bills`;
+}
+
 /** The names of the world's vendors, in the order of the list. */
 function vendorNames(): string[] {
   const world: { vendors: { name: string }[] } = JSON.parse(
@@ -140,13 +145,13 @@ test("an admin finds a vendor and reads its page against the world's files", asy
     moneyText(chosen.paidCents),
   );
   await expect(figure(page, "Paid").note).toHaveText(
-    `${chosen.paidCount} paid`,
+    billsText(chosen.paidCount),
   );
-  await expect(figure(page, "Waiting").value).toHaveText(
+  await expect(figure(page, "Unpaid").value).toHaveText(
     moneyText(chosen.waitingCents),
   );
-  await expect(figure(page, "Waiting").note).toHaveText(
-    `${chosen.openCount} open, ${chosen.approvedCount} approved`,
+  await expect(figure(page, "Unpaid").note).toHaveText(
+    `${billsText(chosen.openCount)} to approve, ${billsText(chosen.approvedCount)} to pay`,
   );
   await expect(figure(page, "Days to pay").value).toHaveText(
     String(chosen.daysToPay),

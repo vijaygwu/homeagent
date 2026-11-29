@@ -328,7 +328,9 @@ export function BoardPacket() {
   // its list.
   const links = (
     <p className="page-links">
-      <Link to={`/associations/${associationId}/board-packets`}>Packets</Link>
+      <Link to={`/associations/${associationId}/board-packets`}>
+        Board packets
+      </Link>
     </p>
   );
 

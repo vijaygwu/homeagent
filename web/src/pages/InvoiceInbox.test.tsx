@@ -288,9 +288,9 @@ test("lists the emails with their status, filters and loads more", async () => {
     screen.getAllByRole("columnheader").map((header) => header.textContent),
   ).toEqual(["Received", "From", "Subject", "Status"]);
   expect(texts()).toEqual([
-    ["2025-03-10", NEW.from_address, "Invoice GW-1001", "New"],
-    ["2025-03-10", NEW.from_address, "Invoice GW-1002", "Proposed"],
-    ["2025-03-10", NEW.from_address, "Invoice GW-1003", "Needs a person"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1001", "New"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1002", "To decide"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1003", "Needs a person"],
   ]);
   expect(screen.getByText("Choose an email to see it here.")).toBeTruthy();
 
@@ -298,7 +298,7 @@ test("lists the emails with their status, filters and loads more", async () => {
   expect(await screen.findByText("Invoice GW-1005")).toBeTruthy();
   expect(texts().map((row) => row[3])).toEqual([
     "New",
-    "Proposed",
+    "To decide",
     "Needs a person",
     "Approved",
     "Rejected",
@@ -309,7 +309,7 @@ test("lists the emails with their status, filters and loads more", async () => {
   expect(Array.from(select.options).map((option) => option.text)).toEqual([
     "All",
     "New",
-    "Proposed",
+    "To decide",
     "Needs a person",
     "Approved",
     "Rejected",
@@ -362,13 +362,13 @@ test("shows the chosen email beside the list with its coding", async () => {
     ]);
   expect(terms()).toEqual([
     ["From", PROPOSED.from_address],
-    ["Received", "2025-03-10"],
-    ["Status", "Proposed"],
+    ["Received", "Mar 10, 2025"],
+    ["Status", "To decide"],
     ["Association", "Abbott Townhomes"],
     ["Vendor", "Greenway Lawn Care"],
     ["Account", "6100 Landscaping (Operating fund)"],
     ["Invoice number", "GW-1002"],
-    ["Invoice date", "2025-03-10"],
+    ["Invoice date", "Mar 10, 2025"],
     ["Amount", "1,250.00"],
     ["Description", "Mowing of the common areas"],
     ["Proposed by", "Invoice agent"],
@@ -755,4 +755,46 @@ test("/invoices without a session renders sign-in", async () => {
   });
   renderAt("/invoices", <App />);
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+});
+
+// protects=U3-11: each choice of the inbox's Status reads as its state reads in the list and asks the server with the stored value, so that "To decide" finds the emails an agent proposed a coding for;
+// fails_when=a choice reads as stored or as it read before, "To decide" asks with its words or with another state's value, or the choices stand in another order than the states;
+// no_claim=the answers are stubbed; that the server gives each state its emails is the server's tests'.
+test("each choice of Status reads its state's words and asks with the stored value", async () => {
+  const { seen } = stubFetch({
+    [LIST]: (request) =>
+      json(
+        200,
+        page(
+          new URL(request.url).searchParams.get("status") === "proposed"
+            ? [PROPOSED]
+            : [NEW, PROPOSED, HANDED, APPROVED, REJECTED],
+        ),
+      ),
+  });
+  renderPage();
+  await screen.findByText("Invoice GW-1001");
+
+  const select = screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(
+    Array.from(select.options).map((option) => [option.text, option.value]),
+  ).toEqual([
+    ["All", ""],
+    ["New", "new"],
+    ["To decide", "proposed"],
+    ["Needs a person", "needs_person"],
+    ["Approved", "approved"],
+    ["Rejected", "rejected"],
+  ]);
+  await userEvent.selectOptions(
+    select,
+    within(select).getByRole("option", { name: "To decide" }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1),
+  );
+  expect(seen()).toEqual([
+    "GET /api/invoice-emails?limit=50",
+    "GET /api/invoice-emails?status=proposed&limit=50",
+  ]);
 });

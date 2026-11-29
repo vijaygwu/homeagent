@@ -7,6 +7,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { formatCents } from "../money";
+import { pillClass, UNPAID, VENDOR } from "../states";
 
 type VendorItem = components["schemas"]["VendorListOut"];
 
@@ -31,14 +32,14 @@ export function tradeText(trade: string): string {
   );
 }
 
-/** Whether a vendor is active, in a word. */
+/** Whether a vendor is active, in a word: the one table's. */
 export function activeText(isActive: boolean): string {
-  return isActive ? "Active" : "Inactive";
+  return (isActive ? VENDOR.active : VENDOR.inactive).text;
 }
 
-/** The colour of the pill that word is shown in. */
+/** The colour of the pill that word is shown in: the one table's. */
 export function activePill(isActive: boolean): string {
-  return isActive ? "pill green" : "pill grey";
+  return pillClass(isActive ? VENDOR.active : VENDOR.inactive);
 }
 
 /**
@@ -184,7 +185,7 @@ export function Vendors() {
                   Paid
                 </th>
                 <th scope="col" className="number">
-                  Waiting
+                  {UNPAID}
                 </th>
               </tr>
             </thead>

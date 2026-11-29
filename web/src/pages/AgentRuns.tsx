@@ -5,23 +5,30 @@
 // agent established and the commands that were part of it. Both read, and
 // write nothing. A run's steps are worked out from the record: they are not
 // a log of what a model did, which is not stored.
+//
+// A run's state, a step's state and how a call ended are worded and
+// coloured by `web/src/states.ts`, a command by `web/src/commands.ts`, a
+// day and a month by `web/src/dates.ts` and a time by `web/src/times.tsx`
+// (docs/specs/u3-one-set-of-words.md).
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { entryPhrase } from "../commands";
+import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
 import {
-  KIND_TEXT,
-  STATE_PILL as REPORT_PILL,
-  STATE_TEXT as REPORT_TEXT,
-} from "./BoardReports";
-import { accountLine, STATUS_PILL, STATUS_TEXT } from "./InvoiceInbox";
-import {
-  LABEL_TEXT,
-  STATUS_PILL as QUESTIONNAIRE_PILL,
-  STATUS_TEXT as QUESTIONNAIRE_TEXT,
-} from "./Questionnaires";
+  ANSWER_LABEL,
+  OUTCOME,
+  pillClass,
+  RUN_STEP,
+  type RunStepState,
+  runState,
+} from "../states";
+import { Time } from "../times";
+import { KIND_TEXT } from "./BoardReports";
+import { accountLine } from "./InvoiceInbox";
 
 type RunPage = components["schemas"]["AgentRunPage"];
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -29,87 +36,71 @@ type Run = components["schemas"]["AgentRunDetailOut"];
 type Step = components["schemas"]["RunStepOut"];
 type TrailEntry = components["schemas"]["RunTrailEntryOut"];
 type Kind = Run["kind"];
-type Outcome = Run["outcome"];
 type Trigger = Run["trigger"];
 type Task = Step["task"];
-type StepState = Step["state"];
 
 const PAGE_SIZE = 50;
 
 const NO_SUBJECT = "(no subject)";
 
-// What came of a run, in words, and the pill it stands in. Each kind's are
-// those of its agent's own page, taken from that page: the invoice inbox,
-// the lender questionnaires and the drafted reports.
-const OUTCOME: Record<
-  Kind,
-  { text: Record<string, string>; pill: Record<string, string> }
-> = {
-  invoice_coding: { text: STATUS_TEXT, pill: STATUS_PILL },
-  questionnaire_draft: { text: QUESTIONNAIRE_TEXT, pill: QUESTIONNAIRE_PILL },
-  board_report_draft: { text: REPORT_TEXT, pill: REPORT_PILL },
+// What each task is called, and whether it proposes: a step that proposes
+// and comes back `flagged` is one whose proposal a person rejected, and not
+// one an agent could not finish. The record is keyed by the schema's tasks,
+// so that a task with nothing said of it does not compile.
+export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
+  read_email: { text: "Read the email", proposes: false },
+  find_association: { text: "Find the association", proposes: false },
+  find_vendor: { text: "Find the vendor", proposes: false },
+  choose_account: { text: "Choose the account", proposes: false },
+  read_invoice: { text: "Read the invoice", proposes: false },
+  propose_bill: { text: "Propose the bill", proposes: true },
+  code_invoice: { text: "Code the invoice", proposes: false },
+  read_questions: { text: "Read the questions", proposes: false },
+  read_figures: { text: "Read the month's figures", proposes: false },
+  draft_answers: { text: "Draft the answers", proposes: false },
+  propose_answers: { text: "Propose the answers", proposes: true },
+  draft_questionnaire: { text: "Draft the questionnaire", proposes: false },
+  finalize_answers: { text: "Finalize the answers", proposes: false },
+  write_report: { text: "Write the report", proposes: false },
+  propose_packet: { text: "Propose the packet", proposes: true },
+  draft_report: { text: "Draft the report", proposes: false },
 };
 
-/** A run's outcome as its agent's own page words it. A state that page
- * does not have is shown as it came, in the quiet pill. */
-function outcomeOf(
-  kind: Kind,
-  outcome: Outcome,
-): { text: string; pill: string } {
-  const { text, pill } = OUTCOME[kind];
-  return { text: text[outcome] ?? outcome, pill: pill[outcome] ?? "pill grey" };
-}
-
-// What each task is called.
-const TASK_TEXT: Record<Task, string> = {
-  read_email: "Read the email",
-  find_association: "Find the association",
-  find_vendor: "Find the vendor",
-  choose_account: "Choose the account",
-  read_invoice: "Read the invoice",
-  propose_bill: "Propose the bill",
-  code_invoice: "Code the invoice",
-  read_questions: "Read the questions",
-  read_figures: "Read the month's figures",
-  draft_answers: "Draft the answers",
-  propose_answers: "Propose the answers",
-  draft_questionnaire: "Draft the questionnaire",
-  finalize_answers: "Finalize the answers",
-  write_report: "Write the report",
-  propose_packet: "Propose the packet",
-  draft_report: "Draft the report",
-};
-
-// What a step's state is called, for a person who does not see its sign.
-const STATE_TEXT: Record<StepState, string> = {
-  done: "Done",
-  waiting: "Waiting",
-  flagged: "Needs a person",
-};
-
-/** "2026-12-01T17:03:11.482913Z" as "2026-12-01 17:03:11 UTC", as the
- * audit log writes a time. */
-function formatTime(moment: string): string {
-  return `${moment.slice(0, 10)} ${moment.slice(11, 19)} UTC`;
+/** The state a step reads and looks as: the one the server sent, but for a
+ * step that proposes and was sent as `flagged`, which is `rejected`. */
+function stateOf(step: Step): RunStepState {
+  return step.state === "flagged" && TASKS[step.task].proposes
+    ? "rejected"
+    : step.state;
 }
 
 /** What a run worked on, as the list shows it: an email's subject, or a
  * questionnaire's lender and association, or a report's association and
- * month. */
-function subjectText(subject: RunItem["subject"]): string {
+ * month. The month is written in words, for a report's run and no other:
+ * a lender may be named as a month is written. */
+function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   if (subject === null) {
     return NO_SUBJECT;
   }
-  return Array.isArray(subject) ? subject.join(" · ") : subject;
+  if (!Array.isArray(subject)) {
+    return subject;
+  }
+  const values =
+    kind === "board_report_draft"
+      ? subject.map((value, place) =>
+          place === subject.length - 1 ? monthInWords(value) : value,
+        )
+      : subject;
+  return values.join(" · ");
 }
 
 /**
- * The sign of a step's state: a tick, a clock or a warning sign. Drawn
- * here, hidden from assistive technology and with no text in it; the
+ * The sign of a step's state: a tick, a clock, a warning sign or a cross.
+ * Drawn here, hidden from assistive technology and with no text in it; the
  * state's words stand beside it for a screen reader.
  */
-function StateSign({ state }: { state: StepState }) {
-  const drawing: Record<StepState, ReactNode> = {
+function StateSign({ state }: { state: RunStepState }) {
+  const drawing: Record<RunStepState, ReactNode> = {
     done: <path d="m5 12.5 4.5 4.5L19 7.5" />,
     waiting: (
       <>
@@ -123,6 +114,7 @@ function StateSign({ state }: { state: StepState }) {
         <path d="M12 10v4.2M12 16.6v.2" />
       </>
     ),
+    rejected: <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />,
   };
   return (
     <svg
@@ -154,30 +146,33 @@ function resultText(step: Step): string {
     case "read_invoice": {
       // The invoice's number, its date and its amount in cents.
       const [number, date, cents] = values;
-      return `${number} · ${date} · ${formatCents(Number(cents))}`;
+      return `${number} · ${dayInWords(String(date))} · ${formatCents(Number(cents))}`;
     }
     case "propose_bill":
     case "propose_answers":
     case "propose_packet": {
       if (step.state === "waiting") {
-        return "Waiting for a person";
+        return RUN_STEP.waiting.text;
       }
       const decided = step.state === "done" ? "Approved" : "Rejected";
-      // The staff member who decided, and the day.
+      // The staff member who decided, and the day: the UTC day the server
+      // sends, written as it is sent.
       const [email, day] = values;
-      return email === undefined ? decided : `${decided} by ${email} on ${day}`;
+      return email === undefined
+        ? decided
+        : `${decided} by ${email} on ${dayInWords(String(day))}`;
     }
     case "read_questions":
       // How many questions the questionnaire holds.
       return result === 1 ? "1 question" : `${result} questions`;
     case "draft_answers": {
-      // How many answers stand under each label, in the words the
-      // questionnaire's page has for a label, and how many were set aside.
+      // How many answers stand under each label, in the words a label
+      // has everywhere, and how many were set aside.
       const [supported, toConfirm, notFound, setAside] = values;
       const standing = [
-        `${supported} ${LABEL_TEXT.supported}`,
-        `${toConfirm} ${LABEL_TEXT.needs_confirmation}`,
-        `${notFound} ${LABEL_TEXT.not_found}`,
+        `${supported} ${ANSWER_LABEL.supported.text}`,
+        `${toConfirm} ${ANSWER_LABEL.needs_confirmation.text}`,
+        `${notFound} ${ANSWER_LABEL.not_found.text}`,
       ];
       if (Number(setAside) > 0) {
         standing.push(`${setAside} with no usable answer`);
@@ -191,7 +186,7 @@ function resultText(step: Step): string {
       const [by, day] = values;
       const who =
         by === "system" ? "the system" : by === "agent" ? "an agent" : by;
-      return `Finalized by ${who} on ${day}`;
+      return `Finalized by ${who} on ${dayInWords(String(day))}`;
     }
     case "write_report":
       // The kinds of the report's statements, in the report's order, in
@@ -199,8 +194,11 @@ function resultText(step: Step): string {
       return values
         .map((kind) => (KIND_TEXT as Record<string, string>)[kind] ?? kind)
         .join(" · ");
+    case "read_figures":
+      // The month whose figures were read, in words.
+      return typeof result === "string" ? monthInWords(result) : "";
     default:
-      // A name, a month, or the reason a person is needed.
+      // A name, or the reason a person is needed: text, shown as it came.
       return typeof result === "string" ? result : "";
   }
 }
@@ -215,7 +213,7 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
           <p>
             From {trigger.from_address}
             {" · "}
-            {trigger.received_date}
+            {dayInWords(trigger.received_date)}
           </p>
           <p className="run-trigger-subject">{trigger.subject ?? NO_SUBJECT}</p>
         </div>
@@ -224,12 +222,12 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
       return (
         <div className="run-trigger">
           <p className="run-trigger-title">
-            A lender's questionnaire was taken in
+            A lender's questionnaire was added
           </p>
           <p>
             From {trigger.lender_name}
             {" · "}
-            {trigger.received_date}
+            {dayInWords(trigger.received_date)}
           </p>
           <p className="run-trigger-subject">
             {trigger.association.name}
@@ -245,7 +243,7 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
           <p className="run-trigger-subject">
             {trigger.association.name}
             {" · "}
-            {trigger.period}
+            {monthInWords(trigger.period)}
           </p>
         </div>
       );
@@ -295,14 +293,14 @@ function RunView({ runId }: { runId: string }) {
     );
   }
   const { kind, agent, trigger, steps, trail } = run.data;
-  const outcome = outcomeOf(kind, run.data.outcome);
+  const state = runState(kind, run.data.outcome);
   return (
     <>
       {/* A drafted report keeps no agent: where the company has none of
           the runner's name, the run has none to name. */}
       {agent !== null && <h2 className="association-name">{agent.name}</h2>}
       <TriggerBox trigger={trigger} />
-      <p className={outcome.pill}>{outcome.text}</p>
+      <p className={pillClass(state)}>{state.text}</p>
       <div className="table-card">
         <table className="run-steps">
           <thead>
@@ -312,19 +310,24 @@ function RunView({ runId }: { runId: string }) {
             </tr>
           </thead>
           <tbody>
-            {steps.map((step) => (
-              // A task is in a run once.
-              <tr key={step.task} className={`step ${step.state}`}>
-                <th scope="row" className="row-heading step-task">
-                  <StateSign state={step.state} />
-                  <span className="visually-hidden">
-                    {STATE_TEXT[step.state]}
-                  </span>{" "}
-                  {TASK_TEXT[step.task]}
-                </th>
-                <td className="step-result">{resultText(step)}</td>
-              </tr>
-            ))}
+            {steps.map((step) => {
+              // The step's state names its row, its sign and its word, and
+              // the style sheet gives the row's result the state's tint.
+              const state = stateOf(step);
+              return (
+                // A task is in a run once.
+                <tr key={step.task} className={`step ${state}`}>
+                  <th scope="row" className="row-heading step-task">
+                    <StateSign state={state} />
+                    <span className="visually-hidden">
+                      {RUN_STEP[state].text}
+                    </span>{" "}
+                    {TASKS[step.task].text}
+                  </th>
+                  <td className="step-result">{resultText(step)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -336,18 +339,25 @@ function RunView({ runId }: { runId: string }) {
             <tr>
               <th scope="col">When</th>
               <th scope="col">Who</th>
-              <th scope="col">Command</th>
+              <th scope="col">Action</th>
               <th scope="col">Outcome</th>
             </tr>
           </thead>
           <tbody>
             {keyed(trail).map(({ key, entry }) => (
               <tr key={key}>
-                <td>{formatTime(entry.occurred_at)}</td>
-                <td>{entry.actor_label}</td>
-                <td>{entry.command_name}</td>
+                {/* Many entries share a minute, and their order matters. */}
                 <td>
-                  <span className="pill grey">{entry.outcome}</span>
+                  <Time value={entry.occurred_at} seconds />
+                </td>
+                <td>{entry.actor_label}</td>
+                {/* The command's phrase alone: done where the call was
+                    carried out, proposed for every other outcome. */}
+                <td>{entryPhrase(entry.command_name, entry.outcome)}</td>
+                <td>
+                  <span className={pillClass(OUTCOME[entry.outcome])}>
+                    {OUTCOME[entry.outcome].text}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -399,26 +409,29 @@ function RunList() {
             <tr>
               <th scope="col">Agent</th>
               <th scope="col">Subject</th>
-              <th scope="col">Outcome</th>
+              {/* "To decide" is no outcome: the column is a run's state. */}
+              <th scope="col">Status</th>
               <th scope="col">When</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((run) => {
-              const outcome = outcomeOf(run.kind, run.outcome);
+              const state = runState(run.kind, run.outcome);
               return (
                 <tr key={run.id}>
                   {/* An empty cell for a run that names no agent. */}
                   <td>{run.agent?.name}</td>
                   <td>
                     <Link className="row-link" to={`/agents/${run.id}`}>
-                      {subjectText(run.subject)}
+                      {subjectText(run.kind, run.subject)}
                     </Link>
                   </td>
                   <td>
-                    <span className={outcome.pill}>{outcome.text}</span>
+                    <span className={pillClass(state)}>{state.text}</span>
                   </td>
-                  <td>{formatTime(run.started_at)}</td>
+                  <td>
+                    <Time value={run.started_at} />
+                  </td>
                 </tr>
               );
             })}

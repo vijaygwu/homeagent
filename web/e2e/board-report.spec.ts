@@ -106,7 +106,7 @@ test("a manager changes a drafted report and makes the packet with it", async ({
   // Open "Packets", by the association's tab, and follow "Drafted reports".
   await page
     .getByRole("navigation", { name: "Association" })
-    .getByRole("link", { name: "Packets", exact: true })
+    .getByRole("link", { name: "Board packets", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Board packets" }),
@@ -127,7 +127,7 @@ test("a manager changes a drafted report and makes the packet with it", async ({
   await expect(page.locator("section.report-draft")).toHaveCount(1);
   const card = draftCard(page);
   await expect(card).toBeVisible();
-  await expect(card.locator(".report-head .pill")).toHaveText("Waiting");
+  await expect(card.locator(".report-head .pill")).toHaveText("To decide");
 
   // Its kinds, in the plan's order: cash first, then the result, then up
   // to three accounts over their budget, the owners, and last the bills
@@ -202,7 +202,7 @@ test("a manager changes a drafted report and makes the packet with it", async ({
   // The list of packets holds exactly one packet of January 2025.
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Packets", exact: true })
+    .getByRole("link", { name: "Board packets", exact: true })
     .click();
   const listed = page
     .getByRole("table", { name: "Board packets" })
@@ -215,7 +215,7 @@ test("a manager changes a drafted report and makes the packet with it", async ({
   await expect(ofJanuary.locator("td")).toHaveText([
     MONTH,
     "1",
-    /^\d{4}-\d{2}-\d{2}$/,
+    /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/,
     MANAGER_EMAIL,
     "With a note",
   ]);

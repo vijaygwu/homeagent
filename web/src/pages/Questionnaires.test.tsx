@@ -488,9 +488,9 @@ test("test_questionnaires_page", async () => {
         screen.queryAllByRole("heading", { name: "New questionnaire" }),
         role,
       ).toHaveLength(role === "read_only" ? 0 : 1);
-      expect(screen.queryAllByRole("button", { name: "Take in" })).toHaveLength(
-        role === "read_only" ? 0 : 1,
-      );
+      expect(
+        screen.queryAllByRole("button", { name: "Add questionnaire" }),
+      ).toHaveLength(role === "read_only" ? 0 : 1);
       // Nothing is said until a person acts.
       expect(screen.queryByRole("alert")).toBeNull();
       view.unmount();
@@ -537,7 +537,7 @@ test("test_questionnaires_page", async () => {
   ]);
   await userEvent.click(button("Finalize with changes"));
   expect(
-    await screen.findByText(`Finalized 2026-11-27 by ${manager.email}`),
+    await screen.findByText(`Finalized Nov 27, 2026 by ${manager.email}`),
   ).toBeTruthy();
   const finalizes = await sentTo(calls, FINALIZE_PATH);
   expect(finalizes.map((one) => one.payload)).toEqual([
@@ -624,8 +624,8 @@ test("lists the questionnaires with their status, filters and loads more", async
     "Status",
   ]);
   expect(rows()).toEqual([
-    ["2025-03-10", LENDER, "Abbott Townhomes", "101", "2", "New"],
-    ["2025-03-10", LENDER, "Abbott Townhomes", "101", "4", "Drafted"],
+    ["Mar 10, 2025", LENDER, "Abbott Townhomes", "101", "2", "New"],
+    ["Mar 10, 2025", LENDER, "Abbott Townhomes", "101", "4", "To decide"],
   ]);
   expect(
     screen.getByText("Choose a questionnaire to see it here."),
@@ -635,7 +635,7 @@ test("lists the questionnaires with their status, filters and loads more", async
   await waitFor(() => expect(rows()).toHaveLength(4));
   expect(rows().map((row) => row[5])).toEqual([
     "New",
-    "Drafted",
+    "To decide",
     "Needs a person",
     "Finalized",
   ]);
@@ -645,7 +645,7 @@ test("lists the questionnaires with their status, filters and loads more", async
   expect(Array.from(select.options).map((option) => option.text)).toEqual([
     "All",
     "New",
-    "Drafted",
+    "To decide",
     "Needs a person",
     "Finalized",
   ]);
@@ -719,7 +719,7 @@ test("the form takes a questionnaire in for a home of any association", async ()
   expect(home.disabled).toBe(true);
 
   // Nothing is sent until every field is filled in.
-  const takeIn = screen.getByRole("button", { name: "Take in" });
+  const takeIn = screen.getByRole("button", { name: "Add questionnaire" });
   await userEvent.click(takeIn);
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Choose an association and a home, and give the lender and the date.",
@@ -835,7 +835,7 @@ test("the form explains a refusal and a call that gets no answer", async () => {
     target: { value: "One?" },
   });
   const takeIn = screen.getByRole("button", {
-    name: "Take in",
+    name: "Add questionnaire",
   }) as HTMLButtonElement;
 
   // No answer, and the list cannot be read: nothing more is sent.
@@ -908,11 +908,13 @@ test("shows a draft's answers with their labels, values and sources", async () =
       "Home",
       "101",
       "Received",
-      "2025-03-10",
+      "Mar 10, 2025",
       "Status",
-      "Drafted",
+      "To decide",
     ]);
-    expect(within(shown()).getByText("Figures as of 2025-02-28")).toBeTruthy();
+    expect(
+      within(shown()).getByText("Figures as of Feb 28, 2025"),
+    ).toBeTruthy();
     expect(
       Array.from(shown().querySelectorAll(".question")).map(
         (element) => element.textContent,
@@ -938,7 +940,7 @@ test("shows a draft's answers with their labels, values and sources", async () =
     // A section is a link to it on the documents page, with "Replaced"
     // before a replaced one, and a source cited twice is listed once.
     expect(texts(2, ".answer-sources li")).toEqual([
-      "Replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
+      "Source replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
       "Rules of Abbott Townhomes, 8.1 Leasing: Minimum Term",
     ]);
     const links = within(answerItem(2)).getAllByRole("link");
@@ -1060,7 +1062,7 @@ test("an answer that cites a replaced section or a changed figure must be change
     [
       2,
       [{ ...PETS, replaced: true }, LEASES],
-      "Replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
+      "Source replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
       ["Rules of Abbott Townhomes, 8.1 Leasing: Minimum Term"],
     ],
     [
@@ -1224,7 +1226,7 @@ test("a draft that is not changed is finalized by approving its proposal", async
 
   await userEvent.click(button("Finalize as drafted"));
   expect(
-    await screen.findByText(`Finalized 2026-11-27 by ${ADMIN.email}`),
+    await screen.findByText(`Finalized Nov 27, 2026 by ${ADMIN.email}`),
   ).toBeTruthy();
   const approvals = await sentTo(calls, APPROVE_PATH);
   expect(approvals.map((one) => one.payload)).toEqual([
@@ -1383,7 +1385,7 @@ test("a refusal of a source is followed by a read that marks it", async () => {
       "A cited section has been replaced. Change that answer.",
       2,
       [{ ...PETS, replaced: true }],
-      "Replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
+      "Source replaced Rules of Abbott Townhomes, 7.2 Pets: Number",
     ],
     [
       "figure_changed",
@@ -1469,7 +1471,7 @@ test("approving a left-over proposal shows the questionnaire is finalized", asyn
   await waitFor(() => expect(detailButtons()).toEqual(["Print"]));
   expect(
     within(shown()).getByText(
-      `Finalized 2026-11-27 by ${staff("manager").email}`,
+      `Finalized Nov 27, 2026 by ${staff("manager").email}`,
     ),
   ).toBeTruthy();
   // The list is read again as well, since the status is another now.
@@ -1543,7 +1545,7 @@ test("says why a questionnaire has no draft to finalize, and what to start from"
   view = await open(staff("manager"), SET_ASIDE);
   expect(said()).toEqual([
     "The draft was set aside.",
-    "Figures as of 2025-02-28",
+    "Figures as of Feb 28, 2025",
   ]);
   expect(screen.queryByLabelText("Figures as of")).toBeNull();
   expect(seen().slice(before)).not.toContain(optionsOf());
@@ -1602,8 +1604,8 @@ test("answers written by hand are finalized for a closed month", async () => {
   expect(
     Array.from(months.options).map((one) => [one.value, one.text]),
   ).toEqual([
-    ["2025-02", "2025-02-28"],
-    ["2025-01", "2025-01-31"],
+    ["2025-02", "Feb 28, 2025"],
+    ["2025-01", "Jan 31, 2025"],
   ]);
   expect(months.value).toBe("2025-02");
 
@@ -1627,7 +1629,7 @@ test("answers written by hand are finalized for a closed month", async () => {
   expect(finalize.disabled).toBe(false);
   expect(detailButtons()).toEqual(["Finalize"]);
 
-  await userEvent.selectOptions(months, "2025-01-31");
+  await userEvent.selectOptions(months, "Jan 31, 2025");
   await userEvent.click(finalize);
   await waitFor(async () =>
     expect(await sentTo(calls, FINALIZE_PATH)).toHaveLength(1),
@@ -1703,13 +1705,13 @@ test("a finalized questionnaire takes no change and prints", async () => {
       Array.from(sheet.querySelectorAll("dd")).map(
         (element) => element.textContent,
       ),
-    ).toEqual(["Abbott Townhomes", "101", "2025-03-10", "Finalized"]);
+    ).toEqual(["Abbott Townhomes", "101", "Mar 10, 2025", "Finalized"]);
     expect(
       within(sheet).getByText(
-        `Finalized 2026-11-27 by ${staff("manager").email}`,
+        `Finalized Nov 27, 2026 by ${staff("manager").email}`,
       ),
     ).toBeTruthy();
-    expect(within(sheet).getByText("Figures as of 2025-02-28")).toBeTruthy();
+    expect(within(sheet).getByText("Figures as of Feb 28, 2025")).toBeTruthy();
     expect(sheet.querySelectorAll(".answer")).toHaveLength(4);
     expect(texts(2, ".answer-label, .answer-sentence, .answer-value")).toEqual([
       "Supported",
@@ -1747,7 +1749,7 @@ test("a finalized questionnaire takes no change and prints", async () => {
   });
   await open(staff("read_only"), FINALIZED);
   expect(
-    within(shown()).getByText("Finalized 2026-11-27 by the system"),
+    within(shown()).getByText("Finalized Nov 27, 2026 by the system"),
   ).toBeTruthy();
 });
 
@@ -1855,7 +1857,7 @@ test("the page's states are pills, and its table stands in a card", async () => 
   });
   expect(pills).toEqual([
     ["SPAN", "New", "pill blue"],
-    ["SPAN", "Drafted", "pill blue"],
+    ["SPAN", "To decide", "pill amber"],
     ["SPAN", "Needs a person", "pill amber"],
     ["SPAN", "Needs a person", "pill amber"],
     ["SPAN", "Finalized", "pill green"],
@@ -1869,7 +1871,7 @@ test("the page's states are pills, and its table stands in a card", async () => 
       element.className,
     ]);
   expect(classes(".questionnaire-head dd.pill")).toEqual([
-    ["Drafted", "pill blue"],
+    ["To decide", "pill amber"],
   ]);
   expect(classes(".answer-label")).toEqual([
     ["Supported", "answer-label pill green"],
@@ -1879,7 +1881,7 @@ test("the page's states are pills, and its table stands in a card", async () => 
   ]);
   expect(classes(".answer-sources .pill")).toEqual([
     ["Changed since the draft", "changed pill amber"],
-    ["Replaced", "replaced pill amber"],
+    ["Source replaced", "replaced pill amber"],
   ]);
   // The button that finalizes is the one that acts; the others are not.
   expect(
@@ -1987,4 +1989,47 @@ test("from the associations the side navigation leads to the questionnaires at t
     view.unmount();
     queryClient.clear();
   }
+});
+
+// protects=U3-11: each choice of the questionnaires' Status reads as its state reads in the list and asks the server with the stored value, so that "To decide" finds the questionnaires whose draft waits;
+// fails_when=a choice reads as stored or as it read before, "To decide" asks with its words or with another state's value, or the choices stand in another order than the states;
+// no_claim=the answers are stubbed; that the server gives each state its questionnaires is the server's tests'.
+test("each choice of Status reads its state's words and asks with the stored value", async () => {
+  const { seen } = stubFetch({
+    [LIST]: (request) =>
+      json(
+        200,
+        page(
+          new URL(request.url).searchParams.get("status") === "drafted"
+            ? [DRAFTED]
+            : [NEW, DRAFTED, HANDED, FINALIZED],
+        ),
+      ),
+  });
+  renderPage(staff("read_only"));
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(4),
+  );
+
+  const select = screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(
+    Array.from(select.options).map((option) => [option.text, option.value]),
+  ).toEqual([
+    ["All", ""],
+    ["New", "new"],
+    ["To decide", "drafted"],
+    ["Needs a person", "needs_person"],
+    ["Finalized", "finalized"],
+  ]);
+  await userEvent.selectOptions(
+    select,
+    within(select).getByRole("option", { name: "To decide" }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1),
+  );
+  expect(seen()).toEqual([
+    "GET /api/lender-questionnaires?limit=50",
+    "GET /api/lender-questionnaires?status=drafted&limit=50",
+  ]);
 });
