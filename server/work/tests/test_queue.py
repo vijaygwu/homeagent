@@ -78,6 +78,7 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
             target=target(
                 "bills", association_id=books.association_id, status="approved"
             ),
+            total_cents=25_300,
         )
     ]
     # The packets all have the same date: by id, which is the order the

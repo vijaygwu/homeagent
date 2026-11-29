@@ -102,7 +102,15 @@ def _listed(client: ApiClient, **query: Any) -> dict[str, Any]:
     body: dict[str, Any] = response.json()
     assert set(body) == {"items", "next_cursor"}
     for item in body["items"]:
-        assert set(item) == {"id", "kind", "agent", "subject", "outcome", "started_at"}
+        assert set(item) == {
+            "id",
+            "kind",
+            "agent",
+            "subject",
+            "outcome",
+            "started_at",
+            "detail",
+        }
     return body
 
 
