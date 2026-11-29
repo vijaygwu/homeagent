@@ -5,18 +5,34 @@ Nothing here changes a row, and every role may read both.
 An association is mine for a staff member when a StaffAssignment links the
 two. A scope is `mine`, which holds the items of my associations and the
 items of no association, or `all`, which holds every item of the company.
+
+Two readings more say which association a person is in and how each one
+stands (docs/specs/u1-the-association-in-view.md): one association for the
+header above its tabs, and every association of the company for their
+list. Each reads, every role may read both, and no figure or order of
+either comes from a time a row was written or from the day's date.
 """
 
 import datetime
 from typing import Any, Literal
 from uuid import UUID
 
+from django.db.models import Count
 from ninja import Query, Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
-from ledger.api import DetailOut
+from ledger.api import MAX_SAFE_CENTS, DetailOut
+from ledger.balances import closing_cash
 from tenancy.models import Association, StaffAssignment
-from work.items import Item, Scope, queue, tally
+from work.items import (
+    BookMonths,
+    Item,
+    Scope,
+    book_months,
+    month_label,
+    queue,
+    tally,
+)
 
 router = Router()
 
@@ -280,3 +296,123 @@ def work_queue(
             ],
         },
     )
+
+
+# --- The association in view ---------------------------------------------------
+
+AssociationKind = Literal["hoa", "condo", "townhome"]
+
+
+class AssociationInViewOut(Schema):
+    """One association as the header above its tabs shows it."""
+
+    id: UUID
+    name: str
+    kind: AssociationKind
+    unit_count: int
+    # Its latest closed month and its earliest open month, each written
+    # YYYY-MM and null where there is none. With neither, the association
+    # has no books.
+    closed_through: str | None
+    open_from: str | None
+
+
+class AssociationListItemOut(AssociationInViewOut):
+    """One association as the list of the associations shows it: what the
+    header shows, and four things more."""
+
+    state: str
+    # The number of its work items. It is the `waiting` of the board.
+    waiting: int
+    # What the fund's cash account closed the month `closed_through` with,
+    # signed, positive for a debit. Null with no closed month.
+    operating_cash_cents: int | None
+    reserve_cash_cents: int | None
+
+
+class AssociationListOut(Schema):
+    # Every association of the company, by name and then id.
+    items: list[AssociationListItemOut]
+
+
+def _months_out(association_id: UUID, months: BookMonths) -> dict[str, str | None]:
+    """Where an association's books stand, as both readings write it."""
+    closed = months.latest_closed.get(association_id)
+    opened = months.earliest_open.get(association_id)
+    return {
+        "closed_through": None if closed is None else month_label(closed.first_day),
+        "open_from": None if opened is None else month_label(opened.first_day),
+    }
+
+
+@router.get(
+    "/work/associations",
+    auth=StaffSessionAuth(),
+    response={200: AssociationListOut, 500: DetailOut},
+)
+def associations_in_view(request: StaffRequest) -> Status[dict[str, Any]]:
+    """Every association of the company, by name and then id, in one
+    answer: what it is, what waits there, where its books stand and what
+    its two cash accounts closed its latest closed month with."""
+    # Every association, and no item of none: an invoice email belongs to
+    # no association.
+    scope = Scope(association_ids=None, unplaced=False)
+    months = book_months(scope)
+    counted = tally(scope, months)
+    cash = closing_cash(month.id for month in months.latest_closed.values())
+    items = []
+    for association in (
+        Association.objects.annotate(unit_count=Count("unit"))
+        .order_by("name", "id")
+        .values("id", "name", "kind", "state", "unit_count")
+    ):
+        association_id = association["id"]
+        closed = months.latest_closed.get(association_id)
+        # What the close of that month stored, by the fund's code. With no
+        # closed month there is none.
+        stored = {} if closed is None else cash.get(closed.id, {})
+        figures = {
+            "operating_cash_cents": stored.get("operating"),
+            "reserve_cash_cents": stored.get("reserve"),
+        }
+        # A figure a browser would not read exactly is not sent.
+        if any(
+            cents is not None and abs(cents) > MAX_SAFE_CENTS
+            for cents in figures.values()
+        ):
+            return Status(500, {"detail": "figure too large"})
+        waiting = dict(counted.by_association.get(association_id, ()))
+        items.append(
+            {
+                **association,
+                **_months_out(association_id, months),
+                "waiting": sum(waiting.values()),
+                **figures,
+            }
+        )
+    return Status(200, {"items": items})
+
+
+@router.get(
+    "/work/associations/{association_id}",
+    auth=StaffSessionAuth(),
+    response={200: AssociationInViewOut, 404: DetailOut},
+)
+def association_in_view(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """One association, for the header above its tabs: its name, its kind,
+    the number of its units and where its books stand. An id that is not
+    an association of the company answers 404."""
+    association = (
+        Association.objects.filter(pk=association_id)
+        .annotate(unit_count=Count("unit"))
+        .values("id", "name", "kind", "unit_count")
+        .first()
+    )
+    if association is None:
+        return Status(404, _NOT_FOUND)
+    months = book_months(
+        Scope(association_ids=frozenset({association_id}), unplaced=False)
+    )
+    return Status(200, {**association, **_months_out(association_id, months)})
