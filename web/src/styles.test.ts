@@ -938,3 +938,108 @@ test("a preparation of a close is a card of the look, and no card on paper", () 
     ruleOf(".close-preparation .table-card", printRules()).get("border-top"),
   ).toBe("0");
 });
+
+// --- The money pages (docs/specs/u6-money-pages.md, U6-17) -------------------
+
+/**
+ * The digest of a text, by Node's own hash, reached as this file reaches
+ * the disk: the screens have no types of Node and take no dependency for
+ * it.
+ */
+function digestOf(text: string): string {
+  type Hash = { update(data: string): Hash; digest(encoding: "hex"): string };
+  type Crypto = { createHash(name: "sha256"): Hash };
+  const node = globalThis as unknown as {
+    process: { getBuiltinModule(name: "node:crypto"): Crypto };
+  };
+  return node.process
+    .getBuiltinModule("node:crypto")
+    .createHash("sha256")
+    .update(text)
+    .digest("hex");
+}
+
+/**
+ * The whole style sheet, block by block: the rules outside every `@media`
+ * block, under no query, and then each `@media` block under its own: the
+ * block for paper and the three blocks for a small window, which
+ * `screenRules()` and `printRules()` leave out.
+ */
+function everyBlock(): { query: string; rules: string }[] {
+  return [{ query: "", rules: screenRules() }, ...mediaBlocks()];
+}
+
+/**
+ * Every rule of the whole style sheet a selector of which matches `names`,
+ * each as one line: the query of the block it stands in, the selectors
+ * that match, and what the rule declares, white space aside. A selector of
+ * such a rule that does not match is left out, so that a class of another
+ * page may join or leave a list without changing a line.
+ */
+function heldRules(names: RegExp): string[] {
+  const held: string[] = [];
+  for (const block of everyBlock()) {
+    for (const [, selectors, body] of block.rules.matchAll(
+      /([^{}]+)\{([^{}]*)\}/g,
+    )) {
+      const naming = (selectors ?? "")
+        .split(",")
+        .map((selector) => selector.trim().replace(/\s+/g, " "))
+        .filter((selector) => names.test(selector));
+      if (naming.length > 0) {
+        held.push(
+          `${block.query === "" ? "every window" : `@media ${block.query}`} | ${naming.join(", ")} | ${(body ?? "").trim().replace(/\s+/g, " ")}`,
+        );
+      }
+    }
+  }
+  return held;
+}
+
+// The rules a board packet of content_version 1 and the close desk are
+// drawn by that name a class of their own, in four groups. A class is
+// named exactly: `.statement` is not `.statement-fund`, and
+// `.statement-kind`, `.statement-text` and `.statement-rests` are the
+// drafted reports' and are none of these. Each digest was taken from the
+// style sheet of the commit the branch of u6 was cut from, ec01e7e, before
+// that piece's first edit to it.
+const HELD: [string, RegExp, number, string][] = [
+  [
+    "a statement",
+    /\.(statement|statement-fund|statement-scope|statement-note)(?![\w-])/,
+    17,
+    "b7972f37fa65022fef408e7552e54111669ac6cce06c011fd178ac6dbbdd5733",
+  ],
+  [
+    "a verdict",
+    /\.in-balance(?![\w-])/,
+    3,
+    "2b3fff1b9a5c488d209879d36a725075772b9e82c12eb08bfab4c9bc5216f75b",
+  ],
+  [
+    "a packet's own page",
+    /\.(board-packet|packet-cover|packet-title|packet-section|packet-note-section|packet-note|packet-summary|newer-version)(?![\w-])|\[aria-label="Payments made"\]/,
+    30,
+    "300ebf4be5bcb96a84f57af79ee2611c8dece35a27d16875d4ce010525a144e6",
+  ],
+  [
+    "what the close desk shares",
+    /\.(bank-table|reconciliation-summary)(?![\w-])/,
+    9,
+    "12f68fa2feaca508238cf684dfa89b7bb6e63cb970dc555db28427d9857cf5ec",
+  ],
+];
+
+// protects=U6-17 and packet rule 2: a board packet of content_version 1 and the close desk are drawn as they were: no rule that names a class of a statement, the verdict's class, a class of a packet's own page, a packet's table "Payments made" or one of the two classes the close desk shares with the Bank page has changed what it declares, in any window or on paper, and no rule that names one was added or taken out;
+// fails_when=a declaration of such a rule is changed, added or taken out, a rule that names one of those classes is added anywhere in the style sheet, a small window's block among it, or taken out, or one of those selectors leaves its rule or is worded otherwise;
+// no_claim=the style sheet is read as text; a class of another page may join or leave a list of such a rule without failing this; the rules every page shares, the ground, headings, links, buttons and the rules of every table, are not held here: packet rule 2, the read of the style sheet's diff at a merge and the packet's photographs hold them; a piece that changes what a card declares brings a digest to its change and says so.
+test.each(HELD)(
+  "the rules that name %s are as they were",
+  (_group, names, count, digest) => {
+    const held = heldRules(names);
+    const read = `\n${held.join("\n")}\n`;
+    // The text that was read is the message, rule by rule.
+    expect(held.length, read).toBe(count);
+    expect(digestOf(held.join("\n")), read).toBe(digest);
+  },
+);
