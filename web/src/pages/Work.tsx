@@ -1,47 +1,48 @@
 // What waits for a person, by kind (docs/specs/m2-2-work-in-view.md): a
-// staff member's own work, everybody's, or one association's. It reads
-// GET /api/work/queue and writes nothing. An item arrives as names and
-// values; this page words it, with the words the other pages have: a
-// command by its phrase, a state by the one table, a day and a month in
-// words (docs/specs/u3-one-set-of-words.md).
+// staff member's own work, everybody's, or one association's, and one kind
+// of it alone where the address names a kind. It reads GET /api/work/queue
+// and writes nothing. An item arrives as names and values; this page words
+// it, with the words the other pages have: a command by its phrase, a state
+// by the one table, a day and a month in words
+// (docs/specs/u3-one-set-of-words.md).
+//
+// The name of the thing that waits is the link, and it opens the thing
+// itself; the association is text (docs/specs/u4-what-waits-first.md). The
+// bills of a state of an association are one line, which says how many
+// they are.
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { commandPhrase } from "../commands";
 import { dayInWords, monthInWords } from "../dates";
-import { formatCents } from "../money";
 import { EMAIL, pillClass, RECONCILIATION } from "../states";
+import { KIND_WORDS, type Kind, kindCount, kindOf } from "../work";
 import { ScopeLinks, scopeOf } from "./Today";
 
 type Queue = components["schemas"]["QueueOut"];
 type KindOfWork = components["schemas"]["WorkKindOut"];
 type Item = components["schemas"]["WorkItemOut"];
 type Target = components["schemas"]["TargetOut"];
-type Kind = KindOfWork["kind"];
 
-// What a kind's card is headed by.
-const KIND_TEXT: Record<Kind, string> = {
-  proposal: "Proposals to decide",
-  invoice_email: "Invoice emails for a person",
-  bill_to_approve: "Bills to approve",
-  bill_to_pay: "Bills to pay",
-  bank_to_reconcile: "Bank accounts to reconcile",
-  month_to_close: "Months ready to close",
-  packet_to_make: "Packets to make",
-};
-
-/** The address of the page an item is worked on: one of eight, which the
- * pages read today. A draft that waits leads to the page where it is
- * decided: a questionnaire's to that questionnaire, a drafted report's to
- * the drafted reports of its association. */
-export function addressOf(target: Target): string {
+/**
+ * The address of the page an item is worked on, which holds what that page
+ * reads and nothing more: an email's own address, a questionnaire's, the
+ * drafted report of a month, the close desk of an association, the bills
+ * of a state, a bank account and a month, a month's trial balance, and the
+ * form that makes a packet, open on a month. A name the target lacks is no
+ * part of the address. A proposal no page decides has none: the audit log
+ * is not where it is decided.
+ */
+export function addressOf(target: Target): string | null {
   const association = `/associations/${target.association_id}`;
   switch (target.page) {
     case "invoices":
-      return "/invoices";
+      return target.email_id === null
+        ? "/invoices"
+        : `/invoices/${target.email_id}`;
     case "audit":
-      return "/audit";
+      return null;
     case "bills":
       return `${association}/bills?status=${target.status}`;
     case "bank":
@@ -49,16 +50,32 @@ export function addressOf(target: Target): string {
     case "trial-balance":
       return `${association}/trial-balance?period=${target.period}`;
     case "board-packets":
-      return `${association}/board-packets`;
+      return target.period === null
+        ? `${association}/board-packets`
+        : `${association}/board-packets?make=${target.period}`;
     case "questionnaire":
       return `/questionnaires/${target.questionnaire_id}`;
     case "board-reports":
-      return `${association}/board-packets/reports`;
+      return target.period === null
+        ? `${association}/board-packets/reports`
+        : `${association}/board-packets/reports?period=${target.period}`;
+    case "close":
+      return `${association}/close`;
   }
 }
 
-/** What an item is. */
+/** Whether a kind's items are lines: the bills of one state of one
+ * association each, with how many. */
+function isLine(kind: Kind): boolean {
+  return kind === "bill_to_approve" || kind === "bill_to_pay";
+}
+
+/** The name of the thing that waits. */
 function what(kind: Kind, item: Item): string {
+  if (isLine(kind)) {
+    // A line of bills is named by its count: "24 bills to pay".
+    return kindCount(kind, item.count);
+  }
   if (kind === "month_to_close" || kind === "packet_to_make") {
     return monthInWords(item.period ?? "");
   }
@@ -73,7 +90,8 @@ function what(kind: Kind, item: Item): string {
   return item.title ?? "";
 }
 
-/** What is to be known of an item beside what it is. */
+/** What is to be known of an item beside what it is. A line of bills says
+ * nothing more: no amount, no vendor and no day. */
 function Detail({ kind, item }: { kind: Kind; item: Item }) {
   switch (kind) {
     case "proposal":
@@ -94,14 +112,7 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
       );
     case "bill_to_approve":
     case "bill_to_pay":
-      return (
-        // Neither the number nor the amount is broken in two lines.
-        <>
-          <span className="nowrap">{item.invoice_number}</span>
-          {" · "}
-          <span className="nowrap">{formatCents(item.amount_cents ?? 0)}</span>
-        </>
-      );
+      return null;
     case "bank_to_reconcile": {
       const state = RECONCILIATION[item.reconciliation ?? "none"];
       return (
@@ -116,15 +127,6 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "packet_to_make":
       return <>Closed, with no packet</>;
   }
-}
-
-/** The words of an item's link: its association, or the page it leads to
- * for an item of none. */
-function linkText(item: Item): string {
-  if (item.association !== null) {
-    return item.association.name;
-  }
-  return item.target.page === "invoices" ? "Invoice inbox" : "Audit log";
 }
 
 /**
@@ -142,30 +144,41 @@ function keyed(items: Item[]): { key: string; item: Item }[] {
 }
 
 function KindCard({ kind }: { kind: KindOfWork }) {
-  const more = kind.count - kind.items.length;
+  // What the card does not show: the kind's count less what its rows stand
+  // for. A card of bills holds every line, so it never has any.
+  const shown = kind.items.reduce((sum, item) => sum + item.count, 0);
+  const more = kind.count - shown;
   return (
     <div className="table-card">
       <table className="work">
         <caption>
-          {KIND_TEXT[kind.kind]} <span className="count">{kind.count}</span>
+          {KIND_WORDS[kind.kind].heading}{" "}
+          <span className="count">{kind.count}</span>
         </caption>
         <tbody>
-          {keyed(kind.items).map(({ key, item }) => (
-            <tr key={key}>
-              <th scope="row" className="row-heading work-what">
-                {what(kind.kind, item)}
-              </th>
-              <td>
-                <Detail kind={kind.kind} item={item} />
-              </td>
-              <td>{dayInWords(item.date)}</td>
-              <td>
-                <Link className="row-link" to={addressOf(item.target)}>
-                  {linkText(item)}
-                </Link>
-              </td>
-            </tr>
-          ))}
+          {keyed(kind.items).map(({ key, item }) => {
+            const name = what(kind.kind, item);
+            const address = addressOf(item.target);
+            return (
+              <tr key={key}>
+                <th scope="row" className="row-heading work-what">
+                  {address === null ? (
+                    // A proposal no page decides: its name, and no link.
+                    name
+                  ) : (
+                    <Link className="row-link" to={address}>
+                      {name}
+                    </Link>
+                  )}
+                </th>
+                <td>
+                  <Detail kind={kind.kind} item={item} />
+                </td>
+                <td>{item.date === null ? "" : dayInWords(item.date)}</td>
+                <td>{item.association?.name ?? ""}</td>
+              </tr>
+            );
+          })}
           {more > 0 && (
             <tr className="more">
               <td colSpan={4}>and {more} more</td>
@@ -186,6 +199,9 @@ export function Work() {
     associationId === undefined
       ? scopeOf(searchParams.get("scope"))
       : undefined;
+  // One kind's card alone, when the address names a kind. The kind is not
+  // sent: the page asks what it asks without it.
+  const onlyKind = kindOf(searchParams.get("kind"));
 
   const queue = useQuery({
     queryKey: ["work-queue", associationId ?? "", asked ?? "default"],
@@ -203,16 +219,38 @@ export function Work() {
   return (
     <section>
       <h1>Work</h1>
-      {associationId === undefined ? (
-        <ScopeLinks path="/work" used={queue.data?.scope} />
-      ) : (
-        <p className="page-links">
-          <Link to="/work">All work</Link>
-        </p>
-      )}
+      {links()}
       {content()}
     </section>
   );
+
+  /** The links under the title: the two of the scope, or for one
+   * association the way back to all the work; and for one kind the way
+   * back to the whole of the list the page shows a part of. */
+  function links() {
+    if (associationId !== undefined) {
+      return (
+        <p className="page-links">
+          <Link to="/work">All work</Link>
+        </p>
+      );
+    }
+    if (onlyKind === undefined) {
+      return <ScopeLinks path="/work" used={queue.data?.scope} />;
+    }
+    // The same address without the kind.
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("kind");
+    const search = rest.toString();
+    return (
+      <>
+        <ScopeLinks path="/work" used={queue.data?.scope} kind={onlyKind} />
+        <p className="page-links">
+          <Link to={search === "" ? "/work" : `/work?${search}`}>All work</Link>
+        </p>
+      </>
+    );
+  }
 
   function content() {
     if (queue.isPending) {
@@ -229,7 +267,10 @@ export function Work() {
       );
     }
     const { association, kinds } = queue.data;
-    const withItems = kinds.filter((kind) => kind.count > 0);
+    const withItems = kinds.filter(
+      (kind) =>
+        kind.count > 0 && (onlyKind === undefined || kind.kind === onlyKind),
+    );
     return (
       <>
         {association !== null && (

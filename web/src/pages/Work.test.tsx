@@ -37,6 +37,10 @@ const KINDS: Kind[] = [
   "packet_to_make",
 ];
 
+// Two emails, by the ids their addresses hold.
+const EMAIL_ID = "01960000-0000-7000-8000-0000000000c1";
+const OTHER_EMAIL_ID = "01960000-0000-7000-8000-0000000000c2";
+
 function target(page: Target["page"], fields: Partial<Target> = {}): Target {
   return {
     page,
@@ -45,6 +49,7 @@ function target(page: Target["page"], fields: Partial<Target> = {}): Target {
     bank_account_id: null,
     status: null,
     questionnaire_id: null,
+    email_id: null,
     ...fields,
   };
 }
@@ -56,10 +61,9 @@ function item(fields: Partial<Item> & Pick<Item, "target">): Item {
     title: null,
     agent: null,
     reason: null,
-    invoice_number: null,
-    amount_cents: null,
     period: null,
     reconciliation: null,
+    count: 1,
     ...fields,
   };
 }
@@ -101,16 +105,20 @@ function cards(main: HTMLElement) {
 }
 
 // One item of each kind, and of the proposals and the emails two: one
-// with an association or a subject, and one without.
+// with an association or a subject, and one without. The proposals are
+// more than the card shows. The bills are lines: one for each association
+// that has bills of that state, with how many.
 const EVERY_KIND = queue({
   proposal: {
+    // More than the card shows.
+    count: 24,
     items: [
       item({
         association: ABBOTT,
         date: "2025-03-11",
         title: "record_vendor_invoice",
         agent: "Invoice agent",
-        target: target("invoices"),
+        target: target("invoices", { email_id: EMAIL_ID }),
       }),
       item({
         date: "2025-03-12",
@@ -126,19 +134,20 @@ const EVERY_KIND = queue({
         date: "2025-03-01",
         title: "Invoice DEMO-0002",
         reason: "no association is named",
-        target: target("invoices"),
+        target: target("invoices", { email_id: EMAIL_ID }),
       }),
-      item({ date: "2025-03-02", target: target("invoices") }),
+      item({
+        date: "2025-03-02",
+        target: target("invoices", { email_id: OTHER_EMAIL_ID }),
+      }),
     ],
   },
   bill_to_approve: {
     items: [
       item({
         association: ABBOTT,
-        date: "2025-03-03",
-        title: "Greenway Lawn Care",
-        invoice_number: "DEMO-0001",
-        amount_cents: 125000,
+        date: null,
+        count: 1,
         target: target("bills", {
           association_id: ASSOCIATION_ID,
           status: "open",
@@ -147,28 +156,24 @@ const EVERY_KIND = queue({
     ],
   },
   bill_to_pay: {
-    // More than the card shows.
-    count: 24,
+    // The kind's count is the number of bills: the sum of its lines.
+    count: 31,
     items: [
       item({
-        association: BAKER,
-        date: "2025-02-03",
-        title: "Hart Plumbing",
-        invoice_number: "INV-7",
-        amount_cents: 148200,
+        association: ABBOTT,
+        date: null,
+        count: 24,
         target: target("bills", {
-          association_id: OTHER_ID,
+          association_id: ASSOCIATION_ID,
           status: "approved",
         }),
       }),
       item({
-        association: ABBOTT,
-        date: "2025-02-04",
-        title: "Hart Plumbing",
-        invoice_number: "INV-8",
-        amount_cents: 5,
+        association: BAKER,
+        date: null,
+        count: 7,
         target: target("bills", {
-          association_id: ASSOCIATION_ID,
+          association_id: OTHER_ID,
           status: "approved",
         }),
       }),
@@ -221,20 +226,23 @@ const EVERY_KIND = queue({
         association: ABBOTT,
         date: "2025-02-01",
         period: "2025-02",
-        target: target("board-packets", { association_id: ASSOCIATION_ID }),
+        target: target("board-packets", {
+          association_id: ASSOCIATION_ID,
+          period: "2025-02",
+        }),
       }),
     ],
   },
 });
 
-// protects=W-10: a person reads their work by kind: a card for each kind that has items, headed by the kind's name and its count, and under it each item as what it is, its detail, its date and a link to where it is worked, with how many more there are when a kind has more than it shows;
-// fails_when=a kind's card is missing, out of order or named otherwise, a count is the number of rows shown, a row's words are not the spec's for its kind, an email with no subject or no coding is shown empty, a link is named or leads otherwise than its target says, or "and N more" is missing or miscounted;
+// protects=W-10: a person reads their work by kind: a card for each kind that has items, headed by the kind's name and its count, and under it each item as what it is, which is the link to where it is worked, its detail, its date and its association, with how many more there are when a kind has more than it shows;
+// fails_when=a kind's card is missing, out of order or named otherwise, a count is the number of rows shown, a row's words are not the spec's for its kind, an email with no subject or no coding is shown empty, a row's link leads otherwise than its target says, a line of bills shows a detail or a day, or "and N more" is missing or miscounted;
 // no_claim=the answer is stubbed; the pages the links lead to are not opened here.
 test("each kind that has items is a card, and each item a row of four", async () => {
   const fetched = stubQueue(EVERY_KIND);
   renderAt("/work?scope=all", <App />);
   const main = await screen.findByRole("main");
-  expect(await within(main).findByText("Greenway Lawn Care")).toBeTruthy();
+  expect(await within(main).findByText("Operating account")).toBeTruthy();
 
   expect(fetched.seen()).toEqual([
     "GET /api/auth/csrf",
@@ -246,9 +254,11 @@ test("each kind that has items is a card, and each item a row of four", async ()
   );
   const under = `/associations/${ASSOCIATION_ID}`;
   const underOther = `/associations/${OTHER_ID}`;
+  // The link of a row is its first cell's: the name of the thing. The
+  // last cell is the association's name, or empty for an item of none.
   expect(cards(main)).toEqual([
     {
-      heading: "Proposals to decide 2",
+      heading: "Proposals to decide 24",
       rows: [
         {
           cells: [
@@ -257,17 +267,19 @@ test("each kind that has items is a card, and each item a row of four", async ()
             "Mar 11, 2025",
             "Abbott Townhomes",
           ],
-          link: "/invoices",
+          link: `/invoices/${EMAIL_ID}`,
         },
         {
+          // A proposal no page decides: its phrase, and no link.
           cells: [
             "Add a vendor",
             "Proposed by Onboarding agent",
             "Mar 12, 2025",
-            "Audit log",
+            "",
           ],
-          link: "/audit",
+          link: null,
         },
+        { cells: ["and 22 more"], link: null },
       ],
     },
     {
@@ -278,18 +290,13 @@ test("each kind that has items is a card, and each item a row of four", async ()
             "Invoice DEMO-0002",
             "Needs a person: no association is named",
             "Mar 1, 2025",
-            "Invoice inbox",
+            "",
           ],
-          link: "/invoices",
+          link: `/invoices/${EMAIL_ID}`,
         },
         {
-          cells: [
-            "(no subject)",
-            "Not coded yet",
-            "Mar 2, 2025",
-            "Invoice inbox",
-          ],
-          link: "/invoices",
+          cells: ["(no subject)", "Not coded yet", "Mar 2, 2025", ""],
+          link: `/invoices/${OTHER_EMAIL_ID}`,
         },
       ],
     },
@@ -297,38 +304,23 @@ test("each kind that has items is a card, and each item a row of four", async ()
       heading: "Bills to approve 1",
       rows: [
         {
-          cells: [
-            "Greenway Lawn Care",
-            "DEMO-0001 · 1,250.00",
-            "Mar 3, 2025",
-            "Abbott Townhomes",
-          ],
+          cells: ["1 bill to approve", "", "", "Abbott Townhomes"],
           link: `${under}/bills?status=open`,
         },
       ],
     },
     {
-      heading: "Bills to pay 24",
+      // The kind's count, and one row for each line: no "and N more".
+      heading: "Bills to pay 31",
       rows: [
         {
-          cells: [
-            "Hart Plumbing",
-            "INV-7 · 1,482.00",
-            "Feb 3, 2025",
-            "Baker Condominiums",
-          ],
-          link: `${underOther}/bills?status=approved`,
-        },
-        {
-          cells: [
-            "Hart Plumbing",
-            "INV-8 · 0.05",
-            "Feb 4, 2025",
-            "Abbott Townhomes",
-          ],
+          cells: ["24 bills to pay", "", "", "Abbott Townhomes"],
           link: `${under}/bills?status=approved`,
         },
-        { cells: ["and 22 more"], link: null },
+        {
+          cells: ["7 bills to pay", "", "", "Baker Condominiums"],
+          link: `${underOther}/bills?status=approved`,
+        },
       ],
     },
     {
@@ -378,7 +370,7 @@ test("each kind that has items is a card, and each item a row of four", async ()
             "Feb 1, 2025",
             "Abbott Townhomes",
           ],
-          link: `${under}/board-packets`,
+          link: `${under}/board-packets?make=2025-02`,
         },
       ],
     },
@@ -469,11 +461,11 @@ test("with an association the page shows its work alone, and leads back to all w
       {
         bill_to_approve: {
           items: [
+            // The association's one bill to approve, as one line.
             item({
               association: ABBOTT,
-              title: "Greenway Lawn Care",
-              invoice_number: "DEMO-0001",
-              amount_cents: 125000,
+              date: null,
+              count: 1,
               target: target("bills", {
                 association_id: ASSOCIATION_ID,
                 status: "open",
@@ -488,7 +480,7 @@ test("with an association the page shows its work alone, and leads back to all w
   // A scope in the address beside the association is not passed on.
   renderAt(`/work?association_id=${ASSOCIATION_ID}&scope=mine`, <App />);
   const main = await screen.findByRole("main");
-  expect(await within(main).findByText("Greenway Lawn Care")).toBeTruthy();
+  expect(await within(main).findByText("1 bill to approve")).toBeTruthy();
 
   expect(fetched.seen()).toEqual([
     "GET /api/auth/csrf",
@@ -501,9 +493,9 @@ test("with an association the page shows its work alone, and leads back to all w
       "All work",
       "Abbott Townhomes",
       "Bills to approve 1",
-      "Greenway Lawn Care",
-      "DEMO-0001 · 1,250.00",
-      "Mar 10, 2025",
+      // The line: its count's words, no detail, no day, and its
+      // association.
+      "1 bill to approve",
       "Abbott Townhomes",
     ].join(""),
   );
@@ -540,7 +532,7 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
                   item({
                     title: "<b>Pay now</b>",
                     reason: "<script>alert(1)</script>",
-                    target: target("invoices"),
+                    target: target("invoices", { email_id: EMAIL_ID }),
                   }),
                 ],
               },
@@ -562,20 +554,28 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
   expect(main.querySelector("b, script")).toBeNull();
 });
 
-// protects=a target is turned into the one address of the eight that its page has, with what that page reads from its address;
-// fails_when=an address lacks the association, the status, the month, the bank account or the questionnaire its page reads, or holds one it does not;
-// no_claim=the function alone; the browser test follows the links against the real pages, but for the two of a draft that waits, which no browser test meets.
-test("a target is one of eight addresses", () => {
+// protects=U4-17: a target is turned into the one address of the nine that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
+// fails_when=an address lacks the association, the status, the month, the bank account, the questionnaire or the email its page reads, holds one it does not, or ends in `null`; an email's row leads to the list of the inbox, a drafted report's to every draft of its association or a packet's to the list of packets where the target names the thing; a step of a close leads elsewhere than to the close desk of its association; or a target `audit` is given an address;
+// no_claim=the function alone; the browser test follows an email's link and a line of bills against the real pages, and no browser test meets a proposal that waits.
+test("a target is one of nine pages, eight of them with an address", () => {
   const all: Partial<Target> = {
     association_id: ASSOCIATION_ID,
     period: "2025-03",
     bank_account_id: ACCOUNT_ID,
     status: "approved",
     questionnaire_id: QUESTIONNAIRE_ID,
+    email_id: EMAIL_ID,
   };
   const under = `/associations/${ASSOCIATION_ID}`;
-  expect(addressOf(target("invoices", all))).toBe("/invoices");
-  expect(addressOf(target("audit", all))).toBe("/audit");
+  expect(addressOf(target("invoices", all))).toBe(`/invoices/${EMAIL_ID}`);
+  // A target with no email: the page's own address, with no parameter.
+  expect(addressOf(target("invoices", { ...all, email_id: null }))).toBe(
+    "/invoices",
+  );
+  // A proposal no page decides has no address: the audit log is not where
+  // it is decided.
+  expect(addressOf(target("audit", all))).toBeNull();
+  expect(addressOf(target("audit"))).toBeNull();
   expect(addressOf(target("bills", all))).toBe(
     `${under}/bills?status=approved`,
   );
@@ -588,7 +588,11 @@ test("a target is one of eight addresses", () => {
   expect(addressOf(target("trial-balance", all))).toBe(
     `${under}/trial-balance?period=2025-03`,
   );
+  // The form that makes a packet, open on the month.
   expect(addressOf(target("board-packets", all))).toBe(
+    `${under}/board-packets?make=2025-03`,
+  );
+  expect(addressOf(target("board-packets", { ...all, period: null }))).toBe(
     `${under}/board-packets`,
   );
   // A questionnaire's page is a page of the company: its address holds the
@@ -599,16 +603,62 @@ test("a target is one of eight addresses", () => {
   expect(
     addressOf(target("questionnaire", { questionnaire_id: QUESTIONNAIRE_ID })),
   ).toBe(`/questionnaires/${QUESTIONNAIRE_ID}`);
+  // The drafted report of a month.
   expect(addressOf(target("board-reports", all))).toBe(
-    `${under}/board-packets/reports`,
+    `${under}/board-packets/reports?period=2025-03`,
   );
   expect(addressOf(target("board-reports", { association_id: OTHER_ID }))).toBe(
     `/associations/${OTHER_ID}/board-packets/reports`,
   );
+  // The close desk of an association, and nothing else of the target.
+  expect(addressOf(target("close", all))).toBe(`${under}/close`);
+  expect(addressOf(target("close", { association_id: OTHER_ID }))).toBe(
+    `/associations/${OTHER_ID}/close`,
+  );
+  // Each address holds what its page reads and nothing more, and none
+  // holds `null`.
+  const pages: Target["page"][] = [
+    "invoices",
+    "audit",
+    "bills",
+    "bank",
+    "trial-balance",
+    "board-packets",
+    "questionnaire",
+    "board-reports",
+    "close",
+  ];
+  const reads: Record<Target["page"], string[]> = {
+    invoices: [EMAIL_ID],
+    audit: [],
+    bills: [ASSOCIATION_ID, "approved"],
+    bank: [ASSOCIATION_ID, ACCOUNT_ID, "2025-03"],
+    "trial-balance": [ASSOCIATION_ID, "2025-03"],
+    "board-packets": [ASSOCIATION_ID, "2025-03"],
+    questionnaire: [QUESTIONNAIRE_ID],
+    "board-reports": [ASSOCIATION_ID, "2025-03"],
+    close: [ASSOCIATION_ID],
+  };
+  const values = [
+    ASSOCIATION_ID,
+    ACCOUNT_ID,
+    QUESTIONNAIRE_ID,
+    EMAIL_ID,
+    "2025-03",
+    "approved",
+  ];
+  for (const page of pages) {
+    const address = addressOf(target(page, all)) ?? "";
+    expect(address, page).not.toContain("null");
+    expect(
+      values.filter((value) => address.includes(value)).sort(),
+      page,
+    ).toEqual([...reads[page]].sort());
+  }
 });
 
-// protects=C1-12: a draft that waits is a row of the proposals to decide whose link leads to the page where it is decided, a questionnaire's to that questionnaire and a drafted report's to the drafted reports of its association, and is named by the association, as every proposal's link is;
-// fails_when=the link of a questionnaire's draft or of a drafted report leads to the audit log or to another questionnaire or association, is named otherwise than by its association, or the page gains a word for them;
+// protects=C1-12: a draft that waits is a row of the proposals to decide whose name is the link, which leads to the page where it is decided, a questionnaire's to that questionnaire and a drafted report's to the drafted report of its month, and its association stands beside it as text;
+// fails_when=the link of a questionnaire's draft or of a drafted report leads to the audit log, to another questionnaire or association or to every draft of the association, is named otherwise than by the item's own name, the association is a link, or the page gains a word for them;
 // no_claim=the answer is stubbed; no browser test follows these two links, since after `make check` both drafts are decided.
 test("a waiting draft's row leads to the page where it is decided", async () => {
   stubQueue(
@@ -629,7 +679,10 @@ test("a waiting draft's row leads to the page where it is decided", async () => 
             date: "2025-03-12",
             title: "make_board_packet",
             agent: "Board report agent",
-            target: target("board-reports", { association_id: OTHER_ID }),
+            target: target("board-reports", {
+              association_id: OTHER_ID,
+              period: "2025-01",
+            }),
           }),
         ],
       },
@@ -661,7 +714,7 @@ test("a waiting draft's row leads to the page where it is decided", async () => 
             "Mar 12, 2025",
             "Baker Condominiums",
           ],
-          link: `/associations/${OTHER_ID}/board-packets/reports`,
+          link: `/associations/${OTHER_ID}/board-packets/reports?period=2025-01`,
         },
       ],
     },
@@ -683,17 +736,22 @@ test("a waiting draft's row leads to the page where it is decided", async () => 
       "Baker Condominiums",
     ].join(""),
   );
-  // Each link is one link of the app, found by its association's name.
+  // Each link is one link of the app, found by the item's own name, and
+  // the association beside it is text.
   expect(
     within(main)
-      .getByRole("link", { name: "Abbott Townhomes" })
+      .getByRole("link", { name: "Finalize a lender questionnaire" })
       .getAttribute("href"),
   ).toBe(`/questionnaires/${QUESTIONNAIRE_ID}`);
   expect(
     within(main)
-      .getByRole("link", { name: "Baker Condominiums" })
+      .getByRole("link", { name: "Make a board packet" })
       .getAttribute("href"),
-  ).toBe(`/associations/${OTHER_ID}/board-packets/reports`);
+  ).toBe(`/associations/${OTHER_ID}/board-packets/reports?period=2025-01`);
+  for (const name of ["Abbott Townhomes", "Baker Condominiums"]) {
+    expect(within(main).queryByRole("link", { name })).toBeNull();
+    expect(within(main).getByText(name).tagName).toBe("TD");
+  }
 });
 
 // protects=W-11: on the work page the side navigation marks Work, with an association in the address or without, and there are no tabs of an association;
@@ -739,10 +797,13 @@ test("a reason follows Needs a person, in an element of its own, as it was store
             item({
               title: `Invoice R-${place}`,
               reason,
-              target: target("invoices"),
+              target: target("invoices", { email_id: EMAIL_ID }),
             }),
           ),
-          item({ title: "Invoice R-9", target: target("invoices") }),
+          item({
+            title: "Invoice R-9",
+            target: target("invoices", { email_id: OTHER_EMAIL_ID }),
+          }),
         ],
       },
     }),
@@ -839,7 +900,9 @@ test("a proposal reads its command's phrase, and a row's day and month are in wo
           ][place],
           "Abbott Townhomes",
         ],
-        link: "/audit",
+        // A proposal whose target is the audit log is decided on no page:
+        // its phrase is text, and its row has no link.
+        link: null,
       })),
     },
     {
@@ -866,4 +929,462 @@ test("a proposal reads its command's phrase, and a row's day and month are in wo
   ).toEqual([...proposals.map(([, phrase]) => phrase), "December 2025"]);
   expect(main.textContent).not.toContain("_");
   expect(main.textContent).not.toMatch(/[0-9]{4}-[0-9]{2}/);
+});
+
+// --- What waits first (docs/specs/u4-what-waits-first.md) ----------------
+
+/** Each row of the page that is an item: its cells, and where its links
+ * stand. */
+function rowsOf(main: HTMLElement) {
+  return Array.from(main.querySelectorAll("tbody tr:not(.more)")).map((row) => {
+    const cells = Array.from(row.children);
+    const first = cells[0] as HTMLElement;
+    const link = first.querySelector("a");
+    return {
+      first: [first.tagName, first.className, first.textContent],
+      // The link is the whole of the first cell, and has the class of a
+      // row's link.
+      link:
+        link === null
+          ? null
+          : [
+              link.getAttribute("href"),
+              link.className,
+              link.textContent,
+              link.parentElement === first,
+            ],
+      linksElsewhere: cells
+        .slice(1)
+        .reduce((sum, cell) => sum + cell.querySelectorAll("a").length, 0),
+      last: [cells[3]?.tagName, cells[3]?.textContent],
+      cells: cells.length,
+    };
+  });
+}
+
+// protects=U4-16: on Work the name of the thing that waits is the link and opens the thing itself, and its association stands at the row's end as text: no link is named by a page or by an association;
+// fails_when=the first cell of an item's row is not its name as a link to the address of its target, the association is the link of a row again, the last cell holds a link or is not empty for an item of no association, a link of the page is named "Invoice inbox" or "Audit log", a proposal whose target is the audit log has a link, or markup in a subject is drawn as markup and not as its characters, inside its link;
+// no_claim=the answer is stubbed: an item of every kind, a proposal of each of the five pages a proposal leads to, and an email whose subject holds markup.
+test("the name of the thing that waits is the link, and the association is text", async () => {
+  stubQueue(
+    queue({
+      proposal: {
+        items: [
+          item({
+            association: ABBOTT,
+            title: "record_vendor_invoice",
+            agent: "Invoice agent",
+            target: target("invoices", { email_id: EMAIL_ID }),
+          }),
+          item({
+            association: ABBOTT,
+            title: "finalize_lender_questionnaire",
+            agent: "Lender questionnaire agent",
+            target: target("questionnaire", {
+              questionnaire_id: QUESTIONNAIRE_ID,
+            }),
+          }),
+          item({
+            association: BAKER,
+            title: "make_board_packet",
+            agent: "Board report agent",
+            target: target("board-reports", {
+              association_id: OTHER_ID,
+              period: "2025-12",
+            }),
+          }),
+          item({
+            association: BAKER,
+            title: "close_period",
+            agent: "Close agent",
+            target: target("close", { association_id: OTHER_ID }),
+          }),
+          // A proposal no page decides, of an association and of none.
+          item({
+            association: ABBOTT,
+            title: "create_unit",
+            agent: "Onboarding agent",
+            target: target("audit"),
+          }),
+          item({
+            title: "create_vendor",
+            agent: "Onboarding agent",
+            target: target("audit"),
+          }),
+        ],
+      },
+      invoice_email: {
+        items: [
+          item({
+            title: "<b>Pay now</b> & more",
+            reason: "no association is named",
+            target: target("invoices", { email_id: OTHER_EMAIL_ID }),
+          }),
+          item({ target: target("invoices", { email_id: EMAIL_ID }) }),
+        ],
+      },
+      bill_to_approve: {
+        items: [
+          item({
+            association: ABBOTT,
+            date: null,
+            count: 1,
+            target: target("bills", {
+              association_id: ASSOCIATION_ID,
+              status: "open",
+            }),
+          }),
+        ],
+      },
+      bill_to_pay: {
+        items: [
+          item({
+            association: BAKER,
+            date: null,
+            count: 24,
+            target: target("bills", {
+              association_id: OTHER_ID,
+              status: "approved",
+            }),
+          }),
+        ],
+        count: 24,
+      },
+      bank_to_reconcile: {
+        items: [
+          item({
+            association: ABBOTT,
+            title: "Operating account",
+            period: "2025-03",
+            reconciliation: "none",
+            target: target("bank", {
+              association_id: ASSOCIATION_ID,
+              period: "2025-03",
+              bank_account_id: ACCOUNT_ID,
+            }),
+          }),
+        ],
+      },
+      month_to_close: {
+        items: [
+          item({
+            association: BAKER,
+            period: "2025-05",
+            target: target("trial-balance", {
+              association_id: OTHER_ID,
+              period: "2025-05",
+            }),
+          }),
+        ],
+      },
+      packet_to_make: {
+        items: [
+          item({
+            association: ABBOTT,
+            period: "2025-02",
+            target: target("board-packets", {
+              association_id: ASSOCIATION_ID,
+              period: "2025-02",
+            }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Operating account");
+
+  const under = `/associations/${ASSOCIATION_ID}`;
+  const underOther = `/associations/${OTHER_ID}`;
+  // The name of part 3 of the spec, where it leads, and the association.
+  const expected: [string, string | null, string][] = [
+    ["Record a bill", `/invoices/${EMAIL_ID}`, "Abbott Townhomes"],
+    [
+      "Finalize a lender questionnaire",
+      `/questionnaires/${QUESTIONNAIRE_ID}`,
+      "Abbott Townhomes",
+    ],
+    [
+      "Make a board packet",
+      `${underOther}/board-packets/reports?period=2025-12`,
+      "Baker Condominiums",
+    ],
+    ["Close a month", `${underOther}/close`, "Baker Condominiums"],
+    ["Add a unit", null, "Abbott Townhomes"],
+    ["Add a vendor", null, ""],
+    ["<b>Pay now</b> & more", `/invoices/${OTHER_EMAIL_ID}`, ""],
+    ["(no subject)", `/invoices/${EMAIL_ID}`, ""],
+    ["1 bill to approve", `${under}/bills?status=open`, "Abbott Townhomes"],
+    [
+      "24 bills to pay",
+      `${underOther}/bills?status=approved`,
+      "Baker Condominiums",
+    ],
+    [
+      "Operating account",
+      `${under}/bank?account=${ACCOUNT_ID}&period=2025-03`,
+      "Abbott Townhomes",
+    ],
+    [
+      "May 2025",
+      `${underOther}/trial-balance?period=2025-05`,
+      "Baker Condominiums",
+    ],
+    [
+      "February 2025",
+      `${under}/board-packets?make=2025-02`,
+      "Abbott Townhomes",
+    ],
+  ];
+  expect(rowsOf(main)).toEqual(
+    expected.map(([name, address, association]) => ({
+      first: ["TH", "row-heading work-what", name],
+      link: address === null ? null : [address, "row-link", name, true],
+      linksElsewhere: 0,
+      last: ["TD", association],
+      cells: 4,
+    })),
+  );
+  // No link of the page is named by a page or by an association.
+  const names = within(main)
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+  expect(names).toEqual([
+    "Mine",
+    "All",
+    ...expected.filter(([, address]) => address !== null).map(([name]) => name),
+  ]);
+  for (const name of [
+    "Invoice inbox",
+    "Audit log",
+    "Abbott Townhomes",
+    "Baker Condominiums",
+  ]) {
+    expect(within(main).queryByRole("link", { name })).toBeNull();
+  }
+  expect(main.textContent).not.toContain("Invoice inbox");
+  expect(main.textContent).not.toContain("Audit log");
+  // No address ends in `null`, and none leads to the audit log.
+  for (const link of within(main).getAllByRole("link")) {
+    expect(link.getAttribute("href")).not.toMatch(/null|\/audit/);
+  }
+  // A subject that holds markup is shown as its characters, in its link.
+  const subject = within(main).getByRole("link", {
+    name: "<b>Pay now</b> & more",
+  });
+  expect(subject.children).toHaveLength(0);
+  expect(main.querySelector("b")).toBeNull();
+});
+
+// protects=U4-18: the bills of an association are one line on Work: how many they are, as the link to that association's bills of that state, and the association; and a card says "and N more" from what its rows stand for;
+// fails_when=a card of bills holds another number of rows than its lines, a line's link is not its count's words or leads elsewhere than to the association's bills of that state, a line shows a detail or a day, the card's heading is not the kind's count, a card of bills says "and N more", as when it is worked out from the number of rows, or a card of 24 proposals that shows twenty does not end "and 4 more";
+// no_claim=the answer is stubbed: three lines of bills to pay, of 24, 6 and 1, one line to approve, and 24 proposals of which twenty are sent.
+test("a card of bills holds one row for each line, and no and N more", async () => {
+  const line = (
+    association: typeof ABBOTT,
+    count: number,
+    status: "open" | "approved",
+  ) =>
+    item({
+      association,
+      date: null,
+      count,
+      target: target("bills", { association_id: association.id, status }),
+    });
+  const CARTER = {
+    id: "01960000-0000-7000-8000-0000000000a3",
+    name: "Carter Villas",
+  };
+  stubQueue(
+    queue({
+      proposal: {
+        count: 24,
+        items: Array.from({ length: 20 }, (_, place) =>
+          item({
+            association: ABBOTT,
+            date: `2025-03-${String(place + 1).padStart(2, "0")}`,
+            title: "create_unit",
+            agent: "Onboarding agent",
+            target: target("audit"),
+          }),
+        ),
+      },
+      bill_to_approve: { count: 1, items: [line(BAKER, 1, "open")] },
+      bill_to_pay: {
+        count: 31,
+        items: [
+          line(ABBOTT, 24, "approved"),
+          line(BAKER, 6, "approved"),
+          line(CARTER, 1, "approved"),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("24 bills to pay");
+
+  const [proposals, toApprove, toPay] = cards(main);
+  expect(cards(main)).toHaveLength(3);
+  // The lines: the count's words as the link, two empty cells, and the
+  // association.
+  expect(toApprove).toEqual({
+    heading: "Bills to approve 1",
+    rows: [
+      {
+        cells: ["1 bill to approve", "", "", "Baker Condominiums"],
+        link: `/associations/${OTHER_ID}/bills?status=open`,
+      },
+    ],
+  });
+  expect(toPay).toEqual({
+    // The kind's count, which is the number of bills.
+    heading: "Bills to pay 31",
+    rows: [
+      {
+        cells: ["24 bills to pay", "", "", "Abbott Townhomes"],
+        link: `/associations/${ASSOCIATION_ID}/bills?status=approved`,
+      },
+      {
+        cells: ["6 bills to pay", "", "", "Baker Condominiums"],
+        link: `/associations/${OTHER_ID}/bills?status=approved`,
+      },
+      {
+        cells: ["1 bill to pay", "", "", "Carter Villas"],
+        link: `/associations/${CARTER.id}/bills?status=approved`,
+      },
+    ],
+  });
+  // A line's link is its first cell's, named by its count.
+  expect(
+    within(main).getByRole("link", { name: "24 bills to pay" }).className,
+  ).toBe("row-link");
+  // A card of 24 proposals that shows twenty ends "and 4 more"; no card of
+  // bills has such a row.
+  expect(proposals?.heading).toBe("Proposals to decide 24");
+  expect(proposals?.rows).toHaveLength(21);
+  expect(proposals?.rows[20]).toEqual({ cells: ["and 4 more"], link: null });
+  expect(main.querySelectorAll("tr.more")).toHaveLength(1);
+  expect(
+    Array.from(main.querySelectorAll("tr.more")).map((row) => row.textContent),
+  ).toEqual(["and 4 more"]);
+});
+
+// protects=U4-19: a total of Today leads to Work on one kind: with a kind in the address the page draws that kind's card alone, asks what it asks without it, and leads back to the whole of the list it shows a part of;
+// fails_when=the kind is sent to the server, another card is drawn beside the kind's, "All work" is missing or leads elsewhere than to the same address without the kind, a link of the scope drops the kind, a kind with no item leaves the page empty, a value that names no kind hides a card or draws the link, or with an association and a kind the page asks with a scope, draws the links of the scope or leads back elsewhere than to /work;
+// no_claim=the answers are stubbed; that Today's totals lead here is held by Today's own test and by the browser test.
+test("with a kind in the address the page draws that kind's card alone", async () => {
+  const { queryClient } = await import("../api/client");
+  const fetched = stubQueue(EVERY_KIND);
+  const first = renderAt("/work?scope=all&kind=bill_to_pay", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("24 bills to pay");
+
+  // The kind is not sent: the page asks what it asks without it.
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
+  expect(cards(main).map((card) => card.heading)).toEqual(["Bills to pay 31"]);
+  expect(main.textContent).toBe(
+    [
+      "Work",
+      "MineAll",
+      "All work",
+      "Bills to pay 31",
+      "24 bills to pay",
+      "Abbott Townhomes",
+      "7 bills to pay",
+      "Baker Condominiums",
+    ].join(""),
+  );
+  // "All work": the same address without the kind, under the two links of
+  // the scope, which keep the kind.
+  const back = within(main).getByRole("link", { name: "All work" });
+  expect(back.getAttribute("href")).toBe("/work?scope=all");
+  expect(back.parentElement?.className).toBe("page-links");
+  expect(back.parentElement?.previousElementSibling?.className).toBe(
+    "scope-links",
+  );
+  expect(main.querySelectorAll("p.page-links")).toHaveLength(1);
+  const mine = within(main).getByRole("link", { name: "Mine" });
+  const all = within(main).getByRole("link", { name: "All" });
+  expect(mine.getAttribute("href")).toBe("/work?scope=mine&kind=bill_to_pay");
+  expect(all.getAttribute("href")).toBe("/work?scope=all&kind=bill_to_pay");
+  expect(all.getAttribute("aria-current")).toBe("page");
+
+  // All work: every card again, and no such link.
+  await userEvent.click(back);
+  await within(main).findByText("Operating account");
+  expect(cards(main)).toHaveLength(7);
+  expect(within(main).queryByRole("link", { name: "All work" })).toBeNull();
+  expect(
+    within(main).getByRole("link", { name: "Mine" }).getAttribute("href"),
+  ).toBe("/work?scope=mine");
+  first.unmount();
+  queryClient.clear();
+
+  // With no scope in the address the link leads to /work.
+  stubQueue(EVERY_KIND);
+  const second = renderAt("/work?kind=proposal", <App />);
+  const bare = await screen.findByRole("main");
+  await within(bare).findByText("Record a bill");
+  expect(cards(bare).map((card) => card.heading)).toEqual([
+    "Proposals to decide 24",
+  ]);
+  expect(
+    within(bare).getByRole("link", { name: "All work" }).getAttribute("href"),
+  ).toBe("/work");
+  second.unmount();
+  queryClient.clear();
+
+  // A kind with no item says so.
+  const none = stubQueue(
+    queue({ bill_to_pay: EVERY_KIND.kinds[3] as KindOfWork }),
+  );
+  const third = renderAt("/work?scope=all&kind=month_to_close", <App />);
+  const empty = await screen.findByRole("main");
+  expect(await within(empty).findByText("Nothing waits.")).toBeTruthy();
+  expect(cards(empty)).toHaveLength(0);
+  expect(empty.textContent).toBe(
+    ["Work", "MineAll", "All work", "Nothing waits."].join(""),
+  );
+  expect(none.seen()[2]).toBe("GET /api/work/queue?scope=all");
+  third.unmount();
+  queryClient.clear();
+
+  // A value that names no kind is ignored: every card, and no link.
+  const ignored = stubQueue(EVERY_KIND);
+  const fourth = renderAt("/work?scope=all&kind=bills", <App />);
+  const whole = await screen.findByRole("main");
+  await within(whole).findByText("Operating account");
+  expect(cards(whole)).toHaveLength(7);
+  expect(within(whole).queryByRole("link", { name: "All work" })).toBeNull();
+  expect(
+    within(whole).getByRole("link", { name: "Mine" }).getAttribute("href"),
+  ).toBe("/work?scope=mine");
+  expect(ignored.seen()[2]).toBe("GET /api/work/queue?scope=all");
+  fourth.unmount();
+  queryClient.clear();
+
+  // With an association and a kind: that kind's card of that association
+  // alone, the one link of today to /work, and neither link of the scope.
+  const ofOne = stubQueue({ ...EVERY_KIND, association: ABBOTT });
+  renderAt(`/work?association_id=${ASSOCIATION_ID}&kind=bill_to_pay`, <App />);
+  const one = await screen.findByRole("main");
+  await within(one).findByText("24 bills to pay");
+  expect(ofOne.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    `GET /api/work/queue?association_id=${ASSOCIATION_ID}`,
+  ]);
+  expect(cards(one).map((card) => card.heading)).toEqual(["Bills to pay 31"]);
+  const links = within(one).getAllByRole("link", { name: "All work" });
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/work"]);
+  expect(one.querySelectorAll("p.page-links")).toHaveLength(1);
+  expect(one.querySelector(".scope-links")).toBeNull();
+  expect(within(one).queryByRole("link", { name: "Mine" })).toBeNull();
+  expect(within(one).queryByRole("link", { name: "All" })).toBeNull();
 });
