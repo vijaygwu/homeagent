@@ -22,6 +22,12 @@ import {
   stubFetch,
   zoneForThisTest,
 } from "./test/helpers";
+import {
+  balanceSheet,
+  incomeStatement,
+  payables,
+  receivables,
+} from "./test/statements";
 
 type Schemas = components["schemas"];
 
@@ -764,6 +770,119 @@ const TRIAL_BALANCE: Schemas["TrialBalanceOut"] = {
   ],
 };
 
+// The two money pages (docs/specs/u6-money-pages.md), which joined the
+// list below when the two pieces were joined. The reconciliation stands
+// since a time early in a UTC day, which is the day before in Los Angeles:
+// the Bank page takes that day with `utcDay`, so no reader sees another.
+// The statements are the answers the two pages' own tests draw, with the
+// units named without a digit.
+const MONEY_MONTHS = {
+  items: [period("2025-01", "31", true), period("2025-02", "28", true)],
+};
+const BANK_ACCOUNT: Schemas["BankAccountOut"] = {
+  ...OPERATING,
+  opened_on: "2025-01-01",
+  account: { code: "1000", name: "Operating cash" },
+  fund: { code: "operating", name: "Operating fund" },
+};
+const RECONCILED: Schemas["ReconciliationOut"] = {
+  bank_account: OPERATING,
+  association: ABBOTT,
+  period: period("2025-02", "28", true),
+  statement: {
+    opening_balance_cents: 100000,
+    closing_balance_cents: 116000,
+    lines: [
+      {
+        line_no: 1,
+        posted_date: "2025-02-11",
+        kind: "deposit",
+        direction: "in",
+        amount_cents: 30000,
+        reference: "DEP-A",
+        description: "A deposit of checks",
+        matched: true,
+      },
+      {
+        line_no: 2,
+        posted_date: "2025-02-24",
+        kind: "check",
+        direction: "out",
+        amount_cents: 12500,
+        reference: "CHK-B",
+        description: "A check",
+        matched: true,
+      },
+      {
+        line_no: 3,
+        posted_date: "2025-02-28",
+        kind: "fee",
+        direction: "out",
+        amount_cents: 1500,
+        reference: "FEE-C",
+        description: "Monthly service fee",
+        matched: true,
+      },
+    ],
+  },
+  ledger_balance_cents: 129000,
+  deposits_in_transit: {
+    total_cents: 20000,
+    items: [
+      {
+        entry_date: "2025-02-28",
+        memo: "A payment received",
+        amount_cents: 20000,
+      },
+    ],
+  },
+  outstanding_payments: {
+    total_cents: 7000,
+    items: [
+      {
+        entry_date: "2025-02-27",
+        memo: "A payment of an invoice",
+        amount_cents: 7000,
+      },
+    ],
+  },
+  difference_cents: 0,
+  reconciliation: {
+    reconciled_at: EARLY,
+    by: { type: "staff", id: ADMIN.id, email: ADMIN.email },
+    current: true,
+  },
+};
+const OWNERS_BY_AGE: Schemas["ReceivablesAgingOut"] = (() => {
+  const answer = receivables();
+  const letters = ["A", "B", "C"];
+  return {
+    ...answer,
+    items: answer.items.map((row, place) => ({
+      ...row,
+      unit: { ...row.unit, label: `Unit ${letters[place] ?? "Z"}` },
+    })),
+  };
+})();
+const statementsPage = (
+  name: string,
+  view: string,
+  endpoint: string,
+  answer: unknown,
+  ready: string,
+  words: string[],
+): Page => ({
+  name,
+  path: `/associations/${A}/statements?view=${view}`,
+  answers: {
+    [`GET ${UNDER}/periods`]: MONEY_MONTHS,
+    [`GET ${UNDER}/${endpoint}`]: answer,
+  },
+  ready,
+  words: ["January 2025", "February 2025", ...words],
+  times: 0,
+});
+
 /** Presses a button of `main` by its name. */
 async function press(main: HTMLElement, name: string) {
   await userEvent.click(within(main).getByRole("button", { name }));
@@ -1249,6 +1368,64 @@ const PAGES: Page[] = [
     words: ["January 2025", "February 2025", "Feb 1, 2025"],
     times: 0,
   },
+  {
+    name: "the bank reconciliation",
+    path: `/associations/${A}/bank`,
+    answers: {
+      [`GET ${UNDER}/bank-accounts`]: { items: [BANK_ACCOUNT] },
+      [`GET ${UNDER}/periods`]: MONEY_MONTHS,
+      [`GET /api/bank-accounts/${OPERATING.id}/reconciliation`]: RECONCILED,
+    },
+    ready: "Adjusted bank balance",
+    words: [
+      "January 2025",
+      "February 2025",
+      "As of February 28, 2025",
+      // The UTC day of a time that is Nov 30 in Los Angeles.
+      "on Dec 1, 2026",
+      "Feb 11, 2025",
+      "Feb 24, 2025",
+      "Feb 27, 2025",
+      "Feb 28, 2025",
+    ],
+    times: 0,
+  },
+  statementsPage(
+    "the balance sheet",
+    "balance-sheet",
+    "balance-sheet",
+    balanceSheet(),
+    "Total assets",
+    ["As of February 28, 2025"],
+  ),
+  statementsPage(
+    "the income statement",
+    "income-statement",
+    "income-statement",
+    incomeStatement(),
+    "Total revenue",
+    [
+      "For February 2025 and the fiscal year to date",
+      "Fiscal year January 2025 to December 2025",
+      "Against the budget adopted on Jan 1, 2025",
+    ],
+  ),
+  statementsPage(
+    "owners' balances by age",
+    "receivables",
+    "receivables-aging",
+    OWNERS_BY_AGE,
+    "Agrees with the books",
+    ["As of February 28, 2025"],
+  ),
+  statementsPage(
+    "vendors' bills by age",
+    "payables",
+    "payables-aging",
+    payables(),
+    "Nothing is owed.",
+    ["As of February 28, 2025"],
+  ),
 ];
 
 // What a stored day, a stored month or a stored time has in it: a year, a
@@ -1280,7 +1457,7 @@ async function read(page: Page) {
 
 // protects=U3-19: on the staff pages of this piece no day, month or time is left as stored, none is written as how long ago it was, and no day moves with the reader's zone: a day the server sent as a day, and a day taken from a time by `utcDay`, read the same to a reader in Los Angeles and to one in Kolkata, and only a time of day is the reader's own;
 // fails_when=a page prints a day, a month or a time as stored, writes "N hours ago" or "yesterday", writes a day through a calendar object so that a reader west of UTC sees the day before or one east of it the day after, leaves a day or a month of the answers unwritten, or shows a time of day that is not in a `time` element with its UTC value;
-// no_claim=the answers are stubbed, and every text a person could have typed in them holds no digit, so a stored day in a subject or a memo is not tried: such text is shown as it came. A board packet's own page keeps its three days as stored and is not drawn, and the Bank and the Statements pages are the sibling piece's and join this list when the two are joined. Two zones are not every zone.
+// no_claim=the answers are stubbed, and every text a person could have typed in them holds no digit, so a stored day in a subject or a memo is not tried: such text is shown as it came. A board packet's own page keeps its three days as stored and is not drawn. The Bank page and the four statements of the Statements page (docs/specs/u6-money-pages.md) joined this list when the two pieces were joined; a bank line's reference and description are shown as they came, and here hold no day. Two zones are not every zone.
 test.each(PAGES.map((page) => [page.name, page] as const))(
   "%s leaves no day as stored and moves none with the reader's zone",
   async (_, page) => {
@@ -1344,6 +1521,12 @@ test("the pages drawn are the ones the spec names", () => {
     "the close desk",
     "Bills",
     "a trial balance",
+    // The two money pages, since the two pieces were joined.
+    "the bank reconciliation",
+    "the balance sheet",
+    "the income statement",
+    "owners' balances by age",
+    "vendors' bills by age",
   ]);
   // Between them the pages show days, months and times.
   expect(PAGES.flatMap((page) => page.words).length).toBeGreaterThan(40);
