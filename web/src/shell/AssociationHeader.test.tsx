@@ -304,6 +304,49 @@ test.each([
   },
 );
 
+// protects=the header says what its latest reading said: when a later reading fails, after one that answered, the failure is said, with "Try again", and the earlier answer is not left standing as if it were the association's state now;
+// fails_when=after a reading that failed the header still shows the name and the months of an earlier answer, with nothing that says the reading failed, or "Try again" does not bring the answer back;
+// no_claim=the later reading is asked by invalidating the key, as a page would after its command; entering the association again asks in the same way, with the earlier answer still kept.
+test("a later reading that fails is said, and the earlier answer is not kept", async () => {
+  let fails = false;
+  const { seen } = stubFetch({
+    [ROUTE]: () =>
+      fails ? json(500, { detail: "Server error" }) : json(200, association()),
+  });
+  draw();
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Abbott Townhomes" }),
+  ).toBeTruthy();
+
+  fails = true;
+  await act(() =>
+    queryClient.invalidateQueries({
+      queryKey: associationHeaderKey(ASSOCIATION_ID),
+    }),
+  );
+  expect(
+    await screen.findByText(/Could not load the association\./),
+  ).toBeTruthy();
+  expect(parts()).toEqual([
+    ["P", "header-status", "Could not load the association. Try again"],
+    LINK,
+  ]);
+  expect(screen.queryByRole("heading")).toBeNull();
+  expect(screen.queryByText("Closed through February 2025")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(seen()).toHaveLength(2);
+
+  fails = false;
+  await userEvent.click(
+    within(header()).getByRole("button", { name: "Try again" }),
+  );
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Abbott Townhomes" }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Could not load the association\./)).toBeNull();
+  expect(seen()).toHaveLength(3);
+});
+
 // protects=the header's query has a key a page can name: a page that closes or opens a month invalidates it after its command, and the header then asks again and shows the new month;
 // fails_when=the exported key is not the key the header asks under, so that invalidating it asks nothing, or the header keeps the old month after the new answer;
 // no_claim=no page on this branch closes or opens a month: the key is invalidated by the test itself.
