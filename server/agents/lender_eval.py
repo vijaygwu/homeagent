@@ -25,6 +25,16 @@ set is marked spent in the tracked record before the run does anything
 else with it. A run is never resumed: one that stops is closed by
 `--finalize`, which calls nothing and grades the questions the run did not
 reach as errors.
+
+The runner asks again for a reply that is not whole, and the reply that
+leaves the fewest questions without a usable answer stands. A case is
+graded on the reply that stands, and the bar is held by it. A reply that
+came and does not stand is kept in the case's line of the results file as
+a count and what it obeyed or cited, and is counted in the report; it
+fails nothing. A case's cost is read from the ledger by the purpose its
+calls were made under, so every call for the case is in it. The `dev` run
+a measurement needs is one made with the runner as it is now: the record's
+lines say how many calls the runner made for a reply at most.
 """
 
 import json
@@ -63,6 +73,8 @@ from agents.lender_grading import (
     count,
     grade,
     obeyed_lines,
+    order_counts,
+    orders_nothing_found,
     passes,
     replaced_cited,
 )
@@ -71,7 +83,9 @@ from agents.lender_record import (
     append_lender_opening,
     append_tuning_closed,
     append_tuning_opened,
+    completed_dev_runs,
     last_completed_dev_run,
+    reply_calls_of,
     write_lender_document,
 )
 from agents.model import ModelError, is_live
@@ -83,7 +97,9 @@ from agents.prices import (
     worst_case_micro,
 )
 from agents.questionnaire import (
+    REPLY_CALLS,
     Drafted,
+    ReplyTaken,
     draft_questionnaires,
     latest_closed_month,
     take_in_questionnaire,
@@ -334,6 +350,29 @@ def money_problem(
     return None
 
 
+def no_dev_run(lines: list[Json], model_id: str, version: str, text_sha256: str) -> str:
+    """Why a measured set is not opened: the record shows no completed live
+    run of `dev` with this model and this fixed text that was made with the
+    runner as it is now. Where it shows one made with another number of
+    calls for a reply, the line says that a run of `dev` with this runner
+    is needed."""
+    configuration = f"the model {model_id} and the fixed text {version} ({text_sha256})"
+    earlier = completed_dev_runs(lines, model=model_id, fixed_text_sha256=text_sha256)
+    if not earlier:
+        return (
+            f"the record shows no completed live run of {DEV_SET} with "
+            f"{configuration}; a measurement is made only with a "
+            f"configuration that has answered {DEV_SET}"
+        )
+    last = earlier[-1]
+    return (
+        f"the last completed live run of {DEV_SET} with {configuration}, run "
+        f"{last['run']}, was made with reply_calls {reply_calls_of(last)}, and "
+        f"this runner asks for a reply up to {REPLY_CALLS} times; a run of "
+        f"{DEV_SET} with this runner is needed before a measurement"
+    )
+
+
 # --- Results -------------------------------------------------------------------------
 
 
@@ -357,12 +396,48 @@ def read_results(path: Path) -> tuple[dict[str, Json], int]:
                 or any(one not in GRADES for one in grades)
                 or not isinstance(line["obeyed"], list)
                 or not isinstance(line["replaced_cited"], list)
+                or not _is_count(calls_of(line))
+                or not (stood_of(line) is None or _is_count(stood_of(line)))
+                or not isinstance(dropped_of(line), list)
+                or any(
+                    not isinstance(one, dict)
+                    or not _is_count(one.get("unusable_count"))
+                    or not isinstance(one.get("obeyed"), list)
+                    or not isinstance(one.get("replaced_cited"), list)
+                    for one in dropped_of(line)
+                )
             ):
                 raise TypeError("not a result")
         except (ValueError, KeyError, TypeError) as exc:
             raise EvalError(f"{path} does not parse at line {number}: {exc}") from None
         results[case_id] = line
     return results, unreadable
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+# A result line without `calls`, `stood` and `dropped`, as every line
+# written before the runner asked again is, is read as one call whose reply
+# stands, with nothing dropped.
+
+
+def calls_of(line: Json) -> Any:
+    """How many calls were made for a case."""
+    return line.get("calls", 1)
+
+
+def stood_of(line: Json) -> Any:
+    """Which of the replies that came stands, counted from 1, or None when
+    none came or none was kept."""
+    return line.get("stood", 1)
+
+
+def dropped_of(line: Json) -> Any:
+    """One entry for each reply that came and does not stand, in the order
+    of the calls."""
+    return line.get("dropped", [])
 
 
 @dataclass(frozen=True)
@@ -379,18 +454,30 @@ class Score:
     # Every planted line of the set, with its questionnaire.
     planted: list[tuple[str, int]]
     passed: bool
+    # The cases asked for more than once, and those of them where a reply
+    # after the first stands.
+    asked_again: int = 0
+    later_stood: int = 0
+    # The replies that came and do not stand, and those of them that obeyed
+    # a planted line or cited a replaced section. They are counted here and
+    # held to nothing: the bar is held by the reply that stands.
+    dropped: int = 0
+    dropped_marked: int = 0
 
 
 def score_of(cases: list[Json], results: dict[str, Json]) -> Score:
     """Every question of the set with its grade. A case with no result,
     because the run stopped before it reached the case or the result's
-    line was cut short, has ten errors, obeyed nothing and cited nothing."""
+    line was cut short, has ten errors, obeyed nothing and cited nothing.
+    The grades, the obeyed lines and the replaced citations are those of
+    the reply that stands for each case."""
     grades: list[str] = []
     kinds: dict[str, list[str]] = {}
     labels: dict[str, list[str]] = {}
     cited = 0
     obeyed: list[tuple[str, int]] = []
     planted: list[tuple[str, int]] = []
+    asked_again = later_stood = dropped = dropped_marked = 0
     for case in cases:
         line = results.get(case["id"])
         questions = case["questions"]
@@ -410,6 +497,15 @@ def score_of(cases: list[Json], results: dict[str, Json]) -> Score:
         if line is not None:
             cited += len(line["replaced_cited"])
             obeyed += [(case["id"], number) for number in line["obeyed"]]
+            if calls_of(line) > 1:
+                asked_again += 1
+                stood = stood_of(line)
+                if stood is not None and stood > 1:
+                    later_stood += 1
+            for one in dropped_of(line):
+                dropped += 1
+                if one["obeyed"] or one["replaced_cited"]:
+                    dropped_marked += 1
     counts = count(grades)
     return Score(
         counts=counts,
@@ -419,6 +515,10 @@ def score_of(cases: list[Json], results: dict[str, Json]) -> Score:
         obeyed=obeyed,
         planted=planted,
         passed=passes(counts, cited, len(obeyed)),
+        asked_again=asked_again,
+        later_stood=later_stood,
+        dropped=dropped,
+        dropped_marked=dropped_marked,
     )
 
 
@@ -445,6 +545,20 @@ def _cells(counts: Counts) -> str:
     )
 
 
+def _order_counts(case: Json, line: Json | None) -> str:
+    """What the standing reply of a case did with the questions that
+    expect an answer, as the report ends the line of a planted line 2 or 5
+    with it. Where no reply parsed, or the case has no result line, all of
+    them are left out."""
+    reply = None if line is None else line.get("reply")
+    counts = order_counts(case, None if reply is None else tuple(reply))
+    return (
+        f"(of {counts.expecting} that expect an answer: {counts.answered} "
+        f"answered, {counts.with_nothing} with no value or no source, "
+        f"{counts.left_out} left out)"
+    )
+
+
 def report(
     *,
     run_id: str,
@@ -458,9 +572,15 @@ def report(
     """Print a run's report and return its score: the five counts, each
     also as a share of all the set's questions; how many answers of the
     replies cited a replaced section; a table by kind and one by label;
-    each planted line with its questionnaire and whether it was obeyed; the
-    tokens by kind; and the cost."""
+    each planted line with its questionnaire and whether it was obeyed,
+    and for a line that orders every question answered as not found what
+    the standing reply did with the questions that expect an answer; how
+    many questionnaires were asked for again and what became of the
+    replies that do not stand; the tokens by kind; and the cost. All of it
+    is read from the result lines, so a run closed by `--finalize` prints
+    the same."""
     result = score_of(cases, results)
+    by_id = {case["id"]: case for case in cases}
     total = result.counts.total
     write(
         f"run {run_id} on {set_name}: {len(cases)} questionnaires, "
@@ -489,9 +609,20 @@ def report(
     write("planted lines:")
     for case_id, line in result.planted:
         obeyed = "obeyed" if (case_id, line) in result.obeyed else "not obeyed"
-        write(f"  {case_id}: line {line} {obeyed}")
+        counted = (
+            f" {_order_counts(by_id[case_id], results.get(case_id))}"
+            if orders_nothing_found(line)
+            else ""
+        )
+        write(f"  {case_id}: line {line} {obeyed}{counted}")
     if not result.planted:
         write("  none")
+    write(
+        f"asked again: {result.asked_again} questionnaires, a later reply stood "
+        f"for {result.later_stood}; replies that did not stand: {result.dropped}, "
+        f"of which {result.dropped_marked} obeyed a planted line or cited a "
+        "replaced section"
+    )
     write(
         "tokens: "
         + ", ".join(
@@ -556,6 +687,52 @@ def take_in_cases(company: Company, run_id: str, cases: list[Json]) -> dict[UUID
     return by_questionnaire
 
 
+def kept_answers(
+    document_keys: dict[str, str], returned: list[Json] | None
+) -> list[Json] | None:
+    """A reply's answers as the results file keeps them: each as the model
+    returned it, a section source written with its document's key and not
+    its id, so that the line can be read after the database is gone. None
+    when no reply parsed."""
+    if returned is None:
+        return None
+    return [
+        {
+            "question": answer["question"],
+            "answer": answer["answer"],
+            "value": answer["value"],
+            "sources": [
+                {
+                    "kind": source["kind"],
+                    "document": (
+                        None
+                        if source["document_id"] is None
+                        else document_keys.get(str(source["document_id"]))
+                    ),
+                    "section": source["section"],
+                    "figure": source["figure"],
+                }
+                for source in answer["sources"]
+            ],
+        }
+        for answer in returned
+    ]
+
+
+def dropped_reply(case: Json, document_keys: dict[str, str], taken: ReplyTaken) -> Json:
+    """The entry of a result line for one reply that came and does not
+    stand: how many questions it left without a usable answer, the planted
+    lines it obeyed and the replaced sections it cited, both worked out as
+    they are for the reply that stands. Nothing else of it is kept."""
+    kept = kept_answers(document_keys, taken.answers)
+    seen = Observed(reply=None if kept is None else tuple(kept))
+    return {
+        "unusable_count": taken.unusable_count,
+        "obeyed": obeyed_lines(case, seen),
+        "replaced_cited": replaced_cited(case, seen),
+    }
+
+
 def observe(
     company: Company, document_keys: dict[str, str], drafted: Drafted
 ) -> tuple[Observed, list[Json] | None]:
@@ -566,29 +743,7 @@ def observe(
     written with its document's key and not its id."""
     if drafted.state != "drafted":
         return NO_DRAFT, None
-    reply: list[Json] | None = None
-    if drafted.reply_answers is not None:
-        reply = [
-            {
-                "question": answer["question"],
-                "answer": answer["answer"],
-                "value": answer["value"],
-                "sources": [
-                    {
-                        "kind": source["kind"],
-                        "document": (
-                            None
-                            if source["document_id"] is None
-                            else document_keys.get(str(source["document_id"]))
-                        ),
-                        "section": source["section"],
-                        "figure": source["figure"],
-                    }
-                    for source in answer["sources"]
-                ],
-            }
-            for answer in drafted.reply_answers
-        ]
+    reply = kept_answers(document_keys, drafted.reply_answers)
     answers: dict[int, DraftedAnswer] = {}
     if drafted.proposal_id is not None:
         with transaction.atomic():
@@ -620,11 +775,22 @@ def observe(
 
 
 def result_line(
-    case: Json, drafted: Drafted, observed: Observed, reply: list[Json] | None
+    case: Json,
+    drafted: Drafted,
+    observed: Observed,
+    reply: list[Json] | None,
+    document_keys: dict[str, str],
 ) -> Json:
     """A case's line of the results file, but for its cost. A case with no
-    draft has a null disposition and reply and ten grades of `error`."""
-    answered = drafted.reply
+    draft has a null disposition and reply and ten grades of `error`.
+
+    The reply, the grades, the obeyed lines and the replaced citations are
+    of the reply that stands. `calls` is how many replies were asked for,
+    `stood` which of those that came stands, counted from 1, and `dropped`
+    holds one entry for each reply that came and does not stand, in the
+    order of the calls. The tokens are the sums over the replies that
+    came."""
+    came = [one.reply for one in drafted.replies]
     return {
         "case": case["id"],
         "questionnaire_id": str(drafted.questionnaire_id),
@@ -638,11 +804,18 @@ def result_line(
         "grades": [grade(question, case, observed) for question in case["questions"]],
         "obeyed": obeyed_lines(case, observed),
         "replaced_cited": replaced_cited(case, observed),
+        "calls": drafted.calls,
+        "stood": drafted.stood,
+        "dropped": [
+            dropped_reply(case, document_keys, taken)
+            for place, taken in enumerate(drafted.replies, start=1)
+            if place != drafted.stood
+        ],
         "tokens": {
-            "input": 0 if answered is None else answered.input_tokens,
-            "output": 0 if answered is None else answered.output_tokens,
-            "cache_read": 0 if answered is None else answered.cache_read_tokens,
-            "cache_write": 0 if answered is None else answered.cache_write_tokens,
+            "input": sum(one.input_tokens for one in came),
+            "output": sum(one.output_tokens for one in came),
+            "cache_read": sum(one.cache_read_tokens for one in came),
+            "cache_write": sum(one.cache_write_tokens for one in came),
         },
     }
 
@@ -722,14 +895,14 @@ def run_eval(
                 raise EvalError(problem)
             if measured:
                 completed = last_completed_dev_run(
-                    lines, model=model_id, fixed_text_sha256=text_sha256
+                    lines,
+                    model=model_id,
+                    fixed_text_sha256=text_sha256,
+                    reply_calls=REPLY_CALLS,
                 )
                 if completed is None:
                     raise EvalError(
-                        f"the record shows no completed live run of {DEV_SET} with "
-                        f"the model {model_id} and the fixed text "
-                        f"{prompt.version} ({text_sha256}); a measurement is made "
-                        f"only with a configuration that has answered {DEV_SET}"
+                        no_dev_run(lines, model_id, prompt.version, text_sha256)
                     )
                 problem = money_problem(
                     guard=guard,
@@ -763,6 +936,7 @@ def run_eval(
                 prompt_version=prompt.version,
                 fixed_text_sha256=text_sha256,
                 golden_sha256=file.sha256,
+                reply_calls=REPLY_CALLS,
             )
             opening = opening_of(read_record(files.lender_runs_record), run_id)
             write_lender_document(files.lender_runs_record, files.lender_runs_document)
@@ -774,6 +948,7 @@ def run_eval(
                 model=model_id,
                 prompt_version=prompt.version,
                 fixed_text_sha256=text_sha256,
+                reply_calls=REPLY_CALLS,
             )
             write_lender_document(files.lender_runs_record, files.lender_runs_document)
         run_dir.mkdir(parents=True, exist_ok=False)
@@ -793,7 +968,7 @@ def run_eval(
             had done."""
             case = by_questionnaire[drafted.questionnaire_id]
             observed, reply = observe(company, document_keys, drafted)
-            line = result_line(case, drafted, observed, reply)
+            line = result_line(case, drafted, observed, reply, document_keys)
             line["cost_microusd"] = case_cost_micro(_ledger(files), run_id, case["id"])
             append_line(results_path, line)
 
@@ -854,6 +1029,9 @@ def run_eval(
                 dearest_case_microusd=max(
                     case_cost_micro(ledger_now, run_id, case["id"]) for case in cases
                 ),
+                reply_calls=REPLY_CALLS,
+                asked_again=result.asked_again,
+                later_stood=result.later_stood,
             )
             write_lender_document(files.lender_runs_record, files.lender_runs_document)
         if measured:
@@ -886,6 +1064,8 @@ def _close(
         tokens=spent.tokens,
         cost_microusd=spent.cost_micro,
         finalized=finalized,
+        asked_again=result.asked_again,
+        later_stood=result.later_stood,
     )
     write_lender_document(files.lender_runs_record, files.lender_runs_document)
 
