@@ -174,7 +174,11 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   ).toBeVisible();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByText("No packet yet.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
+  // No table of packets yet. The list of what boards commonly review
+  // stands on the page, with a table of its own.
+  await expect(
+    page.getByRole("table", { name: "Board packets", exact: true }),
+  ).toHaveCount(0);
   // The form waits behind its button. Opened, it has the keyboard's place
   // in Month, offers the two closed months, the latest first, and says
   // nothing of a version: no packet is made yet. "Cancel" closes it, and

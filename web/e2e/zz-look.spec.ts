@@ -12,9 +12,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// fifty-three screens, nine of them in a window of 390 by 844 (`26`, `27`,
-// `32`, `36`, `37`, `41`, `46`, `47` and `55`), one under print media
-// (`45`) and the others at 1440 by 960, written to var/look/ at the top
+// fifty-nine screens, eleven of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `66` and `67`), two
+// under print media (`45` and `64`) and the others at 1440 by 960, written
+// to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
 // the close desk's, which its own file writes; `30` to `33` are those of
 // the association in view, `34` to `37` those of the Bills page and the
@@ -25,7 +26,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 // (docs/specs/u6-money-pages.md, U6-25), `48` to `50` those of the
 // vendors' records (docs/specs/v2-vendor-records.md, V2-32), and `51` to
 // `55` those of what waits first (docs/specs/u4-what-waits-first.md,
-// U4-36). Every photograph is taken in the
+// U4-36), and `62` to `67` those of the board's monthly list
+// (docs/specs/b1-the-boards-monthly-list.md, B1-26); the numbers `56` to
+// `61` are those of a piece that is built beside that one, so the list
+// has that gap until both are here. Every photograph is taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
 // sees it. The look is judged
 // by eye from them; no test compares pictures. Of a screen this file
@@ -91,6 +95,12 @@ const NAMES = [
   "53-questionnaire-form",
   "54-packet-form-version",
   "55-inbox-email-small",
+  "62-check-register",
+  "63-general-ledger",
+  "64-general-ledger-paper",
+  "65-board-list",
+  "66-check-register-small",
+  "67-board-list-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -181,6 +191,11 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   await expect(heading("Board packets")).toBeVisible();
   const packets = page.getByRole("table", { name: "Board packets" });
   await packets.waitFor();
+  // The list under the table has its answers, so that the photograph
+  // does not show it loading.
+  await page
+    .getByRole("table", { name: "What boards commonly review", exact: true })
+    .waitFor();
   await headerShows(page, name);
   await photograph(page, "07-packets");
 
@@ -1325,6 +1340,83 @@ test("photographs what waits first: Today by its work, the inbox alone, the two 
     .waitFor();
   await main.locator(".inbox-detail .email-body").waitFor();
   await photograph(page, "55-inbox-email-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=B1-26: the founder can look at the board's monthly list as it is drawn, with the world's data in it: the check register whole; the general ledger from the top of the window, on a screen and as it prints; the Board packets page whole, with the list of what boards commonly review for February 2025; and the check register and that list on a telephone;
+// fails_when=a page does not show its heading or its tables, the list does not name the month's latest packet, the general ledger's title or the row of its button is shown under print media, the header does not show the association's name before a photograph, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only; `62` and `65` are photographed whole at 1440 wide, and `63`, `64`, `66` and `67` as the window shows them: the general ledger is some thousands of rows long, and `67` is taken with the list brought to the top of the window, since it stands last on its page.
+test("photographs the board's monthly list", async ({ page }) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const table = (text: string) =>
+    page.getByRole("table", { name: text, exact: true });
+  const list = page.getByRole("region", {
+    name: "What boards commonly review",
+    exact: true,
+  });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+  const register = `${under}/statements?period=2025-02&view=check-register`;
+
+  // The whole Statements page on the tab of the check register.
+  await page.goto(register);
+  await expect(heading("Check register", 2)).toBeVisible();
+  await table("Operating cash").waitFor();
+  await table("Reserve cash").waitFor();
+  await headerShows(page, name);
+  await photographWhole(page, "62-check-register");
+
+  // The general ledger, from the top of the window: the page is some
+  // thousands of rows long.
+  await page.goto(`${under}/statements?period=2025-02&view=general-ledger`);
+  await expect(heading("General ledger", 2)).toBeVisible();
+  await table("Operating fund").waitFor();
+  await table("Reserve fund").waitFor();
+  await headerShows(page, name);
+  await photograph(page, "63-general-ledger");
+
+  // The same under print media: the association's name, the report's
+  // heading with its lines, and its tables.
+  await page.emulateMedia({ media: "print" });
+  await expect(heading("General ledger", 2)).toBeVisible();
+  await expect(page.getByRole("main").locator("h1")).toBeHidden();
+  await expect(page.locator(".table-tools")).toBeHidden();
+  await photograph(page, "64-general-ledger-paper");
+  await page.emulateMedia({ media: "screen" });
+
+  // The whole Board packets page, with the list for February 2025.
+  await page.goto(`${under}/board-packets?period=2025-02`);
+  await expect(heading("Board packets")).toBeVisible();
+  await table("Board packets").waitFor();
+  await table("What boards commonly review").waitFor();
+  await expect(list.locator(".board-list-packet")).toHaveText(
+    /^Latest packet: February 2025, version [0-9]+$/,
+  );
+  await headerShows(page, name);
+  await photographWhole(page, "65-board-list");
+
+  // On a telephone: the check register as the window shows it, and the
+  // list brought to the top of the window.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(register);
+  await expect(heading("Check register", 2)).toBeVisible();
+  await table("Operating cash").waitFor();
+  await headerShows(page, name);
+  await photograph(page, "66-check-register-small");
+
+  await page.goto(`${under}/board-packets?period=2025-02`);
+  await expect(heading("Board packets")).toBeVisible();
+  await table("What boards commonly review").waitFor();
+  await headerShows(page, name);
+  await list.evaluate((section) => section.scrollIntoView({ block: "start" }));
+  await expect(heading("What boards commonly review", 2)).toBeInViewport();
+  await photograph(page, "67-board-list-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.
