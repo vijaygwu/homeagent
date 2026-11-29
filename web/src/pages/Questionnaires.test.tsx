@@ -2140,7 +2140,7 @@ test("the questionnaires open on those that are not finished, and the list stand
         finalized
           ? detail(
               { ...DRAFTED, status: "finalized" },
-              draftOf(draftAnswers(), {}, "approved"),
+              draftOf(draftAnswers()),
               sheetOf(draftAnswers()),
             )
           : DETAILS[DRAFTED.id]?.(),
@@ -2182,10 +2182,11 @@ test("the questionnaires open on those that are not finished, and the list stand
 
   // Each choice asks with its own value, "All" with no status, and the
   // address holds the choice.
-  for (const [text, value, asked] of [...choices.slice(1), choices[0]]) {
-    if (text === undefined) {
-      continue;
-    }
+  // The five after the first, and then the first again.
+  for (const [text, value, asked] of [
+    ...choices.slice(1),
+    ...choices.slice(0, 1),
+  ]) {
     await userEvent.selectOptions(
       select,
       within(select).getByRole("option", { name: text }),

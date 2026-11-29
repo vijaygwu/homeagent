@@ -514,6 +514,13 @@ main {
   margin-bottom: 18px;
 }
 
+/* A page with no line of links under its title, as the audit log, the
+   invoice inbox and the lender questionnaires are since the side navigation
+   has the link they had: the row of the filter stands off from the title. */
+h1 + .filters {
+  margin-top: 18px;
+}
+
 .load-more {
   margin: 0 0 18px;
 }
@@ -2826,13 +2833,6 @@ table[aria-label="Payments made"] td:first-child {
    every link: what follows the title stands off from it. */
 h1 + .list-note {
   margin-top: 6px;
-}
-
-/* Nor have the audit log, the invoice inbox and the lender questionnaires
-   a line of links under their title: the side navigation has the link
-   they had. The row of the filter stands off from the title there too. */
-h1 + .filters {
-  margin-top: 18px;
 }
 
 .associations-page > h1 + .filters,

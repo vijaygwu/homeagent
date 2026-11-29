@@ -1002,10 +1002,11 @@ test("the inbox opens on the emails that are not finished, and keeps its choice 
   const lists = () =>
     seen().filter((call) => call.startsWith(`GET ${LIST_PATH}?`));
   expect(lists()).toEqual(["GET /api/invoice-emails?status=waiting&limit=50"]);
-  for (const [text, value, asked] of [...choices.slice(1), choices[0]]) {
-    if (text === undefined) {
-      continue;
-    }
+  // The six after the first, and then the first again.
+  for (const [text, value, asked] of [
+    ...choices.slice(1),
+    ...choices.slice(0, 1),
+  ]) {
     await userEvent.selectOptions(
       select,
       within(select).getByRole("option", { name: text }),

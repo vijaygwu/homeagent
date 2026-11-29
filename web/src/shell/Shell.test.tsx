@@ -24,6 +24,8 @@ const OTHER_ID = "01960000-0000-7000-8000-0000000000a2";
 const PACKET_ID = "01960000-0000-7000-8000-0000000000c1";
 const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000d1";
 const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
+// A made-up invoice email's id.
+const EMAIL_ID = "01960000-0000-7000-8000-0000000000e2";
 const VENDOR_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up run's id: its kind, a colon and the id of the row it is read from.
 const RUN_ID = "invoice-coding:01960000-0000-7000-8000-0000000000f1";
@@ -77,7 +79,7 @@ const TAB_LINKS = [
   ["Documents", `${UNDER}/documents`],
 ];
 
-// The twenty-two routes of the staff app that draw a page inside the shell:
+// The twenty-three routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -114,6 +116,8 @@ const ROUTES: [string, string, string | null, string][] = [
   ],
   ["/audit", "Audit log", null, "Audit log"],
   ["/invoices", "Invoice inbox", null, "Invoice inbox"],
+  // An email is under the inbox's address, and has its place.
+  [`/invoices/${EMAIL_ID}`, "Invoice inbox", null, "Invoice inbox"],
   ["/questionnaires", "Lender questionnaires", null, "Lender questionnaires"],
   // A questionnaire is under the list's address, and has its place.
   [
@@ -469,7 +473,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(22);
+  expect(ROUTES).toHaveLength(23);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);

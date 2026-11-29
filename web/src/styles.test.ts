@@ -1397,3 +1397,156 @@ test("on paper a statement has no title, no tabs and no row of the month, and a 
     expect(body, selector).not.toMatch(/overflow(-[xy])?\s*:/);
   }
 });
+
+// --- What waits first (docs/specs/u4-what-waits-first.md, U4-31) ----------
+
+// The classes that piece adds to the screens, each of which a rule of the
+// style sheet names.
+const WAITS_FIRST_CLASSES = [
+  "board-kinds",
+  "board-group",
+  "pane-close",
+  "form-buttons",
+  "packet-open",
+  "packet-version",
+];
+const NAMES_A_WAITS_FIRST_CLASS = new RegExp(
+  `\\.(${WAITS_FIRST_CLASSES.join("|")})(?![\\w-])`,
+);
+
+// protects=U4-31 and the look rules: the list of an inbox stands alone, at the full width, until a pane is open, and the pane then stands beside it, and before it where the two stand one under the other; on paper an answer sheet is printed without the link "Close", the row of the filter with its button and an open form; only a square that is a link answers the pointer; and the rules of the piece write no colour, add no value, make nothing scroll sideways and reach neither a board packet nor the money pages;
+// fails_when=the inbox or the questionnaires have two columns with no pane or one with it, no rule puts the pane before its list below 1100px or the rule that gives two columns outranks the one for a narrow window, the pane is put before the list in a wide window, the link "Close" of a questionnaire's pane, the row of the filter or an open form is displayed on paper, the selector of the line of links that went is still there, the rule for the pointer over a square names a square that is no link, a count of a kind of work is drawn on a tint or fully round, as a pill is, a rule that names a class of the piece writes a colour, names a value the first block lacks, makes an element scroll, names a class a digest holds or begins with a money page's class, or a class of the piece has no rule;
+// no_claim=the style sheet is read as text: that a browser lays the pane out before the list is held in a browser, at 390 by 844, and how it looks is judged from the photographs.
+test("a list stands alone until its pane is open, and the pane stands before it in a narrow window", () => {
+  // Without a pane one column, and with it the two columns of before.
+  const two = "minmax(0, 1.35fr) minmax(0, 1fr)";
+  const one = "minmax(0, 1fr)";
+  const withPane = [
+    ".inbox:has(> .inbox-detail)",
+    ".questionnaire-columns:has(> .questionnaire-detail)",
+  ];
+  for (const selector of [".inbox", ".questionnaire-columns"]) {
+    const alone = ruleOf(selector);
+    expect(alone.get("display"), selector).toBe("grid");
+    expect(alone.get("grid-template-columns"), selector).toBe(one);
+  }
+  for (const selector of withPane) {
+    expect(ruleOf(selector).get("grid-template-columns"), selector).toBe(two);
+  }
+  // The form that takes a questionnaire in is no part of the columns any
+  // more: nothing is laid out by named areas.
+  expect(SHEET).not.toMatch(/grid-(template-areas|area)\s*:/);
+
+  // Below 1100px: one column, also with the pane, named as closely as the
+  // rule that gives two, so that it is not outranked; and the pane before
+  // its list.
+  const narrow =
+    mediaBlocks().find((block) => block.query === "(max-width: 1100px)")
+      ?.rules ?? "";
+  for (const selector of [".inbox", ".questionnaire-columns", ...withPane]) {
+    expect(
+      ruleOf(selector, narrow).get("grid-template-columns"),
+      selector,
+    ).toBe(one);
+  }
+  for (const pane of [".inbox-detail", ".questionnaire-detail"]) {
+    expect(ruleOf(pane, narrow).get("order"), pane).toBe("-1");
+    // In a wide window the pane stands after the list, as the page writes
+    // it.
+    expect(ruleOf(pane).has("order"), pane).toBe(false);
+  }
+  // No other block moves a pane.
+  for (const block of mediaBlocks()) {
+    if (block.query !== "(max-width: 1100px)") {
+      for (const pane of [".inbox-detail", ".questionnaire-detail"]) {
+        expect(
+          ruleOf(pane, block.rules).has("order"),
+          `${block.query} ${pane}`,
+        ).toBe(false);
+      }
+    }
+  }
+
+  // On paper, of the lender questionnaires: not the link "Close" of the
+  // pane, the row of the filter with the button that opens the form, an
+  // open form, the list or the Print button. The line of links that went
+  // is named by no rule.
+  const paper = printRules();
+  for (const selector of [
+    ".questionnaires .pane-close",
+    ".questionnaires > .filters",
+    ".questionnaires .questionnaire-form",
+    ".questionnaires .questionnaire-list",
+    ".questionnaires .print-button",
+  ]) {
+    expect(ruleOf(selector, paper).get("display"), selector).toBe("none");
+  }
+  expect(SHEET).not.toContain(".questionnaires > .page-links");
+
+  // Only a square that is a link answers the pointer.
+  expect(ruleOf("a.square:hover").get("box-shadow")).toBe("var(--shadow)");
+  expect(ruleOf(".square:hover").size).toBe(0);
+  expect(
+    selectorsOf(SHEET)
+      .map(([selector]) => selector)
+      .filter((selector) => /\.square[^{}]*:hover/.test(selector)),
+  ).toEqual(["a.square:hover"]);
+
+  // A count of a kind of work is a link and no pill: on the surface with
+  // a border and corners of 10px, on no tint, and not fully round.
+  const kind = ruleOf(".board-kinds a");
+  expect(kind.get("background")).toBe("var(--surface)");
+  expect(kind.get("border")).toBe("1px solid var(--line)");
+  expect(kind.get("border-radius")).toBe("10px");
+  expect(ruleOf(".pill").get("border-radius")).toBe("999px");
+  expect(ruleOf(".board-kinds").get("list-style")).toBe("none");
+
+  // The rules that name a class of the piece.
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  const ofThePiece = everywhere.filter(({ selector }) =>
+    NAMES_A_WAITS_FIRST_CLASS.test(selector),
+  );
+  for (const name of WAITS_FIRST_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  const values = named();
+  for (const { selector, body } of [
+    ...ofThePiece,
+    ...everywhere.filter(({ selector }) =>
+      [...withPane, "a.square:hover", "h1 + .filters"].includes(selector),
+    ),
+  ]) {
+    // No colour is written, and every value named is one of the first
+    // block's.
+    expect(body, selector).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(body, selector).not.toMatch(/\b(rgba?|hsla?)\s*\(/i);
+    expect(body, selector).not.toMatch(/:\s*(white|black|gr[ae]y)\b/i);
+    for (const [, name] of body.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      expect(values.has(name ?? ""), `${selector} names --${name}`).toBe(true);
+    }
+    // None makes an element scroll.
+    expect(body, selector).not.toMatch(/overflow(-[xy])?\s*:\s*(auto|scroll)/);
+    // None names a class a digest holds, and none begins with a money
+    // page's class.
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${selector} names ${group}`).toBe(false);
+    }
+    expect(MONEY_PAGES.test(selector), selector).toBe(false);
+  }
+  // The first block names the values it named before the piece, and no
+  // other: those of the spec's table and the one the look's choices record.
+  expect([...values.keys()].sort()).toEqual(
+    Object.keys({ ...VALUES, ...ADDED }).sort(),
+  );
+});
