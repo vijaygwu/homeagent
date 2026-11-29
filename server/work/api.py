@@ -277,18 +277,19 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
 
 
 def _in_shown_order(
-    kind: str, items: Sequence[Item], names: dict[UUID, str]
+    kind: str, items: Sequence[Item], places: dict[UUID, int]
 ) -> list[Item]:
     """The items of a kind in the order the queue shows them. The lines of
-    bills stand by their association's name, as the board's squares do: a
-    company holds no two associations of one name, so the name alone
-    decides. Every other kind comes in its order already."""
+    bills stand by their association's name, as the board's squares do:
+    `places` is each association's place among the names as the database
+    orders them. A company holds no two associations of one name, so the
+    name alone decides. Every other kind comes in its order already."""
     if kind not in LINE_KINDS:
         return list(items)
     return sorted(
         items,
         key=lambda item: (
-            "" if item.association_id is None else names[item.association_id]
+            -1 if item.association_id is None else places[item.association_id]
         ),
     )
 
@@ -321,6 +322,9 @@ def work_queue(
     else:
         name, scope = _scope(params.scope, _mine(request))
     kinds = queue(scope)
+    # The names of the items' associations, read once and in the order the
+    # board gives its squares, by name and then id: the lines of bills
+    # stand in that order, and no statement is added for it.
     names = dict(
         Association.objects.filter(
             pk__in={
@@ -329,8 +333,11 @@ def work_queue(
                 for item in kind.items
                 if item.association_id is not None
             }
-        ).values_list("id", "name")
+        )
+        .order_by("name", "id")
+        .values_list("id", "name")
     )
+    places = {association_id: place for place, association_id in enumerate(names)}
     return Status(
         200,
         {
@@ -342,7 +349,7 @@ def work_queue(
                     "count": kind.count,
                     "items": [
                         _item_out(item, names)
-                        for item in _in_shown_order(kind.kind, kind.items, names)
+                        for item in _in_shown_order(kind.kind, kind.items, places)
                     ],
                 }
                 for kind in kinds

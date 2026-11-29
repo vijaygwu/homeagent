@@ -4,8 +4,11 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from actions.models import Agent
+from actions.tests.world import table_counts, table_rows
 from agents.invoice import AGENT_NAME, code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import InvoiceCoding
@@ -262,3 +265,154 @@ def test_another_companys_emails_are_not_shown(two_companies: TwoCompanies) -> N
     assert (other.status_code, other.json()) == (404, {"detail": "not found"})
     set_company(b.id)
     assert InvoiceCoding.objects.filter(email_id=b.email_id).count() == 1
+
+
+def _paged(client: ApiClient, **query: Any) -> list[str]:
+    """The ids of every page of the list, one email to a page, following
+    each cursor."""
+    seen: list[str] = []
+    cursor = None
+    for _ in range(100):
+        asked = dict(query, limit=1)
+        if cursor is not None:
+            asked["cursor"] = cursor
+        page = listed(client, **asked)
+        assert len(page["items"]) <= 1
+        seen += [item["id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    return seen
+
+
+@pytest.mark.django_db
+def test_waiting_lists_the_emails_that_are_not_finished(inbox: Inbox) -> None:
+    """protects=U4-8: the inbox opens on the emails that are not finished,
+    the new ones, those to decide and those that need a person, and an
+    approved or a rejected one is behind the choice;
+    fails_when=`status=waiting` lists another set of emails than
+    `status=new`, `status=proposed` and `status=needs_person` list together,
+    as when a new email is left out or an approved one is let through; the
+    emails are not newest first; an item reads `waiting` and not its own
+    status; an email is under none or under two of `waiting`, `approved`
+    and `rejected`; a page of one loses an email or gives one twice; or no
+    status no longer lists every email;
+    no_claim=six emails, one in each of the five states and the fixture's;
+    the stand-in model codes them.
+    """
+    emails = one_of_each(inbox)
+    fixture_email = str(inbox.world.company.email_id)
+    client = inbox.world.client("read_only")
+
+    waiting = listed(client, status="waiting")
+
+    assert waiting["next_cursor"] is None
+    # Newest first, each with its own status: no item reads `waiting`.
+    assert [(item["id"], item["status"]) for item in waiting["items"]] == [
+        (str(emails["needs_person"]), "needs_person"),
+        (str(emails["proposed"]), "proposed"),
+        (str(emails["new"]), "new"),
+        (fixture_email, "needs_person"),
+    ]
+    assert waiting["items"][1] == {
+        "id": str(emails["proposed"]),
+        "received_date": "2025-03-10",
+        "from_address": inbox.sender,
+        "subject": "Invoice GW-P",
+        "status": "proposed",
+    }
+    # Exactly the emails the three statuses list.
+    of_three = [
+        item["id"]
+        for status in ("new", "proposed", "needs_person")
+        for item in listed(client, status=status)["items"]
+    ]
+    assert len(of_three) == 4
+    assert {item["id"] for item in waiting["items"]} == set(of_three)
+    # Every email is under `waiting`, `approved` or `rejected`, and under
+    # one of the three only.
+    everything = [item["id"] for item in listed(client)["items"]]
+    assert len(everything) == 6
+    under = {
+        name: [item["id"] for item in listed(client, status=name)["items"]]
+        for name in ("waiting", "approved", "rejected")
+    }
+    assert under["approved"] == [str(emails["approved"])]
+    assert under["rejected"] == [str(emails["rejected"])]
+    for email_id in everything:
+        assert [name for name, ids in under.items() if email_id in ids] in (
+            ["waiting"],
+            ["approved"],
+            ["rejected"],
+        ), email_id
+    # With one email to a page the cursor gives each once, in that order.
+    assert _paged(client, status="waiting") == [item["id"] for item in waiting["items"]]
+    assert _paged(client) == everything
+    # No status still lists every email, the finished ones among them.
+    assert set(everything) == {str(email_id) for email_id in emails.values()} | {
+        fixture_email
+    }
+    # The value is `waiting` and no other spelling of it.
+    for query in ({"status": "Waiting"}, {"status": "open"}, {"status": "all"}):
+        assert client.get(LIST, query).status_code == 422, query
+
+
+@pytest.mark.django_db
+def test_the_list_under_waiting_reads_and_shows_one_company(
+    inbox: Inbox, two_companies: TwoCompanies, api_client: ApiClient
+) -> None:
+    """protects=U4-10 and work rules 1, 6 and 7: the list of the emails
+    that are not finished reads, every staff role may read it, it shows
+    nothing of another company, and it asks the database as often for a
+    page of two as for a page of fifty;
+    fails_when=`status=waiting` answers anything but 401 with no session or
+    anything but 200 to one of the four roles, a request writes a row or an
+    audit entry, an email of another company is listed, or a page of fifty
+    runs more statements than a page of two;
+    no_claim=company A with 54 emails that wait and company B with one;
+    the two counts are made inside this test and compared with each other.
+    """
+    world = inbox.world
+    one_of_each(inbox)
+    for _ in range(50):
+        inbox.take_in()
+    assert api_client.get(LIST, {"status": "waiting"}).status_code == 401
+    for role in ("admin", "manager", "accountant", "read_only"):
+        page = listed(world.client(role), status="waiting")
+        assert len(page["items"]) == 50, role
+        assert page["next_cursor"] is not None, role
+
+    client = world.client("accountant")
+    set_company(world.company.id)
+    counts = table_counts()
+    rows = table_rows()
+    entries = AuditEntry.objects.count()
+
+    def asked(limit: int) -> list[str]:
+        """The statements one page of that size runs."""
+        with CaptureQueriesContext(connection) as captured:
+            page = listed(client, status="waiting", limit=limit)
+        assert len(page["items"]) == limit
+        return [entry["sql"] for entry in captured.captured_queries]
+
+    of_two, of_fifty = asked(2), asked(50)
+    assert len(of_two) == len(of_fifty)
+    changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+    written = [
+        sql for sql in (*of_two, *of_fifty) if sql.lstrip().upper().startswith(changing)
+    ]
+    # The session is the only thing a read may touch.
+    assert all("django_session" in sql for sql in written), written
+    set_company(world.company.id)
+    assert table_counts() == counts
+    assert table_rows() == rows
+    assert AuditEntry.objects.count() == entries
+
+    # Company B sees its own one email that waits, and none of the 54.
+    theirs = ApiClient()
+    assert theirs.login(two_companies.b.admin_email).status_code == 200
+    assert [item["id"] for item in listed(theirs, status="waiting")["items"]] == [
+        str(two_companies.b.email_id)
+    ]
+    mine = _paged(client, status="waiting")
+    assert len(mine) == 54 and str(two_companies.b.email_id) not in mine

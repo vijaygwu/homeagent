@@ -4,8 +4,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
-from actions.tests.world import ROLES, World
+from actions.tests.world import ROLES, World, table_counts, table_rows
 from agents.api import questionnaire_status
 from agents.questionnaire import draft_questionnaires
 from agents.questionnaire_model import StandInQuestionnaireModel
@@ -27,6 +29,7 @@ from agents.tests.lender_support import (
     section_source,
 )
 from audit.api import iso_utc
+from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed
 from documents.tests.support import record, section
 from ledger.tests.actors import system_actor
@@ -698,3 +701,153 @@ def test_the_status_rule() -> None:
     assert questionnaire_status(False, "proposed", "approved") == "needs_person"
     assert questionnaire_status(False, "needs_person", None) == "needs_person"
     assert FINALIZE == "finalize_lender_questionnaire"
+
+
+def _paged(client: ApiClient, **query: Any) -> list[str]:
+    """The ids of every page of the list, one questionnaire to a page,
+    following each cursor."""
+    seen: list[str] = []
+    cursor = None
+    for _ in range(100):
+        asked = dict(query, limit=1)
+        if cursor is not None:
+            asked["cursor"] = cursor
+        page = listed(client, **asked)
+        assert len(page["items"]) <= 1
+        seen += [item["id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    return seen
+
+
+@pytest.mark.django_db
+def test_waiting_lists_the_questionnaires_that_are_not_finished(desk: Desk) -> None:
+    """protects=U4-9: the lender questionnaires open on those that are not
+    finished, the new ones, those to decide and those that need a person,
+    and a finalized one is behind the choice;
+    fails_when=`status=waiting` leaves out a questionnaire that is new,
+    one whose draft waits, one whose draft needs a person or one whose
+    draft's proposal was rejected; lists a finalized one, also one that was
+    finalized while its draft's proposal still waits; an item reads another
+    status than the endpoint of one questionnaire gives it, as `waiting`;
+    a questionnaire is under both `waiting` and `finalized` or under
+    neither; or a page of one loses a questionnaire or gives one twice;
+    no_claim=seven questionnaires: one in each state of `one_of_each`, one
+    finalized past its pending proposal, and the fixture's, which is
+    finalized.
+    """
+    ids = one_of_each(desk)
+    # Finalized by a person while its draft's proposal still waits.
+    past = desk.take_in([RESERVE_CASH, "Past its proposal?"])
+    draft_questionnaires(desk.company_id, [past], StandInQuestionnaireModel())
+    proposal = desk.proposal_of(past)
+    assert proposal is not None
+    assert desk.finalize(past, [not_found(1), not_found(2)]).outcome == "executed"
+    proposal.refresh_from_db()
+    assert proposal.status == "pending"
+    client = desk.world.client("read_only")
+
+    waiting = listed(client, status="waiting")
+
+    assert waiting["next_cursor"] is None
+    # Newest first: the four that are not finished, each with its own
+    # status and none with `waiting`.
+    assert [(item["id"], item["status"]) for item in waiting["items"]] == [
+        (str(ids["rejected"]), "needs_person"),
+        (str(ids["handed"]), "needs_person"),
+        (str(ids["drafted"]), "drafted"),
+        (str(ids["new"]), "new"),
+    ]
+    for item in waiting["items"]:
+        assert item["status"] == detail(client, UUID(item["id"]))["status"], item
+    # Every questionnaire is under `waiting` or under `finalized`, and not
+    # under both.
+    everything = [item["id"] for item in listed(client)["items"]]
+    assert len(everything) == 7
+    finalized = [item["id"] for item in listed(client, status="finalized")["items"]]
+    assert finalized == [
+        str(past),
+        str(ids["finalized"]),
+        str(desk.world.company.questionnaire_id),
+    ]
+    not_finished = [item["id"] for item in waiting["items"]]
+    assert set(not_finished) | set(finalized) == set(everything)
+    assert not set(not_finished) & set(finalized)
+    # Exactly the questionnaires the three statuses list.
+    of_three = {
+        item["id"]
+        for status in ("new", "drafted", "needs_person")
+        for item in listed(client, status=status)["items"]
+    }
+    assert of_three == set(not_finished)
+    # With one questionnaire to a page the cursor gives each once, in that
+    # order.
+    assert _paged(client, status="waiting") == not_finished
+    assert _paged(client) == everything
+    # The value is `waiting` and no other spelling of it.
+    for query in ({"status": "Waiting"}, {"status": "open"}, {"status": "all"}):
+        assert client.get(LIST, query).status_code == 422, query
+
+
+@pytest.mark.django_db
+def test_the_list_under_waiting_reads_and_shows_one_company(
+    desk: Desk, two_companies: TwoCompanies, api_client: ApiClient
+) -> None:
+    """protects=U4-10 and work rules 1, 6 and 7: the list of the
+    questionnaires that are not finished reads, every staff role may read
+    it, it shows nothing of another company, and it asks the database as
+    often for a page of two as for a page of fifty;
+    fails_when=`status=waiting` answers anything but 401 with no session or
+    anything but 200 to one of the four roles, a request writes a row or an
+    audit entry, a questionnaire of another company is listed, or a page of
+    fifty runs more statements than a page of two;
+    no_claim=company A with 54 questionnaires that are not finished, all
+    of one association, and company B with none: its one is finalized; the
+    two counts are made inside this test and compared with each other.
+    """
+    world = desk.world
+    one_of_each(desk)
+    for number in range(50):
+        desk.take_in([f"Question {number}?"])
+    assert api_client.get(LIST, {"status": "waiting"}).status_code == 401
+    for role in ROLES:
+        page = listed(world.client(role), status="waiting")
+        assert len(page["items"]) == 50, role
+        assert page["next_cursor"] is not None, role
+
+    client = world.client("accountant")
+    set_company(world.company.id)
+    counts = table_counts()
+    rows = table_rows()
+    entries = AuditEntry.objects.count()
+
+    def asked(limit: int) -> list[str]:
+        """The statements one page of that size runs."""
+        with CaptureQueriesContext(connection) as captured:
+            page = listed(client, status="waiting", limit=limit)
+        assert len(page["items"]) == limit
+        return [entry["sql"] for entry in captured.captured_queries]
+
+    of_two, of_fifty = asked(2), asked(50)
+    assert len(of_two) == len(of_fifty)
+    changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+    written = [
+        sql for sql in (*of_two, *of_fifty) if sql.lstrip().upper().startswith(changing)
+    ]
+    # The session is the only thing a read may touch.
+    assert all("django_session" in sql for sql in written), written
+    set_company(world.company.id)
+    assert table_counts() == counts
+    assert table_rows() == rows
+    assert AuditEntry.objects.count() == entries
+
+    # Company B holds one questionnaire, which is finalized: nothing of it
+    # waits, and nothing of company A is shown to it.
+    theirs = ApiClient()
+    assert theirs.login(two_companies.b.admin_email).status_code == 200
+    assert listed(theirs, status="waiting")["items"] == []
+    assert [item["id"] for item in listed(theirs)["items"]] == [
+        str(two_companies.b.questionnaire_id)
+    ]
+    assert len(_paged(client, status="waiting")) == 54
