@@ -322,6 +322,34 @@ class World:
                 "cache_read_tokens": 0,
                 "cache_write_tokens": 0,
             }
+        if name == "log_close_preparation":
+            # A control command of the agents app: the close agent's
+            # preparation of an open month that has none yet, which needs
+            # a person. The month is the January 2025 of an association
+            # made just now, with a ledger and nothing in it.
+            association = executed(
+                "create_association",
+                {"name": f"Valid Close {number}", "kind": "hoa", "state": "TX"},
+                self.admin,
+            )
+            executed(
+                "set_up_ledger",
+                {
+                    "association_id": association["association_id"],
+                    "first_period": "2025-01",
+                    "opening_operating_cash_cents": 0,
+                    "opening_reserve_cash_cents": 0,
+                },
+                self.admin,
+            )
+            return {
+                "association_id": association["association_id"],
+                "period": "2025-01",
+                "number": 1,
+                "outcome": "needs_person",
+                "reason": "not_tied",
+                "steps": [],
+            }
         raise KeyError(name)
 
 

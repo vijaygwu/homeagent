@@ -46,7 +46,7 @@ const PLACES = [
 ];
 
 /**
- * The seven pages of an association, in the order of the tabs. `segment`
+ * The eight pages of an association, in the order of the tabs. `segment`
  * is the part of a page's address after the association's id. A packet is
  * under `board-packets` and a document under `documents`, so each has the
  * tab of its list. The list of the associations reads them, to open the
@@ -56,6 +56,7 @@ export const TABS = [
   { segment: "trial-balance", label: "Trial balance" },
   { segment: "bills", label: "Bills" },
   { segment: "bank", label: "Bank" },
+  { segment: "close", label: "Close" },
   { segment: "statements", label: "Statements" },
   { segment: "board-packets", label: "Packets" },
   { segment: "owners", label: "Owners" },

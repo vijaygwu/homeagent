@@ -191,6 +191,8 @@ CASES: dict[str, Callable[[CommittedBooks], tuple[Any, ...]]] = {
 }
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 @pytest.mark.parametrize("case", CASES)
 def test_concurrent_bank_commands(django_db_blocker: Any, case: str) -> None:
     """protects=two bank commands at once cannot match one line twice,
@@ -227,6 +229,8 @@ def test_concurrent_bank_commands(django_db_blocker: Any, case: str) -> None:
         connection.close()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 @pytest.mark.parametrize("first_call", ["transfer", "payment"])
 def test_concurrent_transfer_and_payment(
     django_db_blocker: Any, first_call: str

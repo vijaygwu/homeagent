@@ -53,15 +53,19 @@ from world.tests.replaying import (
 # from the code.
 FIRST = "assoc-001"
 SECOND = "assoc-002"
+# The association whose January waits at the close desk
+# (docs/specs/m4-5-1-close-desk.md).
+THIRD = "assoc-003"
 MONTHS_2025 = [f"2025-{month:02d}" for month in range(1, 13)]
 MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # The steps a hosted copy had run before this piece, and all the list
 # has: this piece's forty, after them the one of the lender
 # questionnaires (docs/specs/m4-6-lender-questionnaire.md), and after it
 # the two of the drafted board reports
-# (docs/specs/m4-4-board-report-agent.md).
+# (docs/specs/m4-4-board-report-agent.md), and after those the four of the
+# close desk (docs/specs/m4-5-1-close-desk.md).
 BEFORE = 12
-ALL = 55
+ALL = 59
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -69,6 +73,17 @@ QUESTIONNAIRES = 5
 # What the two steps of the board reports execute there: the agent created,
 # and for each of the two months the packet proposed and the draft logged.
 REPORTS = 5
+# The seven steps of the month that waits at the close desk, as the
+# proposals that wait name their commands, sorted.
+CLOSE_STEPS = [
+    "close_period",
+    "match_bank_statement",
+    "match_bank_statement",
+    "reconcile_bank_account",
+    "reconcile_bank_account",
+    "record_bank_item",
+    "record_bank_item",
+]
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -149,6 +164,24 @@ def year_commands(events: list[Json]) -> int:
     )
 
 
+def close_desk_commands(events: list[Json]) -> int:
+    """How many commands the four steps of the close desk execute on a
+    database that does not hold them, counted from the events alone: the
+    third association's ledger and its two bank accounts, one command for
+    each of its money events of January 2025, the budget, the two
+    statements taken in, the agent created, the seven steps proposed and
+    the preparation logged."""
+    return (
+        SET_UP_COMMANDS
+        + len(money_events(events, THIRD, "2025-01-31"))
+        + 1
+        + 2
+        + 1
+        + len(CLOSE_STEPS)
+        + 1
+    )
+
+
 def verify(command_name: str, folder: Path, *flags: str) -> None:
     ran = run(command_name, folder, *flags)
     assert ran.exit_code == 0, ran.output
@@ -205,10 +238,17 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # 2. The next release: the whole list on that database. The twelve are
     # found there, but for the four matchings of their two months, which
     # execute once more and match nothing; the forty execute, the step of
-    # the lender questionnaires after them, and the two of the drafted
-    # board reports after that.
+    # the lender questionnaires after them, the two of the drafted board
+    # reports after that, and the four of the close desk last.
     upgrade = gained(load_demo(folder))
-    assert upgrade == 4 + year_commands(events) + 1 + QUESTIONNAIRES + REPORTS
+    assert upgrade == (
+        4
+        + year_commands(events)
+        + 1
+        + QUESTIONNAIRES
+        + REPORTS
+        + close_desk_commands(events)
+    )
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]
     assert packets() == the_packet
@@ -269,7 +309,10 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # agents/tests/test_lender_demo.py looks at. And two more since the
     # steps of the drafted board reports: the packets of the first
     # association's January and of the second one's December, which
-    # agents/tests/test_report_demo.py looks at.
+    # agents/tests/test_report_demo.py looks at. And seven more since the
+    # steps of the close desk: the steps that close the third
+    # association's January, which agents/tests/test_close_demo.py looks
+    # at.
     set_company(UUID(ids["company"]))
     assert sorted(InboundEmail.objects.values_list("source_key", flat=True)) == [
         "demo:1",
@@ -278,12 +321,15 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     ]
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
-    ) == [
-        "finalize_lender_questionnaire",
-        "make_board_packet",
-        "make_board_packet",
-        "record_vendor_invoice",
-    ]
+    ) == sorted(
+        [
+            "finalize_lender_questionnaire",
+            "make_board_packet",
+            "make_board_packet",
+            "record_vendor_invoice",
+            *CLOSE_STEPS,
+        ]
+    )
     (pending,) = Proposal.objects.filter(
         status="pending", command_name="record_vendor_invoice"
     )
@@ -309,8 +355,15 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     assert bill.invoice_date == datetime.date(2025, 3, 10)
     assert bill.entry.entry_date == datetime.date(2025, 3, 10)
     # No invoice waits any more; the questionnaire's draft still does, and
-    # so do the two drafted board reports.
+    # so do the two drafted board reports and the seven steps of the close.
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
-    ) == ["finalize_lender_questionnaire", "make_board_packet", "make_board_packet"]
+    ) == sorted(
+        [
+            "finalize_lender_questionnaire",
+            "make_board_packet",
+            "make_board_packet",
+            *CLOSE_STEPS,
+        ]
+    )
     assert months(first, "closed") == ["2025-01", "2025-02"]

@@ -12,12 +12,13 @@ import {
 // association's pages by its tabs. It runs after the files that change the
 // world, so that a packet exists to be opened, and issues no command.
 
-// The seven tabs, in order: the words of each, the end of its address and
+// The eight tabs, in order: the words of each, the end of its address and
 // the heading of the page it leads to.
 const TABS: [string, string, string][] = [
   ["Trial balance", "trial-balance", "Trial balance"],
   ["Bills", "bills", "Bills"],
   ["Bank", "bank", "Bank reconciliation"],
+  ["Close", "close", "Close desk"],
   ["Statements", "statements", "Statements"],
   ["Packets", "board-packets", "Board packets"],
   ["Owners", "owners", "Owners"],
@@ -97,7 +98,7 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   ).toBeVisible();
   await expect(header.locator("nav")).toHaveCount(1);
 
-  // Into the association, by its name on its row: the seven tabs, each
+  // Into the association, by its name on its row: the eight tabs, each
   // with this association's address, and the first marked.
   await page
     .locator("tbody tr")

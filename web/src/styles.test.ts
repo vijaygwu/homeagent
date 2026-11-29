@@ -731,3 +731,51 @@ test("the header of an association prints its name alone, wraps and does not scr
     "none",
   );
 });
+
+// protects=a preparation of a close is drawn as a card of the look: what a person must act on stands on the amber ground, a problem of the books breaks and does not widen the page, the steps are a part of the card and still scroll inside it, and on paper the card is no card;
+// fails_when=the card loses its ground, corners or shadow, the reason is not amber on its tint, the detail under "The books tie" cannot break, the steps inside the card are drawn as a card of their own, the buttons cannot wrap, or the card or the rule over its steps keeps a border on paper;
+// no_claim=the style sheet is read as text: that a browser draws it so is judged from the photographs; the card does not scroll, so it is not in the list of what scrolls.
+test("a preparation of a close is a card of the look, and no card on paper", () => {
+  const card = ruleOf(".close-preparation");
+  expect(card.get("border-radius")).toBe("var(--radius)");
+  expect(card.get("box-shadow")).toBe("var(--shadow)");
+  expect(card.get("background")).toBe("var(--surface)");
+  expect(card.get("border")).toBe("1px solid var(--line)");
+  // The card itself does not scroll sideways: the steps inside it do.
+  expect(card.has("overflow-x")).toBe(false);
+  expect(card.get("overflow")).toBe("hidden");
+  const steps = ruleOf(".close-preparation .table-card");
+  expect(steps.get("border")).toBe("0");
+  expect(steps.get("border-radius")).toBe("0");
+  expect(steps.get("box-shadow")).toBe("none");
+  expect(steps.get("background")).toBe("none");
+  expect(steps.has("overflow")).toBe(false);
+  expect(steps.has("overflow-x")).toBe(false);
+
+  expect(ruleOf(".close-reason").get("background")).toBe("var(--amber-tint)");
+  expect(ruleOf(".close-reason").get("color")).toBe("var(--amber-ink)");
+  for (const selector of [".close-reason", ".close-detail"]) {
+    expect(ruleOf(selector).get("overflow-wrap"), selector).toBe("anywhere");
+  }
+  // The detail stands in a heading cell, which does not wrap by itself.
+  expect(ruleOf(".close-detail").get("white-space")).toBe("normal");
+  expect(ruleOf(".close-lines dd").get("font-variant-numeric")).toBe(
+    "tabular-nums",
+  );
+  // The two buttons, and the numbers of the lines, wrap in a narrow window.
+  expect(ruleOf(".close-buttons").get("flex-wrap")).toBe("wrap");
+  expect(ruleOf(".close-lines").get("flex-wrap")).toBe("wrap");
+  expect(ruleOf(".close-head").get("flex-wrap")).toBe("wrap");
+
+  const paper = ruleOf(".close-preparation", printRules());
+  expect(paper.get("overflow")).toBe("visible");
+  expect(paper.get("box-shadow")).toBe("none");
+  expect(paper.get("background")).toBe("none");
+  expect(paper.get("border")).toBe("0");
+  expect(paper.get("border-radius")).toBe("0");
+  // Named as closely as the rule that draws the steps inside their card,
+  // so that the rule over them is not printed.
+  expect(
+    ruleOf(".close-preparation .table-card", printRules()).get("border-top"),
+  ).toBe("0");
+});

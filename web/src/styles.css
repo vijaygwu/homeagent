@@ -573,6 +573,7 @@ p.in-balance {
 .packet-cover,
 .packet-section,
 .report-draft,
+.close-preparation,
 .document-search,
 .documents-list,
 .document-shown,
@@ -1499,6 +1500,166 @@ p.vendor-status {
   padding: 0 22px 16px;
 }
 
+/* --- The close desk: the month that waits, and a card for each
+   preparation ---------------------------------------------------------- */
+
+/* The month under its name, and each bank account under its own. */
+.close-month > h3,
+.close-account > h4 {
+  margin: 0 0 10px;
+}
+
+.close-month,
+.close-account {
+  margin-bottom: 8px;
+}
+
+/* What the month is ready for: one line under its name. */
+.close-readiness {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+
+/* What the close checks: the words of each condition are the row's label,
+   and at the row's end stands whether it holds. */
+.close-holds {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* A condition's words take a second line in a narrow window, so that its
+   state stays in view. */
+.close-checks .row-heading {
+  white-space: normal;
+}
+
+.close-checks tr:last-child .row-heading {
+  border-bottom: 0;
+}
+
+/* The first problem of the books stands under its words. It is text, shown
+   as it was written, and breaks where it must. */
+.close-detail {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+/* "After the prepared steps": the heading over figures that are not yet in
+   the books. */
+.close-after {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* How many lines of the statement are in each place: small figures in a
+   row, which wraps. */
+.close-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.close-lines > div {
+  display: flex;
+  gap: 6px;
+}
+
+.close-lines dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* A preparation. The card does not scroll: its table of steps does, inside
+   it. */
+.close-preparation {
+  margin-bottom: 22px;
+  overflow: hidden;
+}
+
+/* The month and the number, and beside them what the preparation has come
+   to. */
+.close-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px 22px;
+}
+
+/* Why a month needs a person, and that the books changed: for a person to
+   act on. */
+.close-reason {
+  margin: 0 22px 18px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  color: var(--amber-ink);
+}
+
+/* Who approves a close, for a member who does not. */
+.close-who {
+  margin: 0;
+  padding: 14px 22px 16px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* What a person can do with the steps that wait. */
+.close-ways {
+  display: grid;
+  gap: 12px;
+  padding: 16px 22px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.close-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.close-reject {
+  display: grid;
+  gap: 12px;
+  max-width: 44rem;
+}
+
+/* A step's number stands at the card's edge, as narrow as it is. */
+.close-step-number {
+  width: 1%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* "Step 3 of 7", while the steps are approved one by one. */
+.close-running {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.close-preparation > .error {
+  margin: 0 22px 16px;
+}
+
 /* --- The documents: the list, the search and the document, in cards ------ */
 
 .document-search,
@@ -2285,6 +2446,17 @@ h1 + .list-note {
   background: var(--head);
 }
 
+/* The steps inside a preparation are a part of that card, not a card of
+   their own. A table wider than the card still scrolls inside it. */
+.close-preparation .table-card {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -2488,6 +2660,7 @@ h1 + .list-note {
   .packet-cover,
   .packet-section,
   .report-draft,
+  .close-preparation,
   .document-search,
   .documents-list,
   .document-shown,
@@ -2537,6 +2710,11 @@ h1 + .list-note {
   }
 
   .board-packet .statement-fund {
+    border-top: 0;
+  }
+
+  /* Named as closely as the rule that draws the steps inside their card. */
+  .close-preparation .table-card {
     border-top: 0;
   }
 

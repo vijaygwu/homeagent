@@ -349,6 +349,8 @@ def _race_for_the_association(
     return outs["a"]["result"], outs["b"]["result"], outs["c"]["result"]
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_set_up_ledger_calls(django_db_blocker: Any) -> None:
     """Two set_up_ledger calls for one association with different keys, in
     two real connections at the same time: one ends `executed`, the other
@@ -405,6 +407,8 @@ def test_concurrent_set_up_ledger_calls(django_db_blocker: Any) -> None:
         connection.close()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_reversals_of_one_entry(django_db_blocker: Any) -> None:
     """Two reverse_journal_entry calls for one entry with different keys, in
     two real connections at the same time: one ends `executed`, the other
@@ -551,6 +555,8 @@ def _race_post_and_close(
         return post_out, close_out["result"], entries_in_month()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 @pytest.mark.parametrize("post_through", ["the command", "raw SQL"])
 def test_post_and_close_race(django_db_blocker: Any, post_through: str) -> None:
     """protects=closing a month and posting into it cannot both win;

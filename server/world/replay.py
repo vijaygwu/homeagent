@@ -27,10 +27,14 @@ conventions:
 `reconcile_month()` takes in the month's two bank statements from the same
 event file, matches them, records the fees and the interest on them, and
 reconciles each account, one command per transaction.
+`import_statements()` takes in the same two statements, under the same
+keys, and stops there: the month is then left for the close desk
+(docs/specs/m4-5-1-close-desk.md).
 
 This module is also the one place outside the loader and the tests that
 builds the system actor: `manage.py close_month`, `manage.py
-reconcile_month`, `manage.py adopt_world_budget`, `manage.py open_year`,
+reconcile_month`, `manage.py import_statements`, `manage.py
+adopt_world_budget`, `manage.py open_year`,
 `manage.py close_year` and `manage.py prove_years` get it here too. The
 third runs `adopt_world_budget()`, which adopts the world's budget for one
 year in one `adopt_budget` call and is no part of `replay()`. `open_year()`
@@ -815,6 +819,95 @@ def reconcile_month(
                 f"; statement closing {four[0]} cents, books {four[1]}, deposits "
                 f"in transit {four[2]}, outstanding payments {four[3]}"
             ),
+        )
+    return steps
+
+
+def import_statements(
+    folder: Path,
+    association_key: str,
+    period: str,
+    *,
+    target: Target | None = None,
+    events: list[Json] | None = None,
+) -> list[Step]:
+    """Take in one month's two bank statements of one association, and
+    nothing after it: for `operating` and then `reserve`, the
+    `import_bank_statement` of `reconcile_month`, with the same payload and
+    under the same key, as the system actor, in a transaction of its own.
+    Returns how each ended, in order.
+
+    It leaves a month whose statements are in and whose lines wait: what
+    the close desk's agent then prepares (docs/specs/m4-5-1-close-desk.md).
+    Run again it executes nothing, and `reconcile_month` run after it finds
+    both statements as replays and goes on.
+
+    Raises ReplayError where `reconcile_month` does: a file is missing or
+    does not parse, the association is not there, an account has no bank
+    account or the file no statement for the month. `target` and `events`
+    are what a caller has already read, as `replay` takes them.
+    """
+    if target is None:
+        target = read_target(folder, association_key)
+    events_path = folder / EVENTS_FILE
+    if events is None and not events_path.exists():
+        raise ReplayError(f"{events_path} does not exist; run generate_world first")
+    first_day, last_day = month_span(period)
+    events = [
+        event
+        for event in _events_through(events, events_path, association_key, last_day)
+        if event["type"] in ("bank_statement", "bank_transaction")
+        and event["date"] >= first_day.isoformat()
+    ]
+    actor = system_actor(target.company_id)
+    steps: list[Step] = []
+    for account, cash_role in BANK_CASH_ROLES.items():
+        with transaction.atomic():
+            set_company(target.company_id)
+            bank_account = BankAccount.objects.filter(
+                association_id=target.association_id, cash_account__role=cash_role
+            ).first()
+        if bank_account is None:
+            raise ReplayError(
+                f"{association_key} has no bank account behind {cash_role}; run "
+                "replay_events first"
+            )
+        payload = _statement_payload(events, account, period, bank_account.id)
+        if payload is None:
+            raise ReplayError(
+                f"{events_path} has no bank_statement of {association_key} "
+                f"{account} for {period}"
+            )
+        # The key `reconcile_month` gives the same command, so that the two
+        # are one call: `world:<seed>:<scale>:import_bank_statement:
+        # <association key>:<account>:<period>`.
+        with transaction.atomic():
+            set_company(target.company_id)
+            imported = execute(
+                "import_bank_statement",
+                payload,
+                idempotency_key(
+                    target.world,
+                    "import_bank_statement",
+                    f"{association_key}:{account}:{period}",
+                ),
+                actor,
+            )
+        replayed = " (replayed)" if imported.replayed else ""
+        detail = f": {imported.detail}" if imported.detail else ""
+        lines = (
+            f": {imported.result['line_count']} lines"
+            if imported.outcome == "executed" and imported.result is not None
+            else ""
+        )
+        steps.append(
+            Step(
+                f"{association_key} {period} {account}: import_bank_statement "
+                f"{_ended(imported)}{replayed}{detail}{lines}",
+                imported.outcome == "executed",
+                command="import_bank_statement",
+                replayed=imported.replayed,
+            )
         )
     return steps
 

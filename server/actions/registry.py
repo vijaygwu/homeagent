@@ -25,7 +25,7 @@ ADMIN_MANAGER = frozenset({"admin", "manager"})
 ADMIN_MANAGER_ACCOUNTANT = frozenset({"admin", "manager", "accountant"})
 
 # Commands an agent can never call, at any autonomy level: they set the
-# agents' own limits or decide the agents' own proposals, and the last three
+# agents' own limits or decide the agents' own proposals, and the last four
 # are how the system, and nothing else, records what an agent did.
 CONTROL_COMMANDS = frozenset(
     {
@@ -37,6 +37,7 @@ CONTROL_COMMANDS = frozenset(
         "log_invoice_coding",
         "log_questionnaire_draft",
         "log_board_report_draft",
+        "log_close_preparation",
     }
 )
 
