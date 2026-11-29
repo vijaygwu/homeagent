@@ -6,7 +6,9 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-The piece is built. **U2-26 is not yet shown: no full gate has been run since the one line below was added.** On `126743a` every criterion but U2-26 was met, and `make check` did not exit 0: one existing browser test, `web/e2e/invoice-inbox.spec.ts`, failed in its last, reading part, and needed one line that the spec's rule 4 does not list. The work stopped there and reported. The founder's session, as the spec's owner, then allowed the line, and it was added in `76f9547` and nothing else of that test changed; the session amends rule 4 on `main` at the merge. By its word the full gate is not run again now: it is run once, after this branch is joined with `main`, which will by then hold `g1` and the sibling `u1`. See "The stop". On `126743a`, from a clean state, `make check` ended with exit 2 after 55 minutes: ruff, mypy, 2,097 server tests, Biome, `tsc`, 421 screen tests and the six scripts passed, and of the 37 browser tests 36 passed and that one failed. `make check-prod` ended with exit 0 from the same commit. See "The two gates".
+**The piece is built and joined, and both gates pass on the joined tree.** The branch holds `u1-the-association-in-view` at `5444167`, merged on the word of the founder's session, and with it `g1`, `t1` and the close desk. On `bdb5853`, from a clean state, `make check` ended with exit 0 in 1,657 seconds and `make check-prod` with exit 0 in 211: `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`, 514 screen tests in 32 files, 43 browser tests and the close desk's one, and 37 photographs. So U2-26 is shown, on the joined tree. Nothing is merged into `main` and nothing is pushed: that is the founder's. See "The join" and "The gates of the joined tree", at the end of this file.
+
+What follows in this paragraph is how the piece stood before the join. On `126743a` every criterion but U2-26 was met, and `make check` did not exit 0: one existing browser test, `web/e2e/invoice-inbox.spec.ts`, failed in its last, reading part, and needed one line that the spec's rule 4 does not list. The work stopped there and reported. The founder's session, as the spec's owner, then allowed the line, and it was added in `76f9547` and nothing else of that test changed; the session amends rule 4 on `main` at the merge. By its word the full gate is not run again now: it is run once, after this branch is joined with `main`, which will by then hold `g1` and the sibling `u1`. See "The stop". On `126743a`, from a clean state, `make check` ended with exit 2 after 55 minutes: ruff, mypy, 2,097 server tests, Biome, `tsc`, 421 screen tests and the six scripts passed, and of the 37 browser tests 36 passed and that one failed. `make check-prod` ended with exit 0 from the same commit. See "The two gates".
 
 ## Steps
 
@@ -21,6 +23,8 @@ The piece is built. **U2-26 is not yet shown: no full gate has been run since th
 - 2026-11-28: Decision log `0057`, and this file (`126743a`).
 - 2026-11-28: The two gates on `126743a`; then the timings and the last part of the failing test with its one line, from a scratch file; then the gate's photographs were looked at. This file was brought up to date, and the stack was stopped with `make down`.
 - 2026-11-28: The stop was reported. The founder's session allowed the one line in `web/e2e/invoice-inbox.spec.ts`, kept items 9, 10, 11, 14 and 24 of decision log `0057` as built, and kept the three small additions. The line was added (`76f9547`); Biome and `tsc` were run on it and found nothing. The full gate was not run again, by that session's word, and the browser file was not run alone: see "The stop". What is left: the join with `main` once it holds `g1` and `u1`, on that session's instruction, and the one full gate after it.
+- 2026-11-28: The join. On the founder's session's instruction `u1-the-association-in-view` at `5444167` was merged into this branch: four conflicts, settled in the merge commit `93134ec`. The trial balance then gave up its own line with the association's name, and its tests and the browser files were brought to the header (`bdb5853`). See "The join".
+- 2026-11-28 to 2026-11-29: The gates of the joined tree on `bdb5853`, from a clean state: `make check` exit 0, `make check-prod` exit 0. Then a scratch browser file measured whether the race the one line cures is still there, and the photographs of the two pages were looked at. This file was brought up to date and the stack stopped with `make down`.
 
 ## The stop: one existing browser test needs a change the spec does not list
 
@@ -373,7 +377,7 @@ Of the other twenty-four of the gate's, none was looked at after it: this piece 
 
 ## Proposed text for `CLAUDE.md`
 
-`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge:
+`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge, against the file as it stands in the joined tree: there its row of `make check` still tells of six `zz-` files and twenty-seven photographs, and the sibling's proposal for the same row is in `docs/progress/u1-association-in-view.md`. Where both pieces change one sentence, the words below are the sum of the two.
 
 - **In the paragraph that begins "The current specs are"**, after the sentence on the look of the screens: "The Bills page and the Trial balance page are `docs/specs/u2-bills-and-trial-balance.md`: the bills that need a person with their figures, a confirmation before anything is approved or paid, and a trial balance in groups that opens an account's entries."
 
@@ -399,11 +403,18 @@ Of the other twenty-four of the gate's, none was looked at after it: this piece 
 
 - **In the row of `make check`**:
   - for "then open the trial balance, the bank reconciliation and the four statements of February, approve and pay one more bill of that association, dated in March," read "then open the trial balance of February, with its accounts in five groups, go to the month after and back, and open Reserve cash to its entries, which add up to its row; open the bank reconciliation and the four statements of that month; approve and pay one more bill of that association, dated in March, each through a confirmation, the first after one that was cancelled and the second once it showed what Operating cash holds,";
-  - for "Last, six files named `zz-…`, which issue no command:" read "Last, seven files named `zz-…`, which issue no command:";
-  - for "photograph twenty-three screens into `var/look/`" read "photograph thirty-one screens into `var/look/`", which counts the four of the repairs piece and the four of this one;
-  - before "and read the board of every association" add "hold the three figures of the Bills page to figures worked out from the world's files, open a confirmation to pay two bills and cancel it, read both pages at 390 by 844 and a trial balance under print media,".
+  - for "Last, six files named `zz-…`, which issue no command:" read "Last, eight files named `zz-…`, which issue no command:". The sibling's proposal makes them seven, with `web/e2e/zz-association-in-view.spec.ts`; the eighth is `web/e2e/zz-bills-trial-balance.spec.ts`;
+  - for "photograph twenty-seven screens into `var/look/`" read "photograph thirty-five screens into `var/look/`": `01` to `27`, the sibling's `30` to `33` and this piece's `34` to `37`. The close desk's own file writes `28` and `29`, so `var/look/` holds thirty-seven after a gate;
+  - before "and read the board of every association" add "hold the three figures of the Bills page to figures worked out from the world's files, open a confirmation to pay two bills and cancel it, read both pages under the header of their association, at 390 by 844 and a trial balance under print media,";
+  - where the row says the browser tests "approve the agent's coding of one email in the invoice inbox", nothing changes: that file still finds the bill on the Bills page, which it now waits for by its heading.
+
+- **Look rule 4**, the two sentences the sibling proposes "for when the sibling is on `main` as well", now hold of every page of an association in the joined tree: "Under its title a page of an association has a link only where neither the tabs nor the side navigation has it, but for a packet's link back to **Packets**. The header names the association, and a page does not name it again in a line of its own; a packet's cover keeps the name the packet saved." The trial balance was the last page with such a line.
+
+- **The row of `make test`** needs no word from this piece: its seventeen server tests are rolled back, start no thread, carry no `serial` mark, and passed side by side.
 
 ## What the second of `u1` and `u2` to merge has to join
+
+**This piece was the second, and the join is done: see "The join", at the end of this file.** What follows is the list as it was written before the join.
 
 The spec's list, "Where this piece meets the others", holds. What the build adds to it is marked.
 
@@ -432,7 +443,7 @@ The spec's list, "Where this piece meets the others", holds. What the build adds
 
 ## Not verified
 
-- **`make check` with the one line added to `invoice-inbox.spec.ts`**, as a whole: no gate has been run on `76f9547` or after it. Only the test's last part was run with the line, from a scratch file, before the line was committed; on the committed file Biome and `tsc` found nothing.
+- **`make check` with the one line added to `invoice-inbox.spec.ts`** was not run on this piece alone: no gate was run on `76f9547`. It was run on the joined tree, `bdb5853`, where that test passed with the line and the sibling's way into the association.
 - **`make check-years`** was not run: the piece changes no replay, no oracle, no verify command and not `prove_years`, and no code a command runs.
 - **Any browser but Chromium**, and paper itself: print is read under Chromium's print media and from one scratch photograph of it.
 - **A run of several commands in a browser.** No browser test sends more than one command from one confirmation, as the spec accepts. The order, the stop, the keys, the numbers and the references are held by Vitest with stubbed answers.
@@ -448,5 +459,74 @@ The first three were put in the report and answered by the founder's session, as
 1. **The one line in `web/e2e/invoice-inbox.spec.ts`.** Answered: allowed, and added in `76f9547` (item 41 of the edits). The session amends rule 4 of the spec on `main` at the merge.
 2. **Items 9, 10, 11, 14 and 24 of decision log `0057`**: when a confirmation counts as opened for several, the largest first check number once bills have left, that Cancel waits with the list after no answer, that a confirmation with no bill left closes with its message above the list, and that the three figures are asked with the list's first page. Answered: all five are kept as built.
 3. **The three small things under "Deviations"**, which the spec does not ask for. Answered: kept, each with its test and its break.
-4. **The text for `CLAUDE.md`** above, and the amendments to the look spec the spec itself lists, which are the founder's session's to make. Open.
-5. **The one full gate** is still to be run, after this branch is joined with `main` once it holds `g1` and `u1`. Until it has passed, U2-26 is not shown.
+4. **The text for `CLAUDE.md`** above. Open. The look spec in the joined tree already holds every amendment this piece's spec lists; "The join" says so under "The look spec".
+5. **The one full gate** was run after the join, on `bdb5853`, and passed: "The gates of the joined tree". The merge into `main` is the founder's.
+6. **Whether the wait in `invoice-inbox.spec.ts` stays.** It is kept. The race it cures is still there in the joined tree, though with the sibling's way in the test would mostly pass without it: "The join", point 2.
+
+## The join
+
+On the instruction of the founder's session, which is not the user's word and approves no merge into `main`, `u1-the-association-in-view` at `5444167` was merged into this branch with `git merge`, in this worktree and nowhere else. It holds, on `37eb566`: `g1`, the server's tests side by side; `t1`, the traces; the close desk, with an eighth tab and its own browser file; and `u1`, the header above the tabs of an association and the rebuilt list. The merge commit is `93134ec`; what the two pages then had to give up is `bdb5853`. Both end with the project's trailer.
+
+**Conflicts, four.** Thirteen files were changed on both sides. Nine merged by themselves: `bills.spec.ts`, `invoice-inbox.spec.ts`, `trial-balance.spec.ts`, `look.test.tsx`, `Bills.test.tsx`, `TrialBalance.test.tsx`, `pills.test.tsx`, `styles.css` and `styles.test.ts`. The four that did not, and how each was settled:
+
+- `web/e2e/zz-look.spec.ts`. Both pieces had added four names to `NAMES`, a count to the head comment and a test before the last. Settled: the sibling's file was taken, and this piece's three things put into it. `NAMES` holds `30` to `33` and then `34` to `37`; the head comment counts thirty-five screens, five of them at 390 by 844, and says whose `28` to `37` are; the sibling's test stands first and this piece's after it, so that the photographs are taken in the order of their numbers. This piece's test now waits for the header's name before each of its four photographs, as the sibling's tests do.
+- `web/src/pages/Vendor.test.tsx`. Both had changed the list of requests of one test. Settled: the header's one reading, which the sibling added, and then the list with `status=waiting` and the summary, which this piece added.
+- `web/openapi.json` and `web/src/api/schema.d.ts`. Settled by `make types` on the joined server, which wrote both anew: they hold both pieces' readings. In the gate afterwards neither differed from its committed copy.
+
+**What the join had to hold, point by point.**
+
+1. **The two pages under the header.** The trial balance's own line with the association's name, `h2.association-name`, is gone from `web/src/pages/TrialBalance.tsx`: the header above the tabs names the association on a screen and, alone of its parts, on paper. The Bills page had no such line and no line of links; the trial balance had lost its line of links in this piece. Nothing in the style sheet had to change: the month's links and field are `div.filters`, which the sibling's rule for what follows a title, `.tabs ~ main h1 + .filters`, sets 18px under it, and the three figures have this piece's own rule, `.bill-figures`, with the same 18px. The class `association-name` stays in the sheet for the Work page and an agent's runs. Held by tests: `look.test.tsx` (the trial balance's text has no name, and neither page has `h2.association-name` or `p.page-links` in `main`), `TrialBalance.test.tsx` (no name on the page, `div.filters` first under the title), `web/e2e/trial-balance.spec.ts` (the name in the header's region, none in `main`), and `web/e2e/zz-bills-trial-balance.spec.ts`, which holds both pages under the header at 1440, at 390 by 844 and, for the trial balance, on paper, where the header's name is shown and its link **Change association** is not. The route tests of `Bills.test.tsx` and `TrialBalance.test.tsx` merged by themselves, the sibling's first half with this piece's requests, and pass as merged.
+2. **The way into an association** in `bills.spec.ts`, `trial-balance.spec.ts` and `invoice-inbox.spec.ts` is the sibling's, the name's link and then the tab, as merged; this piece's new browser file and its test of photographs come in through `associationPath`, which the sibling changed. `invoice-inbox.spec.ts` holds both pieces' lines, and the wait for the Bills heading is kept. **The race it cures is still there.** A scratch browser file, entering as that test does, read what was in view at the moment the address said `/bills`, twelve times: in eleven the trial balance was still in view, and in one the Bills page. Where the trial balance had drawn its rows before the tab was pressed, six times of six its 46 rows were what a test would have found. Where the tab was pressed at once, as the test presses it, the trial balance had no rows yet, six times of six: there the test would have passed without the wait, on this laptop on that day, and failed whenever the trial balance was drawn first. The first form of the scratch file also showed the same thing one step earlier: after the name was pressed, the list's table was still in view.
+3. **`styles.css` with `styles.test.ts`** merged by themselves. Biome checked 107 files and wrote no warning; the order of the rules holds. `pills.test.tsx`, `Vendor.test.tsx` and `look.test.tsx` pass.
+4. **`zz-look.spec.ts`**: as under the conflicts. It writes `01` to `27` and `30` to `37`; the close desk's own file writes `28` and `29`.
+5. **The gate's rules for the server's tests.** This piece's seventeen tests, in `test_bill_summary_api.py`, `test_cash_api.py`, `test_entries_api.py` and `test_api.py`, each take the database inside a transaction that is rolled back, start no thread, assert nothing about a thread and are not skipped; none is marked `serial`, and none had to be. `server/homeagent/tests/test_gate.py` passed with them in the tree, before the gate and in it. **No test failed side by side**, of this piece or any other, so there is no finding and nothing was run again.
+6. **`make types`**: done in the merge, and held by the gate. This piece adds no route, so `ROUTES` and its test are the joined tree's, 22 rows.
+7. **Edits to existing tests in the join**, by the lines of the file before the edit. None was weakened, skipped or deleted.
+   - `web/e2e/zz-look.spec.ts:14-17` of the sibling's file: the head comment (thirty-five screens, five at 390 by 844, whose numbers are whose). Reason: both pieces' photographs.
+   - `web/e2e/zz-look.spec.ts:56`: `NAMES` gains `34` to `37` after `33`. Reason: the same.
+   - `web/e2e/zz-look.spec.ts:468`: this piece's test of photographs stands after the sibling's, and gained `headerShows` before each of its four photographs and a new name for one variable. Reason: no photograph of a page of an association shows the header still loading.
+   - `web/src/pages/Vendor.test.tsx:793` of the sibling's file, the list of requests: the header's reading, then `bills?status=waiting&limit=50`, then the summary. Reason: both pieces' requests. Its other three hunks against the sibling's file, at `:713`, `:740` and `:754`, are this piece's items 22 to 24, carried over as they were.
+   - `web/src/look.test.tsx:309`: the trial balance's text loses "Abbott Townhomes". Reason: the page no longer names the association.
+   - `web/src/look.test.tsx:382-384` and `:564-566`: for the trial balance and for the bills, `main` holds no `h2.association-name`, beside no `p.page-links`. Reason: point 1.
+   - `web/src/pages/TrialBalance.test.tsx:214-215` and `:229-231`, "shows the latest closed month…": where the test looked for a heading with the association's name, it now holds that the page has no `h2.association-name`, that the name is nowhere on the page, and that `div.filters` stands first under the title. Reason: the name is the header's, and `Shell.test.tsx` holds it there. This is the one expectation of an existing test that was turned round, as the spec asks of whoever merges second.
+   - `web/src/pages/TrialBalance.test.tsx:616-619`, the test of the route: `main` holds no `h2.association-name`. Reason: point 1.
+   - `web/e2e/trial-balance.spec.ts:62-66`: the name is looked for in the region **Association in view**, the page's title is waited for, and `main` holds no heading with the name. Reason: the sibling had narrowed this to `main` until the join.
+   - `web/e2e/zz-bills-trial-balance.spec.ts`, this piece's own file: `:3` an import; `:158` a helper, `expectUnderTheHeader`; `:249-250` the bills at 1440 stand under the header with the three figures first under the title; `:328` and `:349` the same at 390 by 844 for both pages; `:430-435` a trial balance on a screen and on paper stands under the header, with the month's links first under the title on a screen, and on paper the header's name shown and its link not, where the test had looked for the page's own line with the name. Reason: point 1.
+
+**What else was found.**
+
+- The close desk's browser file reads "Closed" and the **Month** field on a trial balance after it has closed a month. Both are as they were, and its one test passed.
+- The sibling's header shows the months the books are closed through and open from. Approving and paying a bill change neither, so the Bills page has nothing to tell the header. The list's **Waiting** is read anew when the list is opened.
+- The first photograph of each of this piece's two pages, `03` and `04`, is taken by the sibling's edit of the first test, after the header shows the name.
+
+**The look spec.** `docs/specs/d1-look-of-the-screens.md` in the joined tree holds each of the seven amendments this piece's spec lists: the row button, the groups of a table, the row of the approver's sentence in the table of pills, the two bullets for small windows and for paper, the photographs `34` to `37` and the words of `TrialBalance` and `Bills` in D1-12. Nothing more is proposed for it. One of its sentences is now true of every page: "Since `u1` and `u2` a page has that line only where the row **Title** below gives it one."
+
+## The gates of the joined tree
+
+Both were run once, on `bdb5853`, from a clean state, with `ANTHROPIC_API_KEY` exported empty and 4 workers. The working tree was clean before and after each. The founder's session said other gates would run in their own projects at the same time; this session did not look at them. No container of this project was killed, and no Docker setting was changed. The commits after `bdb5853` change this file alone.
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 1 second |
+| `git clean -Xdf -- server web` | exit 0, in under a second |
+| `docker compose --profile tools build --no-cache` | exit 0, in 34 seconds |
+| `make up` | exit 0, in 42 seconds |
+| `make check` | **exit 0**, in 1,657 seconds, which is 27 minutes 37 seconds |
+| `make check-prod` | **exit 0**, in 211 seconds |
+| `make down` | exit 0 |
+
+What `make check` ran and counted:
+
+- `make types`: neither generated file differed from its committed copy.
+- ruff: `All checks passed!`, 465 files already formatted. mypy: `Success: no issues found in 465 source files`.
+- The server's tests, in `scripts/test_server.sh`, 1,160 seconds: `2194 passed in 1093.19s (0:18:13)` side by side, then `29 passed, 2194 deselected in 44.92s` one after another, and the count's line: **`server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`**. The sibling's joined branch has 2,206; this piece's seventeen make 2,223. None failed and none was skipped.
+- Biome: `Checked 107 files in 111ms. No fixes applied.` `tsc --noEmit`: no finding. Vitest: **514 passed in 32 files**; the sibling's 486 in 31, and this piece's 28 with one file more.
+- The six scripts held: all 12 checks after each load of the world; all 55 and all 37 checks for each month of `assoc-001`, and 55 and 36 in the last pass; each pinned file is the pinned one.
+- Playwright: **`43 passed (46.1s)`**: the sibling's 39, the three of `zz-bills-trial-balance.spec.ts` and this piece's test of photographs. `invoice-inbox.spec.ts` passed. Then the close desk's script, its own browser file, **`1 passed (3.1s)`**, and its last script, whose checks held.
+- **37 photographs** in `var/look/`: `01` to `27` and `30` to `37` by `zz-look.spec.ts`, `28` and `29` by the close desk's file.
+
+`make check-prod`, under `homeagent-u2-prod`: all 59 steps of the demo ran in each of three loads, which gained 25,790, 28 and 0 audit entries; the checks of the two months of `assoc-001`, of December 2025 and the year end of `assoc-002` and of 268 documents held; the database held what the script asks, eleven proposals waiting among it; the probe's six lines said `probe: ok`; and the smoke test signed in: `1 passed (974ms)`. No container of that project was left.
+
+**Looked at afterwards**, of the 37: `03-trial-balance`, `04-bills`, `36-bills-small` and `37-trial-balance-small`. Each shows the header above the tabs, "Taylor Homeowners Association", HOA, 272 units, "Closed through February 2025", "Open from March 2025" and **Change association**, then eight tabs with **Close** among them, then the title. Under the title of the trial balance stand "Previous month", the field, "Next month" and "Closed", with no line for the name; under the title of Bills, the three figures. At 390 by 844 the header wraps to three lines and neither page is wider than the window. `34` and `35` were not looked at again: their test passed, and they differ from those described under "The photographs" by the header and the eighth tab.
+
+**Not verified in the join.** The deliberate breaks were not made again on the joined tree. `make check-years` was not run. The sibling's own pages and tests were not read beyond what the join touched. Nothing was tried in a browser but Chromium. The scratch file that measured the race stood in `web/e2e/` while it ran, twice, and was never committed.
