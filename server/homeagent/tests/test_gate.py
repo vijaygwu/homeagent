@@ -2,18 +2,20 @@
 
 The server's tests run side by side, in workers of pytest-xdist, each on its
 own copy of the test database, and a pass must mean what it meant when they
-ran one after another. Four things hold that: a process reads the database
+ran one after another. Five things hold that: a process reads the database
 it must; the count refuses a run in which a test is missing, failed, skipped
 or there twice; the lines that run pytest hold the options they must and no
-other; and every test that makes the one-second check is marked to run
-alone.
+other; every test that makes the one-second check is marked to run alone;
+and no test file holds both a test that is rolled back and a test that
+commits.
 
-The last two read files as text. Where this file must name what it looks
+The third and the fourth read files as text. Where this file must name what it looks
 for, the marker as a decorator, it writes it as a pattern, so that it holds
 nowhere what it refuses in every other file.
 """
 
 import ast
+import inspect
 import os
 import re
 import shlex
@@ -24,6 +26,7 @@ from pathlib import Path
 import pytest
 from django.db import connections
 
+from conftest import EVERY_TEST
 from homeagent.tests import gate_count
 
 REPOSITORY = Path(__file__).resolve().parents[3]
@@ -263,8 +266,9 @@ def test_the_lines_that_run_pytest_hold_their_options_and_no_other() -> None:
     """protects=the gate runs every test once and takes its exit as it
     comes: one after another with no option at all, and side by side with
     the options that hand a file to one worker, keep the files in the order
-    collected, replace no worker that died, refuse an unknown marker and
-    write the two records, and with the count as the last word;
+    collected, replace no worker that died, refuse an unknown marker, when
+    the tests are collected already, and write the two records, and with
+    the count as the last word;
     fails_when=the Makefile runs pytest with an option or more than once,
     hands the number of workers to scripts/test_db.sh outside quotes, the
     script runs pytest on a fourth line, a line gains or loses an option,
@@ -289,7 +293,7 @@ def test_the_lines_that_run_pytest_hold_their_options_and_no_other() -> None:
     commands = _commands(script)
     assert [shlex.split(line) for line in commands if "pytest" in line] == [
         # The collection.
-        ["uv", "run", "pytest", "--collect-only", "-q"]
+        ["uv", "run", "pytest", "--collect-only", "-q", "--strict-markers"]
         + [f">{KEPT}collected.txt", "||", "{"],
         # Side by side.
         ["uv", "run", "pytest", "-n", "$JOBS", "--dist", "loadfile"]
@@ -443,3 +447,109 @@ def test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker() -> No
 
     # The four that are left out are tests of files that were read.
     assert set(LEFT_OUT) <= held
+
+
+# --- One kind of test in a file ----------------------------------------------
+
+ROLLED_BACK = "is rolled back"
+COMMITS = "commits"
+
+
+def _real_transaction(
+    transaction: bool = False,
+    reset_sequences: bool = False,
+    *others: object,
+    **named: object,
+) -> bool:
+    """What the mark `django_db` says of the transaction, read from its
+    arguments in the order pytest-django gives them."""
+    return bool(transaction or reset_sequences)
+
+
+def _asked_for(item: pytest.Function) -> set[str]:
+    """The fixtures a test asks for itself, as an argument or with
+    `usefixtures`, and those they ask for in turn. The fixtures every test
+    is given unasked are not among them: one of pytest-django's own takes
+    `django_db_blocker`, so `fixturenames` holds it for every test."""
+    manager = item.session._fixturemanager
+    names = list(inspect.signature(item.function).parameters)
+    for marker in item.iter_markers("usefixtures"):
+        names.extend(marker.args)
+    asked: set[str] = set()
+    while names:
+        name = names.pop()
+        definitions = manager.getfixturedefs(name, item)
+        # An argument that a parameter fills is no fixture.
+        if name not in asked and definitions:
+            asked.add(name)
+            names.extend(definitions[-1].argnames)
+    return asked
+
+
+def _kind(item: pytest.Item) -> str | None:
+    """Whether a test is rolled back or commits, or None for one that cannot
+    reach the database, worked out as pytest-django orders the tests: first
+    those that take the database inside a transaction it rolls back, then
+    those whose transaction is real, then all the others. A test of the
+    first kind is rolled back. One of the second commits. One of the third
+    commits when it asks for `django_db_blocker`, with which it can open
+    the database outside any transaction that is rolled back for it."""
+    if not isinstance(item, pytest.Function):
+        return None
+    fixtures = set(item.fixturenames)
+    takes_the_database = "db" in fixtures
+    real_transaction = bool(fixtures & {"transactional_db", "live_server"})
+    marker = item.get_closest_marker("django_db")
+    if marker is not None:
+        takes_the_database = True
+        real_transaction = real_transaction or _real_transaction(
+            *marker.args, **marker.kwargs
+        )
+    if real_transaction:
+        return COMMITS
+    if takes_the_database:
+        return ROLLED_BACK
+    if "django_db_blocker" in _asked_for(item):
+        return COMMITS
+    return None
+
+
+def test_no_test_file_holds_both_a_rolled_back_test_and_one_that_commits(
+    request: pytest.FixtureRequest,
+) -> None:
+    """protects=no rolled-back test runs in a database after a test that
+    committed there, side by side as one after another. One after another
+    that is pytest-django's doing: it runs every rolled-back test before
+    every other test. Side by side a worker runs each file whole, and its
+    files in the order collected, so that order is kept only while no file
+    mixes the two kinds: then every file that commits is collected after
+    every file that holds a rolled-back test, and is handed out after it;
+    fails_when=a test file of the collection holds both a test that
+    pytest-django orders among the rolled-back tests and a test that
+    commits: one whose transaction is real, or one that is ordered after
+    them and asks for `django_db_blocker`, itself or through a fixture it
+    asks for;
+    no_claim=the kinds are worked out here from a test's marker and its
+    fixtures, as pytest-django 4.14.0 orders by them, and not asked of it;
+    which fixtures a test asks for itself is read from pytest's fixture
+    manager, which pytest 9.2.0 keeps under a private name; a test that
+    asks for the blocker is taken to commit, whatever it does with it; a
+    test that reaches the database another way, from a child process of
+    its own, is not seen; the files are those this run collected, so run
+    alone this test looks at its own file and no other; the suite has no
+    test class, and a class's tests are not looked at apart.
+    """
+    collected = request.config.stash[EVERY_TEST]
+    # The collection is whole: this test is in it, though `-k` may have
+    # left it the only one to run.
+    assert request.node in collected
+
+    kinds: dict[str, set[str]] = {}
+    for item in collected:
+        kind = _kind(item)
+        if kind is not None:
+            kinds.setdefault(item.nodeid.split("::")[0], set()).add(kind)
+    # This file's own first test is rolled back, so the kinds are told.
+    assert kinds[request.node.nodeid.split("::")[0]] == {ROLLED_BACK}
+
+    assert sorted(name for name, found in kinds.items() if len(found) > 1) == []

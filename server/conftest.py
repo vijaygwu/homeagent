@@ -14,6 +14,11 @@ hook and not the fixture `django_db_setup` because the tests that commit do
 not ask for that fixture. In a process that is no worker the hook does
 nothing, and the tests run on homeagent_test.
 
+A second hook keeps the tests as they were collected, before `-m` or `-k`
+takes any out, for the test of homeagent/tests/test_gate.py that holds
+every test file to one kind: tests that are rolled back, or tests that
+commit.
+
 From child 2 on, fixtures create data through commands. Companies and staff
 users still come from the two bootstrap functions, which are the only code
 that creates them.
@@ -46,6 +51,9 @@ PASSWORD = "synthetic-staff-pass-2026"
 # template of every worker's copy.
 TEST_DATABASE = "homeagent_test"
 
+# Every test this process collected, before any was deselected.
+EVERY_TEST = pytest.StashKey[list[pytest.Item]]()
+
 
 def required_database() -> str:
     """The database this process must use: homeagent_test, or in a worker of
@@ -77,6 +85,16 @@ def pytest_configure(config: pytest.Config) -> None:
     for database in settings.DATABASES.values():
         database["NAME"] = name
     os.environ["HA_DB_NAME"] = name
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Keep every test that was collected. It runs before the hook that
+    deselects by `-m` and `-k`, so the tests marked `serial` are among them in
+    the side-by-side phase too, which runs none of them."""
+    config.stash[EVERY_TEST] = list(items)
 
 
 @pytest.fixture(scope="session")

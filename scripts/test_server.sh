@@ -5,7 +5,8 @@
 # two phases and counts them:
 #
 # 1. removes what an earlier run left in /repo/var/test-server/;
-# 2. collects the tests, and keeps pytest's output there;
+# 2. collects the tests, and keeps pytest's output there; a marker that is
+#    not registered ends the script here;
 # 3. runs every test that is not marked `serial` in that many workers of
 #    pytest-xdist, each on its own copy of the test database, which
 #    scripts/test_db.sh has made: a file's tests stay in one worker, the
@@ -41,7 +42,7 @@ mkdir -p /repo/var/test-server
 rm -f /repo/var/test-server/collected.txt /repo/var/test-server/side-by-side.xml /repo/var/test-server/serial.xml
 
 # 2. The collection. Its output is kept, and shown only where it failed.
-uv run pytest --collect-only -q >/repo/var/test-server/collected.txt || {
+uv run pytest --collect-only -q --strict-markers >/repo/var/test-server/collected.txt || {
   status=$?
   cat /repo/var/test-server/collected.txt
   exit "$status"
