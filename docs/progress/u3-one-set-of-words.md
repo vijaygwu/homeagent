@@ -433,3 +433,21 @@ From the brief:
   - where the row says "the five runs of the three agents, the invoice agent's approved one, the lender questionnaire agent's and the board report agent's each with its steps and its trail", nothing changes.
 
 - **The row of `make test`** needs no word from this piece: it adds no server test and changes no file under `server/`.
+
+## Merged
+
+Merged into `main` on 2026-11-29 as the merge of `825cb18`, by the founder's session, on the user's word that each new piece is merged as it passes the founder's session's checks. The merge differs from `825cb18` in one file of record alone, the sibling's spec, which `main` gained after this branch was cut.
+
+**The stop of the build, settled.** U3-16 forbids a page to cut a stored time, and `web/src/pages/Bank.tsx` does, in a file that is the sibling's. The two pages of the sibling stand as exceptions in `times.test.tsx` and `states.test.ts` until the sibling joins `main`: it is the second to merge, brings its two pages under this piece's rules, and empties both lists.
+
+**The founder's session's own checks, on `825cb18`:**
+
+- Fifteen breaks, one at a time, each restored, each run against every test of the screens, all caught: "To decide" made blue; a bill to pay reading "Approved"; a rejected email made red; "Unpaid" reading "Waiting"; a done phrase that is the proposed one; Work printing a name as stored; a time in the browser's own language; a time with no zone named; a count of one with no noun; "1 associations"; the button reading "Take in"; a refused call reading as done; the log losing the name as stored; a phrase for a command the product has not; the tests run in another zone.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty and the sibling's gate beside it: `make check` exit 0 in 1,364 seconds. `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`; 567 Vitest in 36 files; 48 Playwright and then 1 for the close desk; the tree unchanged after it.
+- `make check-prod`: exit 0 in 194 seconds on the branch, and again on `main` after the merge.
+- No file under `server/`, `db/` or `scripts/` is changed, nor the Makefile, a package file or a generated file. Of the 39 existing test files the piece changes, none lost more assertions than it gained, and none is skipped.
+- The photographs `38` and `39` were looked at: the Audit log leads with the phrase and keeps the stored name small beneath it, its refused and failed calls are red and the others grey, and a time reads "Dec 1, 2026, 6:40:07 PM PST"; Work reads "Record a bill", "Finalize a lender questionnaire" and "Make a board packet", with its days in words.
+
+**Recorded with this merge:** `CLAUDE.md` takes the proposed text, look rules 11 and 12 among it, and the look spec takes the eight amendments of this piece's spec, which were to be made with the spec's own commit and were not.
+
+**Seen and left for the next piece of the screens:** the Audit log, the Invoice inbox and the Lender questionnaires still show one small link, "Associations", under their title, which the side navigation has.
