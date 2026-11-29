@@ -4,8 +4,8 @@ preparations of one month, in two real connections.
 The test uses `django_db_blocker.unblock()` and no django_db mark, makes a
 company of its own, and leaves its rows behind, as the tests in
 ledger/tests/test_real_commit.py do. It holds a thread still blocked after
-a second, as the board report agent's does: the piece that runs the
-server's tests side by side marks such a test `serial`.
+a second, as the board report agent's does, and so it is marked `serial`:
+the gate runs it after the side-by-side tests, alone.
 """
 
 import threading
@@ -34,6 +34,8 @@ from tenancy.context import set_company
 from tenancy.models import Unit
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_two_runs_at_once_leave_one_preparation(django_db_blocker: Any) -> None:
     """protects=a month is prepared once, and each of its steps proposed
     once, whatever runs at the same time;
