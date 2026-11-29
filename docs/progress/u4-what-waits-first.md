@@ -6,7 +6,13 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-**Being built.** The three readings, the pages, their tests and the browser files are written and committed; the first run of the gate is under way. The deliberate breaks, the look at the photographs and the two gates from a clean state are still to come. This section is rewritten when they are done.
+**Built, and both gates passed from a clean state on `6da3f8a`.** Nothing is merged and nothing is pushed. There was no stop: nothing outside the spec's closed lists was needed.
+
+- Each of U4-1 to U4-38 is shown by the test it names (see "The criteria and their tests").
+- `make check` exited 0 in 1,331 seconds and `make check-prod` exited 0 in 206 seconds (see "The gates"). The commits after `6da3f8a` change this file alone.
+- Each of the spec's 51 breaks was made and seen caught. One was not caught at first, a "Cancel" of the questionnaire form that sends the command and then closes; its test was made stronger and the break made again (see "The deliberate breaks").
+- The five new photographs and each page whose first sight changed were looked at (see "The photographs").
+- What the founder's session may want to read first: the deviations, break 17 among them, which was made in the test database; "Things seen and left"; and items 3, 6, 19, 22, 23, 27 and 39 of decision log `0061`.
 
 ## Steps
 
@@ -180,9 +186,9 @@ The subject is pressed as a link where it was pressed as a button. The other six
 
 ## The photographs
 
-Looked at after the first run of the gate, each at its own size, in `var/look/`. The five new ones:
+Looked at after the first run of the gate, each at its own size, in `var/look/`, and the five new ones again after the gate from a clean state. The five new ones:
 
-- **`51-today-by-work`.** The seven kinds stand first as seven links in two rows, each a count with its noun on the surface with a border, and none looks like a pill or like the button that acts. Under them the amber line "3 items belong to no association". Then three groups, each under its pill: the three associations with work, the one with 28 items first, then 11, then 2, each square amber with its rule; two green squares; and six grey squares under "6 associations with no books yet", with "Hide them" beside the pill. The made-up board is not in the order of its numbers as the answer gives it, and the page is.
+- **`51-today-by-work`.** The seven kinds stand first as seven links in two rows, each a count with its noun on the surface with a border, and none looks like a pill or like the button that acts. Under them the amber line "3 items belong to no association". Then three groups, each under its pill: the three associations with work, the one with 28 items first, then 11, then 2, each square amber; two green squares; the asker's own two, one amber and one green, each with its outline; and six grey squares under "6 associations with no books yet", with "Hide them" beside the pill. The made-up board is not in the order of its numbers as the answer gives it, and the page is.
 - **`52-inbox-list-alone`.** **Status** reads "Not finished". The list has the whole width of the page, with two rows, both "Needs a person" in amber. Nothing stands beside it and no line stands under the title.
 - **`53-questionnaire-form`.** The form is a card of its own under the row of the filter and above the list, headed "New questionnaire", with the ring of the keyboard's place on **Association**. Its own button "Add questionnaire" is the filled one and "Cancel" stands beside it. The button that opened it is not drawn. The list below holds two rows, both "New".
 - **`54-packet-form-version`.** The form stands where the button "Make a packet" stood, above the table, with the ring on **Month**, which reads February 2025. Between the line of the characters left and the buttons it says "February 2025 already has version 3. This makes version 4." The table of the four packets is below.
@@ -240,7 +246,7 @@ This piece changed nothing of `Vendors.tsx`, `Vendor.tsx`, `Bills.tsx`, `server/
 ## Things seen and left
 
 - **The rule `button.link` of `web/src/styles.css` has no use any more.** The inbox's subject was its one use and is a link now. Taking a rule out is not among what the spec lets this piece change in that file, so the rule and its comment stand (decision log `0061`, item 33). It can go in the commit of the merge.
-- **Two emails of the world have one subject**, "Invoice DEMO-0001", so two rows of the inbox and two links of Work read alike in the world. The data is another piece's. The browser tests of this piece find an email by its row and its address, and read its subject from the row they follow.
+- **Two emails of the world have one subject**, "Invoice DEMO-0001", the approved one and one that needs a person, so two rows of the inbox read alike under "All". The data is another piece's. The browser tests of this piece find an email by its row and its address, and read its subject from the row they follow.
 - **A proposal no page decides is a row with no link**, as the spec's known limits say. In the world no such proposal waits.
 
 ## Deviations
@@ -347,3 +353,26 @@ In a browser, for the three breaks the spec gives to a browser criterion. The wo
 | 44 | a new questionnaire left out of the list as it opens | U4-33 | "the inbox and the questionnaires open on what is not finished": the page opened on no row where two are expected. The test of U4-38 failed with it, since it waits for a row of that list |
 | 48 | the pane left under the list below 1100px | U4-34 | "at 390 by 844 the pages fit the window, and an open email stands before its list": the pane's foot stood at 1,247px and the list's top at 244px |
 | 51 | `make` taken out of the address with a new step of history | U4-33 | "the two forms wait behind a button, and a packet and a drafted report have their addresses": after "Cancel" the browser's Back led to the address with `?make=2025-01` and not to Work |
+
+## The gates
+
+From a clean state, on `6da3f8a`, with the tree committed and `ANTHROPIC_API_KEY` exported empty, one step after another by one script kept outside the tree. Nothing was written to the tree while they ran, and `git status` was empty before the first step and after the last.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | 0 |
+| `docker compose --profile tools build --no-cache` | 0 | 32 |
+| `make up` | 0 | 20 |
+| `make check` | 0 | 1,331 |
+| `make check-prod` | 0 | 206 |
+| `make down` | 0 | 3 |
+
+- **The server's tests.** `server tests: 2241 collected, 2212 passed side by side, 29 passed one after another`. `main` has 2,223: eighteen more, ten in the new file and two each in `test_items.py`, `test_one_rule.py`, `test_api.py` and `test_lender_api.py`. No test failed side by side, in this run or in the first.
+- **Vitest.** 636 passed in 38 files. `main` has 614 in 37: twenty new tests, one new file, and two tests more from the one row more of `ROUTES`, which two tables of `Shell.test.tsx` run over.
+- **The browser tests.** 59 passed, and then the close desk's own file, 1 passed. `main` has 53 and 1: the five of the new file and the one of the photographs.
+- **The photographs.** 52 in `var/look/`: fifty by `zz-look.spec.ts`, `01` to `27`, `30` to `47` and `51` to `55`, and `28` and `29` by the close desk's file. `main` writes 47. The five new ones were looked at again after this run, and are as described above.
+- **`make check-prod`** built the two images, loaded the demo and ended with its stack removed. Both Compose projects are down.
+- **Nothing went wrong on the way.** `ruff` did not fail on its cache after the clean, and no container was killed for memory. The gate with 4 workers was run as it is; nothing of Docker was changed.
+
+The first run of `make check`, on `92ac4bf` and not from a clean state, also exited 0, in 1,346 seconds, with the same counts but for the test that `5e17e2f` made stronger, which is one test before and after.
