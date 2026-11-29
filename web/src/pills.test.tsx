@@ -87,6 +87,7 @@ test("a bill's status is a pill: Open and Approved blue, Paid green", async () =
     invoice_date: "2025-01-20",
     description: "January mowing",
     amount_cents: 1250000,
+    account: { code: "6100", name: "Landscaping" },
     fund: "operating",
     status,
     approval: null,
@@ -98,16 +99,96 @@ test("a bill's status is a pill: Open and Approved blue, Paid green", async () =
         items: [bill(1, "open"), bill(2, "approved"), bill(3, "paid")],
         next_cursor: null,
       }),
+    [`GET ${UNDER}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 1, amount_cents: 1250000 },
+        approved: { count: 1, amount_cents: 1250000 },
+        waiting: { count: 2, amount_cents: 2500000 },
+      }),
   });
   renderPage("bills", <Bills />);
   await screen.findByText("LS-003");
 
-  expect(pillIn(cellOf("LS-001", 6))).toBe("pill blue");
-  expect(cellOf("LS-001", 6)?.textContent).toBe("Open");
-  expect(pillIn(cellOf("LS-002", 6))).toBe("pill blue");
-  expect(cellOf("LS-002", 6)?.textContent).toBe("Approved");
-  expect(pillIn(cellOf("LS-003", 6))).toBe("pill green");
-  expect(cellOf("LS-003", 6)?.textContent).toBe("Paid");
+  // The status is the ninth cell of an admin's row: a tick, the invoice
+  // date, the vendor, the invoice number, the description, the account,
+  // the fund and the amount stand before it.
+  expect(pillIn(cellOf("LS-001", 8))).toBe("pill blue");
+  expect(cellOf("LS-001", 8)?.textContent).toBe("Open");
+  expect(pillIn(cellOf("LS-002", 8))).toBe("pill blue");
+  expect(cellOf("LS-002", 8)?.textContent).toBe("Approved");
+  expect(pillIn(cellOf("LS-003", 8))).toBe("pill green");
+  expect(cellOf("LS-003", 8)?.textContent).toBe("Paid");
+});
+
+// protects=U2-21 and the look's table of pills: what a row of the bills offers is a button and not a pill, and the sentence that tells a person why they are offered none is a sentence and not a pill;
+// fails_when=Approve or Pay is drawn with a pill's class or is no button, the sentence "You approved it, so another person pays." is drawn as a pill, or the status beside either is no longer one;
+// no_claim=requests are stubbed; that the button stands on the surface and not on a tint is the style sheet's, which styles.test.ts reads.
+test("a row's button is a button, and the approver's sentence is no pill", async () => {
+  const bill = (number: number, status: Bill["status"]): Bill => ({
+    id: `01960000-0000-7000-8000-0000000000b${number}`,
+    vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
+    invoice_number: `LS-00${number}`,
+    invoice_date: "2025-01-20",
+    description: "January mowing",
+    amount_cents: 1250000,
+    account: { code: "6100", name: "Landscaping" },
+    fund: "operating",
+    status,
+    approval:
+      status === "open"
+        ? null
+        : {
+            approved_on: "2025-02-01",
+            // The second bill was approved by the admin who is signed in,
+            // the third by another staff member.
+            by:
+              number === 2
+                ? { type: "staff", id: ADMIN.id, email: ADMIN.email }
+                : {
+                    type: "staff",
+                    id: "01960000-0000-7000-8000-000000000002",
+                    email: "manager@alder.example.com",
+                  },
+          },
+    payment: null,
+  });
+  const bills = [bill(1, "open"), bill(2, "approved"), bill(3, "approved")];
+  stubFetch({
+    [`GET ${UNDER}/bills`]: () =>
+      json(200, { items: bills, next_cursor: null }),
+    [`GET ${UNDER}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 1, amount_cents: 1250000 },
+        approved: { count: 2, amount_cents: 2500000 },
+        waiting: { count: 3, amount_cents: 3750000 },
+      }),
+  });
+  renderPage("bills", <Bills />);
+  await screen.findByText("LS-003");
+
+  // Approve and Pay: each the one element of its cell, a button of the
+  // class the style sheet gives a row's acting button, and no pill.
+  for (const [number, name] of [
+    ["LS-001", "Approve"],
+    ["LS-003", "Pay"],
+  ] as const) {
+    const cell = cellOf(number, 9);
+    expect(cell?.children).toHaveLength(1);
+    const button = cell?.firstElementChild;
+    expect(button?.tagName).toBe("BUTTON");
+    expect(button?.textContent).toBe(name);
+    expect(button?.className).toBe("primary");
+    // The status beside it is still a pill.
+    expect(pillIn(cellOf(number, 8))).toBe("pill blue");
+  }
+  // The bill this person approved: the sentence, which is no pill, and no
+  // button.
+  const cell = cellOf("LS-002", 9);
+  expect(cell?.textContent).toBe("You approved it, so another person pays.");
+  expect(cell?.querySelector("button")).toBeNull();
+  expect(cell?.querySelector(".pill")).toBeNull();
+  expect(cell?.firstElementChild?.className).toBe("approver-note");
+  expect(pillIn(cellOf("LS-002", 8))).toBe("pill blue");
 });
 
 // protects=an invoice email's status is a pill of the spec's colour in the list and beside it, and a state inside a sentence is not;

@@ -376,11 +376,11 @@ test("the rules give the parts the look the spec names", () => {
   expect(ruleOf('button[type="submit"]').get("background")).toBe(
     "var(--primary)",
   );
-  // In a row of a table the button a row offers stands on the tint.
-  expect(ruleOf("td button.primary").get("background")).toBe(
-    "var(--primary-tint)",
-  );
-  expect(ruleOf("td button.primary").get("color")).toBe("var(--primary-ink)");
+  // In a row of a table the button a row offers stands on the surface with
+  // a border and words in the primary value, and casts no shadow: U2-21
+  // holds the rest of its look below.
+  expect(ruleOf("td button.primary").get("background")).toBe("var(--surface)");
+  expect(ruleOf("td button.primary").get("color")).toBe("var(--primary)");
   expect(ruleOf("td button.primary").get("box-shadow")).toBe("none");
 
   // The agent's coding: a tick before each name, drawn and not text, and
@@ -555,6 +555,165 @@ test("on paper nothing of the navigation shows, no card is a card and nothing sc
     ).get("break-before"),
   ).toBe("page");
   expect(ruleOf(".board-packet tr", paper).get("break-inside")).toBe("avoid");
+});
+
+// protects=U2-21 and the look's rule for a button in a row: "Approve" and "Pay" look like buttons and not like the pill of the status beside them: on the surface, with a border and words in the primary value and corners of 10px, filled under the pointer, and never on a tint, which is the ground of a pill; and a pill has no border and is fully round;
+// fails_when=a row's acting button stands on a tint again, loses its border or its corners, is not filled under the pointer, or any rule of a button in a row names a tint; a pill gains a border or loses its round ends;
+// no_claim=the style sheet is read as text: that a browser draws it so is judged from the photographs of the bills and of the owners.
+test("a row's acting button is a button on the surface, and a pill has no border", () => {
+  const button = ruleOf("td button.primary");
+  expect(button.get("background")).toBe("var(--surface)");
+  expect(button.get("border-color")).toBe("var(--primary)");
+  expect(button.get("color")).toBe("var(--primary)");
+  expect(button.get("border-radius")).toBe("10px");
+  expect(button.get("box-shadow")).toBe("none");
+  // The border itself is every button's: one pixel, solid.
+  expect(ruleOf("button").get("border")).toBe("1px solid var(--line)");
+  // Under the pointer it is filled, unless it is disabled.
+  const under = ruleOf("td button.primary:hover:enabled");
+  expect(under.get("background")).toBe("var(--primary)");
+  expect(under.get("color")).toBe("var(--on-primary)");
+  // No rule of a button in a row of a table names a tint.
+  const inARow = [...screenRules().matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+    ([, selectors]) =>
+      (selectors ?? "")
+        .split(",")
+        .some((selector) => /^td button\b/.test(selector.trim())),
+  );
+  expect(inARow.length).toBeGreaterThanOrEqual(3);
+  for (const [, selectors, body] of inARow) {
+    expect(body, selectors).not.toMatch(/-tint\b/);
+  }
+
+  // A pill: a tint for its ground, fully round, and no border of any kind.
+  for (const selector of [
+    ".pill",
+    ".pill.blue",
+    ".pill.green",
+    ".pill.amber",
+    ".pill.kind",
+    ".in-balance",
+  ]) {
+    const pill = ruleOf(selector);
+    for (const property of pill.keys()) {
+      expect(
+        property.startsWith("border") && property !== "border-radius",
+        `${selector} declares ${property}`,
+      ).toBe(false);
+    }
+  }
+  expect(ruleOf(".pill").get("border-radius")).toBe("999px");
+  expect(ruleOf(".pill.blue").get("background")).toBe("var(--primary-tint)");
+});
+
+// protects=U2-21 and packet rule 2: a trial balance stands in groups, each with a heading in the ink and a row of subtotals on the head's ground, by rules of its own that name the trial balance, and the rules a statement is drawn with, which a board packet of version 1 uses, are as they were;
+// fails_when=the heading or the subtotal of a group has not the look of a balance sheet's section, a rule for a group does not name `.trial-balance`, or a rule that names `.statement` has changed;
+// no_claim=the style sheet is read as text; statementTables.tsx is not read here: its own tests hold what it draws.
+test("a trial balance's groups have rules of their own, and a statement's are as they were", () => {
+  expect(ruleOf(".trial-balance .group-heading th").get("color")).toBe(
+    "var(--ink)",
+  );
+  const subtotal = ruleOf(".trial-balance .group-total td");
+  expect(subtotal.get("background")).toBe("var(--head)");
+  expect(subtotal.get("color")).toBe("var(--ink)");
+  expect(subtotal.get("font-weight")).toBe("600");
+  // Every rule that names a group's row names the trial balance.
+  const selectors = [...screenRules().matchAll(/([^{}]+)\{[^{}]*\}/g)]
+    .flatMap(([, list]) => (list ?? "").split(","))
+    .map((selector) => selector.trim());
+  const ofGroups = selectors.filter((selector) =>
+    /\.group-(heading|total)\b/.test(selector),
+  );
+  expect(ofGroups).toEqual([
+    ".trial-balance .group-heading th",
+    ".trial-balance .group-total td",
+  ]);
+
+  // The statement's rules, as they were before this piece: every rule
+  // whose selectors name the class `statement` itself, with what it
+  // declares.
+  const ofStatements = [...screenRules().matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, list]) =>
+      (list ?? "")
+        .split(",")
+        .some((selector) => /\.statement(?![\w-])/.test(selector)),
+    )
+    .map(([, list, body]) => [
+      (list ?? "").trim().replace(/\s+/g, " "),
+      (body ?? "").trim().replace(/\s+/g, " "),
+    ]);
+  expect(ofStatements).toEqual([
+    [".statement .column-group", "text-align: center;"],
+    [".statement .section-heading th", "color: var(--ink);"],
+    [
+      ".statement .subtotal td",
+      "background: var(--head); font-weight: 600; color: var(--ink);",
+    ],
+  ]);
+});
+
+// protects=U2-21 and look rule 7: the new cards of the two pages are no cards on paper, a printed trial balance holds no entries and no link to another month, its month is drawn as its words and an account's name as words;
+// fails_when=a new card that does not scroll is missing from the block for paper, the row of entries or a link to another month is displayed on paper, the month's field keeps its border or its arrow, an account's name keeps a button's weight or colour, or a rule for paper names its element less closely than the rule that lays it out on a screen;
+// no_claim=the style sheet is read as text; the browser test reads what a browser makes of it for a trial balance with an account open.
+test("on paper the new cards are no cards, and a trial balance holds no entries and no link to a month", () => {
+  const paper = printRules();
+  // The cards this piece adds, none of which scrolls: the three figures
+  // of the bills, a cash account's card, and the panel of an account's
+  // entries.
+  for (const selector of [".bill-figures", ".cash-card", ".entries-panel"]) {
+    const onScreen = ruleOf(selector);
+    expect(onScreen.get("border"), selector).toBe("1px solid var(--line)");
+    expect(onScreen.get("background"), selector).toBe("var(--surface)");
+    expect(/^(auto|scroll)$/.test(onScreen.get("overflow-x") ?? "")).toBe(
+      false,
+    );
+    const card = ruleOf(selector, paper);
+    expect(card.get("box-shadow"), selector).toBe("none");
+    expect(card.get("background"), selector).toBe("none");
+    expect(card.get("border"), selector).toBe("0");
+    expect(card.get("border-radius"), selector).toBe("0");
+  }
+
+  // The row of entries and the two links are not displayed.
+  expect(ruleOf(".trial-balance .entries-row", paper).get("display")).toBe(
+    "none",
+  );
+  expect(ruleOf(".filters .month-link", paper).get("display")).toBe("none");
+  // The month's field is drawn as its words: no border, no arrow.
+  const month = ruleOf(".filters .month-select", paper);
+  expect(month.get("appearance")).toBe("none");
+  expect(month.get("border")).toBe("0");
+  expect(month.get("padding")).toBe("0");
+  expect(month.get("background")).toBe("none");
+  // An account's name is drawn as words.
+  const name = ruleOf(".trial-balance .account-name", paper);
+  expect(name.get("color")).toBe("inherit");
+  expect(name.get("font-weight")).toBe("inherit");
+
+  // Each of those rules names its element at least as closely as every
+  // rule that lays the element out on a screen: as many classes, and it
+  // stands later in the sheet.
+  const classes = (selector: string) => (selector.match(/\./g) ?? []).length;
+  const onScreen = [...screenRules().matchAll(/([^{}]+)\{[^{}]*\}/g)]
+    .flatMap(([, list]) => (list ?? "").split(","))
+    .map((selector) => selector.trim());
+  for (const [tail, forPaper] of [
+    [".entries-row", ".trial-balance .entries-row"],
+    [".month-link", ".filters .month-link"],
+    [".month-select", ".filters .month-select"],
+    [".account-name", ".trial-balance .account-name"],
+  ] as const) {
+    for (const selector of onScreen.filter((entry) => entry.includes(tail))) {
+      expect(
+        classes(forPaper),
+        `${forPaper} against ${selector}`,
+      ).toBeGreaterThanOrEqual(classes(selector.replace(/\s*>\s*td$/, "")));
+    }
+  }
+  // The block for paper stands after every rule for a screen.
+  expect(styleSheet.indexOf("@media print")).toBeGreaterThan(
+    styleSheet.lastIndexOf(".trial-balance .entries-row > td"),
+  );
 });
 
 /** The layers of a `background`, in the order they are listed: the value
