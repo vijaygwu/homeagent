@@ -6,13 +6,14 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-**Built, with every test of the piece passing by hand. The gates from a clean state are run on the commit that holds this file; what they gave is written here in the commit after it.**
+**Done. Every acceptance criterion, B1-1 to B1-28, is shown by the test it names; the 63 deliberate breaks of the spec's table were each made and each seen caught; and from a clean state `make check` and `make check-prod` exit 0 on `4cf4986`.** The commit after it holds this file alone. The tree is clean and the stack is down.
 
-Three things to read first:
+Four things to read first:
 
 - **Two names of the spec are one name on this laptop's disk.** The spec's list of new files holds `web/src/pages/boardList.ts` and `web/src/pages/BoardList.tsx`. The development stack reads the tree through a disk that takes names that differ only in their case for one name, and there an import of `./BoardList` is given `boardList.ts`. No file was added outside the spec's list: `BoardPackets.tsx` takes `BoardList.tsx` by its whole name, with `import.meta.glob`. It works, on both kinds of disk, and it is not how a component should be taken. A plain import needs one of the two files under a name that differs in more than its case, which is the founder's to decide. See "A name the disk takes for another".
 - **A packet reads as it did**: one packet photographed whole, on a screen and under print media, before the first change to the style sheet and after the last, is the same file, byte for byte, and so are the four digests of `web/src/styles.test.ts`, which no line of this piece changed.
 - **The amendments to the look spec are not in `docs/specs/d1-look-of-the-screens.md`**, which the build does not change: they are the founder's session's to make at the merge.
+- **Two deliberate breaks, 47 and 53, were caught at first only by tests that stood before this piece**, and by no test of B1-16, which the spec's table names for them. The list's own tests were made stronger (`b05ad59`) and both breaks made again, and each now fails a test of B1-16 as well. See "Deliberate breaks".
 
 Nothing is pushed and nothing is merged into `main` or from it. No join with `u5` was asked for, and none was made.
 
@@ -29,11 +30,11 @@ Nothing is pushed and nothing is merged into `main` or from it. No join with `u5
 - 2026-11-29: The general ledger's reading no longer looks at whether the month is whole before it takes a line (`07bd4aa`).
 - 2026-11-29: The deliberate breaks: see "Deliberate breaks". Two, 47 and 53, were caught at first only by tests that stood before this piece; the list's own tests were made stronger (`b05ad59`) and the two made again.
 - 2026-11-29: The packet photographed again, after the style sheet's last change; the two reports printed to PDF and looked at.
-- 2026-11-29: The decision log and this file; then the gates from a clean state: see "The gates".
+- 2026-11-29: The decision log and this file (`4cf4986`); then the gates from a clean state on that commit, all seven steps with exit 0 at the first run: see "The gates". The gate's photographs looked at: see "The photographs".
 
 ## The acceptance criteria
 
-**Each of the 28 is shown by the test below.** Every one of these tests passed when it was run by hand on this commit's code; the gate from a clean state is run on the commit that holds this file, and what it gave is in the commit after it.
+**All 28 pass.** Each row passed in the gate from a clean state on `4cf4986`: the server's rows among its 2,305 tests, the rows of Vitest among its 720 tests in 43 files, and the browser rows among its 71 tests and the close desk's one.
 
 | Criterion | Where it is shown |
 |---|---|
@@ -123,7 +124,7 @@ One packet, the one the first row of the table of packets of `assoc-001` leads t
 | the packet's window, as `08-packet` | `d4608e88a2fc034c3ae20e7cedfb034b5be73139ac9b9816d61a96f4ec04ef7f`, which is also the first gate's `08-packet.png` | the same |
 | the table of packets alone | `d4cda143b0edff1a7ee46406bfea8688c4df435818ac5ccbcd929ddd1844507b` | the same |
 
-All four are the same file, byte for byte. The style sheet gained 85 lines and no line of it was changed or taken out (`git diff d657d2e -- web/src/styles.css` holds no removed line). The four digests of `web/src/styles.test.ts` stand: that file gained one test and a pattern, and no line of it was changed or taken out. `BoardPacket.tsx`, `statementTables.tsx`, `packetText.ts`, `board-packet-v1.sample.json` and every file under `server/packets/` are as they were. `07-packets`, the page of the packets, is another photograph than before, as it must be: the list stands under its table. What the gate's own `08-packet` then shows is under "The photographs".
+All four are the same file, byte for byte. The style sheet gained 85 lines and no line of it was changed or taken out (`git diff d657d2e -- web/src/styles.css` holds no removed line). The four digests of `web/src/styles.test.ts` stand: that file gained one test and a pattern, and no line of it was changed or taken out. `BoardPacket.tsx`, `statementTables.tsx`, `packetText.ts`, `board-packet-v1.sample.json` and every file under `server/packets/` are as they were. `07-packets`, the page of the packets, is another photograph than before, as it must be: the list stands under its table. The gate's own `08-packet.png` on `4cf4986` is that file too, byte for byte.
 
 ## What the scratch photographs changed
 
@@ -237,14 +238,14 @@ Not changed, as the spec's closed list asks: every other file under `server/`, s
 
 ## Test counts
 
-As run by hand on this commit's code; the gate's own counts are in the commit after it.
+As the gate on `4cf4986` counted them.
 
 | Suite | `main` at `d657d2e` | This branch | New |
 |---|---|---|---|
-| Server tests | 2,294 | 2,305 expected | 11: six in `test_check_register_api.py`, five in `test_general_ledger_api.py` |
+| Server tests | 2,294: 2,265 side by side, 29 one after another | 2,305: 2,276 side by side, 29 one after another | 11: six in `test_check_register_api.py`, five in `test_general_ledger_api.py`, all rolled back and none marked `serial` |
 | Vitest | 683 in 39 files | 720 in 43 files | 37: `csv.test.ts` 7, `reportCsv.test.tsx` 7, `ledgerSheets.test.tsx` 6, `boardList.test.ts` 1, `Statements.test.tsx` 5, `BoardPackets.test.tsx` 5, `TrialBalance.test.tsx` 2, `words.test.tsx` 2, `look.test.tsx` 1, `styles.test.ts` 1 |
-| Browser tests | 64, and the close desk's 1 | 71 expected, and the close desk's 1 | 7: the six of `zz-monthly-list.spec.ts` and "photographs the board's monthly list" |
-| Photographs | 55 | 61 expected | `62` to `67` |
+| Browser tests | 64, and the close desk's 1 | 71, and the close desk's 1 | 7: the six of `zz-monthly-list.spec.ts` and "photographs the board's monthly list" |
+| Photographs | 55 | 61 | `62` to `67` |
 
 ## The texts of `look.test.tsx`, line by line against `main`'s
 
@@ -362,6 +363,8 @@ A file holds what the spec's one rule says and nothing a sheet would run: a text
 
 Each of the seven is also held, in the page's own test, to be the bytes `csvBytes` gives the rows of `reportCsv.ts` for the answer the page holds, under the name of the association, the report and the month shown (`TrialBalance.test.tsx`, `Statements.test.tsx`, `ledgerSheets.test.tsx`). No file was opened in a sheet: what a sheet makes of one is not verified.
 
+**Chromium raised a download in the `e2e` service: yes.** Each press on "Download CSV" in the browser test raised one download and no request to the server; its suggested name was `csvName`'s, `taylor-homeowners-association-check-register-2025-02.csv` for the register, and the saved file's bytes were read from where Playwright kept it and were the test's own, byte for byte. It was seen by hand against the world the first gate left, and in the gate.
+
 ## Deliberate breaks
 
 After the tests passed, the piece's own code was broken on purpose, one place at a time, and each break was put back. Each break is a set of exact replacements in one committed file, kept as a file under `var/b1/breaks/`, which is not committed, and made by a script there: it stops unless the tree under `web/` and `server/` is as committed, makes the replacements, each of which must find its text exactly once, checks that the tree then differs, runs the tests named below, writes down every test that failed, puts the file back from the commit, and stops unless the tree is as committed again. No gate ran while a break stood. No break failed to apply.
@@ -454,11 +457,45 @@ No break changed no answer. Rows are the spec's, in its order; the rows of 47 an
 
 ## The gates
 
-Not yet run on this commit. On the untouched branch point, `d657d2e`, before any change: `make up` exit 0 in 28 seconds and `make check` exit 0 in 1,563 seconds, with the numbers of `main`.
+From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed and clean at `4cf4986`, by one script (`var/b1/gates.sh`, which is not committed) that runs the seven steps of the brief one after another, stops at the first that does not exit 0, and writes each step's exit and seconds. It was run once. No step was run twice, and ruff did not fail on its cache after the clean.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 62 |
+| `make up` | 0 | 22 |
+| `make check` | 0 | 1,617 |
+| `make check-prod` | 0 | 278 |
+| `make down` | 0 | 4 |
+
+`make check` printed `server tests: 2305 collected, 2276 passed side by side, 29 passed one after another`. No test failed side by side, and none was run again to pass. Vitest: 720 tests in 43 files. Playwright: 71 passed, with no test retried, and then the close desk's 1. Photographs written to `var/look/`: 61. `make check-prod` ended with its browser test, 1 passed, and removed its own `-prod` project.
+
+`main` had 2,294 server tests, 683 Vitest tests in 39 files, 64 browser tests and the close desk's 1, and 55 photographs: this piece adds 11, 37 in 4 files more, 7 and 6. On the untouched branch point, `d657d2e`, before any change, the same laptop gave `make up` exit 0 in 28 seconds and `make check` exit 0 in 1,563 seconds, with the numbers of `main`.
+
+The commit after `4cf4986` changes this file alone: it writes these results down.
 
 ## The photographs
 
-The gate's photographs are looked at once the gate has written them; what was seen is in the commit after this one. Before it, the new pages were photographed by one-off scripts and the two reports were printed to PDF by Chromium, for February 2025 of `assoc-001`: see "What the scratch photographs changed".
+The gate on `4cf4986` wrote 61 photographs to `var/look/`: the 55 of `main` and `62` to `67`. Each of the nine below was looked at on a screen. `64` is the page under print media; for paper the two reports and the trial balance were also printed to PDF by Chromium, Letter, by a one-off script against the world the first gate left, and the pages were looked at.
+
+| Photograph | What was seen |
+|---|---|
+| `62-check-register` | The whole page, 1440 wide. The six tabs in one row, "Check register" marked; the row of the month with "Closed"; "Download CSV" in a row of its own under it; then "Check register", "For February 2025", "Amounts in US dollars". Operating cash: "Operating fund · Operating account", "39 payments", seven columns, every day on one line and every invoice number on one line, "Bank transfer" on two lines in its narrow column. The transfer reads "Transfer between funds", with no number, payee or invoice, "Transfer to reserve", 23,596.00; the fee reads "Bank fee", "Monthly service fee", 25.00. "Total" 81,346.41, with a single rule above the figure and a double rule under it, over the figure's cell and not the label. Reserve cash: "1 payment", check 5002, 5,092.41, and its total. Each table sets its columns for itself, so the columns of the second do not line up with the first's. Nothing overlaps and nothing is cut. The side navigation ends at the window's height, as on every whole-page photograph. |
+| `63-general-ledger` | The window, 1440 by 960: "General ledger" marked among the six tabs, the row of the month, the button, the heading and its two lines, the card "Operating fund", six columns, the heading row "1000 OPERATING CASH", "Opening balance" with 253,077.34 Dr under Balance, then lines "Payment received", "system", 347.00 under Debit, the Credit and Balance cells empty. |
+| `64-general-ledger-paper` | Under print media: the association's name, "General ledger", "For February 2025", "Amounts in US dollars", "Operating fund", the table's heading row and the account's rows across the page's width. No side navigation, no tabs of the association or of the statements, no title, no row of the month, no button, no card. |
+| `65-board-list` | The whole page of the packets with `?period=2025-02`: the title, "Drafted reports", "Make a packet", the table of the four packets, and under it the list: the heading, the two sentences in the muted colour and no wider than a line of reading, "List for" with February 2025, "Latest packet: February 2025, version 3" with its link, and the table in a card: three columns and eight rows. The middle column holds seven links and, for the bank's statements, the sentence as text; the third reads "In the packet" five times, "Not in the packet" twice, and "In part" with its two lines in small muted words under it. Words alone: no pill and no colour but the links'. |
+| `66-check-register-small` | 390 by 844: the six tabs in three rows of two, each wholly in the window, "Check register" marked; the month's field between its two links and "Closed" on the line under them; the button; the heading and its lines; the head of the first card with "39 payments". Nothing is wider than the window. The association's tabs scroll in their own row, as on every page. |
+| `67-board-list-small` | 390 by 844, with the list brought to the top of the window: the heading, the two sentences, "List for", the line about the packet, and the table in its card. The first column is whole; the second is cut at the card's edge, and the card scrolls sideways to it and to the third. The page is no wider than the window. |
+| `03-trial-balance` | As it was but for one row: "Download CSV" under the row of the month and above the first fund's card, which stands 57 pixels lower. The table itself is as it was. |
+| `06-statements` | The balance sheet. Six tabs where there were four, in one row; "Download CSV" between the row of the month and the heading. The heading, its lines and the table are as they were, 57 pixels lower. |
+| `07-packets` | The title, the link, the button and the table of the packets as they were; under the table the list, drawn whole with its table and not loading: its heading, its sentences, its field, the line about the packet and the first rows are in the window. |
+
+**On paper, in the PDFs.** The check register of February is four pages. The association's name, the heading and its lines stand once; the table's heading row stands at the top of each page; no button, no tab, no title, no row of the month and no navigation is printed. The operating account's total stands once, at the end of its table, with its rules. Two things a reader of paper will see, neither changed: **the reserve account's one line ends the third page and its "Total" stands alone at the top of the fourth**, under the heading row, since a page ended between a table's last line and its foot; and **the general ledger of that month is 132 pages**, about 28 lines to a page, with the heading row on each page, an account's own heading row once where the account begins and not again on the page after, and an account's "Total" and its "Closing balance" parted where a page ends between them. The fund's total stands once, at the end of its table, with its rules. The trial balance prints its title, its month and its tables, and no row of the button.
+
+**A packet reads as it did**: `08-packet.png` is the same file as on `d657d2e`, byte for byte.
+
+**The other photographs.** A one-off script compared each of the 55 with the one the first gate took on `d657d2e`: 36 are the same file. Of the 19 that differ, nine show what this piece changed and nothing else to the eye: `03`, `06`, `07`, `33` (the Statements page after a tab was pressed: six tabs and the button), `35` and `37` (the trial balance: the button's row; `35` is 57 pixels taller), `44` and `47` (a statement: six tabs and the button's row; `44` is 57 pixels taller) and `54` (the packet's form: the list's first lines at the window's foot). Eight show a time of day or an id that is new with every load of the world: `12`, `27` and `41` (the audit log's times), `17`, `18`, `24` and `25` (the runs' times) and `09` (the company's id in the owners' sign-in address). Two differ by a few pixels and look the same: `34` by 52 pixels on the edge of the field "Paid on", and `51` by 38 pixels in a strip two pixels wide at the left edge of the page's content. Neither page is touched by this piece; what moves those pixels was not looked into.
 
 ## What was joined with `u5`
 
