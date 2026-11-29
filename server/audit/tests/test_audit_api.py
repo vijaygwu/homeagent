@@ -7,15 +7,18 @@ from typing import Any, get_args
 from uuid import UUID, uuid4
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from accounts.bootstrap import create_company
+from accounts.models import StaffUser
 from actions.actor import CommandContext
 from actions.commands.create_vendor import (
     CreateVendor,
     CreateVendorPayload,
     CreateVendorResult,
 )
+from actions.registry import registered_commands
 from actions.tests.world import World, post_command, table_counts
 from audit.api import Outcome, decode_time_cursor, encode_time_cursor, iso_utc
 from audit.models import OUTCOMES, AuditEntry
@@ -23,10 +26,13 @@ from conftest import (
     PASSWORD,
     ApiClient,
     TwoCompanies,
+    add_staff,
     executed,
     run_command,
     staff_actor,
 )
+from portal import logins
+from portal.tests.support import invite, new_owner
 from tenancy.context import set_company
 from tenancy.models import Person, Vendor
 
@@ -550,3 +556,192 @@ def test_other_endpoints_keep_ninjas_validation_body(world: World) -> None:
 
     set_company(world.company.id)
     assert AuditEntry.objects.count() == before
+
+
+# --- U5-10 of docs/specs/u5-rows-that-name-the-thing.md --------------------------
+
+COMMANDS = "/api/audit/commands"
+
+
+def _commands(client: ApiClient) -> list[str]:
+    """The log's commands, which must answer 200 with its one key."""
+    response = client.get(COMMANDS)
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert set(body) == {"items"}
+    names: list[str] = body["items"]
+    return names
+
+
+def _write_entries(company_id: UUID, names: list[str]) -> None:
+    """An entry of each of these names, as a command that was carried out
+    leaves one. The company must be set."""
+    AuditEntry.objects.bulk_create(
+        [
+            AuditEntry(
+                company_id=company_id,
+                actor_type="system",
+                actor_id=None,
+                command_name=name,
+                payload={},
+                outcome="executed",
+                request_id=uuid4(),
+            )
+            for name in names
+        ]
+    )
+
+
+@pytest.mark.django_db
+def test_the_logs_commands_are_the_commands_the_log_holds(
+    world: World, two_companies: TwoCompanies
+) -> None:
+    """protects=U5-10: the filter Action of the Audit log offers the
+    commands the log holds an entry of, each once, so that every choice
+    shows a row;
+    fails_when=`GET /api/audit/commands` gives another list than the
+    distinct `command_name` of the company's entries in the order of the
+    names: as a name twice, a registered command with no entry, a name
+    left out, one of the four names written outside the action layer left
+    out where the log holds it, or a command of another company's log
+    alone; a name of the answer shows no entry when the list is filtered
+    by it, or a registered command that is not in the answer shows one;
+    no_claim=two companies; the names the fixture's log holds are read
+    from the database, and none is written out but those this test adds.
+    """
+    a, b = two_companies.a, two_companies.b
+    admin = world.admin
+    # Company A takes a link, which its fixture does not: the four names
+    # written outside the action layer are then all in its log.
+    owner = new_owner(world)
+    invite_id = invite(admin, owner.person_id)
+    assert logins.take_link(StaffUser.objects.get(pk=a.admin_id), invite_id)
+    # A call that was refused is in the log too, under its command's name.
+    refused = run_command("update_vendor", {"vendor_id": str(a.vendor_id)}, admin)
+    assert refused.outcome == "rejected_invalid"
+    # Company B's log alone holds a command of its own and a name no
+    # command has.
+    set_company(b.id)
+    executed(
+        "set_portal_access",
+        {"person_id": str(b.person_ids[0]), "active": False},
+        staff_actor(b.admin_id),
+    )
+    _write_entries(b.id, ["only_theirs"])
+    set_company(a.id)
+    held = sorted(set(AuditEntry.objects.values_list("command_name", flat=True)))
+    client = world.client("read_only")
+
+    names = _commands(client)
+
+    # Exactly the names the log holds, each once, in their order.
+    assert names == held
+    assert len(names) == len(set(names)) and names == sorted(names)
+    assert {
+        "bootstrap_company",
+        "create_staff",
+        "take_portal_link",
+        "activate_portal_login",
+        "update_vendor",
+    } <= set(names)
+    assert "set_portal_access" not in names and "only_theirs" not in names
+    # Every name of the answer shows an entry when the list is filtered by
+    # it, and a registered command that is not in it shows none.
+    for name in names:
+        assert _items(client, {"command_name": name, "limit": 1}), name
+    without_an_entry = sorted(set(registered_commands()) - set(names))
+    assert "set_portal_access" in without_an_entry
+    for name in without_an_entry:
+        assert _items(client, {"command_name": name, "limit": 1}) == [], name
+    # Company B's own answer holds its two, and is not company A's.
+    as_b = ApiClient()
+    assert as_b.login(b.admin_email).status_code == 200
+    theirs = _commands(as_b)
+    assert {"set_portal_access", "only_theirs"} <= set(theirs)
+    assert "take_portal_link" not in theirs and "update_vendor" not in theirs
+    set_company(a.id)
+
+
+@pytest.mark.django_db
+def test_the_logs_commands_are_one_statement_whatever_the_logs_length(
+    two_companies: TwoCompanies, api_client: ApiClient
+) -> None:
+    """protects=U5-10, U5-12 and work rules 1 and 6: the log's commands
+    are read with one statement that names the log, whatever the log's
+    length, and the reading writes nothing;
+    fails_when=the reading names `audit_entry` in another number of
+    statements than one, sends another number of statements or another
+    text for a log of a thousand entries than for a log of ten, answers
+    anything but 401 with no session or anything but 200 to one of the
+    four roles, accepts a POST, runs a statement that changes a row other
+    than the session's or takes a lock, or leaves another row in a fenced
+    table;
+    no_claim=a company made here, whose log holds its bootstrap, the four
+    entries of its staff and five written by the test, and then 990 more;
+    the two counts are made inside this test and compared with each other.
+    How long one pass over a log of years takes is not held: the log has
+    no index on the command's name.
+    """
+    with transaction.atomic():
+        company_id, _ = create_company(
+            "Cedar Management", "admin@cedar.example.com", PASSWORD
+        )
+        emails = {"admin": "admin@cedar.example.com"}
+        for role in ("manager", "accountant", "read_only"):
+            _, emails[role] = add_staff(company_id, role)
+        # The company's own bootstrap, its three staff members and six
+        # entries of three names: ten entries.
+        _write_entries(company_id, ["match_bank_statement"] * 3)
+        _write_entries(company_id, ["create_unit"] * 2 + ["adopt_budget"])
+        assert AuditEntry.objects.count() == 10
+    assert api_client.get(COMMANDS).status_code == 401
+    assert api_client.get(COMMANDS).json() == {"detail": "Unauthorized"}
+    of_ten = [
+        "adopt_budget",
+        "bootstrap_company",
+        "create_staff",
+        "create_unit",
+        "match_bank_statement",
+    ]
+    clients = {}
+    for role, email in emails.items():
+        clients[role] = ApiClient()
+        assert clients[role].login(email).status_code == 200, role
+        assert _commands(clients[role]) == of_ten, role
+        assert clients[role].post(COMMANDS, {}).status_code == 405, role
+    client = clients["read_only"]
+
+    def asked() -> list[str]:
+        with CaptureQueriesContext(connection) as captured:
+            _commands(client)
+        return [query["sql"] for query in captured.captured_queries]
+
+    with_ten = asked()
+    set_company(company_id)
+    counts = table_counts()
+    # 990 entries more, of the same names and of one the log did not hold.
+    _write_entries(
+        company_id,
+        ["match_bank_statement"] * 600 + ["create_unit"] * 389 + ["set_ownership"],
+    )
+    assert AuditEntry.objects.count() == 1_000
+    with_a_thousand = asked()
+
+    assert _commands(client) == sorted([*of_ten, "set_ownership"])
+    # The same number of statements, and one of them names the log: the
+    # same text for a thousand entries as for ten.
+    assert len(with_a_thousand) == len(with_ten)
+    of_the_log = [sql for sql in with_a_thousand if '"audit_entry"' in sql]
+    assert len(of_the_log) == 1
+    assert of_the_log == [sql for sql in with_ten if '"audit_entry"' in sql]
+    assert "DISTINCT" in of_the_log[0] and '"command_name"' in of_the_log[0]
+    changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+    written = [
+        sql for sql in with_a_thousand if sql.lstrip().upper().startswith(changing)
+    ]
+    assert all("django_session" in sql for sql in written), written
+    assert not any(
+        "FOR UPDATE" in sql or "FOR NO KEY" in sql for sql in with_a_thousand
+    )
+    set_company(company_id)
+    assert table_counts() == {**counts, "audit_entry": 1_000}
