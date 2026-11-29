@@ -28,6 +28,8 @@ from world.tests.loading import read_id_map, read_world, run
 # taken from the code.
 FIRST = "assoc-001"
 SECOND = "assoc-002"
+# The association whose January waits at the close desk.
+THIRD = "assoc-003"
 LENDER = "Larkmoor Home Loans"
 # The demo's steps: the 55 through the two drafted reports, and the four of
 # the month at the close desk after them, whose agent has no run here.
@@ -86,8 +88,11 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
     outcomes pending, pending, drafted, and one proposed and two that need
     a person; a run made by the demo's own steps lacks its proposal or its
     logging in its trail; or the three proposals of `assoc-001` do not
-    lead, in order, to the inbox, to the questionnaire and to the drafted
-    reports, or the one of `assoc-002` to the drafted reports;
+    lead, in order, to the inbox on the email that waits, to the
+    questionnaire and to the drafted reports at January 2025, or the one
+    of `assoc-002` to the drafted reports at December 2025, or a step of
+    the prepared close of `assoc-003` leads anywhere but to the close desk
+    of that association (U4-11 of docs/specs/u4-what-waits-first.md);
     no_claim=seed 1 at the small scale, in one process; the full world in
     the image a host runs is scripts/check_prod.sh's, which does not read
     these two endpoints; the pages are not opened here.
@@ -228,6 +233,8 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
         "finalize_lender_questionnaire",
         "make_board_packet",
     ]
+    # The inbox opens on the one email whose coding waits to be decided.
+    (proposed_email,) = _get(client, "/api/invoice-emails", status="proposed")["items"]
     assert [item["target"] for item in of_first] == [
         {
             "page": "invoices",
@@ -236,6 +243,7 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
             "bank_account_id": None,
             "status": None,
             "questionnaire_id": None,
+            "email_id": proposed_email["id"],
         },
         {
             "page": "questionnaire",
@@ -244,14 +252,16 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
             "bank_account_id": None,
             "status": None,
             "questionnaire_id": questionnaire_id,
+            "email_id": None,
         },
         {
             "page": "board-reports",
             "association_id": first,
-            "period": None,
+            "period": "2025-01",
             "bank_account_id": None,
             "status": None,
             "questionnaire_id": None,
+            "email_id": None,
         },
     ]
     assert [item["association"] for item in of_first] == [
@@ -263,8 +273,26 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
     assert of_second["target"] == {
         "page": "board-reports",
         "association_id": second,
-        "period": None,
+        "period": "2025-12",
         "bank_account_id": None,
         "status": None,
         "questionnaire_id": None,
+        "email_id": None,
     }
+    # U4-11. The third association's month waits at the close desk: every
+    # proposal of it that waits is a step of its prepared close, and leads
+    # to the desk of that association and names nothing else.
+    third = ids["associations"][THIRD]
+    of_third = _proposals(client, third)
+    assert len(of_third) >= 1
+    for step in of_third:
+        assert step["target"] == {
+            "page": "close",
+            "association_id": third,
+            "period": None,
+            "bank_account_id": None,
+            "status": None,
+            "questionnaire_id": None,
+            "email_id": None,
+        }, step
+        assert step["period"] is None and step["count"] == 1

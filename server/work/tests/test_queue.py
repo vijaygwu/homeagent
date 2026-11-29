@@ -3,13 +3,10 @@ and at most 20 items, oldest first; one association's alone when one is
 asked for; and what it refuses.
 """
 
-from uuid import UUID
-
 import pytest
 
 from actions.tests.world import World
 from conftest import TwoCompanies
-from ledger.models import VendorBill
 from ledger.tests.books import new_association, new_books
 from ledger.tests.closing import close
 from ledger.tests.documents import new_vendor
@@ -37,9 +34,10 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
     fails_when=the count is the number of items shown, more than 20 items
     are given, the items are not the oldest, they are in another order, or
     a kind with nothing has a count or an item;
-    no_claim=two kinds have more than 20: the bills to pay, which are
-    counted and ordered by the database, and the packets to make, which
-    are counted and ordered after they are read.
+    no_claim=one kind has more than 20 items: the packets to make, which
+    are counted and ordered after they are read. The 25 bills to pay are
+    one line; the kinds the database counts and orders, the emails and the
+    proposals, are held by a test of server/work/tests/test_totals_and_lines.py.
     """
     admin = world.admin
     books = new_books(admin, operating=100_000)
@@ -47,13 +45,10 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
     # 25 approved bills on five dates, recorded so that the order of their
     # ids is not the order of their dates.
     dates = ["2025-03-05", "2025-03-01", "2025-03-04", "2025-03-02", "2025-03-03"]
-    recorded: list[tuple[str, UUID]] = []
     for number in range(25):
         invoice_date = dates[number % 5]
         bill_id = new_bill(admin, books, vendor_id, 1_000 + number, invoice_date)
         approve(world.actors["manager"], bill_id, "2025-03-06")
-        recorded.append((invoice_date, bill_id))
-    numbers = dict(VendorBill.objects.values_list("id", "invoice_number"))
     # 22 associations whose January is closed and has no packet.
     closed = []
     for _ in range(22):
@@ -69,15 +64,21 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
         "bill_to_pay": 25,
         "packet_to_make": 22,
     }
-    # The 20 oldest bills: by invoice date, and within a date by id, which
-    # is the order they were recorded in.
-    expected = [numbers[bill_id] for _, bill_id in sorted(recorded)][:20]
-    to_pay = items_of(body, "bill_to_pay")
-    assert [entry["invoice_number"] for entry in to_pay] == expected
-    assert [entry["date"] for entry in to_pay] == sorted(
-        entry["date"] for entry in to_pay
+    # The 25 bills are one line, of the one association that has them: its
+    # count is 25, as the kind's is, and it has no date.
+    name = Association.objects.values_list("name", flat=True).get(
+        pk=books.association_id
     )
-    assert to_pay[0]["date"] == "2025-03-01" and to_pay[-1]["date"] == "2025-03-04"
+    assert items_of(body, "bill_to_pay") == [
+        item(
+            (books.association_id, name),
+            None,
+            count=25,
+            target=target(
+                "bills", association_id=books.association_id, status="approved"
+            ),
+        )
+    ]
     # The packets all have the same date: by id, which is the order the
     # months were made in.
     to_make = items_of(body, "packet_to_make")
@@ -88,7 +89,13 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
     for kind in body["kinds"]:
         if kind["kind"] in ("bill_to_approve", "bank_to_reconcile", "month_to_close"):
             assert kind == {"kind": kind["kind"], "count": 0, "items": []}
-        assert len(kind["items"]) == min(kind["count"], 20)
+        # A kind shows at most 20 items. The bills to pay are one line,
+        # which stands for 25.
+        shown = 1 if kind["kind"] == "bill_to_pay" else min(kind["count"], 20)
+        assert len(kind["items"]) == shown
+        assert sum(entry["count"] for entry in kind["items"]) == min(
+            kind["count"], 25 if kind["kind"] == "bill_to_pay" else 20
+        )
 
 
 @pytest.mark.django_db
@@ -152,9 +159,10 @@ def test_with_an_association_the_queue_holds_that_association_alone(
                 target=target("audit"),
             )
         ]
-        (bill,) = items_of(body, "bill_to_approve")
-        assert bill["amount_cents"] == 1_100
-        assert bill["association"] == {"id": str(asked.association_id), "name": name}
+        # The one open bill of the association asked for, as one line.
+        (line,) = items_of(body, "bill_to_approve")
+        assert line["count"] == 1
+        assert line["association"] == {"id": str(asked.association_id), "name": name}
         # No email, though the fixture's waits: it belongs to no association.
         assert items_of(body, "invoice_email") == []
 

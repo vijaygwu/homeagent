@@ -231,10 +231,13 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     ),
   });
   queryClient.setQueryData(SESSION_KEY, ADMIN);
+  // Both of the page's routes, with every email asked for: the answer
+  // holds one of each state.
   renderAt(
-    "/invoices",
+    "/invoices?status=all",
     <Routes>
       <Route path="/invoices" element={<InvoiceInbox />} />
+      <Route path="/invoices/:emailId" element={<InvoiceInbox />} />
     </Routes>,
   );
   await screen.findByText("Invoice 5");
@@ -254,9 +257,13 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
 
   // Beside the list the status is in a `dd` of its own, which is the pill:
   // nothing is put around it, and the name before it holds no text of ours.
+  // The pane stands once an email is open: the first is opened, and the
+  // pane is then found.
+  await userEvent.click(screen.getByRole("link", { name: "Invoice 1" }));
+  await screen.findByRole("heading", { name: "Invoice 1" });
   const pane = document.querySelector(".inbox-detail") as HTMLElement;
   for (const [subject, text, classes] of expected) {
-    await userEvent.click(screen.getByRole("button", { name: subject }));
+    await userEvent.click(screen.getByRole("link", { name: subject }));
     await within(pane).findByRole("heading", { name: subject });
     const status = within(pane).getByText("Status").nextElementSibling;
     expect(status?.tagName).toBe("DD");
@@ -266,7 +273,7 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
   }
 
   // A state inside a sentence gets no pill.
-  await userEvent.click(screen.getByRole("button", { name: "Invoice 3" }));
+  await userEvent.click(screen.getByRole("link", { name: "Invoice 3" }));
   const sentence = await within(pane).findByText(
     "Needs a person: no association is named",
   );

@@ -41,32 +41,6 @@ async function rows(table: Locator): Promise<string[][]> {
     );
 }
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-/** A day in words read back as it is stored: "Feb 3, 2025" is
- * "2025-02-03". A text that is no day in words is the empty text. */
-function storedDay(words: string): string {
-  const found = /^([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{4})$/.exec(words);
-  const month = MONTHS.indexOf(found?.[1] ?? "") + 1;
-  if (found === null || month === 0) {
-    return "";
-  }
-  return `${found[3]}-${String(month).padStart(2, "0")}-${(found[2] ?? "").padStart(2, "0")}`;
-}
-
 /** The moments of a table's times, as the server sent them: the
  * `datetime` of each `time` element of its body, in the table's order.
  * They are written in UTC, so their order as text is their order in time. */
@@ -82,8 +56,8 @@ async function moments(table: Locator): Promise<string[]> {
   return sent;
 }
 
-// protects=W-13: after `make check` the founder finds the board of fifty squares with the one association that has work, that association's bills by kind, and the five runs of the three agents, with the steps and the trail of the invoice agent's approved one, each a click from the last;
-// fails_when=the board does not hold 50 squares, 49 of them with no books, the square of `assoc-001` does not say "25 items waiting" and "Closed through February 2025", the line of 2 unplaced items is missing, the work of that association is not 1 bill to approve and 24 to pay with twenty shown and "and 4 more", the agents' list is not the five runs with their agents' names in order, the invoice agent's three are not one Approved and two that need a person, the approved run does not say who approved it, its trail is not the four entries in order, the wrong link of the side navigation is marked on a page, a link of an item leads nowhere, or anything but the sign-in is sent;
+// protects=W-13: after `make check` the founder finds the board with the one association that has work and the 49 with no books behind their button, that association's bills by kind, and the five runs of the three agents, with the steps and the trail of the invoice agent's approved one, each a click from the last;
+// fails_when=the board does not hold one square that is a link and, once they are shown, 49 with no books, the square of `assoc-001` does not say "25 items waiting" and "Closed through February 2025", the line of 2 unplaced items is missing, the work of that association is not one line of 1 bill to approve and one of 24 bills to pay, the agents' list is not the five runs with their agents' names in order, the invoice agent's three are not one Approved and two that need a person, the approved run does not say who approved it, its trail is not the four entries in order, the wrong link of the side navigation is marked on a page, a link of an item leads nowhere, or anything but the sign-in is sent;
 // no_claim=Chromium only; the admin, who is assigned no association; the world of seed 1 at full scale as the gate's earlier files leave it.
 test("the board, the work of an association and an agent's run show what the world holds", async ({
   page,
@@ -110,11 +84,17 @@ test("the board, the work of an association and an agent's run show what the wor
   ).not.toHaveAttribute("aria-current");
   expect(await marked(page)).toEqual(["Today"]);
 
-  // Fifty squares, 49 of them with no books, and the one that waits.
+  // One square is a link: the one that waits. The 49 with no books stand
+  // behind "Show them", and are no links.
   const squares = main.locator(".board a.square");
-  await expect(squares).toHaveCount(50);
-  await expect(squares.filter({ hasText: "No books yet" })).toHaveCount(49);
-  await expect(main.locator(".board a.square.no_books")).toHaveCount(49);
+  const every = main.locator(".board .square");
+  await expect(squares).toHaveCount(1);
+  await expect(every).toHaveCount(1);
+  await main.getByRole("button", { name: "Show them", exact: true }).click();
+  await expect(every).toHaveCount(50);
+  await expect(every.filter({ hasText: "No books yet" })).toHaveCount(49);
+  await expect(main.locator(".board div.square.no_books")).toHaveCount(49);
+  await expect(squares).toHaveCount(1);
   const square = squares.filter({ hasText: name });
   await expect(square).toHaveCount(1);
   await expect(square).toHaveClass("square waiting");
@@ -122,9 +102,10 @@ test("the board, the work of an association and an agent's run show what the wor
   await expect(square.locator(".square-closed")).toHaveText(
     "Closed through February 2025",
   );
+  // The two pills that are drawn: no association has books and nothing
+  // waiting, so no pill counts none.
   await expect(main.locator(".board-counts span")).toHaveText([
     "1 association with work waiting",
-    "0 associations with nothing waiting",
     "49 associations with no books yet",
   ]);
   // Above them, the two emails that need a person: they belong to no
@@ -145,7 +126,7 @@ test("the board, the work of an association and an agent's run show what the wor
   await expect(squares).toHaveCount(0);
   await expect(unplaced).toBeVisible();
   await all.click();
-  await expect(squares).toHaveCount(50);
+  await expect(squares).toHaveCount(1);
 
   // The work of `assoc-001`, by its square.
   await square.click();
@@ -160,25 +141,14 @@ test("the board, the work of an association and an agent's run show what the wor
     "Bills to approve 1",
     "Bills to pay 24",
   ]);
-  // The one bill to approve is the one recorded from the inbox.
-  const toApprove = await rows(cards.nth(0));
-  expect(toApprove).toHaveLength(1);
-  expect(toApprove[0]?.slice(1)).toEqual([
-    "DEMO-0001 · 1,250.00",
-    "Mar 10, 2025",
-    name,
+  // The bills of a state are one line: how many they are, two empty
+  // cells, and the association. The one to approve is the one recorded
+  // from the inbox; which bills the 24 are, and in which order, is the
+  // Bills page's to say.
+  expect(await rows(cards.nth(0))).toEqual([
+    ["1 bill to approve", "", "", name],
   ]);
-  // The first twenty of the bills to pay, oldest first, and how many more.
-  const toPay = await rows(cards.nth(1));
-  expect(toPay).toHaveLength(21);
-  expect(toPay[20]).toEqual(["and 4 more"]);
-  // The days are in words: read back, they stand oldest first.
-  const dates = toPay.slice(0, 20).map((row) => storedDay(row[2] ?? ""));
-  expect(dates).toEqual([...dates].sort());
-  for (const row of toPay.slice(0, 20)) {
-    expect(storedDay(row[2] ?? ""), row[2]).toMatch(/^2025-0[12]-\d\d$/);
-    expect(row[3]).toBe(name);
-  }
+  expect(await rows(cards.nth(1))).toEqual([["24 bills to pay", "", "", name]]);
   // A bill's link leads to the bills of that association, with the status
   // in the address, which that page reads.
   const under = `/associations/${associationId}`;
@@ -208,15 +178,15 @@ test("the board, the work of an association and an agent's run show what the wor
     "Bills to approve 1",
     "Bills to pay 24",
   ]);
+  // An email belongs to no association: its last cell is empty, and its
+  // subject is the link, which leads to the email itself.
   const emails = await rows(cards.nth(0));
-  expect(emails.map((row) => row[3])).toEqual([
-    "Invoice inbox",
-    "Invoice inbox",
-  ]);
+  expect(emails.map((row) => row[3])).toEqual(["", ""]);
   expect(emails.map((row) => row[2])).toEqual(["Mar 10, 2025", "Mar 10, 2025"]);
+  await expect(cards.nth(0).getByRole("link")).toHaveCount(2);
   await expect(cards.nth(0).getByRole("link").first()).toHaveAttribute(
     "href",
-    "/invoices",
+    /^\/invoices\/[0-9a-f-]{36}$/,
   );
 
   // The agents: five runs, newest first: the board report agent's, the
@@ -369,7 +339,9 @@ test("at 390 by 844 the three pages and a run fit the window, and the eight link
   await square.click();
   await expect(page).toHaveURL(/\/work\?association_id=[0-9a-f-]{36}$/);
   await expect(main.locator(".table-card").first()).toBeVisible();
-  await expect(main.getByText("and 4 more", { exact: true })).toBeVisible();
+  await expect(
+    main.getByText("24 bills to pay", { exact: true }),
+  ).toBeVisible();
   await fits("the work of an association");
 
   // The agents' list, and the approved run.

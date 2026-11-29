@@ -66,6 +66,16 @@ router = Router()
 _NOT_FOUND = {"detail": "not found"}
 
 EmailStatus = Literal["new", "proposed", "needs_person", "approved", "rejected"]
+# What the list of the emails may be asked for: a status, or `waiting`, the
+# emails that are not finished. `waiting` is no status of an email: no
+# answer holds it (docs/specs/u4-what-waits-first.md).
+EmailListStatus = Literal[
+    "new", "proposed", "needs_person", "approved", "rejected", "waiting"
+]
+# The statuses of an email that is not finished. An approved or a rejected
+# one is finished. Nothing codes a new email by itself, so a new one waits
+# for someone too.
+EMAILS_NOT_FINISHED = ("new", "proposed", "needs_person")
 
 # A proposal's status as an email's: a pending proposal reads `proposed`.
 _PROPOSAL_STATUS = {
@@ -76,7 +86,7 @@ _PROPOSAL_STATUS = {
 
 
 class InvoiceEmailListParams(Schema):
-    status: EmailStatus | None = None
+    status: EmailListStatus | None = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
 
@@ -172,20 +182,38 @@ def emails_with_status(status: str) -> Q:
     return Q(Exists(codings.filter(proposal__status=of_proposal)))
 
 
+def emails_not_finished() -> Q:
+    """The emails that are not finished, as a condition: the conditions
+    `emails_with_status` gives for the statuses of EMAILS_NOT_FINISHED,
+    joined by "or", and no condition of its own. It is `status=waiting` of
+    the list of the emails."""
+    waiting = Q()
+    for status in EMAILS_NOT_FINISHED:
+        waiting |= emails_with_status(status)
+    return waiting
+
+
 @router.get("/invoice-emails", auth=StaffSessionAuth(), response=InvoiceEmailPage)
 def list_invoice_emails(
     request: StaffRequest, params: Query[InvoiceEmailListParams]
 ) -> dict[str, Any]:
-    """The company's invoice emails, newest first, one page at a time."""
+    """The company's invoice emails, newest first, one page at a time: all
+    of them, those of one status, or with `waiting` those that are not
+    finished."""
     emails = InboundEmail.objects.all()
-    if params.status is not None:
+    if params.status == "waiting":
+        emails = emails.filter(emails_not_finished())
+    elif params.status is not None:
         emails = emails.filter(emails_with_status(params.status))
     page, next_cursor = page_newest_first(
         emails, "created_at", params.cursor, params.limit
     )
     # The status of each email of the page, from its coding and that
     # coding's proposal, each read by id. A page that was filtered by a
-    # status holds emails of that status.
+    # status holds emails of that status. A page of the emails that are not
+    # finished holds emails of three: each carries its own, worked out by
+    # the one function, and none reads `waiting`.
+    of_one_status = None if params.status == "waiting" else params.status
     codings = {
         email_id: (outcome, proposal_id)
         for email_id, outcome, proposal_id in InvoiceCoding.objects.filter(
@@ -207,7 +235,7 @@ def list_invoice_emails(
                 "received_date": email.received_date,
                 "from_address": email.from_address,
                 "subject": email.subject,
-                "status": params.status or email_status(outcome, proposal_status),
+                "status": of_one_status or email_status(outcome, proposal_status),
             }
         )
     return {"items": items, "next_cursor": next_cursor}
@@ -286,11 +314,21 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
 # --- Lender questionnaires -------------------------------------------------------
 
 QuestionnaireStatus = Literal["new", "drafted", "needs_person", "finalized"]
+# What the list of the questionnaires may be asked for: a status, or
+# `waiting`, the questionnaires that are not finished. `waiting` is no
+# status of a questionnaire: no answer holds it.
+QuestionnaireListStatus = Literal[
+    "new", "drafted", "needs_person", "finalized", "waiting"
+]
+# The statuses of a questionnaire that is not finished. A finalized one is
+# finished. Nothing drafts a new questionnaire by itself, so a new one
+# waits for someone too.
+QUESTIONNAIRES_NOT_FINISHED = ("new", "drafted", "needs_person")
 AnswerLabelOut = Literal["supported", "needs_confirmation", "not_found"]
 
 
 class QuestionnaireListParams(Schema):
-    status: QuestionnaireStatus | None = None
+    status: QuestionnaireListStatus | None = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
 
@@ -488,6 +526,17 @@ def _of_status(status: str) -> Q:
     return ~Q(Exists(sheets)) & Q(Exists(drafts)) & ~Q(Exists(pending))
 
 
+def questionnaires_not_finished() -> Q:
+    """The questionnaires that are not finished, as a condition: the
+    conditions `_of_status` gives for the statuses of
+    QUESTIONNAIRES_NOT_FINISHED, joined by "or", and no condition of its
+    own. It is `status=waiting` of the list of the questionnaires."""
+    waiting = Q()
+    for status in QUESTIONNAIRES_NOT_FINISHED:
+        waiting |= _of_status(status)
+    return waiting
+
+
 def _month(period: Period) -> dict[str, Any]:
     return {"label": period.first_day.isoformat()[:7], "last_day": period.last_day}
 
@@ -499,9 +548,13 @@ def list_lender_questionnaires(
     request: StaffRequest, params: Query[QuestionnaireListParams]
 ) -> dict[str, Any]:
     """The company's lender questionnaires, newest first, one page at a
-    time."""
+    time: all of them, those of one status, or with `waiting` those that
+    are not finished. Each item's status is worked out, whatever was asked
+    for."""
     questionnaires = LenderQuestionnaire.objects.all()
-    if params.status is not None:
+    if params.status == "waiting":
+        questionnaires = questionnaires.filter(questionnaires_not_finished())
+    elif params.status is not None:
         questionnaires = questionnaires.filter(_of_status(params.status))
     page, next_cursor = page_newest_first(
         questionnaires, "created_at", params.cursor, params.limit

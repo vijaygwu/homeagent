@@ -1,9 +1,14 @@
+// The lender questionnaires: the list, and beside it the questionnaire the
+// address names, with its draft or its answer sheet. The list opens on the
+// questionnaires that are not finished, and stands alone, at the full
+// width, until the address names one. The form that takes a questionnaire
+// in waits behind a button (docs/specs/u4-what-waits-first.md).
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { type Association, api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
@@ -13,6 +18,7 @@ import { useSession } from "../session";
 import {
   ANSWER_LABEL,
   ANSWER_SOURCE,
+  NOT_FINISHED,
   pillClass,
   QUESTIONNAIRE,
 } from "../states";
@@ -56,6 +62,21 @@ const MAX_VALUE_LENGTH = 200;
 // stand in the table's order, and each sends the stored value.
 const STATUSES = Object.keys(QUESTIONNAIRE) as Status[];
 const LABELS = Object.keys(ANSWER_LABEL) as Label[];
+
+// What the list is filtered by. With no `?status=` the page shows the
+// questionnaires that are not finished: those that are new, to decide or in
+// need of a person. `all` shows every questionnaire.
+type Filter = "waiting" | Status | "all";
+// The choices of the Status field, in order. A choice's value is what the
+// address holds for it: none for the questionnaires that are not finished.
+const FILTERS: readonly Filter[] = ["waiting", ...STATUSES, "all"];
+
+function filterText(filter: Filter): string {
+  if (filter === "waiting") {
+    return NOT_FINISHED;
+  }
+  return filter === "all" ? "All" : QUESTIONNAIRE[filter].text;
+}
 
 // The roles the server lets take a questionnaire in, and finalize one. The
 // server decides; these only choose what a person is shown.
@@ -260,8 +281,14 @@ function shownValue(value: string): string {
   return value === "none" ? NO_RULE : value;
 }
 
-function statusOf(value: string | null): Status | undefined {
-  return STATUSES.find((status) => status === value);
+/** The choice an address holds. Any value that is no choice is ignored:
+ * `waiting` is what the page shows with no status, and is no value of the
+ * address. */
+function filterOf(value: string | null): Filter {
+  if (value === "all") {
+    return "all";
+  }
+  return STATUSES.find((status) => status === value) ?? "waiting";
 }
 
 /** Whether a source of a draft can no longer be cited: a section that has
@@ -1080,14 +1107,29 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
 
 type FormProps = {
   user: StaffUser;
-  /** Shows the questionnaire that was just taken in. */
+  /** Closes the form and shows the questionnaire that was just taken in. */
   onReceived: (questionnaireId: string) => Promise<unknown>;
   /** Fetches the list again; resolves to whether that worked. */
   onRefresh: () => Promise<boolean>;
+  /** Closes the form. Nothing is sent, and what was typed is gone. */
+  onCancel: () => void;
 };
 
-/** The form that takes a lender's questions in for one home. */
-function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
+/** The form that takes a lender's questions in for one home. It is drawn
+ * only while it is open: it asks the associations when it opens, and keeps
+ * nothing once it is closed. */
+function NewQuestionnaire({
+  user,
+  onReceived,
+  onRefresh,
+  onCancel,
+}: FormProps) {
+  // The form's first field: the keyboard's place is put there when the
+  // form opens.
+  const first = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
   const [associationId, setAssociationId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [lender, setLender] = useState("");
@@ -1192,11 +1234,11 @@ function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
     );
     const answer = await postReceipt(key, payload);
     if (answer.kind === "executed") {
-      setLender("");
-      setReceived("");
-      setText("");
+      // The form closes, and keeps nothing for the next questionnaire.
       await onReceived(answer.questionnaireId);
-    } else if (answer.kind === "unknown") {
+      return;
+    }
+    if (answer.kind === "unknown") {
       await refreshAfterNoAnswer();
     } else {
       setMessage(refusalText(answer.status, answer.errorCode));
@@ -1210,6 +1252,7 @@ function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
       <label>
         Association
         <select
+          ref={first}
           value={associationId}
           onChange={(event) => {
             setAssociationId(event.target.value);
@@ -1287,9 +1330,20 @@ function NewQuestionnaire({ user, onReceived, onRefresh }: FormProps) {
           onChange={(event) => setText(event.target.value)}
         />
       </label>
-      <button type="submit" disabled={blocked}>
-        Add questionnaire
-      </button>
+      <div className="form-buttons">
+        <button type="submit" disabled={blocked}>
+          Add questionnaire
+        </button>
+        {/* Not while the form sends, nor while a result is not known. */}
+        <button
+          type="button"
+          className="quiet"
+          disabled={blocked}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
       {message !== null && (
         <p className="error" role="alert">
           {message}
@@ -1310,11 +1364,27 @@ export function Questionnaires() {
   const navigate = useNavigate();
   const session = useSession();
   const queryClient = useQueryClient();
-  const status = statusOf(searchParams.get("status"));
+  const filter = filterOf(searchParams.get("status"));
+  // What the list is asked with: `waiting` for the questionnaires that are
+  // not finished, a state's stored value, and no status for every one.
+  const status = filter === "all" ? undefined : filter;
   const user = session.data ?? null;
+  const mayReceive = user !== null && MAY_RECEIVE.includes(user.role);
+  // Whether the form that takes a questionnaire in is open. It opens by
+  // its button, which is not drawn while it is open, and when it closes
+  // the keyboard's place is put on that button.
+  const [adding, setAdding] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding) {
+      opener.current?.focus();
+    }
+    wasAdding.current = adding;
+  }, [adding]);
 
   const questionnaires = useInfiniteQuery({
-    queryKey: ["lender-questionnaires", status ?? "all"],
+    queryKey: ["lender-questionnaires", filter],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }): Promise<ItemPage> => {
       const { data, response } = await api.GET("/api/lender-questionnaires", {
@@ -1330,11 +1400,14 @@ export function Questionnaires() {
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
 
-  /** The address that shows a questionnaire beside the list, which keeps
-   * the list's filter. */
-  function pathOf(id: string): string {
-    const search = searchParams.toString();
-    return `/questionnaires/${id}${search === "" ? "" : `?${search}`}`;
+  /** The address of the list, or of one questionnaire beside it, with the
+   * filter of the address kept unless another is given. */
+  function pathOf(
+    id: string | undefined,
+    search: string = searchParams.toString(),
+  ): string {
+    const path = id === undefined ? "/questionnaires" : `/questionnaires/${id}`;
+    return `${path}${search === "" ? "" : `?${search}`}`;
   }
 
   function refreshList() {
@@ -1346,57 +1419,70 @@ export function Questionnaires() {
   return (
     <section className="questionnaires">
       <h1>Lender questionnaires</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-      </p>
       <div className="filters">
         <label>
           Status
           <select
-            value={status ?? ""}
+            value={filter === "waiting" ? "" : filter}
             onChange={(event) =>
+              // The address changes and the open questionnaire stays.
               setSearchParams(
                 event.target.value === "" ? {} : { status: event.target.value },
               )
             }
           >
-            <option value="">All</option>
-            {STATUSES.map((option) => (
-              <option key={option} value={option}>
-                {QUESTIONNAIRE[option].text}
+            {FILTERS.map((option) => (
+              <option key={option} value={option === "waiting" ? "" : option}>
+                {filterText(option)}
               </option>
             ))}
           </select>
         </label>
+        {mayReceive && !adding && (
+          <button type="button" ref={opener} onClick={() => setAdding(true)}>
+            Add questionnaire
+          </button>
+        )}
       </div>
+      {/* The form opens under the row of the filter and above the list, as
+          a card of its own. */}
+      {user !== null && mayReceive && adding && (
+        <NewQuestionnaire
+          user={user}
+          onReceived={async (id) => {
+            await refreshList();
+            setAdding(false);
+            navigate(pathOf(id));
+          }}
+          onRefresh={async () => !(await questionnaires.refetch()).isError}
+          onCancel={() => setAdding(false)}
+        />
+      )}
       <div className="questionnaire-columns">
         <div className="questionnaire-list">{list()}</div>
-        {/* Before the form in the page: in a narrow window the three stand
-            one above the other, and the questionnaire is then under the row
-            that opened it. */}
-        <div className="questionnaire-detail">
-          {questionnaireId === undefined ? (
-            <p className="status">Choose a questionnaire to see it here.</p>
-          ) : (
-            // A questionnaire keeps its own state: another's is not
-            // carried over.
+        {/* The pane stands only while the address names a questionnaire.
+            In the page it follows the list; where the two stand one under
+            the other, the style sheet puts it before the list. */}
+        {questionnaireId !== undefined && (
+          <div className="questionnaire-detail">
+            {/* The pane begins with the way back to the list. Its
+                paragraph stands in a head of its own, so that it is none
+                of the pane's own paragraphs, which say what became of the
+                thing. */}
+            <div className="pane-head">
+              <p className="pane-close">
+                <Link to={pathOf(undefined)}>Close</Link>
+              </p>
+            </div>
+            {/* A questionnaire keeps its own state: another's is not
+                carried over. */}
             <QuestionnaireView
               key={questionnaireId}
               questionnaireId={questionnaireId}
               user={user}
               onChanged={refreshList}
             />
-          )}
-        </div>
-        {user !== null && MAY_RECEIVE.includes(user.role) && (
-          <NewQuestionnaire
-            user={user}
-            onReceived={async (id) => {
-              await refreshList();
-              navigate(pathOf(id));
-            }}
-            onRefresh={async () => !(await questionnaires.refetch()).isError}
-          />
+          </div>
         )}
       </div>
     </section>
@@ -1418,7 +1504,19 @@ export function Questionnaires() {
     }
     const rows = questionnaires.data.pages.flatMap((page) => page.items);
     if (rows.length === 0) {
-      return <p className="status">No questionnaires to show.</p>;
+      if (filter !== "waiting") {
+        return <p className="status">No questionnaires to show.</p>;
+      }
+      // Nothing waits: the finalized questionnaires are behind the choice.
+      // The link leads to the same address with every one asked for.
+      return (
+        <p className="status">
+          No questionnaire waits.{" "}
+          <Link to={pathOf(questionnaireId, "status=all")}>
+            Show all questionnaires
+          </Link>
+        </p>
+      );
     }
     return (
       <>

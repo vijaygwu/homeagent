@@ -20,11 +20,13 @@ from agents.questionnaire import draft_questionnaires
 from agents.questionnaire_model import StandInQuestionnaireModel
 from agents.report import draft_reports
 from agents.report_model import StandInReportModel
+from agents.tests.close_support import build_desk as build_close_desk
+from agents.tests.close_support import preparations, proposals_of, reject_pending
 from agents.tests.lender_support import build_desk
 from agents.tests.report_support import build_office
 from agents.tests.support import Inbox
 from conftest import executed
-from ledger.models import BankStatement, VendorBill
+from ledger.models import BankStatement
 from ledger.tests.banking import (
     insert_bank_account,
     insert_statement,
@@ -36,7 +38,7 @@ from ledger.tests.documents import new_vendor
 from ledger.tests.payments import approve, new_bill, pay_bill, raw_vendor_payment
 from packets.tests.support import make_packet
 from tenancy.context import set_company
-from tenancy.models import Association, Vendor
+from tenancy.models import Association
 from work.tests.support import (
     QUEUE,
     banked_books,
@@ -124,31 +126,36 @@ def test_an_email_that_is_new_or_needs_a_person_is_an_item(inbox: Inbox) -> None
     not coded;
     no_claim=the stand-in model codes the emails.
     """
-    emails_in_every_state(inbox)
+    emails = emails_in_every_state(inbox)
     # An email with no subject, not coded, received before all the others.
-    inbox.take_in(number="GW-0", subject="", received_date="2025-02-01")
+    bare = inbox.take_in(number="GW-0", subject="", received_date="2025-02-01")
 
     body = queue(inbox.world.client("read_only"))
 
     # Oldest received date first, then by id: the one with no subject, the
     # fixture's of March 1, then the two of March 10 in the order they were
-    # taken in.
+    # taken in. Each leads to the inbox on itself: its target holds its id.
     assert items_of(body, "invoice_email") == [
-        item(None, "2025-02-01", target=target("invoices")),
+        item(None, "2025-02-01", target=target("invoices", email_id=bare)),
         item(
             None,
             "2025-03-01",
             title="Invoice Alder-0002",
             reason="no association is named",
-            target=target("invoices"),
+            target=target("invoices", email_id=inbox.world.company.email_id),
         ),
-        item(None, "2025-03-10", title="Invoice GW-N", target=target("invoices")),
+        item(
+            None,
+            "2025-03-10",
+            title="Invoice GW-N",
+            target=target("invoices", email_id=emails["new"]),
+        ),
         item(
             None,
             "2025-03-10",
             title="Invoice GW-H",
             reason="no association has the name on the Bill to line",
-            target=target("invoices"),
+            target=target("invoices", email_id=emails["needs_person"]),
         ),
     ]
     assert counts_of(body)["invoice_email"] == 4
@@ -177,7 +184,8 @@ def test_an_email_with_a_pending_proposal_is_counted_once(inbox: Inbox) -> None:
             proposed_on(proposal_id),
             title="record_vendor_invoice",
             agent="Invoice agent",
-            target=target("invoices"),
+            # The inbox on the email the coding is of.
+            target=target("invoices", email_id=email_id),
         )
     ]
     # The email itself is no item: the one email listed is the fixture's.
@@ -196,18 +204,17 @@ def test_an_email_with_a_pending_proposal_is_counted_once(inbox: Inbox) -> None:
 @pytest.mark.django_db
 def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> None:
     """protects=a vendor bill waits for its approval while it is open and
-    for its payment once it is approved, under its association, dated its
-    invoice date;
-    fails_when=an approved bill is listed as to approve, a paid bill is
-    listed at all, an open bill is listed as to pay, or an item's vendor,
-    invoice number, amount, date or target differs from the bill's;
+    for its payment once it is approved, in the one line of its association
+    for that state, which says how many such bills there are;
+    fails_when=an approved bill is counted as to approve, a paid bill is
+    counted at all, an open bill is counted as to pay, or a line's count,
+    association or target differs from the bills', or a line has a date;
     no_claim=one association; a payment with no approval is written by raw
     SQL, around the commands.
     """
     books = new_books(world.admin, operating=100_000)
     association_id = books.association_id
     plumber = new_vendor(world.admin)
-    names = dict(Vendor.objects.values_list("id", "name"))
     still_open = new_bill(world.admin, books, plumber, 4_100, "2025-03-12")
     approved = new_bill(world.admin, books, plumber, 12_500, "2025-03-10")
     approve(world.actors["manager"], approved, "2025-03-11")
@@ -219,31 +226,24 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
     unapproved = new_bill(world.admin, books, plumber, 300, "2025-03-20")
     raw_vendor_payment(books, unapproved, plumber, "2025-03-21", 300)
 
-    def number(bill_id: UUID) -> str:
-        return str(
-            VendorBill.objects.values_list("invoice_number", flat=True).get(pk=bill_id)
-        )
-
     body = queue(world.client("accountant"), scope="all")
     association = (association_id, _name(association_id))
 
+    # One line for each state, of one bill each: the open bill and the
+    # approved one. The two paid bills are in neither.
     assert items_of(body, "bill_to_approve") == [
         item(
             association,
-            "2025-03-12",
-            title=names[plumber],
-            invoice_number=number(still_open),
-            amount_cents=4_100,
+            None,
+            count=1,
             target=target("bills", association_id=association_id, status="open"),
         )
     ]
     assert items_of(body, "bill_to_pay") == [
         item(
             association,
-            "2025-03-10",
-            title=names[plumber],
-            invoice_number=number(approved),
-            amount_cents=12_500,
+            None,
+            count=1,
             target=target("bills", association_id=association_id, status="approved"),
         )
     ]
@@ -255,9 +255,13 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
     approve(world.admin, still_open, "2025-03-13")
     after = queue(world.client("accountant"), scope="all")
     assert items_of(after, "bill_to_approve") == []
-    assert [entry["invoice_number"] for entry in items_of(after, "bill_to_pay")] == [
-        number(approved),
-        number(still_open),
+    assert items_of(after, "bill_to_pay") == [
+        item(
+            association,
+            None,
+            count=2,
+            target=target("bills", association_id=association_id, status="approved"),
+        )
     ]
 
 
@@ -477,7 +481,9 @@ def test_the_latest_closed_month_with_no_packet_is_an_item(world: World) -> None
             association,
             "2025-01-01",
             period="2025-01",
-            target=target("board-packets", association_id=association_id),
+            target=target(
+                "board-packets", association_id=association_id, period="2025-01"
+            ),
         )
     ]
     # February closes: it is the latest, and January, which still has no
@@ -488,7 +494,9 @@ def test_the_latest_closed_month_with_no_packet_is_an_item(world: World) -> None
             association,
             "2025-02-01",
             period="2025-02",
-            target=target("board-packets", association_id=association_id),
+            target=target(
+                "board-packets", association_id=association_id, period="2025-02"
+            ),
         )
     ]
     # A packet for January does not help February.
@@ -576,8 +584,11 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         proposed_on(report.proposal_id),
         title="make_board_packet",
         agent="Board report agent",
-        # A page of an association: its id, and no questionnaire's.
-        target=target("board-reports", association_id=office.association_id),
+        # A page of an association: its id and the draft's month, and no
+        # questionnaire's.
+        target=target(
+            "board-reports", association_id=office.association_id, period="2025-01"
+        ),
     )
     body = queue(client, scope="all")
     # Oldest first: the fixture's, which no agent's row names, then the
@@ -595,7 +606,7 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
             proposed_on(coding.proposal_id),
             title="record_vendor_invoice",
             agent="Invoice agent",
-            target=target("invoices"),
+            target=target("invoices", email_id=email_id),
         ),
         answers_item(first),
         report_item,
@@ -610,14 +621,16 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         "bank_account_id": None,
         "status": None,
         "questionnaire_id": str(first),
+        "email_id": None,
     }
     assert items_of(body, "proposal")[3]["target"] == {
         "page": "board-reports",
         "association_id": str(office.association_id),
-        "period": None,
+        "period": "2025-01",
         "bank_account_id": None,
         "status": None,
         "questionnaire_id": None,
+        "email_id": None,
     }
     # Every other item's target has no questionnaire's id.
     for kind in body["kinds"]:
@@ -650,3 +663,190 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
     ]
     assert counts_of(after)["proposal"] == 2
     assert items_of(queue(client, association_id=desk.association_id), "proposal") == []
+
+
+@pytest.mark.django_db
+def test_a_target_holds_what_its_address_needs(inbox: Inbox) -> None:
+    """protects=U4-6: one press on Work opens the thing itself, because an
+    item's target holds what the address of that thing needs: the email, the
+    month of a drafted report, the month of a packet to make;
+    fails_when=the target of an email that is new or needs a person does not
+    hold that email's id, the target of a coding's proposal holds another
+    email's id than the coding's, as the newest's, the target of a drafted
+    report's proposal lacks the draft's month or its association, the target
+    of a packet to make lacks the month, another target holds an email's id,
+    or a proposal says a month of its own;
+    no_claim=the coding and the drafted report are made by each agent's
+    runner with its stand-in; that the addresses open the pages is held by
+    the screens' tests.
+    """
+    world = inbox.world
+    office = build_office(world)
+    client = world.client("accountant")
+    set_company(world.company.id)
+    # An email whose coding waits, and after it a new one and one that
+    # needs a person, which wait beside it.
+    coded = inbox.take_in(number="GW-C")
+    code_emails(inbox.company_id, [coded], StandInInvoiceModel())
+    later = inbox.take_in(number="GW-L")
+    handed = inbox.take_in(number="GW-K", bill_to="Property Manager")
+    code_emails(inbox.company_id, [handed], StandInInvoiceModel())
+    draft_reports(
+        office.company_id, [(office.association_id, "2025-01")], StandInReportModel()
+    )
+    # An association whose February is its latest closed month, with no
+    # packet.
+    books = new_books(world.admin)
+    close(world.admin, books.association_id, "2025-01")
+    close(world.admin, books.association_id, "2025-02")
+
+    body = queue(client, scope="all")
+
+    emails = {entry["title"]: entry for entry in items_of(body, "invoice_email")}
+    assert emails["Invoice GW-L"]["target"] == target("invoices", email_id=later)
+    assert emails["Invoice GW-K"]["target"] == target("invoices", email_id=handed)
+    assert emails["Invoice Alder-0002"]["target"] == target(
+        "invoices", email_id=world.company.email_id
+    )
+    proposals = {entry["title"]: entry for entry in items_of(body, "proposal")}
+    # The coding's own email, and not the one taken in after it.
+    assert proposals["record_vendor_invoice"]["target"] == target(
+        "invoices", email_id=coded
+    )
+    assert proposals["make_board_packet"]["target"] == target(
+        "board-reports", association_id=office.association_id, period="2025-01"
+    )
+    # A proposal says no month of its own, whatever its target holds.
+    assert [entry["period"] for entry in items_of(body, "proposal")] == [None] * 3
+    packets = {
+        entry["association"]["id"]: entry for entry in items_of(body, "packet_to_make")
+    }
+    assert packets[str(books.association_id)]["period"] == "2025-02"
+    assert packets[str(books.association_id)]["target"] == target(
+        "board-packets", association_id=books.association_id, period="2025-02"
+    )
+    # Every target that is not of the inbox holds no email's id.
+    pages = set()
+    for kind in body["kinds"]:
+        for entry in kind["items"]:
+            pages.add(entry["target"]["page"])
+            if entry["target"]["page"] != "invoices":
+                assert entry["target"]["email_id"] is None, entry
+            else:
+                assert entry["target"]["email_id"] is not None, entry
+    assert {"invoices", "audit", "board-reports", "board-packets", "bills"} <= pages
+
+
+@pytest.mark.django_db
+def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> None:
+    """protects=U4-7: a step of a prepared close leads from a person's work
+    to the close desk of its association, where it is decided, and no longer
+    to the audit log;
+    fails_when=a pending step of a preparation has another target than
+    `close` with its association and nothing else, a rejected step is still
+    an item, a proposal that no agent's row names leads anywhere but to the
+    audit log, also where it is of an association that has a preparation,
+    or the queue asks the database more often with two preparations than
+    with one;
+    no_claim=two associations, each prepared once by the close agent's
+    runner, which calls no model; that the desk decides the steps is held by
+    its own tests.
+    """
+    company = world.company
+    client = world.client("accountant")
+    desk = build_close_desk(world, name="Close Desk One")
+    set_company(company.id)
+
+    def asked() -> int:
+        """How many statements the queue runs."""
+        with CaptureQueriesContext(connection) as captured:
+            assert client.get(QUEUE, {"scope": "all"}).status_code == 200
+        set_company(company.id)
+        return len(captured.captured_queries)
+
+    assert desk.prepare().steps == 7
+    (preparation,) = preparations(desk.association_id)
+    steps = proposals_of(preparation)
+    assert len(steps) == 7
+    # A proposal of the desk's association that is no step of its close.
+    other = world.propose(
+        "create_unit",
+        {
+            "association_id": str(desk.association_id),
+            "label": "9",
+            "street": "9 Desk Way",
+            "city": "Springfield",
+            "postal_code": "00000",
+        },
+    )
+    with_one = asked()
+
+    association = (desk.association_id, "Close Desk One")
+    body = queue(client, scope="all")
+    # Oldest first: the fixture's, which names no association, the seven
+    # steps in their order, and the one made after them.
+    assert items_of(body, "proposal") == [
+        item(
+            None,
+            proposed_on(company.proposal_id),
+            title="create_vendor",
+            agent="Alder Agent",
+            target=target("audit"),
+        ),
+        *[
+            item(
+                association,
+                proposed_on(step.id),
+                title=step.command_name,
+                agent="Close agent",
+                target=target("close", association_id=desk.association_id),
+            )
+            for step in steps
+        ],
+        item(
+            association,
+            proposed_on(other),
+            title="create_unit",
+            agent="Alder Agent",
+            target=target("audit"),
+        ),
+    ]
+    # Written out once, so that the helper is not taken at its word.
+    assert items_of(body, "proposal")[1]["target"] == {
+        "page": "close",
+        "association_id": str(desk.association_id),
+        "period": None,
+        "bank_account_id": None,
+        "status": None,
+        "questionnaire_id": None,
+        "email_id": None,
+    }
+
+    # A second association's month, prepared as well: seven steps more,
+    # each led to its own desk, and no statement more.
+    second = build_close_desk(world, name="Close Desk Two")
+    set_company(company.id)
+    assert second.prepare().steps == 7
+    assert asked() == with_one
+    body = queue(client, scope="all")
+    led = [
+        (entry["target"]["page"], entry["target"]["association_id"])
+        for entry in items_of(body, "proposal")
+    ]
+    assert led == [
+        ("audit", None),
+        *[("close", str(desk.association_id))] * 7,
+        ("audit", None),
+        *[("close", str(second.association_id))] * 7,
+    ]
+    assert counts_of(body)["proposal"] == 16
+
+    # Rejected, the steps of the first are no items: the last first, as the
+    # desk rejects them.
+    set_company(company.id)
+    assert reject_pending(world.actors["manager"], preparation) == 7
+    after = queue(client, association_id=desk.association_id)
+    assert [
+        (entry["title"], entry["target"]["page"])
+        for entry in items_of(after, "proposal")
+    ] == [("create_unit", "audit")]

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
@@ -301,8 +301,14 @@ function stub(routes: Stubs) {
   });
 }
 
-/** The page as a signed-in user sees it: the session App fills is set. */
-function renderPage(user: StaffUser | null, path = "/questionnaires") {
+/** The page as a signed-in user sees it: the session App fills is set.
+ * Where no path is given the list holds every questionnaire, as it did
+ * before it opened on those that are not finished: a test of the page as
+ * it opens gives its path. */
+function renderPage(
+  user: StaffUser | null,
+  path = "/questionnaires?status=all",
+) {
   queryClient.setQueryData(SESSION_KEY, user);
   return renderAt(
     path,
@@ -319,7 +325,7 @@ function renderPage(user: StaffUser | null, path = "/questionnaires") {
 /** The page with one questionnaire shown beside the list, once its head
  * is there. */
 async function open(user: StaffUser | null, of: Item, lender = LENDER) {
-  const view = renderPage(user, `/questionnaires/${of.id}`);
+  const view = renderPage(user, `/questionnaires/${of.id}?status=all`);
   await screen.findByRole("heading", { name: lender, level: 2 });
   return view;
 }
@@ -484,10 +490,13 @@ test("test_questionnaires_page", async () => {
       await waitFor(() =>
         expect(detailButtons(), `${role} ${of.id}`).toEqual(expected),
       );
+      // The form waits behind its button: no heading while it is closed,
+      // whatever the role, and the button that opens it once for the three
+      // roles that may take a questionnaire in.
       expect(
         screen.queryAllByRole("heading", { name: "New questionnaire" }),
         role,
-      ).toHaveLength(role === "read_only" ? 0 : 1);
+      ).toHaveLength(0);
       expect(
         screen.queryAllByRole("button", { name: "Add questionnaire" }),
       ).toHaveLength(role === "read_only" ? 0 : 1);
@@ -627,9 +636,11 @@ test("lists the questionnaires with their status, filters and loads more", async
     ["Mar 10, 2025", LENDER, "Abbott Townhomes", "101", "2", "New"],
     ["Mar 10, 2025", LENDER, "Abbott Townhomes", "101", "4", "To decide"],
   ]);
+  // No pane while no questionnaire is open: the list stands alone.
+  expect(document.querySelector(".questionnaire-detail")).toBeNull();
   expect(
-    screen.getByText("Choose a questionnaire to see it here."),
-  ).toBeTruthy();
+    screen.queryByText("Choose a questionnaire to see it here."),
+  ).toBeNull();
 
   await userEvent.click(screen.getByRole("button", { name: "Load more" }));
   await waitFor(() => expect(rows()).toHaveLength(4));
@@ -643,11 +654,12 @@ test("lists the questionnaires with their status, filters and loads more", async
 
   const select = screen.getByLabelText("Status") as HTMLSelectElement;
   expect(Array.from(select.options).map((option) => option.text)).toEqual([
-    "All",
+    "Not finished",
     "New",
     "To decide",
     "Needs a person",
     "Finalized",
+    "All",
   ]);
   await userEvent.selectOptions(select, "Needs a person");
   await waitFor(() => expect(rows()).toHaveLength(1));
@@ -702,6 +714,11 @@ test("the form takes a questionnaire in for a home of any association", async ()
   });
   const accountant = staff("accountant");
   renderPage(accountant);
+  // The form waits behind its button: it is pressed, and then the field is
+  // there.
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Add questionnaire" }),
+  );
   const association = (await screen.findByLabelText(
     "Association",
   )) as HTMLSelectElement;
@@ -796,10 +813,23 @@ test("the form takes a questionnaire in for a home of any association", async ()
     "GET /api/lender-questionnaires?limit=50",
     `GET ${LIST_PATH}/${received.id}`,
   ]);
-  // The form is ready for the next one, for the same association.
-  expect(questions.value).toBe("");
+  // The form is closed, and keeps nothing for the next one: opened again
+  // it is empty, the association too.
+  expect(
+    screen.queryByRole("heading", { name: "New questionnaire" }),
+  ).toBeNull();
+  expect(screen.queryByLabelText("Lender")).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add questionnaire" }),
+  );
+  expect(
+    (screen.getByLabelText("Questions, one per line") as HTMLTextAreaElement)
+      .value,
+  ).toBe("");
   expect((screen.getByLabelText("Lender") as HTMLInputElement).value).toBe("");
-  expect(association.value).toBe(SECOND_ASSOCIATION.id);
+  expect(
+    (screen.getByLabelText("Association") as HTMLSelectElement).value,
+  ).toBe("");
 });
 
 // A questionnaire that is sent and gets no answer is not sent again until
@@ -817,6 +847,11 @@ test("the form explains a refusal and a call that gets no answer", async () => {
     [detailOf(NEW)]: () => json(200, DETAILS[NEW.id]?.()),
   });
   renderPage(staff("admin"));
+  // The form waits behind its button: it is pressed, and then the field is
+  // there.
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Add questionnaire" }),
+  );
   const association = (await screen.findByLabelText(
     "Association",
   )) as HTMLSelectElement;
@@ -1964,10 +1999,21 @@ test("from the associations the side navigation leads to the questionnaires at t
   await screen.findByRole("heading", { name: LENDER, level: 2 });
   expect(marked()).toEqual(["Lender questionnaires"]);
   expect(detailButtons()).toEqual(["Print"]);
-  expect(seen()).toContain("GET /api/lender-questionnaires?limit=50");
+  // The page reached by the side navigation opens on the questionnaires
+  // that are not finished.
+  expect(seen()).toContain(
+    "GET /api/lender-questionnaires?status=waiting&limit=50",
+  );
   expect(seen()).toContain(`GET ${LIST_PATH}/${FINALIZED.id}`);
+  // The page has no line of links under its title and no link to the
+  // associations of its own: the side navigation has it, and leads there.
+  const page_ = screen.getByRole("main");
+  expect(page_.querySelector("p.page-links")).toBeNull();
+  expect(
+    within(page_).queryByRole("link", { name: "Associations" }),
+  ).toBeNull();
   await userEvent.click(
-    within(screen.getByRole("main")).getByRole("link", {
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
       name: "Associations",
     }),
   );
@@ -2015,11 +2061,12 @@ test("each choice of Status reads its state's words and asks with the stored val
   expect(
     Array.from(select.options).map((option) => [option.text, option.value]),
   ).toEqual([
-    ["All", ""],
+    ["Not finished", ""],
     ["New", "new"],
     ["To decide", "drafted"],
     ["Needs a person", "needs_person"],
     ["Finalized", "finalized"],
+    ["All", "all"],
   ]);
   await userEvent.selectOptions(
     select,
@@ -2032,4 +2079,455 @@ test("each choice of Status reads its state's words and asks with the stored val
     "GET /api/lender-questionnaires?limit=50",
     "GET /api/lender-questionnaires?status=drafted&limit=50",
   ]);
+});
+
+// --- What waits first (docs/specs/u4-what-waits-first.md) ----------------
+
+/** Where the router is, as text, so that a test can read the address. */
+function Address() {
+  const location = useLocation();
+  return (
+    <p data-testid="address">
+      {location.pathname}
+      {location.search}
+    </p>
+  );
+}
+
+/** The page at both of its routes, with the address beside it. */
+function renderWithAddress(path: string, user: StaffUser | null) {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return renderAt(
+    path,
+    <>
+      <Routes>
+        <Route path="/questionnaires" element={<Questionnaires />} />
+        <Route
+          path="/questionnaires/:questionnaireId"
+          element={<Questionnaires />}
+        />
+      </Routes>
+      <Address />
+    </>,
+  );
+}
+
+function address(): string | null {
+  return screen.getByTestId("address").textContent;
+}
+
+/** The requests for the list made so far. */
+function lists(seen: () => string[]): string[] {
+  return seen().filter((call) => call.startsWith(`GET ${LIST_PATH}?`));
+}
+
+// protects=U4-23: the lender questionnaires open on those that are not finished, with the choice in the address, and the list stands alone until the address names a questionnaire; a finalized one leaves the list, and the pane says what became of it;
+// fails_when=with no status in the address the list is asked with no status, Status does not show "Not finished" first and "All" last or a choice holds another value, `?status=waiting` or a value that names no choice is not read as none, a pane is drawn or a questionnaire asked for while the address names none, the pane does not begin with the link "Close" or that link drops the filter, an empty list under "Not finished" does not say "No questionnaire waits." with a link to every questionnaire, or after a questionnaire is finalized the list is not asked again, still holds it, or the pane does not show "Finalized";
+// no_claim=requests are stubbed: the list under `status=waiting` answers without the questionnaire once it is finalized, as the server does.
+test("the questionnaires open on those that are not finished, and the list stands alone", async () => {
+  let finalized = false;
+  const { calls, seen } = stub({
+    [LIST]: (request) => {
+      const status = new URL(request.url).searchParams.get("status");
+      if (status === "waiting") {
+        return json(200, page(finalized ? [NEW] : [NEW, DRAFTED]));
+      }
+      return json(200, page([NEW, DRAFTED, FINALIZED]));
+    },
+    [detailOf(DRAFTED)]: () =>
+      json(
+        200,
+        finalized
+          ? detail(
+              { ...DRAFTED, status: "finalized" },
+              draftOf(draftAnswers()),
+              sheetOf(draftAnswers()),
+            )
+          : DETAILS[DRAFTED.id]?.(),
+      ),
+    [APPROVE]: () => {
+      finalized = true;
+      return executed({ proposal_id: PROPOSAL_ID, status: "approved" });
+    },
+  });
+  const first = renderWithAddress("/questionnaires", staff("manager"));
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(2),
+  );
+
+  // As the page opens: the list of those that are not finished, alone.
+  expect(seen()).toEqual([
+    "GET /api/lender-questionnaires?status=waiting&limit=50",
+  ]);
+  const select = screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(select.selectedOptions[0]?.text).toBe("Not finished");
+  const choices: [string, string, string][] = [
+    ["Not finished", "", "status=waiting&"],
+    ["New", "new", "status=new&"],
+    ["To decide", "drafted", "status=drafted&"],
+    ["Needs a person", "needs_person", "status=needs_person&"],
+    ["Finalized", "finalized", "status=finalized&"],
+    ["All", "all", ""],
+  ];
+  expect(
+    Array.from(select.options).map((option) => [option.text, option.value]),
+  ).toEqual(choices.map(([text, value]) => [text, value]));
+  expect(select.textContent).not.toMatch(/Open|Waiting/);
+  expect(document.querySelector(".questionnaire-detail")).toBeNull();
+  expect(
+    document.querySelector(".questionnaire-columns")?.children,
+  ).toHaveLength(1);
+  expect(screen.queryByText(/Choose a questionnaire/)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Close" })).toBeNull();
+
+  // Each choice asks with its own value, "All" with no status, and the
+  // address holds the choice.
+  // The five after the first, and then the first again.
+  for (const [text, value, asked] of [
+    ...choices.slice(1),
+    ...choices.slice(0, 1),
+  ]) {
+    await userEvent.selectOptions(
+      select,
+      within(select).getByRole("option", { name: text }),
+    );
+    await waitFor(() =>
+      expect(address()).toBe(
+        `/questionnaires${value === "" ? "" : `?status=${value}`}`,
+      ),
+    );
+    await waitFor(() =>
+      expect(lists(seen).at(-1)).toBe(
+        `GET /api/lender-questionnaires?${asked}limit=50`,
+      ),
+    );
+  }
+  // No questionnaire was asked for: the address named none.
+  expect(seen().filter((call) => call.includes(`${LIST_PATH}/`))).toEqual([]);
+
+  // Opened under "Not finished": the pane stands after the list in the
+  // page, and begins with "Close", which leads back to the list.
+  const row = within(screen.getByRole("table")).getAllByRole("link", {
+    name: LENDER,
+  })[1] as HTMLElement;
+  expect(row.getAttribute("href")).toBe(`/questionnaires/${DRAFTED.id}`);
+  await userEvent.click(row);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  const columns = document.querySelector(
+    ".questionnaire-columns",
+  ) as HTMLElement;
+  expect(Array.from(columns.children).map((part) => part.className)).toEqual([
+    "questionnaire-list",
+    "questionnaire-detail",
+  ]);
+  const close = within(shown()).getByRole("link", { name: "Close" });
+  expect(shown().firstElementChild?.contains(close)).toBe(true);
+  expect(shown().textContent?.startsWith("Close")).toBe(true);
+  expect(close.parentElement?.tagName).toBe("P");
+  expect(close.parentElement?.className).toBe("pane-close");
+  expect(shown().querySelector(".page-links")).toBeNull();
+  expect(close.getAttribute("href")).toBe("/questionnaires");
+  expect(document.querySelector("tr.chosen")?.textContent).toContain(
+    "To decide",
+  );
+
+  // Finalized as drafted: the list is asked again and no longer holds it;
+  // the pane shows it as "Finalized" on green.
+  const before = lists(seen).length;
+  await userEvent.click(button("Finalize as drafted"));
+  const status = await within(shown()).findByText("Finalized");
+  expect(status.className).toBe("pill green");
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1),
+  );
+  expect(lists(seen).slice(before)).toEqual([
+    "GET /api/lender-questionnaires?status=waiting&limit=50",
+  ]);
+  expect(document.querySelectorAll("tr.chosen")).toHaveLength(0);
+  expect(within(screen.getByRole("table")).queryByText("To decide")).toBeNull();
+  expect(address()).toBe(`/questionnaires/${DRAFTED.id}`);
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
+
+  // "Close": the list alone again.
+  await userEvent.click(close);
+  await waitFor(() =>
+    expect(document.querySelector(".questionnaire-detail")).toBeNull(),
+  );
+  expect(address()).toBe("/questionnaires");
+  first.unmount();
+  queryClient.clear();
+
+  // What an address's `?status=` is read as, and that "Close" keeps it.
+  for (const [search, shownChoice, asked] of [
+    ["?status=all", "All", ""],
+    ["?status=finalized", "Finalized", "status=finalized&"],
+    ["?status=waiting", "Not finished", "status=waiting&"],
+    ["?status=proposed", "Not finished", "status=waiting&"],
+  ] as const) {
+    const again = stub({
+      [detailOf(NEW)]: () => json(200, DETAILS[NEW.id]?.()),
+    });
+    const view = renderWithAddress(
+      `/questionnaires/${NEW.id}${search}`,
+      staff("read_only"),
+    );
+    await screen.findByRole("heading", { name: LENDER, level: 2 });
+    expect(
+      (screen.getByLabelText("Status") as HTMLSelectElement).selectedOptions[0]
+        ?.text,
+      search,
+    ).toBe(shownChoice);
+    expect(lists(again.seen), search).toEqual([
+      `GET /api/lender-questionnaires?${asked}limit=50`,
+    ]);
+    expect(
+      within(shown()).getByRole("link", { name: "Close" }).getAttribute("href"),
+      search,
+    ).toBe(`/questionnaires${search}`);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // An empty list under "Not finished": nothing waits, and a link leads to
+  // every questionnaire. Under "All" the words are those of before.
+  stub({ [LIST]: () => json(200, page([])) });
+  renderWithAddress("/questionnaires", staff("read_only"));
+  const none = await screen.findByText("No questionnaire waits.", {
+    exact: false,
+  });
+  expect(none.textContent).toBe(
+    "No questionnaire waits. Show all questionnaires",
+  );
+  const all = within(none).getByRole("link", {
+    name: "Show all questionnaires",
+  });
+  expect(all.getAttribute("href")).toBe("/questionnaires?status=all");
+  await userEvent.click(all);
+  expect(await screen.findByText("No questionnaires to show.")).toBeTruthy();
+  expect(
+    screen.queryByText("No questionnaire waits.", { exact: false }),
+  ).toBeNull();
+  expect(address()).toBe("/questionnaires?status=all");
+});
+
+// protects=U4-24: the form that takes a questionnaire in waits behind a button and opens in place: it asks nothing until it is opened, the keyboard's place goes to its first field when it opens and to the button when it closes, and it keeps nothing once it is closed;
+// fails_when=the form or one of its fields is drawn when the page opens, the associations are asked before the button is pressed, a read-only person is offered the button, the form does not stand under the row of the filter and above the list, the button that opened it is still drawn beside it, the keyboard's place is not in Association once it is open or not on the button once it is closed, "Cancel" sends the command or keeps what was typed, the form stays open after a questionnaire was added, the payload differs from the one of before, or "Cancel" can be pressed while the command is on its way or its result is not known;
+// no_claim=requests are stubbed. The Escape key closes nothing, by the spec's known limits.
+test("the form that takes a questionnaire in waits behind its button", async () => {
+  const received = item(9, "new");
+  const opener = () =>
+    screen.queryByRole("button", { name: "Add questionnaire" });
+  const heading = () =>
+    screen.queryByRole("heading", { name: "New questionnaire", level: 2 });
+  const fields = [
+    "Association",
+    "Home",
+    "Lender",
+    "Received",
+    "Questions, one per line",
+  ];
+
+  // For each of the three roles: the button, and neither the form's
+  // heading nor a field of it, and no request for the associations. A
+  // read-only person has neither.
+  for (const role of ROLES) {
+    const { seen } = stub({});
+    const view = renderWithAddress("/questionnaires", staff(role));
+    await waitFor(() =>
+      expect(screen.getAllByRole("row").slice(1)).toHaveLength(5),
+    );
+    expect(heading(), role).toBeNull();
+    expect(document.querySelector(".questionnaire-form"), role).toBeNull();
+    for (const label of fields) {
+      expect(screen.queryByLabelText(label), `${role} ${label}`).toBeNull();
+    }
+    expect(screen.queryByRole("button", { name: "Cancel" }), role).toBeNull();
+    expect(seen(), role).toEqual([
+      "GET /api/lender-questionnaires?status=waiting&limit=50",
+    ]);
+    if (role === "read_only") {
+      expect(opener()).toBeNull();
+    } else {
+      // The button stands in the row of the filter, and is no form's own.
+      expect(opener()?.parentElement?.className, role).toBe("filters");
+      expect(opener()?.getAttribute("type"), role).toBe("button");
+    }
+    view.unmount();
+    queryClient.clear();
+  }
+
+  let answer: (() => Response | Promise<Response>) | null = null;
+  let list = [DRAFTED];
+  const { calls, seen } = stub({
+    [LIST]: () => json(200, page(list)),
+    [RECEIVE]: () => (answer ?? noAnswer)(),
+    [detailOf(received)]: () => json(200, detail(received)),
+  });
+  renderWithAddress("/questionnaires", staff("accountant"));
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1),
+  );
+  const asksAssociations = () =>
+    seen().filter((call) => call.startsWith("GET /api/associations?"));
+  expect(asksAssociations()).toEqual([]);
+
+  // Pressed: the form stands under the row of the filter and above the
+  // list, the button is not drawn, the associations are asked, and the
+  // keyboard's place is in Association.
+  await userEvent.click(opener() as HTMLElement);
+  const form = document.querySelector(".questionnaire-form") as HTMLElement;
+  expect(form.tagName).toBe("FORM");
+  expect(heading()).not.toBeNull();
+  expect(form.contains(heading())).toBe(true);
+  expect(form.previousElementSibling?.className).toBe("filters");
+  expect(form.nextElementSibling?.className).toBe("questionnaire-columns");
+  expect(form.closest(".questionnaire-columns")).toBeNull();
+  // One button has the name now: the form's own.
+  const add = screen.getAllByRole("button", { name: "Add questionnaire" });
+  expect(add).toHaveLength(1);
+  expect(add[0]?.getAttribute("type")).toBe("submit");
+  expect(document.querySelector(".filters button")).toBeNull();
+  const association = screen.getByLabelText("Association") as HTMLSelectElement;
+  expect(document.activeElement).toBe(association);
+  await waitFor(() => expect(association.options).toHaveLength(2));
+  expect(asksAssociations()).toEqual(["GET /api/associations?limit=200"]);
+  // The form's fields in order, and after its own button "Cancel".
+  expect(
+    Array.from(form.querySelectorAll("label")).map((label) =>
+      label.firstChild?.textContent?.trim(),
+    ),
+  ).toEqual(fields);
+  expect(
+    Array.from(form.querySelectorAll("button")).map((one) => one.textContent),
+  ).toEqual(["Add questionnaire", "Cancel"]);
+
+  // "Cancel": the form closes, nothing is sent, and the keyboard's place
+  // is on the button that opened it. The form is filled in whole first, so
+  // that its own button would send it: a "Cancel" that sent the command
+  // and closed the form would be seen here. With one field left empty the
+  // form refuses itself, and such a "Cancel" would send nothing.
+  await userEvent.selectOptions(association, ASSOCIATION.name);
+  const typedHome = screen.getByLabelText("Home") as HTMLSelectElement;
+  await waitFor(() => expect(typedHome.options).toHaveLength(3));
+  await userEvent.selectOptions(typedHome, "101");
+  fireEvent.change(screen.getByLabelText("Lender"), {
+    target: { value: "A lender that was typed" },
+  });
+  fireEvent.change(screen.getByLabelText("Received"), {
+    target: { value: "2025-03-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Questions, one per line"), {
+    target: { value: "One?\nTwo?" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(heading()).toBeNull();
+  expect(document.querySelector(".questionnaire-form")).toBeNull();
+  expect(document.activeElement).toBe(opener());
+  expect(await sentTo(calls, RECEIVE_PATH)).toEqual([]);
+  expect(seen().filter((call) => call.startsWith("POST"))).toEqual([]);
+
+  // Opened again it is empty: what was typed and chosen is gone.
+  await userEvent.click(opener() as HTMLElement);
+  for (const label of fields) {
+    expect(
+      (screen.getByLabelText(label) as HTMLInputElement).value,
+      label,
+    ).toBe("");
+  }
+  expect(document.activeElement).toBe(screen.getByLabelText("Association"));
+
+  // Filled in and sent, with no answer: "Cancel" is disabled while the
+  // command is on its way and while its result is not known.
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText("Association") as HTMLSelectElement).options,
+    ).toHaveLength(2),
+  );
+  await userEvent.selectOptions(
+    screen.getByLabelText("Association"),
+    ASSOCIATION.name,
+  );
+  const home = screen.getByLabelText("Home") as HTMLSelectElement;
+  await waitFor(() => expect(home.options).toHaveLength(3));
+  await userEvent.selectOptions(home, "101");
+  fireEvent.change(screen.getByLabelText("Lender"), {
+    target: { value: LENDER },
+  });
+  fireEvent.change(screen.getByLabelText("Received"), {
+    target: { value: "2025-03-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Questions, one per line"), {
+    target: { value: "One?\nTwo?" },
+  });
+  const cancel = () =>
+    screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
+  let release: (response: Response) => void = () => {};
+  answer = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  const own = screen.getByRole("button", {
+    name: "Add questionnaire",
+  }) as HTMLButtonElement;
+  await userEvent.click(own);
+  await waitFor(() => expect(own.disabled).toBe(true));
+  expect(cancel().disabled).toBe(true);
+  await userEvent.click(cancel());
+  expect(heading()).not.toBeNull();
+  // That call is refused, and the form can be used again.
+  release(refusal(409, "wrong_association"));
+  await waitFor(() => expect(own.disabled).toBe(false));
+  expect(cancel().disabled).toBe(false);
+  // The next call gets no answer, and the list cannot be read again: the
+  // result is not known, and "Cancel" stays disabled.
+  answer = noAnswer;
+  let listFails = true;
+  const failing = stub({
+    [LIST]: () =>
+      listFails ? json(500, { detail: "down" }) : json(200, page(list)),
+    [RECEIVE]: () => (answer ?? noAnswer)(),
+    [detailOf(received)]: () => json(200, detail(received)),
+  });
+  await userEvent.click(own);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The result is not known. The list could not be refreshed.Refresh the list",
+  );
+  expect(cancel().disabled).toBe(true);
+  expect(own.disabled).toBe(true);
+  await userEvent.click(cancel());
+  expect(heading()).not.toBeNull();
+  listFails = false;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh the list" }),
+  );
+  await waitFor(() => expect(cancel().disabled).toBe(false));
+
+  // Success: one command with the payload of before, the form is closed,
+  // the new questionnaire is shown at its address and is a row of the
+  // list, and the keyboard's place is on the button.
+  answer = () => {
+    list = [{ ...received, question_count: 2 }, DRAFTED];
+    return executed({ questionnaire_id: received.id });
+  };
+  const sentBefore = (await sentTo(failing.calls, RECEIVE_PATH)).length;
+  await userEvent.click(own);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  const sent_ = (await sentTo(failing.calls, RECEIVE_PATH)).slice(sentBefore);
+  expect(sent_.map((one) => one.payload)).toEqual([
+    {
+      association_id: ASSOCIATION.id,
+      unit_id: UNIT.id,
+      lender_name: LENDER,
+      received_date: "2025-03-10",
+      questions: ["One?", "Two?"],
+    },
+  ]);
+  expect(heading()).toBeNull();
+  expect(document.querySelector(".questionnaire-form")).toBeNull();
+  expect(address()).toBe(`/questionnaires/${received.id}`);
+  expect(within(shown()).getByText("Not drafted yet.")).toBeTruthy();
+  expect(screen.getAllByRole("row").slice(1)).toHaveLength(2);
+  expect(document.querySelector("tr.chosen")?.textContent).toContain("New");
+  await waitFor(() => expect(document.activeElement).toBe(opener()));
+  expect(opener()).not.toBeNull();
 });

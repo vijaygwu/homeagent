@@ -738,19 +738,21 @@ test("the invoice inbox says what it said before the look", async () => {
     [`GET /api/invoice-emails/${PROPOSED.id}`]: () => json(200, PROPOSED),
     [`GET /api/invoice-emails/${HANDED.id}`]: () => json(200, HANDED),
   });
-  renderAt("/invoices", <App />);
+  // The answer holds an email of every state, so the page is drawn with
+  // every email asked for.
+  renderAt("/invoices?status=all", <App />);
 
   expect(await screen.findByText("Invoice GW-1005")).toBeTruthy();
   const list = [
     "Invoice inbox",
-    "Associations",
     "Status",
-    "All",
+    "Not finished",
     "New",
     "To decide",
     "Needs a person",
     "Approved",
     "Rejected",
+    "All",
     "Received",
     "From",
     "Subject",
@@ -777,18 +779,20 @@ test("the invoice inbox says what it said before the look", async () => {
     "Rejected",
     "Load more",
   ];
-  expect(mainText()).toBe(
-    [...list, "Choose an email to see it here."].join(""),
-  );
+  // With no email in the address the list stands alone: no pane, and no
+  // words in its place.
+  expect(mainText()).toBe(list.join(""));
+  expect(mainText()).not.toContain("Associations");
+  expect(mainText()).not.toMatch(/Open|Waiting/);
 
-  // The proposal, with the agent's coding and the two buttons.
-  await userEvent.click(
-    screen.getByRole("button", { name: "Invoice GW-1002" }),
-  );
+  // The proposal, with the agent's coding and the two buttons. The pane
+  // begins with "Close".
+  await userEvent.click(screen.getByRole("link", { name: "Invoice GW-1002" }));
   await screen.findByRole("heading", { name: "Invoice GW-1002" });
   expect(mainText()).toBe(
     [
       ...list,
+      "Close",
       "Invoice GW-1002",
       "From",
       FROM,
@@ -820,13 +824,12 @@ test("the invoice inbox says what it said before the look", async () => {
   );
 
   // An email that needs a person.
-  await userEvent.click(
-    screen.getByRole("button", { name: "Invoice GW-1003" }),
-  );
+  await userEvent.click(screen.getByRole("link", { name: "Invoice GW-1003" }));
   await screen.findByRole("heading", { name: "Invoice GW-1003" });
   expect(mainText()).toBe(
     [
       ...list,
+      "Close",
       "Invoice GW-1003",
       "From",
       FROM,
@@ -1432,4 +1435,58 @@ test("the statements page says what the money pages give it, on each of its four
   const main = screen.getByRole("main");
   expect(main.querySelector("p.page-links, h2.association-name")).toBeNull();
   expect(main.textContent).not.toContain("Abbott Townhomes");
+});
+
+// --- No link under a title that the side navigation has -------------------
+// (docs/specs/u4-what-waits-first.md, U4-38)
+
+type Entry = { name: string };
+type FileSystem = {
+  readFileSync(path: string, encoding: "utf8"): string;
+  readdirSync(path: string, options: { withFileTypes: true }): Entry[];
+};
+const node = globalThis as unknown as {
+  process: {
+    cwd(): string;
+    getBuiltinModule(name: "node:fs"): FileSystem;
+  };
+};
+
+// protects=U4-38 and look rule 4: under its title a page has a line of links only where neither the tabs nor the side navigation has the link, or for a link back to the list the page is a part of: the line is written in five pages and in no other;
+// fails_when=a sixth file of the pages or of the shell writes `page-links`, as when the line "Associations" is put back under the title of the Audit log, the Invoice inbox or the Lender questionnaires, or one of the five no longer writes it;
+// no_claim=the sources are read as text: a class put together another way would not be seen. Which links each of the five holds is held by those pages' own tests.
+test("a line of links under a title is written in five pages and in no other", () => {
+  const files = node.process.getBuiltinModule("node:fs");
+  const web = node.process.cwd();
+  const sources = ["src/pages", "src/shell"].flatMap((folder) =>
+    files
+      .readdirSync(`${web}/${folder}`, { withFileTypes: true })
+      .map((entry) => entry.name)
+      .filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
+      .map((name) => `${folder}/${name}`),
+  );
+  // Every page and the shell are read.
+  expect(sources.length).toBeGreaterThan(20);
+  for (const name of [
+    "pages/AuditLog.tsx",
+    "pages/InvoiceInbox.tsx",
+    "pages/Questionnaires.tsx",
+    "shell/Shell.tsx",
+  ]) {
+    expect(sources).toContain(`src/${name}`);
+  }
+  const writers = sources
+    .filter((path) =>
+      /\bpage-links\b/.test(files.readFileSync(`${web}/${path}`, "utf8")),
+    )
+    .sort();
+  expect(writers).toEqual([
+    "src/pages/BoardPacket.tsx",
+    "src/pages/BoardPackets.tsx",
+    "src/pages/BoardReports.tsx",
+    "src/pages/Vendor.tsx",
+    "src/pages/Work.tsx",
+  ]);
+  // The scan sees what it looks for: the line as a page writes it.
+  expect(/\bpage-links\b/.test('<p className="page-links">')).toBe(true);
 });
