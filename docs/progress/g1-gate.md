@@ -15,8 +15,53 @@ The code is in five commits, `ff54388` to `313d784`. Every commit after `313d784
 - 2026-11-28: The first run of the whole suite side by side, `make test JOBS=4`: exit 0, with the memory of the project's containers under half of what Docker is given, so the build went on. Then `make test JOBS=2`: exit 0. See "The default" and "Every run of the suite".
 - 2026-11-28: By command: the copies after six and then two workers, the five refused arguments, `make test JOBS=`, and `scripts/test_db.sh 4` with a session held open in one copy and again with it closed (G1-4, G1-11).
 - 2026-11-28: The runs with a temporary change, each restored: a test that ends its worker, a worker ended when its collection is done, a misspelt marker, the first test of each worker failing under `make check`, and one marked test failing (G1-9, G1-10).
+- 2026-11-28: G1-11: `make test` interrupted by `SIGINT` to the process group of make; the run's container was left up and was stopped by hand; the next `make test` exit 0. Then `make test JOBS=1`: exit 0, `2034 passed in 2621.43s`, and the cluster held `homeagent_test` and no copy.
 
-The runs' figures and each criterion's commands are added below as the runs are made.
+The criteria, the seven claims, the paired gates, the gate of G1-13 and the production check are added below when their runs are made.
+
+## The default: what Docker is given, the memory, and the two runs (G1-2)
+
+`docker info --format '{{.NCPU}} {{.MemTotal}}'` printed `12 8319172608`: 12 processors and 8,319,172,608 bytes, which is 7,934 MiB, or 7.75 GiB. Half of it is 3,967 MiB. No setting of Docker was changed.
+
+Memory was read with `docker stats --no-stream` every 10 seconds for the whole of a run and summed over the running containers of the Compose project `homeagent-g1`, found by the label Compose gives them: the database, the run's `tools` container, and in the last minute of `make test` the `web` container. The highest sum is a reading and not a peak: a higher moment between two samples is not seen.
+
+| Run | The server's time | The count's line | Memory |
+|---|---|---|---|
+| `make test JOBS=4`, started 14:44:21, exit 0 in 890 seconds | 862 seconds: the copies 1, `scripts/test_server.sh` 861. pytest: `2006 passed in 807.93s (0:13:27)`, then `28 passed, 2006 deselected in 44.90s` | `server tests: 2034 collected, 2006 passed side by side, 28 passed one after another` | 89 samples. Highest sum 2,284 MiB, while the server's tests ran: the `tools` container 2,042 and the database 242. That is 29 percent of what Docker is given |
+| `make test JOBS=2`, started 14:59:38, exit 0 in 1,440 seconds | 1,414 seconds: the copies 1, `scripts/test_server.sh` 1,413. pytest: `2006 passed in 1360.51s (0:22:40)`, then `28 passed, 2006 deselected in 45.19s` | the same line | 144 samples. Highest sum 1,666 MiB, while the `web` container ran the screens' tests. While the server's tests ran, 140 samples, the highest was 1,443 MiB: `tools` 1,229 and the database 214 |
+
+Both runs were made while two other projects, `homeagent-c1` and `homeagent-m4-6-2`, each ran its own server tests on the laptop, in a `tools` container that `docker ps` named before and after. So neither time is a time on a quiet laptop: see "The time".
+
+**The stop was not reached.** The run at 4 read 2,284 MiB, under half of what Docker is given, and no process was killed for memory. Over all eight runs at 4 workers that ran the first phase to its end, the highest reading was 2,527 MiB, 32 percent, in the run with the misspelt marker. Two gates at once are in G1-14. So the default stays 4, as the spec has it.
+
+## Every run of the suite
+
+Every run of the whole suite the build made, in the order made, with none left out. All ran the code of `313d784`. "Server" is the server's time: the seconds `scripts/test_db.sh` printed for the copies and the check, and the seconds `scripts/test_server.sh` printed. "Memory" is the highest sum of the samples, in MiB, with their number. The count's line, where one was printed, was `server tests: 2034 collected, 2006 passed side by side, 28 passed one after another` unless the row says otherwise.
+
+Runs with no temporary change in them:
+
+| # | Command | Started | Exit | Wall | Workers | pytest's own lines | Count | Server | Memory |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `make test JOBS=4` | 14:44:21 | 0 | 890 s | 4 | `2006 passed in 807.93s`; `28 passed, 2006 deselected in 44.90s` | the line | 1 + 861 | 2,284 (89) |
+| 2 | `make test JOBS=2` | 14:59:38 | 0 | 1,440 s | 2 | `2006 passed in 1360.51s`; `28 passed, 2006 deselected in 45.19s` | the line | 1 + 1,413 | 1,666 (144); 1,443 while the server's tests ran |
+| 9 | `make test`, interrupted on purpose (G1-11) | 16:25:56 | 130 | 44 s | 4 | `4 workers [2006 items]`, then the signal | none | not printed | not sampled |
+| 10 | `make test`, the next one | 16:27:07 | 0 | 925 s | 4 | `2006 passed in 849.18s`; `28 passed, 2006 deselected in 44.30s` | the line | 1 + 902 | 2,392 (93) |
+| 11 | `make test JOBS=1` | 16:42:46 | 0 | 2,650 s | none | `2034 passed in 2621.43s (0:43:41)` | none, by design | 0 for the check; pytest 2,621 | 1,434 (265) |
+
+Runs with a temporary change, each restored after it:
+
+| # | Command and change | Started | Exit | Wall | pytest's own lines | Count | Server | Memory |
+|---|---|---|---|---|---|---|---|---|
+| 3 | `make test`, G1-9 (c): a test ends its worker | 15:25:43 | 2 | 34 s | `1 failed, 24 passed in 12.54s` | not reached | 0 + 18 | 984 (4) |
+| 4 | `make test`, G1-9 (d): a worker ends when its collection is done | 15:26:28 | 2 | 69 s | `no tests ran in 4.13s`; `28 passed, 2006 deselected in 44.50s` | `server tests: REFUSED: 2034 tests were collected, and 0 passed side by side and 28 one after another` | 0 + 55 | 901 (7) |
+| 5 | `make test`, G1-10: a marker misspelt | 15:27:51 | 2 | 841 s | `1 failed, 2005 passed, 4 errors in 819.97s` | not reached | 0 + 825 | 2,527 (84) |
+| 6 | `make check`, G1-9 (a): the first test of each worker fails | 15:42:08 | 2 | 875 s | `4 failed, 2002 passed in 845.24s` | not reached | 0 + 852 | 2,494 (88) |
+| 7 | `make test`, G1-9 (b): one marked test fails | 15:56:53 | 2 | 852 s | `2006 passed in 782.58s`; `1 failed, 27 passed, 2006 deselected in 42.63s` | not reached | 0 + 833 | 2,093 (86) |
+| 8 | `make test`, G1-10: every marker out | 16:11:14 | 0 | 871 s | `2034 passed in 832.67s`; `2034 deselected in 2.00s`, exit 5 | `server tests: 2034 collected, 2034 passed side by side, 0 passed one after another` | 0 + 842 | 2,291 (88) |
+
+In every run that reached them, ruff printed `All checks passed!` and `433 files already formatted`, mypy `Success: no issues found in 433 source files`, and the screens' part of `make test` 371 Vitest tests passed in 28 files.
+
+**What else was running on the laptop.** `docker ps` was read before and after every run. For runs 1 to 11 it named, each time, a `tools` container of `homeagent-c1` and one of `homeagent-m4-6-2`, each running its own project's server tests one after another; during runs 6 and 7 also the browser tests of `homeagent-c1`; and during a part of run 11 a `tools` container of `homeagent-m4-5-1`. The stack of `homeagent` itself was up throughout, at rest. So no time above is a time on a quiet laptop.
 
 ## Where the code differs from the spec's "Current State"
 
@@ -62,6 +107,22 @@ Twenty test functions, 28 tests, in thirteen files: the table of "The tests mark
 **Not marked in those files**, as the spec has it, and named in the test of G1-8: `test_unbalanced_entry_cannot_commit`, `test_lines_cannot_be_added_to_a_posted_entry` and `test_database_refusal_inside_a_command_keeps_the_audit_entry` of `ledger/tests/test_real_commit.py`, which start no thread, and `test_trial_balance_is_one_moment_of_the_database` of `ledger/tests/test_close_real_commit.py`, whose thread is held only to the limit of 30 seconds.
 
 **No other test was marked, and no test was made safe under rule 2:** no test failed in a side-by-side run that had no temporary change in it. See "Findings".
+
+## Findings
+
+**No test failed in a side-by-side run that had no temporary change in it.** So rule 4 was never called on: no test was made safe, none was marked beyond the table, and no test file was changed but the thirteen. The failures the build saw were the ones it made, in the runs of G1-9 and G1-10, and each is recorded under its criterion.
+
+What the build found that the spec does not say, or says otherwise:
+
+1. **Today's order is not file by file**, and what keeps a rolled-back test from meeting committed rows side by side is a property of the suite that nothing checks. See "Where the code differs from the spec's Current State". This is the finding to read first.
+2. **pytest can exit 0 having run nothing, and did.** In G1-9 (d) a worker died when its collection was done; pytest printed `no tests ran in 4.13s` and exited 0. Only the count stopped the gate. The count is not a belt beside braces here.
+3. **The first phase prints no "deselected".** Under xdist the line reads `4 workers [2006 items]` and then `2006 passed`. That 28 were left for the second phase is read from the two numbers and from the count's line, not from a word of pytest's.
+4. **A misspelt marker fails the gate, but only after the first phase has run.** Under xdist an error in a worker's collection is reported at the end and does not interrupt, so the gate takes its 14 minutes to say so. The collection of step 2 does not catch it, since the spec gives that line no `--strict-markers`.
+5. **An interrupted run leaves its container running, with its tests.** `SIGINT` to the process group of `make`, with no terminal, ended make and the Compose client; the `tools` container went on, with a session in each copy, and `scripts/test_db.sh` then refused the next run with its line. `docker stop <its name>` cleared it in 3 seconds. With a real terminal, Ctrl-C may reach the container; that was not tried.
+6. **A session left in `homeagent_test` itself gets Postgres's message and not the script's line.** The drop of `homeagent_test` is line 9 of the script, which the spec keeps unchanged. A run interrupted in its second phase, or a `JOBS=1` run interrupted anywhere, leaves its session there. This was read in the script and not tried. See decision log `0051`, item 5.
+7. **In the run at 2 workers the project's highest reading was not the server's tests.** It was 1,666 MiB while the `web` container ran Biome, `tsc` and Vitest; the highest while the server's tests ran was 1,443 MiB. At 4 workers the highest reading was taken while the server's tests ran, in every run.
+8. **The 28 thread tests passed beside the others, once.** In the run of G1-10 with every marker out they ran in the workers, on a laptop where two other projects were running their own server tests, and all passed. One run shows nothing about a starved thread, which would pass too: that is why they are marked. They stay marked.
+9. **The server's time depends on what else the laptop runs.** With two or three other projects running their own server tests, a run at 4 workers took 825 to 902 seconds in `scripts/test_server.sh`, the sum of the tests' own times was 2,925 seconds in the first run, and the slowest file took 284 seconds. See "The time".
 
 ## The deliberate breaks
 
