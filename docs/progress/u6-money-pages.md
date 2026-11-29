@@ -1,0 +1,482 @@
+# Screens piece 6: the money pages in the accountant's layout, progress
+
+Spec: `docs/specs/u6-money-pages.md`. Branch: `u6-money-pages`, cut from `main` at `ec01e7e`. Built by one agent in its own worktree, `homeagent-u6`, with its own two Compose projects. No other checkout was read, no website was opened, and nothing calls a model: `ANTHROPIC_API_KEY` is empty in `.env` and was exported empty in every shell that ran a make or a Compose command. Choices the spec left open are in `docs/decision-logs/0060-u6-choices.md`.
+
+This file is kept up to date as the work goes, so that the work can be picked up from it.
+
+## Where it stands
+
+The code and its tests are committed, `51a880e`, with the decision log and this file. The deliberate breaks are made and recorded. What is left: the gates from a clean state, and the photographs they write. Nothing of them is written here yet.
+
+## Steps
+
+- 2026-11-29: Read the brief, `CLAUDE.md`, the spec twice, the look spec, `m1-7-bank-reconciliation.md`, the parts of `m1-8-budgets-statements.md` on the four statements, their endpoints and their page, the progress file of `u2`, and of `u3-one-set-of-words.md` the lines that name this piece's files. What was read of the code is under "What was read".
+- 2026-11-29: The gate on the untouched branch point, `ec01e7e`, to take the packet's photographs before any change: `make up` and `make check`, exit 0 in 1,272 seconds together. `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`, 514 screen tests in 32 files, 43 browser tests and the close desk's one, 37 photographs. `07-packets` and `08-packet` were copied to `var/look-before/`, with `28` and `29` and the four of the two pages, and one packet was photographed whole by a one-off script: see "The packet, before and after".
+- 2026-11-29: The test of the rules a packet and the close desk are drawn by, with its four digests taken from the style sheet as it was on `ec01e7e` (`225c290`). The style sheet had not been edited: `git status` named `web/src/styles.test.ts` alone when the digests were read.
+- 2026-11-29: `money.ts` and `dates.ts` with their tests (`d4b5009`).
+- 2026-11-29: The four answers of `Statements.test.tsx` moved to `web/src/test/statements.ts`, and `statementTables.test.tsx` with the eight tests that hold the shared tables (`99cad71`).
+- 2026-11-29: The two pages, `MonthControl.tsx`, `statementSheets.tsx`, the style sheet, and the tests of both pages, of the style sheet, of the pills and of the look (`d002791`). Scratch photographs were looked at while the style sheet was written: see "What the scratch photographs changed". The style sheet has not changed since that commit.
+- 2026-11-29: Five comments (`3235c6d`).
+- 2026-11-29: The browser files: the new one, the six photographs, and the edits to five (`e5a91c4`). Each was run against the world the first gate left, but for the two that issue commands, `board-packet.spec.ts` and the close desk's own, whose changed lines a scratch file ran on that world.
+- 2026-11-29: What Chromium repeats on a printed page, from PDFs: see "Three things the spec could not try".
+- 2026-11-29: The packet photographed again on the same world, after the style sheet's last edit: byte for byte the photographs of before.
+- 2026-11-29: The 41 deliberate breaks of the spec's table on `e5a91c4`. What they found was put right (`b306732`); then fifteen breaks of the build's own, and what those found (`51a880e`): see "Deliberate breaks".
+- 2026-11-29: The decision log and this file. Then the gates from a clean state: see "The gates".
+
+## The acceptance criteria
+
+Each row passed on `51a880e` before the gates: the rows of Vitest in the `web` service, 556 tests in 33 files, and the browser rows against the world the first gate left. The gates from a clean state are still to run.
+
+| Criterion | Where it is shown |
+|---|---|
+| U6-1 Money | `web/src/money.test.ts`: "a figure of a table is in parentheses when negative, and a dash when zero", "a figure of the sum writes a zero out, and a negative in parentheses", "neither writes a minus sign, a dollar sign or an empty text", "addCents adds whole cents and refuses what cannot be held exactly" |
+| U6-2 Days | `web/src/dates.test.ts`: "a day in full has the month's whole name, and what is no day is left as it is", "the days between two days are counted from their texts"; the file's own test that `dates.ts` names no `Date` passes unchanged |
+| U6-3 The sum | `Bank.test.tsx`: "the reconciliation is a sum that ends in the difference the server sent" |
+| U6-4 The state and the verdict | `Bank.test.tsx`: "the state and the verdict stand under the sum, inside its card", which also reads the four sources for a calendar object |
+| U6-5 The three lists | `Bank.test.tsx`: "three lists explain the sum, before the statement, each with its count, its days and its total", "an item dated after the month's last day has no days, and no figure has a minus sign" |
+| U6-6 The statement | `Bank.test.tsx`: "the statement lists every line, counts them and adds them up" |
+| U6-7 The statement's proof | `Bank.test.tsx`: "one line under the statement says that it adds up, or that it does not" |
+| U6-8 The month and the addresses | `Bank.test.tsx`: "the month's links carry the account shown, and neither stands at its end of the ledger", "the Trial balance, the Bank page and the Statements page choose a month the same way", and the two tests of today that read `?account=` and `?period=` and the requests |
+| U6-9 The tabs | `Statements.test.tsx`: "the four statements are tabs with addresses, and Back returns to the statement before", "the tabs are there once the periods are known, whatever the statement does" |
+| U6-10 The headings | `Statements.test.tsx`: "each statement has its heading and its lines, in words" |
+| U6-11 The balance sheet, side by side | `Statements.test.tsx`: "shows the balance sheet of the latest closed month, the funds side by side", "the balance sheet says what its total is, has one verdict, and takes one fund or three", `test_statements_page_views` |
+| U6-12 Cell for cell | `statementTables.test.tsx`: "the page's balance sheet holds the shared tables' figures cell for cell", for three answers |
+| U6-13 The three other statements | `Statements.test.tsx`: "the three other statements keep their shape", and the seven tests of today that draw them |
+| U6-14 One way of writing money | `money.test.ts`: "the money pages and their files do not name formatCents"; `Bank.test.tsx`: "no figure of the Bank page has a minus sign or a dollar sign, and none is left empty"; `Statements.test.tsx`: "no figure of the Statements page has a minus sign or a dollar sign, and none is left empty" |
+| U6-15 A packet of version 1 is as it was | `BoardPacket.test.tsx`, three comments changed and no other line, `test_packet_page_sections` among its tests; `server/packets/tests/`, unchanged, in the gate; `web/e2e/board-packet.spec.ts`, which reads the packet's balance sheet as two tables; the first eight tests of `statementTables.test.tsx`; `statementTables.tsx` as it was from its first `import` on |
+| U6-16 The words | `look.test.tsx`: "the bank reconciliation page says what the money pages give it", "the statements page says what the money pages give it, on each of its four tabs"; its five other tests as they were |
+| U6-17 The style sheet | `styles.test.ts`: "the rules that name a statement / a verdict / a packet's own page / what the close desk shares are as they were", "every rule of the money pages begins with its page's class, and names no class of a packet", "a sheet's totals have a single rule above and a double rule under, in the ink", "on paper a statement has no title, no tabs and no row of the month, and a sheet's foot is not repeated"; the tests of today for the colours, the cards that scroll and the three rules naming `.statement` |
+| U6-18 The pills | `pills.test.tsx`, with two lines and one comment changed |
+| U6-19 The sum in the world | `web/e2e/zz-money-pages.spec.ts`: "the reconciliation of both accounts is a sum of the world's figures, with its rules over the figures" |
+| U6-20 The Bank page's own browser file | `web/e2e/bank.spec.ts` |
+| U6-21 The Statements page's own browser file | `web/e2e/statements.spec.ts` |
+| U6-22 The balance sheet in the world | `zz-money-pages.spec.ts`: "the balance sheet holds the funds side by side with a total, and a tab has an address" |
+| U6-23 Paper | `zz-money-pages.spec.ts`: "on paper a statement is its heading, its lines and its table, under the association's name" |
+| U6-24 A small window | `zz-money-pages.spec.ts`: "at 390 by 844 the two pages fit the window, and the balance sheet scrolls inside its card" |
+| U6-25 Photographs | `web/e2e/zz-look.spec.ts`: "photographs the two money pages", and "leaves every photograph of the list in var/look" |
+| U6-26 The other browser files | `web/e2e-close/close-desk.spec.ts`, `zz-association-in-view.spec.ts` and `board-packet.spec.ts` with the edits rule 4 names; every other browser file unchanged; `web/src/closeDeskFiles.test.ts` unchanged |
+| U6-27 The gates | "The gates", below. `git diff ec01e7e --stat` names nothing under `server/`, `db/` or `scripts/`, nor `web/openapi.json`, `web/src/api/`, `web/package.json`, `web/package-lock.json`, `board-packet-v1.sample.json`, the `Makefile`, a Compose file, a Dockerfile, a spec or `CLAUDE.md`; `statementTables.tsx` and `BoardPacket.test.tsx` differ in comments alone |
+
+## Three things the spec could not try
+
+The brief asks that these be tried early and reported plainly. All three hold.
+
+1. **The rules are drawn where a table collapses its borders, and a browser test can read them.** Looked at in scratch photographs at three device pixels to a pixel, before the browser test was written: in the sum a line of 2px in the ink stands above the figure of "Adjusted bank balance" and of "Difference" and not above their words, and under the figure of "Difference" two lines of 1px with 1px between them; the same under "Total" of each list and of the statement, under "Total assets" and "Total liabilities and fund balance", and under "Net income". The 2px top border wins over the 1px bottom border of the cell above it, as the spec expected. What Chromium computes for a cell is the cell's own border, as it was given, not the one that wins where two meet: for the figure of "Difference" `2px solid rgb(19, 35, 63)` above and `3px double rgb(19, 35, 63)` under, for its label `1px solid rgb(227, 232, 239)` above, which is the foot's own rule in `--line`, and for the label of "Adjusted bank balance" `0px none`. So the browser test holds each figure's own top and bottom border, and that the top one is wider than the bottom border of the cell above it (decision log `0060`, item 33). One thing the photographs changed: a double rule under the last row of a table that ended its card stood on the card's own edge, and the card's round corner cut its end; a sheet that ends its card now has 10px under it (item 27).
+2. **The style sheet's test can make its digests.** `process.getBuiltinModule("node:crypto")` is there in the `web` service's Node, reached as the file reaches `node:fs`, and `createHash("sha256")` gives the four digests. They were taken from the style sheet as it is on `ec01e7e`: the test was written first, with empty digests, and run, and `git status` named `web/src/styles.test.ts` and no other file. It read 17, 3, 30 and 9 rules for the four groups, which are the rules the spec's table names, one for one. The digests: a statement `b7972f37…dbbdd5733`, a verdict `2b3fff1b…5216f75b`, a packet's own page `300ebf4b…25a144e6`, what the close desk shares `12f68fa2…9857cf5ec`.
+3. **What Chromium repeats on each printed page.** Owners' balances by age of `assoc-001` for February, 198 rows, was printed to a PDF by a one-off script (`page.pdf`, Letter, ten pages) and the pages were looked at. As built: the table's heading row stands at the head of every page, the row "Total" once, under the last unit on the tenth page, with its two rules, and "Agrees with the books" under it; the first page holds the association's name, the statement's heading, its two lines and the two counts above the table, and no title, no tabs and no field. With the rule taken out, so that the foot is a table's foot again: **Chromium repeats the row "Total" at the foot of every page**, the first page among them, where it stands under the seventeenth unit as if it were that page's total. So the rule is needed, and does what the spec says. Not looked at: any browser but Chromium, and paper itself.
+
+## The packet, before and after
+
+**A packet looks as it did.** Three things show it.
+
+- **The gate's own photographs.** `07-packets` and `08-packet` of the gate on `ec01e7e` are in `var/look-before/`. The gate on the branch is still to write its pair.
+- **One packet photographed whole, on one and the same world.** A one-off Playwright script under `var/u6/once/`, not committed, signs in as the admin, opens the first packet of the list of `assoc-001` and sends nothing else: February 2025, version 3 of 3, prepared by `manager1@example.com`. It photographed that packet whole at 1440 wide, 9,693 pixels tall, before the first edit to the style sheet, as `var/look-before/packet-whole-before.png`, and again after the last, on the world the first gate had left, as `packet-whole-after.png`. **The two files are the same, byte for byte** (SHA-256 `f96166c2…2cbf9f41`). Run twice in a row before any edit, the script had written the same bytes twice, so equal bytes mean equal pictures. The photograph was looked at: the cover, the summary's two tables, the balance sheet fund by fund with "As of 2025-02-28" and each fund's "In balance", the income statement against the budget with its differences under a minus sign, the owners who owe, the unpaid bills by fund, the two bank reconciliations and the payments made, to the three lines of totals under the last table.
+- **The same packet under print media, and the two windows.** A second one-off script took the list of the packets and the packet as the window shows them, as `07` and `08` are taken, and the packet whole under print media, before and after, on the same world. Each pair is the same byte for byte: the list `48a87b9d…e3eaac5f`, the packet's window `0908b4c0…d8c88bc0`, the packet on paper `414f431e…c9221636`. The two windows of before are also, byte for byte, the gate's own `07-packets` and `08-packet`.
+
+The close desk shares two classes with the Bank page. Its page as it stands after its month is closed was photographed whole with the style sheet of `ec01e7e` put into the tree for the moment, and with the branch's, on the same world: the same bytes (`5a13f528…caef63d`). That state of the desk draws no summary of four figures and no table of bank lines; the state that does, photograph `28`, can only be compared between two gates. The gate on the branch is still to write it.
+
+With these stand the four digests of U6-17, for the rules that name a class of a packet or of the close desk, and the style sheet's diff against `ec01e7e`, which is seven lines taken out, each `.statement-receivables` in a list, one block of rules added before the small windows' blocks and one at the end of the block for paper, and nothing else: `git diff ec01e7e -U0 -- web/src/styles.css` has nine hunks, seven of one line taken out and two of lines added.
+
+## What the scratch photographs changed
+
+Both pages were photographed by scratch files while the style sheet was written, wide, at 390 by 844, under print media and enlarged. Three things were changed for what they showed:
+
+- The double rule under a table's last row stood on its card's edge. A sheet that ends its card has 10px under it.
+- At 390 by 844 an entry's memo stood a word to a line, seven lines to a row, and the amount was out of view. A cell of free text keeps a least width, and the list scrolls inside its card.
+- The sum's figures stood at the far right of a card 1,100px wide, far from their words. The sum's table is at most 34rem wide.
+
+## What was read
+
+Read whole before the first change: `CLAUDE.md`; the spec, twice; the look spec; `docs/specs/m1-7-bank-reconciliation.md`; `docs/progress/u2-bills-trial-balance.md`; of the screens `money.ts`, `dates.ts` and their tests, `pages/Bank.tsx` and `Bank.test.tsx`, `pages/Statements.tsx` and `Statements.test.tsx`, `pages/statementTables.tsx`, `styles.test.ts`, `test/helpers.tsx`, `test/setup.ts`; of the browser files `bank.spec.ts`, `statements.spec.ts`, `zz-look.spec.ts`, `zz-bills-trial-balance.spec.ts` and `zz-staff.ts`. Read in part or by search: `docs/specs/m1-8-budgets-statements.md` (the four statements, their endpoints and their page), `docs/specs/m1-5-world-bank.md` (the bank's events), `docs/specs/u3-one-set-of-words.md` (the lines that name this piece's files), `styles.css` (the first block, the pills, the cards and tables, the bank's and the statements' rules, Mine and All, the rules that stand after the pages', the small windows and paper), `pages/TrialBalance.tsx`, `Today.tsx`, `CloseDesk.tsx`, `BoardPacket.tsx` and its test, `packetText.ts`, `Work.tsx`, `Documents.tsx`, `look.test.tsx`, `pills.test.tsx`, `closeDeskFiles.test.ts`, the generated types of the two pages' answers, the `Makefile`, `docker-compose.yml`, the two Playwright configs, and of the browser files `board-packet.spec.ts`, `zz-association-in-view.spec.ts`, `zz-navigation.spec.ts`, `zz-portal-mock.ts` and the close desk's own. Nothing under `server/` was read but by the spec's own account of it.
+
+## Where the code differed from the spec's Current State
+
+Every line the spec gives for `main` at `d0a9767` is the line of `ec01e7e`: `git diff d0a9767 ec01e7e` names four files, all under `docs/`. Each place was as the spec says. What differs:
+
+1. **The look spec holds none of the seven amendments.** The spec says the founder's session makes them "in the commit that holds this spec". `docs/specs/d1-look-of-the-screens.md` at `ec01e7e` names `u6` nowhere. The build does not change that file, and did not.
+2. **`Statements.test.tsx:25`, the constant `ASSOCIATION_ID`.** Rule 4 names what moves with the four answers: the types, `ASSOCIATION` at `:33`, `period` and `FISCAL_YEAR`. `ASSOCIATION` is made of `ASSOCIATION_ID`, which the test's own addresses use as well. It moved with the answers, and the test takes it from the new file: a constant a moved answer needs.
+3. **`getByLabelText("Statement")` finds the tabs.** The `nav` is named by an `aria-label`, so the query that found the field now finds the `nav`. No test of the build uses it; `Statements.test.tsx:975` looks for the `nav` by its role, as rule 4 says. It is said here for whoever writes a test of that page next.
+4. **The pills' comment at `:396`.** Rule 4 has it changed "since one field is left". It also said that the statement is drawn inside one element "so that a wide table scrolls inside it", which is no longer so: the owners' table scrolls inside a card of its own. That clause went with the same edit.
+5. **The estimate.** The spec expected about 45 new Vitest tests; there are 42.
+
+## Edits to existing tests
+
+Every change to an existing test, by the lines of `ec01e7e`, which are the lines of `d0a9767` the spec's rule 4 gives. Each is one rule 4 names, or an import, a constant, a helper or a comment that follows such an edit, and each of those is marked. No test was weakened, skipped or deleted, no assertion of a shared table was dropped (each moved to `statementTables.test.tsx`: see the next section), and no validator, timeout, threshold, snapshot or suppression was touched. The reasons (a) to (g) are those of rule 4.
+
+**`web/src/pages/Bank.test.tsx`**, the page's own file. Its ten tests keep their names and what they protect.
+
+1. `:2`, `:5`, `:16`: imports, for the new tests: the type `ReactNode`, `queryClient`, the sources of the four files as text, `Statements` and `TrialBalance`. *Follows the new tests.*
+2. `:49-57`: `period` gives January and March the 31st and February the 28th, with a comment above it that says so (e).
+3. `:159-167`: `summary` reads the rows of the table "Reconciliation" as pairs of words and figure (a). After it two helpers, `cardOf` and `lineCounts`, which read a list's card and the three counts. *Helpers that follow the edits of (b).*
+4. `:187-189`: the comment above the first test. *Follows its edit.*
+5. `:203-212`: the page has no line with the name and no line of links, and its links are the month's and no other: for January, the ledger's first month, "Next month" alone, with the account in its address (c).
+6. `:213-218`: the six rows of the sum (a, d). `:219`, the comment, and `:221`, "on Dec 1, 2026" (d).
+7. `:227-252`: six columns and no "Matched", a day in words, no "Yes", and the three counts (b, d).
+8. `:253-257`: four headings of level 3 (b). `:258-263`: each list's row with its days (b, d). `:264`: four tables (b).
+9. `:287`: no text that begins "on " (d). `:292-297`: the six rows (a, d). `:298-301`: the two rows with their days (b, d).
+10. `:309-313`: the answer of the month nobody reconciled: both payments in transit and both checks outstanding as items, so that each total is the sum of its items (e). The figures the test expects are as they were.
+11. `:328-332`: the three unmatched lines stand in their list, in the bank's order, and in the counts (b).
+12. `:338-343`: the books' balance of the second answer is 1,161.50, so that the difference of -1.50 is the adjusted bank balance less the books' (e). `:350-353`: the rows from the second on, the difference `(1.50)` among them (a, d). `:354-355`, the comment; `:356`, "None." three times; `:357`, two tables (b).
+13. `:423-427`: the months in words, and their values as they were (d).
+14. `:554-559`: the links of `main` are the two of the month (c).
+15. After `:560`: nine new tests, with their helpers.
+
+**`web/src/pages/Statements.test.tsx`**, the page's own file. Its fifteen tests keep what they protect; one has a new name.
+
+16. `:1-16`: the imports: `useNavigate`, `queryClient` in the place of the generated types, and the answers from `web/src/test/statements.ts`. *Follows the move and the new tests.*
+17. `:18-23`, `:25`, `:33`, `:35-43`, `:52`, `:54-313`: the types, `ASSOCIATION_ID`, `ASSOCIATION`, `period`, `FISCAL_YEAR` and the four answers moved to `web/src/test/statements.ts`, unchanged but for `export`. `:25` is not in rule 4's list: see "Where the code differed", point 2.
+18. `:354-381`: `select` takes "Month" alone; `tabs`, `tab` and `marked` find the `nav`, a tab in it, and the tab that is marked (b).
+19. `:383-385`: the test's card says "writes a negative without its parentheses" (d). `:387-388`, the comment. *Follows.*
+20. `:401-415`: one alert, "Out of balance: Operating fund", under the one table and after the line about its total, and the reserve fund's last three rows in its column with `(3,500.00)` and `(2,500.00)` (g, d).
+21. `:417-418`, the comment; `:419`, a tab is pressed; `:420`, the fiscal year in words; `:421-440`, `(1,000.00)` and a dash (b, d). `:445`, `:454`: a tab is pressed (b).
+22. `:490`, the comment; `:494`, the tab that is marked (b). `:496-498`, the comment; `:499` stands. `:503`, "In balance" once (g). `:505`: the headings are the title and the statement's own, and none names the association (f).
+23. `:510-512`: the comment and the name of the test, "…, the funds side by side" (g). `:516`, once (g). `:521-523`, the comment; `:528`: the links are the four tabs and the two of the month (c). `:531-535`: the months in words, with their values (d). `:536-546`: the four tabs in order, the balance sheet marked (b). `:547-554`: the tabs under the title, the row of the month under them, the statement under that, and the pill after the control's second link (b). `:555`: the day in full (d).
+24. `:558-606`: one table in one card, its four columns, and every row with every cell (g).
+25. `:619`, the tab; `:620`, the fiscal year in words (b, d). `:639-640`, the comment; `:641-711`, the cells (d).
+26. `:729-738`, `:766-773`, `:872-877`: the cells (d). `:835`: the day in full (d).
+27. `:897`, once; `:900`, `:908`, a tab is pressed; `:932`, `:954`, the tab that is marked; `:952`, once (b, g).
+28. `:975`: no `nav` named "Statement" (b). `:980`, the comment. `:993`, the tab that is marked; `:994`, the comment; `:995` stands. `:999`, a tab is pressed; `:1000`, once; `:1002`, the comment; `:1004`: the headings (b, f, g).
+29. `:1030`, the comment; `:1035`, the tab that is marked; `:1036` stands; `:1041`, once (b, g).
+30. `:1092-1096`: the links of `main` are the four tabs and the two of the month (c).
+31. After `:1097`: six new tests, with their helpers.
+
+**The other files of the screens.**
+
+32. `web/src/pills.test.tsx:331`: the answer's opening balance is its closing balance, 100 (e). `:391`: "on Dec 1, 2026" (d); the formatter broke the line in three. `:396`: the comment (see "Where the code differed", point 4).
+33. `web/src/styles.test.ts:524`: `.statement-receivables` leaves the list of what scrolls. After `:940`: seven new tests, with their helpers.
+34. `web/src/look.test.tsx`: one import after `:19`, of four answers from `web/src/test/statements.ts`, and two tests after `:974`. No line of it changed.
+35. `web/src/money.test.ts:2` and `web/src/dates.test.ts:4`: the import lines; five and two new tests after the four and the two each file had.
+36. `web/src/pages/BoardPacket.test.tsx:817-819`, `:839`, `:851`: three comments. No assertion, no answer and no test's name changed.
+
+**Browser files.**
+
+37. `web/e2e/bank.spec.ts:12-28`: the six words and the six figures of the sum for each account (a). `:38-43`: `expectSummary` reads the table "Reconciliation" (a). `:94-99`: the three counts, 78, 78 and 0, in the place of the cells that read "No" (b).
+38. `web/e2e/statements.spec.ts:135`, the comment; `:136-139`, the tabs and the one that is marked (b); `:141-160`, one table, each fund's total in its column on "Total assets" and on the last row, "In balance" once (g); `:165`, `:182`, `:200`, a tab is pressed (b); `:217-221`, the tab that is marked after a reload (b).
+39. `web/e2e/board-packet.spec.ts:387-395`: on paper the heading that is visible is "Balance sheet", of level 2, and the page's title is hidden (f).
+40. `web/e2e/zz-association-in-view.spec.ts:543-545`: the same (f).
+41. `web/e2e-close/close-desk.spec.ts:26`, the comment; `:323-325`, the sum's first figure is the closing balance (a); `:330-334`, "Not matched" is 0 (b). `:326-329` stand.
+42. `web/e2e/zz-look.spec.ts:12-25`, the head comment: forty-one screens, seven at 390 by 844, one under print media; `:30-66`, six names more; before `:559`, the new test.
+
+## What moved to `statementTables.test.tsx`
+
+`web/src/pages/statementTables.test.tsx` is new. Its first eight tests draw each of the four shared components alone, from the answers of `web/src/test/statements.ts`, and hold what `Statements.test.tsx` held of them on `ec01e7e`, word for word. Each says in its card which lines it took.
+
+| The new test | Taken from `Statements.test.tsx` | What it holds |
+|---|---|---|
+| the shared tables say when something does not agree, and keep the minus sign | `:401-415`, `:420-441`, `:446-450`, `:455-465` (`test_statements_page_views`) | a fund out by a cent says "Out of balance" inside its section and the other "In balance"; `-3,500.00` and `-2,500.00`; "Fiscal year 2025-01 to 2025-12"; `-1,000.00` and an empty cell for a difference of zero; "Does not agree with the books" for owners' credit a cent off; a fund that lists no bill and still owes |
+| the shared balance sheet is a section and a table for each fund | `:503`, `:516`, `:555-606` | "In balance" twice; "As of 2025-02-28"; the two headings of level 3; two tables, each named as its fund; the columns "Account" and "Amount"; every row of both funds, a zero as an empty cell |
+| the shared income statement is against the budget, with differences | `:620-714` | the fiscal year as stored; the ten headings; every row of the operating fund; the reserve fund's rows and its empty row of totals |
+| the shared income statement says when no budget was adopted | `:726-738` | the note, and the budget and difference cells empty |
+| the shared owners' balances by age are one table with its counts and its verdict | `:753-777` | one table; the counts; the seven headings; the three rows and the totals; "Agrees with the books"; no heading of level 3 |
+| the shared owners' table says when what owners owe does not agree with the receivable account | `:783-794` | the alert |
+| the shared owners' table says that no unit owes or is in credit, in place of the table | `:828-850` | the words between the counts and the verdict; no table; "As of 2025-02-28"; the alert for a cent no unit owes |
+| the shared vendors' bills by age are fund by fund, with a fund that owes nothing | `:864-886` | the six headings; the row and the totals; "Nothing is owed."; each fund's verdict |
+
+Its three last tests are one, for three answers: the page's balance sheet held to the shared one and to the answer, cell for cell (U6-12).
+
+## Paths changed, against the spec's table
+
+Every path changed is one the table "Shared files this piece may change" names, a new file the spec names, or a test rule 4 names. `git diff ec01e7e --stat` names 25 files under `web/` and the two under `docs/` below, and no other.
+
+| Path | The table's row |
+|---|---|
+| `web/src/money.ts`, `web/src/money.test.ts` | the three functions and their tests; `formatCents` and its four tests are as they were |
+| `web/src/dates.ts`, `web/src/dates.test.ts` | the two functions and their tests, and the head comment's sentence on which pages write through the file; `dayInWords`, `monthInWords` and their two tests are as they were |
+| `web/src/pages/Bank.tsx`, `web/src/pages/Statements.tsx` | parts 2 to 5; `chooseView` and `RECONCILIATION_TEXT` keep their names and their answers |
+| `web/src/styles.css`, `web/src/styles.test.ts` | seven lines taken out, one block of rules added outside every `@media` block and one inside the block for paper |
+| `web/src/pages/statementTables.tsx` | its head comment; from the first `import` on the file is as it was, line for line |
+| `web/src/pages/BoardPacket.test.tsx` | three comments |
+| `Bank.test.tsx`, `Statements.test.tsx`, `pills.test.tsx`, `look.test.tsx`; `web/e2e/bank.spec.ts`, `statements.spec.ts`, `board-packet.spec.ts`, `zz-association-in-view.spec.ts`, `zz-look.spec.ts`; `web/e2e-close/close-desk.spec.ts` | the existing tests rule 4 names |
+| `docs/progress/u6-money-pages.md`, `docs/decision-logs/0060-u6-choices.md` | the build's own |
+| New: `web/src/pages/statementSheets.tsx`, `MonthControl.tsx`, `statementTables.test.tsx`, `web/src/test/statements.ts`, `web/e2e/zz-money-pages.spec.ts` | named as new |
+
+Not changed, as the spec asks: every file under `server/`, `db/` and `scripts/`; `web/openapi.json` and `web/src/api/`; the sample packet, `BoardPacket.tsx`, `BoardPackets.tsx`, `packetText.ts`; `TrialBalance.tsx`, `Bills.tsx`, `CloseDesk.tsx`, `Work.tsx`, `Today.tsx` and every other page and its test; `web/src/shell/`, `App.tsx`, `idempotency.ts`, `test/helpers.tsx`; every browser file rule 4 does not name; `web/package.json`, `web/package-lock.json`; the `Makefile`, the Compose files, the Dockerfiles, `docs/hosting/`; every spec; `CLAUDE.md`.
+
+## Test counts
+
+| Layer | Before | Now | New |
+|---|---|---|---|
+| pytest | 2,223 | 2,223 | none |
+| Vitest | 514 in 32 files | 556 in 33 files | 42: 9 in `Bank.test.tsx`, 6 in `Statements.test.tsx`, 11 in `statementTables.test.tsx`, 7 in `styles.test.ts`, 5 in `money.test.ts`, 2 in `dates.test.ts`, 2 in `look.test.tsx` |
+| Playwright | 43, and 1 for the close desk | 48, and 1 | 4 in `zz-money-pages.spec.ts`, 1 in `zz-look.spec.ts` |
+| Photographs | 37 | 43 | `42` to `47` |
+
+Each new test states what it protects, when it fails and what its passing does not show, in a comment above it.
+
+## The two pages' texts of `look.test.tsx`, line by line against today's
+
+`look.test.tsx` held neither page before. Its two new tests compare the whole text of `main`, piece by piece. "Today's" is what each page said on `ec01e7e` for the answers the new tests draw: it was printed by a scratch test that drew the two pages of that commit beside the branch's, from the same answers, and was taken out again. A line that is neither listed as gone, changed nor new is as it was.
+
+### Bank reconciliation, a reconciled February
+
+| Today's | Now |
+|---|---|
+| Bank reconciliation | as it was |
+| Account; Operating account; Reserve account | as they were |
+| | new: "Previous month", before the field |
+| Month | as it was |
+| 2025-01; 2025-02; 2025-03 | "January 2025"; "February 2025"; "March 2025" |
+| | new: "Next month", after the field |
+| Closed | as it was |
+| | new: "Reconciliation"; "As of February 28, 2025"; "Amounts in US dollars" |
+| Statement closing balance; 1,160.00 | as they were, the sum's first row |
+| Balance in the books; 1,290.00 | as they were; it stood second and is the sum's fifth row |
+| Deposits in transit; 200.00 | "Plus deposits in transit"; 200.00, the second row |
+| Outstanding payments; 70.00 | "Less outstanding payments"; 70.00, the third row |
+| | new: "Adjusted bank balance"; "1,290.00", the fourth row; "Difference"; "0.00", the sixth |
+| Reconciled; on 2026-12-01 | Reconciled; "on Dec 1, 2026" |
+| In balance | as it was |
+| Statement, with its table, stood here | it stands last: see below |
+| Deposits in transit | as it was; new under it: "1 item" |
+| Date; Entry; Amount | Date; Entry; new: "Days in transit"; Amount |
+| 2025-02-28; Payment received; 200.00 | "Feb 28, 2025"; Payment received; new: "0"; 200.00 |
+| Total; 200.00 | as they were |
+| Outstanding payments | as it was; new under it: "1 item" |
+| Date; Entry; Amount | Date; Entry; new: "Days outstanding"; Amount |
+| 2025-02-27; Payment of invoice INV-0002; 70.00 | "Feb 27, 2025"; Payment of invoice INV-0002; new: "1"; 70.00 |
+| Total; 70.00 | as they were |
+| | new: "Bank lines not matched"; "None." |
+| Statement | as it was, now the heading of the last card |
+| | new: "Lines of the statement"; "3"; "Matched"; "3"; "Not matched"; "0" |
+| Date; Kind; Reference; Description; Money in; Money out; Matched | the first six; the heading "Matched" is gone |
+| 2025-02-11; Deposit; DEP-check-2025-02-10; Deposit of check payments; 300.00; Yes | "Feb 11, 2025"; the next four as they were; "Yes" is gone |
+| 2025-02-24; Check; 1001; Check 1001; 125.00; Yes | "Feb 24, 2025"; the next four as they were; "Yes" is gone |
+| 2025-02-28; Fee; FEE-2025-02; Monthly service fee; 15.00; Yes | "Feb 28, 2025"; the next four as they were; "Yes" is gone |
+| | new: "Total"; "300.00"; "140.00" |
+| | new: "Opening balance 1,000.00, plus money in 300.00, less money out 140.00, is the closing balance 1,160.00." |
+
+### Statements, what stands above every statement
+
+| Today's | Now |
+|---|---|
+| Statements | as it was |
+| Month; 2025-01; 2025-02; 2025-03; Closed | "Month" and "Closed" as they were, the months in words, between new "Previous month" and "Next month" |
+| Statement, the field's label | gone |
+| Balance sheet; Income statement; Owners' balances by age; Vendors' bills by age, the field's choices, after the month | the same four words, as links, before the month |
+
+### The balance sheet
+
+| Today's | Now |
+|---|---|
+| As of 2025-02-28 | new before it: "Balance sheet"; "As of February 28, 2025"; new after it: "Amounts in US dollars" |
+| Operating fund; Account; Amount, and after that fund's rows Reserve fund; Account; Amount | one row of headings: Account; Operating fund; Reserve fund; new: "Total". "Amount" is gone |
+| Assets, Liabilities and Fund balance, once for each fund | once each |
+| Operating cash; 138,500.00 | Operating cash; 138,500.00; new: "–"; "138,500.00" |
+| Assessments receivable; 20,000.00 | the same, with new "–" and "20,000.00" |
+| Reserve cash, with no figure | Reserve cash; "–"; "–"; "–" |
+| Due from (to) operating fund; 12,000.00 | the name; new "–"; 12,000.00; new "12,000.00" |
+| Total assets; 158,500.00 and, for the reserve fund, Total assets; 12,000.00 | one row: Total assets; 158,500.00; 12,000.00; new "170,500.00" |
+| Accounts payable; 5,200.00 | with new "–" and "5,200.00" |
+| Prepaid assessments, with no figure | Prepaid assessments; "–"; "–"; "–" |
+| Due to (from) reserve fund; 12,000.00 | with new "–" and "12,000.00" |
+| Accounts payable, reserve; 14,500.00 | the name; new "–"; 14,500.00; new "14,500.00" |
+| Total liabilities; 17,200.00 and Total liabilities; 14,500.00 | one row: Total liabilities; 17,200.00; 14,500.00; new "31,700.00" |
+| Operating fund balance; 100,000.00 | with new "–" and "100,000.00" |
+| Replacement fund balance, with no figure | the name; "–"; "–"; "–" |
+| Results of earlier years, with no figure, and Results of earlier years; 1,000.00 | one row: the name; "–"; 1,000.00; new "1,000.00" |
+| Net income, year to date; 41,300.00 and Net income, year to date; -3,500.00 | one row: the name; 41,300.00; "(3,500.00)"; new "37,800.00" |
+| Fund balance, end of month; 141,300.00 and Fund balance, end of month; -2,500.00 | one row: the name; 141,300.00; "(2,500.00)"; new "138,800.00" |
+| Total liabilities and fund balance; 158,500.00 and Total liabilities and fund balance; 12,000.00 | one row: the name; 158,500.00; 12,000.00; new "170,500.00" |
+| | new: "Total adds the funds and sets off nothing between them: what one fund owes another stands among the assets and among the liabilities." |
+| In balance, once under each fund | In balance, once |
+
+### The income statement
+
+| Today's | Now |
+|---|---|
+| Fiscal year 2025-01 to 2025-12 | new before it: "Income statement"; "For February 2025 and the fiscal year to date"; then "Fiscal year January 2025 to December 2025"; new after it: "Against the budget adopted on Jan 1, 2025"; "Amounts in US dollars" |
+| Operating fund, and the ten headings of its columns | as they were |
+| Assessments; 24,000.00; 25,000.00; -1,000.00; 48,000.00; 47,000.00; 1,000.00; 300,000.00 | "(1,000.00)" for "-1,000.00" |
+| Total revenue, with the same seven | the same |
+| Landscaping; 4,000.00; -4,000.00; 4,000.00; 8,000.00; -4,000.00; 48,000.00, its first cell empty | Landscaping; "–"; 4,000.00; "(4,000.00)"; 4,000.00; 8,000.00; "(4,000.00)"; 48,000.00 |
+| Pool; -900.00; -900.00, five cells empty | Pool; "(900.00)"; "–"; "(900.00)"; "–"; "–"; "–"; "–" |
+| Total expenses; -900.00; 4,000.00; -4,900.00; 4,000.00; 8,000.00; -4,000.00; 48,000.00 | "(900.00)"; 4,000.00; "(4,900.00)"; 4,000.00; 8,000.00; "(4,000.00)"; 48,000.00 |
+| Net income and its seven figures | as they were |
+| Reserve fund, and the ten headings | as they were |
+| Reserve assessments; 6,000.00; 6,000.00; 12,000.00; 12,000.00; 72,000.00, its two differences empty | "–" for each difference |
+| Total revenue and Net income, the same | the same |
+| Total expenses, seven cells empty | Total expenses and seven times "–" |
+
+### Owners' balances by age
+
+| Today's | Now |
+|---|---|
+| As of 2025-02-28 | new before it: "Owners' balances by age"; "As of February 28, 2025"; new after it: "Amounts in US dollars" |
+| Units that owe: 2. Units in credit: 1. | as it was |
+| Unit and the six headings | as they were |
+| 101; 347.00; 347.00, four cells empty | 101; 347.00; "–"; "–"; "–"; 347.00; "–" |
+| 102; 100.00; 200.00; 300.00; 600.00, two cells empty | 102; "–"; 100.00; 200.00; 300.00; 600.00; "–" |
+| 103; 500.00, five cells empty | 103; five times "–"; 500.00 |
+| Total and its six figures | as they were |
+| Agrees with the books | as it was |
+
+### Vendors' bills by age
+
+| Today's | Now |
+|---|---|
+| As of 2025-02-28 | new before it: "Vendors' bills by age"; "As of February 28, 2025"; new after it: "Amounts in US dollars" |
+| Operating fund; Vendor and the five headings | as they were |
+| Acme Plumbing; 1,200.00; 4,000.00; 5,200.00, two cells empty | Acme Plumbing; 1,200.00; 4,000.00; "–"; "–"; 5,200.00 |
+| Total; 1,200.00; 4,000.00; 5,200.00, two cells empty | Total; 1,200.00; 4,000.00; "–"; "–"; 5,200.00 |
+| Agrees with the books; Reserve fund; Nothing is owed.; Agrees with the books | as they were |
+
+The other words of part 6 of the spec are held by `Bank.test.tsx` and `Statements.test.tsx`, not by `look.test.tsx`: "N items" and "N lines" for more than one, the dash in a total, "Needs reconciling again", "Not reconciled", "Out of balance by", the second form of the statement's proof, "No budget has been adopted for this year.", "This month is not closed. Its figures can change.", and "Out of balance:" with the funds' names.
+
+## Deliberate breaks
+
+After the tests passed, the piece's own code was broken on purpose, one place at a time, and each break was put back. Each break is one exact replacement in one committed file, made by a script under `var/u6/`, which is not committed: the script stops unless the working tree under `web/` and `server/` is as committed, makes the replacement, checks that the file then differs, runs the whole of Vitest in the `web` service and, for a break whose criterion is a browser's, the browser files named below in the `e2e` service against the world the first gate left, writes down every test that failed, and puts the file back from the commit. No break failed to apply. The 41 breaks of the spec's table were made on `e5a91c4`; three of them were made again, and the build's own made, on `b306732`, after the tests were strengthened, and four of the build's own again on `51a880e`.
+
+**Every break of the spec's table was caught, each by a test of every criterion the table names for it.** Two things the breaks found, and what was done:
+
+- **The double rule taken from under "Difference" (13) and a double rule under "Total liabilities" (15) were caught by the browser test alone**, as the table says: no fast test held which row is a total, since jsdom draws no border. The fast tests of both pages now hold the class of every row of totals, by which the style sheet draws the two rules, and that every table is a sheet. Both breaks were made again: see 13 and 15 below.
+- **A zero left as an empty cell (30) did not fail the Bank page's own test of U6-14**, though it failed the Statements page's and the test of `money.ts`: the Bank page's answer for that test held no amount of nothing under a column. Its answer now has two unmatched lines that both went out, so that the money in of their total is nothing. The break was made again: see 30 below.
+
+Rows 1 to 41 are the spec's, in its order. "V" is Vitest; a browser test is named by its criterion: U6-19, U6-22, U6-23 and U6-24 are the four tests of `zz-money-pages.spec.ts`, U6-20 is `bank.spec.ts` and U6-21 `statements.spec.ts`. For a break whose criteria are all Vitest's, the browser files were run where the row says so and otherwise not.
+
+| # | The break | Caught by |
+|---|---|---|
+| 1 | The deposits in transit taken away in the sum, and the payments added | V "the reconciliation is a sum that ends in the difference the server sent" (U6-3) and four more; U6-19, U6-20 |
+| 2 | The adjusted bank balance copied from the balance in the books | V "the reconciliation is a sum…" (U6-3) and two more. The browser files passed: in the world the two are equal |
+| 3 | The difference written as zero whatever was sent | V "the reconciliation is a sum…" (U6-3) and two more. The browser files passed: in the world it is zero |
+| 4 | `addCents` without its refusal | V "addCents adds whole cents and refuses what cannot be held exactly" (U6-1), "the reconciliation is a sum…" (U6-3), and the two tests of the statements that hold a sum too large |
+| 5 | A zero written as a dash in the sum | V "the reconciliation is a sum…" (U6-3) and four more; U6-20, U6-19 |
+| 6 | A matched line listed under "Bank lines not matched" | V "three lists explain the sum, before the statement, each with its count, its days and its total" (U6-5) and four more; U6-19, U6-20 |
+| 7 | "Matched" counting every line | V "the statement lists every line, counts them and adds them up" (U6-6) and one more. The browser files passed: in the world every line is matched |
+| 8 | The totals of money in and money out exchanged | V "the statement lists every line…" (U6-6) and three more; U6-19 |
+| 9 | The proof saying "is the closing balance" without adding up | V "one line under the statement says that it adds up, or that it does not" (U6-7). The browser files passed: the world's statements add up |
+| 10 | The money out added in the proof | V "one line under the statement…" (U6-7) and nine more; U6-19, U6-20, U6-24 |
+| 11 | The days counted from the month's first day | V "three lists explain the sum…" (U6-5) and five more; U6-19 |
+| 12 | An item dated after the month's last day written with a minus sign | V "an item dated after the month's last day has no days, and no figure has a minus sign" (U6-5) |
+| 13 | The double rule taken from under "Difference" | U6-19. **No fast test at first**; made again, V "the reconciliation is a sum…" and "three lists explain the sum…" |
+| 14 | A rule drawn across a row's label as well | U6-19, U6-22; V "a sheet's totals have a single rule above and a double rule under, in the ink" |
+| 15 | A double rule under "Total liabilities" | U6-22. **No fast test at first**; made again, V "the balance sheet says what its total is, has one verdict, and takes one fund or three" |
+| 16 | A declaration of `.statement-scope, .statement-note` changed | V "the rules that name a statement are as they were" (U6-17) |
+| 17 | A declaration of the cards' list changed to draw this piece's card | V "the rules that name a statement…", "…a packet's own page…" and "…what the close desk shares are as they were" (U6-17), and four tests of the look that hold a card |
+| 18 | The padding of `.reconciliation-summary` changed | V "the rules that name what the close desk shares are as they were" (U6-17) |
+| 19 | A rule added for `.statements-page .in-balance` | V "the rules that name a verdict are as they were" and "every rule of the money pages begins with its page's class, and names no class of a packet" (U6-17) |
+| 20 | A rule of a `sheet` written with no page's class before it | V "every rule of the money pages begins with its page's class…" (U6-17) |
+| 21 | `table[aria-label="Payments made"] td:first-child` taken out of its list | V "the rules that name a packet's own page are as they were" (U6-17) |
+| 22 | A rule that names `.packet-section` written in the block for windows under 900px | V "the rules that name a packet's own page are as they were" (U6-17) |
+| 23 | The single rule above a total 1px wide | V "a sheet's totals have a single rule above and a double rule under, in the ink" (U6-17); U6-19, U6-22 |
+| 24 | The double rule under a total 2px wide | V "a sheet's totals…" (U6-17); U6-19, U6-22 |
+| 25 | A February of twenty-nine days in every year | V "the days between two days are counted from their texts" (U6-2) |
+| 26 | A fund's column exchanged with the other's | V "shows the balance sheet of the latest closed month, the funds side by side" (U6-11) and six more, the three of U6-12 among them; U6-22, U6-21 |
+| 27 | The total column leaving the last fund out | V "shows the balance sheet…" and "the balance sheet says what its total is…" (U6-11), the three of "the page's balance sheet holds the shared tables' figures cell for cell" (U6-12), and the look's; U6-22 |
+| 28 | An account's amount written in every fund's column | V the same six (U6-11, U6-12); U6-22 |
+| 29 | A negative written with a minus sign | V "a figure of a table is in parentheses when negative, and a dash when zero" and two more of `money.test.ts` (U6-1), "no figure of the Bank page…" and "no figure of the Statements page has a minus sign or a dollar sign, and none is left empty" (U6-14), and ten more |
+| 30 | A zero left as an empty cell | V "a figure of a table…" and "neither writes a minus sign, a dollar sign or an empty text" (U6-1), "no figure of the Statements page…" (U6-14), and thirteen more. **Not the Bank page's test of U6-14 at first**; made again, V "no figure of the Bank page has a minus sign or a dollar sign, and none is left empty" as well |
+| 31 | A dollar sign put before a total | V "no figure of the Statements page…" (U6-14) and six more |
+| 32 | A packet's balance sheet drawn with the page's table | V `test_packet_page_sections` (U6-15) |
+| 33 | A rule that names `.statement` given a double border | V "the rules that name a statement are as they were", "a sheet's totals…" (U6-17), and the test of `u2` that holds the three rules naming `.statement` |
+| 34 | A tab whose address leaves the month out | V "the four statements are tabs with addresses, and Back returns to the statement before" (U6-9) and four more; U6-21, U6-22 |
+| 35 | A tab drawn as a button with no address | V "the four statements are tabs…" and "the tabs are there once the periods are known, whatever the statement does" (U6-9) and eleven more; U6-22, U6-21, U6-24 |
+| 36 | The tabs of the statements printed | V "on paper a statement has no title, no tabs and no row of the month, and a sheet's foot is not repeated" (U6-17); U6-23 |
+| 37 | The foot of a `sheet` left to repeat on paper | V "on paper a statement has no title…" (U6-17); U6-23 |
+| 38 | "As of" a day as stored | V "each statement has its heading and its lines, in words" (U6-10), "the statements page says what the money pages give it, on each of its four tabs" (U6-16), and one more; U6-22, U6-23 |
+| 39 | The association's name written on the page again | V "each statement has its heading and its lines, in words" (U6-10), "the statements page says what the money pages give it…" (U6-16), and two more. The browser files passed: none looks for the name in `main` on that page |
+| 40 | The balance sheet's card with `overflow: visible` on a screen | U6-24; V "on paper a statement has no title…", which holds that no rule of the piece touches what scrolls |
+| 41 | A colour written in the rules of a `sheet` | V "nothing after the first block writes a colour" and "a sheet's totals…" (U6-17) |
+
+Rows 42 to 56 are the build's own, made on `b306732`.
+
+| # | The break | Caught by |
+|---|---|---|
+| 42 | A dollar sign before a total of the Bank page's statement | V "no figure of the Bank page has a minus sign or a dollar sign, and none is left empty" (U6-14) and three more |
+| 43 | The closing parenthesis left in the cell's own text, with no element to hang it | U6-22, by the place of the last digit. **No fast test at first**: jsdom lays nothing out, and the cell's text is the same. The two tests of U6-14 now hold the element; made again, both failed |
+| 44 | The rule that hangs the closing parenthesis given the width of its sign | U6-22. **No fast test at first**; the style sheet's test now holds the rule's two declarations; made again, V "a sheet's totals have a single rule above and a double rule under, in the ink" |
+| 45 | The link to the month after drawn before the month's field | V "the Trial balance, the Bank page and the Statements page choose a month the same way" (U6-8) and six more |
+| 46 | The line for an open month under a closed month as well | V "each statement has its heading and its lines, in words" (U6-10) and the look's |
+| 47 | A link of the Bank page's month without the account | V "the month's links carry the account shown, and neither stands at its end of the ledger" (U6-8) and two more |
+| 48 | A difference worked out as the budget less the actual | V "shows the income statement against the budget, with differences" and two more. **No browser test at first**: the four browser tests of the new file passed, and so would `statements.spec.ts`, which reads no difference. U6-22 now holds every row of the income statement to the endpoint, each difference worked out a second time; made again, it failed |
+| 49 | "In balance" said of a balance sheet whatever its funds | V "the balance sheet says what its total is, has one verdict, and takes one fund or three" (U6-11) and `test_statements_page_views` |
+| 50 | A column of totals drawn for one fund | V "the balance sheet says what its total is…" (U6-11) |
+| 51 | The row of the month shown on a printed statement | V "on paper a statement has no title, no tabs and no row of the month, and a sheet's foot is not repeated" (U6-17); U6-23 |
+| 52 | The page's title shown on a printed statement | V the same; U6-23, and the test of paper of `zz-association-in-view.spec.ts`, by the lines rule 4 names there |
+| 53 | A day in full cut to the month's first three letters | V "a day in full has the month's whole name, and what is no day is left as it is" (U6-2) and six more |
+| 54 | `addCents` taking a term that is no whole number | **Caught by no test at first.** The sum's own check refused every such term the test gave it, so the check of a term could go and nothing failed. The test now gives a part of a cent that is lost when it is added to the largest exact number, and a term above that number whose sum fits; made again, V "addCents adds whole cents and refuses what cannot be held exactly" |
+| 55 | The sum's table without the class `sheet` | V "three lists explain the sum, before the statement, each with its count, its days and its total"; U6-19 |
+| 56 | The tabs drawn before the periods are known | V "the tabs are there once the periods are known, whatever the statement does" (U6-9) |
+
+Fifty-six breaks, seven of them made a second time. One was caught by no test when first made, 54, and is caught now. Five more were caught by one kind of test alone where two could hold them, 13, 15, 43 and 44 by the browser's and 48 by the fast ones, and 30 passed one of the two page tests of its criterion: each is held twice now. The browser files were not run after a break whose criteria are all Vitest's, but where a row says they passed.
+
+## The gates
+
+Not run yet.
+
+## The photographs
+
+Not written yet.
+
+## Proposed text for `CLAUDE.md`
+
+`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge, against the file as it stands on `ec01e7e`. Where the sibling piece changes the same sentence, the counts below are this piece's alone: the second to merge sums the two.
+
+- **In the paragraph that begins "The current specs are"**, after the sentence on the Bills page and the Trial balance page: "The Bank reconciliation page and the Statements page are `docs/specs/u6-money-pages.md`: the reconciliation as a sum that ends in a difference, with what explains a difference before the statement, the four statements as tabs, the balance sheet with its funds side by side and a total, and money written one way on both pages."
+
+- **Packet rule 2** gains: "Since `u6` the Statements page draws tables of its own, from `web/src/pages/statementSheets.tsx`, of the class `sheet`, and no packet is drawn with them. `web/src/pages/statementTables.test.tsx` holds each of the four tables of `statementTables.tsx` alone, and `web/src/styles.test.ts` holds every rule of the style sheet that names a class of a statement, the verdict's class, a class of a packet's own page, a packet's table of payments or a class the close desk shares with the Bank page to a digest, in every window and on paper. Whoever changes what such a rule declares brings its digest to the change and says so. The rules every page shares are held by no test: a packet is photographed whole before such a change and after it."
+
+- **A new section after "Bills page rules":**
+
+  ```
+  ## Money page rules
+
+  1. An amount of the Bank reconciliation page and of the Statements page is written by `tableCents` or `figureCents` of `web/src/money.ts`: a negative in parentheses and never with a minus sign, a zero as a dash in a table and as `0.00` in the reconciliation's sum and in a sentence. Neither page, nor a file made for them, calls `formatCents`, which every other page and every packet writes with.
+  2. A dash says that the amount in that place is nothing. A cell stays empty where the column has no figure for the row at all: the money out of a deposit, the days of a row of totals, the budget of a year with none.
+  3. Every sum the two pages work out is made by `addCents`, before anything is drawn, and a sum a browser cannot hold exactly is shown as a failure to load and never as money. The pages add and subtract whole cents and neither divide nor round. The balance sheet adds across the funds and never down: every figure of a fund's column is the server's, and the total column sets nothing off between the funds and says so.
+  4. Five of the six figures of the reconciliation's sum are the server's own, and the sixth, the adjusted bank balance, is three of them added. The page does not check that the rows come to the difference sent: a browser test does, for the world's two accounts. It does check that the statement adds up, since it says so in a sentence.
+  5. The day in full, by `dayInFull` of `web/src/dates.ts`, stands on a line that begins "As of" and nowhere else; every other day of the two pages is written by `dayInWords` and a month by `monthInWords`. The days an item has waited are counted to the month's last day, by `daysBetween`, and never to today. That file builds no calendar object.
+  6. The currency is stated once on each page, "Amounts in US dollars", and no cell holds a sign.
+  7. A single rule stands above a subtotal and above a final total, and a double rule under a final total, over the cells that hold a figure and not over the row's label: the classes `sheet-subtotal` and `sheet-total`, written once, for the class `sheet`. A table collapses its borders, so the single rule is 2px, wider than the border above it, and the double 3px.
+  8. Every rule of the style sheet for the two pages begins with `.bank-page` or `.statements-page`, names no class a packet or the close desk is drawn by, and stands outside the blocks for a small window. A class the two pages gain is added to the list in `web/src/styles.test.ts`.
+  9. The four statements are links with addresses, in the `nav` named **Statement** inside `main`, and the month of both pages is chosen by `web/src/pages/MonthControl.tsx`. The Trial balance keeps its own copy of the month's control, held to it by a test.
+  ```
+
+- **Look rule 8**: for "holds the text of five pages" read "holds the text of seven pages".
+
+- **Look rule 7** gains: "A statement on paper is the association's name, the statement's heading with its lines, and its tables: the page's title, the tabs of the statements and the row of the month are not printed. A sheet's heading rows are printed on each page and its foot once, at the table's end: Chromium repeats a table's foot on every page unless it is laid out as a group of rows."
+
+- **Look rule 9** gains: "A tab of the statements is found in the `nav` named **Statement**, a link of the month in `main`, and a statement's heading in `main`; a query by the label "Statement" finds that `nav`."
+
+- **Look rule 5** gains: "A tab of the statements is no pill."
+
+- **In the row of `make check`**:
+  - for "open the bank reconciliation and the four statements of that month;" read "open the bank reconciliation of that month, a sum that ends in a difference of nothing for both accounts, with the 78 lines of the operating account's statement counted and none left unmatched, and its four statements, from tab to tab, the balance sheet as one table with a column for each fund;";
+  - for "Last, eight files named `zz-…`, which issue no command:" read "Last, nine files named `zz-…`, which issue no command:". The ninth is `web/e2e/zz-money-pages.spec.ts`;
+  - for "photograph thirty-five screens into `var/look/`" read "photograph forty-one screens into `var/look/`": `01` to `27`, `30` to `37` and this piece's `42` to `47`. With the close desk's `28` and `29`, `var/look/` holds forty-three after a gate, and forty-seven once the sibling's `38` to `41` are there;
+  - before "and read the board of every association" add "hold the reconciliation of both bank accounts of that association for February to the bank's side of the world's files and to the reconciliation's own reading, and the balance sheet's cells and totals to its reading, with the single and the double rule as a browser computes them, follow a tab of the statements and the browser's Back, read a statement under print media and both pages at 390 by 844,";
+  - where the row says that the close desk's own file "finds the month reconciled and closed on the bank's page", nothing changes: it now reads the sum's first figure and the count of lines not matched.
+
+- **The row of `make test`** needs no word from this piece: it adds no server test.
+
+## Deviations
+
+From the spec:
+
+- **Three things beyond what the spec asks**, each with a test: the income statement's differences are refused as the balance sheet's totals are (decision log `0060`, item 7); a cell of free text of the Bank page keeps a least width (item 21); and the head of the sum's card loses its side padding on paper (item 28).
+- **"Total" stands in the first cell** of the rows of totals of the Bank page's two lists, where it stood in the second (item 15). No test of `ec01e7e` held its place.
+- **`Statements.test.tsx:25`** moved with the answers though rule 4 does not list it, and **the pills' comment at `:396`** lost a clause more than rule 4 names: "Where the code differed", points 2 and 4.
+
+From the brief:
+
+- **One Python command on the host.** `python3 --version` was run on the host once, by habit, in a command that looked for a line of the style sheet. It ran no code of the project and read nothing. Every other Python and Node command ran in a Compose service.
+- **Names of `.env`'s variables were printed once.** A `grep` listed the names of five variables of `.env`, the project's name and the four ports, with each value replaced by a placeholder. No value was printed.
+- **A shell command emptied a test file once.** A script that was to edit `Bank.test.tsx` failed after the shell had opened the file for writing. The file was put back from the commit at once, and the edits were then made one at a time.
+- **The first gate, on `ec01e7e`, was not from a clean state.** It ran `make up` and `make check` with the images Docker had, in a project that had no container and no volume, to take the packet's photographs before any change. The gates the brief asks for, at the end, are from a clean state.
+- **Files stood in the tree for a moment and were put back**, none committed: the style sheet of `ec01e7e`, to photograph the close desk with it; `BoardPacket.tsx`, for one deliberate break; and two copies of the pages of `ec01e7e` with a scratch test, to print the words the pages had. Each of the 41 breaks changed one committed file and put it back from the commit.
+- **One commit's message was amended**, before anything else was committed on top of it: its title said "four comments" of five.
+- **The largest commit is not small**: the two pages, their two new files, the style sheet and the tests that change with them are one commit, since the tests do not pass without the pages.
+- **The trailer of the commits** is the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`. The harness the agent ran in suggested another; the project's rule was followed.
+- **The session's own directory** was another checkout throughout. Nothing was read, changed or run there: every command began by changing into this worktree.
+
+## Not verified
+
+- **Any browser but Chromium**, and paper itself: print is read in what Chromium computes under print media and in PDFs it wrote.
+- **A screen reader.** Nothing was tried with one: how the dash, the parentheses, the sum without a heading row and the `nav` of the tabs are read.
+- **The Bank page on paper** was photographed once by a scratch file and looked at, and is not designed: its field of the account prints as a field.
+- **The close desk's two shared classes in a browser.** The desk's state that draws them, photograph `28`, was compared between the two gates' photographs and not on one world. The four digests hold their rules.
+- **The hosted demo** was neither touched nor looked at.
+- **`make check-years`** was not run: the piece changes no server file.
+- **The sibling piece.** Its branch was not read, and the two were not joined.
+- **A statement of more than two funds in a browser.** Three funds are drawn in jsdom alone; the world has two.
+- **A balance sheet out of balance, a statement that does not add up and a sum too large in a browser**: jsdom alone.
+- **The deliberate breaks in a browser** were made for the breaks the spec's table gives a browser criterion, and for no other.
