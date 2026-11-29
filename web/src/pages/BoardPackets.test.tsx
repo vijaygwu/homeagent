@@ -1497,7 +1497,7 @@ function waitingNotes(): HTMLElement[] {
 }
 
 // protects=U5-17: the Board packets page says that a drafted report waits for a decision, and leads to that month's draft: one line for each month of `drafts_to_decide`, under the line of links and above the button and the table;
-// fails_when=with one month the page holds no such line, the line reads another sentence, its link has another name than "Read the draft of January 2025" or leads elsewhere than the drafted reports at `?period=2025-01`, the line stands under the button or the table, or the link "Drafted reports" is gone; with two months there are not two lines in the order the list gave them, the earliest first; with none a line is drawn; a read-only person is not shown the line; or the page asks anything but its two readings;
+// fails_when=with one month the page holds no such line, the line reads another sentence, its link has another name than "Read the draft of January 2025" or leads elsewhere than the drafted reports at `?period=2025-01`, the line stands under the button or the table, or the link "Drafted reports" is gone; with two months there are not two lines in the order the list gave them, the earliest first; with none a line is drawn; a read-only person is not shown the line; or the page asks anything but its two readings and then the two reads of the list of what boards commonly review, which stands last on the page: the bank accounts and February's latest packet;
 // no_claim=requests are stubbed, and the order of the months is the list's, which the server's test holds to earliest first. That a draft which is not to decide is not in the list is the server's to hold, and the look of the line is held by the style sheet's test and by a photograph.
 test("a line for each month whose drafted report waits leads to that month's draft", async () => {
   // One month waits.
@@ -1505,6 +1505,10 @@ test("a line for each month whose drafted report waits leads to that month's dra
     [LIST_ROUTE]: () =>
       json(200, { ...list(), drafts_to_decide: [waitingMonth("2025-01")] }),
     [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    // The list of what boards commonly review stands last on the page
+    // (docs/specs/b1-the-boards-monthly-list.md), and reads the bank
+    // accounts and the latest packet of February.
+    ...listRoutes(ITEMS),
   });
   let view = renderPage(staff("manager"));
   let table = await screen.findByRole("table", { name: "Board packets" });
@@ -1535,10 +1539,13 @@ test("a line for each month whose drafted report waits leads to that month's dra
   const form = document.querySelector("form.packet-form") as HTMLFormElement;
   expect(form.previousElementSibling).toBe(note);
   expect(waitingNotes()).toHaveLength(1);
-  // The two readings, and no other.
+  // The page's two readings, then the list's two reads, and no other.
+  await listTable();
   expect(one.seen()).toEqual([
     `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
   ]);
   view.unmount();
   queryClient.clear();
@@ -1553,6 +1560,7 @@ test("a line for each month whose drafted report waits leads to that month's dra
         drafts_to_decide: [waitingMonth("2025-01"), waitingMonth("2025-02")],
       }),
     [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    ...listRoutes(ITEMS),
   });
   view = renderPage(staff("read_only"));
   table = await screen.findByRole("table", { name: "Board packets" });
@@ -1581,11 +1589,18 @@ test("a line for each month whose drafted report waits leads to that month's dra
   expect(waitingNotes()).toEqual([]);
   expect(document.body.textContent).not.toContain("A drafted report waits");
   expect(document.body.textContent).not.toContain("Read the draft of");
-  expect(none.seen()).toHaveLength(2);
+  // The page's two readings, then the list's two reads, and no other.
+  await listTable();
+  expect(none.seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
+  ]);
 });
 
 // protects=U5-17: the Board packets page lists every closed month, so that a closed month with no packet is seen: the rows stand by month, the latest first, a month's packets as they stood, the highest version first, and a month with none as one row that says so;
-// fails_when=a closed month with no packet has no row, its row has more or fewer than two cells, reads anything but the month in words and "No packet yet", holds a link, or does not span the other four columns; the months stand in another order than the latest first; a month's versions are not the list's rows in the list's order; an open month has a row; the sentence "No packet yet." is shown beside a table; with no closed month and no packet the sentence is not shown or a table is; a packet whose month the page does not hold as closed is left out or stands out of its month's place; or the page asks anything but its two readings;
+// fails_when=a closed month with no packet has no row, its row has more or fewer than two cells, reads anything but the month in words and "No packet yet", holds a link, or does not span the other four columns; the months stand in another order than the latest first; a month's versions are not the list's rows in the list's order; an open month has a row; the sentence "No packet yet." is shown beside a table; with no closed month and no packet the sentence is not shown or a table is; a packet whose month the page does not hold as closed is left out or stands out of its month's place; or the page asks anything but its two readings and then the bank accounts, which the list of what boards commonly review reads, last on the page, for March, a month with no packet to read;
 // no_claim=requests are stubbed; the months are those the page has read for its form, and nothing more is asked for them. That the form and its sentence of the version are as they were is held by the tests of U4-25 and U4-26 above, which pass as they stood.
 test("the table lists every closed month, the latest first, and says where a month has no packet", async () => {
   // Three closed months, packets of two of them and two versions of one.
@@ -1634,9 +1649,13 @@ test("the table lists every closed month, the latest first, and says where a mon
   // to list is not shown beside the table.
   expect(table.textContent).not.toContain("April 2025");
   expect(screen.queryByText("No packet yet.")).toBeNull();
+  // The page's two readings, and the list's read of the bank accounts:
+  // March, the month the list shows, has no packet to read.
+  await listTable();
   expect(first.seen()).toEqual([
     `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
   ]);
   view.unmount();
   queryClient.clear();

@@ -1,4 +1,4 @@
-import { mkdirSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
 import {
@@ -39,6 +39,11 @@ import { needingAttention } from "./zz-vendor-records-file";
 // world, so that there is a packet and an approved email to photograph,
 // and it issues no command.
 const LOOK_DIR = "/repo/var/look";
+
+// The sample packet of the screens' tests. Its content answers the read of
+// a packet that is written in this file, where the list of what boards
+// commonly review reads one (photograph `59`).
+const SAMPLE_PACKET_FILE = "/repo/web/src/pages/board-packet-v1.sample.json";
 
 // The photographs, in the order they are taken, which is the order of
 // their numbers.
@@ -1723,6 +1728,18 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
       { ...stubMonth("2025-03", "31"), status: "open", closed_at: null },
     ],
   });
+  // The list of what boards commonly review stands last on that page
+  // (docs/specs/b1-the-boards-monthly-list.md) and reads two things more:
+  // the bank accounts, which the server answers for `assoc-001`, and the
+  // latest packet of the month it shows, February's version 2. That packet
+  // is written here and no world holds it, so its read is answered here,
+  // with the content of the sample packet.
+  await answer(page, `/api/board-packets/${STUB_ID(803)}`, {
+    ...JSON.parse(readFileSync(SAMPLE_PACKET_FILE, "utf8")),
+    id: STUB_ID(803),
+    version: 2,
+    period: february,
+  });
   await page.goto(`${under}/board-packets`);
   await expect(heading("Board packets")).toBeVisible();
   await headerShows(page, name);
@@ -1734,6 +1751,10 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   ).toHaveCount(4);
   await expect(main.locator("td.no-packet")).toHaveText("No packet yet");
   await expect(side.locator(".place-count")).toHaveCount(3);
+  // The list under the table is drawn whole, and not loading.
+  await main
+    .getByRole("table", { name: "What boards commonly review", exact: true })
+    .waitFor();
   await photograph(page, "59-packets-months");
   await page.unrouteAll({ behavior: "wait" });
 
