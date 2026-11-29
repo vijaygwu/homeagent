@@ -1014,6 +1014,13 @@ p.vendor-status {
   margin-bottom: 14px;
 }
 
+/* A choice, a day and a text that stand in one row are fields of one
+   height, so that their labels stand in one line: above the list of the
+   vendors and in a form. */
+.vendor-field {
+  height: 38px;
+}
+
 .vendor-record .form-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -1356,6 +1363,16 @@ p.vendor-status + .vendor-figures {
 
 .confirmation-message {
   margin-bottom: 14px;
+}
+
+/* The mark of a bill's vendor (docs/specs/v2-vendor-records.md) stands
+   under the vendor's name, so that the column is no wider for it and the
+   row's last cells stay in view. The table's class weighs nothing in the
+   selector, so that the rule weighs no more than a later one for a pill
+   that follows something. */
+:where(.bills) .row-link + .pill {
+  display: flex;
+  margin-top: 4px;
 }
 
 /* What the confirmation to pay says of the bills whose vendor carries a

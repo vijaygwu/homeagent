@@ -401,6 +401,26 @@ test("a bill of a vendor with no tax form carries the mark, and paying it is not
   // no other pill: the first row among them.
   await expect(rows.first().locator(".pill")).toHaveCount(1);
   await expect(page.locator("table.bills td .row-link + .pill")).toHaveCount(1);
+  // The mark stands under the name, at the name's edge, and widens
+  // nothing: at this width the row's button stands inside the card, as
+  // it does in a list with no mark.
+  const name = await vendorCell.getByRole("link").boundingBox();
+  const mark = await vendorCell.locator(".pill").boundingBox();
+  expect(mark?.y ?? 0).toBeGreaterThanOrEqual(
+    (name?.y ?? 0) + (name?.height ?? 0) - 1,
+  );
+  expect(Math.abs((mark?.x ?? 0) - (name?.x ?? -9))).toBeLessThan(1);
+  const card = await page
+    .locator("div.table-card")
+    .filter({ has: page.locator("table.bills") })
+    .boundingBox();
+  const pay = await row
+    .getByRole("button", { name: "Pay", exact: true })
+    .boundingBox();
+  expect(pay).not.toBeNull();
+  expect((pay?.x ?? 0) + (pay?.width ?? 0)).toBeLessThanOrEqual(
+    (card?.x ?? 0) + (card?.width ?? 0),
+  );
 
   // Paying it: the confirmation carries the mark and the line, and the
   // payment is offered as for any bill.

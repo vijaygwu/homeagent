@@ -1,7 +1,7 @@
 # 0062: Choices made while building the vendors' records
 
 Date: 2026-11-29
-Decided by: the implementing agent, inside the room `docs/specs/v2-vendor-records.md` leaves. Nothing here was put to the founder item by item, but for item 44, which the founder's session allowed on that day. Items 14, 16, 17, 25, 27, 29, 30 and 33 are the ones to look at first: that the list always reads the facts, how the bills' reading reads them, where the standing's shape for an answer is written, how a test puts a fixed day in the place of today, how a vendor's page learns who is signed in, what an empty list says, the space between a name and its mark, and two full stops the spec does not write.
+Decided by: the implementing agent, inside the room `docs/specs/v2-vendor-records.md` leaves. Nothing here was put to the founder item by item, but for item 44, which the founder's session allowed on that day. Items 16, 17, 18, 27, 30, 32, 33, 37 and 49 are the ones to look at first: that the list always reads the facts, how the bills' reading reads them, where the standing's shape for an answer is written, how a test puts a fixed day in the place of today, how a vendor's page learns who is signed in, what an empty list says, the space between a name and its mark, two full stops the spec does not write, and that a bill's mark stands under the vendor's name.
 
 ## Decision
 
@@ -78,6 +78,14 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 46. **Every pair of the five states is tried but two**: "insurance expired" with "insurance expires soon", and the same of a license. One day is either before the day asked or within thirty days of it, so no facts make both apply.
 47. **The stubbed answers of the words test hold no digit in a free text**: the policy number is `DEMO-GL-A` there and the name of the instructions "The instructions of the test".
 48. **The photographs `49` and `50` are taken whole**, and `48` as the window shows it.
+
+### After the first whole gate, the photographs and the breaks
+
+49. **On the list of the bills a vendor's mark stands under the vendor's name**, a block of its own, and beside the name in the confirmation. Beside the name on the list it made the table 108px wider than its card at 1440px, for a role that is offered the ticks, whose vendor's cell does not wrap, and the row's button went out of view. Under the name the table is as wide as it is with no mark. A browser test holds the mark under the name and the button inside the card.
+50. **The fields that stand in one row have one height, 38px, by the class `vendor-field`**: the two above the list of the vendors and those of the three forms. A day's field is taller than a choice's and a text's by itself, and the labels stood on three lines. The confirmation of the Bills page does the same for its own fields.
+51. **The test of a year's payments takes the small world's third association over the year's end**, through 2026-01-15 with the months of 2026 opened, beside the two that V2-16 names. Without it a payment counted in the year of its invoice's day passed that test: in 2025 every payment the test replayed paid an invoice of 2025.
+52. **The test that a standing does not block pays five bills more, of vendors that are not in good standing on the day of the payment itself.** Its bills are of March 2025 and the day its nine vendors' states are told against is 2026-12-15, so a command that told a standing against its own day would have refused nothing.
+53. **In the list's test the vendor whose license ends soon is one that is in good standing on the day asked**, with a license to 2027-02-10, so that `attention=true` pages the spec's forty-one vendors and no more. That the day is the request's is held by the same vendor on 2027-01-10 and 2027-01-11.
 
 ## Consequences
 

@@ -214,6 +214,7 @@ export function Vendors() {
         <label>
           Show
           <select
+            className="vendor-field"
             value={attention ? ATTENTION : ""}
             onChange={(event) =>
               goTo(asked, event.target.value === ATTENTION, onInAddress)
@@ -226,6 +227,7 @@ export function Vendors() {
         <label>
           As of
           <input
+            className="vendor-field"
             type="date"
             value={on}
             min={FIRST_DAY}

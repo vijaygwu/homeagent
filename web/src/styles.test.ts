@@ -1418,6 +1418,7 @@ const RECORD_CLASSES = [
   "year-tax-form",
   "year-total",
   "standing-note",
+  "vendor-field",
 ];
 const NAMES_A_RECORD_CLASS = new RegExp(
   `\\.(${RECORD_CLASSES.join("|")})(?![\\w-])`,
@@ -1446,6 +1447,13 @@ test("the rules of the vendors' records hide a form on paper, write no colour an
     expect(ruleOf(selector, paper).get("padding-left"), selector).toBe("0");
     expect(ruleOf(selector, paper).get("padding-right"), selector).toBe("0");
   }
+  // A bill's mark is a block of its own under the vendor's name, so that
+  // the column is no wider for it, and the fields of a row have one
+  // height, so that their labels stand in one line.
+  expect(ruleOf(":where(.bills) .row-link + .pill").get("display")).toBe(
+    "flex",
+  );
+  expect(ruleOf(".vendor-field").get("height")).toBe("38px");
   // The four new cards are cards that scroll, `div.table-card`, which the
   // block for paper names: no selector of this piece scrolls.
   expect(ruleOf(".table-card", paper).get("overflow")).toBe("visible");

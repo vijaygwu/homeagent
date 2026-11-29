@@ -409,6 +409,7 @@ function TaxForms({ rows, recording }: { rows: TaxForm[] } & RecordsProps) {
           <label>
             Received on
             <input
+              className="vendor-field"
               type="date"
               required
               min={FIRST_DAY}
@@ -420,6 +421,7 @@ function TaxForms({ rows, recording }: { rows: TaxForm[] } & RecordsProps) {
           <label>
             Tax classification
             <select
+              className="vendor-field"
               required
               value={classification}
               onChange={(event) => setClassification(event.target.value)}
@@ -515,6 +517,7 @@ function Insurance({
           <label>
             Cover
             <select
+              className="vendor-field"
               required
               value={kind}
               onChange={(event) =>
@@ -534,6 +537,7 @@ function Insurance({
           <label>
             Carrier
             <input
+              className="vendor-field"
               type="text"
               required
               maxLength={MAX_NAME_LENGTH}
@@ -544,6 +548,7 @@ function Insurance({
           <label>
             Policy number
             <input
+              className="vendor-field"
               type="text"
               required
               maxLength={MAX_NUMBER_LENGTH}
@@ -554,6 +559,7 @@ function Insurance({
           <label>
             Expires on
             <input
+              className="vendor-field"
               type="date"
               required
               min={FIRST_DAY}
@@ -645,6 +651,7 @@ function Licenses({
           <label>
             License number
             <input
+              className="vendor-field"
               type="text"
               required
               maxLength={MAX_NUMBER_LENGTH}
@@ -655,6 +662,7 @@ function Licenses({
           <label>
             Issued by
             <input
+              className="vendor-field"
               type="text"
               required
               maxLength={MAX_NAME_LENGTH}
@@ -665,6 +673,7 @@ function Licenses({
           <label>
             Expires on
             <input
+              className="vendor-field"
               type="date"
               required
               min={FIRST_DAY}
