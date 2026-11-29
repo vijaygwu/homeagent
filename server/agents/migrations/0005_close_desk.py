@@ -1,8 +1,8 @@
 # Written from Django 6.1.3's own draft of it on 2026-11-28
 # (docs/specs/m4-5-1-close-desk.md). It is numbered after the lender
-# agent's second piece, whose migration is 0004 on a branch of its own, and
-# on this branch it depends on 0003: whoever merges second makes its own
-# migration depend on the other's.
+# agent's second piece, whose migration is 0004, and depends on it: this
+# piece was joined with `main` second, and whoever merges second makes its
+# own migration depend on the other's.
 
 import django.db.models.deletion
 import django.db.models.functions.datetime
@@ -94,7 +94,7 @@ GRANT UPDATE, DELETE ON close_preparation TO homeagent_app;
 class Migration(migrations.Migration):
     dependencies = (
         ("accounts", "0002_staff_emails_taken"),
-        ("agents", "0003_board_report"),
+        ("agents", "0004_questionnaire_draft_calls"),
         ("ledger", "0007_year_end"),
         ("tenancy", "0002_unit_association_key"),
     )
