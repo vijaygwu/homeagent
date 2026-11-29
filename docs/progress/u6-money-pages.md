@@ -17,7 +17,7 @@ Four things to read first:
 
 Nothing is pushed and nothing is merged into `main`.
 
-**Since then the branch was joined with the sibling piece**, one shared set of words, on the founder's session's word: a merge of `u3-one-set-of-words` at `825cb18`, `87d4506`, in this worktree alone. What stands above is the piece before the join; the join, its two conflicts, what changed after it, its gates and its photographs are under "The join with one shared set of words". The gates of the joined tree are still to run.
+**Since then the branch was joined with the sibling piece**, one shared set of words, on the founder's session's word: a merge of `u3-one-set-of-words` at `825cb18`, `87d4506`, in this worktree alone. What stands above is the piece before the join; the join, its two conflicts, what changed after it, its gates and its photographs are under "The join with one shared set of words". **From a clean state `make check` and `make check-prod` exit 0 on the joined tree**, `85c03f3`, in one run; the commit after it changes this file alone. The tree is clean and the stack is down. One thing to read first: **"Reconciled" on green was added to the sibling's table of states**, since the Bank page shows that state and no page may write one; it is the founder's to keep or to take out.
 
 ## Steps
 
@@ -556,15 +556,56 @@ Five, each one replacement in one committed file, the whole of Vitest, and the f
 
 ### The gates of the joined tree
 
-Still to run.
+The same seven steps, on `85c03f3` with the tree committed and `ANTHROPIC_API_KEY` exported empty, once. The photographs of before were moved out of `var/look/` first.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 28 |
+| `make up` | 0 | 20 |
+| `make check` | 0 | 1,264 |
+| `make check-prod` | 0 | 196 |
+| `make down` | 0 | 4 |
+
+Of `make check`:
+
+- `make types` wrote both generated files and `git diff --exit-code` found neither changed.
+- ruff clean, 465 files formatted, mypy clean in 465 files.
+- `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`. No test failed side by side, and none was run again.
+- Biome silent on 121 files, `tsc` clean, Vitest 614 passed in 37 files.
+- The eight scripts, each to its end.
+- Playwright: 53 passed in one worker, then the close desk's own file, 1 passed. None was retried.
+- 47 photographs in `var/look/`, `01` to `47`.
+
+Of `make check-prod`: every line of the probe `ok`, and the sign-in through Chromium, 1 passed. No container was killed for memory. The sibling's stack and the main checkout's were up beside this one's.
+
+**The linter's cache did not fail this time**, though `git clean` removed the same four cache folders as before the first run of the piece's own gates. So what stopped that run does not happen every time: it is not understood further than "The gates" says.
+
+Before the gates, the stack was started once and five browser files were run against the world the last gate had left, to see the join in a browser before half an hour of gate: `bank.spec.ts`, `statements.spec.ts`, `zz-money-pages.spec.ts`, `zz-look.spec.ts` and `zz-words.spec.ts`, 22 of 23 passed. The one that failed, the sibling's test of Today's counts, expects the world before the close desk's month has books, "1 association with work waiting" and 49 with no books, and that world had 2 and 48. It passes in the gate, where it runs before that month gets its books.
 
 ### The photographs of the joined tree
 
-Still to be written.
+The gate wrote 47. Against the photographs of before the join, by their bytes:
+
+| Photograph | Against before the join |
+|---|---|
+| `45-balance-sheet-paper`, `46-bank-small`, `47-statements-small` | the same, byte for byte, as this piece's own before the join |
+| `05`, `06`, `42`, `43`, `44` | differ, each of the same size as before |
+| `07-packets`, `08-packet`, `28`, `29` | differ from those of the gate on `ec01e7e` |
+
+Every photograph that differs shows the row of an association's tabs, where the sibling names the tab **Board packets**; the three that are the same show no such tab: paper has no tabs, and at 390 wide the tab is out of view. What was seen in those that differ:
+
+- **`08-packet`.** The tab and the link back read "Board packets". The packet itself is as it was: the cover with "Prepared on 2026-11-29", a packet's own day as stored, and the summary's table. **A packet's own page is drawn as before; what changed around it is the sibling's two names.** This piece's part in that is held as before the join: the four digests did not move, and the style sheet holds this piece's lines unchanged.
+- **`07-packets`.** The title and the tab read "Board packets", and the days a packet was made are in words, "Nov 29, 2026": the sibling's.
+- **`28-close-desk-waiting`, `29-close-desk-closed`.** The sibling's words: a preparation and its seven steps read "To decide" on amber where they read "Waiting" and "Proposed" on blue, a day reads "Jan 31, 2025", and the tab "Board packets". Each account's four figures in a row and "In balance" are as before.
+- **`05-bank`, `43-bank-difference`.** As before the join but for the tab: "Closed" on green and "Reconciled" on green with "on Nov 29, 2026", and in the made-up March "Open" on blue and "Not reconciled" on amber, now from the one table.
+
+The sibling's own four, `38` to `41`, were written and are not this piece's to judge; they were not looked at. `42`, `44` and `06` were not looked at again: each has the size it had, and differs as `05` does.
 
 ## Proposed text for `CLAUDE.md`
 
-`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge, against the file as it stands on `ec01e7e`, and brought to the joined tree: where the sibling piece, `docs/progress/u3-one-set-of-words.md`, proposes a change to the same sentence, the text below is the two together and says so.
+`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge, and brought to the joined tree. While the join was built, `main` took the sibling in, `ef1a8b1`, and its rules into `CLAUDE.md`, `b0cdcdf`; this worktree read that file from git and from no other checkout. So each "for … read …" below is against `CLAUDE.md` as it stands on `main` at `b0cdcdf`, and a sentence that is not there yet is against the file as it stood on `ec01e7e`.
 
 - **In the paragraph that begins "The current specs are"**, after the sentence on the Bills page and the Trial balance page: "The Bank reconciliation page and the Statements page are `docs/specs/u6-money-pages.md`: the reconciliation as a sum that ends in a difference, with what explains a difference before the statement, the four statements as tabs, the balance sheet with its funds side by side and a total, and money written one way on both pages."
 
@@ -595,18 +636,18 @@ Still to be written.
 
 - **Look rule 9** gains: "A tab of the statements is found in the `nav` named **Statement**, a link of the month in `main`, and a statement's heading in `main`; a query by the label "Statement" finds that `nav`."
 
-- **Look rule 5** gains, after what the sibling proposes for it: "A tab of the statements is no pill."
+- **Look rule 5** gains, at its end: "A tab of the statements is no pill."
 
 - **In the row of `make check`**:
   - for "open the bank reconciliation and the four statements of that month;" read "open the bank reconciliation of that month, a sum that ends in a difference of nothing for both accounts, with the 78 lines of the operating account's statement counted and none left unmatched, and its four statements, from tab to tab, the balance sheet as one table with a column for each fund;";
-  - for "Last, eight files named `zz-…`, which issue no command:" read "Last, ten files named `zz-…`, which issue no command:". The ninth is the sibling's `web/e2e/zz-words.spec.ts` and the tenth this piece's `web/e2e/zz-money-pages.spec.ts`;
-  - for "photograph thirty-five screens into `var/look/`" read "photograph forty-five screens into `var/look/`, in the zone of Los Angeles": `01` to `27` and `30` to `47`, of which `38` to `41` are the sibling's and `42` to `47` this piece's. With the close desk's `28` and `29`, `var/look/` holds forty-seven after a gate. Before the join this piece alone had forty-one and forty-three;
-  - before "and read the board of every association" add, after what the sibling proposes for the same place, "hold the reconciliation of both bank accounts of that association for February to the bank's side of the world's files and to the reconciliation's own reading, and the balance sheet's cells and totals to its reading, with the single and the double rule as a browser computes them, follow a tab of the statements and the browser's Back, read a statement under print media and both pages at 390 by 844,";
+  - for "Last, nine files named `zz-…`, which issue no command:" read "Last, ten files named `zz-…`, which issue no command:". The ninth is the sibling's `web/e2e/zz-words.spec.ts` and the tenth this piece's `web/e2e/zz-money-pages.spec.ts`;
+  - for "photograph thirty-nine screens into `var/look/`, in the zone of Los Angeles" read "photograph forty-five screens into `var/look/`, in the zone of Los Angeles": `01` to `27` and `30` to `47`, of which `38` to `41` are the sibling's and `42` to `47` this piece's. With the close desk's `28` and `29`, `var/look/` holds forty-seven after a gate. Before the join this piece alone had forty-one and forty-three;
+  - before "and read the board of every association", after the sibling's sentence that stands there, add "hold the reconciliation of both bank accounts of that association for February to the bank's side of the world's files and to the reconciliation's own reading, and the balance sheet's cells and totals to its reading, with the single and the double rule as a browser computes them, follow a tab of the statements and the browser's Back, read a statement under print media and both pages at 390 by 844,";
   - where the row says that the close desk's own file "finds the month reconciled and closed on the bank's page", nothing changes: it now reads the sum's first figure and the count of lines not matched.
 
 - **The row of `make test`** needs no word from this piece: it adds no server test.
 
-- **The sibling's proposals stand beside these**, each in its own place: its sentence among the current specs, look rules 4, 5 and 10, its two new look rules, Bills page rule 8 and Work rule 3. One of them reads differently once the two are joined: its new look rule on times says "No page cuts a stored time", which holds for every page now, the Bank page among them. And its look rule 5 says "No page writes a state's words or its class", which holds for the two money pages since the join.
+- **Two of the sibling's rules, which stand on `main`, hold for the two money pages only since the join**, and need no word changed: look rule 5, "No page writes a state's words or its class: a page asks `pillClass` for the class", and look rule 12, "No page cuts a stored time, and no other file of the screens builds a calendar object". On `main` as it stands, `Bank.tsx` still writes a pill's class and cuts the day of a reconciliation, and the sibling's two tests leave it out.
 
 ## Deviations
 
@@ -630,6 +671,8 @@ From the brief:
 - **Two commands looked at the checkout from a container between the two runs**, to find why the linter had failed. The second tried to make a file in each of three folders the host no longer had, and was refused. Neither wrote anything.
 - **`var/look/` was moved aside before the gates**, to `var/look-scratch/`, so that the gate's photographs could be told from those of the runs before. Both are under `var/`, which git ignores.
 - **The gates ran on the commit before the head.** The head changes this file alone, to write the gates down.
+- **In the join: the stack was started and five browser files run before the gates**, against the world the last gate left, which the brief of the join did not ask. That run wrote over the photographs the piece's own gate had left in `var/look/`, but for `28` and `29`; their bytes were recorded before.
+- **In the join: one state was added to the sibling's table**, and its test's written-out table with it: "The join", point 2.
 - **The session's own directory** was another checkout throughout. Nothing was read, changed or run there: every command began by changing into this worktree.
 
 ## Not verified
@@ -640,7 +683,9 @@ From the brief:
 - **The close desk's two shared classes in a browser.** The desk's state that draws them, photograph `28`, was compared between the two gates' photographs, where it is the same byte for byte, and not on one world. The four digests hold their rules.
 - **The hosted demo** was neither touched nor looked at.
 - **`make check-years`** was not run: the piece changes no server file.
-- **The sibling piece.** Its branch was not read, and the two were not joined.
+- **The sibling piece before the join.** Its branch was not read while this piece was built. Since the join: its pages and its four photographs were not looked at, its browser file was run and not read line by line, and its own checkout, with its photographs, was never opened, so the photographs that differ were not compared with the sibling's own.
+- **The join against `main` as it stands.** While the join was built `main` moved to `b0cdcdf`: the merge of the sibling at `825cb18`, which this branch holds, and one commit more, which changes `CLAUDE.md`, the sibling's progress file and the look spec, and which this branch does not hold. A trial merge of `main` into this branch, by `git merge-tree`, which writes nothing to the tree, finds no conflict. It was not merged, and no gate ran on it.
+- **That a real browser in another zone shows the same day beside "Reconciled".** jsdom in two zones holds it; the browser test runs in one zone, and the world's time is the gate's.
 - **A statement of more than two funds in a browser.** Three funds are drawn in jsdom alone; the world has two.
 - **A balance sheet out of balance, a statement that does not add up and a sum too large in a browser**: jsdom alone.
 - **The deliberate breaks in a browser** were made for the breaks the spec's table gives a browser criterion, and for no other.
