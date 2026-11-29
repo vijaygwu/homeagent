@@ -711,6 +711,7 @@ function associationBill(number: number, vendorName: string): AssociationBill {
     invoice_date: "2025-01-20",
     description: "January mowing",
     amount_cents: 1250000,
+    account: { code: "6100", name: "Landscaping" },
     fund: "operating",
     status: "paid",
     approval: {
@@ -738,6 +739,13 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
     "GET /api/me": () => json(200, ADMIN),
     [`GET /api/associations/${ABBOTT_ID}/bills`]: () =>
       json(200, { items: [first, second], next_cursor: null }),
+    // The bills page asks for its three figures beside its list.
+    [`GET /api/associations/${ABBOTT_ID}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 0, amount_cents: 0 },
+        approved: { count: 0, amount_cents: 0 },
+        waiting: { count: 0, amount_cents: 0 },
+      }),
     [DETAIL]: () =>
       json(200, {
         ...EVERGREEN,
@@ -751,7 +759,9 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
   const main = await screen.findByRole("main");
   await within(main).findByText("LS-2025-001");
   const [, ...rows] = within(main).getAllByRole("row");
-  const vendorCells = rows.map((row) => within(row).getAllByRole("cell")[1]);
+  // The vendor's cell is the third: a tick and the invoice date stand
+  // before it.
+  const vendorCells = rows.map((row) => within(row).getAllByRole("cell")[2]);
   // The vendor's cell holds the link and nothing else.
   for (const [index, item] of [first, second].entries()) {
     const cell = vendorCells[index] as HTMLElement;
@@ -787,7 +797,8 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
   expect(seen()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
-    `GET /api/associations/${ABBOTT_ID}/bills?limit=50`,
+    `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50`,
+    `GET /api/associations/${ABBOTT_ID}/bills/summary`,
     DETAIL,
   ]);
 });
