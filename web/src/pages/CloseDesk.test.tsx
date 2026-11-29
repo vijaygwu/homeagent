@@ -11,6 +11,7 @@ import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
 import { associationHeaderKey } from "../shell/AssociationHeader";
+import { WAITING_KEY } from "../shell/waiting";
 import { ADMIN, json, renderAt, stubFetch } from "../test/helpers";
 import { CloseDesk } from "./CloseDesk";
 
@@ -1516,4 +1517,215 @@ test("a rejection with no reason, a cancelled one and a refused one", async () =
     ),
   );
   expect(await sent(calls)).toHaveLength(3);
+});
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+/** Puts an answer under the key of the shell's count, as a shell that was
+ * drawn would hold one, and gives whether it has been invalidated since. */
+function holdWaiting(): () => boolean | undefined {
+  queryClient.setQueryData(WAITING_KEY, {
+    work: 7,
+    invoice_emails: 0,
+    questionnaires: 0,
+  });
+  return () => queryClient.getQueryState(WAITING_KEY)?.isInvalidated;
+}
+
+// protects=U5-21: the count beside the side links follows the close desk: once the steps of a card were sent and at least one was carried out, approved or rejected, the page says that what waits has changed, once for the card's steps and at no other time;
+// fails_when=the key of the shell's count is not invalidated after "Approve and close" carried its steps out, after a run that stopped part of the way with steps carried out before the refusal, or after "Record rejection" rejected the steps; or it is invalidated before the press, by a run whose first step was refused, by a rejection that was refused, by a rejection that was cancelled, or by a press that sends nothing because the card is no longer what the person saw; or the page sends a request it did not send, between two steps or after them;
+// no_claim=requests are stubbed and the page is drawn without the shell, so the invalidated key asks nothing here; that the shell then asks its reading once more is held by the shell's own test. A step whose answer was lost is not known to be carried out and is counted as not carried out.
+test("after the steps of a card were carried out the count of what waits is asked again", async () => {
+  const closed = desk({
+    preparations: [
+      preparation({
+        state: "closed",
+        steps: sevenSteps(Array(7).fill("approved")),
+      }),
+    ],
+  });
+
+  // Approve and close: seven approvals, each carried out.
+  const whole = stubFetch({
+    [DESK_ROUTE]: inTurn(
+      () => json(200, desk()),
+      () => json(200, desk()),
+      () => json(200, closed),
+    ),
+    [APPROVE_ROUTE]: (request) => carriedOut(request, approved),
+  });
+  let view = renderPage(staff("accountant"));
+  let stale = holdWaiting();
+  let one = await card();
+  expect(stale()).toBe(false);
+  await userEvent.click(
+    within(one).getByRole("button", { name: "Approve and close" }),
+  );
+  await waitFor(() =>
+    expect(one.querySelector(".close-head .pill")?.textContent).toBe("Closed"),
+  );
+  expect(stale()).toBe(true);
+  // What the page sent is what it sent before: the desk, the desk once
+  // more on the press, the seven steps and the desk again, and nothing
+  // between two steps or after them.
+  expect(whole.seenAll()).toEqual([
+    DESK_ROUTE,
+    DESK_ROUTE,
+    ...Array(7).fill(APPROVE_ROUTE),
+    DESK_ROUTE,
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // A run that stops at its fourth step: three were carried out.
+  stubFetch({
+    [DESK_ROUTE]: inTurn(
+      () => json(200, desk()),
+      () => json(200, desk()),
+      () =>
+        json(
+          200,
+          desk({
+            preparations: [
+              preparation({
+                state: "changed",
+                steps: sevenSteps(["approved", "approved", "approved"]),
+              }),
+            ],
+          }),
+        ),
+    ),
+    [APPROVE_ROUTE]: inTurn<[Request]>(
+      (request) => carriedOut(request, approved),
+      (request) => carriedOut(request, approved),
+      (request) => carriedOut(request, approved),
+      () => refused(409, "already_matched"),
+    ),
+  });
+  view = renderPage(staff("admin"));
+  stale = holdWaiting();
+  one = await card();
+  await userEvent.click(
+    within(one).getByRole("button", { name: "Approve and close" }),
+  );
+  await waitFor(() =>
+    expect(one.querySelector(".close-head .pill")?.textContent).toBe(
+      "Out of date",
+    ),
+  );
+  expect(stale()).toBe(true);
+  view.unmount();
+  queryClient.clear();
+
+  // A run whose first step is refused: nothing was carried out, and
+  // nothing is said of what waits. The desk is still read again.
+  const none = stubFetch({
+    [DESK_ROUTE]: () => json(200, desk()),
+    [APPROVE_ROUTE]: () => refused(403, "forbidden"),
+  });
+  view = renderPage(staff("accountant"));
+  stale = holdWaiting();
+  one = await card();
+  await userEvent.click(
+    within(one).getByRole("button", { name: "Approve and close" }),
+  );
+  expect((await within(one).findByRole("alert")).textContent).toBe(
+    "Your role cannot do this.",
+  );
+  await waitFor(() => expect(reads(none.seen)).toBe(3));
+  expect(stale()).toBe(false);
+  expect(await sent(none.calls)).toHaveLength(1);
+  view.unmount();
+  queryClient.clear();
+
+  // A press on a card that is no longer what the person saw: nothing is
+  // sent, and nothing is said of what waits.
+  const moved = stubFetch({
+    [DESK_ROUTE]: inTurn(
+      () => json(200, desk()),
+      () => json(200, closed),
+    ),
+  });
+  view = renderPage(staff("accountant"));
+  stale = holdWaiting();
+  one = await card();
+  await userEvent.click(
+    within(one).getByRole("button", { name: "Approve and close" }),
+  );
+  await waitFor(() =>
+    expect(one.querySelector(".close-head .pill")?.textContent).toBe("Closed"),
+  );
+  expect(await sent(moved.calls)).toEqual([]);
+  expect(stale()).toBe(false);
+  view.unmount();
+  queryClient.clear();
+
+  // Reject: cancelled, nothing; refused, nothing; carried out, the count
+  // is asked again.
+  const two: Step["status"][] = ["approved", "approved"];
+  let rejectedNow = false;
+  const turned = stubFetch({
+    [DESK_ROUTE]: () =>
+      json(
+        200,
+        desk({
+          preparations: [
+            rejectedNow
+              ? preparation({
+                  state: "not_used",
+                  steps: sevenSteps([...two, ...Array(5).fill("rejected")]),
+                })
+              : preparation({ steps: sevenSteps(two) }),
+          ],
+        }),
+      ),
+    [REJECT_ROUTE]: inTurn<[Request]>(
+      () => refused(409, "proposal_not_pending"),
+      ...Array(5).fill((request: Request) => {
+        rejectedNow = true;
+        return carriedOut(request, rejected);
+      }),
+    ),
+  });
+  renderPage(staff("manager"));
+  stale = holdWaiting();
+  one = await card();
+  await userEvent.click(within(one).getByRole("button", { name: "Reject" }));
+  await userEvent.click(within(one).getByRole("button", { name: "Cancel" }));
+  expect(await sent(turned.calls)).toEqual([]);
+  expect(stale()).toBe(false);
+  await userEvent.click(within(one).getByRole("button", { name: "Reject" }));
+  const record = () =>
+    userEvent.click(
+      within(one).getByRole("button", { name: "Record rejection" }),
+    );
+  await record();
+  expect((await within(one).findByRole("alert")).textContent).toBe(
+    "The steps could not be rejected: proposal_not_pending",
+  );
+  await waitFor(() => expect(reads(turned.seen)).toBe(2));
+  expect(stale()).toBe(false);
+  await waitFor(() =>
+    expect(
+      (
+        within(one).getByRole("button", {
+          name: "Record rejection",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  await record();
+  await waitFor(() =>
+    expect(one.querySelector(".close-head .pill")?.textContent).toBe(
+      "Not used",
+    ),
+  );
+  expect(stale()).toBe(true);
+  expect(turned.seenAll()).toEqual([
+    DESK_ROUTE,
+    REJECT_ROUTE,
+    DESK_ROUTE,
+    ...Array(5).fill(REJECT_ROUTE),
+    DESK_ROUTE,
+  ]);
 });
