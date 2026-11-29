@@ -15,7 +15,9 @@ Four things to read first:
 - **One break was caught by no test when first made**, `addCents` taking a term that is no whole number, and five more by one kind of test where two could hold them. Each is held now, and was made again. See "Deliberate breaks".
 - **The look spec holds none of the seven amendments** the spec says were made in its commit. See "Where the code differed", point 1.
 
-Nothing is pushed and nothing is merged.
+Nothing is pushed and nothing is merged into `main`.
+
+**Since then the branch was joined with the sibling piece**, one shared set of words, on the founder's session's word: a merge of `u3-one-set-of-words` at `825cb18`, `87d4506`, in this worktree alone. What stands above is the piece before the join; the join, its two conflicts, what changed after it, its gates and its photographs are under "The join with one shared set of words". The gates of the joined tree are still to run.
 
 ## Steps
 
@@ -32,6 +34,7 @@ Nothing is pushed and nothing is merged.
 - 2026-11-29: The 41 deliberate breaks of the spec's table on `e5a91c4`. What they found was put right (`b306732`); then fifteen breaks of the build's own, and what those found (`51a880e`): see "Deliberate breaks".
 - 2026-11-29: The decision log and this file (`442f548`).
 - 2026-11-29: The gates from a clean state on `442f548`. The first run stopped at the linter's cache; the second, from the first step on, exits 0 at every step: see "The gates". The photographs it wrote were compared with those of before and looked at: see "The photographs".
+- 2026-11-29: The join with the sibling piece: the merge (`87d4506`), the two pages under its rules (`dd32f32`), five pages more in the test of two zones (`41d6b40`), the pills and the day in a browser (`3ba412b`), five deliberate breaks, and the gates of the joined tree: see "The join with one shared set of words".
 
 ## The acceptance criteria
 
@@ -473,9 +476,95 @@ What was seen, each looked at whole:
 
 **One thing the eye may want changed, and the build left as it is.** At 390 by 844 the row of the Bank page's fields wraps so that "Previous month" stands beside the account's field, a row above the month's field and "Next month" (`46`). On the Statements page, which has no field of the account, the two links stand either side of the month. No criterion speaks of it, and the style sheet was not touched after the packet's last photographs.
 
+## The join with one shared set of words
+
+The sibling piece, `docs/specs/u3-one-set-of-words.md`, merges first. On the founder's session's word this branch was joined on top of its branch, `u3-one-set-of-words` at `825cb18`, by a merge and not a rebase: `87d4506`, in this worktree alone. Nothing is merged into `main` and nothing is pushed. Read first: its spec's "Where this piece meets the others", its rules, U3-9, U3-16 and U3-19, and its progress file's "What the second of `u3` and `u6` to merge has to join".
+
+### The conflicts
+
+Two files, each where both pieces had added to the same place. Both pieces' lines stand in each, and no line of either was changed.
+
+| File | Where | How it was settled |
+|---|---|---|
+| `web/e2e/zz-look.spec.ts` | the head comment | one comment: forty-five screens, eight of them at 390 by 844 (`26`, `27`, `32`, `36`, `37`, `41`, `46`, `47`), one under print media (`45`); `38` to `41` the words', `42` to `47` the money pages'; every photograph in the zone of Los Angeles |
+| | `NAMES` | the words' four names, then this piece's six, in the order of their numbers |
+| | the test each piece put after the one for `37` | the words' test, whole, then this piece's, whole. Git had taken the two last lines the two tests share as one; each test has its own again |
+| `web/src/styles.test.ts` | the tests each piece put at the file's end | the words' one test, then this piece's seven with their helpers |
+
+Nine more files that both pieces had changed were joined by git with no conflict, each piece's lines being its own: `web/src/styles.css`, `look.test.tsx`, `pills.test.tsx`, `BoardPacket.test.tsx`, `web/e2e/board-packet.spec.ts`, `zz-association-in-view.spec.ts`, `web/e2e-close/close-desk.spec.ts`, and, after the merge, the two pages below. The style sheet of the joined tree holds exactly the two pieces' changes: against this piece's side it differs by the sibling's 37 lines added and 10 taken out, against the sibling's side by this piece's 231 and 7, line for line.
+
+As merged, before any change: Biome silent on 121 files, `tsc` clean, 609 screen tests passed in 37 files.
+
+### What changed after the merge, and why
+
+1. **The two pages take a month's state and a reconciliation's from the one table** (`dd32f32`). `Bank.tsx` and `Statements.tsx` wrote "Closed" on `pill green` and "Open" on `pill blue` themselves, and `Bank.tsx` the three states of a reconciliation. They now ask `MONTH` and `RECONCILIATION` of `web/src/states.ts` for the words and `pillClass` for the class, as the Trial balance does. What a person sees is what it was: the same words on the same colours, in the same elements.
+2. **"Reconciled" on green joins the table**, as `RECONCILIATION.current`. The table held the two states that wait, which Work lists; the Bank page shows the third, and no page may write a state's words or its class. The table holds 56 states where it held 55. The sibling's spec lists two under "A reconciliation (Work)": decision log `0060`, item 36. **This is the one change to the sibling's own table, and it is the founder's to keep or to take out.**
+3. **`RECONCILIATION_TEXT` of `Bank.tsx` goes**, as the sibling's spec says: Work reads the table, and nothing else read the copy.
+4. **The day a month was reconciled is taken with `utcDay` of `packetText.ts`**, and `reconciled_at.slice(0, 10)` goes. The sibling's rule gives the UTC day, by the one cut, to a page that shows no time of day, and the reader's own day to a page that shows times in the reader's zone. The Bank page shows no time of day, so it is the first: the day reads the same for every reader, the page builds no calendar object, and it shows what it showed. This settles "The stop" of the sibling's progress file.
+5. **The Bank page and the four statements join the pages drawn in two zones** (`41d6b40`): five entries more in `PAGES` of `words.test.tsx`. The reconciliation drawn stands since `2026-12-01T02:30Z`, which is November 30 in Los Angeles: the page says "on Dec 1, 2026" to a reader there and to one in Kolkata.
+6. **The browser test of the sum reads the two pills' classes and the day beside "Reconciled"** against the time the endpoint holds (`3ba412b`), in this piece's own browser file.
+
+Not changed, and why:
+
+- **"In balance"** stays the pages' own: the sibling's spec says a verdict is no state of its table.
+- **A count with its noun**, "36 items", "1 item", "2 lines": the sibling has no function for a count, and each of its pages writes its own in the same form.
+- **`web/e2e/zz-words.spec.ts`**, the sibling's browser file, visits neither money page and was not changed. The money pages' words in a browser are held by `bank.spec.ts`, `statements.spec.ts` and `zz-money-pages.spec.ts`.
+- **No server file, no generated file, no package or lock file, no Compose file, not the `Makefile`, not `CLAUDE.md`**: `git diff` of the joined tree against either branch names none of them.
+
+### The four digests
+
+**None moved.** The test "the rules that name … are as they were" passes on the joined style sheet with the four digests it had: a statement `b7972f37…`, a verdict `2b3fff1b…`, a packet's own page `300ebf4b…`, what the close desk shares `12f68fa2…`. The sibling adds `.pill.red`, `.command-name` and the rules of a step that was rejected, and writes the rules of a step's sign and of its result anew, by its state; none of those rules names a class the digests hold.
+
+### Edits to existing tests made in the join
+
+Lines of the sibling's files are those of `825cb18`; lines of this piece's own are those of `65eb967`. No test was weakened, skipped or deleted, and each edit but the last follows from what the sibling's spec says the second to merge joins.
+
+1. `web/src/states.test.ts:15`: the import of `RECONCILIATION` goes; nothing reads it once the copy is gone. `:5`, the import of the Bank page, stays, now read to hold that the copy is not exported.
+2. `:125-128`: the written-out table gains `current: ["Reconciled", "green"]`, with its comment. `:194`: 55 states are 56. *The table gained a state: point 2 above.*
+3. `:322-325`: the list `THE_SIBLINGS` and its comment go. *The two pages left the list, as the test was built to ask: it held that they still wrote a pill's class, and failed once they did not.*
+4. `:337-339`: the test's card says what it holds now.
+5. `:343`: the two pages are held to be among the files read. `:346-349`: `ours`, the files less the two, and its count go. `:351-354`: the scan for a pill's class reads every file. `:356-361`: the check that the scan sees what it looks for is made on the two lines the pages wrote before, since no file writes one now. `:367`, `:370`: the scans for a table and for the words read every file.
+6. `:369`: the words a page may not write as a text of its own gain "Not reconciled" and "Reconciled". *Stronger: both are the table's now.*
+7. `:401-409`: the two equalities of `RECONCILIATION_TEXT` go with the copy. In their place: the Bank page neither exports nor holds that name, it reads `RECONCILIATION`, both pages read `MONTH`, and neither writes "Open", "Closed", "Reconciled", "Not reconciled" or "Needs reconciling again" between two tags or "Open" or "Closed" as a text of the code.
+8. `web/src/times.test.tsx:279-287`: `notRead` keeps `packetText.ts` alone, which holds the one cut and is no page; the two pages are read. After `:291`: both pages are held to be among those read, and the Bank page to take the day with `utcDay`.
+9. `web/src/words.test.tsx`: one import after `:24`; the answers and one helper after `:766`; five entries more in `PAGES` after `:1251`; one sentence of the card at `:1283`; five names more after `:1346`. No line of its tests changed.
+10. `web/src/styles.test.ts` and `web/e2e/zz-look.spec.ts`: the conflicts above. In the first no line changed. In the second the head comment's count and the order of `NAMES` are the two pieces' joined.
+11. `web/e2e/zz-money-pages.spec.ts`, this piece's own: the type of the reconciliation's answer gains the time, after `:52`; the months' short names after `:155`; the card of the first test, `:338-339`; and after `:426` the two pills' classes and the day beside "Reconciled". *Not asked by either spec: the join's claim seen in a browser.*
+
+`look.test.tsx` and `pills.test.tsx` were joined by git and not edited: each piece's tests of them pass as they are.
+
+### Deliberate breaks of the join
+
+Five, each one replacement in one committed file, the whole of Vitest, and the file put back from the commit. Each was caught.
+
+| # | The break | Caught by |
+|---|---|---|
+| J1 | The Bank page cutting the time itself again | `times.test.tsx` "one file builds a calendar object, and no page cuts a time" |
+| J2 | The day beside "Reconciled" written through a calendar object, in the reader's zone | `words.test.tsx` "the bank reconciliation leaves no day as stored and moves none with the reader's zone"; the same test of `times.test.tsx`; `Bank.test.tsx` "the state and the verdict stand under the sum, inside its card" (U6-4) |
+| J3 | The Statements page writing "Closed" and "Open" itself | `states.test.ts` "no page writes a pill's class or a state's words, and the pages export no table of states" |
+| J4 | The Bank page writing `pill green` itself | the same test |
+| J5 | "Reconciled" on blue in the table | `states.test.ts` "the table of states is the spec's, and its colours say who must act"; `pills.test.tsx` "a bank account that is reconciled shows Reconciled as a pill" |
+
+### Counts of the joined tree
+
+| Layer | The sibling's branch | This branch before the join | Joined |
+|---|---|---|---|
+| pytest | 2,223 | 2,223 | 2,223 |
+| Vitest | 567 in 36 files | 556 in 33 files | 614 in 37 files: the 514 of `main`, the sibling's 53, this piece's 42, and 5 for the five pages that joined `words.test.tsx` |
+| Playwright | 48, and 1 for the close desk | 48, and 1 | 53, and 1: the 43 of `main`, 5 of each piece |
+| Photographs | 41 | 43 | 47: `01` to `47`, forty-five by `zz-look.spec.ts` and two by the close desk's own file |
+
+### The gates of the joined tree
+
+Still to run.
+
+### The photographs of the joined tree
+
+Still to be written.
+
 ## Proposed text for `CLAUDE.md`
 
-`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge, against the file as it stands on `ec01e7e`. Where the sibling piece changes the same sentence, the counts below are this piece's alone: the second to merge sums the two.
+`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge, against the file as it stands on `ec01e7e`, and brought to the joined tree: where the sibling piece, `docs/progress/u3-one-set-of-words.md`, proposes a change to the same sentence, the text below is the two together and says so.
 
 - **In the paragraph that begins "The current specs are"**, after the sentence on the Bills page and the Trial balance page: "The Bank reconciliation page and the Statements page are `docs/specs/u6-money-pages.md`: the reconciliation as a sum that ends in a difference, with what explains a difference before the statement, the four statements as tabs, the balance sheet with its funds side by side and a total, and money written one way on both pages."
 
@@ -490,12 +579,15 @@ What was seen, each looked at whole:
   2. A dash says that the amount in that place is nothing. A cell stays empty where the column has no figure for the row at all: the money out of a deposit, the days of a row of totals, the budget of a year with none.
   3. Every sum the two pages work out is made by `addCents`, before anything is drawn, and a sum a browser cannot hold exactly is shown as a failure to load and never as money. The pages add and subtract whole cents and neither divide nor round. The balance sheet adds across the funds and never down: every figure of a fund's column is the server's, and the total column sets nothing off between the funds and says so.
   4. Five of the six figures of the reconciliation's sum are the server's own, and the sixth, the adjusted bank balance, is three of them added. The page does not check that the rows come to the difference sent: a browser test does, for the world's two accounts. It does check that the statement adds up, since it says so in a sentence.
-  5. The day in full, by `dayInFull` of `web/src/dates.ts`, stands on a line that begins "As of" and nowhere else; every other day of the two pages is written by `dayInWords` and a month by `monthInWords`. The days an item has waited are counted to the month's last day, by `daysBetween`, and never to today. That file builds no calendar object.
+  5. The day in full, by `dayInFull` of `web/src/dates.ts`, stands on a line that begins "As of" and nowhere else; every other day of the two pages is written by `dayInWords` and a month by `monthInWords`. The day a month was reconciled is the UTC day of its time, taken with `utcDay` of `web/src/pages/packetText.ts`: the Bank page shows no time of day. The days an item has waited are counted to the month's last day, by `daysBetween`, and never to today. `dates.ts` builds no calendar object.
   6. The currency is stated once on each page, "Amounts in US dollars", and no cell holds a sign.
   7. A single rule stands above a subtotal and above a final total, and a double rule under a final total, over the cells that hold a figure and not over the row's label: the classes `sheet-subtotal` and `sheet-total`, written once, for the class `sheet`. A table collapses its borders, so the single rule is 2px, wider than the border above it, and the double 3px.
   8. Every rule of the style sheet for the two pages begins with `.bank-page` or `.statements-page`, names no class a packet or the close desk is drawn by, and stands outside the blocks for a small window. A class the two pages gain is added to the list in `web/src/styles.test.ts`.
   9. The four statements are links with addresses, in the `nav` named **Statement** inside `main`, and the month of both pages is chosen by `web/src/pages/MonthControl.tsx`. The Trial balance keeps its own copy of the month's control, held to it by a test.
+  10. A month's state and the three states of a reconciliation are the one table's, `MONTH` and `RECONCILIATION` of `web/src/states.ts`: "Reconciled" is green there, and the Bank page keeps no copy. "In balance" and "Agrees with the books" are verdicts and no states: each page writes its own, green by the style sheet.
   ```
+
+  Rule 10 is the join's. If the founder takes "Reconciled" out of the table again, its second sentence goes.
 
 - **Look rule 8**: for "holds the text of five pages" read "holds the text of seven pages".
 
@@ -503,16 +595,18 @@ What was seen, each looked at whole:
 
 - **Look rule 9** gains: "A tab of the statements is found in the `nav` named **Statement**, a link of the month in `main`, and a statement's heading in `main`; a query by the label "Statement" finds that `nav`."
 
-- **Look rule 5** gains: "A tab of the statements is no pill."
+- **Look rule 5** gains, after what the sibling proposes for it: "A tab of the statements is no pill."
 
 - **In the row of `make check`**:
   - for "open the bank reconciliation and the four statements of that month;" read "open the bank reconciliation of that month, a sum that ends in a difference of nothing for both accounts, with the 78 lines of the operating account's statement counted and none left unmatched, and its four statements, from tab to tab, the balance sheet as one table with a column for each fund;";
-  - for "Last, eight files named `zz-…`, which issue no command:" read "Last, nine files named `zz-…`, which issue no command:". The ninth is `web/e2e/zz-money-pages.spec.ts`;
-  - for "photograph thirty-five screens into `var/look/`" read "photograph forty-one screens into `var/look/`": `01` to `27`, `30` to `37` and this piece's `42` to `47`. With the close desk's `28` and `29`, `var/look/` holds forty-three after a gate, and forty-seven once the sibling's `38` to `41` are there;
-  - before "and read the board of every association" add "hold the reconciliation of both bank accounts of that association for February to the bank's side of the world's files and to the reconciliation's own reading, and the balance sheet's cells and totals to its reading, with the single and the double rule as a browser computes them, follow a tab of the statements and the browser's Back, read a statement under print media and both pages at 390 by 844,";
+  - for "Last, eight files named `zz-…`, which issue no command:" read "Last, ten files named `zz-…`, which issue no command:". The ninth is the sibling's `web/e2e/zz-words.spec.ts` and the tenth this piece's `web/e2e/zz-money-pages.spec.ts`;
+  - for "photograph thirty-five screens into `var/look/`" read "photograph forty-five screens into `var/look/`, in the zone of Los Angeles": `01` to `27` and `30` to `47`, of which `38` to `41` are the sibling's and `42` to `47` this piece's. With the close desk's `28` and `29`, `var/look/` holds forty-seven after a gate. Before the join this piece alone had forty-one and forty-three;
+  - before "and read the board of every association" add, after what the sibling proposes for the same place, "hold the reconciliation of both bank accounts of that association for February to the bank's side of the world's files and to the reconciliation's own reading, and the balance sheet's cells and totals to its reading, with the single and the double rule as a browser computes them, follow a tab of the statements and the browser's Back, read a statement under print media and both pages at 390 by 844,";
   - where the row says that the close desk's own file "finds the month reconciled and closed on the bank's page", nothing changes: it now reads the sum's first figure and the count of lines not matched.
 
 - **The row of `make test`** needs no word from this piece: it adds no server test.
+
+- **The sibling's proposals stand beside these**, each in its own place: its sentence among the current specs, look rules 4, 5 and 10, its two new look rules, Bills page rule 8 and Work rule 3. One of them reads differently once the two are joined: its new look rule on times says "No page cuts a stored time", which holds for every page now, the Bank page among them. And its look rule 5 says "No page writes a state's words or its class", which holds for the two money pages since the join.
 
 ## Deviations
 
