@@ -97,12 +97,12 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   ).toBeVisible();
   await expect(header.locator("nav")).toHaveCount(1);
 
-  // Into the association, by its row: the seven tabs, each with this
-  // association's address, and the first marked.
+  // Into the association, by its name on its row: the seven tabs, each
+  // with this association's address, and the first marked.
   await page
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) })
-    .getByRole("link", { name: "Trial balance" })
+    .getByRole("link", { name, exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`${under}/trial-balance$`));
   await expect(tabs(page).getByRole("link")).toHaveText(

@@ -35,14 +35,19 @@ test("an admin opens the trial balance of the closed month", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
 
-  // Follow "Trial balance" on the row that holds the association's name.
+  // Follow the association's name on the row that holds it: the name is
+  // the row's link, and leads to the trial balance.
   const row = page
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
-  await row.getByRole("link", { name: "Trial balance" }).click();
+  await row.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/trial-balance$/);
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  // The page's own line with the name, in `main`: the header above the
+  // tabs has a heading of the same name.
+  await expect(
+    page.getByRole("main").getByRole("heading", { name, exact: true }),
+  ).toBeVisible();
 
   // The latest closed month is shown: February 2025, closed and in balance.
   await expect(page.getByLabel("Month")).toHaveValue("2025-02");

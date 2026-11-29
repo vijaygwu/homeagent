@@ -160,7 +160,13 @@ async function openOwners(browser: Browser, name: string): Promise<Page> {
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(association).toHaveCount(1);
-  await association.getByRole("link", { name: "Owners" }).click();
+  // Into the association by its name, the row's link, and to its owners
+  // by the tab.
+  await association.getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Owners", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/owners$/);
   await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();
   return page;

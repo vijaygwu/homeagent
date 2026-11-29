@@ -37,10 +37,12 @@ export async function associationPath(page: Page): Promise<string> {
     has: page.getByRole("cell", { name: associationName(), exact: true }),
   });
   await expect(row).toHaveCount(1);
+  // The name is the row's link into the association: to its trial
+  // balance, or to the tab a person came from.
   const first = await row
-    .getByRole("link", { name: "Trial balance" })
+    .getByRole("link", { name: associationName(), exact: true })
     .getAttribute("href");
-  const under = (first ?? "").replace(/\/trial-balance$/, "");
+  const under = (first ?? "").replace(/\/[a-z-]+$/, "");
   expect(under).toMatch(/^\/associations\/[0-9a-f-]{36}$/);
   return under;
 }

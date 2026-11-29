@@ -86,10 +86,10 @@ test("a manager changes a drafted report and makes the packet with it", async ({
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
+  // The name is the row's link, and leads to the trial balance.
   const trialBalance =
-    (await row
-      .getByRole("link", { name: "Trial balance" })
-      .getAttribute("href")) ?? "";
+    (await row.getByRole("link", { name, exact: true }).getAttribute("href")) ??
+    "";
   expect(trialBalance).toMatch(
     /^\/associations\/[0-9a-f-]{36}\/trial-balance$/,
   );

@@ -11,7 +11,7 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// twenty-seven screens, the last two in a window of 390 by 844 and the
+// thirty-one screens, three of them in a window of 390 by 844 and the
 // others at 1440 by 960, written to var/look/ at the top of the
 // repository, over what is there. The look is judged by eye from them; no
 // test compares pictures. Of a screen this file checks no more than that
@@ -50,6 +50,10 @@ const NAMES = [
   "25-agent-run-report",
   "26-links-start",
   "27-links-end",
+  "30-associations-by-waiting",
+  "31-change-association",
+  "32-association-header-small",
+  "33-tab-after-click",
 ];
 
 // The photographs this run has taken, by name.
@@ -70,6 +74,16 @@ async function photographWhole(page: Page, name: string) {
   mkdirSync(LOOK_DIR, { recursive: true });
   await page.screenshot({ path: `${LOOK_DIR}/${name}.png`, fullPage: true });
   taken.push(name);
+}
+
+/** Wait until the header of an association shows its name, so that no
+ * photograph of a page of an association shows the header still loading. */
+async function headerShows(page: Page, name: string) {
+  await expect(
+    page
+      .getByRole("region", { name: "Association in view", exact: true })
+      .getByRole("heading", { name, exact: true, level: 2 }),
+  ).toBeVisible();
 }
 
 // protects=the founder can look at the staff's sign-in as it is drawn;
@@ -97,31 +111,37 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   const under = await associationPath(page);
   await photograph(page, "02-associations");
 
-  // The pages of `assoc-001`, each at its own address.
+  // The pages of `assoc-001`, each at its own address, and each once the
+  // header above its tabs shows the association's name.
   await page.goto(`${under}/trial-balance`);
   await expect(heading("Trial balance")).toBeVisible();
   await page.getByRole("table").first().waitFor();
+  await headerShows(page, name);
   await photograph(page, "03-trial-balance");
 
   await page.goto(`${under}/bills`);
   await expect(heading("Bills")).toBeVisible();
   await page.locator("tbody tr").first().waitFor();
+  await headerShows(page, name);
   await photograph(page, "04-bills");
 
   await page.goto(`${under}/bank`);
   await expect(heading("Bank reconciliation")).toBeVisible();
   await page.getByRole("table").first().waitFor();
+  await headerShows(page, name);
   await photograph(page, "05-bank");
 
   await page.goto(`${under}/statements`);
   await expect(heading("Statements")).toBeVisible();
   await page.getByRole("table").first().waitFor();
+  await headerShows(page, name);
   await photograph(page, "06-statements");
 
   await page.goto(`${under}/board-packets`);
   await expect(heading("Board packets")).toBeVisible();
   const packets = page.getByRole("table", { name: "Board packets" });
   await packets.waitFor();
+  await headerShows(page, name);
   await photograph(page, "07-packets");
 
   // The packet of the list's first row: its heading is the association's
@@ -129,11 +149,13 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   await packets.locator("tbody tr").first().getByRole("link").click();
   await expect(page).toHaveURL(/\/board-packets\/[0-9a-f-]{36}$/);
   await expect(heading(name)).toBeVisible();
+  await headerShows(page, name);
   await photograph(page, "08-packet");
 
   await page.goto(`${under}/owners`);
   await expect(heading("Owners")).toBeVisible();
   await page.locator("tbody tr").first().waitFor();
+  await headerShows(page, name);
   await photograph(page, "09-owners");
 
   await page.goto(`${under}/documents`);
@@ -141,6 +163,7 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   const list = page.getByRole("navigation", { name: "Documents" });
   await list.getByRole("link").first().waitFor();
   await page.locator("article h3").waitFor();
+  await headerShows(page, name);
   await photograph(page, "10-documents");
 
   // The document of the list's first row.
@@ -148,6 +171,7 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}$/);
   await expect(heading("Documents")).toBeVisible();
   await page.locator("article h3").waitFor();
+  await headerShows(page, name);
   await photograph(page, "11-document");
 
   await page.goto("/audit");
@@ -320,6 +344,7 @@ test("photographs the drafted reports", async ({ page }) => {
     }),
   ).toBeVisible();
   await page.locator(".report-draft .report-statement").first().waitFor();
+  await headerShows(page, associationName());
   await photograph(page, "23-drafted-reports");
 
   expect(made).toEqual(["POST /api/auth/login"]);
@@ -378,6 +403,65 @@ test("photographs the runs of the two newer agents and the row of links", async 
   await expect(heading("Audit log")).toBeVisible();
   await page.locator("tbody tr").first().waitFor();
   await photograph(page, "27-links-end");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=the founder can look at the association in view as it is drawn, with the world's data in it: the list sorted by what waits, the list reached from an association's page with a search in it, the header on a telephone, and a tab after a click and a key (docs/specs/u1-the-association-in-view.md, U1-21);
+// fails_when=the list does not put `assoc-001` first after a press on Waiting, Change association does not lead from the Bank page to the list with its sentence, "boone" does not leave one row, the header does not show the association's name before a photograph, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here: whether the header reads well at 390 by 844 and whether a box stands around the clicked tab are seen in the photographs alone; Chromium only; the window is photographed as it is, from the page's top.
+test("photographs the association in view", async ({ page }) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string) =>
+    page.getByRole("heading", { name: text, exact: true, level: 1 });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+  const rows = page.locator("table.associations tbody tr");
+
+  // The list after a press on Waiting: the association that has work
+  // stands first.
+  await page.getByRole("button", { name: "Waiting", exact: true }).click();
+  await expect(page).toHaveURL(/\/associations\?sort=waiting&dir=desc$/);
+  await expect(rows.first()).toContainText(name);
+  await photograph(page, "30-associations-by-waiting");
+
+  // The list reached by Change association from the Bank page of
+  // `assoc-001`, with "boone" in the search.
+  await page.goto(`${under}/bank`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await headerShows(page, name);
+  await page
+    .getByRole("link", { name: "Change association", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/associations\?tab=bank$/);
+  await expect(
+    page.getByText("Choose an association to open its Bank page."),
+  ).toBeVisible();
+  await page.getByLabel("Search associations").fill("boone");
+  await expect(rows).toHaveCount(1);
+  await photograph(page, "31-change-association");
+
+  // The header on a telephone, on that Bank page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${under}/bank`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await page.getByRole("table").first().waitFor();
+  await headerShows(page, name);
+  await photograph(page, "32-association-header-small");
+
+  // The Statements page after a click on its tab and a press of Shift,
+  // which is a modifier key as a screenshot's keys are.
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Statements", exact: true })
+    .click();
+  await expect(heading("Statements")).toBeVisible();
+  await page.getByRole("table").first().waitFor();
+  await headerShows(page, name);
+  await page.keyboard.press("Shift");
+  await photograph(page, "33-tab-after-click");
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });

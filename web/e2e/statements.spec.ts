@@ -117,15 +117,17 @@ test("an admin opens the four statements of the latest closed month", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
 
-  // Follow "Statements" on the row that holds the association's name.
+  // Follow the association's name on the row that holds it, and then the
+  // tab "Statements".
   const row = page
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole("cell").nth(4)).toHaveText(
-    "Trial balance · Bills · Bank · Statements · Packets",
-  );
-  await row.getByRole("link", { name: "Statements", exact: true }).click();
+  await row.getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Statements", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/statements$/);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
