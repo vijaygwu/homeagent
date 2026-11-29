@@ -106,7 +106,7 @@ These pairs of text and ground each have a contrast of at least 4.5 to 1, worked
 
 ### The shell of the staff's screens
 
-`signedInPage` draws three things, none of which asks the server anything:
+`signedInPage` draws four things. Three ask the server nothing; the fourth, the header of an association, asks one reading (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`):
 
 1. **The side navigation.** It is the element `<header className="app-header side">`, so that what hides the header in print hides it. It holds, in this order: `span.brand`, with a mark drawn in SVG in the code before the word `homeagent`; `<nav aria-label="Main">` with three links, **Associations** to `/associations`, **Invoice inbox** to `/invoices` and **Audit log** to `/audit`, each with a small icon drawn in SVG in the code; `span.who` with the signed-in email; and the **Sign out** button. The link of the place a person is in has `aria-current="page"` and is drawn filled: **Associations** on `/associations` and on every path under it, **Invoice inbox** on `/invoices`, **Audit log** on `/audit`. The other two have no `aria-current`.
 2. **The tabs of an association.** On a path under `/associations/:associationId/`, `<nav aria-label="Association">` holds eight links in this order, to that association's pages: **Trial balance** (`trial-balance`), **Bills** (`bills`), **Bank** (`bank`), **Close** (`close`), **Statements** (`statements`), **Packets** (`board-packets`), **Owners** (`owners`), **Documents** (`documents`). Exactly one has `aria-current="page"`: the one whose page it is, with **Packets** on `board-packets/:packetId` and **Documents** on `documents/:documentId`. It is drawn by the shell from the path alone, above `<main>` and outside it, and not by a page. On `/associations`, `/invoices` and `/audit` there is no such `nav`.
@@ -114,20 +114,22 @@ These pairs of text and ground each have a contrast of at least 4.5 to 1, worked
 
 A mark and an icon are `aria-hidden` and hold no text. A link's name is its words.
 
+**The header of an association** stands above the tabs, on the same paths, outside `<main>`, in a labelled `section`: the association's name as a heading of level 2, its kind as a grey pill, the number of its units, the latest closed month and the earliest open month of its books, in words, and the link **Change association**, which leads to the associations with the tab a person is on in the address. It is `web/src/shell/AssociationHeader.tsx` and asks `GET /api/work/associations/{id}` once for an association. While it waits and when its request fails it says so, and the tabs and the page do not wait for it (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
+
 ### What a page keeps and what it gets
 
-A page's markup changes only where the stylesheet alone cannot give the look, and never in what an existing test reads. Each page keeps its headings, its `p.page-links` where it is and with that class alone, its tables, forms, labels and every word.
+A page's markup changes only where the stylesheet alone cannot give the look, and never in what an existing test reads. Each page keeps its headings, its `p.page-links` where it is and with that class alone, its tables, forms, labels and every word. Since `u1` and `u2` a page has that line only where the row **Title** below gives it one (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
 
 | Part | The look |
 |---|---|
-| Title | `<h1>` in `--ink`; `p.page-links` under it as a quiet line of links |
-| A table | in a card; the headings small, upper case by the stylesheet and `--muted` on `--head`; a soft rule between rows; a row of totals in `--ink` on `--head` with a rule above it. A wide table scrolls sideways inside its card and never the page. A wrapper may be put around a table for that, but nowhere inside `.board-packet`, where the section itself scrolls, and not where a test walks from a cell to its row or table |
+| Title | `<h1>` in `--ink`; `p.page-links` under it as a quiet line of links. Since `u1` and `u2` the associations and the pages of an association have that line only for a link that neither the tabs nor the side navigation has, and a packet for its one link back to **Packets** (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`) |
+| A table | in a card; the headings small, upper case by the stylesheet and `--muted` on `--head`; a soft rule between rows; a row of totals in `--ink` on `--head` with a rule above it. Where a table holds groups of rows, as a trial balance holds assets, liabilities, fund balance, income and expenses, each group begins with a heading row, its words in `--ink`, and ends with a row of its subtotals in `--ink` on `--head`, as the sections of a balance sheet are drawn. The table's own row of totals stays its last (amended 2026-11-28 by `docs/specs/u2-bills-and-trial-balance.md`). A wide table scrolls sideways inside its card and never the page. A wrapper may be put around a table for that, but nowhere inside `.board-packet`, where the section itself scrolls, and not where a test walks from a cell to its row or table |
 | A caption or a fund's name | the head of the card |
 | Filters | labels above their fields, in a row |
 | A state | a pill, by the table below, and only where an element holds the state and nothing else, whatever the element is: a cell, a paragraph, a `dd`, a `span`. That element is given a class that names the colour; where a cell holds only the state, a `span` may be put around it for that. Where a test needs the element to stay where it is, as `span.period-status` in `.filters`, the class goes on that element and nothing is wrapped. A state inside a sentence gets no pill |
-| The kind of an association | a grey pill, in upper case by the stylesheet. Its text is not changed |
+| The kind of an association | a grey pill, in upper case by the stylesheet, in the list and in the header of an association (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`). Its text is not changed |
 | `.status` and `.error` | `--muted` text; an error in `--red` on `--red-tint` |
-| A button | the one that acts filled with `--primary`; the others on `--surface` with a border |
+| A button | the one that acts filled with `--primary`; the others on `--surface` with a border. A button that acts in a row of a table is smaller and casts no shadow. It stands on `--surface` with a border and words in `--primary` and corners of 10px, and is filled with `--primary`, its words in `--on-primary`, under the pointer. It never stands on a tint: a tint is the ground of a pill, and a pill has no border and is fully round (amended 2026-11-28 by `docs/specs/u2-bills-and-trial-balance.md`) |
 | The invoice inbox | the list in one card, the chosen row (`tr.chosen`) on `--primary-tint`; the email in a second card; the agent's coding, which stays `dl.coding` with its `dt` and `dd`, drawn as two columns, each `dt` with a tick from `dl.coding dt::before` and each `dd` on `--green-tint`. `dl.email-head` gets no ticks. No text is put in a `dt` |
 | The documents | the list, the search and the document in cards; a replaced section still shown and still marked |
 | A packet | on screen, in cards |
@@ -171,17 +173,21 @@ A page's markup changes only where the stylesheet alone cannot give the look, an
 | Close desk | a step: Proposed | blue |
 | Close desk | a step: Approved | green |
 | Close desk | a step: Rejected | grey |
+| Associations, the header of an association | No books yet, No month closed, No month open | grey |
+| Bills | the sentence "You approved it, so another person pays." | none |
 | Anywhere | any other state | grey |
 
 Blue is `--primary-ink` on `--primary-tint`, green `--green-ink` on `--green-tint`, amber `--amber-ink` on `--amber-tint`, grey `--muted` on `--line-soft`. Where a page shows one of these words in another case, the table means that page's own text, which is not changed. Where a page shows the word inside a sentence, there is no pill.
 
 ### Small windows and print
 
-- Below 900px the side navigation becomes a bar across the top with the brand, the same links, the email and **Sign out**, and nothing is lost. The tabs of an association scroll sideways in their own row.
+- Below 900px the side navigation becomes a bar across the top with the brand, the same links, the email and **Sign out**, and nothing is lost. The tabs of an association scroll sideways in their own row. The header of an association wraps and does not scroll (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
 - Below 900px the links of **Main** stand in one row that scrolls sideways and shows no scrollbar. The row opens with the marked link wholly in view and moves to it when the address changes; only the row moves, never the page. Where the row goes on past one of its edges, a shade stands at that edge behind the links: `--faint` at the edge, fading to nothing over 12px. At an end of the row there is no shade (amended 2026-11-28 by `docs/specs/c1-agents-in-view-and-small-repairs.md`).
 - At 390 by 844, the staff's sign-in, the associations and the owner's home have a document no wider than the window.
+- At 390 by 844 the Bills page and the Trial balance page have a document no wider than the window, also with a confirmation open and with an account's entries open, and their tables scroll inside their cards (amended 2026-11-28 by `docs/specs/u2-bills-and-trial-balance.md`).
 - Every link, button, field and select shows where the keyboard is, with an outline in `--primary`.
-- In print: `header.app-header` and `nav` named **Association** are not shown; `main` is as wide as the paper; a card has no shadow, no ground, no border and no round corners; the page has no washes; and nothing scrolls: every element that scrolls sideways on screen, a packet's `section` among them, has `overflow: visible`, so that a wide table is not cut off. The rules that hide the page links, the Print button and the notice of a newer version, and that begin a section on a page of its own, do what they do today. A printed packet differs from today's only in its type, its colours and its width.
+- In print: `header.app-header` and `nav` named **Association** are not shown; of the header of an association the name alone is printed, and on a board packet's page nothing of it; `main` is as wide as the paper; a card has no shadow, no ground, no border and no round corners; the page has no washes; and nothing scrolls: every element that scrolls sideways on screen, a packet's `section` among them, has `overflow: visible`, so that a wide table is not cut off (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`). The rules that hide the page links, the Print button and the notice of a newer version, and that begin a section on a page of its own, do what they do today. A printed packet differs from today's only in its type, its colours and its width.
+- A trial balance on paper holds its groups, their subtotals and each fund's totals. An account's entries are not printed, nor the links to the month before and after; the month's field is drawn as its words; and an account's name is drawn as words, not as a button (amended 2026-11-28 by `docs/specs/u2-bills-and-trial-balance.md`).
 
 ### Photographs of the look
 
@@ -193,7 +199,7 @@ Blue is `--primary-ink` on `--primary-tint`, green `--green-ink` on `--green-tin
 
 It checks no more than that each shows its heading. Its name puts it after the files that change the world, and it issues no command. Every other new Playwright file of this piece is named `zz-…` too and issues no command. One later file is the exception: the close desk's own browser file, `web/e2e-close/close-desk.spec.ts`, is not named `zz-…`, runs alone after all the others, issues commands, and writes two photographs, `28-close-desk-waiting` and `29-close-desk-closed`. No Compose file is changed.
 
-More photographs came with later pieces. On `main`, `zz-look.spec.ts` writes twenty-three, `01` to `23`; the repairs piece adds `24` to `27`; and the close desk's own file writes `28` and `29` (amended 2026-11-28 by `docs/specs/m4-5-1-close-desk.md`, as are the eight tabs and the eleven routes above).
+More photographs came with later pieces. On `main`, `zz-look.spec.ts` writes twenty-three, `01` to `23`; the repairs piece adds `24` to `27`; and the close desk's own file writes `28` and `29` (amended 2026-11-28 by `docs/specs/m4-5-1-close-desk.md`, as are the eight tabs and the eleven routes above). The association in view has `zz-look.spec.ts` write `30` to `33`, and `02`, `05` to `11` and `23` show its changes (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`). The Bills and Trial balance piece has `zz-look.spec.ts` write `34` to `37`, and `03`, `04` and `09` show its changes (amended 2026-11-28 by `docs/specs/u2-bills-and-trial-balance.md`).
 
 ### What the founder should see
 
@@ -204,7 +210,7 @@ After `make check`, at `http://localhost:<HA_WEB_PORT>`: sign-in as one card; th
 - **D1-1.** Each of the thirteen staff routes that draws a page but `/signin` is drawn inside the shell. The `main` the shell draws is held to no width on screen or in print; `main.signin` is the card.
 - **D1-2.** `header.app-header` of the staff's shell holds `span.brand`, `nav` named **Main** with the three links and their addresses, `span.who` and **Sign out**. On `/associations`, on each of the eleven routes of an association, on `/invoices` and on `/audit`, exactly one of the three links has `aria-current="page"`, and it is the one this spec names.
 - **D1-3.** On each of the eleven routes under `/associations/:associationId/`, `nav` named **Association** holds the eight links in order with that association's addresses, exactly one has `aria-current="page"`, and it is the one this spec names. On `/associations`, `/invoices` and `/audit` there is no such `nav`. It is outside `main`.
-- **D1-4.** The shell asks the server nothing. A test draws `<App />` at `/associations` and at a trial balance, and the requests made are exactly those the same test lists from the commit the branch was cut from: for the session and its token, and for the page's own data.
+- **D1-4.** The shell asks the server nothing but the header's one request on a page of an association. A test draws `<App />` at `/associations` and at a trial balance, and the requests made are exactly those the same test lists from the commit the branch was cut from: for the session and its token, for the page's own data and, at a trial balance, for the header (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
 - **D1-5.** The stylesheet's first block names the values of the table, with those values or darker inks that the choices record. Outside that block the stylesheet writes no colour, as "The values" defines one.
 - **D1-6.** Each pair listed under "The values" has a contrast of at least 4.5 to 1, worked out from the stylesheet's own values.
 - **D1-7.** `web/index.html` and the stylesheet name no other origin: no `@import`, no `url(` but a `data:` one, no `<link>` or `<script>` to another host. No font, image or icon file is added to `web/`.
@@ -212,8 +218,8 @@ After `make check`, at `http://localhost:<HA_WEB_PORT>`: sign-in as one card; th
 - **D1-9.** In print, a packet shows no `header.app-header` and no `nav` named **Association**, `main` is as wide as the page, a `section` of the packet has a computed `overflow-x` of `visible`, and everything `e2e/board-packet.spec.ts` checks today still holds.
 - **D1-10.** At 390 by 844, the staff's sign-in, the associations and the owner's home (its requests answered by the test) have `document.documentElement.scrollWidth` no greater than the window's width, and on the associations the three links of **Main** are visible.
 - **D1-11.** Every existing Vitest and Playwright test passes. An existing test is changed only as rule 3 allows, and each change is listed.
-- **D1-12.** No word is added: for each of the five pages `Associations`, `TrialBalance`, `Bills`, `InvoiceInbox` and `PortalHome`, a test draws the app at the page's address, as the tests that draw `<App />` do, and the owner's home as `PortalApp.test.tsx` draws it, and finds the text of `main` equal to what it is on the commit the branch was cut from, written out in the test. The lender questionnaire's branch adds a link to the associations; whoever merges the two brings that test's text up to date.
-- **D1-13.** `web/e2e/zz-look.spec.ts` passes and leaves its photographs in `var/look/`: fourteen when this piece was built, twenty-three on `main` today, and twenty-seven with the repairs piece. The close desk's own browser file leaves `28` and `29`.
+- **D1-12.** No word is added: for each of the five pages `Associations`, `TrialBalance`, `Bills`, `InvoiceInbox` and `PortalHome`, a test draws the app at the page's address, as the tests that draw `<App />` do, and the owner's home as `PortalApp.test.tsx` draws it, and finds the text of `main` equal to what it is on the commit the branch was cut from, written out in the test. The lender questionnaire's branch adds a link to the associations; whoever merges the two brings that test's text up to date. The words of `Associations` are since those `docs/specs/u1-the-association-in-view.md` gives them (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`). The words of `TrialBalance` and `Bills` are since those `docs/specs/u2-bills-and-trial-balance.md` gives them (amended 2026-11-28 by `docs/specs/u2-bills-and-trial-balance.md`).
+- **D1-13.** `web/e2e/zz-look.spec.ts` passes and leaves its photographs in `var/look/`: fourteen when this piece was built, twenty-three on `main` today, and twenty-seven with the repairs piece. The close desk's own browser file leaves `28` and `29`. `u1` adds `30` to `33` (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
 - **D1-14.** `make check` exits 0 from a clean state, and `make check-prod` exits 0 from the same commit with a clean working tree.
 - **D1-15.** Nothing under `server/`, `db/`, `scripts/` or `docs/hosting/`, no Compose file, no `Dockerfile`, the `Makefile`, `web/openapi.json`, `web/src/api/`, `web/src/pages/statementTables.tsx` and `web/src/pages/board-packet-v1.sample.json` is changed.
 
@@ -252,8 +258,8 @@ Nothing else. `CLAUDE.md` is not the agent's to change: the text proposed for it
 
 - The app is plainer than the drawing wherever the drawing shows words or counts the app does not have. They are listed under "No text is added".
 - The page of the lender questionnaire is on another branch and is not restyled here. The founder's session gives it the look when the two are merged.
-- The association's name is not in the tabs: the shell asks the server nothing, and a page shows the name where it shows it today.
-- A page of an association still has its own links under its title beside the tabs, and the associations page its links to the audit log and the invoice inbox beside the side navigation.
+- Until `u1` the association's name stood nowhere above the tabs. It now stands in the header of an association, which asks the server for it (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
+- Until `u1` and `u2` a page of an association had its own links under its title beside the tabs, and the associations page its links beside the side navigation. A packet keeps its link back to **Packets**, and the audit log, the invoice inbox, the lender questionnaires and a vendor's page keep theirs (amended 2026-11-28 by `docs/specs/u1-the-association-in-view.md`).
 - A state inside a sentence has no pill, and the owner's balance is a sentence set large, not a figure set apart.
 - A packet of `content_version` 1 on screen takes its new look from the stylesheet. Its content and its tables are as they were.
 - There is still no icon for the browser's tab.
