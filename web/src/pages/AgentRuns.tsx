@@ -438,9 +438,7 @@ function RunList() {
                   {/* The step the server names, worded as the run's own
                       page words it: a reason is the stored text, as text.
                       An empty cell for a run with none. */}
-                  <td className="run-detail">
-                    {run.detail === null ? "" : resultText(run.detail)}
-                  </td>
+                  <td>{run.detail === null ? "" : resultText(run.detail)}</td>
                   <td>
                     <Time value={run.started_at} />
                   </td>

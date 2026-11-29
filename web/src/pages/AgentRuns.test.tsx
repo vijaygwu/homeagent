@@ -2008,7 +2008,7 @@ test("the list's Detail holds what the run's own page writes for that step", asy
     "3 Supported · 1 Needs confirmation · 1 Not found · 1 with no usable answer",
   );
   for (const cell of cells) {
-    expect(cell.className).toBe("run-detail");
+    expect(cell.className).toBe("");
     expect(cell.children).toHaveLength(0);
   }
   // A run with no detail: an empty cell, with nothing in it.
