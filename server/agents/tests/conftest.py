@@ -7,6 +7,7 @@ import pytest
 
 from actions.tests.world import World, build_world
 from agents import model as model_module
+from agents import tracing
 from agents.files import AgentFiles, use_files
 from agents.tests.support import HELD, MARKER_KEY, Inbox, build_inbox
 from conftest import TwoCompanies
@@ -15,11 +16,16 @@ from conftest import TwoCompanies
 @pytest.fixture(autouse=True)
 def no_real_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test sees an API key of the environment: the variable is taken
-    away for every test, and no transport is left handed in."""
+    away for every test, and no transport is left handed in. Nor does a
+    test see a Braintrust key or a project's name, and no stand-in tracer
+    is left handed in."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     monkeypatch.delenv("HA_MODEL_SPEND_LIMIT_USD", raising=False)
     monkeypatch.setattr(model_module, "testing_transport", None)
+    monkeypatch.delenv("BRAINTRUST_API_KEY", raising=False)
+    monkeypatch.delenv("HA_BRAINTRUST_PROJECT", raising=False)
+    monkeypatch.setattr(tracing, "testing_tracer", None)
 
 
 @pytest.fixture

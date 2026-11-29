@@ -63,6 +63,7 @@ from agents.report_sheet import (
     count_of,
 )
 from agents.spend import SpendGuard
+from agents.tracing import TracedAgent, Tracer
 
 # What the API is asked for and how long it is waited for.
 MAX_TOKENS = 4_000
@@ -72,6 +73,8 @@ TIMEOUT_SECONDS = 120.0
 # reserved for: its month goes to a person.
 MAX_REQUEST_BYTES = 60_000
 SENDER = "the board report agent"
+# The agent's name in a trace.
+AGENT_NAME = "report-agent"
 
 
 # --- What the model returns ----------------------------------------------------------
@@ -573,6 +576,8 @@ class AnthropicReportModel(AnthropicStructuredModel):
         model_id: str,
         guard: SpendGuard,
         transport: httpx2.BaseTransport | None = None,
+        *,
+        tracer: Tracer | None = None,
     ) -> None:
         super().__init__(
             model_id,
@@ -581,6 +586,7 @@ class AnthropicReportModel(AnthropicStructuredModel):
             timeout_seconds=TIMEOUT_SECONDS,
             max_body_bytes=MAX_REQUEST_BYTES,
             sender=SENDER,
+            tracer=tracer,
         )
 
     def write(self, request: ReportRequest) -> ReportReply:
@@ -591,6 +597,9 @@ class AnthropicReportModel(AnthropicStructuredModel):
             user=user_text(request),
             effort=request.prompt.effort,
             output_format=BoardReportReply,
+            traced=lambda: TracedAgent(
+                AGENT_NAME, request.prompt.version, fixed_text_sha256(request.prompt)
+            ),
         )
         draft = parsed.output if isinstance(parsed.output, BoardReportReply) else None
         no_draft = parsed.no_output
@@ -671,14 +680,17 @@ class StandInReportModel:
 # --- Choosing a model ----------------------------------------------------------------
 
 
-def build_report_model(model_id: str, guard: SpendGuard | None) -> ReportModel:
+def build_report_model(
+    model_id: str, guard: SpendGuard | None, *, tracer: Tracer | None = None
+) -> ReportModel:
     """The model a command asked for by id: the stand-in for `stand-in`,
     and the real one, behind the spend guard, for anything else. Under
     HA_TESTING the real one is handed the transport a test left in
-    agents/model.py, as the other agents' are."""
+    agents/model.py, as the other agents' are. `tracer` is handed to the
+    real one; only the eval hands one in."""
     if not model_module.is_live(model_id):
         return StandInReportModel()
     if guard is None:
         raise ModelUnavailable("a model that is paid for is called only behind a guard")
     transport = model_module.testing_transport if settings.TESTING else None
-    return AnthropicReportModel(model_id, guard, transport)
+    return AnthropicReportModel(model_id, guard, transport, tracer=tracer)
