@@ -1,22 +1,24 @@
 # Screens piece 7: the board's monthly list, progress
 
-Spec: `docs/specs/b1-the-boards-monthly-list.md`. Branch: `b1-the-boards-monthly-list`, cut from `main` at `d657d2e`, and joined with `u5-rows-that-name-the-thing` at `edfb38a` by the merge `c747bd4`, which the founder's session asked for once the build had been handed back. Built by one agent in its own worktree, `homeagent-b1`, with its own two Compose projects. No other checkout was read, no website was opened, and nothing calls a model: `ANTHROPIC_API_KEY` is empty in `.env` and was exported empty in every shell that ran a make or a Compose command. Choices the spec left open are in `docs/decision-logs/0064-b1-choices.md`.
+Spec: `docs/specs/b1-the-boards-monthly-list.md`. Branch: `b1-the-boards-monthly-list`, cut from `main` at `d657d2e`, and joined with `u5-rows-that-name-the-thing` at `edfb38a` by the merge `c747bd4`, which the founder's session asked for once the build had been handed back; and, after the gates on the joined tree, with `main` at `9032e61` by the merge `8614b5a`, which the founder's session asked for as well and which brings four files of record. Built by one agent in its own worktree, `homeagent-b1`, with its own two Compose projects. No other checkout was read, no website was opened, and nothing calls a model: `ANTHROPIC_API_KEY` is empty in `.env` and was exported empty in every shell that ran a make or a Compose command. Choices the spec left open are in `docs/decision-logs/0064-b1-choices.md`.
 
 This file is kept up to date as the work goes, so that the work can be picked up from it.
 
 ## Where it stands
 
-**The rename and the join are made, and every test of the screens passes on the joined tree by hand. The gates from a clean state on the joined tree are run on the commit that holds this file; what they gave is written here in the commit after it.** Before the rename and the join, this piece alone passed both gates from a clean state on `4cf4986`.
+**Done, with the rename and the join. Every acceptance criterion, B1-1 to B1-28, is shown by the test it names; the 63 deliberate breaks of the spec's table were each made and each seen caught, and the list's seventeen again on the joined tree; and from a clean state `make check` and `make check-prod` exit 0 on the joined tree, `8328c4f`.** Before the rename and the join, this piece alone passed both gates from a clean state on `4cf4986`.
+
+The head stands two commits after `8328c4f`, with no gate between: the merge of `main` at `9032e61` (`8614b5a`), which the founder's session asked for and which brings four files of record, and the commit that writes this file. The tree is clean and the stack is down.
 
 Five things to read first:
 
 - **The rename is made** (`8938187`). The spec named two new files that differ by their case alone, `boardList.ts` and `BoardList.tsx`, which this laptop's disk takes for one name. The build first found the section's file with `import.meta.glob` and proposed a rename; the founder's session decided it. The rule of what a packet holds is `web/src/pages/packetHolds.ts`, its test `packetHolds.test.ts`, `BoardPackets.tsx` takes the section by a plain import of `./BoardList`, and the glob is gone. See "A name the disk takes for another".
 - **The join with `u5` is made** (`c747bd4`, and `a0771ad` after it). Six files conflicted. Two tests of `u5` and its photograph `59` were brought to the joined page, each after the founder's session had said so, and nothing else of `u5`'s tests was changed. See "The join with `u5`".
 - **A packet reads as it did**: one packet photographed whole, on a screen and under print media, before the first change to the style sheet and after the last, is the same file, byte for byte, and so are the four digests of `web/src/styles.test.ts`, which no line of this piece changed. On the joined tree it was photographed once more: see "The packet, before and after".
-- **The amendments to the look spec are not in `docs/specs/d1-look-of-the-screens.md`**, which the build does not change: they are the founder's session's to make at the merge.
+- **The amendments to the look spec are not in `docs/specs/d1-look-of-the-screens.md`**, which the build does not change: they are the founder's session's to make at the merge. As `main` has that file at `9032e61` it holds `u5`'s amendments and names this piece nowhere.
 - **Two deliberate breaks, 47 and 53, were caught at first only by tests that stood before this piece**, and by no test of B1-16, which the spec's table names for them. The list's own tests were made stronger (`b05ad59`) and both breaks made again, and each now fails a test of B1-16 as well. See "Deliberate breaks".
 
-Nothing is pushed and nothing is merged into `main` or from it. The one merge made is the one the founder's session asked for: `u5-rows-that-name-the-thing` into this branch.
+Nothing is pushed and nothing is merged into `main`. Two merges into this branch were made, each because the founder's session asked for it: `u5-rows-that-name-the-thing`, and then `main` once `u5` was recorded there.
 
 ## Steps
 
@@ -35,11 +37,12 @@ $1- 2026-11-29: Handed back. The founder's session decided the rename and asked 
 - 2026-11-29: The rename (`8938187`): `boardList.ts` to `packetHolds.ts` and its test with it, a plain import of the section, and every place that named the old file.
 - 2026-11-29: The merge of `u5-rows-that-name-the-thing` at `edfb38a` (`c747bd4`), with six conflicts resolved as the spec's "Where this piece meets the others" says, and `make types`, which wrote the two generated files as the merge had left them. Two tests of `u5` then failed on their lists of requests; the founder's session was told, with the lines, and allowed the edits (`a0771ad`), with photograph `59`: see "The join with `u5`".
 - 2026-11-29: The list's seventeen deliberate breaks made again on the joined tree: see "Deliberate breaks".
-- 2026-11-29: The gates again from a clean state on the joined tree, and the photographs looked at once more: see "The gates" and "The photographs".
+- 2026-11-29: The gates again from a clean state on the joined tree (`8328c4f`), all seven steps with exit 0 at the first run, and the photographs looked at once more, a packet whole among them: see "The gates" and "The photographs".
+- 2026-11-29: `main` merged at `9032e61` (`8614b5a`), as the founder's session asked once `u5` was merged and recorded there: four files of record and nothing else, with no conflict. `CLAUDE.md` read as it then is, and the text proposed for it fitted to it. No gate was run for that merge: see "The join with `u5`".
 
 ## The acceptance criteria
 
-**Each of the 28 is shown by the test below.** Each passed in the first gates, on `4cf4986`, before the rename and the join, and each test of the screens passes on the joined tree by hand; the gates on the joined tree are run on the commit that holds this file, and what they gave is in the commit after it.
+**All 28 pass.** Each row passed in the gates from a clean state on the joined tree, `8328c4f`: the server's rows among its 2,326 tests, the rows of Vitest among its 775 tests in 45 files, and the browser rows among its 76 tests and the close desk's one. Each also passed in the first gates, on `4cf4986`, before the rename and the join.
 
 | Criterion | Where it is shown |
 |---|---|
@@ -129,7 +132,7 @@ One packet, the one the first row of the table of packets of `assoc-001` leads t
 | the packet's window, as `08-packet` | `d4608e88a2fc034c3ae20e7cedfb034b5be73139ac9b9816d61a96f4ec04ef7f`, which is also the first gate's `08-packet.png` | the same |
 | the table of packets alone | `d4cda143b0edff1a7ee46406bfea8688c4df435818ac5ccbcd929ddd1844507b` | the same |
 
-All four are the same file, byte for byte. The style sheet gained 85 lines and no line of it was changed or taken out (`git diff d657d2e -- web/src/styles.css` holds no removed line). The four digests of `web/src/styles.test.ts` stand: that file gained one test and a pattern, and no line of it was changed or taken out. `BoardPacket.tsx`, `statementTables.tsx`, `packetText.ts`, `board-packet-v1.sample.json` and every file under `server/packets/` are as they were. `07-packets`, the page of the packets, is another photograph than before, as it must be: the list stands under its table. The first gates' own `08-packet.png`, on `4cf4986`, is that file too, byte for byte. On the joined tree the packet is photographed once more after its gates: the commit after this one says what was seen.
+All four are the same file, byte for byte. The style sheet gained 85 lines and no line of it was changed or taken out (`git diff d657d2e -- web/src/styles.css` holds no removed line). The four digests of `web/src/styles.test.ts` stand: that file gained one test and a pattern, and no line of it was changed or taken out. `BoardPacket.tsx`, `statementTables.tsx`, `packetText.ts`, `board-packet-v1.sample.json` and every file under `server/packets/` are as they were. `07-packets`, the page of the packets, is another photograph than before, as it must be: the list stands under its table. The first gates' own `08-packet.png`, on `4cf4986`, is that file too, byte for byte. **On the joined tree** the same packet was photographed once more after the gates on `8328c4f`: under print media it is the same file as before any change, byte for byte, and so is the table of packets alone; on a screen it differs in the side navigation alone, where `u5`'s counts stand, and in no pixel of the packet's own page. The figures are under "The photographs".
 
 ## What the scratch photographs changed
 
@@ -245,14 +248,14 @@ Not changed, as the spec's closed list asks: every other file under `server/`, s
 
 ## Test counts
 
-The first gates counted this piece alone, on `4cf4986`. The counts of the joined tree are what its gates should give; the gates' own counts are in the commit after this one.
+As the gates counted them: the first on `4cf4986`, this piece alone on `main`; the second on `8328c4f`, the joined tree.
 
-| Suite | `main` at `d657d2e` | This piece alone, `4cf4986` | `u5` alone, by its progress file | The joined tree, expected | New with this piece |
+| Suite | `main` at `d657d2e` | This piece alone, `4cf4986` | `u5` alone, by its progress file | The joined tree, `8328c4f` | New with this piece |
 |---|---|---|---|---|---|
-| Server tests | 2,294 | 2,305 | 2,315 | 2,326 | 11 |
-| Vitest | 683 in 39 files | 720 in 43 files | 738 in 41 files | 775 in 45 files, as run by hand | 37, in 4 new files and 6 that were there |
-| Browser tests | 64, and the close desk's 1 | 71, and 1 | 69, and 1 | 76, and 1 | 7 |
-| Photographs | 55 | 61 | 61 | 67 | `62` to `67` |
+| Server tests | 2,294: 2,265 side by side, 29 one after another | 2,305: 2,276 and 29 | 2,315: 2,286 and 29 | 2,326: 2,297 side by side, 29 one after another | 11: six in `test_check_register_api.py`, five in `test_general_ledger_api.py`, all rolled back and none marked `serial` |
+| Vitest | 683 in 39 files | 720 in 43 files | 738 in 41 files | 775 in 45 files | 37, in 4 new files and 6 that were there: `csv.test.ts` 7, `reportCsv.test.tsx` 7, `ledgerSheets.test.tsx` 6, `packetHolds.test.ts` 1, `Statements.test.tsx` 5, `BoardPackets.test.tsx` 5, `TrialBalance.test.tsx` 2, `words.test.tsx` 2, `look.test.tsx` 1, `styles.test.ts` 1 |
+| Browser tests | 64, and the close desk's 1 | 71, and 1 | 69, and 1 | 76, and the close desk's 1 | 7: the six of `zz-monthly-list.spec.ts` and "photographs the board's monthly list" |
+| Photographs | 55 | 61 | 61 | 67: sixty-five of `zz-look.spec.ts` and the close desk's two | `62` to `67` |
 
 ## The texts of `look.test.tsx`, line by line against `main`'s
 
@@ -487,6 +490,27 @@ No break changed no answer. Rows are the spec's, in its order; the rows of 47 an
 
 ## The gates
 
+### The gates on the joined tree, on `8328c4f`
+
+From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed and clean at `8328c4f`, the joined tree with the rename, by the same script. It was run once. No step was run twice, and ruff did not fail on its cache after the clean.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 35 |
+| `make up` | 0 | 21 |
+| `make check` | 0 | 1,460 |
+| `make check-prod` | 0 | 203 |
+| `make down` | 0 | 4 |
+
+`make check` printed `server tests: 2326 collected, 2297 passed side by side, 29 passed one after another`. No test failed side by side, and none was run again to pass. Vitest: 775 tests in 45 files. Playwright: 76 passed, with no test retried, and then the close desk's 1. Photographs written to `var/look/`: 67, the sixty-five of `zz-look.spec.ts` and the close desk's two. `make types` wrote the two generated files as they are committed. `make check-prod` ended with its browser test, 1 passed, and removed its own `-prod` project.
+
+That is `u5`'s 2,315 server tests, 738 Vitest tests in 41 files, 69 browser tests and 61 photographs, and this piece's 11, 37 in 4 files more, 7 and 6.
+
+Between `8328c4f` and the head stand two commits and no gate: `8614b5a`, the merge of `main` at `9032e61`, which brings four files of record, and the commit that writes this file. The gated tree and the head differ in `CLAUDE.md`, `docs/specs/d1-look-of-the-screens.md`, `docs/specs/u5-rows-that-name-the-thing.md`, `docs/progress/u5-rows-that-name-the-thing.md` and this file, and in nothing else.
+
+
 ### The first gates, on `4cf4986`: this piece alone on `main`, before the rename and the join
 
 From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed and clean at `4cf4986`, by one script (`var/b1/gates.sh`, which is not committed) that runs the seven steps of the brief one after another, stops at the first that does not exit 0, and writes each step's exit and seconds. It was run once. No step was run twice, and ruff did not fail on its cache after the clean.
@@ -505,14 +529,32 @@ From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committ
 
 `main` had 2,294 server tests, 683 Vitest tests in 39 files, 64 browser tests and the close desk's 1, and 55 photographs: this piece adds 11, 37 in 4 files more, 7 and 6. On the untouched branch point, `d657d2e`, before any change, the same laptop gave `make up` exit 0 in 28 seconds and `make check` exit 0 in 1,563 seconds, with the numbers of `main`.
 
-
-### The gates on the joined tree
-
-Not yet run on this commit: they are run on the commit that holds this file, and their results are in the commit after it.
-
 ## The photographs
 
-The photographs of the gates on the joined tree are looked at once those gates have written them; what was seen is in the commit after this one. What follows is of the first gates, on `4cf4986`, before the rename and the join.
+### On the joined tree
+
+The gates on `8328c4f` wrote 67 photographs to `var/look/`: the sixty-five of `zz-look.spec.ts`, `u5`'s `56` to `61` and this piece's `62` to `67` among them, and the close desk's two. These were looked at once more, on a screen:
+
+| Photograph | What was seen |
+|---|---|
+| `07-packets` | The page as both pieces leave it, in the world of the gate: the title, "Drafted reports", "Make a packet", the table of the four packets, and under it the list, drawn whole: its heading, its two sentences, "List for" with February 2025, "Latest packet: February 2025, version 3" and the first rows of its table. No line of a draft and no row "No packet yet", since no report waits and both closed months have a packet. Beside three side links stand `u5`'s counts, 27, 2 and 2 |
+| `59-packets-months` | `u5`'s photograph, from the answers written in the test: the line "A drafted report waits for a decision. Read the draft of January 2025" on its amber ground, the button, the table with February 2025 twice, January 2025 as text with "No packet yet" and December 2024; and under it the list for February 2025, with "Latest packet: February 2025, version 2" as a link and its table drawn. It does not say "Could not load the list." |
+| `62-check-register` | As in the first gates, row for row: 39 payments and 81,346.41, one payment and 5,092.41, the rules over the totals. The side navigation has the three counts, and "Lender questionnaires" stands on two lines beside its count |
+| `63-general-ledger` | As in the first gates: the six tabs, the button, the heading, "1000 OPERATING CASH", the opening balance 253,077.34 Dr and the first lines |
+| `64-general-ledger-paper` | As in the first gates: the name, the heading with its lines, the fund and the table; no navigation, so no count, no tabs, no title, no row of the month and no button |
+| `65-board-list` | The whole page: the table of four packets and the list with its eight rows, five "In the packet", "In part" with its two small lines, two "Not in the packet", for version 3 of February |
+| `66-check-register-small` | 390 by 844: the row of links with "Work 27", the six tabs in three rows, the month's row, the button, the heading and the first card. Nothing is wider than the window |
+| `67-board-list-small` | 390 by 844: the list at the top of the window, its table in its card, which scrolls sideways |
+
+**A packet whole, once more.** After those gates the packet of the first row, February 2025, version 3, was photographed by the same one-off script, and each photograph compared with the one taken on `d657d2e` before any change:
+
+- **Under print media, whole: the same file, byte for byte** (`6d63f27e…`). A printed packet is as it was.
+- **The table of packets alone: the same file, byte for byte** (`d4cda143…`).
+- **On a screen, whole and as the window shows it: 4,547 pixels differ, all of them inside x 28 to 224 and y 129 to 447, which is the side navigation**: `u5`'s counts beside Work, Invoice inbox and Lender questionnaires, and the links under them, which stand lower since "Lender questionnaires" takes two lines beside its count. No pixel of the packet's own page differs: its cover, its sections and its tables begin at x 288. The gate's own `08-packet.png` differs from the first gate's in the same box, and from the photograph taken by hand in 108 pixels, the digits of Work's count, 27 in the gate's world and 43 after the close desk's month.
+
+So a packet reads as it did; what changed around it is the shell's, and `u5`'s.
+
+### In the first gates, before the rename and the join
 
 The gate on `4cf4986` wrote 61 photographs to `var/look/`: the 55 of `main` and `62` to `67`. Each of the nine below was looked at on a screen. `64` is the page under print media; for paper the two reports and the trial balance were also printed to PDF by Chromium, Letter, by a one-off script against the world the first gate left, and the pages were looked at.
 
@@ -588,12 +630,23 @@ Each was told to the founder's session first, with the line, and changed only af
 - **One permission check refused one command.** The first attempt to make the edits to the two tests of `u5` was one shell command that rewrote the test file in place; this session's automated permission check refused it, with the words "Destructive or Unwanted Actions", before it ran. Nothing was changed by it and no other way was tried. The founder's session was told, gave its word on what the join may change, and the edits were then made with the file tools, one at a time, which the check let through.
 - **By hand, before the gates**, on the joined tree: Biome and `tsc` clean; Vitest 775 tests in 45 files, which is `u5`'s 738 in 41 and this piece's 37 in 4. Against the world the last gate had left, the six tests of `zz-monthly-list.spec.ts` passed, and so did this piece's test of photographs and `u5`'s test of the five pages at 390 by 844. Four tests of `u5` failed there on what a finished gate leaves behind, the close desk's month of `assoc-003`: the Audit log holds twelve matchings where the gate's world holds eight, Work has one caption more, and 43 items wait where 27 do. They are not this join's: the gate runs those files before the close desk's month is prepared.
 - **The list's seventeen deliberate breaks were made again on the joined tree**: see "Deliberate breaks".
-- **The gates from a clean state on the joined tree**: run on the commit that holds this file; their results are in the commit after it.
+- **The gates from a clean state on the joined tree**: all seven steps with exit 0, at the first run, on `8328c4f`: see "The gates".
+- **A packet, once more**: see "The packet, before and after".
 - **The photographs, once more**: see "The photographs".
+
+### The merge of `main`, after the gates
+
+Once `u5` was merged into `main` and recorded there, the founder's session asked for one merge more, after the gates on the joined tree and before the hand-back: `git merge main`, at `9032e61`. **The merge commit is `8614b5a`**, of `8328c4f`, the commit the gates ran on, and `9032e61`.
+
+It brought four files and nothing else, with no conflict: `CLAUDE.md`, `docs/specs/d1-look-of-the-screens.md`, `docs/specs/u5-rows-that-name-the-thing.md` and `docs/progress/u5-rows-that-name-the-thing.md`. It was made with `--no-commit` first, so that what it brought could be read before it was committed: no file of code and no test was among them. `main` holds `u5`'s branch as this branch had merged it, at `edfb38a`, and beyond it those files of record alone.
+
+**No gate was run for it, as the founder's session said.** The tree the gates ran on, `8328c4f`, and the head differ in those four files of record and in this progress file, and in nothing else: `git diff --stat 8328c4f` on the head names those five. The two commits between them are `8614b5a`, the merge, and the commit after it, which writes this file.
+
+`CLAUDE.md` was read as it then is: the sentence on rows that name the thing in the paragraph of the specs, look rule 4 with the shell's two readings, look rules 5 and 13, work rules 2 to 10, and the row of `make check` with thirteen files named `zz-…` and fifty-nine photographs. The text proposed for it below is fitted to that file: fourteen files and sixty-five photographs with this piece.
 
 ## Proposed text for `CLAUDE.md`
 
-`CLAUDE.md` is the founder's and was not changed. This is text for the commit that records the merge, fitted to the file as it will be once rows that name the thing (`u5`) is recorded, which merges first: with the text `docs/progress/u5-rows-that-name-the-thing.md` proposes for it, `CLAUDE.md` then holds fifteen look rules, ten work rules, thirteen files named `zz-…` and fifty-nine photographs of `zz-look.spec.ts`, sixty-one with the close desk's two. Each "for … read …" below is against that file. No rule `u5` rewords is reworded here: `u5` changes look rules 4, 5 and 13, work rules 2, 3, 4, 6, 7 and 9, adds a tenth work rule and a sentence to vendor page rule 2, and this piece changes none of those.
+`CLAUDE.md` is the founder's and the build did not change it. This is text for the commit that records the merge, fitted to the file as this branch holds it since `main` was merged at `9032e61` (`8614b5a`), where rows that name the thing (`u5`) is recorded: fifteen look rules, ten work rules, thirteen files named `zz-…` and fifty-nine photographs of `zz-look.spec.ts`, sixty-one with the close desk's two. The file was read there, and each place named below stands in it as it is quoted. With this piece it is fourteen files and sixty-five photographs, sixty-seven with the close desk's two. Each "for … read …" below is against that file. No rule `u5` rewords is reworded here: `u5` changes look rules 4, 5 and 13, work rules 2, 3, 4, 6, 7 and 9, adds a tenth work rule and a sentence to vendor page rule 2, and this piece changes none of those.
 
 - **In the paragraph that begins "The current specs are"**, after the sentence on rows that name the thing: "The board's monthly list is `docs/specs/b1-the-boards-monthly-list.md`: a check register and a general ledger for a month as two more tabs of the Statements page, "Download CSV" on seven tables, each file made in the page from what the page holds, and on the Board packets page what boards commonly review each month, where each thing is in the product and whether the month's latest packet holds it."
 
@@ -626,14 +679,14 @@ Each was told to the founder's session first, with the line, and changed only af
 
   In rule 2, `build_trial_balance` is this build's word more than the spec's text: the reading makes its figures with that function (decision log `0064`, item 9). Rule 8 is what the rename of `boardList.ts` taught; the founder may think it belongs with the look rules or with "How work is split".
 
-- **In the row of `make check`**, as `u5`'s text leaves it:
+- **In the row of `make check`**, as it now stands:
   - for "Last, thirteen files named `zz-…`, which issue no command:" read "Last, fourteen files named `zz-…`, which issue no command:";
   - for "photograph fifty-nine screens into `var/look/`" read "photograph sixty-five screens into `var/look/`";
   - before "and read the board of every association", after the sentence on the vendors' records that stands there, add "read the check register and the general ledger of February 2025 against the world's files and the trial balance, take two tables away as files and hold their bytes, and read the list of what boards commonly review against the month's latest packet,".
 
 - **The row of `make test`** may gain nothing: the two new server files hold tests that are rolled back, none is marked `serial`, and they pass side by side.
 
-- No word more is needed for look rule 4 as `u5` rewords it, since the shell asks nothing more for this piece; for look rule 8, since the look's test still holds seven pages; for work rule 2, since no command is added and so no rule in `server/audit/things.py`; and for the row `make check-prod` and hosting rule 4, since the demo's 61 steps are as they are.
+- No word more is needed for look rule 4 as it now stands, with the shell's two readings, since the shell asks nothing more for this piece; for look rule 8, since the look's test still holds seven pages; for work rule 2, since no command is added and so no rule in `server/audit/things.py`; and for the row `make check-prod` and hosting rule 4, since the demo's 61 steps are as they are.
 
 ## Deviations
 
@@ -658,6 +711,7 @@ From the brief:
 - **The development database of this worktree was given the books of `assoc-036` for January 2025**, by `replay_events` and `reconcile_month`, for the measurement the spec asks for (rule 11). It is this worktree's own project, and the gates begin with a reset of it.
 - **The commits are larger than "small"** in two places: the list (`0c3b2f0`) and the two reports with the files and the button (`be54533`) each landed whole with their tests, so that each commit passes.
 - **One browser test of `main` failed when it was run by hand against the world a finished gate leaves**, `zz-waits-first.spec.ts:61`, which reads Today's kinds of work: after a whole gate `assoc-003` has books and a closed month, so Today holds more. It is no finding: the gate runs that file before the close desk's month is prepared, and it passed there before and after.
+- **The head was not gated.** The gates ran on `8328c4f`, the joined tree. After them `main` was merged at `9032e61` (`8614b5a`), as the founder's session asked, and this file was written: the head differs from the gated tree in four files of record and this file, and no gate was run for them, as the founder's session said.
 
 ## Not verified
 
@@ -670,3 +724,5 @@ From the brief:
 - **The breaks on the joined tree, but for the list's.** The 63 breaks were made before the rename and the join. The list's seventeen were made again after them, with the screens' tests alone; the server's and the files' were not, since the join changes none of the code or the tests they touch, and no browser's half was made again.
 - **Every pair of text and ground of the new parts by a test.** The piece adds no value and no pair: the list's words are `--muted` and `--text` on `--page` and on `--surface`, and the button is the button every page has, which the contrast test holds already. The photographs were looked at.
 - **That `main`'s other browser files still pass was seen in the gate alone**, once; `board-packet.spec.ts`, which issues commands, was not run by hand.
+- **The head itself, by a gate.** The gates passed on `8328c4f`. The head holds, beyond it, `CLAUDE.md`, the look spec, `u5`'s spec and `u5`'s progress file as `main` has them, and this file. No code and no test differs between the two, which `git diff --stat 8328c4f` shows, and no gate was run on the head.
+- **The look spec's amendments for this piece.** `docs/specs/d1-look-of-the-screens.md` came with the merge of `main` as the founder's session recorded `u5` in it. It names this piece nowhere, so its seven amendments are still to be made, by the founder's session; the spec itself also still names `boardList.ts`.
