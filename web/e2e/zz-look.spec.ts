@@ -12,8 +12,8 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// fifty-three screens, nine of them in a window of 390 by 844 (`26`, `27`,
-// `32`, `36`, `37`, `41`, `46`, `47` and `55`), one under print media
+// fifty-nine screens, ten of them in a window of 390 by 844 (`26`, `27`,
+// `32`, `36`, `37`, `41`, `46`, `47`, `55` and `61`), one under print media
 // (`45`) and the others at 1440 by 960, written to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
 // the close desk's, which its own file writes; `30` to `33` are those of
@@ -23,9 +23,11 @@ import { needingAttention } from "./zz-vendor-records-file";
 // (docs/specs/u3-one-set-of-words.md, U3-25), `42` to `47` those of
 // the Bank reconciliation page and the Statements page
 // (docs/specs/u6-money-pages.md, U6-25), `48` to `50` those of the
-// vendors' records (docs/specs/v2-vendor-records.md, V2-32), and `51` to
+// vendors' records (docs/specs/v2-vendor-records.md, V2-32), `51` to
 // `55` those of what waits first (docs/specs/u4-what-waits-first.md,
-// U4-36). Every photograph is taken in the
+// U4-36), and `56` to `61` those of rows that name the thing
+// (docs/specs/u5-rows-that-name-the-thing.md, U5-28). Every photograph is
+// taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
 // sees it. The look is judged
 // by eye from them; no test compares pictures. Of a screen this file
@@ -91,6 +93,12 @@ const NAMES = [
   "53-questionnaire-form",
   "54-packet-form-version",
   "55-inbox-email-small",
+  "56-work-things",
+  "57-inbox-rows",
+  "58-agents-detail",
+  "59-packets-months",
+  "60-audit-log-what",
+  "61-side-counts-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -600,6 +608,83 @@ const STUB_ASSOCIATION = "01960000-0000-7000-8000-0000000000a1";
 const STUB_ID = (number: number) =>
   `01960000-0000-7000-8000-${String(number).padStart(12, "0")}`;
 
+// A thing and its target, in the shape the queue and the log send one:
+// null for what it has not.
+const stubThingTarget = (
+  page: string,
+  fields: Record<string, string> = {},
+) => ({
+  page,
+  association_id: null,
+  period: null,
+  bank_account_id: null,
+  packet_id: null,
+  questionnaire_id: null,
+  email_id: null,
+  vendor_id: null,
+  document_id: null,
+  ...fields,
+});
+const stubThing = (kind: string, fields: Record<string, unknown> = {}) => ({
+  kind,
+  command_name: null,
+  name: null,
+  home: null,
+  invoice_number: null,
+  amount_cents: null,
+  day: null,
+  period: null,
+  version: null,
+  target: null,
+  ...fields,
+});
+// What each of the seven entries below touched, in their order: three
+// with a target, a packet, a questionnaire and a bank account's month,
+// three bills, which have no page of their own, and nothing for the call
+// that was refused as not valid.
+const STUB_ENTRY_THINGS = [
+  stubThing("packet", {
+    period: "2025-02",
+    version: 3,
+    target: stubThingTarget("board-packet", {
+      association_id: STUB_ASSOCIATION,
+      packet_id: STUB_ID(501),
+    }),
+  }),
+  stubThing("bill", {
+    name: "Greenway Landscaping",
+    invoice_number: "GW-1002",
+    amount_cents: 125000,
+  }),
+  stubThing("bill", {
+    name: "Harbor Plumbing",
+    invoice_number: "HP-0417",
+    amount_cents: 486000,
+  }),
+  stubThing("questionnaire", {
+    name: "Fernhill Home Loans",
+    home: "0204",
+    target: stubThingTarget("questionnaire", {
+      questionnaire_id: STUB_ID(301),
+    }),
+  }),
+  stubThing("bill", {
+    name: "Greenway Landscaping",
+    invoice_number: "GW-1003",
+    amount_cents: 31250,
+  }),
+  null,
+  stubThing("bank_month", {
+    name: "Operating account",
+    period: "2025-03",
+    target: stubThingTarget("bank", {
+      association_id: STUB_ASSOCIATION,
+      bank_account_id: STUB_ID(302),
+      period: "2025-03",
+    }),
+  }),
+];
+
 // One entry of the log for each of the seven ways a call ends, newest
 // first, a minute apart on the evening of one day in Los Angeles.
 const STUB_ENTRIES = [
@@ -634,6 +719,7 @@ const STUB_ENTRIES = [
   proposal_id: null,
   error_code: null,
   error_detail: null,
+  thing: STUB_ENTRY_THINGS[place],
 }));
 
 const stubTarget = (page: string, fields: Record<string, string> = {}) => ({
@@ -658,6 +744,8 @@ const stubItem = (fields: Record<string, unknown>) => ({
   period: null,
   reconciliation: null,
   count: 1,
+  thing: null,
+  total_cents: null,
   ...fields,
 });
 // A second made-up association, for a second line of bills.
@@ -667,7 +755,9 @@ const STUB_SECOND = {
 };
 // Items of all seven kinds, three proposals among them, in the shape the
 // queue sends: a target holds what its address needs, and the bills of a
-// state are one line for each association, with how many.
+// state are one line for each association, with how many and what they
+// come to. The three proposals hold no thing: `56` shows proposals with
+// theirs.
 const STUB_WORK: Record<string, Record<string, unknown>[]> = {
   proposal: [
     stubItem({
@@ -709,6 +799,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
     stubItem({
       date: null,
       count: 1,
+      total_cents: 125000,
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "open",
@@ -719,6 +810,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
     stubItem({
       date: null,
       count: 24,
+      total_cents: 3786486,
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "approved",
@@ -728,6 +820,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       association: STUB_SECOND,
       date: null,
       count: 7,
+      total_cents: 912050,
       target: stubTarget("bills", {
         association_id: STUB_SECOND.id,
         status: "approved",
@@ -769,19 +862,44 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
   ],
 };
 
-// One email of each of the five states.
+// What the agent found in an email whose coding named a proposal, and
+// nothing for an email with none.
+const stubFound = (vendor: string, amount_cents: number) => ({
+  association: { id: STUB_ASSOCIATION, name: "Alder Homeowners Association" },
+  vendor: { id: STUB_ID(601), name: vendor },
+  amount_cents,
+  reason: null,
+});
+const STUB_NOT_FOUND = {
+  association: null,
+  vendor: null,
+  amount_cents: null,
+  reason: null,
+};
+// One email of each of the five states: a new one with nothing, the
+// proposed, the approved and the rejected one with what the agent found,
+// and the one that needs a person with its reason.
 const STUB_EMAILS = [
-  ["new", "Invoice for the pool service"],
-  ["proposed", "Invoice GW-1002"],
-  ["needs_person", "Statement of account"],
-  ["approved", "Invoice HP-0417"],
-  ["rejected", "A second copy of an invoice"],
-].map(([status, subject], place) => ({
+  ["new", "Invoice for the pool service", STUB_NOT_FOUND],
+  ["proposed", "Invoice GW-1002", stubFound("Greenway Landscaping", 125000)],
+  [
+    "needs_person",
+    "Statement of account",
+    { ...STUB_NOT_FOUND, reason: "the sender is not a vendor on file" },
+  ],
+  ["approved", "Invoice HP-0417", stubFound("Harbor Plumbing", 486000)],
+  [
+    "rejected",
+    "A second copy of an invoice",
+    stubFound("Greenway Landscaping", 125000),
+  ],
+].map(([status, subject, found], place) => ({
   id: STUB_ID(400 + place),
   from_address: "billing@example.com",
   subject,
   received_date: `2025-03-1${place}`,
   status,
+  ...(found as Record<string, unknown>),
 }));
 
 /**
@@ -1325,6 +1443,301 @@ test("photographs what waits first: Today by its work, the inbox alone, the two 
     .waitFor();
   await main.locator(".inbox-detail .email-body").waitFor();
   await photograph(page, "55-inbox-email-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// What Work is answered with for `56`: made-up values, written here. A
+// proposal of each kind of thing an agent proposes today, a bill, a
+// questionnaire, a packet for each of two months, a bank account's month,
+// a bank statement's line and a month, each with its thing; and two lines
+// of bills with their totals.
+const STUB_THINGS_WORK: Record<string, Record<string, unknown>[]> = {
+  proposal: [
+    stubItem({
+      date: "2025-03-12",
+      title: "record_vendor_invoice",
+      agent: "Invoice agent",
+      target: stubTarget("invoices", { email_id: STUB_ID(401) }),
+      thing: stubThing("bill", {
+        name: "Greenway Landscaping",
+        invoice_number: "GW-1002",
+        amount_cents: 125000,
+      }),
+    }),
+    stubItem({
+      date: "2025-03-11",
+      title: "finalize_lender_questionnaire",
+      agent: "Lender questionnaire agent",
+      target: stubTarget("questionnaire", { questionnaire_id: STUB_ID(301) }),
+      thing: stubThing("questionnaire", {
+        name: "Fernhill Home Loans",
+        home: "0204",
+        target: stubThingTarget("questionnaire", {
+          questionnaire_id: STUB_ID(301),
+        }),
+      }),
+    }),
+    stubItem({
+      date: "2025-03-10",
+      title: "make_board_packet",
+      agent: "Board report agent",
+      target: stubTarget("board-reports", {
+        association_id: STUB_ASSOCIATION,
+        period: "2025-01",
+      }),
+      thing: stubThing("packet", { period: "2025-01" }),
+    }),
+    stubItem({
+      association: STUB_SECOND,
+      date: "2025-03-10",
+      title: "make_board_packet",
+      agent: "Board report agent",
+      target: stubTarget("board-reports", {
+        association_id: STUB_SECOND.id,
+        period: "2024-12",
+      }),
+      thing: stubThing("packet", { period: "2024-12" }),
+    }),
+    stubItem({
+      date: "2025-03-09",
+      title: "record_bank_item",
+      agent: "Close agent",
+      target: stubTarget("close", { association_id: STUB_ASSOCIATION }),
+      thing: stubThing("bank_line", {
+        name: "Operating account",
+        amount_cents: 1250,
+        day: "2025-01-31",
+        target: stubThingTarget("bank", {
+          association_id: STUB_ASSOCIATION,
+          bank_account_id: STUB_ID(302),
+          period: "2025-01",
+        }),
+      }),
+    }),
+    stubItem({
+      date: "2025-03-09",
+      title: "reconcile_bank_account",
+      agent: "Close agent",
+      target: stubTarget("close", { association_id: STUB_ASSOCIATION }),
+      thing: stubThing("bank_month", {
+        name: "Operating account",
+        period: "2025-01",
+        target: stubThingTarget("bank", {
+          association_id: STUB_ASSOCIATION,
+          bank_account_id: STUB_ID(302),
+          period: "2025-01",
+        }),
+      }),
+    }),
+    stubItem({
+      date: "2025-03-09",
+      title: "close_period",
+      agent: "Close agent",
+      target: stubTarget("close", { association_id: STUB_ASSOCIATION }),
+      thing: stubThing("month", {
+        period: "2025-01",
+        target: stubThingTarget("trial-balance", {
+          association_id: STUB_ASSOCIATION,
+          period: "2025-01",
+        }),
+      }),
+    }),
+  ],
+  invoice_email: [],
+  bill_to_approve: [
+    stubItem({
+      date: null,
+      count: 1,
+      total_cents: 125000,
+      target: stubTarget("bills", {
+        association_id: STUB_ASSOCIATION,
+        status: "open",
+      }),
+    }),
+  ],
+  bill_to_pay: [
+    stubItem({
+      date: null,
+      count: 24,
+      total_cents: 3786486,
+      target: stubTarget("bills", {
+        association_id: STUB_ASSOCIATION,
+        status: "approved",
+      }),
+    }),
+    stubItem({
+      association: STUB_SECOND,
+      date: null,
+      count: 7,
+      total_cents: 912050,
+      target: stubTarget("bills", {
+        association_id: STUB_SECOND.id,
+        status: "approved",
+      }),
+    }),
+  ],
+  bank_to_reconcile: [],
+  month_to_close: [],
+  packet_to_make: [],
+};
+
+// A month as the months' reading and the packets' list write one.
+const stubMonth = (label: string, last: string) => ({
+  label,
+  first_day: `${label}-01`,
+  last_day: `${label}-${last}`,
+});
+
+// protects=U5-28: the founder can look at a proposal that says what it is about and a line of bills with its total, at the inbox's rows with what the agent found or why it stopped, at a run's detail, at the closed months of the Board packets page with the line of a draft that waits, at the Audit log's column What with like entries told apart, and at the counts beside three side links on a telephone;
+// fails_when=one of the six does not show its heading or what it is photographed for, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. `56` and `59` are drawn from answers written in this file, made-up values that no world holds: the world after `make check` has no proposal that waits, and no closed month of `assoc-001` without a packet. The other four are the world's own.
+test("photographs rows that name the thing: Work's proposals, the inbox's rows, a run's detail, the packets' months, the log's column What and the side counts on a telephone", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  const side = page.getByRole("navigation", { name: "Main", exact: true });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+  const associationId = under.replace("/associations/", "");
+
+  // Work, with its one reading answered here: seven proposals that each
+  // say what they are about, and three lines of bills with their totals.
+  await answer(page, "/api/work/queue", {
+    scope: "all",
+    association: null,
+    kinds: Object.entries(STUB_THINGS_WORK).map(([kind, items]) => ({
+      kind,
+      count: items.reduce((sum, one) => sum + Number(one.count), 0),
+      items,
+    })),
+  });
+  await page.goto("/work?scope=all");
+  await expect(heading("Work")).toBeVisible();
+  await expect(main.locator(".table-card caption")).toHaveCount(3);
+  await expect(main.locator(".table-card").first().locator("th")).toHaveText([
+    "Record a bill · Greenway Landscaping · GW-1002 · 1,250.00",
+    "Finalize a lender questionnaire · Fernhill Home Loans · Home 0204",
+    "Make a board packet · January 2025",
+    "Make a board packet · December 2024",
+    "Record a bank fee or interest · Operating account · 12.50 · Jan 31, 2025",
+    "Reconcile a bank account · Operating account · January 2025",
+    "Close a month · January 2025",
+  ]);
+  await expect(
+    main.locator(".table-card").nth(2).locator("tbody tr td:nth-child(2)"),
+  ).toHaveText(["37,864.86", "9,120.50"]);
+  await photographWhole(page, "56-work-things");
+  await page.unrouteAll({ behavior: "wait" });
+
+  // The inbox of the world under "All": three rows, one with what the
+  // agent found and two with the reason it stopped.
+  await page.goto("/invoices?status=all");
+  await expect(heading("Invoice inbox")).toBeVisible();
+  await expect(main.locator("table.emails tbody tr")).toHaveCount(3);
+  await expect(main.locator("table.emails p.row-reason")).toHaveCount(2);
+  await photograph(page, "57-inbox-rows");
+
+  // The agents' runs of the world, each with its detail.
+  await page.goto("/agents");
+  await expect(heading("Agents")).toBeVisible();
+  await expect(main.locator("table.runs tbody tr")).toHaveCount(5);
+  await expect(main.locator("table.runs thead th").nth(3)).toHaveText("Detail");
+  await photograph(page, "58-agents-detail");
+
+  // The Board packets page of `assoc-001`, with its two readings answered
+  // here: three closed months, the middle one with no packet and a draft
+  // that waits, the latest with two versions.
+  const madeBy = {
+    type: "staff",
+    id: STUB_ID(701),
+    email: "manager@example.com",
+  };
+  const stubPacket = (
+    number: number,
+    month: ReturnType<typeof stubMonth>,
+    version: number,
+    has_note: boolean,
+  ) => ({
+    id: STUB_ID(800 + number),
+    period: month,
+    version,
+    has_note,
+    made_at: `2025-03-${10 + number}T17:05:00.000000Z`,
+    made_by: madeBy,
+  });
+  const december = stubMonth("2024-12", "31");
+  const january = stubMonth("2025-01", "31");
+  const february = stubMonth("2025-02", "28");
+  await answer(page, `/api/associations/${associationId}/board-packets`, {
+    association: { id: associationId, name },
+    items: [
+      stubPacket(3, february, 2, true),
+      stubPacket(2, february, 1, false),
+      stubPacket(1, december, 1, false),
+    ],
+    drafts_to_decide: [january],
+  });
+  await answer(page, `/api/associations/${associationId}/periods`, {
+    items: [
+      {
+        ...december,
+        status: "closed",
+        closed_at: "2025-01-12T18:00:00.000000Z",
+      },
+      {
+        ...january,
+        status: "closed",
+        closed_at: "2025-02-11T18:00:00.000000Z",
+      },
+      {
+        ...february,
+        status: "closed",
+        closed_at: "2025-03-10T18:00:00.000000Z",
+      },
+      { ...stubMonth("2025-03", "31"), status: "open", closed_at: null },
+    ],
+  });
+  await page.goto(`${under}/board-packets`);
+  await expect(heading("Board packets")).toBeVisible();
+  await headerShows(page, name);
+  await expect(main.locator("p.waiting-note")).toHaveText(
+    "A drafted report waits for a decision. Read the draft of January 2025",
+  );
+  await expect(
+    main.getByRole("table", { name: "Board packets" }).locator("tbody tr"),
+  ).toHaveCount(4);
+  await expect(main.locator("td.no-packet")).toHaveText("No packet yet");
+  await photograph(page, "59-packets-months");
+  await page.unrouteAll({ behavior: "wait" });
+
+  // The Audit log of the world, on the matchings of a bank statement:
+  // eight rows, two accounts and two months told apart by what they
+  // touched, and each statement's two matchings alike.
+  await page.goto("/audit");
+  await expect(heading("Audit log")).toBeVisible();
+  await main.locator("table.audit tbody tr").first().waitFor();
+  await page
+    .getByLabel("Action")
+    .selectOption({ label: "Match a bank statement by rule" });
+  await expect(main.locator("table.audit tbody tr")).toHaveCount(8);
+  await expect(main.locator("table.audit tbody a.row-link")).toHaveCount(8);
+  await photograph(page, "60-audit-log-what");
+
+  // Work of the world on a telephone, with the row of links and its
+  // counts.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/work");
+  await expect(heading("Work")).toBeVisible();
+  await main.locator(".table-card").first().waitFor();
+  await expect(side.locator(".place-count")).toHaveCount(3);
+  await photograph(page, "61-side-counts-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.

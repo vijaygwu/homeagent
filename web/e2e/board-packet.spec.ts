@@ -173,8 +173,37 @@ test("a manager makes three packets of a closed month, reads one and prints it",
     page.getByRole("heading", { level: 1, name: "Board packets" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(page.getByText("No packet yet.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
+  // The two closed months have no packet yet, so the table lists them, the
+  // latest first, each with "No packet yet", and the sentence the page has
+  // for an association with no closed month is not shown.
+  expect(
+    (await rowsOf(page.getByRole("table", { name: "Board packets" }))).slice(1),
+  ).toEqual([
+    ["February 2025", "No packet yet"],
+    ["January 2025", "No packet yet"],
+  ]);
+  await expect(page.getByText("No packet yet.", { exact: true })).toHaveCount(
+    0,
+  );
+  // January's drafted report waits when this file runs: the line that says
+  // so stands above the button, with its link to that month's draft. It is
+  // the one place a browser meets that line in the world.
+  const waits = page.getByRole("main").locator("p.waiting-note");
+  await expect(waits).toHaveCount(1);
+  await expect(waits).toContainText("A drafted report waits for a decision.");
+  await expect(
+    waits.getByRole("link", {
+      name: "Read the draft of January 2025",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", /\/board-packets\/reports\?period=2025-01$/);
+  const lineBox = await waits.boundingBox();
+  const buttonBox = await page
+    .getByRole("button", { name: "Make a packet", exact: true })
+    .boundingBox();
+  expect(lineBox?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(
+    buttonBox?.y ?? 0,
+  );
   // The form waits behind its button. Opened, it has the keyboard's place
   // in Month, offers the two closed months, the latest first, and says
   // nothing of a version: no packet is made yet. "Cancel" closes it, and
@@ -346,16 +375,22 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   const listed = page
     .getByRole("table", { name: "Board packets" })
     .locator("tbody tr");
-  await expect(listed).toHaveCount(3);
+  // Four rows: the three packets of February, and under them January,
+  // which is closed and has no packet yet.
+  await expect(listed).toHaveCount(4);
+  const listedRows = (
+    await rowsOf(page.getByRole("table", { name: "Board packets" }))
+  ).slice(1);
   expect(
-    (await rowsOf(page.getByRole("table", { name: "Board packets" })))
-      .slice(1)
+    listedRows
+      .slice(0, 3)
       .map((cells) => [cells[0], cells[1], cells[3], cells[4]]),
   ).toEqual([
     ["February 2025", "3", "manager1@example.com", ""],
     ["February 2025", "2", "manager1@example.com", "With a note"],
     ["February 2025", "1", "manager1@example.com", "With a note"],
   ]);
+  expect(listedRows[3]).toEqual(["January 2025", "No packet yet"]);
   await listed.nth(2).getByRole("link", { name: "February 2025" }).click();
   await expect(
     cover.getByText("Version 1 of 3", { exact: true }),
