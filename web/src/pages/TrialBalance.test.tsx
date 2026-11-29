@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
+import { queryClient } from "../api/client";
 import type { components } from "../api/schema";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Associations } from "./Associations";
@@ -11,11 +12,17 @@ import { TrialBalance } from "./TrialBalance";
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
 type Account = components["schemas"]["TrialBalanceAccountOut"];
+type Group = components["schemas"]["TrialBalanceGroupOut"];
+type Entry = components["schemas"]["AccountEntryOut"];
 
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const PAGE = `/associations/${ASSOCIATION_ID}/trial-balance`;
 const PERIODS_ROUTE = `GET /api/associations/${ASSOCIATION_ID}/periods`;
 const BALANCE_ROUTE = `GET /api/associations/${ASSOCIATION_ID}/trial-balance`;
+
+function entriesRoute(code: string): string {
+  return `GET /api/associations/${ASSOCIATION_ID}/accounts/${code}/entries`;
+}
 
 function period(label: string, closed: boolean): Period {
   return {
@@ -56,9 +63,60 @@ function account(
   };
 }
 
+const GROUP_ORDER: Group["type"][] = [
+  "asset",
+  "liability",
+  "equity",
+  "revenue",
+  "expense",
+];
+
+/**
+ * The groups the server sends for these accounts: one for each type that
+ * has an account, in the stated order, each figure the sum of that figure
+ * over the accounts of the type.
+ */
+function groupsOf(accounts: Account[]): Group[] {
+  return GROUP_ORDER.flatMap((type) => {
+    const ofType = accounts.filter((item) => item.type === type);
+    const sum = (figure: (item: Account) => number) =>
+      ofType.reduce((total, item) => total + figure(item), 0);
+    return ofType.length === 0
+      ? []
+      : [
+          {
+            type,
+            debit_cents: sum((item) => item.debit_cents),
+            credit_cents: sum((item) => item.credit_cents),
+            closing_debit_cents: sum((item) => item.closing_debit_cents),
+            closing_credit_cents: sum((item) => item.closing_credit_cents),
+          },
+        ];
+  });
+}
+
 // A month with no opening balances: cash received against revenue in the
 // operating fund, and nothing but opening cash in the reserve fund.
 function firstMonth(label: string, closed: boolean): TrialBalanceData {
+  const operating = [
+    account("1000", "Operating cash", "asset", [0, 0, 123456, 0, 123456, 0]),
+    account("2100", "Prepaid assessments", "liability", [0, 0, 0, 0, 0, 0]),
+    account("4000", "Assessments", "revenue", [0, 0, 0, 123456, 0, 123456]),
+  ];
+  const reserve = [
+    account(
+      "1500",
+      "Reserve cash",
+      "asset",
+      [0, 0, 100000000, 0, 100000000, 0],
+    ),
+    account(
+      "3500",
+      "Replacement fund balance",
+      "equity",
+      [0, 0, 0, 100000000, 0, 100000000],
+    ),
+  ];
   return {
     association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
     period: period(label, closed),
@@ -66,26 +124,8 @@ function firstMonth(label: string, closed: boolean): TrialBalanceData {
       {
         code: "operating",
         name: "Operating fund",
-        accounts: [
-          account(
-            "1000",
-            "Operating cash",
-            "asset",
-            [0, 0, 123456, 0, 123456, 0],
-          ),
-          account(
-            "2100",
-            "Prepaid assessments",
-            "liability",
-            [0, 0, 0, 0, 0, 0],
-          ),
-          account(
-            "4000",
-            "Assessments",
-            "revenue",
-            [0, 0, 0, 123456, 0, 123456],
-          ),
-        ],
+        accounts: operating,
+        groups: groupsOf(operating),
         debit_cents: 123456,
         credit_cents: 123456,
         closing_debit_cents: 123456,
@@ -94,20 +134,8 @@ function firstMonth(label: string, closed: boolean): TrialBalanceData {
       {
         code: "reserve",
         name: "Reserve fund",
-        accounts: [
-          account(
-            "1500",
-            "Reserve cash",
-            "asset",
-            [0, 0, 100000000, 0, 100000000, 0],
-          ),
-          account(
-            "3500",
-            "Replacement fund balance",
-            "equity",
-            [0, 0, 0, 100000000, 0, 100000000],
-          ),
-        ],
+        accounts: reserve,
+        groups: groupsOf(reserve),
         debit_cents: 100000000,
         credit_cents: 100000000,
         closing_debit_cents: 100000000,
@@ -131,14 +159,19 @@ function renderPage(path = PAGE) {
   );
 }
 
-/** Every row of a fund's table as the texts of its cells, the totals row last. */
+/**
+ * Every row of a fund's table as the texts of its cells: a group's heading
+ * row, which is one cell, its accounts, its row of subtotals, and the
+ * fund's totals row last. The rows of an account's entries, which stand in
+ * a table of their own inside the fund's, are not among them.
+ */
 function rowTexts(fundName: string): string[][] {
   const table = screen.getByRole("table", { name: fundName });
-  const [, ...rows] = within(table).getAllByRole("row");
-  return rows.map((row) =>
-    within(row)
-      .getAllByRole("cell")
-      .map((cell) => cell.textContent ?? ""),
+  const rows = table.querySelectorAll(
+    ":scope > tbody > tr:not(.entries-row), :scope > tfoot > tr",
+  );
+  return Array.from(rows, (row) =>
+    Array.from(row.children, (cell) => cell.textContent ?? ""),
   );
 }
 
@@ -197,17 +230,27 @@ test("shows the latest closed month, marked Closed and in balance", async () => 
     screen.getByRole("heading", { name: "Abbott Townhomes" }),
   ).toBeTruthy();
   expect(monthSelect().value).toBe("2025-02");
-  expect(
-    within(monthSelect())
-      .getAllByRole("option")
-      .map((option) => option.textContent),
-  ).toEqual(["2025-01", "2025-02", "2025-03"]);
+  // A choice reads in words, and keeps the value it had.
+  const options = within(monthSelect()).getAllByRole(
+    "option",
+  ) as HTMLOptionElement[];
+  expect(options.map((option) => option.textContent)).toEqual([
+    "January 2025",
+    "February 2025",
+    "March 2025",
+  ]);
+  expect(options.map((option) => option.value)).toEqual([
+    "2025-01",
+    "2025-02",
+    "2025-03",
+  ]);
   expect(screen.getByText("Closed")).toBeTruthy();
   expect(screen.queryByText("Open")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
 
   // Code, Account, Opening, Debits, Credits, Closing debit, Closing credit.
-  // A zero is an empty cell. The totals row ends each table.
+  // A zero is an empty cell. Each group has its heading and its row of
+  // subtotals, and the totals row ends each table.
   expect(
     within(screen.getByRole("table", { name: "Operating fund" }))
       .getAllByRole("columnheader")
@@ -222,13 +265,22 @@ test("shows the latest closed month, marked Closed and in balance", async () => 
     "Closing credit",
   ]);
   expect(rowTexts("Operating fund")).toEqual([
+    ["Assets"],
     ["1000", "Operating cash", "", "1,234.56", "", "1,234.56", ""],
+    ["", "Total assets", "", "1,234.56", "", "1,234.56", ""],
+    ["Liabilities"],
     ["2100", "Prepaid assessments", "", "", "", "", ""],
+    ["", "Total liabilities", "", "", "", "", ""],
+    ["Income"],
     ["4000", "Assessments", "", "", "1,234.56", "", "1,234.56"],
+    ["", "Total income", "", "", "1,234.56", "", "1,234.56"],
     ["", "Total", "", "1,234.56", "1,234.56", "1,234.56", "1,234.56"],
   ]);
   expect(rowTexts("Reserve fund")).toEqual([
+    ["Assets"],
     ["1500", "Reserve cash", "", "1,000,000.00", "", "1,000,000.00", ""],
+    ["", "Total assets", "", "1,000,000.00", "", "1,000,000.00", ""],
+    ["Fund balance"],
     [
       "3500",
       "Replacement fund balance",
@@ -238,6 +290,7 @@ test("shows the latest closed month, marked Closed and in balance", async () => 
       "",
       "1,000,000.00",
     ],
+    ["", "Total fund balance", "", "", "1,000,000.00", "", "1,000,000.00"],
     [
       "",
       "Total",
@@ -349,9 +402,35 @@ test("choosing a month loads its trial balance", async () => {
   ]);
 });
 
-// A month that opens with balances shows each with its side, and the totals
-// row has nothing under Opening.
+// A month that opens with balances shows each with its side, and neither a
+// group's row of subtotals nor the totals row has anything under Opening.
 test("shows opening balances with Dr or Cr, and none in the totals row", async () => {
+  const accounts = [
+    account(
+      "1000",
+      "Operating cash",
+      "asset",
+      [13000000, 0, 1000000, 0, 14000000, 0],
+    ),
+    account(
+      "1200",
+      "Assessments receivable",
+      "asset",
+      [0, 0, 3000000, 1000000, 2000000, 0],
+    ),
+    account(
+      "2900",
+      "Due to (from) reserve fund",
+      "liability",
+      [0, 600000, 0, 600000, 0, 1200000],
+    ),
+    account(
+      "3000",
+      "Operating fund balance",
+      "equity",
+      [0, 12400000, 0, 2400000, 0, 14800000],
+    ),
+  ];
   const february: TrialBalanceData = {
     association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
     period: period("2025-02", true),
@@ -359,32 +438,8 @@ test("shows opening balances with Dr or Cr, and none in the totals row", async (
       {
         code: "operating",
         name: "Operating fund",
-        accounts: [
-          account(
-            "1000",
-            "Operating cash",
-            "asset",
-            [13000000, 0, 1000000, 0, 14000000, 0],
-          ),
-          account(
-            "1200",
-            "Assessments receivable",
-            "asset",
-            [0, 0, 3000000, 1000000, 2000000, 0],
-          ),
-          account(
-            "2900",
-            "Due to (from) reserve fund",
-            "liability",
-            [0, 600000, 0, 600000, 0, 1200000],
-          ),
-          account(
-            "3000",
-            "Operating fund balance",
-            "equity",
-            [0, 12400000, 0, 2400000, 0, 14800000],
-          ),
-        ],
+        accounts,
+        groups: groupsOf(accounts),
         debit_cents: 4000000,
         credit_cents: 4000000,
         closing_debit_cents: 16000000,
@@ -402,6 +457,7 @@ test("shows opening balances with Dr or Cr, and none in the totals row", async (
 
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(rowTexts("Operating fund")).toEqual([
+    ["Assets"],
     [
       "1000",
       "Operating cash",
@@ -420,6 +476,8 @@ test("shows opening balances with Dr or Cr, and none in the totals row", async (
       "20,000.00",
       "",
     ],
+    ["", "Total assets", "", "40,000.00", "10,000.00", "160,000.00", ""],
+    ["Liabilities"],
     [
       "2900",
       "Due to (from) reserve fund",
@@ -429,6 +487,8 @@ test("shows opening balances with Dr or Cr, and none in the totals row", async (
       "",
       "12,000.00",
     ],
+    ["", "Total liabilities", "", "", "6,000.00", "", "12,000.00"],
+    ["Fund balance"],
     [
       "3000",
       "Operating fund balance",
@@ -438,6 +498,7 @@ test("shows opening balances with Dr or Cr, and none in the totals row", async (
       "",
       "148,000.00",
     ],
+    ["", "Total fund balance", "", "", "24,000.00", "", "148,000.00"],
     ["", "Total", "", "40,000.00", "40,000.00", "160,000.00", "160,000.00"],
   ]);
 });
@@ -538,9 +599,474 @@ test("the app shows the page at its route to a signed-in user", async () => {
   ).toBeTruthy();
   expect(await screen.findByText("In balance")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
+  // The page has no line of links: Associations is in the side navigation,
+  // and the page's two links lead to the months beside the one shown.
+  const main = screen.getByRole("main");
+  expect(main.querySelector("p.page-links")).toBeNull();
   expect(
-    within(screen.getByRole("main"))
-      .getByRole("link", { name: "Associations" })
-      .getAttribute("href"),
-  ).toBe("/associations");
+    within(main)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["Previous month", "Next month"]);
+});
+
+// --- U2-18: groups, the month in words, and the months beside it -----------------
+
+// A fund whose chart has an account of every type, with the figures of its
+// groups written out, so that a row of subtotals can be told from a sum the
+// page made itself.
+function everyType(): TrialBalanceData {
+  const accounts = [
+    account("1000", "Operating cash", "asset", [0, 0, 500, 0, 500, 0]),
+    account(
+      "1200",
+      "Assessments receivable",
+      "asset",
+      [0, 0, 300, 100, 200, 0],
+    ),
+    account("2000", "Accounts payable", "liability", [0, 0, 0, 400, 0, 400]),
+    account(
+      "2900",
+      "Due to (from) reserve fund",
+      "liability",
+      [0, 0, 100, 0, 100, 0],
+    ),
+    account("3000", "Operating fund balance", "equity", [0, 0, 0, 300, 0, 300]),
+    account("4000", "Assessments", "revenue", [0, 0, 0, 300, 0, 300]),
+    account("6100", "Landscaping", "expense", [0, 0, 200, 0, 200, 0]),
+  ];
+  const group = (
+    type: Group["type"],
+    figures: [number, number, number, number],
+  ): Group => ({
+    type,
+    debit_cents: figures[0],
+    credit_cents: figures[1],
+    closing_debit_cents: figures[2],
+    closing_credit_cents: figures[3],
+  });
+  return {
+    association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
+    period: period("2025-02", true),
+    funds: [
+      {
+        code: "operating",
+        name: "Operating fund",
+        accounts,
+        groups: [
+          group("asset", [800, 100, 700, 0]),
+          // 2900 stands in debit and 2000 in credit: each closing column
+          // has its own sum, and neither is set off against the other.
+          group("liability", [100, 400, 100, 400]),
+          group("equity", [0, 300, 0, 300]),
+          group("revenue", [0, 300, 0, 300]),
+          group("expense", [200, 0, 200, 0]),
+        ],
+        debit_cents: 1100,
+        credit_cents: 1100,
+        closing_debit_cents: 1000,
+        closing_credit_cents: 1000,
+      },
+    ],
+    closing_debit_cents: 1000,
+    closing_credit_cents: 1000,
+  };
+}
+
+// protects=U2-18: the accounts of a fund stand under Assets, Liabilities, Fund balance, Income and Expenses, in that order, each group ending with the subtotals the server sent, and the fund's Total last;
+// fails_when=a heading or a row of subtotals is missing, misnamed or out of order, an account stands under another group, a subtotal is a figure the page worked out and not the one sent, a group's two closing figures are set off against each other, a group that was not sent is drawn, or an account's row loses its seven cells or its class;
+// no_claim=answers are stubbed; one fund; the figures of a group are the server's, which its own tests hold to the accounts.
+test("the accounts stand in five groups with the subtotals the server sent", async () => {
+  const data = everyType();
+  stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: () => json(200, data),
+  });
+  const view = renderPage();
+
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  expect(rowTexts("Operating fund")).toEqual([
+    ["Assets"],
+    ["1000", "Operating cash", "", "5.00", "", "5.00", ""],
+    ["1200", "Assessments receivable", "", "3.00", "1.00", "2.00", ""],
+    ["", "Total assets", "", "8.00", "1.00", "7.00", ""],
+    ["Liabilities"],
+    ["2000", "Accounts payable", "", "", "4.00", "", "4.00"],
+    ["2900", "Due to (from) reserve fund", "", "1.00", "", "1.00", ""],
+    ["", "Total liabilities", "", "1.00", "4.00", "1.00", "4.00"],
+    ["Fund balance"],
+    ["3000", "Operating fund balance", "", "", "3.00", "", "3.00"],
+    ["", "Total fund balance", "", "", "3.00", "", "3.00"],
+    ["Income"],
+    ["4000", "Assessments", "", "", "3.00", "", "3.00"],
+    ["", "Total income", "", "", "3.00", "", "3.00"],
+    ["Expenses"],
+    ["6100", "Landscaping", "", "2.00", "", "2.00", ""],
+    ["", "Total expenses", "", "2.00", "", "2.00", ""],
+    ["", "Total", "", "11.00", "11.00", "10.00", "10.00"],
+  ]);
+  // An account's row has the class `account` and seven cells; a heading
+  // row and a row of subtotals have classes of their own.
+  const table = screen.getByRole("table", { name: "Operating fund" });
+  const accounts = table.querySelectorAll("tbody > tr.account");
+  expect(accounts).toHaveLength(7);
+  for (const row of accounts) {
+    expect(row.children).toHaveLength(7);
+  }
+  expect(table.querySelectorAll("tr.group-heading")).toHaveLength(5);
+  expect(table.querySelectorAll("tr.group-total")).toHaveLength(5);
+  // The table's own headings are still its seven columns.
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(7);
+  view.unmount();
+  queryClient.clear();
+
+  // The subtotals are the figures sent, and a group that is not sent is
+  // not drawn: neither its heading, its accounts nor its subtotals.
+  const sent = everyType();
+  const fund = sent.funds[0];
+  if (!fund) {
+    throw new Error("the answer has no fund");
+  }
+  fund.groups = fund.groups
+    .filter((group) => group.type !== "expense")
+    .map((group) =>
+      group.type === "asset"
+        ? { ...group, debit_cents: 123456, closing_credit_cents: 99 }
+        : group,
+    );
+  stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: () => json(200, sent),
+  });
+  renderPage();
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  const rows = rowTexts("Operating fund");
+  expect(rows.filter((row) => row.length === 1)).toEqual([
+    ["Assets"],
+    ["Liabilities"],
+    ["Fund balance"],
+    ["Income"],
+  ]);
+  expect(rows).toContainEqual([
+    "",
+    "Total assets",
+    "",
+    "1,234.56",
+    "1.00",
+    "7.00",
+    "0.99",
+  ]);
+  expect(rows.flat()).not.toContain("Expenses");
+  expect(rows.flat()).not.toContain("Total expenses");
+  expect(rows.flat()).not.toContain("Landscaping");
+  expect(rows[rows.length - 1]?.[1]).toBe("Total");
+});
+
+// protects=U2-18: a person goes to the month before and the month after by a link, reads the month in words, and opening the page asks what it asked before;
+// fails_when=a link is missing, leads to another month or another page, stands at the ledger's first month or after its last, a choice of Month is not in words or has another value, or opening the page asks anything but the periods and the month;
+// no_claim=answers are stubbed; three months.
+test("the months beside the one shown are a link away, and neither at its end of the ledger", async () => {
+  const { seen } = stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: (request) => {
+      const asked = new URL(request.url).searchParams.get("period") ?? "";
+      return json(200, firstMonth(asked, asked !== "2025-03"));
+    },
+  });
+  renderPage();
+
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  // Opening the page asked for the periods and the month, and no more.
+  expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-02`,
+  ]);
+  const link = (name: string) => screen.queryByRole("link", { name });
+  expect(link("Previous month")?.getAttribute("href")).toBe(
+    `${PAGE}?period=2025-01`,
+  );
+  expect(link("Next month")?.getAttribute("href")).toBe(
+    `${PAGE}?period=2025-03`,
+  );
+  // The field stands between the two links, and the month's state after.
+  const filters = monthSelect().closest(".filters");
+  expect(Array.from(filters?.children ?? [], (child) => child.tagName)).toEqual(
+    ["A", "LABEL", "A", "SPAN"],
+  );
+  expect(filters?.lastElementChild?.textContent).toBe("Closed");
+
+  // The month after: the ledger's last, so no month follows it.
+  await userEvent.click(screen.getByRole("link", { name: "Next month" }));
+  expect(await screen.findByText("Open")).toBeTruthy();
+  expect(monthSelect().value).toBe("2025-03");
+  expect(link("Next month")).toBeNull();
+  expect(link("Previous month")?.getAttribute("href")).toBe(
+    `${PAGE}?period=2025-02`,
+  );
+
+  // Back twice: the ledger's first month, which no month precedes.
+  await userEvent.click(screen.getByRole("link", { name: "Previous month" }));
+  await vi.waitFor(() => expect(monthSelect().value).toBe("2025-02"));
+  await userEvent.click(screen.getByRole("link", { name: "Previous month" }));
+  await vi.waitFor(() => expect(monthSelect().value).toBe("2025-01"));
+  expect(link("Previous month")).toBeNull();
+  expect(link("Next month")?.getAttribute("href")).toBe(
+    `${PAGE}?period=2025-02`,
+  );
+  // Each month was asked for as it was shown: February a second time on
+  // the way back.
+  expect(seen().filter((request) => request.includes("trial-balance"))).toEqual(
+    [
+      `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-02`,
+      `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-03`,
+      `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-02`,
+      `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-01`,
+    ],
+  );
+  expect(seen()).toHaveLength(5);
+});
+
+// --- U2-19: an account's entries ---------------------------------------------------
+
+function entry(number: number, changes: Partial<Entry> = {}): Entry {
+  return {
+    id: `01960000-0000-7000-8000-0000000000e${number}`,
+    entry_date: "2025-02-06",
+    memo: `Entry ${number}`,
+    unit_label: null,
+    vendor_name: null,
+    debit_cents: 0,
+    credit_cents: 0,
+    posted_by: "admin@alder.example.com",
+    ...changes,
+  };
+}
+
+/** The button that is an account's name. */
+function nameButton(name: string): HTMLButtonElement {
+  return screen.getByRole("button", { name }) as HTMLButtonElement;
+}
+
+/** The rows of an account's entries, as the texts of their cells. */
+function entryRows(name: string): string[][] {
+  const table = screen.getByRole("table", { name });
+  const [, ...rows] = within(table).getAllByRole("row");
+  return rows.map((row) =>
+    within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent ?? ""),
+  );
+}
+
+// protects=U2-19: an account opens to the entries behind its month, each with its day in words, what it was and for which unit or vendor, its debit or its credit and who posted it, a page at a time;
+// fails_when=pressing an account's name asks nothing, asks without the month or with another limit, or does not set aria-expanded; a column is missing or misnamed; a unit or a vendor is not written after the memo as stated; a zero is written out; Load more does not ask with the cursor or stays when there is no further page; pressing the name again leaves the entries shown; or a memo that holds markup is set as HTML;
+// no_claim=answers are stubbed; one account of one month.
+test("an account's name opens its entries of the month, a page at a time", async () => {
+  const first = [
+    entry(1, {
+      memo: "Payment received",
+      unit_label: "101",
+      debit_cents: 34700,
+    }),
+    entry(2, {
+      entry_date: "2025-02-20",
+      memo: "Payment of invoice LS-1",
+      vendor_name: "Evergreen Landscaping",
+      credit_cents: 1250000,
+      posted_by: "Invoice agent",
+    }),
+    entry(3, {
+      entry_date: "2025-02-26",
+      memo: "<b>Bank fee</b>",
+      credit_cents: 500,
+      posted_by: "system",
+    }),
+  ];
+  const second = [entry(4, { entry_date: "2025-02-28", debit_cents: 100 })];
+  const { seen } = stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: () => json(200, firstMonth("2025-02", true)),
+    [entriesRoute("1000")]: (request) =>
+      new URL(request.url).searchParams.get("cursor") === "after-three"
+        ? json(200, { items: second, next_cursor: null })
+        : json(200, { items: first, next_cursor: "after-three" }),
+  });
+  const { container } = renderPage();
+  expect(await screen.findByText("In balance")).toBeTruthy();
+
+  // Nothing is asked for until an account is opened.
+  const name = nameButton("Operating cash");
+  expect(name.getAttribute("aria-expanded")).toBe("false");
+  expect(name.className).toContain("link");
+  expect(seen()).toHaveLength(2);
+  expect(screen.getAllByRole("table")).toHaveLength(2);
+
+  await userEvent.click(name);
+  const entries = await screen.findByRole("table", {
+    name: "Entries of 1000 Operating cash",
+  });
+  expect(name.getAttribute("aria-expanded")).toBe("true");
+  expect(seen()[2]).toBe(`${entriesRoute("1000")}?period=2025-02&limit=50`);
+  // The entries stand in a row under the account that spans the table,
+  // inside the fund's own card.
+  const row = entries.closest("tr");
+  expect(row?.className).toBe("entries-row");
+  expect(row?.previousElementSibling?.textContent).toContain("Operating cash");
+  expect(row?.children).toHaveLength(1);
+  expect(row?.firstElementChild?.getAttribute("colspan")).toBe("7");
+  expect(entries.closest(".table-card")).toBe(
+    screen.getByRole("table", { name: "Operating fund" }).parentElement,
+  );
+  expect(
+    within(entries)
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent),
+  ).toEqual(["Day", "Entry", "Debit", "Credit", "Posted by"]);
+  expect(entryRows("Entries of 1000 Operating cash")).toEqual([
+    [
+      "Feb 6, 2025",
+      "Payment received · Unit 101",
+      "347.00",
+      "",
+      "admin@alder.example.com",
+    ],
+    [
+      "Feb 20, 2025",
+      "Payment of invoice LS-1 · Evergreen Landscaping",
+      "",
+      "12,500.00",
+      "Invoice agent",
+    ],
+    ["Feb 26, 2025", "<b>Bank fee</b>", "", "5.00", "system"],
+  ]);
+  // What the server sends is text, never markup.
+  expect(container.querySelector("b")).toBeNull();
+
+  // Load more asks with the cursor, and goes when there is no further page.
+  const card = entries.closest("td") as HTMLElement;
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Load more" }),
+  );
+  await vi.waitFor(() =>
+    expect(entryRows("Entries of 1000 Operating cash")).toHaveLength(4),
+  );
+  expect(seen()[3]).toBe(
+    `${entriesRoute("1000")}?period=2025-02&limit=50&cursor=after-three`,
+  );
+  expect(entryRows("Entries of 1000 Operating cash")[3]).toEqual([
+    "Feb 28, 2025",
+    "Entry 4",
+    "1.00",
+    "",
+    "admin@alder.example.com",
+  ]);
+  expect(within(card).queryByRole("button", { name: "Load more" })).toBeNull();
+  // The fund's own rows are as they were, with the entries among them.
+  expect(rowTexts("Operating fund")).toHaveLength(10);
+
+  // Pressing the name again closes it.
+  await userEvent.click(name);
+  expect(name.getAttribute("aria-expanded")).toBe("false");
+  expect(
+    screen.queryByRole("table", { name: "Entries of 1000 Operating cash" }),
+  ).toBeNull();
+  expect(screen.getAllByRole("table")).toHaveLength(2);
+});
+
+// protects=U2-19: an account that is being read, that has no entry in the month and that could not be read each says so in its own words, several accounts are open at once, and another month closes them all;
+// fails_when=one of the three states has other words or none, Try again does not ask again, opening a second account closes the first, an account stays open when another month is chosen, or its entries of the old month are shown under the new one;
+// no_claim=answers are stubbed; three accounts of two funds.
+test("the entries say when they load, are none or failed, and another month closes them", async () => {
+  let answerCash: ((response: Response) => void) | undefined;
+  let reserveAsked = 0;
+  const { seen } = stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: (request) => {
+      const asked = new URL(request.url).searchParams.get("period") ?? "";
+      return json(200, firstMonth(asked, asked !== "2025-03"));
+    },
+    [entriesRoute("1000")]: () =>
+      new Promise<Response>((resolve) => {
+        answerCash = resolve;
+      }),
+    [entriesRoute("2100")]: () => json(200, { items: [], next_cursor: null }),
+    [entriesRoute("1500")]: () => {
+      reserveAsked += 1;
+      return reserveAsked === 1
+        ? json(500, { detail: "figure too large" })
+        : json(200, {
+            items: [entry(7, { debit_cents: 100000000 })],
+            next_cursor: null,
+          });
+    },
+  });
+  renderPage();
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  const rowUnder = (name: string) =>
+    nameButton(name).closest("tr")?.nextElementSibling as HTMLElement;
+
+  // While it loads.
+  await userEvent.click(nameButton("Operating cash"));
+  expect(rowUnder("Operating cash").textContent).toBe("Loading entries…");
+  // With none: a second account is open beside the first.
+  await userEvent.click(nameButton("Prepaid assessments"));
+  await vi.waitFor(() =>
+    expect(rowUnder("Prepaid assessments").textContent).toBe(
+      "No entries in this month.",
+    ),
+  );
+  expect(rowUnder("Operating cash").textContent).toBe("Loading entries…");
+  // On a failure, in the other fund: an alert, and Try again asks again.
+  await userEvent.click(nameButton("Reserve cash"));
+  const alert = await within(rowUnder("Reserve cash")).findByRole("alert");
+  expect(alert.textContent).toBe("Could not load the entries. Try again");
+  expect(
+    ["Operating cash", "Prepaid assessments", "Reserve cash"].map((name) =>
+      nameButton(name).getAttribute("aria-expanded"),
+    ),
+  ).toEqual(["true", "true", "true"]);
+  expect(nameButton("Assessments").getAttribute("aria-expanded")).toBe("false");
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Try again" }),
+  );
+  expect(
+    await screen.findByRole("table", { name: "Entries of 1500 Reserve cash" }),
+  ).toBeTruthy();
+  expect(reserveAsked).toBe(2);
+  // The first account's answer comes: its entries are shown under it.
+  answerCash?.(
+    json(200, {
+      items: [entry(1, { debit_cents: 123456 })],
+      next_cursor: null,
+    }),
+  );
+  expect(
+    await screen.findByRole("table", {
+      name: "Entries of 1000 Operating cash",
+    }),
+  ).toBeTruthy();
+  expect(screen.getAllByRole("table")).toHaveLength(4);
+
+  // Another month closes them all, and asks for no entries.
+  const before = seen().length;
+  await userEvent.click(screen.getByRole("link", { name: "Next month" }));
+  expect(await screen.findByText("Open")).toBeTruthy();
+  expect(screen.getAllByRole("table")).toHaveLength(2);
+  for (const name of [
+    "Operating cash",
+    "Prepaid assessments",
+    "Reserve cash",
+  ]) {
+    expect(nameButton(name).getAttribute("aria-expanded")).toBe("false");
+  }
+  expect(seen().slice(before)).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/trial-balance?period=2025-03`,
+  ]);
+  // Opened under the new month, an account asks for that month's entries.
+  await userEvent.click(nameButton("Prepaid assessments"));
+  await vi.waitFor(() =>
+    expect(seen()[seen().length - 1]).toBe(
+      `${entriesRoute("2100")}?period=2025-03&limit=50`,
+    ),
+  );
 });
