@@ -2402,9 +2402,22 @@ test("the form that takes a questionnaire in waits behind its button", async () 
   ).toEqual(["Add questionnaire", "Cancel"]);
 
   // "Cancel": the form closes, nothing is sent, and the keyboard's place
-  // is on the button that opened it.
+  // is on the button that opened it. The form is filled in whole first, so
+  // that its own button would send it: a "Cancel" that sent the command
+  // and closed the form would be seen here. With one field left empty the
+  // form refuses itself, and such a "Cancel" would send nothing.
+  await userEvent.selectOptions(association, ASSOCIATION.name);
+  const typedHome = screen.getByLabelText("Home") as HTMLSelectElement;
+  await waitFor(() => expect(typedHome.options).toHaveLength(3));
+  await userEvent.selectOptions(typedHome, "101");
   fireEvent.change(screen.getByLabelText("Lender"), {
     target: { value: "A lender that was typed" },
+  });
+  fireEvent.change(screen.getByLabelText("Received"), {
+    target: { value: "2025-03-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Questions, one per line"), {
+    target: { value: "One?\nTwo?" },
   });
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(heading()).toBeNull();
@@ -2413,12 +2426,14 @@ test("the form that takes a questionnaire in waits behind its button", async () 
   expect(await sentTo(calls, RECEIVE_PATH)).toEqual([]);
   expect(seen().filter((call) => call.startsWith("POST"))).toEqual([]);
 
-  // Opened again it is empty: what was typed is gone.
+  // Opened again it is empty: what was typed and chosen is gone.
   await userEvent.click(opener() as HTMLElement);
-  expect((screen.getByLabelText("Lender") as HTMLInputElement).value).toBe("");
-  expect(
-    (screen.getByLabelText("Association") as HTMLSelectElement).value,
-  ).toBe("");
+  for (const label of fields) {
+    expect(
+      (screen.getByLabelText(label) as HTMLInputElement).value,
+      label,
+    ).toBe("");
+  }
   expect(document.activeElement).toBe(screen.getByLabelText("Association"));
 
   // Filled in and sent, with no answer: "Cancel" is disabled while the
