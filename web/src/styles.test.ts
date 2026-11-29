@@ -4,7 +4,9 @@
 // it nor index.html asks another origin for anything.
 import { expect, test } from "vitest";
 import indexHtml from "../index.html?raw";
+import waitingSource from "./shell/waiting.ts?raw";
 import { type Colour, RUN_STEP } from "./states";
+import thingsSource from "./things.tsx?raw";
 
 /**
  * The style sheet as the file holds it. It is read from the disk: a test
@@ -262,6 +264,11 @@ const PAIRS: [string, string][] = [
   ["red", "surface"],
   // A link's words can stand over the shade at an edge of the row of links.
   ["text", "faint"],
+  // A reason in the row of the open email of the inbox
+  // (docs/specs/u5-rows-that-name-the-thing.md).
+  ["muted", "primary-tint"],
+  // The link in the line of a drafted report that waits.
+  ["primary", "amber-tint"],
 ];
 
 // protects=every text of the screens can be read on its ground: a contrast of at least 4.5 to 1;
@@ -276,7 +283,7 @@ test.each(PAIRS)(
   },
 );
 
-// protects=the figure the seventeen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
+// protects=the figure the nineteen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
 // fails_when=the sum of the three channels, the curve of a channel or the ratio itself is worked out otherwise;
 // no_claim=three pairs whose contrast is known, none of them the style sheet's.
 test("the contrast is worked out as WCAG does", () => {
@@ -1673,6 +1680,197 @@ test("a list stands alone until its pane is open, and the pane stands before it 
     Object.keys({ ...VALUES, ...ADDED }).sort(),
   );
 });
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md,
+// U5-24) ---------------------------------------------------------------------
+
+// The classes that piece adds to the screens, each of which a rule of the
+// style sheet names.
+const ROWS_CLASSES = [
+  "place-label",
+  "place-count",
+  "waiting-note",
+  "row-reason",
+  "no-packet",
+];
+const NAMES_A_ROWS_CLASS = new RegExp(
+  `\\.(${ROWS_CLASSES.join("|")})(?![\\w-])`,
+);
+// The rules of the piece that name no class of its own: the two columns
+// the inbox gained for what the agent found, and the Audit log's column
+// What, which is the fourth cell of a row that has cells after it: the
+// trail of a run is a table of the same class with four cells.
+const ROWS_COLUMNS = [
+  ".emails td:nth-child(4)",
+  ".emails td:nth-child(5)",
+  ".audit td:nth-child(4):not(:last-child)",
+];
+
+// protects=U5-24 and look rules 1, 5, 6 and 7: a count beside a side link is a number on the tint of the primary value in its ink, inside its link, and no pill; the line of a drafted report that waits is a sentence on the amber pair whose link keeps a link's colour; a reason under a subject is quiet and has no ground of its own, so that in the row of the open email it stands on that row's tint; and the rules the piece adds write no colour, add no value to the first block, make nothing scroll sideways and reach neither a board packet nor the money pages; on paper the count is not displayed, since it stands in the navigation;
+// fails_when=the rule of `.place-count` declares another ground than `var(--primary-tint)` or other words than `var(--primary-ink)`, is fully round as a pill is, or lets the count shrink; the label cannot take the room that is left; a rule names `.place-count` or `.place-label` outside `.places`, on paper or in a block for a small window; the navigation is displayed on paper; `.waiting-note` declares another pair than `var(--amber-tint)` and `var(--amber-ink)` or its link another colour than `var(--primary)`; `.row-reason` declares another colour than `var(--muted)` or a ground of its own, or the chosen row's ground is no longer `var(--primary-tint)`; a rule of the piece writes a colour, names a value the first block lacks, defines a value, declares `overflow` so that an element scrolls, names a class a digest holds or begins with a money page's class; a class of the piece has no rule; the two pairs are missing from the pairs of the test of contrast; or the first block holds another value than it held;
+// no_claim=the style sheet is read as text: how the count, the line and the reason look is judged from the photographs; that the count stands inside the link is held by the shell's test; the list of the five selectors that scroll sideways is held by its own test above, which is unchanged.
+test("a count, a line of a draft that waits and a reason are drawn on pairs the look holds, and the piece's rules write no colour", () => {
+  // The count: a number on the primary value's tint, in its ink, which
+  // does not shrink, and whose corners are not a pill's.
+  const count = ruleOf(".places .place-count");
+  expect(count.get("background")).toBe("var(--primary-tint)");
+  expect(count.get("color")).toBe("var(--primary-ink)");
+  expect(count.get("flex")).toBe("none");
+  expect(count.get("border-radius")).not.toBe("999px");
+  expect(ruleOf(".pill").get("border-radius")).toBe("999px");
+  // The label takes the room that is left, and may take a second line:
+  // nothing keeps it on one.
+  const label = ruleOf(".places .place-label");
+  expect(label.get("flex")).toBe("1");
+  expect(label.get("min-width")).toBe("0");
+  expect(label.has("white-space")).toBe(false);
+  // Both are named inside the navigation, by these two rules and no
+  // other, on a screen of any width: no block for a small window and no
+  // rule for paper names either.
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  expect(
+    everywhere
+      .filter(({ selector }) => /\.place-(count|label)(?![\w-])/.test(selector))
+      .map(({ query, selector }) => `${query}|${selector}`),
+  ).toEqual(["|.places .place-label", "|.places .place-count"]);
+  // On paper the navigation is not displayed, and so no count: the header
+  // that holds it is hidden by a rule that names it as closely as the rule
+  // that lays it out, and nothing for paper displays a part of it.
+  const paper = printRules();
+  expect(ruleOf("header.app-header.side", paper).get("display")).toBe("none");
+  expect(rulesNaming(/\.places(?![\w-])/, paper)).toEqual([]);
+
+  // The line of a draft that waits: a sentence on the amber pair, whose
+  // link keeps a link's colour.
+  const note = ruleOf(".waiting-note");
+  expect(note.get("background")).toBe("var(--amber-tint)");
+  expect(note.get("color")).toBe("var(--amber-ink)");
+  expect(ruleOf(".waiting-note a").get("color")).toBe("var(--primary)");
+  expect(ruleOf("a").get("color")).toBe("var(--primary)");
+  // It is no pill: it may break over lines, and is not fully round.
+  expect(note.has("white-space")).toBe(false);
+  expect(note.get("border-radius")).toBe("10px");
+
+  // A reason under a subject: quiet, with no ground of its own. In the
+  // row of the open email it stands on that row's ground, the tint.
+  const reason = ruleOf(".row-reason");
+  expect(reason.get("color")).toBe("var(--muted)");
+  expect(
+    [...reason.keys()].filter((property) => property.startsWith("background")),
+  ).toEqual([]);
+  expect(ruleOf(".emails tbody tr.chosen td").get("background")).toBe(
+    "var(--primary-tint)",
+  );
+  // The two pairs are held by the test of contrast.
+  const pairs = PAIRS.map(([text, ground]) => `${text} on ${ground}`);
+  expect(pairs).toContain("muted on primary-tint");
+  expect(pairs).toContain("primary on amber-tint");
+  // And the two the count and the line stand on were held already.
+  expect(pairs).toContain("primary-ink on primary-tint");
+  expect(pairs).toContain("amber-ink on amber-tint");
+
+  // A month with no packet says so in the quiet ink, and the columns the
+  // inbox and the Audit log gained keep a measure.
+  expect(ruleOf(".packets td.no-packet").get("color")).toBe("var(--muted)");
+  for (const selector of ROWS_COLUMNS) {
+    expect(ruleOf(selector).get("min-width"), selector).toMatch(/^[0-9]+rem$/);
+  }
+  // No rule gives the fourth cell of a run's trail a width: the rule of
+  // the log's column does not name a row's last cell.
+  expect(ruleOf(".audit td:nth-child(4)").size).toBe(0);
+
+  // The rules of the piece, in every block.
+  const ofThePiece = everywhere.filter(
+    ({ selector }) =>
+      NAMES_A_ROWS_CLASS.test(selector) || ROWS_COLUMNS.includes(selector),
+  );
+  expect(ofThePiece.length).toBeGreaterThanOrEqual(9);
+  for (const name of ROWS_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  const values = named();
+  for (const { query, selector, body } of ofThePiece) {
+    const where = `${query} ${selector}`;
+    // No colour is written, and every value named is one of the first
+    // block's.
+    expect(body, where).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(body, where).not.toMatch(/\b(rgba?|hsla?)\s*\(/i);
+    expect(body, where).not.toMatch(/:\s*(white|black|gr[ae]y)\b/i);
+    for (const [, name] of body.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      expect(values.has(name ?? ""), `${where} names --${name}`).toBe(true);
+    }
+    // None defines a value, and none makes an element scroll: the
+    // elements that scroll sideways are the five they were.
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    expect(body, where).not.toMatch(/overflow(-[xy])?\s*:/);
+    // None names a class a digest holds, and none begins with a money
+    // page's class.
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${where} names ${group}`).toBe(false);
+    }
+    expect(MONEY_PAGES.test(selector), where).toBe(false);
+    // Each stands on a screen of any width: none in a block for a small
+    // window, and none is written for paper.
+    expect(query, where).toBe("");
+  }
+  // The first block names the values it named before the piece.
+  expect([...values.keys()].sort()).toEqual(
+    Object.keys({ ...VALUES, ...ADDED }).sort(),
+  );
+  // The checks see a colour and a value written in a rule.
+  expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
+  expect("--amber: 1px").toMatch(/--[a-z-]+\s*:/);
+});
+
+// protects=U5-24 and look rules 1 and 3: the file that words a thing and the file of the shell's count write no colour and no style, name no other origin and set no HTML, as the pages that read them do;
+// fails_when=either source holds an inline style, a colour, an address of another host, a way to set HTML, an image, a script or a style sheet of another origin; the file of the count names a class or draws anything; or the file of the words builds a calendar object;
+// no_claim=the sources are read as text; that a stored name is shown as text is held by the test of the words themselves.
+test.each([
+  ["things.tsx", thingsSource],
+  ["shell/waiting.ts", waitingSource],
+])(
+  "%s writes no colour, names no other origin and sets no HTML",
+  (name, source) => {
+    expect(source.length).toBeGreaterThan(1000);
+    expect(source.match(/\bstyle\s*=/g)).toBeNull();
+    expect(source.match(/#[0-9a-f]{3,8}\b/gi)).toBeNull();
+    expect(source.match(/\b(rgba?|hsla?)\s*\(/gi)).toBeNull();
+    expect(source.match(/\b(fill|stroke|color)\s*=/g)).toBeNull();
+    expect(source.match(/https?:|\/\/[a-z0-9.-]+\.[a-z]{2,}/gi)).toBeNull();
+    expect(
+      source.match(/dangerouslySetInnerHTML|innerHTML|outerHTML/g),
+    ).toBeNull();
+    expect(
+      source.match(/<img\b|<link\b|<script\b|<iframe\b|@import|url\(/g),
+    ).toBeNull();
+    // Neither holds a state: no class of a pill.
+    expect(source.match(/\bpill\b/g)).toBeNull();
+    if (name === "things.tsx") {
+      expect(source).toContain("thingAddress");
+      // The one class it writes keeps a number and an amount on one line.
+      expect(source.match(/className="([^"]*)"/g)).toEqual([
+        'className="nowrap"',
+      ]);
+      // A day and a month are worded by the one file for them.
+      expect(source.match(/\bnew Date\b|\bDate\.|Intl\./g)).toBeNull();
+    } else {
+      expect(source).toContain("WAITING_KEY");
+      // It asks and draws nothing.
+      expect(source.match(/className|<[a-z]+[\s>]/g)).toBeNull();
+    }
+  },
+);
 
 // --- The board's monthly list (docs/specs/b1-the-boards-monthly-list.md) ---
 

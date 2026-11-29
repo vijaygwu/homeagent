@@ -144,8 +144,14 @@ test("Today leads with what waits, and each thing opens in one press", async ({
   await expect(heading(page, "Work")).toBeVisible();
   const cards = main.locator(".table-card");
   await expect(cards.locator("caption")).toHaveText(["Bills to pay 24"]);
+  // The line's second cell holds what the 24 come to, as an amount.
   expect(await rows(cards.first())).toEqual([
-    ["24 bills to pay", "", "", name],
+    [
+      "24 bills to pay",
+      expect.stringMatching(/^\d{1,3}(,\d{3})*\.\d\d$/),
+      "",
+      name,
+    ],
   ]);
   await expect(
     main.getByRole("link", { name: "All work", exact: true }),
@@ -212,7 +218,7 @@ test("Today leads with what waits, and each thing opens in one press", async ({
   await expect(
     page
       .getByRole("navigation", { name: "Main", exact: true })
-      .locator('a[aria-current="page"]'),
+      .locator('a[aria-current="page"] .place-label'),
   ).toHaveText(["Invoice inbox"]);
 
   // Back returns to Work.
@@ -243,7 +249,7 @@ test("the inbox and the questionnaires open on what is not finished", async ({
   await expect(emails).toHaveCount(2);
   await expect(chosen(page)).toHaveText("Not finished");
   await expect(main.getByLabel("Status")).toHaveValue("");
-  await expect(emails.locator("td:nth-child(4)")).toHaveText([
+  await expect(emails.locator("td:nth-child(7)")).toHaveText([
     "Needs a person",
     "Needs a person",
   ]);
@@ -265,10 +271,10 @@ test("the inbox and the questionnaires open on what is not finished", async ({
   await expect(page).toHaveURL(/\/invoices\?status=all$/);
   await expect(emails).toHaveCount(3);
   await expect(
-    emails.locator("td:nth-child(4)").filter({ hasText: /^Approved$/ }),
+    emails.locator("td:nth-child(7)").filter({ hasText: /^Approved$/ }),
   ).toHaveCount(1);
   await expect(
-    emails.locator("td:nth-child(4)").filter({ hasText: /^Needs a person$/ }),
+    emails.locator("td:nth-child(7)").filter({ hasText: /^Needs a person$/ }),
   ).toHaveCount(2);
 
   // An id that names no email.

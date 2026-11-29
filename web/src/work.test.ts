@@ -166,7 +166,9 @@ test("the generated schema holds the shapes this piece sends", () => {
     "reason",
     "reconciliation",
     "target",
+    "thing",
     "title",
+    "total_cents",
   ]);
   expect(of("WorkItemOut").required).toContain("count");
   expect(valuesOf(of("WorkItemOut").properties.date)).toContain(null);

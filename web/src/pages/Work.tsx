@@ -9,7 +9,10 @@
 // The name of the thing that waits is the link, and it opens the thing
 // itself; the association is text (docs/specs/u4-what-waits-first.md). The
 // bills of a state of an association are one line, which says how many
-// they are.
+// they are and what they come to. A proposal says what it is about: after
+// its phrase stand the words of its thing, which `web/src/things.tsx`
+// writes for this page and for the Audit log alike
+// (docs/specs/u5-rows-that-name-the-thing.md).
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
@@ -17,6 +20,7 @@ import type { components } from "../api/schema";
 import { commandPhrase } from "../commands";
 import { dayInWords, monthInWords } from "../dates";
 import { EMAIL, pillClass, RECONCILIATION } from "../states";
+import { amountInWords, BETWEEN, ThingWords } from "../things";
 import { KIND_WORDS, type Kind, kindCount, kindOf } from "../work";
 import { ScopeLinks, scopeOf } from "./Today";
 
@@ -70,7 +74,8 @@ function isLine(kind: Kind): boolean {
   return kind === "bill_to_approve" || kind === "bill_to_pay";
 }
 
-/** The name of the thing that waits. */
+/** The name of the thing that waits, but for what a proposal is about,
+ * which `What` draws after it. */
 function what(kind: Kind, item: Item): string {
   if (isLine(kind)) {
     // A line of bills is named by its count: "24 bills to pay".
@@ -90,8 +95,28 @@ function what(kind: Kind, item: Item): string {
   return item.title ?? "";
 }
 
+/**
+ * The thing that waits, as the row's first cell holds it: its name, and
+ * for a proposal, after " · ", the words of what it is about, so that two
+ * proposals of one command read apart. A proposal with no thing holds its
+ * phrase alone.
+ */
+function What({ kind, item }: { kind: Kind; item: Item }) {
+  return (
+    <>
+      {what(kind, item)}
+      {kind === "proposal" && item.thing !== null && (
+        <>
+          {BETWEEN}
+          <ThingWords thing={item.thing} />
+        </>
+      )}
+    </>
+  );
+}
+
 /** What is to be known of an item beside what it is. A line of bills says
- * nothing more: no amount, no vendor and no day. */
+ * what its bills come to, and nothing more: no vendor and no day. */
 function Detail({ kind, item }: { kind: Kind; item: Item }) {
   switch (kind) {
     case "proposal":
@@ -112,7 +137,10 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
       );
     case "bill_to_approve":
     case "bill_to_pay":
-      return null;
+      // The line's total, which the server summed: the page adds nothing.
+      return item.total_cents === null ? null : (
+        <span className="nowrap">{amountInWords(item.total_cents)}</span>
+      );
     case "bank_to_reconcile": {
       const state = RECONCILIATION[item.reconciliation ?? "none"];
       return (
@@ -157,13 +185,14 @@ function KindCard({ kind }: { kind: KindOfWork }) {
         </caption>
         <tbody>
           {keyed(kind.items).map(({ key, item }) => {
-            const name = what(kind.kind, item);
+            const name = <What kind={kind.kind} item={item} />;
             const address = addressOf(item.target);
             return (
               <tr key={key}>
                 <th scope="row" className="row-heading work-what">
                   {address === null ? (
-                    // A proposal no page decides: its name, and no link.
+                    // A proposal no page decides: its name and what it is
+                    // about, and no link.
                     name
                   ) : (
                     <Link className="row-link" to={address}>

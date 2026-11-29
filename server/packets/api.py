@@ -1,6 +1,9 @@
 """Read endpoints for board packets: the packets made for an association,
 and one packet with its content. Nothing here changes a row.
 
+The list also says which months of the association have a drafted report
+that waits for a decision (docs/specs/u5-rows-that-name-the-thing.md).
+
 A packet is answered as it was saved. `content` is typed with the response
 types of the four statements, since a packet of `content_version` 1 holds
 what those statements return today, and with types of its own for the other
@@ -17,6 +20,8 @@ from ninja import Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
+from agents.api import report_run_outcome
+from agents.models import BoardReportDraft
 from audit.api import iso_utc
 from ledger.api import (
     MAX_SAFE_CENTS,
@@ -69,6 +74,10 @@ class BoardPacketList(Schema):
     association: AssociationRef
     # The latest month first, and within a month the highest version first.
     items: list[BoardPacketItemOut]
+    # The months whose drafted report waits for a decision, the earliest
+    # first. A draft that needs a person, one made as drafted and one not
+    # used are not among them.
+    drafts_to_decide: list[PacketMonthOut]
 
 
 class PacketPeriodOut(PacketMonthOut):
@@ -234,8 +243,9 @@ def list_board_packets(
     request: StaffRequest, association_id: UUID
 ) -> Status[dict[str, Any]]:
     """Every board packet of an association, the latest month first and
-    within a month the highest version first. An association with no
-    ledger, or with no packet, answers an empty list."""
+    within a month the highest version first, and the months whose drafted
+    report waits for a decision. An association with no ledger, or with no
+    packet, answers an empty list."""
     association = Association.objects.filter(pk=association_id).first()
     # No association: it is not this company's, or does not exist.
     if association is None:
@@ -282,11 +292,27 @@ def list_board_packets(
             made_by_id,
         ) in rows
     ]
+    # The months of the association whose drafted report waits, read with
+    # one statement: its drafts, each with its proposal's status. Whether
+    # one waits is asked of the one rule for what a drafted report has
+    # come to, by its name, when this is asked.
+    drafts_to_decide = [
+        _month(first_day, last_day)
+        for first_day, last_day, outcome, proposal_status in (
+            BoardReportDraft.objects.filter(association_id=association_id)
+            .order_by("period__first_day")
+            .values_list(
+                "period__first_day", "period__last_day", "outcome", "proposal__status"
+            )
+        )
+        if report_run_outcome(outcome, proposal_status) == "pending"
+    ]
     return Status(
         200,
         {
             "association": {"id": association.id, "name": association.name},
             "items": items,
+            "drafts_to_decide": drafts_to_decide,
         },
     )
 

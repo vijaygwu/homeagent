@@ -64,6 +64,8 @@ function item(fields: Partial<Item> & Pick<Item, "target">): Item {
     period: null,
     reconciliation: null,
     count: 1,
+    thing: null,
+    total_cents: null,
     ...fields,
   };
 }
@@ -107,7 +109,7 @@ function cards(main: HTMLElement) {
 // One item of each kind, and of the proposals and the emails two: one
 // with an association or a subject, and one without. The proposals are
 // more than the card shows. The bills are lines: one for each association
-// that has bills of that state, with how many.
+// that has bills of that state, with how many and what they come to.
 const EVERY_KIND = queue({
   proposal: {
     // More than the card shows.
@@ -148,6 +150,7 @@ const EVERY_KIND = queue({
         association: ABBOTT,
         date: null,
         count: 1,
+        total_cents: 125_000,
         target: target("bills", {
           association_id: ASSOCIATION_ID,
           status: "open",
@@ -163,6 +166,7 @@ const EVERY_KIND = queue({
         association: ABBOTT,
         date: null,
         count: 24,
+        total_cents: 3_786_486,
         target: target("bills", {
           association_id: ASSOCIATION_ID,
           status: "approved",
@@ -172,6 +176,7 @@ const EVERY_KIND = queue({
         association: BAKER,
         date: null,
         count: 7,
+        total_cents: 912_340,
         target: target("bills", {
           association_id: OTHER_ID,
           status: "approved",
@@ -236,7 +241,7 @@ const EVERY_KIND = queue({
 });
 
 // protects=W-10: a person reads their work by kind: a card for each kind that has items, headed by the kind's name and its count, and under it each item as what it is, which is the link to where it is worked, its detail, its date and its association, with how many more there are when a kind has more than it shows;
-// fails_when=a kind's card is missing, out of order or named otherwise, a count is the number of rows shown, a row's words are not the spec's for its kind, an email with no subject or no coding is shown empty, a row's link leads otherwise than its target says, a line of bills shows a detail or a day, or "and N more" is missing or miscounted;
+// fails_when=a kind's card is missing, out of order or named otherwise, a count is the number of rows shown, a row's words are not the spec's for its kind, an email with no subject or no coding is shown empty, a row's link leads otherwise than its target says, a line of bills shows a day or another detail than what its bills come to, or "and N more" is missing or miscounted;
 // no_claim=the answer is stubbed; the pages the links lead to are not opened here.
 test("each kind that has items is a card, and each item a row of four", async () => {
   const fetched = stubQueue(EVERY_KIND);
@@ -304,7 +309,7 @@ test("each kind that has items is a card, and each item a row of four", async ()
       heading: "Bills to approve 1",
       rows: [
         {
-          cells: ["1 bill to approve", "", "", "Abbott Townhomes"],
+          cells: ["1 bill to approve", "1,250.00", "", "Abbott Townhomes"],
           link: `${under}/bills?status=open`,
         },
       ],
@@ -314,11 +319,11 @@ test("each kind that has items is a card, and each item a row of four", async ()
       heading: "Bills to pay 31",
       rows: [
         {
-          cells: ["24 bills to pay", "", "", "Abbott Townhomes"],
+          cells: ["24 bills to pay", "37,864.86", "", "Abbott Townhomes"],
           link: `${under}/bills?status=approved`,
         },
         {
-          cells: ["7 bills to pay", "", "", "Baker Condominiums"],
+          cells: ["7 bills to pay", "9,123.40", "", "Baker Condominiums"],
           link: `${underOther}/bills?status=approved`,
         },
       ],
@@ -466,6 +471,7 @@ test("with an association the page shows its work alone, and leads back to all w
               association: ABBOTT,
               date: null,
               count: 1,
+              total_cents: 125_000,
               target: target("bills", {
                 association_id: ASSOCIATION_ID,
                 status: "open",
@@ -493,9 +499,10 @@ test("with an association the page shows its work alone, and leads back to all w
       "All work",
       "Abbott Townhomes",
       "Bills to approve 1",
-      // The line: its count's words, no detail, no day, and its
-      // association.
+      // The line: its count's words, what its bills come to, no day, and
+      // its association.
       "1 bill to approve",
+      "1,250.00",
       "Abbott Townhomes",
     ].join(""),
   );
@@ -1029,6 +1036,7 @@ test("the name of the thing that waits is the link, and the association is text"
             association: ABBOTT,
             date: null,
             count: 1,
+            total_cents: 125_000,
             target: target("bills", {
               association_id: ASSOCIATION_ID,
               status: "open",
@@ -1042,6 +1050,7 @@ test("the name of the thing that waits is the link, and the association is text"
             association: BAKER,
             date: null,
             count: 24,
+            total_cents: 3_786_486,
             target: target("bills", {
               association_id: OTHER_ID,
               status: "approved",
@@ -1178,18 +1187,20 @@ test("the name of the thing that waits is the link, and the association is text"
 });
 
 // protects=U4-18: the bills of an association are one line on Work: how many they are, as the link to that association's bills of that state, and the association; and a card says "and N more" from what its rows stand for;
-// fails_when=a card of bills holds another number of rows than its lines, a line's link is not its count's words or leads elsewhere than to the association's bills of that state, a line shows a detail or a day, the card's heading is not the kind's count, a card of bills says "and N more", as when it is worked out from the number of rows, or a card of 24 proposals that shows twenty does not end "and 4 more";
+// fails_when=a card of bills holds another number of rows than its lines, a line's link is not its count's words or leads elsewhere than to the association's bills of that state, a line shows a day or another detail than what its bills come to, the card's heading is not the kind's count, a card of bills says "and N more", as when it is worked out from the number of rows, or a card of 24 proposals that shows twenty does not end "and 4 more";
 // no_claim=the answer is stubbed: three lines of bills to pay, of 24, 6 and 1, one line to approve, and 24 proposals of which twenty are sent.
 test("a card of bills holds one row for each line, and no and N more", async () => {
   const line = (
     association: typeof ABBOTT,
     count: number,
     status: "open" | "approved",
+    total_cents: number,
   ) =>
     item({
       association,
       date: null,
       count,
+      total_cents,
       target: target("bills", { association_id: association.id, status }),
     });
   const CARTER = {
@@ -1210,13 +1221,13 @@ test("a card of bills holds one row for each line, and no and N more", async () 
           }),
         ),
       },
-      bill_to_approve: { count: 1, items: [line(BAKER, 1, "open")] },
+      bill_to_approve: { count: 1, items: [line(BAKER, 1, "open", 125_000)] },
       bill_to_pay: {
         count: 31,
         items: [
-          line(ABBOTT, 24, "approved"),
-          line(BAKER, 6, "approved"),
-          line(CARTER, 1, "approved"),
+          line(ABBOTT, 24, "approved", 3_786_486),
+          line(BAKER, 6, "approved", 640_000),
+          line(CARTER, 1, "approved", 5_005),
         ],
       },
     }),
@@ -1227,13 +1238,13 @@ test("a card of bills holds one row for each line, and no and N more", async () 
 
   const [proposals, toApprove, toPay] = cards(main);
   expect(cards(main)).toHaveLength(3);
-  // The lines: the count's words as the link, two empty cells, and the
-  // association.
+  // The lines: the count's words as the link, what the bills come to, an
+  // empty cell where a day would stand, and the association.
   expect(toApprove).toEqual({
     heading: "Bills to approve 1",
     rows: [
       {
-        cells: ["1 bill to approve", "", "", "Baker Condominiums"],
+        cells: ["1 bill to approve", "1,250.00", "", "Baker Condominiums"],
         link: `/associations/${OTHER_ID}/bills?status=open`,
       },
     ],
@@ -1243,15 +1254,15 @@ test("a card of bills holds one row for each line, and no and N more", async () 
     heading: "Bills to pay 31",
     rows: [
       {
-        cells: ["24 bills to pay", "", "", "Abbott Townhomes"],
+        cells: ["24 bills to pay", "37,864.86", "", "Abbott Townhomes"],
         link: `/associations/${ASSOCIATION_ID}/bills?status=approved`,
       },
       {
-        cells: ["6 bills to pay", "", "", "Baker Condominiums"],
+        cells: ["6 bills to pay", "6,400.00", "", "Baker Condominiums"],
         link: `/associations/${OTHER_ID}/bills?status=approved`,
       },
       {
-        cells: ["1 bill to pay", "", "", "Carter Villas"],
+        cells: ["1 bill to pay", "50.05", "", "Carter Villas"],
         link: `/associations/${CARTER.id}/bills?status=approved`,
       },
     ],
@@ -1295,8 +1306,10 @@ test("with a kind in the address the page draws that kind's card alone", async (
       "All work",
       "Bills to pay 31",
       "24 bills to pay",
+      "37,864.86",
       "Abbott Townhomes",
       "7 bills to pay",
+      "9,123.40",
       "Baker Condominiums",
     ].join(""),
   );
@@ -1387,4 +1400,400 @@ test("with a kind in the address the page draws that kind's card alone", async (
   expect(one.querySelector(".scope-links")).toBeNull();
   expect(within(one).queryByRole("link", { name: "Mine" })).toBeNull();
   expect(within(one).queryByRole("link", { name: "All" })).toBeNull();
+});
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+type Thing = components["schemas"]["ThingOut"];
+type ThingTarget = components["schemas"]["ThingTargetOut"];
+
+/** A thing as the server sends one: null for what it has not. */
+function thing(kind: Thing["kind"], fields: Partial<Thing> = {}): Thing {
+  return {
+    kind,
+    command_name: null,
+    name: null,
+    home: null,
+    invoice_number: null,
+    amount_cents: null,
+    day: null,
+    period: null,
+    version: null,
+    target: null,
+    ...fields,
+  };
+}
+
+/** A thing's own target, where the thing is shown: null for what it has
+ * not. */
+function shownAt(
+  page: ThingTarget["page"],
+  fields: Partial<ThingTarget> = {},
+): ThingTarget {
+  return {
+    page,
+    association_id: null,
+    period: null,
+    bank_account_id: null,
+    packet_id: null,
+    questionnaire_id: null,
+    email_id: null,
+    vendor_id: null,
+    document_id: null,
+    ...fields,
+  };
+}
+
+// protects=U5-14: on Work a proposal says what it is about: its link holds its command's phrase and, after " · ", the words of its thing, and leads to where the proposal is decided, so that two proposals of one command read apart; a proposal no page decides holds the same words as text;
+// fails_when=a proposal's link holds its phrase alone though the item has a thing, the words of the thing are not those `web/src/things.tsx` writes or stand in another order, two proposals to make a packet for two months read alike, the link leads to the thing's own target and not to the item's, a proposal with no thing gains words, a proposal no page decides is a link or loses its thing's words, an invoice's number or an amount can break over two lines, or the page asks another request than it asked;
+// no_claim=the answer is stubbed: a proposal of each of the five kinds of thing an agent proposes today, two of them packets, one with no thing and one no page decides. That the server sends these things is held by the server's tests, and no proposal waits in the world the browser files meet.
+test("a proposal's link holds its phrase and the words of its thing", async () => {
+  const fetched = stubQueue(
+    queue({
+      proposal: {
+        items: [
+          item({
+            association: ABBOTT,
+            date: "2025-03-11",
+            title: "record_vendor_invoice",
+            agent: "Invoice agent",
+            target: target("invoices", { email_id: EMAIL_ID }),
+            thing: thing("bill", {
+              name: "Gonzalez, King and Dodson",
+              invoice_number: "DEMO-0001",
+              amount_cents: 125_000,
+            }),
+          }),
+          item({
+            association: ABBOTT,
+            date: "2025-03-11",
+            title: "finalize_lender_questionnaire",
+            agent: "Lender questionnaire agent",
+            target: target("questionnaire", {
+              questionnaire_id: QUESTIONNAIRE_ID,
+            }),
+            thing: thing("questionnaire", {
+              name: "Larkmoor Home Loans",
+              home: "0001",
+              target: shownAt("questionnaire", {
+                questionnaire_id: QUESTIONNAIRE_ID,
+              }),
+            }),
+          }),
+          // Two proposals of one command, for two months.
+          item({
+            association: ABBOTT,
+            date: "2025-03-12",
+            title: "make_board_packet",
+            agent: "Board report agent",
+            target: target("board-reports", {
+              association_id: ASSOCIATION_ID,
+              period: "2025-01",
+            }),
+            thing: thing("packet", { period: "2025-01" }),
+          }),
+          item({
+            association: BAKER,
+            date: "2025-03-12",
+            title: "make_board_packet",
+            agent: "Board report agent",
+            target: target("board-reports", {
+              association_id: OTHER_ID,
+              period: "2025-12",
+            }),
+            thing: thing("packet", { period: "2025-12" }),
+          }),
+          // Two steps of a prepared close: each is decided at the close
+          // desk, and its thing's own target is another page.
+          item({
+            association: BAKER,
+            date: "2025-03-13",
+            title: "reconcile_bank_account",
+            agent: "Close agent",
+            target: target("close", { association_id: OTHER_ID }),
+            thing: thing("bank_month", {
+              name: "Operating account",
+              period: "2025-01",
+              target: shownAt("bank", {
+                association_id: OTHER_ID,
+                bank_account_id: ACCOUNT_ID,
+                period: "2025-01",
+              }),
+            }),
+          }),
+          item({
+            association: BAKER,
+            date: "2025-03-13",
+            title: "close_period",
+            agent: "Close agent",
+            target: target("close", { association_id: OTHER_ID }),
+            thing: thing("month", {
+              period: "2025-01",
+              target: shownAt("trial-balance", {
+                association_id: OTHER_ID,
+                period: "2025-01",
+              }),
+            }),
+          }),
+          // A proposal whose command names nothing: its phrase alone.
+          item({
+            association: ABBOTT,
+            date: "2025-03-14",
+            title: "record_vendor_invoice",
+            agent: "Invoice agent",
+            target: target("invoices", { email_id: OTHER_EMAIL_ID }),
+          }),
+          // A proposal no page decides: its phrase and its thing's words,
+          // as text.
+          item({
+            date: "2025-03-15",
+            title: "create_vendor",
+            agent: "Onboarding agent",
+            target: target("audit"),
+            thing: thing("named", { name: "Summit Roofing" }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Proposed by Onboarding agent");
+
+  const underOther = `/associations/${OTHER_ID}`;
+  expect(cards(main)).toEqual([
+    {
+      heading: "Proposals to decide 8",
+      rows: [
+        {
+          cells: [
+            "Record a bill · Gonzalez, King and Dodson · DEMO-0001 · 1,250.00",
+            "Proposed by Invoice agent",
+            "Mar 11, 2025",
+            "Abbott Townhomes",
+          ],
+          link: `/invoices/${EMAIL_ID}`,
+        },
+        {
+          cells: [
+            "Finalize a lender questionnaire · Larkmoor Home Loans · Home 0001",
+            "Proposed by Lender questionnaire agent",
+            "Mar 11, 2025",
+            "Abbott Townhomes",
+          ],
+          link: `/questionnaires/${QUESTIONNAIRE_ID}`,
+        },
+        {
+          cells: [
+            "Make a board packet · January 2025",
+            "Proposed by Board report agent",
+            "Mar 12, 2025",
+            "Abbott Townhomes",
+          ],
+          link: `/associations/${ASSOCIATION_ID}/board-packets/reports?period=2025-01`,
+        },
+        {
+          cells: [
+            "Make a board packet · December 2025",
+            "Proposed by Board report agent",
+            "Mar 12, 2025",
+            "Baker Condominiums",
+          ],
+          link: `${underOther}/board-packets/reports?period=2025-12`,
+        },
+        {
+          cells: [
+            "Reconcile a bank account · Operating account · January 2025",
+            "Proposed by Close agent",
+            "Mar 13, 2025",
+            "Baker Condominiums",
+          ],
+          // Where the proposal is decided, and not where its thing is
+          // shown: the thing's own target is not used on this page.
+          link: `${underOther}/close`,
+        },
+        {
+          cells: [
+            "Close a month · January 2025",
+            "Proposed by Close agent",
+            "Mar 13, 2025",
+            "Baker Condominiums",
+          ],
+          link: `${underOther}/close`,
+        },
+        {
+          cells: [
+            "Record a bill",
+            "Proposed by Invoice agent",
+            "Mar 14, 2025",
+            "Abbott Townhomes",
+          ],
+          link: `/invoices/${OTHER_EMAIL_ID}`,
+        },
+        {
+          cells: [
+            "Add a vendor · Summit Roofing",
+            "Proposed by Onboarding agent",
+            "Mar 15, 2025",
+            "",
+          ],
+          link: null,
+        },
+      ],
+    },
+  ]);
+
+  // Each link is the whole of its row's first cell, of the class of a
+  // row's link, and is found by its whole name: the phrase alone finds the
+  // one proposal that has no thing.
+  for (const [name, address] of [
+    [
+      "Record a bill · Gonzalez, King and Dodson · DEMO-0001 · 1,250.00",
+      `/invoices/${EMAIL_ID}`,
+    ],
+    ["Record a bill", `/invoices/${OTHER_EMAIL_ID}`],
+    [
+      "Make a board packet · January 2025",
+      `/associations/${ASSOCIATION_ID}/board-packets/reports?period=2025-01`,
+    ],
+    [
+      "Make a board packet · December 2025",
+      `${underOther}/board-packets/reports?period=2025-12`,
+    ],
+  ] as const) {
+    const link = within(main).getByRole("link", { name });
+    expect(link.getAttribute("href"), name).toBe(address);
+    expect(link.className, name).toBe("row-link");
+    expect(link.parentElement?.className, name).toBe("row-heading work-what");
+  }
+  expect(
+    within(main).queryByRole("link", { name: "Make a board packet" }),
+  ).toBeNull();
+  // The proposal no page decides is text: no link holds its words.
+  expect(within(main).queryByRole("link", { name: /Add a vendor/ })).toBeNull();
+  // A number and an amount each stand in an element that does not break.
+  const bill = within(main).getByRole("link", {
+    name: "Record a bill · Gonzalez, King and Dodson · DEMO-0001 · 1,250.00",
+  });
+  expect(
+    Array.from(bill.querySelectorAll("span.nowrap")).map(
+      (span) => span.textContent,
+    ),
+  ).toEqual(["DEMO-0001", "1,250.00"]);
+  // No name as stored, and no month as stored.
+  expect(main.textContent).not.toContain("_");
+  expect(main.textContent).not.toMatch(/[0-9]{4}-[0-9]{2}/);
+
+  // The page asks what it asked.
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
+});
+
+// protects=U5-14: a line of bills says how much: its second cell, which was empty, holds what the association's bills of that state come to, as the server summed them, in an element that does not break;
+// fails_when=a line's second cell is empty or holds another figure than the item's `total_cents`, the total of one line stands on another, a line of one bill of no cents shows an empty cell and not "0.00", the total is no `span.nowrap`, the page adds two totals, the line's link gains the total in its name, or an item that is no line of bills shows a total;
+// no_claim=the answer is stubbed: three lines to pay, one of them of a single bill of no cents, and one line to approve; the figures of the world are the browser file's, and the sum itself the server's.
+test("a line of bills holds its total in its second cell", async () => {
+  const CARTER = {
+    id: "01960000-0000-7000-8000-0000000000a3",
+    name: "Carter Villas",
+  };
+  const line = (
+    association: typeof ABBOTT,
+    count: number,
+    status: "open" | "approved",
+    total_cents: number,
+  ) =>
+    item({
+      association,
+      date: null,
+      count,
+      total_cents,
+      target: target("bills", { association_id: association.id, status }),
+    });
+  const fetched = stubQueue(
+    queue({
+      bill_to_approve: {
+        count: 1,
+        items: [line(ABBOTT, 1, "open", 125_000)],
+      },
+      bill_to_pay: {
+        count: 32,
+        items: [
+          line(ABBOTT, 24, "approved", 3_786_486),
+          line(BAKER, 7, "approved", 912_340),
+          // One bill of no cents: still a bill, and its line says "0.00".
+          line(CARTER, 1, "approved", 0),
+        ],
+      },
+      month_to_close: {
+        items: [
+          item({
+            association: BAKER,
+            date: "2025-05-01",
+            period: "2025-05",
+            target: target("trial-balance", {
+              association_id: OTHER_ID,
+              period: "2025-05",
+            }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("24 bills to pay");
+
+  const [toApprove, toPay, months] = cards(main);
+  expect(cards(main)).toHaveLength(3);
+  expect(toApprove?.rows.map((row) => row.cells)).toEqual([
+    ["1 bill to approve", "1,250.00", "", "Abbott Townhomes"],
+  ]);
+  expect(toPay?.heading).toBe("Bills to pay 32");
+  expect(toPay?.rows.map((row) => row.cells)).toEqual([
+    ["24 bills to pay", "37,864.86", "", "Abbott Townhomes"],
+    ["7 bills to pay", "9,123.40", "", "Baker Condominiums"],
+    ["1 bill to pay", "0.00", "", "Carter Villas"],
+  ]);
+  // Each total is the whole of its row's second cell, in an element that
+  // does not break; the line's link is named by its count alone.
+  const totals = Array.from(
+    main.querySelectorAll("tbody tr td:nth-child(2) > span.nowrap"),
+  );
+  expect(totals.map((total) => total.textContent)).toEqual([
+    "1,250.00",
+    "37,864.86",
+    "9,123.40",
+    "0.00",
+  ]);
+  for (const total of totals) {
+    expect(total.parentElement?.childNodes).toHaveLength(1);
+  }
+  expect(
+    within(main)
+      .getByRole("link", { name: "24 bills to pay" })
+      .getAttribute("href"),
+  ).toBe(`/associations/${ASSOCIATION_ID}/bills?status=approved`);
+  // A row that is no line of bills holds no total: its second cell is its
+  // detail, as it was.
+  expect(months?.rows.map((row) => row.cells)).toEqual([
+    [
+      "May 2025",
+      "Every bank account is reconciled",
+      "May 1, 2025",
+      "Baker Condominiums",
+    ],
+  ]);
+  expect(main.querySelectorAll("span.nowrap")).toHaveLength(4);
+  // The card's heading holds the count, and no total over the lines.
+  expect(main.textContent).not.toContain("46,988.26");
+
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
 });

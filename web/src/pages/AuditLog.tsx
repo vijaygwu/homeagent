@@ -4,12 +4,20 @@
 // find it with the browser's search and copy it. How a call ended is worded
 // and coloured by `web/src/states.ts`, and a time is written by
 // `web/src/times.tsx` (docs/specs/u3-one-set-of-words.md).
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useState } from "react";
+//
+// An entry names what its command touched, in the column What: the words
+// of its thing, by `web/src/things.tsx`, as a link where the thing has a
+// page of its own. And the filter Action holds the commands the log holds,
+// which the page asks once when it is drawn
+// (docs/specs/u5-rows-that-name-the-thing.md).
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
-import { COMMAND_NAMES, commandPhrase, entryPhrase } from "../commands";
+import { commandPhrase, entryPhrase } from "../commands";
 import { OUTCOME, pillClass } from "../states";
+import { ThingWords, thingAddress } from "../things";
 import { Time } from "../times";
 
 type AuditEntry = components["schemas"]["AuditEntryOut"];
@@ -21,21 +29,61 @@ const PAGE_SIZE = 50;
 // the stored one.
 const OUTCOMES = Object.keys(OUTCOME) as Outcome[];
 
-// Every command of the table by its proposed phrase, A to Z. A choice's
-// value is the name as stored, so the request is the one it always was.
-// The order is that of the letters themselves, whatever the browser's
-// language.
-const COMMANDS = COMMAND_NAMES.map((name) => ({
-  name,
-  phrase: commandPhrase(name, "proposed"),
-})).sort((one, other) =>
-  one.phrase < other.phrase ? -1 : one.phrase > other.phrase ? 1 : 0,
-);
+/**
+ * The choices of the filter Action after "All": the commands the log
+ * holds, each by its proposed phrase, A to Z. A choice's value is the name
+ * as stored, so the request is the one it always was. The order is that of
+ * the letters themselves, whatever the browser's language. A name the
+ * table of phrases lacks is written by `commandPhrase`'s own rule for one.
+ */
+function actionChoices(names: string[]): { name: string; phrase: string }[] {
+  return names
+    .map((name) => ({ name, phrase: commandPhrase(name, "proposed") }))
+    .sort((one, other) =>
+      one.phrase < other.phrase ? -1 : one.phrase > other.phrase ? 1 : 0,
+    );
+}
+
+/** What an entry's command touched: the words of its thing, as a link to
+ * the thing where it has a page of its own, and nothing for an entry that
+ * names nothing. */
+function What({ entry }: { entry: AuditEntry }) {
+  const { thing } = entry;
+  if (thing === null) {
+    return null;
+  }
+  if (thing.target === null) {
+    // One row among many on its page: a bill, a home, a person, a journal
+    // entry. Its words are text.
+    return <ThingWords thing={thing} />;
+  }
+  return (
+    <Link className="row-link" to={thingAddress(thing.target)}>
+      <ThingWords thing={thing} />
+    </Link>
+  );
+}
 
 export function AuditLog() {
   // The empty string is the "All" option: no filter is sent.
   const [outcome, setOutcome] = useState<Outcome | "">("");
   const [command, setCommand] = useState("");
+
+  // The commands the log holds, for the filter Action: asked once when the
+  // page is drawn, beside the list, and not again when a filter changes or
+  // more is loaded. The log works without it: while it is on its way, and
+  // when it fails, the filter holds "All" alone and nothing is said.
+  const held = useQuery({
+    queryKey: ["audit-commands"],
+    queryFn: async (): Promise<string[]> => {
+      const { data, response } = await api.GET("/api/audit/commands");
+      if (!data) {
+        throw new Error(`GET /api/audit/commands answered ${response.status}`);
+      }
+      return data.items;
+    },
+  });
+  const actions = useMemo(() => actionChoices(held.data ?? []), [held.data]);
 
   const entries = useInfiniteQuery({
     // The filters are part of the key, so changing one fetches afresh.
@@ -85,7 +133,7 @@ export function AuditLog() {
             onChange={(event) => setCommand(event.target.value)}
           >
             <option value="">All</option>
-            {COMMANDS.map(({ name, phrase }) => (
+            {actions.map(({ name, phrase }) => (
               <option key={name} value={name}>
                 {phrase}
               </option>
@@ -124,6 +172,7 @@ export function AuditLog() {
                 <th scope="col">Time</th>
                 <th scope="col">Actor</th>
                 <th scope="col">Action</th>
+                <th scope="col">What</th>
                 <th scope="col">Outcome</th>
                 <th scope="col">Association</th>
               </tr>
@@ -144,6 +193,11 @@ export function AuditLog() {
                       {entryPhrase(entry.command_name, entry.outcome)}
                     </span>{" "}
                     <span className="command-name">{entry.command_name}</span>
+                  </td>
+                  {/* What the entry's command touched: two entries of one
+                      command that touched two things read apart here. */}
+                  <td>
+                    <What entry={entry} />
                   </td>
                   <td>
                     <span className={pillClass(OUTCOME[entry.outcome])}>

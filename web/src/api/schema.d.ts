@@ -188,8 +188,9 @@ export interface paths {
         /**
          * List Board Packets
          * @description Every board packet of an association, the latest month first and
-         *     within a month the highest version first. An association with no
-         *     ledger, or with no packet, answers an empty list.
+         *     within a month the highest version first, and the months whose drafted
+         *     report waits for a decision. An association with no ledger, or with no
+         *     packet, answers an empty list.
          */
         get: operations["packets_api_list_board_packets"];
         put?: never;
@@ -518,6 +519,29 @@ export interface paths {
          * @description The company's audit entries, newest first, one page at a time.
          */
         get: operations["audit_api_list_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Commands
+         * @description The commands the company's log holds an entry of, each once, in
+         *     the order of the names, for the filter of the log's page. One
+         *     statement, and one pass over the company's entries: the log has no
+         *     index on the command's name.
+         */
+        get: operations["audit_api_list_audit_commands"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1603,7 +1627,9 @@ export interface paths {
          * List Invoice Emails
          * @description The company's invoice emails, newest first, one page at a time: all
          *     of them, those of one status, or with `waiting` those that are not
-         *     finished.
+         *     finished. A row holds what the agent found, or why it stopped: both
+         *     are read from the rows, a coding's reason and the payload of the
+         *     proposal a coding names, and never decided by a status.
          */
         get: operations["agents_api_list_invoice_emails"];
         put?: never;
@@ -2033,10 +2059,35 @@ export interface paths {
          * Work Queue
          * @description What waits for a person, by kind: each kind's count and its first
          *     20 items, and for the two kinds of bill a line for each association
-         *     that has such bills. An id that is not an association of the company
-         *     answers 404.
+         *     that has such bills, with what they come to. An id that is not an
+         *     association of the company answers 404, and a line's total a browser
+         *     would not read exactly 500.
          */
         get: operations["work_api_work_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Waiting
+         * @description The three counts of the shell. `work` is a whole count of the
+         *     board, by `tally`: the sum of the queue's seven counts under no scope,
+         *     and the sum of the board's `totals`. The two lists are counted by the
+         *     condition each gives `status=waiting`. The three rules are read by
+         *     their names when this is asked. It reads, and it reads no name.
+         */
+        get: operations["work_api_waiting"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2215,6 +2266,7 @@ export interface components {
         /** AgentRunOut */
         AgentRunOut: {
             agent: components["schemas"]["RunAgentOut"] | null;
+            detail: components["schemas"]["RunStepOut"] | null;
             /** Id */
             id: string;
             /**
@@ -2419,6 +2471,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AuditCommandsOut */
+        AuditCommandsOut: {
+            /** Items */
+            items: string[];
+        };
         /** AuditEntryOut */
         AuditEntryOut: {
             /** Actor Id */
@@ -2456,6 +2513,7 @@ export interface components {
             payload: unknown;
             /** Proposal Id */
             proposal_id: string | null;
+            thing: components["schemas"]["ThingOut"] | null;
         };
         /** AuditListParams */
         AuditListParams: {
@@ -2800,6 +2858,8 @@ export interface components {
         /** BoardPacketList */
         BoardPacketList: {
             association: components["schemas"]["AssociationRef"];
+            /** Drafts To Decide */
+            drafts_to_decide: components["schemas"]["PacketMonthOut"][];
             /** Items */
             items: components["schemas"]["BoardPacketItemOut"][];
         };
@@ -4810,6 +4870,9 @@ export interface components {
         };
         /** InvoiceEmailOut */
         InvoiceEmailOut: {
+            /** Amount Cents */
+            amount_cents: number | null;
+            association: components["schemas"]["InvoiceNamedOut"] | null;
             /** From Address */
             from_address: string;
             /**
@@ -4817,6 +4880,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Reason */
+            reason: string | null;
             /**
              * Received Date
              * Format: date
@@ -4829,6 +4894,7 @@ export interface components {
             status: "new" | "proposed" | "needs_person" | "approved" | "rejected";
             /** Subject */
             subject: string;
+            vendor: components["schemas"]["InvoiceNamedOut"] | null;
         };
         /** InvoiceEmailPage */
         InvoiceEmailPage: {
@@ -6794,6 +6860,63 @@ export interface components {
             /** Status */
             status: ("open" | "approved") | null;
         };
+        /**
+         * ThingOut
+         * @description What a call of a command names: a kind and a few values, and no
+         *     sentence. A value the rule cannot read is null.
+         */
+        ThingOut: {
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Command Name */
+            command_name: string | null;
+            /** Day */
+            day: string | null;
+            /** Home */
+            home: string | null;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command";
+            /** Name */
+            name: string | null;
+            /** Period */
+            period: string | null;
+            target: components["schemas"]["ThingTargetOut"] | null;
+            /** Version */
+            version: number | null;
+        };
+        /**
+         * ThingTargetOut
+         * @description Where a thing is shown: a page, and what its address needs. Null
+         *     for what it has not.
+         */
+        ThingTargetOut: {
+            /** Association Id */
+            association_id: string | null;
+            /** Bank Account Id */
+            bank_account_id: string | null;
+            /** Document Id */
+            document_id: string | null;
+            /** Email Id */
+            email_id: string | null;
+            /** Packet Id */
+            packet_id: string | null;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document";
+            /** Period */
+            period: string | null;
+            /** Questionnaire Id */
+            questionnaire_id: string | null;
+            /** Vendor Id */
+            vendor_id: string | null;
+        };
         /** TokenIn */
         TokenIn: {
             /** Token */
@@ -7257,6 +7380,19 @@ export interface components {
             /** Year */
             year: number;
         };
+        /**
+         * WaitingOut
+         * @description How many things wait beside three links of the side navigation.
+         *     Each is the number its own page counts, and has no rule of its own.
+         */
+        WaitingOut: {
+            /** Invoice Emails */
+            invoice_emails: number;
+            /** Questionnaires */
+            questionnaires: number;
+            /** Work */
+            work: number;
+        };
         /** WeakPasswordOut */
         WeakPasswordOut: {
             /**
@@ -7297,8 +7433,11 @@ export interface components {
             /** Reconciliation */
             reconciliation: ("none" | "stale") | null;
             target: components["schemas"]["TargetOut"];
+            thing: components["schemas"]["ThingOut"] | null;
             /** Title */
             title: string | null;
+            /** Total Cents */
+            total_cents: number | null;
         };
         /** WorkKindOut */
         WorkKindOut: {
@@ -8170,6 +8309,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+        };
+    };
+    audit_api_list_audit_commands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCommandsOut"];
                 };
             };
         };
@@ -12251,6 +12410,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    work_api_waiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingOut"];
                 };
             };
         };

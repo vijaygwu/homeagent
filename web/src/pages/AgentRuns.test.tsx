@@ -41,6 +41,7 @@ function listed(fields: Partial<RunItem> & Pick<RunItem, "id">): RunItem {
     subject: "Invoice DEMO-0001",
     outcome: "approved",
     started_at: "2026-12-01T17:03:11.482913Z",
+    detail: null,
     ...fields,
   };
 }
@@ -181,18 +182,27 @@ test("the list shows each run with its agent, subject, outcome and time", async 
   );
   const table = main.querySelector("table.runs");
   expect(table?.parentElement?.className).toBe("table-card runs-card");
-  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Status", "When"]);
+  expect(headingsOf(table)).toEqual([
+    "Agent",
+    "Subject",
+    "Status",
+    "Detail",
+    "When",
+  ]);
+  // Neither run holds a detail here: the fourth cell is empty.
   expect(rowsOf(table)).toEqual([
     [
       "Invoice agent",
       "Invoice DEMO-0001",
       "Approved",
+      "",
       "Dec 1, 2026, 9:03 AM PST",
     ],
     [
       "Second agent",
       "(no subject)",
       "Needs a person",
+      "",
       "Dec 1, 2026, 9:03 AM PST",
     ],
   ]);
@@ -711,12 +721,20 @@ test("the list shows the runs of every kind with their agents' own words and pil
   await within(main).findAllByText(LISTED_AS.questionnaire_draft.words);
 
   const table = main.querySelector("table.runs");
-  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Status", "When"]);
+  expect(headingsOf(table)).toEqual([
+    "Agent",
+    "Subject",
+    "Status",
+    "Detail",
+    "When",
+  ]);
   expect(rowsOf(table)).toEqual(
     PAIRS.map(([kind, , words], index) => [
       index === PAIRS.length - 1 ? "" : (LISTED_AS[kind].agent?.name ?? ""),
       LISTED_AS[kind].words,
       words,
+      // No run of this list holds a detail.
+      "",
       "Dec 1, 2026, 9:03 AM PST",
     ]),
   );
@@ -1742,4 +1760,295 @@ test("a report's month is in words, and a lender named 2025-02 is shown as it ca
     "From 2025-02 · Mar 10, 2025",
     "Taylor Homeowners Association · 101",
   ]);
+});
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md,
+// U5-16) ---------------------------------------------------------------------
+
+const REASON_WITH_MARKUP =
+  '<b>no</b> figure of the month <script>window.planted = "ran"</script>';
+
+// A run for each row of the spec's table of part 4, and one with no detail:
+// what the list holds as the run's detail, the run's own page with that
+// step among its steps, the last of them that holds a result, and the
+// words the cell must hold, written out.
+const DETAILS: { item: RunItem; page: Run | null; words: string }[] = (
+  [
+    // A questionnaire's draft that waits, with an answer set aside.
+    {
+      kind: "questionnaire_draft",
+      outcome: "drafted",
+      detail: { task: "draft_answers", result: [3, 1, 1, 1], state: "flagged" },
+      before: [
+        { task: "read_questions", result: 6, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+      ],
+      after: [{ task: "propose_answers", result: null, state: "waiting" }],
+      words:
+        "3 Supported · 1 Needs confirmation · 1 Not found · 1 with no usable answer",
+    },
+    // And one with none set aside: the fourth number is not said.
+    {
+      kind: "questionnaire_draft",
+      outcome: "drafted",
+      detail: { task: "draft_answers", result: [3, 1, 1, 0], state: "done" },
+      before: [
+        { task: "read_questions", result: 5, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+      ],
+      after: [{ task: "propose_answers", result: null, state: "waiting" }],
+      words: "3 Supported · 1 Needs confirmation · 1 Not found",
+    },
+    // A coding that waits: the invoice's number, its day and its amount.
+    {
+      kind: "invoice_coding",
+      outcome: "proposed",
+      detail: {
+        task: "read_invoice",
+        result: ["DEMO-0001", "2025-03-10", 125000],
+        state: "done",
+      },
+      before: FOUND.slice(0, 4),
+      after: [{ task: "propose_bill", result: null, state: "waiting" }],
+      words: "DEMO-0001 · Mar 10, 2025 · 1,250.00",
+    },
+    // A drafted report that waits: the kinds of its statements.
+    {
+      kind: "board_report_draft",
+      outcome: "pending",
+      detail: {
+        task: "write_report",
+        result: ["cash", "result", "over_budget"],
+        state: "done",
+      },
+      before: [{ task: "read_figures", result: "2025-01", state: "done" }],
+      after: [{ task: "propose_packet", result: null, state: "waiting" }],
+      words: "Cash · Result · Over budget",
+    },
+    // Where the agent stopped: the reason, as it was stored.
+    {
+      kind: "invoice_coding",
+      outcome: "needs_person",
+      detail: {
+        task: "code_invoice",
+        result: "the sender is not a vendor on file",
+        state: "flagged",
+      },
+      before: FOUND.slice(0, 1),
+      after: [],
+      words: "the sender is not a vendor on file",
+    },
+    {
+      kind: "questionnaire_draft",
+      outcome: "needs_person",
+      detail: {
+        task: "draft_questionnaire",
+        result: "the association has no closed month",
+        state: "flagged",
+      },
+      before: [
+        { task: "read_questions", result: 5, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+      ],
+      after: [],
+      words: "the association has no closed month",
+    },
+    {
+      kind: "board_report_draft",
+      outcome: "needs_person",
+      detail: {
+        task: "draft_report",
+        result: REASON_WITH_MARKUP,
+        state: "flagged",
+      },
+      before: [{ task: "read_figures", result: "2025-04", state: "done" }],
+      after: [],
+      words: REASON_WITH_MARKUP,
+    },
+    // A proposal that was decided: who decided, and the day.
+    {
+      kind: "invoice_coding",
+      outcome: "approved",
+      detail: {
+        task: "propose_bill",
+        result: ["manager1@example.com", "2026-12-02"],
+        state: "done",
+      },
+      before: FOUND,
+      after: [],
+      words: "Approved by manager1@example.com on Dec 2, 2026",
+    },
+    {
+      kind: "questionnaire_draft",
+      outcome: "needs_person",
+      detail: {
+        task: "propose_answers",
+        result: ["manager1@example.com", "2026-12-04"],
+        state: "flagged",
+      },
+      before: [
+        { task: "read_questions", result: 5, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+        { task: "draft_answers", result: [3, 1, 1, 0], state: "done" },
+      ],
+      after: [],
+      words: "Rejected by manager1@example.com on Dec 4, 2026",
+    },
+    {
+      kind: "board_report_draft",
+      outcome: "rejected",
+      detail: {
+        task: "propose_packet",
+        result: ["manager1@example.com", "2026-12-05"],
+        state: "flagged",
+      },
+      before: [
+        { task: "read_figures", result: "2025-01", state: "done" },
+        { task: "write_report", result: ["cash"], state: "done" },
+      ],
+      after: [],
+      words: "Rejected by manager1@example.com on Dec 5, 2026",
+    },
+    // A questionnaire a person finalized: who did, and the day.
+    {
+      kind: "questionnaire_draft",
+      outcome: "finalized",
+      detail: {
+        task: "finalize_answers",
+        result: ["manager1@example.com", "2026-12-03"],
+        state: "done",
+      },
+      before: [
+        { task: "read_questions", result: 5, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+        { task: "draft_answers", result: [3, 1, 1, 0], state: "done" },
+        {
+          task: "propose_answers",
+          result: ["manager1@example.com", "2026-12-02"],
+          state: "flagged",
+        },
+      ],
+      after: [],
+      words: "Finalized by manager1@example.com on Dec 3, 2026",
+    },
+    // A run none of whose steps holds a result: no detail.
+    {
+      kind: "invoice_coding",
+      outcome: "proposed",
+      detail: null,
+      before: [],
+      after: [],
+      words: "",
+    },
+  ] satisfies {
+    kind: RunItem["kind"];
+    outcome: RunItem["outcome"];
+    detail: Step | null;
+    before: Step[];
+    after: Step[];
+    words: string;
+  }[]
+).map(({ kind, outcome, detail, before, after, words }, index) => {
+  const id = runId(kind, 100 + index);
+  const item = listed({
+    id,
+    kind,
+    outcome,
+    agent: LISTED_AS[kind].agent,
+    subject: LISTED_AS[kind].subject,
+    detail,
+  });
+  if (detail === null) {
+    return { item, page: null, words };
+  }
+  const steps = [...before, detail, ...after];
+  const draw = { id, outcome, steps };
+  const page =
+    kind === "invoice_coding"
+      ? run(draw)
+      : kind === "questionnaire_draft"
+        ? answersRun(draw)
+        : reportRun(draw);
+  return { item, page, words };
+});
+
+// protects=U5-16: a run of the list says what waits in it or what it came to: under Detail, the last of its steps that holds a result, in exactly the words the run's own page writes for that step, since one function words both;
+// fails_when=the headings are not the five in order, with Detail the fourth; for a run of a row of the spec's table the cell holds other words than the run's own page writes for that step, as when a second function words the cell; the questionnaire's cell does not read "3 Supported · 1 Needs confirmation · 1 Not found · 1 with no usable answer", as when the answers set aside are counted among those that stand; a run with a null `detail` has anything in its cell; a reason that holds markup is set as HTML; or the cell holds an element of its own, a pill among them;
+// no_claim=the answers are stubbed: that the server sends the last step with a result is held by the server's tests; a detail whose step waits is not drawn, since a step that waits holds no result.
+test("the list's Detail holds what the run's own page writes for that step", async () => {
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, {
+        items: DETAILS.map(({ item }) => item),
+        next_cursor: null,
+      }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findAllByText(LISTED_AS.questionnaire_draft.words);
+
+  const table = main.querySelector("table.runs");
+  expect(headingsOf(table)).toEqual([
+    "Agent",
+    "Subject",
+    "Status",
+    "Detail",
+    "When",
+  ]);
+  // The fourth cell of each row: the words written out, as text and with
+  // no element of its own.
+  const cells = Array.from(
+    main.querySelectorAll("table.runs tbody td:nth-child(4)"),
+  );
+  expect(cells.map((cell) => cell.textContent)).toEqual(
+    DETAILS.map(({ words }) => words),
+  );
+  expect(cells[0]?.textContent).toBe(
+    "3 Supported · 1 Needs confirmation · 1 Not found · 1 with no usable answer",
+  );
+  for (const cell of cells) {
+    expect(cell.className).toBe("");
+    expect(cell.children).toHaveLength(0);
+  }
+  // A run with no detail: an empty cell, with nothing in it.
+  expect(cells.at(-1)?.childNodes).toHaveLength(0);
+  // A reason that holds markup is shown as those characters.
+  expect(main.querySelector("table.runs b, table.runs script")).toBeNull();
+  expect((window as { planted?: unknown }).planted).toBeUndefined();
+  // The other cells of a row are as they were: the status is a pill, and
+  // the detail is none.
+  expect(main.querySelectorAll("table.runs .pill")).toHaveLength(
+    DETAILS.length,
+  );
+  expect(
+    main.querySelectorAll("table.runs td:nth-child(3) .pill"),
+  ).toHaveLength(DETAILS.length);
+  const listWords = cells.map((cell) => cell.textContent);
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // Each run's own page: what it writes for that step is what the list's
+  // cell held.
+  let drawn = 0;
+  for (const [index, { item, page }] of DETAILS.entries()) {
+    if (page === null || item.detail === null) {
+      continue;
+    }
+    const shown = await drawRun(page);
+    const place = page.steps.indexOf(item.detail);
+    expect(place, item.id).toBeGreaterThanOrEqual(0);
+    // The step is the last of the run's that holds a result.
+    expect(
+      page.steps.slice(place + 1).every((step) => step.result === null),
+      item.id,
+    ).toBe(true);
+    const written = shownSteps(shown)[place]?.[2];
+    expect(written, item.id).toBeTruthy();
+    expect(listWords[index], item.id).toBe(written);
+    drawn += 1;
+    cleanup();
+    (await import("../api/client")).queryClient.clear();
+  }
+  expect(drawn).toBe(DETAILS.length - 1);
 });

@@ -1,15 +1,19 @@
 // The shell of the staff's screens: the side navigation, the header and the
 // tabs of an association, and `main` with the page
 // (docs/specs/d1-look-of-the-screens.md). It reads a person's place from
-// the address alone, and its own code asks the server nothing. On a page
-// of an association it draws the header of
+// the address alone, and asks the server two things and no other. On a
+// page of an association it draws the header of
 // docs/specs/u1-the-association-in-view.md above the tabs, which asks one
-// reading to say which association a person is in. Below 900px the links
+// reading to say which association a person is in. And beside three of
+// its links it shows how many things wait there, from the one reading
+// `./waiting.ts` holds, which says when it is asked
+// (docs/specs/u5-rows-that-name-the-thing.md). Below 900px the links
 // of Main stand in one row that scrolls sideways; the shell keeps the
 // marked link in view there
 // (docs/specs/c1-agents-in-view-and-small-repairs.md).
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
+import { NOT_FINISHED } from "../states";
 import { AssociationHeader } from "./AssociationHeader";
 import {
   AgentsIcon,
@@ -22,6 +26,7 @@ import {
   VendorsIcon,
   WorkIcon,
 } from "./marks";
+import { useWaiting, type Waiting } from "./waiting";
 
 /**
  * The eight places of the side navigation, in its order. A place is marked
@@ -29,21 +34,55 @@ import {
  * under `/agents`, as the pages of an association are under
  * `/associations`. A vendor belongs to the company and to no association,
  * so a vendor's page is under `/vendors` and has no tabs.
+ *
+ * Three places show how many things wait there: `counts` names the figure
+ * of the shell's reading that is the place's own, the number its page
+ * counts.
  */
-const PLACES = [
+const PLACES: {
+  to: string;
+  label: string;
+  Icon: () => ReactNode;
+  counts?: keyof Waiting;
+}[] = [
   { to: "/today", label: "Today", Icon: TodayIcon },
-  { to: "/work", label: "Work", Icon: WorkIcon },
+  { to: "/work", label: "Work", Icon: WorkIcon, counts: "work" },
   { to: "/associations", label: "Associations", Icon: AssociationsIcon },
   { to: "/vendors", label: "Vendors", Icon: VendorsIcon },
-  { to: "/invoices", label: "Invoice inbox", Icon: InboxIcon },
+  {
+    to: "/invoices",
+    label: "Invoice inbox",
+    Icon: InboxIcon,
+    counts: "invoice_emails",
+  },
   {
     to: "/questionnaires",
     label: "Lender questionnaires",
     Icon: QuestionnairesIcon,
+    counts: "questionnaires",
   },
   { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
 ];
+
+/**
+ * What a count counts, in words that follow the number for assistive
+ * technology and are not drawn. Work counts its items, as Today writes a
+ * square. The two lists count what is not finished, the word their filters
+ * open on, which is the one table's.
+ */
+function countedAs(counts: keyof Waiting, count: number): string {
+  if (counts === "work") {
+    return count === 1 ? " item waiting" : " items waiting";
+  }
+  return ` ${NOT_FINISHED}`;
+}
+
+/** The id of a place's count, by which its link names it as its
+ * description. */
+function countId(to: string): string {
+  return `place-count${to.replace("/", "-")}`;
+}
 
 /**
  * The eight pages of an association, in the order of the tabs. `segment`
@@ -129,6 +168,14 @@ export function Shell({
   const places = useRef<HTMLElement>(null);
   // The path the row of links was last looked at for.
   const lookedAt = useRef<string | null>(null);
+  // Where the row stood when the shell last looked at it: where the shell
+  // put it, or left it.
+  const stoodAt = useRef<number | null>(null);
+  // Whether the counts have arrived once.
+  const counted = useRef(false);
+  // The counts beside three links, or nothing while they are on their way
+  // and when they could not be read: the links work without them.
+  const waiting = useWaiting();
 
   // When the shell is first drawn, and whenever the path changes: where the
   // links stand in a row that scrolls, as they do in a narrow window, the
@@ -136,12 +183,25 @@ export function Shell({
   // row's own position is set, so the window stays where it is and so does
   // the keyboard's place. A row that does not scroll is left alone, and so
   // is a row a person has moved, until the path changes.
+  //
+  // A count makes a link wider, so the row is looked at once more when the
+  // counts first arrive, and only if it still stands where the shell last
+  // put it or left it. An answer that comes later, after a page said that
+  // what waits has changed, moves nothing.
   useLayoutEffect(() => {
-    if (lookedAt.current === pathname) {
+    const row = places.current;
+    const firstCounts = waiting !== undefined && !counted.current;
+    if (waiting !== undefined) {
+      counted.current = true;
+    }
+    const untouched = row !== null && row.scrollLeft === stoodAt.current;
+    if (lookedAt.current === pathname && !(firstCounts && untouched)) {
       return;
     }
     lookedAt.current = pathname;
-    const row = places.current;
+    if (row !== null) {
+      stoodAt.current = row.scrollLeft;
+    }
     const marked = row?.querySelector('a[aria-current="page"]');
     if (!row || !marked || row.scrollWidth <= row.clientWidth) {
       return;
@@ -163,6 +223,8 @@ export function Shell({
     if (position !== row.scrollLeft) {
       row.scrollLeft = position;
     }
+    // Where the row now stands, as the row itself says it.
+    stoodAt.current = row.scrollLeft;
   });
 
   return (
@@ -175,18 +237,40 @@ export function Shell({
           homeagent
         </span>
         <nav className="places" aria-label="Main" ref={places}>
-          {PLACES.map((entry) => (
-            <Link
-              key={entry.to}
-              to={entry.to}
-              aria-current={
-                isAtOrUnder(pathname, entry.to) ? "page" : undefined
-              }
-            >
-              <entry.Icon />
-              {entry.label}
-            </Link>
-          ))}
+          {PLACES.map((entry) => {
+            // How many things wait at this place: nothing for a place that
+            // counts none, while the reading is on its way and when it
+            // failed. A count of zero is not drawn.
+            const { counts } = entry;
+            const count = counts === undefined ? 0 : (waiting?.[counts] ?? 0);
+            return (
+              <Link
+                key={entry.to}
+                to={entry.to}
+                aria-current={
+                  isAtOrUnder(pathname, entry.to) ? "page" : undefined
+                }
+                // A place keeps its name: the count is the link's
+                // description, and no part of its name.
+                aria-describedby={count > 0 ? countId(entry.to) : undefined}
+              >
+                <entry.Icon />
+                <span className="place-label">{entry.label}</span>
+                {counts !== undefined && count > 0 && (
+                  <span
+                    className="place-count"
+                    id={countId(entry.to)}
+                    aria-hidden="true"
+                  >
+                    {count}
+                    <span className="visually-hidden">
+                      {countedAs(counts, count)}
+                    </span>
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
         <span className="who">{email}</span>
         <button type="button" onClick={onSignOut}>

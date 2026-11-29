@@ -178,6 +178,7 @@ test("the Audit log reads every command in words and a time in the reader's zone
     "Time",
     "Actor",
     "Action",
+    "What",
     "Outcome",
     "Association",
   ]);
@@ -203,14 +204,27 @@ test("the Audit log reads every command in words and a time in the reader's zone
   );
   await expect(main.locator(".command-name")).toHaveCount(50);
   // How each call ended is in words: nothing of a row is a stored value.
-  for (const outcome of await texts(rows.locator("td:nth-child(4)"))) {
+  for (const outcome of await texts(rows.locator("td:nth-child(5)"))) {
     expect(outcome).toMatch(/^[A-Z][a-z]/);
     expect(outcome).not.toContain("_");
   }
 
-  // The filter Action holds every command in words, and sends the name.
+  // The filter Action holds "All" and the commands the log holds, in
+  // words, and sends the name: one choice for each name of the reading
+  // the page asks for them, which is asked here once more with the
+  // page's own session. No number of commands is written out.
   const action = page.getByLabel("Action");
-  await expect(action.locator("option")).toHaveCount(52);
+  const held: string[] = (
+    await (await page.request.get("/api/audit/commands")).json()
+  ).items;
+  expect(held.length).toBeGreaterThan(0);
+  await expect(action.locator("option")).toHaveCount(held.length + 1);
+  const offered = await action
+    .locator("option")
+    .evaluateAll((found) =>
+      found.map((option) => (option as HTMLOptionElement).value),
+    );
+  expect(offered.slice(1).sort()).toEqual([...held].sort());
   expect((await texts(action.locator("option")))[0]).toBe("All");
   for (const choice of await texts(action.locator("option"))) {
     expect(choice).not.toContain("_");
@@ -376,15 +390,16 @@ test("the states, the counts and the days of the world read in the one set of wo
     "Bills to approve 1",
     "Bills to pay 24",
   ]);
+  // A line's second cell holds what its bills come to, as an amount.
   await expect(cards.nth(0).locator("tbody tr > *")).toHaveText([
     "1 bill to approve",
-    "",
+    /^\d{1,3}(,\d{3})*\.\d\d$/,
     "",
     name,
   ]);
   await expect(cards.nth(1).locator("tbody tr > *")).toHaveText([
     "24 bills to pay",
-    "",
+    /^\d{1,3}(,\d{3})*\.\d\d$/,
     "",
     name,
   ]);
@@ -414,7 +429,7 @@ test("the states, the counts and the days of the world read in the one set of wo
   await expect(heading(page, "Invoice inbox")).toBeVisible();
   const emails = main.locator("table.emails tbody tr");
   await expect(emails).toHaveCount(2);
-  await expect(emails.locator("td:nth-child(4)")).toHaveText([
+  await expect(emails.locator("td:nth-child(7)")).toHaveText([
     "Needs a person",
     "Needs a person",
   ]);
@@ -427,7 +442,7 @@ test("the states, the counts and the days of the world read in the one set of wo
   // With Status on "All": three, one Approved in green among them.
   await main.getByLabel("Status").selectOption({ label: "All" });
   await expect(emails).toHaveCount(3);
-  expect((await texts(emails.locator("td:nth-child(4)"))).sort()).toEqual([
+  expect((await texts(emails.locator("td:nth-child(7)"))).sort()).toEqual([
     "Approved",
     "Needs a person",
     "Needs a person",
@@ -447,6 +462,7 @@ test("the states, the counts and the days of the world read in the one set of wo
     "Agent",
     "Subject",
     "Status",
+    "Detail",
     "When",
   ]);
   const runs = main.locator("table.runs tbody tr");

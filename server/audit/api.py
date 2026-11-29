@@ -1,10 +1,17 @@
-"""GET /api/audit, and the newest-first paging it shares with the proposals list."""
+"""GET /api/audit, and the newest-first paging it shares with the proposals list.
+
+An entry names the thing its command touched
+(docs/specs/u5-rows-that-name-the-thing.md): `thing`, by the one rule of
+`audit/things.py`, from the entry's payload and from the result whose
+`audit_id` is the entry's. And GET /api/audit/commands gives the commands
+the company's log holds, for the filter of the log's page.
+"""
 
 import base64
 import binascii
 import datetime
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
@@ -15,8 +22,9 @@ from ninja.errors import ValidationError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
-from actions.models import Agent
+from actions.models import Agent, CommandResult
 from audit.models import AuditEntry
+from audit.things import Call, ThingOut, things_of
 from tenancy.models import Association
 
 router = Router()
@@ -118,11 +126,20 @@ class AuditEntryOut(Schema):
     proposal_id: UUID | None
     error_code: str | None
     error_detail: str | None
+    # What the entry's command touched, or null for an entry that names
+    # nothing.
+    thing: ThingOut | None
 
 
 class AuditPage(Schema):
     items: list[AuditEntryOut]
     next_cursor: str | None
+
+
+class AuditCommandsOut(Schema):
+    # The names of the commands the company's log holds an entry of, each
+    # once, in the order of the names.
+    items: list[str]
 
 
 class HasActor(Protocol):
@@ -187,6 +204,7 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
             pk__in={e.association_id for e in page if e.association_id}
         ).values_list("id", "name")
     )
+    things = things_of(_calls(page))
     items = [
         {
             "id": entry.id,
@@ -204,7 +222,52 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
             "proposal_id": entry.proposal_id,
             "error_code": entry.error_code,
             "error_detail": entry.error_detail,
+            "thing": None if thing is None else thing.out(),
         }
-        for entry in page
+        for entry, thing in zip(page, things, strict=True)
     ]
     return {"items": items, "next_cursor": next_cursor}
+
+
+def _calls(entries: Sequence[AuditEntry]) -> list[Call]:
+    """These entries as calls, each with the result stored for it where
+    one is. The results are read with one statement, by the entries' keys.
+    A result is an entry's own when its `audit_id` is the entry's id, and
+    by no other test: a key has one row, which names the one entry that
+    took effect under it, so a call that was refused and sent again under
+    the same key reads nothing of the call that was carried out. An entry
+    with no key has none: the entry an approval writes for the stored
+    command is named from its payload alone."""
+    keys = {entry.idempotency_key for entry in entries if entry.idempotency_key}
+    results: dict[UUID | None, Any] = (
+        dict(
+            CommandResult.objects.filter(idempotency_key__in=keys).values_list(
+                "audit_id", "result"
+            )
+        )
+        if keys
+        else {}
+    )
+    return [
+        Call(
+            entry.command_name,
+            entry.payload,
+            result=results.get(entry.id),
+            # An entry that was refused as not valid names nothing: its
+            # payload was never accepted, or, for an approval, the stored
+            # one no longer was.
+            not_valid=entry.outcome == "rejected_invalid"
+            and entry.error_code == "validation_error",
+        )
+        for entry in entries
+    ]
+
+
+@router.get("/audit/commands", auth=StaffSessionAuth(), response=AuditCommandsOut)
+def list_audit_commands(request: StaffRequest) -> dict[str, Any]:
+    """The commands the company's log holds an entry of, each once, in
+    the order of the names, for the filter of the log's page. One
+    statement, and one pass over the company's entries: the log has no
+    index on the command's name."""
+    names = AuditEntry.objects.order_by().values_list("command_name", flat=True)
+    return {"items": sorted(names.distinct())}

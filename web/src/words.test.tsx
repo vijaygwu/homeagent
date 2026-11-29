@@ -146,6 +146,8 @@ test("no page prints a command's name as stored, but the Audit log under its phr
                 questionnaire_id: null,
                 email_id: null,
               },
+              thing: null,
+              total_cents: null,
             }))
           : [],
     })),
@@ -225,10 +227,13 @@ test("no page prints a command's name as stored, but the Audit log under its phr
         proposal_id: null,
         error_code: null,
         error_detail: null,
+        thing: null,
       })),
   );
   draw("/audit", {
     "GET /api/audit": { items: entries, next_cursor: null },
+    // The commands the log holds, for the filter Action: here every one.
+    "GET /api/audit/commands": { items: COMMAND_NAMES },
   });
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
@@ -311,6 +316,8 @@ const item = (
   period: null,
   reconciliation: null,
   count: 1,
+  thing: null,
+  total_cents: null,
   ...fields,
 });
 
@@ -1121,12 +1128,43 @@ const PAGES: Page[] = [
           proposal_id: null,
           error_code: null,
           error_detail: null,
+          // The first entry names nothing; the second a line of a bank
+          // statement, by its account, its amount and its day, with the
+          // month of the Bank page it is shown on.
+          thing:
+            place === 0
+              ? null
+              : {
+                  kind: "bank_line" as const,
+                  command_name: null,
+                  name: "Operating account",
+                  home: null,
+                  invoice_number: null,
+                  amount_cents: 1250,
+                  day: "2025-01-31",
+                  period: null,
+                  version: null,
+                  target: {
+                    page: "bank" as const,
+                    association_id: A,
+                    period: "2025-01",
+                    bank_account_id: id(2),
+                    packet_id: null,
+                    questionnaire_id: null,
+                    email_id: null,
+                    vendor_id: null,
+                    document_id: null,
+                  },
+                },
         })),
         next_cursor: null,
       } satisfies { items: Schemas["AuditEntryOut"][]; next_cursor: null },
+      // The commands the log holds, for the filter Action.
+      "GET /api/audit/commands": { items: COMMAND_NAMES },
     },
     ready: "Company",
-    words: [],
+    // The day of the line the second entry names, in the column What.
+    words: ["Jan 31, 2025"],
     times: 2,
   },
   {
@@ -1145,6 +1183,11 @@ const PAGES: Page[] = [
             ["Larkmoor Home Loans", ABBOTT.name],
             [ABBOTT.name, "2025-01"],
           ][place] as Schemas["AgentRunOut"]["subject"],
+          // The last of the run's steps that holds a result, as the
+          // server gives a run of the list its detail.
+          detail:
+            [...run.steps].reverse().find((step) => step.result !== null) ??
+            null,
         })),
         next_cursor: null,
       } satisfies Schemas["AgentRunPage"],
@@ -1204,6 +1247,12 @@ const PAGES: Page[] = [
             subject: "An invoice",
             received_date: "2025-03-01",
             status: "proposed",
+            // What the agent found, as the email's own reading gives it
+            // under its proposal.
+            association: ABBOTT,
+            vendor: { id: id(42), name: "Greenway Lawn Care" },
+            amount_cents: 125000,
+            reason: null,
           },
         ],
         next_cursor: null,
@@ -1302,6 +1351,15 @@ const PAGES: Page[] = [
               first_day: "2025-01-01",
               last_day: "2025-01-31",
             },
+          },
+        ],
+        // A drafted report of January waits for a decision: the page
+        // writes its month in a line above the table.
+        drafts_to_decide: [
+          {
+            label: "2025-01",
+            first_day: "2025-01-01",
+            last_day: "2025-01-31",
           },
         ],
       } satisfies Schemas["BoardPacketList"],

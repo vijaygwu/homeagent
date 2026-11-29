@@ -24,12 +24,13 @@ from django.test.utils import CaptureQueriesContext
 from actions.models import Agent, Proposal
 from actions.tests.world import ROLES, World, table_counts, table_rows
 from agents import report as report_runner
-from agents.api import RUN_KINDS, RunKind, report_run_outcome
+from agents.api import RUN_KINDS, RunKind, report_run_outcome, run_detail
 from agents.invoice import RunStopped, code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import (
     PLACEHOLDER_ANSWER,
     BoardReportDraft,
+    InboundEmail,
     InvoiceCoding,
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
@@ -101,7 +102,15 @@ def _listed(client: ApiClient, **query: Any) -> dict[str, Any]:
     body: dict[str, Any] = response.json()
     assert set(body) == {"items", "next_cursor"}
     for item in body["items"]:
-        assert set(item) == {"id", "kind", "agent", "subject", "outcome", "started_at"}
+        assert set(item) == {
+            "id",
+            "kind",
+            "agent",
+            "subject",
+            "outcome",
+            "started_at",
+            "detail",
+        }
     return body
 
 
@@ -468,6 +477,10 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": ["Alder Association 2", "2025-01"],
         "outcome": "needs_person",
         "started_at": before[0]["started_at"],
+        # Why it stopped: the fixture's reason.
+        "detail": _step(
+            "draft_report", "The model refused to write this month's report.", "flagged"
+        ),
     }
     assert before[1] == {
         "id": f"questionnaire-draft:{company.questionnaire_draft_id}",
@@ -476,6 +489,12 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [LENDER, "Alder Association 2"],
         "outcome": "finalized",
         "started_at": before[1]["started_at"],
+        # What it came to: the admin finalized it.
+        "detail": _step(
+            "finalize_answers",
+            [company.admin_email, _finalized(company.questionnaire_id)],
+            "done",
+        ),
     }
     # Reading it makes no agent either: the runner's own lookup, which
     # creates the agent it does not find, is not what is asked.
@@ -533,6 +552,7 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [office_name, "2025-02"],
         "outcome": "needs_person",
         "started_at": iso_utc(february.created_at),
+        "detail": _step("draft_report", MONTH_TOO_LARGE, "flagged"),
     }
     assert february.proposal_id is None
     assert items[1]["agent"] == _agent("Invoice agent")
@@ -545,6 +565,12 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [office_name, "2025-01"],
         "outcome": "pending",
         "started_at": iso_utc(january.created_at),
+        # What waits in it: the kinds of the report's statements.
+        "detail": _step(
+            "write_report",
+            ["cash", "result", "over_budget", "over_budget", "owners", "bills_waiting"],
+            "done",
+        ),
     }
     proposed_by = _proposal(january.proposal_id).proposed_by_agent_id
     assert str(proposed_by) == report_agent["id"]
@@ -555,6 +581,9 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [LENDER, _name(desk.association_id)],
         "outcome": "drafted",
         "started_at": iso_utc(answers.created_at),
+        # What waits in it: one answer that stands as supported, none
+        # under the other two labels, and none set aside.
+        "detail": _step("draft_answers", [1, 0, 0, 0], "done"),
     }
     assert str(answers.agent_id) == items[3]["agent"]["id"]
     # The fixture's report still has no proposal, and the company now has
@@ -1538,3 +1567,317 @@ def test_who_may_read_the_new_kinds_and_that_reading_writes_nothing(
     assert AuditEntry.objects.count() == entries
     assert client.post(LIST, {}).status_code == 405
     assert client.post(f"{LIST}/{run_ids[0]}", {}).status_code == 405
+
+
+# --- U5-6 of docs/specs/u5-rows-that-name-the-thing.md ---------------------------
+
+# The seven names of a run of the list, `detail` among them.
+RUN_NAMES = {"id", "kind", "agent", "subject", "outcome", "started_at", "detail"}
+
+
+def _runs_with_their_detail(client: ApiClient, **query: Any) -> list[dict[str, Any]]:
+    """The runs of one page of the list, each with its seven names."""
+    response = client.get(LIST, query)
+    assert response.status_code == 200, response.content
+    body: dict[str, Any] = response.json()
+    assert set(body) == {"items", "next_cursor"}
+    for item in body["items"]:
+        assert set(item) == RUN_NAMES
+    items: list[dict[str, Any]] = body["items"]
+    return items
+
+
+def _last_with_a_result(run: dict[str, Any]) -> dict[str, Any] | None:
+    """The last step of a run's own reading whose result is not null."""
+    held = [step for step in run["steps"] if step["result"] is not None]
+    return held[-1] if held else None
+
+
+def _codings_in_every_state(inbox: Inbox) -> dict[str, UUID]:
+    """An email whose coding has come to each state a coding can come to:
+    it waits, it needs a person, it was approved by the accountant, and it
+    was rejected by the manager. The stand-in codes them."""
+    emails = {
+        "proposed": inbox.take_in(number="GW-P"),
+        "needs_person": inbox.take_in(number="GW-H", bill_to="Property Manager"),
+        "approved": inbox.take_in(number="GW-A"),
+        "rejected": inbox.take_in(number="GW-R"),
+    }
+    code_emails(inbox.company_id, list(emails.values()), StandInInvoiceModel())
+    proposals = dict(InvoiceCoding.objects.values_list("email_id", "proposal_id"))
+    executed(
+        "approve_proposal",
+        {"proposal_id": str(proposals[emails["approved"]])},
+        inbox.world.actors["accountant"],
+    )
+    executed(
+        "reject_proposal",
+        {"proposal_id": str(proposals[emails["rejected"]])},
+        inbox.world.actors["manager"],
+    )
+    return emails
+
+
+def _coding_run(email_id: UUID) -> str:
+    return f"invoice-coding:{InvoiceCoding.objects.get(email_id=email_id).id}"
+
+
+@pytest.mark.django_db
+def test_a_runs_detail_is_the_last_of_its_steps_that_holds_a_result(
+    inbox: Inbox, desk: Desk, office: Office
+) -> None:
+    """protects=U5-6: the list of the agents' runs shows what waits in a
+    run, or what it came to, and the cell can never say another thing than
+    the run's own page: the detail is a step of that page;
+    fails_when=for a run of any of the three kinds in any state it can
+    have, the list's `detail` is not the last step of that run's own
+    reading whose result is not null, with its task, its result and its
+    state: as the first step, a step with no result, or the answers set
+    aside counted among those that stand; a decided proposal whose record
+    does not say who decided shows that step and not the one before it; or
+    a run none of whose steps holds a result has a detail;
+    no_claim=twenty runs: four codings, nine drafts of questionnaires,
+    four drafted reports and the fixture's three, made by each agent's
+    runner with its stand-in or a scripted model. No command leaves a run
+    with no result in any step, so the one function is asked about rows
+    that are not stored.
+    """
+    world = inbox.world
+    company = world.company
+    emails = _codings_in_every_state(inbox)
+    questionnaires = questionnaires_in_every_state(desk)
+    months = reports_in_every_state(office)
+    client = world.client("read_only")
+    set_company(company.id)
+    manager, accountant = world.emails["manager"], world.emails["accountant"]
+    codings = {state: _coding_run(email_id) for state, email_id in emails.items()}
+    answers = {
+        state: _answers_run(questionnaire_id)
+        for state, questionnaire_id in questionnaires.items()
+    }
+    reports = {state: _report_run(office, month) for state, month in months.items()}
+    fixtures = [
+        _coding_run(company.email_id),
+        f"board-report-draft:{company.board_report_draft_id}",
+    ]
+
+    runs = {item["id"]: item for item in _runs_with_their_detail(client)}
+
+    every_run = [*codings.values(), *answers.values(), *reports.values(), *fixtures]
+    assert len(every_run) == 20 and set(runs) == set(every_run)
+    # Each run of the list holds the last step of its own reading that
+    # holds a result, whole.
+    for run_id in every_run:
+        assert runs[run_id]["detail"] == _last_with_a_result(_run(client, run_id)), (
+            run_id
+        )
+        assert runs[run_id]["detail"] is not None, run_id
+
+    set_company(company.id)
+
+    def decided(run_ids: dict[str, UUID], state: str) -> str:
+        return _decided(InvoiceCoding.objects.get(email_id=run_ids[state]).proposal_id)
+
+    # Written out, by the table of the spec. A run that waits: what was
+    # drafted.
+    assert runs[codings["proposed"]]["detail"] == _step(
+        "read_invoice", ["GW-P", "2025-03-10", 125_000], "done"
+    )
+    assert runs[answers["pending"]]["detail"] == _step(
+        "draft_answers", [1, 0, 1, 0], "done"
+    )
+    # One answer of each label stands, and one was set aside: it is the
+    # fourth number, and is counted under no label.
+    assert runs[answers["set_aside"]]["detail"] == _step(
+        "draft_answers", [1, 1, 1, 1], "flagged"
+    )
+    assert runs[reports["pending"]]["detail"] == _step(
+        "write_report",
+        ["cash", "result", "over_budget", "over_budget", "owners", "bills_waiting"],
+        "done",
+    )
+    # A run where the agent stopped: the reason.
+    assert runs[codings["needs_person"]]["detail"] == _step(
+        "code_invoice", "no association has the name on the Bill to line", "flagged"
+    )
+    assert runs[answers["too_large"]]["detail"] == _step(
+        "draft_questionnaire", QUESTIONS_TOO_LARGE, "flagged"
+    )
+    assert runs[reports["needs_person"]]["detail"] == _step(
+        "draft_report", MONTH_TOO_LARGE, "flagged"
+    )
+    assert runs[fixtures[0]]["detail"] == _step(
+        "code_invoice", "no association is named", "flagged"
+    )
+    assert runs[fixtures[1]]["detail"] == _step(
+        "draft_report", "The model refused to write this month's report.", "flagged"
+    )
+    # A run whose proposal was decided: who decided, and the UTC day.
+    assert runs[codings["approved"]]["detail"] == _step(
+        "propose_bill", [accountant, decided(emails, "approved")], "done"
+    )
+    assert runs[codings["rejected"]]["detail"] == _step(
+        "propose_bill", [manager, decided(emails, "rejected")], "flagged"
+    )
+    assert runs[answers["rejected"]]["detail"] == _step(
+        "propose_answers",
+        [
+            accountant,
+            _decided(_answers_draft(questionnaires["rejected"]).proposal_id),
+        ],
+        "flagged",
+    )
+    assert runs[reports["approved"]]["detail"] == _step(
+        "propose_packet",
+        [manager, _decided(_report_draft(office, months["approved"]).proposal_id)],
+        "done",
+    )
+    assert runs[reports["rejected"]]["detail"] == _step(
+        "propose_packet",
+        [accountant, _decided(_report_draft(office, months["rejected"]).proposal_id)],
+        "flagged",
+    )
+    # A questionnaire that was finalized: who finalized, and the UTC day,
+    # whatever became of its draft's proposal.
+    for state, by in (
+        ("approved", manager),
+        ("changed", manager),
+        ("past", company.admin_email),
+        ("handed", manager),
+        ("by_system", "system"),
+        ("fixture", company.admin_email),
+    ):
+        assert runs[answers[state]]["detail"] == _step(
+            "finalize_answers", [by, _finalized(questionnaires[state])], "done"
+        ), state
+
+    # A decided proposal whose record does not say who decided: the step
+    # before it. The rejected coding's proposal loses its decider.
+    undecided = _proposal(
+        InvoiceCoding.objects.get(email_id=emails["rejected"]).proposal_id
+    )
+    assert Proposal.objects.filter(pk=undecided.id).update(decided_by_staff=None) == 1
+    after = {item["id"]: item for item in _runs_with_their_detail(client)}
+    assert after[codings["rejected"]]["detail"] == _step(
+        "read_invoice", ["GW-R", "2025-03-10", 125_000], "done"
+    )
+    assert after[codings["rejected"]]["detail"] == _last_with_a_result(
+        _run(client, codings["rejected"])
+    )
+    assert after[codings["rejected"]]["outcome"] == "rejected"
+
+    # A run none of whose steps holds a result has no detail. No command
+    # leaves such a run, so the one function is asked about a coding that
+    # is not stored: of an email with no subject, with no proposal and no
+    # reason.
+    bare = InvoiceCoding(email=InboundEmail(subject=""), outcome="proposed")
+    assert run_detail(bare, None, None, {}) is None
+    # With a subject, the email is the one step that holds a result.
+    named = InvoiceCoding(email=InboundEmail(subject="Invoice 7"), outcome="proposed")
+    assert run_detail(named, None, None, {}) == _step("read_email", "Invoice 7", "done")
+
+
+@pytest.mark.django_db
+def test_the_list_with_its_details_reads_and_asks_as_often_for_twelve_as_for_three(
+    inbox: Inbox, desk: Desk, office: Office, api_client: ApiClient
+) -> None:
+    """protects=U5-6, U5-12 and work rules 1 and 6: the list of the runs
+    with what waits in each reads, and asks the database the same number
+    of times with three runs as with twelve;
+    fails_when=the list answers anything but 401 with no session or
+    anything but 200 to one of the four roles, it accepts a POST, a
+    request runs a statement that changes a row other than the session's
+    or takes a lock, a fenced table holds another row afterwards, or a
+    page of twelve runs sends a statement more than a page of three: as
+    one statement for each run to read who decided its proposal or who
+    finalized its questionnaire;
+    no_claim=twelve runs made in four turns of a coding, a questionnaire's
+    draft and a drafted report, each decided by a person, so that a page of
+    three holds one of each kind; the two counts are made inside this test
+    and compared with each other.
+    """
+    world = inbox.world
+    company = world.company
+    manager, accountant = world.actors["manager"], world.actors["accountant"]
+    for month in ("2025-02", "2025-03", "2025-04"):
+        close(office.admin, office.association_id, month)
+    for turn, month in enumerate(("2025-01", "2025-02", "2025-03", "2025-04")):
+        # A coding, approved by the accountant.
+        email_id = inbox.take_in(number=f"GW-T{turn}")
+        code_emails(inbox.company_id, [email_id], StandInInvoiceModel())
+        coding = InvoiceCoding.objects.get(email_id=email_id)
+        executed(
+            "approve_proposal", {"proposal_id": str(coding.proposal_id)}, accountant
+        )
+        # A questionnaire's draft, approved and so finalized by the manager.
+        questionnaire_id = desk.take_in(QUESTIONS)
+        draft_questionnaires(
+            desk.company_id,
+            [questionnaire_id],
+            ScriptedQuestionnaireModel(_clean_reply()),
+        )
+        executed(
+            "approve_proposal",
+            {"proposal_id": _proposal_id(desk, questionnaire_id)},
+            manager,
+        )
+        # A drafted report, rejected by the accountant.
+        draft_reports(
+            office.company_id, [(office.association_id, month)], StandInReportModel()
+        )
+        executed(
+            "reject_proposal",
+            {"proposal_id": str(_report_draft(office, month).proposal_id)},
+            accountant,
+        )
+
+    assert api_client.get(LIST).status_code == 401
+    for role in ROLES:
+        client = world.client(role)
+        # The twelve, and the fixture's three.
+        assert len(_runs_with_their_detail(client)) == 15, role
+        assert client.post(LIST, {}).status_code == 405, role
+
+    client = world.client("admin")
+    set_company(company.id)
+    counts = table_counts()
+    rows = table_rows()
+    entries = AuditEntry.objects.count()
+
+    def asked(limit: int) -> tuple[list[str], list[dict[str, Any]]]:
+        """The statements one page of that size runs, and its runs."""
+        with CaptureQueriesContext(connection) as captured:
+            items = _runs_with_their_detail(client, limit=limit)
+        assert len(items) == limit
+        return [entry["sql"] for entry in captured.captured_queries], items
+
+    (of_three, three), (of_twelve, twelve) = asked(3), asked(12)
+    assert len(of_three) == len(of_twelve)
+    # A page of three holds one run of each kind, each with who decided.
+    assert [(item["kind"], item["detail"]["task"]) for item in three] == [
+        ("board_report_draft", "propose_packet"),
+        ("questionnaire_draft", "finalize_answers"),
+        ("invoice_coding", "propose_bill"),
+    ]
+    assert Counter(item["detail"]["task"] for item in twelve) == {
+        "propose_packet": 4,
+        "finalize_answers": 4,
+        "propose_bill": 4,
+    }
+    assert {item["detail"]["result"][0] for item in twelve} == {
+        world.emails["manager"],
+        world.emails["accountant"],
+    }
+    # The staff members are read once for the page, whoever decided what.
+    assert len([sql for sql in of_twelve if '"staff_user"."email"' in sql]) == len(
+        [sql for sql in of_three if '"staff_user"."email"' in sql]
+    )
+    statements = [*of_three, *of_twelve]
+    changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+    written = [sql for sql in statements if sql.lstrip().upper().startswith(changing)]
+    assert all("django_session" in sql for sql in written), written
+    assert not any("FOR UPDATE" in sql or "FOR NO KEY" in sql for sql in statements)
+    set_company(company.id)
+    assert table_counts() == counts
+    assert table_rows() == rows
+    assert AuditEntry.objects.count() == entries

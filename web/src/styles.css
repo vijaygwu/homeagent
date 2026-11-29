@@ -361,6 +361,37 @@ main {
   color: var(--on-primary);
 }
 
+/* A link's label, and after it, beside three of the links, how many
+   things wait there (docs/specs/u5-rows-that-name-the-thing.md). The label
+   takes the room the icon and the count leave, and may take a second
+   line, so that the count stays inside its link and the navigation is no
+   wider for it. */
+.places .place-label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The count is a number and no state: it stands on the tint of the
+   primary value in that value's ink, on the link's own ground and on the
+   marked link's alike, and its corners are not a pill's. It is the place
+   its hidden words are set from: they are taken out of the flow, and
+   without a place of their own inside the row they would stand where the
+   row's far links are and make the page as wide as the whole row. */
+.places .place-count {
+  position: relative;
+  flex: none;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: var(--primary-tint);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--primary-ink);
+}
+
 .app-header.side .who {
   padding-left: 10px;
 }
@@ -1485,6 +1516,25 @@ p.vendor-status + .vendor-figures {
   min-width: 12rem;
 }
 
+/* What the agent found (docs/specs/u5-rows-that-name-the-thing.md): the
+   association and the vendor keep room for a name of two or three words.
+   The amount stands in line by its own class, and the list's card scrolls
+   sideways where the seven columns are wider than it. */
+.emails td:nth-child(4),
+.emails td:nth-child(5) {
+  min-width: 8rem;
+}
+
+/* Why an email needs a person, under its subject: the stored text,
+   smaller and quieter than the subject. It has no ground of its own, so
+   in the row of the open email it stands on that row's tint. */
+.row-reason {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .inbox-detail {
   overflow: hidden;
 }
@@ -1773,10 +1823,36 @@ p.vendor-status + .vendor-figures {
 
 /* --- The board packets of an association, a packet ----------------------- */
 
+/* A drafted report that waits for a decision
+   (docs/specs/u5-rows-that-name-the-thing.md): one line for each such
+   month, above the button and the table. It is a sentence and no pill: it
+   stands on the amber pair, and its link keeps a link's colour. */
+.waiting-note {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--amber-tint);
+  font-weight: 500;
+  color: var(--amber-ink);
+}
+
+.waiting-note a {
+  font-weight: 600;
+  color: var(--primary);
+}
+
 /* The button that opens the form that makes a packet stands above the
    table, and the form opens in its place. */
 .packet-open {
   margin: 0 0 18px;
+}
+
+/* A closed month with no packet: its row says so across the cells a
+   packet's row fills, quieter than a packet's row. */
+.packets td.no-packet {
+  color: var(--muted);
 }
 
 /* The form's heading stands inside its card. */
@@ -2923,6 +2999,16 @@ h1 + .run-trigger {
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
+}
+
+/* What an entry of the Audit log touched
+   (docs/specs/u5-rows-that-name-the-thing.md): its words keep a measure
+   that reads, also where the table is wider than its card. It is the
+   fourth cell of a row that has cells after it: the trail of a run is
+   drawn as the log is, in four cells, and its fourth, the last, is left
+   as it was. */
+.audit td:nth-child(4):not(:last-child) {
+  min-width: 9rem;
 }
 
 /* --- Rules that outrank others of their kind ----------------------------- */

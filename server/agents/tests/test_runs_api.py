@@ -155,6 +155,13 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         "subject": "Invoice GW-P",
         "outcome": "proposed",
         "started_at": iso_utc(proposed.created_at),
+        # What waits in it: the invoice's number, its day and its amount,
+        # as that email gave them.
+        "detail": {
+            "task": "read_invoice",
+            "result": ["GW-P", "2025-03-10", 125_000],
+            "state": "done",
+        },
     }
     # The fixture's coding was logged for the fixture's own agent.
     assert body["items"][6] == {
@@ -164,6 +171,12 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         "subject": "Invoice Alder-0002",
         "outcome": "needs_person",
         "started_at": iso_utc(_coding(company.email_id).created_at),
+        # Why it stopped: the fixture's reason.
+        "detail": {
+            "task": "code_invoice",
+            "result": "no association is named",
+            "state": "flagged",
+        },
     }
     # The kinds the list can hold are the kinds the code names.
     assert {item["kind"] for item in body["items"]} == set(RUN_KINDS)

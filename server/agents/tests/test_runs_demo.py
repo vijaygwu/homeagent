@@ -297,3 +297,85 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
             "email_id": None,
         }, step
         assert step["period"] is None and step["count"] == 1
+
+    # U5-2 of docs/specs/u5-rows-that-name-the-thing.md. Each proposal of
+    # the demo says what it is about, held to the world's own files. The
+    # bill the invoice agent would record: the world's first vendor in key
+    # order, the demo's invoice number and 1,250.00.
+    first_vendor = min(world["vendors"], key=lambda row: row["key"])
+    # The first home of the first association, in key order.
+    first_home = min(
+        (row for row in world["units"] if row["key"].startswith("unit-001-")),
+        key=lambda row: row["key"],
+    )
+
+    def named(kind: str, **values: Any) -> dict[str, Any]:
+        """A thing as the queue sends one: null for what it has not."""
+        return {
+            "kind": kind,
+            "command_name": None,
+            "name": None,
+            "home": None,
+            "invoice_number": None,
+            "amount_cents": None,
+            "day": None,
+            "period": None,
+            "version": None,
+            "target": None,
+            **values,
+        }
+
+    assert [item["thing"] for item in of_first] == [
+        named(
+            "bill",
+            name=first_vendor["name"],
+            invoice_number="DEMO-0001",
+            amount_cents=125_000,
+        ),
+        named(
+            "questionnaire",
+            name="Larkmoor Home Loans",
+            home=first_home["label"],
+            # The questionnaire itself, on its own page.
+            target={
+                "page": "questionnaire",
+                "association_id": None,
+                "period": None,
+                "bank_account_id": None,
+                "packet_id": None,
+                "questionnaire_id": questionnaire_id,
+                "email_id": None,
+                "vendor_id": None,
+                "document_id": None,
+            },
+        ),
+        # A packet that is not made has no version and no page.
+        named("packet", period="2025-01"),
+    ]
+    assert of_second["thing"] == named("packet", period="2025-12")
+    # Every step of the third association's close that waits names a bank
+    # account's month, a line of a statement or the month, of January 2025,
+    # and leads to the Bank page of that association or to its trial
+    # balance.
+    assert {step["thing"]["kind"] for step in of_third} == {
+        "bank_month",
+        "bank_line",
+        "month",
+    }
+    for step in of_third:
+        about = step["thing"]
+        assert about["target"]["association_id"] == third, step
+        assert about["target"]["period"] == "2025-01", step
+        if about["kind"] == "bank_month":
+            assert step["title"] in ("match_bank_statement", "reconcile_bank_account")
+            assert about["period"] == "2025-01" and about["name"], step
+            assert about["target"]["page"] == "bank", step
+        elif about["kind"] == "bank_line":
+            assert step["title"] == "record_bank_item", step
+            assert about["day"].startswith("2025-01-"), step
+            assert about["name"] and about["amount_cents"] > 0, step
+            assert about["target"]["page"] == "bank", step
+        else:
+            assert step["title"] == "close_period", step
+            assert about["period"] == "2025-01", step
+            assert about["target"]["page"] == "trial-balance", step

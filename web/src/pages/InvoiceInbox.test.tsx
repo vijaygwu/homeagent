@@ -6,6 +6,7 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { InvoiceInbox } from "./InvoiceInbox";
 
@@ -43,6 +44,10 @@ function email(number: number, status: Email["status"]): Email {
     from_address: "Greenway Lawn Care <greenway-billing@example.com>",
     subject: `Invoice GW-100${number}`,
     status,
+    association: null,
+    vendor: null,
+    amount_cents: null,
+    reason: null,
   };
 }
 
@@ -95,11 +100,28 @@ function detail(item: Email, body = BODY): Detail {
   };
 }
 
+// What the list holds of an email whose coding names a proposal, whatever
+// became of it: what `proposal` above holds of the three.
+const FOUND = {
+  association: {
+    id: "01960000-0000-7000-8000-0000000000a1",
+    name: "Abbott Townhomes",
+  },
+  vendor: {
+    id: "01960000-0000-7000-8000-0000000000c1",
+    name: "Greenway Lawn Care",
+  },
+  amount_cents: 125000,
+};
+
 const NEW = email(1, "new");
-const PROPOSED = email(2, "proposed");
-const HANDED = email(3, "needs_person");
-const APPROVED = email(4, "approved");
-const REJECTED = email(5, "rejected");
+const PROPOSED: Email = { ...email(2, "proposed"), ...FOUND };
+const HANDED: Email = {
+  ...email(3, "needs_person"),
+  reason: "no association is named",
+};
+const APPROVED: Email = { ...email(4, "approved"), ...FOUND };
+const REJECTED: Email = { ...email(5, "rejected"), ...FOUND };
 
 function page(items: Email[], next_cursor: string | null = null) {
   return { items, next_cursor };
@@ -293,11 +315,36 @@ test("lists the emails with their status, filters and loads more", async () => {
       );
   expect(
     screen.getAllByRole("columnheader").map((header) => header.textContent),
-  ).toEqual(["Received", "From", "Subject", "Status"]);
+  ).toEqual([
+    "Received",
+    "From",
+    "Subject",
+    "Association",
+    "Vendor",
+    "Amount",
+    "Status",
+  ]);
   expect(texts()).toEqual([
-    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1001", "New"],
-    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1002", "To decide"],
-    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1003", "Needs a person"],
+    ["Mar 10, 2025", NEW.from_address, "Invoice GW-1001", "", "", "", "New"],
+    [
+      "Mar 10, 2025",
+      NEW.from_address,
+      "Invoice GW-1002",
+      "Abbott Townhomes",
+      "Greenway Lawn Care",
+      "1,250.00",
+      "To decide",
+    ],
+    [
+      "Mar 10, 2025",
+      NEW.from_address,
+      // The subject, and under it the reason.
+      "Invoice GW-1003no association is named",
+      "",
+      "",
+      "",
+      "Needs a person",
+    ],
   ]);
   // No pane while no email is open: the list stands alone.
   expect(document.querySelector(".inbox-detail")).toBeNull();
@@ -305,7 +352,7 @@ test("lists the emails with their status, filters and loads more", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "Load more" }));
   expect(await screen.findByText("Invoice GW-1005")).toBeTruthy();
-  expect(texts().map((row) => row[3])).toEqual([
+  expect(texts().map((row) => row[6])).toEqual([
     "New",
     "To decide",
     "Needs a person",
@@ -1181,4 +1228,309 @@ test("the pane stands only while an email is open, and says what became of a dec
       .getByRole("link", { name: "Close" })
       .getAttribute("href"),
   ).toBe("/invoices?status=all");
+});
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+/** The row of the list that holds the email of that id, by its link. */
+function rowOf(item: Email): HTMLTableRowElement {
+  const link = document.querySelector(
+    `table.emails a[href^="/invoices/${item.id}"]`,
+  );
+  const row = link?.closest("tr");
+  if (!row) {
+    throw new Error(`no row for ${item.subject}`);
+  }
+  return row;
+}
+
+// protects=U5-15: a row of the inbox says what an approver needs without the email being opened: the association, the vendor and the amount the agent found, or under the subject the reason it stopped, as the server sent them and as text;
+// fails_when=the headings are not the seven in order; a proposed, an approved or a rejected email's row lacks its association, its vendor or "1,250.00", or the amount stands in a cell that is not of the class `number`; an email that needs a person has a word in one of the three cells, has no `p.row-reason` under its subject's link or another text in it than the stored reason, character for character, as when its first letter is made a capital; a reason that holds markup is set as HTML; a new email's row holds a reason or a word in one of the three cells; a row writes "Needs a person:" or says "Needs a person" anywhere but in its pill; the list is asked otherwise than it was; or a row's link, its mark or the pane changed;
+// no_claim=requests are stubbed: that the server sends the four names by its rows is held by the server's tests; how the row looks is judged from the photographs.
+test("a row of the inbox says what the agent found, or why it stopped", async () => {
+  const planted = "<script>alert(1)</script>";
+  const marked: Email = { ...email(6, "needs_person"), reason: planted };
+  const { seen } = stubFetch({
+    [LIST]: () =>
+      json(200, page([NEW, PROPOSED, HANDED, marked, APPROVED, REJECTED])),
+    [detailOf(HANDED)]: () => json(200, detail(HANDED)),
+  });
+  // As the page opens: with no status in the address.
+  renderWithAddress("/invoices", staff("read_only"));
+  await screen.findByRole("link", { name: NEW.subject });
+
+  // The seven headings, in order; the amount's is set as its cells are.
+  const headers = screen.getAllByRole("columnheader");
+  expect(headers.map((header) => header.textContent)).toEqual([
+    "Received",
+    "From",
+    "Subject",
+    "Association",
+    "Vendor",
+    "Amount",
+    "Status",
+  ]);
+  expect(headers.map((header) => header.className)).toEqual([
+    "",
+    "",
+    "",
+    "",
+    "",
+    "number",
+    "",
+  ]);
+
+  const cellsOf = (item: Email) =>
+    Array.from(rowOf(item).querySelectorAll("td"));
+  // What the agent found, for an email whose coding names a proposal,
+  // whatever became of the proposal: three texts, the amount in a cell of
+  // the class `number`, and no reason.
+  for (const item of [PROPOSED, APPROVED, REJECTED]) {
+    const cells = cellsOf(item);
+    expect(cells).toHaveLength(7);
+    expect(
+      cells.slice(3, 6).map((cell) => cell.textContent),
+      item.status,
+    ).toEqual(["Abbott Townhomes", "Greenway Lawn Care", "1,250.00"]);
+    expect(cells[5]?.className, item.status).toBe("number");
+    // Text, and nothing around it.
+    for (const cell of cells.slice(3, 6)) {
+      expect(cell.children, item.status).toHaveLength(0);
+    }
+    expect(rowOf(item).querySelector(".row-reason"), item.status).toBeNull();
+  }
+
+  // Why the agent stopped, for an email that needs a person: three empty
+  // cells, and under the subject's link the reason, in an element of its
+  // own, the stored text character for character.
+  const handed = cellsOf(HANDED);
+  for (const cell of handed.slice(3, 6)) {
+    expect(cell.childNodes).toHaveLength(0);
+  }
+  expect(handed[5]?.className).toBe("number");
+  const subject = handed[2] as HTMLElement;
+  expect(Array.from(subject.children).map((part) => part.tagName)).toEqual([
+    "A",
+    "P",
+  ]);
+  const reason = subject.querySelector("p.row-reason");
+  expect(reason?.textContent).toBe("no association is named");
+  expect(reason?.children).toHaveLength(0);
+  expect(subject.querySelector("a")?.textContent).toBe(HANDED.subject);
+  // The pill says "Needs a person", and the row says it nowhere else: no
+  // "Needs a person:" stands before the reason.
+  expect(rowOf(HANDED).textContent).not.toContain("Needs a person:");
+  expect(rowOf(HANDED).textContent?.split("Needs a person")).toHaveLength(2);
+  expect(rowOf(HANDED).querySelector(".pill")?.textContent).toBe(
+    "Needs a person",
+  );
+  expect(handed[6]?.textContent).toBe("Needs a person");
+
+  // A reason that holds markup is shown as those characters.
+  const shown = rowOf(marked).querySelector("p.row-reason");
+  expect(shown?.textContent).toBe(planted);
+  expect(shown?.children).toHaveLength(0);
+  expect(document.querySelector("table.emails script")).toBeNull();
+
+  // A new email: its day, its sender, its subject and its pill, as before.
+  const fresh = cellsOf(NEW);
+  expect(fresh.map((cell) => cell.textContent)).toEqual([
+    "Mar 10, 2025",
+    NEW.from_address,
+    NEW.subject,
+    "",
+    "",
+    "",
+    "New",
+  ]);
+  for (const cell of fresh.slice(3, 6)) {
+    expect(cell.childNodes).toHaveLength(0);
+  }
+  expect(rowOf(NEW).querySelector(".row-reason")).toBeNull();
+  expect(document.querySelectorAll("p.row-reason")).toHaveLength(2);
+
+  // The list was asked as it was, once.
+  expect(seen()).toEqual(["GET /api/invoice-emails?status=waiting&limit=50"]);
+
+  // A row's link, its mark and the pane are as they were: the link opens
+  // the email at its address, the open row is marked and keeps its reason,
+  // and the pane says the reason in its own sentence.
+  expect(subject.querySelector("a")?.getAttribute("href")).toBe(
+    `/invoices/${HANDED.id}`,
+  );
+  expect(subject.querySelector("a")?.className).toBe("row-link");
+  await userEvent.click(screen.getByRole("link", { name: HANDED.subject }));
+  await screen.findByRole("heading", { name: HANDED.subject });
+  expect(address()).toBe(`/invoices/${HANDED.id}`);
+  expect(rowOf(HANDED).className).toBe("chosen");
+  expect(rowOf(HANDED).querySelector("a")?.getAttribute("aria-current")).toBe(
+    "page",
+  );
+  expect(rowOf(HANDED).querySelector("p.row-reason")?.textContent).toBe(
+    "no association is named",
+  );
+  const pane = document.querySelector(".inbox-detail") as HTMLElement;
+  expect(
+    within(pane).getByText("Needs a person: no association is named").className,
+  ).toBe("needs-person");
+  expect(pane.querySelector(".row-reason")).toBeNull();
+  expect(seen()).toEqual([
+    "GET /api/invoice-emails?status=waiting&limit=50",
+    `GET /api/invoice-emails/${HANDED.id}`,
+  ]);
+});
+
+// protects=U5-21: the counts beside the side links follow a decision made in the inbox: after an approval and after a rejection was carried out, and after a decision whose answer never came, the page invalidates the key the counts are kept under, once its own list was asked again;
+// fails_when=the key is not invalidated after an approval or a rejection that was carried out, is invalidated before the list was asked again, or is invalidated when a decision was refused, when the form of a rejection was opened and cancelled, or when the page was only read;
+// no_claim=requests are stubbed and no shell is drawn, so nothing is asked for the counts: that the shell asks its reading again when the key is invalidated is held by the shell's test; the page of an email that was approved elsewhere is not looked at.
+test("a decision that was carried out says that what waits has changed, and a refused one does not", async () => {
+  const stale = () => queryClient.getQueryState(WAITING_KEY)?.isInvalidated;
+  const lists = (requests: string[]) =>
+    requests.filter((call) => call.startsWith(`GET ${LIST_PATH}?`));
+  const pane = () => document.querySelector(".inbox-detail") as HTMLElement;
+
+  // Carried out: an approval, and then a rejection.
+  for (const decision of ["approve", "reject"] as const) {
+    let decided = false;
+    const now = (): Email =>
+      decided
+        ? {
+            ...PROPOSED,
+            status: decision === "approve" ? "approved" : "rejected",
+          }
+        : PROPOSED;
+    const { calls, seen } = stubFetch({
+      [LIST]: () => json(200, page([now()])),
+      [detailOf(PROPOSED)]: () => json(200, detail(now())),
+      [APPROVE]: () => {
+        decided = true;
+        return executed({
+          proposal_id: proposal(2, "approved").id,
+          status: "approved",
+          result: {},
+        });
+      },
+      [REJECT]: () => {
+        decided = true;
+        return executed({
+          proposal_id: proposal(2, "rejected").id,
+          status: "rejected",
+        });
+      },
+    });
+    const view = renderPage(staff("manager"));
+    queryClient.setQueryData(WAITING_KEY, {
+      work: 3,
+      invoice_emails: 2,
+      questionnaires: 1,
+    });
+    // How many times the list had been asked when the key was invalidated.
+    const listsWhenStale: number[] = [];
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (
+        event.query.queryKey[0] === WAITING_KEY[0] &&
+        event.query.state.isInvalidated &&
+        listsWhenStale.length === 0
+      ) {
+        listsWhenStale.push(lists(seen()).length);
+      }
+    });
+    await choose(PROPOSED);
+    // Reading the list and an email changes nothing that waits.
+    expect(stale(), decision).toBe(false);
+
+    if (decision === "approve") {
+      await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+      await within(pane()).findByText("Approved");
+    } else {
+      // The form of a rejection, opened and cancelled, sends nothing.
+      await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(stale(), "cancelled").toBe(false);
+      expect(await sentTo(calls, REJECT_PATH)).toHaveLength(0);
+      await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Record rejection" }),
+      );
+      await within(pane()).findByText("Rejected");
+    }
+    await waitFor(() => expect(stale(), decision).toBe(true));
+    // The page's own list was asked again first: it had been asked twice
+    // when the key was invalidated, and has not been asked since.
+    expect(listsWhenStale, decision).toEqual([2]);
+    expect(lists(seen()), decision).toHaveLength(2);
+    unsubscribe();
+    expect(
+      await sentTo(calls, decision === "approve" ? APPROVE_PATH : REJECT_PATH),
+    ).toHaveLength(1);
+    // Nothing was asked for the counts: no shell is drawn here.
+    expect(calls.map((request) => new URL(request.url).pathname)).not.toContain(
+      "/api/work/waiting",
+    );
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // Refused: the email and the list are asked again, as before, and the
+  // counts are left as they are.
+  for (const decision of ["approve", "reject"] as const) {
+    const { calls, seen } = stubFetch({
+      [LIST]: () => json(200, page([PROPOSED])),
+      [detailOf(PROPOSED)]: () => json(200, detail(PROPOSED)),
+      [APPROVE]: () => refusal(409, "period_closed"),
+      [REJECT]: () => refusal(403, "forbidden"),
+    });
+    const view = renderPage(staff("accountant"));
+    queryClient.setQueryData(WAITING_KEY, {
+      work: 3,
+      invoice_emails: 2,
+      questionnaires: 1,
+    });
+    await choose(PROPOSED);
+    if (decision === "approve") {
+      await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    } else {
+      await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Record rejection" }),
+      );
+    }
+    await screen.findByRole("alert");
+    // The decision has ended: its buttons can be pressed again.
+    const again = decision === "approve" ? "Approve" : "Record rejection";
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: again })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
+    expect(lists(seen()), decision).toHaveLength(2);
+    expect(
+      await sentTo(calls, decision === "approve" ? APPROVE_PATH : REJECT_PATH),
+    ).toHaveLength(1);
+    expect(stale(), decision).toBe(false);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // No answer came: the approval may have been carried out, so the counts
+  // are asked again as the email and the list are.
+  stubFetch({
+    [LIST]: () => json(200, page([PROPOSED])),
+    [detailOf(PROPOSED)]: () => json(200, detail(PROPOSED)),
+    [APPROVE]: noAnswer,
+  });
+  renderPage(staff("manager"));
+  queryClient.setQueryData(WAITING_KEY, {
+    work: 3,
+    invoice_emails: 2,
+    questionnaires: 1,
+  });
+  await choose(PROPOSED);
+  expect(stale()).toBe(false);
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The result is not known. The email has been fetched again.",
+  );
+  await waitFor(() => expect(stale()).toBe(true));
 });

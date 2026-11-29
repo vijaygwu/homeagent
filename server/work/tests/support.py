@@ -100,7 +100,8 @@ def item(
     association: tuple[UUID, str] | None, date: str | None, **fields: Any
 ) -> dict[str, Any]:
     """An item as the queue writes one: null for what it has not, and a
-    count of 1. A line of bills has no date, and its own count."""
+    count of 1. A line of bills has no date, and its own count and total;
+    a proposal has its thing."""
     return {
         "association": None
         if association is None
@@ -112,6 +113,42 @@ def item(
         "period": None,
         "reconciliation": None,
         "count": 1,
+        "thing": None,
+        "total_cents": None,
+        **fields,
+    }
+
+
+def thing_target(page: str, **fields: Any) -> dict[str, Any]:
+    """A thing's target as it is sent: null for what it has not."""
+    return {
+        "page": page,
+        "association_id": None,
+        "period": None,
+        "bank_account_id": None,
+        "packet_id": None,
+        "questionnaire_id": None,
+        "email_id": None,
+        "vendor_id": None,
+        "document_id": None,
+        **{name: _text(value) for name, value in fields.items()},
+    }
+
+
+def thing(kind: str, **fields: Any) -> dict[str, Any]:
+    """A thing as it is sent: a kind, null for every value it has not, and
+    no target but the one given."""
+    return {
+        "kind": kind,
+        "command_name": None,
+        "name": None,
+        "home": None,
+        "invoice_number": None,
+        "amount_cents": None,
+        "day": None,
+        "period": None,
+        "version": None,
+        "target": None,
         **fields,
     }
 

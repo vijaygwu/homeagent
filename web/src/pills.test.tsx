@@ -212,6 +212,10 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     from_address: "billing@example.com",
     subject: `Invoice ${number}`,
     status,
+    association: null,
+    vendor: null,
+    amount_cents: null,
+    reason: null,
   });
   const emails = [
     email(1, "new"),
@@ -260,7 +264,7 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     ["Invoice 5", "Rejected", "pill grey"],
   ];
   for (const [subject, text, classes] of expected) {
-    const cell = cellOf(subject, 3);
+    const cell = cellOf(subject, 6);
     expect(cell?.textContent).toBe(text);
     expect(pillIn(cell), text).toBe(classes);
   }
@@ -551,17 +555,20 @@ test("the kind of an association, an outcome and a replaced mark are quiet pills
             command_name: "create_unit",
             outcome: "executed",
             association_name: "Abbott Townhomes",
+            thing: null,
           },
         ],
         next_cursor: null,
       }),
+    // The commands the log holds, for the page's filter.
+    "GET /api/audit/commands": () => json(200, { items: ["create_unit"] }),
   });
   const audit = renderAt("/audit", <AuditLog />);
   // The command's name is in the page's select as well: the row is found
   // by who acted.
   await screen.findByText("admin@alder.example.com");
-  expect(pillIn(cellOf("admin@alder.example.com", 3))).toBe("pill grey");
-  expect(cellOf("admin@alder.example.com", 3)?.textContent).toBe("Done");
+  expect(pillIn(cellOf("admin@alder.example.com", 4))).toBe("pill grey");
+  expect(cellOf("admin@alder.example.com", 4)?.textContent).toBe("Done");
   audit.unmount();
   queryClient.clear();
 

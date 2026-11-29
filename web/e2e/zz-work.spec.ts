@@ -16,12 +16,17 @@ function side(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main", exact: true });
 }
 
-/** The words of the links of the side navigation that are marked as the
- * place a person is in. */
+/** The labels of the links of the side navigation that are marked as the
+ * place a person is in. A link's label stands in an element of its own:
+ * a count may stand beside it. */
 async function marked(page: Page): Promise<string[]> {
   return side(page)
     .locator('a[aria-current="page"]')
-    .evaluateAll((links) => links.map((link) => link.textContent ?? ""));
+    .evaluateAll((links) =>
+      links.map(
+        (link) => link.querySelector(".place-label")?.textContent ?? "",
+      ),
+    );
 }
 
 function heading(page: Page, text: string, level = 1): Locator {
@@ -141,14 +146,18 @@ test("the board, the work of an association and an agent's run show what the wor
     "Bills to approve 1",
     "Bills to pay 24",
   ]);
-  // The bills of a state are one line: how many they are, two empty
-  // cells, and the association. The one to approve is the one recorded
-  // from the inbox; which bills the 24 are, and in which order, is the
-  // Bills page's to say.
+  // The bills of a state are one line: how many they are, what they come
+  // to as an amount, an empty cell, and the association. The one to
+  // approve is the one recorded from the inbox; which bills the 24 are,
+  // and in which order, is the Bills page's to say, and the two figures
+  // are held against the world's files in `zz-rows.spec.ts`.
+  const amount = expect.stringMatching(/^\d{1,3}(,\d{3})*\.\d\d$/);
   expect(await rows(cards.nth(0))).toEqual([
-    ["1 bill to approve", "", "", name],
+    ["1 bill to approve", amount, "", name],
   ]);
-  expect(await rows(cards.nth(1))).toEqual([["24 bills to pay", "", "", name]]);
+  expect(await rows(cards.nth(1))).toEqual([
+    ["24 bills to pay", amount, "", name],
+  ]);
   // A bill's link leads to the bills of that association, with the status
   // in the address, which that page reads.
   const under = `/associations/${associationId}`;
