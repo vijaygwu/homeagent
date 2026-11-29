@@ -257,7 +257,7 @@ What `make check` printed, in its order:
 - Between the two, the waiting desk was looked at on the stack the first run left up. See "The photographs".
 - `make check-years SCALE=small JOBS=4`: `4 shards: 3 associations, 72 months closed, 6 years closed, 144 statements reconciled, 3744 ledger checks, 2592 statement checks, 36 year-end checks, 12123 commands executed by the replays`; `the summary holds`; and `assoc-002` run again executed 0 commands.
 
-No timing check failed in any of these runs, so none was run a second time. The only commit after `7308d77` changes this file alone.
+No timing check failed in any of these runs, so none was run a second time. Every commit after `7308d77` changes this file alone.
 
 ## One read of the desk's endpoint at full scale
 
