@@ -364,7 +364,11 @@ test("the two forms wait behind a button, and a packet and a drafted report have
   const month = main.getByLabel("Month");
   const version = main.locator(".packet-form .packet-version");
   await expect(month).toHaveCount(0);
-  await expect(main.getByRole("heading", { level: 2 })).toHaveCount(0);
+  // Before the button is pressed the headings of level 2 are the list's
+  // alone: what boards commonly review stands last on the page.
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText([
+    "What boards commonly review",
+  ]);
   await open.click();
   await expect(month).toBeFocused();
   await expect(month).toHaveValue("2025-02");

@@ -1,9 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient } from "../api/client";
+import type { components } from "../api/schema";
+import { csvBytes } from "../csv";
 import {
   ADMIN,
   associationRow,
@@ -23,7 +25,36 @@ import {
   withoutBudget,
 } from "../test/statements";
 import { Associations } from "./Associations";
+import {
+  balanceSheetCsv,
+  type CsvTable,
+  checkRegisterCsv,
+  generalLedgerCsv,
+  incomeStatementCsv,
+  payablesCsv,
+  receivablesCsv,
+} from "./reportCsv";
 import { chooseView, Statements } from "./Statements";
+
+// What the page handed over when "Download CSV" was pressed, in the place
+// of a real file (docs/specs/b1-the-boards-monthly-list.md): no test makes
+// one. `fails` makes the hand-over throw.
+const handed = vi.hoisted(() => ({
+  files: [] as { name: string; bytes: Uint8Array }[],
+  fails: false,
+}));
+vi.mock("../download", () => ({
+  saveFile: (name: string, bytes: Uint8Array) => {
+    if (handed.fails) {
+      throw new Error("the browser refused the file");
+    }
+    handed.files.push({ name, bytes });
+  },
+}));
+beforeEach(() => {
+  handed.files.length = 0;
+  handed.fails = false;
+});
 
 const PAGE = `/associations/${ASSOCIATION_ID}/statements`;
 const BASE = `GET /api/associations/${ASSOCIATION_ID}`;
@@ -281,7 +312,7 @@ test("shows the balance sheet of the latest closed month, the funds side by side
   ]);
   // The page's heading, and under it no line of links and no line with the
   // association's name: the tabs, the side navigation and the header above
-  // the tabs have them. The page's links are the four tabs of the
+  // the tabs have them. The page's links are the six tabs of the
   // statements and the two of the month, and no other.
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Statements");
@@ -296,6 +327,8 @@ test("shows the balance sheet of the latest closed month, the funds side by side
     ["Income statement", `${PAGE}?period=2025-02&view=income-statement`],
     ["Owners' balances by age", `${PAGE}?period=2025-02&view=receivables`],
     ["Vendors' bills by age", `${PAGE}?period=2025-02&view=payables`],
+    ["Check register", `${PAGE}?period=2025-02&view=check-register`],
+    ["General ledger", `${PAGE}?period=2025-02&view=general-ledger`],
     ["Previous month", `${PAGE}?period=2025-01&view=balance-sheet`],
     ["Next month", `${PAGE}?period=2025-03&view=balance-sheet`],
   ]);
@@ -310,7 +343,8 @@ test("shows the balance sheet of the latest closed month, the funds side by side
     ["February 2025", "2025-02"],
     ["March 2025", "2025-03"],
   ]);
-  // The four statements are tabs, the one shown marked.
+  // The four statements and the two reports are tabs, the one shown
+  // marked.
   expect(
     within(tabs())
       .getAllByRole("link")
@@ -320,15 +354,20 @@ test("shows the balance sheet of the latest closed month, the funds side by side
     "Income statement",
     "Owners' balances by age",
     "Vendors' bills by age",
+    "Check register",
+    "General ledger",
   ]);
   expect(marked()).toEqual(["Balance sheet"]);
-  // The tabs stand right under the title, then the row of the month, and
-  // then the statement. The month's state stands in that row, a direct
-  // child of it, after the month's control, which ends in its second link.
+  // The tabs stand right under the title, then the row of the month, then
+  // the row of the button that takes the table away as a file, and then
+  // the statement. The month's state stands in the row of the month, a
+  // direct child of it, after the month's control, which ends in its
+  // second link.
   const filters = select("Month").closest(".filters");
   expect(heading.nextElementSibling).toBe(tabs());
   expect(tabs().nextElementSibling).toBe(filters);
-  expect(filters?.nextElementSibling?.className).toBe(
+  expect(filters?.nextElementSibling?.className).toBe("table-tools");
+  expect(filters?.nextElementSibling?.nextElementSibling?.className).toBe(
     "statement-view statement-balance-sheet",
   );
   const state = screen.getByText("Closed");
@@ -889,7 +928,7 @@ test("each association row links to its statements, which the app shows at its r
   expect(await screen.findByText("Nothing is owed.")).toBeTruthy();
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   // The page has no line of links: the side navigation has the
-  // associations. Its links are the four tabs of the statements and the
+  // associations. Its links are the six tabs of the statements and the
   // two of the month, each with the month and the statement shown.
   const main = screen.getByRole("main");
   expect(
@@ -901,6 +940,8 @@ test("each association row links to its statements, which the app shows at its r
     ["Income statement", `${PAGE}?period=2025-02&view=income-statement`],
     ["Owners' balances by age", `${PAGE}?period=2025-02&view=receivables`],
     ["Vendors' bills by age", `${PAGE}?period=2025-02&view=payables`],
+    ["Check register", `${PAGE}?period=2025-02&view=check-register`],
+    ["General ledger", `${PAGE}?period=2025-02&view=general-ledger`],
     ["Previous month", `${PAGE}?period=2025-01&view=payables`],
     ["Next month", `${PAGE}?period=2025-03&view=payables`],
   ]);
@@ -948,12 +989,16 @@ function renderWithBack(path = PAGE) {
   );
 }
 
-/** The four tabs, in order, with the view each has in its address. */
+/** The six tabs, in order, with the view each has in its address: the
+ * four statements, and the two reports of
+ * docs/specs/b1-the-boards-monthly-list.md. */
 const TABS: [string, string][] = [
   ["Balance sheet", "balance-sheet"],
   ["Income statement", "income-statement"],
   ["Owners' balances by age", "receivables"],
   ["Vendors' bills by age", "payables"],
+  ["Check register", "check-register"],
+  ["General ledger", "general-ledger"],
 ];
 
 /** The tabs as they should be for a month, with one view marked. */
@@ -1740,4 +1785,577 @@ test("no figure of the Statements page has a minus sign or a dollar sign, and no
       !actual(cell),
     );
   }
+});
+
+// --- The two reports and the table as a file ---------------------------------
+// (docs/specs/b1-the-boards-monthly-list.md)
+
+type RegisterData = components["schemas"]["CheckRegisterOut"];
+type LedgerData = components["schemas"]["GeneralLedgerOut"];
+
+const REGISTER_ROUTE = `${BASE}/check-register`;
+const LEDGER_ROUTE = `${BASE}/general-ledger`;
+
+// A check register of one payment from the operating account, and a
+// general ledger of one account with that line: what the two new tabs
+// draw here. Their own sheets are held by ledgerSheets.test.tsx.
+function register(label = "2025-02"): RegisterData {
+  return {
+    association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
+    period: period(label, label !== "2025-03"),
+    complete: true,
+    max_lines: 10000,
+    accounts: [
+      {
+        fund: { code: "operating", name: "Operating fund" },
+        account: { code: "1000", name: "Operating cash" },
+        bank_account: null,
+        count: 1,
+        total_cents: 105874,
+        lines: [
+          {
+            id: "01960000-0000-7000-8000-0000000000d1",
+            entry_date: `${label}-10`,
+            kind: "bank_item",
+            method: null,
+            check_number: null,
+            reference: null,
+            payee: null,
+            invoice_number: null,
+            description: null,
+            memo: "Monthly service fee",
+            amount_cents: 105874,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function ledger(label = "2025-02"): LedgerData {
+  return {
+    association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
+    period: period(label, label !== "2025-03"),
+    complete: true,
+    max_lines: 10000,
+    funds: [
+      {
+        code: "operating",
+        name: "Operating fund",
+        debit_cents: 0,
+        credit_cents: 105874,
+        accounts: [
+          {
+            code: "1000",
+            name: "Operating cash",
+            type: "asset",
+            opening_debit_cents: 200000,
+            opening_credit_cents: 0,
+            debit_cents: 0,
+            credit_cents: 105874,
+            closing_debit_cents: 94126,
+            closing_credit_cents: 0,
+            lines: [
+              {
+                id: "01960000-0000-7000-8000-0000000000d2",
+                entry_date: `${label}-10`,
+                memo: "Monthly service fee",
+                unit_label: null,
+                vendor_name: null,
+                debit_cents: 0,
+                credit_cents: 105874,
+                posted_by: "system",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** The month a request asks for. */
+function monthOf(request: Request): string {
+  return new URL(request.url).searchParams.get("period") ?? "";
+}
+
+/** The six readings of the page, each answering 200 for the month asked:
+ * the four statements as `statementRoutes` answers them, and the two
+ * reports. */
+function sixRoutes() {
+  return {
+    ...statementRoutes(),
+    [REGISTER_ROUTE]: (request: Request) =>
+      json(200, register(monthOf(request))),
+    [LEDGER_ROUTE]: (request: Request) => json(200, ledger(monthOf(request))),
+  };
+}
+
+/** The row of the button, or null where the page draws none. */
+function tools(): HTMLElement | null {
+  return document.querySelector("div.table-tools");
+}
+
+function downloadButton(): HTMLElement | null {
+  return screen.queryByRole("button", { name: "Download CSV" });
+}
+
+// protects=B1-12: the check register and the general ledger are the fifth and the sixth tab of the Statements page, with addresses as the four statements have them: the `nav` named "Statement" holds six links in a fixed order, each to its view for the month shown, exactly one of them marked; a press on a new tab asks that tab's reading for the month and nothing else; the month's two links keep the view; and no field chooses a statement;
+// fails_when=a new tab is missing, out of order or a button with no address, its address leaves the month out, names another month or view or puts the view first, no tab or two are marked for one of the six views, a view that is none of them marks another tab than the balance sheet, `chooseView` does not know one of the two or no longer answers as it did, a press on a new tab asks another reading, no reading, a reading with no month, or a second request, a link of the month loses the view, or the page has a field named "Statement";
+// no_claim=requests are stubbed; the history is the router's own, in memory.
+test("the check register and the general ledger are the fifth and the sixth tab, with addresses", async () => {
+  expect(chooseView("check-register")).toBe("check-register");
+  expect(chooseView("general-ledger")).toBe("general-ledger");
+  // Every answer of `chooseView` that was held before stands.
+  expect(chooseView(null)).toBe("balance-sheet");
+  expect(chooseView("")).toBe("balance-sheet");
+  expect(chooseView("trial-balance")).toBe("balance-sheet");
+  expect(chooseView("Payables")).toBe("balance-sheet");
+  expect(chooseView("payables")).toBe("payables");
+  expect(chooseView("receivables")).toBe("receivables");
+  expect(chooseView("income-statement")).toBe("income-statement");
+  expect(chooseView("Check-register")).toBe("balance-sheet");
+  expect(chooseView("check register")).toBe("balance-sheet");
+
+  const { seen } = stubFetch(sixRoutes());
+  const first = renderWithBack();
+  expect(await screen.findAllByText("In balance")).toHaveLength(1);
+  // Six links, in order, each with the month shown and its view.
+  expect(tabsShown()).toEqual([
+    ["Balance sheet", `${PAGE}?period=2025-02&view=balance-sheet`, "page"],
+    ["Income statement", `${PAGE}?period=2025-02&view=income-statement`, null],
+    [
+      "Owners' balances by age",
+      `${PAGE}?period=2025-02&view=receivables`,
+      null,
+    ],
+    ["Vendors' bills by age", `${PAGE}?period=2025-02&view=payables`, null],
+    ["Check register", `${PAGE}?period=2025-02&view=check-register`, null],
+    ["General ledger", `${PAGE}?period=2025-02&view=general-ledger`, null],
+  ]);
+  expect(within(tabs()).queryByRole("button")).toBeNull();
+  // No field chooses a statement: the month is the page's one field.
+  expect(screen.getAllByRole("combobox")).toEqual([select("Month")]);
+  expect(screen.queryByRole("combobox", { name: "Statement" })).toBeNull();
+  expect(screen.getByLabelText("Statement")).toBe(tabs());
+
+  // A press on each new tab asks that tab's reading with the month, and
+  // no other request.
+  let asked = seen().length;
+  await userEvent.click(tab("Check register"));
+  await screen.findByRole("heading", { level: 2, name: "Check register" });
+  expect(address()).toBe(`${PAGE}?period=2025-02&view=check-register`);
+  expect(marked()).toEqual(["Check register"]);
+  expect(seen().slice(asked)).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/check-register?period=2025-02`,
+  ]);
+  asked = seen().length;
+  await userEvent.click(tab("General ledger"));
+  await screen.findByRole("heading", { level: 2, name: "General ledger" });
+  expect(address()).toBe(`${PAGE}?period=2025-02&view=general-ledger`);
+  expect(marked()).toEqual(["General ledger"]);
+  expect(seen().slice(asked)).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/general-ledger?period=2025-02`,
+  ]);
+  // The month's state is the answer's.
+  expect(screen.getByText("Closed")).toBeTruthy();
+
+  // One step back shows the tab before.
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  await screen.findByRole("heading", { level: 2, name: "Check register" });
+  expect(marked()).toEqual(["Check register"]);
+
+  // The month's two links keep the view, and the tabs take the month.
+  expect(monthLink("Previous month").getAttribute("href")).toBe(
+    `${PAGE}?period=2025-01&view=check-register`,
+  );
+  expect(monthLink("Next month").getAttribute("href")).toBe(
+    `${PAGE}?period=2025-03&view=check-register`,
+  );
+  asked = seen().length;
+  await userEvent.click(monthLink("Next month"));
+  await screen.findByText("For March 2025");
+  expect(address()).toBe(`${PAGE}?period=2025-03&view=check-register`);
+  expect(tabsShown()).toEqual(tabsFor("2025-03", "check-register"));
+  expect(seen().slice(asked)).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/check-register?period=2025-03`,
+  ]);
+  expect(screen.getByText("Open")).toBeTruthy();
+  // The field of the month keeps the view as well.
+  await userEvent.selectOptions(select("Month"), "January 2025");
+  await screen.findByText("For January 2025");
+  expect(address()).toBe(`${PAGE}?period=2025-01&view=check-register`);
+  away(first);
+
+  // Each of the six views marks its own tab, and a view that is none of
+  // them the balance sheet.
+  for (const [asked, words] of [
+    ["balance-sheet", "Balance sheet"],
+    ["income-statement", "Income statement"],
+    ["receivables", "Owners' balances by age"],
+    ["payables", "Vendors' bills by age"],
+    ["check-register", "Check register"],
+    ["general-ledger", "General ledger"],
+    ["cash-flow", "Balance sheet"],
+    ["register", "Balance sheet"],
+  ]) {
+    const page = renderPage(`${PAGE}?period=2025-02&view=${asked}`);
+    await screen.findByRole("heading", { level: 2, name: words });
+    expect(marked(), asked).toEqual([words]);
+    expect(tabsShown(), asked).toEqual(
+      tabsFor(
+        "2025-02",
+        TABS.some(([, view]) => view === asked)
+          ? (asked ?? "")
+          : "balance-sheet",
+      ),
+    );
+    away(page);
+  }
+});
+
+// protects=B1-12: while a report loads, when it failed and where the month has no books the page says what it says for a statement, with the six tabs still there;
+// fails_when=on one of the two new tabs the page shows another text than "Loading statement…", "Could not load the statement." with "Try again", or "No books for that month.", the tabs are gone, a heading of level 2 or a table is drawn, or "Try again" does not ask the report again;
+// no_claim=requests are stubbed.
+test("a report that loads, fails or has no books says what a statement says", async () => {
+  for (const [view, route] of [
+    ["check-register", REGISTER_ROUTE],
+    ["general-ledger", LEDGER_ROUTE],
+  ] as const) {
+    let answer: ((response: Response) => void) | undefined;
+    const { seen } = stubFetch({
+      [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+      [route]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    let page = renderPage(`${PAGE}?view=${view}`);
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    expect(screen.getByText("Loading statement…")).toBeTruthy();
+    expect(tabsShown(), view).toEqual(tabsFor("2025-02", view));
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(tools()).toBeNull();
+    // It failed: the statement's alert, and "Try again" asks it again.
+    answer?.(json(500, { detail: "figure too large" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Could not load the statement. Try again");
+    expect(tabsShown(), view).toEqual(tabsFor("2025-02", view));
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(tools()).toBeNull();
+    const asked = seen().length;
+    await userEvent.click(
+      within(alert).getByRole("button", { name: "Try again" }),
+    );
+    await vi.waitFor(() => expect(seen()).toHaveLength(asked + 1));
+    expect(seen().at(-1)).toBe(
+      `GET /api/associations/${ASSOCIATION_ID}/${view}?period=2025-02`,
+    );
+    away(page);
+
+    // No books for the month.
+    stubFetch({
+      [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+      [route]: () => json(404, { detail: "not found" }),
+    });
+    page = renderPage(`${PAGE}?view=${view}`);
+    expect(await screen.findByText("No books for that month.")).toBeTruthy();
+    expect(tabsShown(), view).toEqual(tabsFor("2025-02", view));
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(tools()).toBeNull();
+    away(page);
+  }
+});
+
+/** The file each of the six tabs hands over: the report its name holds,
+ * a text of the tab that is there once it is drawn, and its rows for the
+ * month's answer. */
+const FILES: [string, string, string, (label: string) => CsvTable][] = [
+  [
+    "balance-sheet",
+    "balance-sheet",
+    "Total assets",
+    (label) => balanceSheetCsv(balanceSheet(label)),
+  ],
+  [
+    "income-statement",
+    "income-statement",
+    "Total revenue",
+    () => incomeStatementCsv(incomeStatement()),
+  ],
+  [
+    "receivables",
+    "owners-balances-by-age",
+    "Agrees with the books",
+    () => receivablesCsv(receivables()),
+  ],
+  [
+    "payables",
+    "vendors-bills-by-age",
+    "Nothing is owed.",
+    () => payablesCsv(payables()),
+  ],
+  [
+    "check-register",
+    "check-register",
+    "1 payment",
+    (label) => checkRegisterCsv(register(label)),
+  ],
+  [
+    "general-ledger",
+    "general-ledger",
+    "Opening balance",
+    (label) => generalLedgerCsv(ledger(label)),
+  ],
+];
+
+// protects=B1-11: each of the six tabs can be taken away as a file: the button "Download CSV" stands in a row of its own, directly after the row of the month and directly before the statement, and a press hands over one file, made in the page from the answer the page holds: its name says the association, the report and the month shown, its bytes are the writer's for that answer's rows, and nothing is asked of the server;
+// fails_when=on one of the six tabs the row is missing, is a child of the row of the month or of `div.statement-view`, stands elsewhere or holds anything but the button, the month's state is no longer the last child of the row of the month, a press sends a request, hands over no file or two, a name with another report or month, or bytes other than `csvBytes` gives the rows of `reportCsv.ts` for the answer shown, or the file after another month is chosen is the first month's;
+// no_claim=requests are stubbed and the hand-over is this file's own function: that a browser saves a file is held by the browser test. What each file's rows hold is held by reportCsv.test.tsx.
+test("each of the six tabs hands over the file of the answer shown, from a row of its own", async () => {
+  for (const [view, report, ready, rows] of FILES) {
+    const { seen } = stubFetch({
+      ...sixRoutes(),
+      [BALANCE_SHEET_ROUTE]: (request: Request) =>
+        json(200, balanceSheet(monthOf(request))),
+    });
+    const page = renderPage(`${PAGE}?view=${view}`);
+    await screen.findAllByText(ready);
+
+    // The row: directly after the row of the month and no child of it,
+    // directly before the statement and no child of it.
+    const row = tools() as HTMLElement;
+    expect(row, view).not.toBeNull();
+    const filters = select("Month").closest(".filters") as HTMLElement;
+    const statement = document.querySelector(".statement-view") as HTMLElement;
+    expect(row.previousElementSibling, view).toBe(filters);
+    expect(row.nextElementSibling, view).toBe(statement);
+    expect(filters.contains(row) || statement.contains(row), view).toBe(false);
+    expect(Array.from(row.children), view).toEqual([downloadButton()]);
+    expect(document.querySelectorAll("div.table-tools")).toHaveLength(1);
+    expect(filters.lastElementChild?.textContent, view).toBe("Closed");
+
+    const asked = seen().length;
+    await userEvent.click(downloadButton() as HTMLElement);
+    expect(handed.files, view).toHaveLength(1);
+    expect(handed.files[0]?.name, view).toBe(
+      `abbott-townhomes-${report}-2025-02.csv`,
+    );
+    const february = rows("2025-02");
+    expect(Array.from(handed.files[0]?.bytes ?? []), view).toEqual(
+      Array.from(csvBytes(february.columns, february.rows)),
+    );
+    expect(february.rows.length, view).toBeGreaterThan(1);
+    expect(seen(), view).toHaveLength(asked);
+    expect(screen.queryByRole("alert"), view).toBeNull();
+    handed.files.length = 0;
+    away(page);
+  }
+
+  // Another month is chosen: a press hands over that month's file. The
+  // balance sheet of March is the open month's.
+  const { seen } = stubFetch({
+    ...sixRoutes(),
+    [BALANCE_SHEET_ROUTE]: (request: Request) =>
+      json(200, balanceSheet(monthOf(request))),
+  });
+  renderPage(`${PAGE}?view=general-ledger`);
+  await screen.findByText("For February 2025");
+  await userEvent.click(monthLink("Next month"));
+  await screen.findByText("For March 2025");
+  let asked = seen().length;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files.map((file) => file.name)).toEqual([
+    "abbott-townhomes-general-ledger-2025-03.csv",
+  ]);
+  const march = generalLedgerCsv(ledger("2025-03"));
+  expect(Array.from(handed.files[0]?.bytes ?? [])).toEqual(
+    Array.from(csvBytes(march.columns, march.rows)),
+  );
+  expect(seen()).toHaveLength(asked);
+  // And another tab's file is that tab's, for the month then shown.
+  await userEvent.click(tab("Balance sheet"));
+  await screen.findByText("Total assets");
+  asked = seen().length;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files.map((file) => file.name)).toEqual([
+    "abbott-townhomes-general-ledger-2025-03.csv",
+    "abbott-townhomes-balance-sheet-2025-03.csv",
+  ]);
+  const sheet = balanceSheetCsv(balanceSheet("2025-03"));
+  expect(Array.from(handed.files[1]?.bytes ?? [])).toEqual(
+    Array.from(csvBytes(sheet.columns, sheet.rows)),
+  );
+  expect(seen()).toHaveLength(asked);
+});
+
+// protects=B1-11: the row of the button is drawn with its button and never without it, where the page shows a table that has a row to write: not while the page loads, when a read failed, with no ledger, with no books for the month, for owners' balances with no unit and for vendors' bills with nothing owed in any fund;
+// fails_when=the row or the button is drawn while the periods or a statement load, after either failed, for an association with no ledger, for a month with no books, where no unit owes or is in credit, or where no fund owes a vendor; or the row is drawn there empty;
+// no_claim=requests are stubbed; the two reports past their limit and a register with no payment are held by ledgerSheets.test.tsx.
+test("no button where the page shows no table or the table has no row", async () => {
+  const none = () => {
+    expect(tools()).toBeNull();
+    expect(downloadButton()).toBeNull();
+    expect(document.querySelector(".table-tools")).toBeNull();
+  };
+
+  // While the periods load, and then while the statement loads.
+  let answerPeriods: ((response: Response) => void) | undefined;
+  let answerStatement: ((response: Response) => void) | undefined;
+  stubFetch({
+    [PERIODS_ROUTE]: () =>
+      new Promise<Response>((resolve) => {
+        answerPeriods = resolve;
+      }),
+    [BALANCE_SHEET_ROUTE]: () =>
+      new Promise<Response>((resolve) => {
+        answerStatement = resolve;
+      }),
+  });
+  let page = renderPage();
+  expect(screen.getByText("Loading statement…")).toBeTruthy();
+  none();
+  await vi.waitFor(() => expect(answerPeriods).toBeDefined());
+  answerPeriods?.(json(200, { items: PERIODS }));
+  await vi.waitFor(() => expect(answerStatement).toBeDefined());
+  expect(tabs()).toBeTruthy();
+  none();
+  // The statement arrives: the row is there.
+  answerStatement?.(json(200, balanceSheet()));
+  expect(await screen.findAllByText("In balance")).toHaveLength(1);
+  expect(tools()?.contains(downloadButton())).toBe(true);
+  away(page);
+
+  // A statement that failed; the periods that failed; no ledger; no books
+  // for the month.
+  const states: [string, Record<string, () => Response>, string][] = [
+    [
+      "a statement that failed",
+      {
+        [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+        [BALANCE_SHEET_ROUTE]: () => json(500, { detail: "Server error" }),
+      },
+      "Could not load the statement.",
+    ],
+    [
+      "the periods that failed",
+      { [PERIODS_ROUTE]: () => json(500, { detail: "Server error" }) },
+      "Could not load the statement.",
+    ],
+    [
+      "no ledger",
+      { [PERIODS_ROUTE]: () => json(404, { detail: "not found" }) },
+      "This association has no ledger yet.",
+    ],
+    [
+      "no books for the month",
+      {
+        [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+        [BALANCE_SHEET_ROUTE]: () => json(404, { detail: "not found" }),
+      },
+      "No books for that month.",
+    ],
+  ];
+  for (const [name, routes, words] of states) {
+    stubFetch(routes);
+    page = renderPage();
+    expect(await screen.findByText(words, { exact: false }), name).toBeTruthy();
+    none();
+    away(page);
+  }
+
+  // Owners' balances with no unit: the two counts and the verdict, no
+  // table and no button.
+  const empty: ReceivablesData = {
+    ...receivables(),
+    items: [],
+    totals: {
+      days_0_30_cents: 0,
+      days_31_60_cents: 0,
+      days_61_90_cents: 0,
+      days_over_90_cents: 0,
+      owed_cents: 0,
+      prepaid_cents: 0,
+    },
+    units_owing: 0,
+    units_in_credit: 0,
+    receivable_account_cents: 0,
+    prepaid_account_cents: 0,
+  };
+  stubFetch({
+    ...statementRoutes(),
+    [RECEIVABLES_ROUTE]: () => json(200, empty),
+  });
+  page = renderPage(`${PAGE}?view=receivables`);
+  expect(
+    await screen.findByText("No unit owes and none is in credit."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
+  none();
+  away(page);
+
+  // Vendors' bills with nothing owed in any fund.
+  const nothing = payables();
+  for (const fund of nothing.funds) {
+    fund.items = [];
+    fund.totals = {
+      days_0_30_cents: 0,
+      days_31_60_cents: 0,
+      days_61_90_cents: 0,
+      days_over_90_cents: 0,
+      owed_cents: 0,
+    };
+    fund.payable_account_cents = 0;
+  }
+  stubFetch({
+    ...statementRoutes(),
+    [PAYABLES_ROUTE]: () => json(200, nothing),
+  });
+  page = renderPage(`${PAGE}?view=payables`);
+  expect(await screen.findAllByText("Nothing is owed.")).toHaveLength(2);
+  expect(screen.queryByRole("table")).toBeNull();
+  none();
+  away(page);
+
+  // One fund owes: the row is there.
+  stubFetch(statementRoutes());
+  renderPage(`${PAGE}?view=payables`);
+  await screen.findByText("Nothing is owed.");
+  expect(tools()?.contains(downloadButton())).toBe(true);
+});
+
+// protects=B1-11: where the file cannot be handed over the page says so, beside the button in its row, and nothing else on the page changes;
+// fails_when=a hand-over that throws leaves the page with no word of it, says it outside the button's row, in other words or as no alert, takes the statement's table away, sends a request, or the words stay when another tab or another month is shown;
+// no_claim=requests are stubbed and the hand-over is this file's own function, which throws; a cell the writer refuses is held on the two reports by ledgerSheets.test.tsx.
+test("a hand-over that throws is said beside the button, and the statement stays", async () => {
+  const { seen } = stubFetch(sixRoutes());
+  renderPage(`${PAGE}?view=receivables`);
+  const table = await screen.findByRole("table", {
+    name: "Owners' balances by age",
+  });
+  const before = rowTexts("Owners' balances by age", "tbody");
+  const asked = seen().length;
+  handed.fails = true;
+  await userEvent.click(downloadButton() as HTMLElement);
+  expect(handed.files).toEqual([]);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toBe("Could not make the file.");
+  expect(alert.parentElement).toBe(tools());
+  expect(alert.previousElementSibling).toBe(downloadButton());
+  expect(Array.from(tools()?.children ?? [], (part) => part.tagName)).toEqual([
+    "BUTTON",
+    "P",
+  ]);
+  expect(screen.getByRole("table", { name: "Owners' balances by age" })).toBe(
+    table,
+  );
+  expect(rowTexts("Owners' balances by age", "tbody")).toEqual(before);
+  expect(screen.getByText("Agrees with the books")).toBeTruthy();
+  expect(seen()).toHaveLength(asked);
+  // Another tab is shown: its row says nothing of the file before.
+  await userEvent.click(tab("Balance sheet"));
+  await screen.findByText("Total assets");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(downloadButton()).not.toBeNull();
 });

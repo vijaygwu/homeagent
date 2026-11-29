@@ -681,6 +681,8 @@ test("the balance sheet holds the funds side by side with a total, and a tab has
     "Income statement",
     "Owners' balances by age",
     "Vendors' bills by age",
+    "Check register",
+    "General ledger",
   ]);
   await expect(marked).toHaveText(["Balance sheet"]);
   await tabs
@@ -1000,7 +1002,7 @@ test("at 390 by 844 the two pages fit the window, and the balance sheet scrolls 
       })),
       title,
     ).toEqual({ overflow: "visible", scrolls: false, wraps: "wrap" });
-    await expect(tabs.getByRole("link")).toHaveCount(4);
+    await expect(tabs.getByRole("link")).toHaveCount(6);
     for (const box of await tabs.getByRole("link").evaluateAll((links) =>
       links.map((link) => {
         const rect = link.getBoundingClientRect();
@@ -1012,7 +1014,7 @@ test("at 390 by 844 the two pages fit the window, and the balance sheet scrolls 
         SMALL.width,
       );
     }
-    // The four do not fit one line at this width: they stand on more.
+    // The six do not fit one line at this width: they stand on more.
     expect(
       await tabs
         .getByRole("link")

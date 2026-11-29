@@ -7,6 +7,9 @@
 // (docs/specs/u5-rows-that-name-the-thing.md): a line for each month whose
 // drafted report waits for a decision, which leads to that draft, and a row
 // for every closed month, also for one that has no packet yet.
+//
+// Last on the page, where a month is closed, stands what boards commonly
+// review, for a closed month (docs/specs/b1-the-boards-monthly-list.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -16,6 +19,7 @@ import { dayInWords } from "../dates";
 import { randomKey } from "../idempotency";
 import { useSession } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
+import { BoardList } from "./BoardList";
 import { makerText, monthInWords, utcDay } from "./packetText";
 
 type PacketList = components["schemas"]["BoardPacketList"];
@@ -23,6 +27,10 @@ type PacketItem = components["schemas"]["BoardPacketItemOut"];
 type Period = components["schemas"]["PeriodOut"];
 type Payload = components["schemas"]["MakeBoardPacketPayload"];
 type Role = StaffUser["role"];
+
+// What boards commonly review is drawn by `BoardList.tsx`, which reads
+// this file for the key and the address of a packet: each of the two files
+// reads the other, and neither uses the other before a page is drawn.
 
 // The roles the server lets make a packet. The server decides; this only
 // chooses who is shown the button that opens the form.
@@ -571,6 +579,15 @@ export function BoardPackets() {
           items={packets.data.items}
           closed={closed}
         />
+        {/* Last, for an association with a closed month: what boards
+            commonly review, for a closed month. Every role sees it. */}
+        {closed.length > 0 && (
+          <BoardList
+            associationId={associationId}
+            closed={closed}
+            items={packets.data.items}
+          />
+        )}
       </>
     );
   }

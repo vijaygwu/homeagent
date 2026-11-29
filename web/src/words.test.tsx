@@ -14,6 +14,7 @@ import { App } from "./App";
 import { queryClient } from "./api/client";
 import type { components } from "./api/schema";
 import { COMMAND_NAMES, COMMAND_PHRASES } from "./commands";
+import sampleText from "./pages/board-packet-v1.sample.json?raw";
 import {
   ADMIN,
   json,
@@ -924,6 +925,110 @@ const OWNERS_BY_AGE: Schemas["ReceivablesAgingOut"] = (() => {
     })),
   };
 })();
+// The two reports of the Statements page
+// (docs/specs/b1-the-boards-monthly-list.md), each with days of its own:
+// a check and a transfer in the register, and two lines of cash in the
+// ledger. No text a person could have typed holds a digit.
+const CHECK_REGISTER: Schemas["CheckRegisterOut"] = {
+  association: ABBOTT,
+  period: period("2025-02", "28", true),
+  complete: true,
+  max_lines: 10000,
+  accounts: [
+    {
+      fund: { code: "operating", name: "Operating fund" },
+      account: { code: "1000", name: "Operating cash" },
+      bank_account: OPERATING,
+      count: 2,
+      total_cents: 2465474,
+      lines: [
+        {
+          id: id(91),
+          entry_date: "2025-02-10",
+          kind: "vendor_payment",
+          method: "check",
+          check_number: 1017,
+          reference: null,
+          payee: { id: id(92), name: "A vendor" },
+          invoice_number: "INV-A",
+          description: "A gate, mended",
+          memo: "A payment of an invoice",
+          amount_cents: 105874,
+        },
+        {
+          id: id(93),
+          entry_date: "2025-02-25",
+          kind: "interfund_transfer",
+          method: null,
+          check_number: null,
+          reference: null,
+          payee: null,
+          invoice_number: null,
+          description: null,
+          memo: "Transfer to reserve",
+          amount_cents: 2359600,
+        },
+      ],
+    },
+    {
+      fund: { code: "reserve", name: "Reserve fund" },
+      account: { code: "1500", name: "Reserve cash" },
+      bank_account: null,
+      count: 0,
+      total_cents: 0,
+      lines: [],
+    },
+  ],
+};
+const GENERAL_LEDGER: Schemas["GeneralLedgerOut"] = {
+  association: ABBOTT,
+  period: period("2025-02", "28", true),
+  complete: true,
+  max_lines: 10000,
+  funds: [
+    {
+      code: "operating",
+      name: "Operating fund",
+      debit_cents: 34700,
+      credit_cents: 105874,
+      accounts: [
+        {
+          code: "1000",
+          name: "Operating cash",
+          type: "asset",
+          opening_debit_cents: 100000,
+          opening_credit_cents: 0,
+          debit_cents: 34700,
+          credit_cents: 105874,
+          closing_debit_cents: 28826,
+          closing_credit_cents: 0,
+          lines: [
+            {
+              id: id(94),
+              entry_date: "2025-02-03",
+              memo: "A payment received",
+              unit_label: null,
+              vendor_name: null,
+              debit_cents: 34700,
+              credit_cents: 0,
+              posted_by: "system",
+            },
+            {
+              id: id(95),
+              entry_date: "2025-02-10",
+              memo: "A payment of an invoice",
+              unit_label: null,
+              vendor_name: null,
+              debit_cents: 0,
+              credit_cents: 105874,
+              posted_by: EMAIL,
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
 const statementsPage = (
   name: string,
   view: string,
@@ -1261,9 +1366,26 @@ const PAGES: Page[] = [
       [`GET ${UNDER}/periods`]: {
         items: [period("2025-01", "31", true), period("2025-02", "28", true)],
       },
+      // What the list of what boards commonly review reads
+      // (docs/specs/b1-the-boards-monthly-list.md): the bank accounts, and
+      // the packet of February, the latest closed month.
+      [`GET ${UNDER}/bank-accounts`]: { items: [BANK_ACCOUNT] },
+      [`GET /api/board-packets/${id(81)}`]: {
+        ...(JSON.parse(sampleText) as Schemas["BoardPacketOut"]),
+        id: id(81),
+        version: 1,
+      },
     },
-    ready: "The system",
-    words: ["February 2025", "Dec 1, 2026", "January 2025", "Nov 27, 2026"],
+    // The page is read once the list's table is drawn, so that the list's
+    // words are held too.
+    ready: "In the packet",
+    words: [
+      "February 2025",
+      "Dec 1, 2026",
+      "January 2025",
+      "Nov 27, 2026",
+      "Latest packet: February 2025, version 1",
+    ],
     times: 0,
   },
   {
@@ -1548,6 +1670,24 @@ const PAGES: Page[] = [
     "Nothing is owed.",
     ["As of February 28, 2025"],
   ),
+  // The two reports of docs/specs/b1-the-boards-monthly-list.md, the
+  // fifth and the sixth tab of the Statements page.
+  statementsPage(
+    "the check register",
+    "check-register",
+    "check-register",
+    CHECK_REGISTER,
+    "Transfer between funds",
+    ["For February 2025", "Feb 10, 2025", "Feb 25, 2025"],
+  ),
+  statementsPage(
+    "the general ledger",
+    "general-ledger",
+    "general-ledger",
+    GENERAL_LEDGER,
+    "Opening balance",
+    ["For February 2025", "Feb 3, 2025", "Feb 10, 2025"],
+  ),
 ];
 
 // What a stored day, a stored month or a stored time has in it: a year, a
@@ -1649,6 +1789,9 @@ test("the pages drawn are the ones the spec names", () => {
     "the income statement",
     "owners' balances by age",
     "vendors' bills by age",
+    // The two new tabs of the Statements page.
+    "the check register",
+    "the general ledger",
   ]);
   // Between them the pages show days, months and times.
   expect(PAGES.flatMap((page) => page.words).length).toBeGreaterThan(40);

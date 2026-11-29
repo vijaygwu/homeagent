@@ -1,4 +1,4 @@
-import { mkdirSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
 import {
@@ -12,9 +12,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// fifty-nine screens, ten of them in a window of 390 by 844 (`26`, `27`,
-// `32`, `36`, `37`, `41`, `46`, `47`, `55` and `61`), one under print media
-// (`45`) and the others at 1440 by 960, written to var/look/ at the top
+// sixty-five screens, twelve of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66` and `67`), two
+// under print media (`45` and `64`) and the others at 1440 by 960, written
+// to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
 // the close desk's, which its own file writes; `30` to `33` are those of
 // the association in view, `34` to `37` those of the Bills page and the
@@ -25,8 +26,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 // (docs/specs/u6-money-pages.md, U6-25), `48` to `50` those of the
 // vendors' records (docs/specs/v2-vendor-records.md, V2-32), `51` to
 // `55` those of what waits first (docs/specs/u4-what-waits-first.md,
-// U4-36), and `56` to `61` those of rows that name the thing
-// (docs/specs/u5-rows-that-name-the-thing.md, U5-28). Every photograph is
+// U4-36), `56` to `61` those of rows that name the thing
+// (docs/specs/u5-rows-that-name-the-thing.md, U5-28), and `62` to `67`
+// those of the board's monthly list
+// (docs/specs/b1-the-boards-monthly-list.md, B1-26). Every photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
 // sees it. The look is judged
@@ -36,6 +39,11 @@ import { needingAttention } from "./zz-vendor-records-file";
 // world, so that there is a packet and an approved email to photograph,
 // and it issues no command.
 const LOOK_DIR = "/repo/var/look";
+
+// The sample packet of the screens' tests. Its content answers the read of
+// a packet that is written in this file, where the list of what boards
+// commonly review reads one (photograph `59`).
+const SAMPLE_PACKET_FILE = "/repo/web/src/pages/board-packet-v1.sample.json";
 
 // The photographs, in the order they are taken, which is the order of
 // their numbers.
@@ -99,6 +107,12 @@ const NAMES = [
   "59-packets-months",
   "60-audit-log-what",
   "61-side-counts-small",
+  "62-check-register",
+  "63-general-ledger",
+  "64-general-ledger-paper",
+  "65-board-list",
+  "66-check-register-small",
+  "67-board-list-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -189,6 +203,11 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   await expect(heading("Board packets")).toBeVisible();
   const packets = page.getByRole("table", { name: "Board packets" });
   await packets.waitFor();
+  // The list under the table has its answers, so that the photograph
+  // does not show it loading.
+  await page
+    .getByRole("table", { name: "What boards commonly review", exact: true })
+    .waitFor();
   await headerShows(page, name);
   await photograph(page, "07-packets");
 
@@ -1709,6 +1728,18 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
       { ...stubMonth("2025-03", "31"), status: "open", closed_at: null },
     ],
   });
+  // The list of what boards commonly review stands last on that page
+  // (docs/specs/b1-the-boards-monthly-list.md) and reads two things more:
+  // the bank accounts, which the server answers for `assoc-001`, and the
+  // latest packet of the month it shows, February's version 2. That packet
+  // is written here and no world holds it, so its read is answered here,
+  // with the content of the sample packet.
+  await answer(page, `/api/board-packets/${STUB_ID(803)}`, {
+    ...JSON.parse(readFileSync(SAMPLE_PACKET_FILE, "utf8")),
+    id: STUB_ID(803),
+    version: 2,
+    period: february,
+  });
   await page.goto(`${under}/board-packets`);
   await expect(heading("Board packets")).toBeVisible();
   await headerShows(page, name);
@@ -1720,6 +1751,10 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   ).toHaveCount(4);
   await expect(main.locator("td.no-packet")).toHaveText("No packet yet");
   await expect(side.locator(".place-count")).toHaveCount(3);
+  // The list under the table is drawn whole, and not loading.
+  await main
+    .getByRole("table", { name: "What boards commonly review", exact: true })
+    .waitFor();
   await photograph(page, "59-packets-months");
   await page.unrouteAll({ behavior: "wait" });
 
@@ -1745,6 +1780,83 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   await main.locator(".table-card").first().waitFor();
   await expect(side.locator(".place-count")).toHaveCount(3);
   await photograph(page, "61-side-counts-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=B1-26: the founder can look at the board's monthly list as it is drawn, with the world's data in it: the check register whole; the general ledger from the top of the window, on a screen and as it prints; the Board packets page whole, with the list of what boards commonly review for February 2025; and the check register and that list on a telephone;
+// fails_when=a page does not show its heading or its tables, the list does not name the month's latest packet, the general ledger's title or the row of its button is shown under print media, the header does not show the association's name before a photograph, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only; `62` and `65` are photographed whole at 1440 wide, and `63`, `64`, `66` and `67` as the window shows them: the general ledger is some thousands of rows long, and `67` is taken with the list brought to the top of the window, since it stands last on its page.
+test("photographs the board's monthly list", async ({ page }) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const table = (text: string) =>
+    page.getByRole("table", { name: text, exact: true });
+  const list = page.getByRole("region", {
+    name: "What boards commonly review",
+    exact: true,
+  });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+  const register = `${under}/statements?period=2025-02&view=check-register`;
+
+  // The whole Statements page on the tab of the check register.
+  await page.goto(register);
+  await expect(heading("Check register", 2)).toBeVisible();
+  await table("Operating cash").waitFor();
+  await table("Reserve cash").waitFor();
+  await headerShows(page, name);
+  await photographWhole(page, "62-check-register");
+
+  // The general ledger, from the top of the window: the page is some
+  // thousands of rows long.
+  await page.goto(`${under}/statements?period=2025-02&view=general-ledger`);
+  await expect(heading("General ledger", 2)).toBeVisible();
+  await table("Operating fund").waitFor();
+  await table("Reserve fund").waitFor();
+  await headerShows(page, name);
+  await photograph(page, "63-general-ledger");
+
+  // The same under print media: the association's name, the report's
+  // heading with its lines, and its tables.
+  await page.emulateMedia({ media: "print" });
+  await expect(heading("General ledger", 2)).toBeVisible();
+  await expect(page.getByRole("main").locator("h1")).toBeHidden();
+  await expect(page.locator(".table-tools")).toBeHidden();
+  await photograph(page, "64-general-ledger-paper");
+  await page.emulateMedia({ media: "screen" });
+
+  // The whole Board packets page, with the list for February 2025.
+  await page.goto(`${under}/board-packets?period=2025-02`);
+  await expect(heading("Board packets")).toBeVisible();
+  await table("Board packets").waitFor();
+  await table("What boards commonly review").waitFor();
+  await expect(list.locator(".board-list-packet")).toHaveText(
+    /^Latest packet: February 2025, version [0-9]+$/,
+  );
+  await headerShows(page, name);
+  await photographWhole(page, "65-board-list");
+
+  // On a telephone: the check register as the window shows it, and the
+  // list brought to the top of the window.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(register);
+  await expect(heading("Check register", 2)).toBeVisible();
+  await table("Operating cash").waitFor();
+  await headerShows(page, name);
+  await photograph(page, "66-check-register-small");
+
+  await page.goto(`${under}/board-packets?period=2025-02`);
+  await expect(heading("Board packets")).toBeVisible();
+  await table("What boards commonly review").waitFor();
+  await headerShows(page, name);
+  await list.evaluate((section) => section.scrollIntoView({ block: "start" }));
+  await expect(heading("What boards commonly review", 2)).toBeInViewport();
+  await photograph(page, "67-board-list-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.

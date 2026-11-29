@@ -552,6 +552,19 @@ h1 + .filters {
   margin-top: 18px;
 }
 
+/* The tools of a table stand in a row of their own, between the row of the
+   month and the table: the button that takes the table away as a file,
+   and beside it what it says when the file could not be made
+   (docs/specs/b1-the-boards-monthly-list.md). It is a row of the staff
+   pages, as the row of the filters is, and no page's own. */
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 18px;
+}
+
 .load-more {
   margin: 0 0 18px;
 }
@@ -3286,6 +3299,72 @@ h1 + .list-note {
   color: var(--muted);
 }
 
+/* The check register and the general ledger
+   (docs/specs/b1-the-boards-monthly-list.md) are sheets of this page and
+   take its rules as they are. What a payment was for and what an entry
+   was keep room enough that they do not stand a word to a line where the
+   window is narrow: the table then scrolls inside its fund's section. */
+.statements-page .sheet .sheet-text {
+  min-width: 14rem;
+}
+
+/* A day stays on one line in both reports, and an invoice number in the
+   check register: each report is named by the class its view has. */
+.statements-page .statement-check-register .sheet td:first-child,
+.statements-page .statement-check-register .sheet td:nth-child(5),
+.statements-page .statement-general-ledger .sheet td:first-child {
+  white-space: nowrap;
+}
+
+/* --- What boards commonly review, on the Board packets page -------------- */
+
+/* The list stands last on the page, under the table of packets
+   (docs/specs/b1-the-boards-monthly-list.md). Every rule here begins with
+   the class of its section. Its table stands in a card that scrolls, as
+   every table does, and its answers are words in a cell and no pill. */
+.board-list {
+  margin-top: 32px;
+}
+
+/* The two sentences that say what the list is, and what it is not, under
+   its heading. */
+.board-list .board-list-note {
+  max-width: 78ch;
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+/* The field that chooses the month stands on a line of its own, as wide
+   as its words. */
+.board-list label {
+  width: fit-content;
+  margin: 16px 0 14px;
+}
+
+/* The line about the packet of the month chosen, above the table. */
+.board-list .board-list-packet {
+  margin: 0 0 14px;
+}
+
+/* Where a thing is in the product and whether the packet holds it keep
+   room enough that they do not stand a word to a line where the window is
+   narrow: the table then scrolls inside its card. */
+.board-list .board-list-where {
+  min-width: 15rem;
+}
+
+.board-list .board-list-held {
+  min-width: 12rem;
+}
+
+/* What stands under "In part": a quiet line of its own. */
+.board-list .board-list-more {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -3593,6 +3672,12 @@ h1 + .list-note {
      month's field is drawn as its words, with no border and no arrow; and
      an account's name is drawn as words, not as a button. */
   .trial-balance .entries-row {
+    display: none;
+  }
+
+  /* The row of a table's tools is not printed, on any page: named as
+     closely as the rule that lays it out on a screen. */
+  .table-tools {
     display: none;
   }
 

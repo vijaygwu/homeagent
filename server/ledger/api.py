@@ -2,14 +2,15 @@
 balance by fund for one month, its vendor bills with the approval and the
 payment of each and what of them waits for a person, its bank accounts, the
 reconciliation of one bank account for one month, what its cash accounts
-hold on a day, and the lines of one account in one month. Nothing here
-changes a row.
+hold on a day, the lines of one account in one month, and the check
+register and the general ledger of one month. Nothing here changes a row.
 
 The readings of docs/specs/u2-bills-and-trial-balance.md, which are the
-bills' summary, the cash and an account's entries, read no `created_at`, no
-`posted_at`, no audit entry and no date of today: every figure and every
-order comes from the stored days and amounts, so a replayed world reads
-the same on any day."""
+bills' summary, the cash and an account's entries, and the two of
+docs/specs/b1-the-boards-monthly-list.md, the check register and the
+general ledger, read no `created_at`, no `posted_at`, no audit entry and no
+date of today: every figure and every order comes from the stored days and
+amounts, so a replayed world reads the same on any day."""
 
 import datetime
 from collections.abc import Sequence
@@ -1331,3 +1332,457 @@ def account_entries(
         else None
     )
     return Status(200, {"items": items, "next_cursor": next_cursor})
+
+
+# --- The check register and the general ledger of one month -----------------------
+#
+# docs/specs/b1-the-boards-monthly-list.md. Both read, as everything in this
+# file does: neither writes a row or an audit entry or takes a lock, and no
+# figure and no order of an answer comes from a `created_at`, a `posted_at`,
+# an audit entry or a date of today. Each runs inside the company's fence
+# and filters by nothing of its own to keep companies apart.
+
+# The most lines one of the two readings holds: about twice the most lines
+# the made-up company has in a month. The limit is the statement's: the one
+# statement of each reading that reads the month's lines looks at no more
+# than one line past it, says how many it found, and returns the lines only
+# where that number is within the limit.
+MAX_REPORT_LINES = 10_000
+
+
+class PayeeOut(Schema):
+    id: UUID
+    name: str
+
+
+class CheckRegisterLineOut(Schema):
+    # The journal line's id.
+    id: UUID
+    entry_date: datetime.date
+    # The entry's kind, as stored. It is a text and no list of kinds, so
+    # that what a later command takes out of cash is sent as it is.
+    kind: str
+    # Those of the vendor's payment whose entry is the line's entry; each
+    # null where there is none.
+    method: Literal["check", "ach"] | None
+    check_number: int | None
+    reference: str | None
+    # That payment's vendor, or null.
+    payee: PayeeOut | None
+    # Those of that payment's bill, or null.
+    invoice_number: str | None
+    description: str | None
+    memo: str
+    # The amount that left the account, above zero.
+    amount_cents: int
+
+
+class CheckRegisterAccountOut(Schema):
+    fund: CodeAndNameOut
+    # The fund's cash account.
+    account: CodeAndNameOut
+    # The bank account that stands behind it, or null where none is opened.
+    bank_account: BankAccountRef | None
+    # The number of the account's lines and the sum of their amounts: the
+    # account's Credits on the trial balance of the month. Both are null
+    # where the month holds more lines than the reading shows.
+    count: int | None
+    total_cents: int | None
+    # Oldest first by the entry's day and then the line's id.
+    lines: list[CheckRegisterLineOut]
+
+
+class CheckRegisterOut(Schema):
+    association: AssociationRef
+    period: PeriodOut
+    # False where the month holds more than `max_lines` such lines: every
+    # `lines` is then empty and every `count` and `total_cents` null.
+    complete: bool
+    max_lines: int
+    # One for each fund's cash account, funds in code order, also where it
+    # has no line.
+    accounts: list[CheckRegisterAccountOut]
+
+
+class GeneralLedgerAccountOut(TrialBalanceAccountOut):
+    # The account's row of the trial balance, under the names it has there,
+    # and the account's lines of the month as its entries give them: oldest
+    # first by the entry's day and then the line's id.
+    lines: list[AccountEntryOut]
+
+
+class GeneralLedgerFundOut(Schema):
+    code: str
+    name: str
+    # Each the sum of that figure over the fund's accounts.
+    debit_cents: int
+    credit_cents: int
+    accounts: list[GeneralLedgerAccountOut]
+
+
+class GeneralLedgerOut(Schema):
+    association: AssociationRef
+    period: PeriodOut
+    # False where the month holds more than `max_lines` lines: every `lines`
+    # is then empty, and the figures are sent as they are.
+    complete: bool
+    max_lines: int
+    funds: list[GeneralLedgerFundOut]
+
+
+@dataclass(frozen=True)
+class CheckRegisterRow:
+    """One line of the check register as the statement below returns it."""
+
+    id: UUID
+    # The code of the line's account, a cash account.
+    account_code: str
+    entry_date: datetime.date
+    kind: str
+    memo: str
+    # Above zero: what left the account.
+    amount_cents: int
+    # The payment whose entry is the line's entry, with its vendor and its
+    # bill; each null where there is none.
+    method: str | None
+    check_number: int | None
+    reference: str | None
+    payee_id: UUID | None
+    payee_name: str | None
+    invoice_number: str | None
+    description: str | None
+
+
+# One statement finds the association and the month together: no row means
+# no such association, ledger or month.
+_ASSOCIATION_AND_PERIOD_SQL = """
+SELECT s.id, s.name, p.id, p.first_day, p.last_day, p.status, p.closed_at
+FROM ledger_period p
+JOIN association s ON s.id = p.association_id
+WHERE p.association_id = %s AND p.first_day = %s
+"""
+
+
+def _check_register_sql() -> str:
+    """The one statement of the check register that reads the journal.
+
+    A line is in the register when three things hold, and no other condition
+    is written: its account is a cash account of the association, by the
+    roles `CASH_ROLES` names; its amount is below zero, a credit; and its
+    entry is dated in the month, by `LINE_IN_PERIOD_SQL`. No kind of entry
+    is named. The lines carry the association's own condition: an account's
+    role is the same in every association of a company.
+
+    The statement looks at no more than the lines its first `LIMIT` allows,
+    one past the reading's limit, and says how many it found. Within the
+    limit it returns each line with that number, the payment whose entry is
+    the line's entry, and that payment's vendor and bill; past it, and for a
+    month with no line, one row that holds the number alone.
+
+    It is built when it is asked, from `LINE_IN_PERIOD_SQL` as it then is.
+    """
+    return f"""
+WITH found AS (
+  SELECT l.id, a.code, l.entry_id, e.entry_date, e.kind, e.memo, l.amount_cents
+  FROM journal_line l
+  JOIN journal_entry e ON e.id = l.entry_id
+  JOIN ledger_account a ON a.id = l.account_id
+  JOIN ledger_period p ON p.id = %s
+  WHERE l.association_id = %s
+    AND a.role = ANY(%s)
+    AND l.amount_cents < 0
+    AND {LINE_IN_PERIOD_SQL}
+  LIMIT %s
+), counted AS (
+  SELECT count(*) AS lines FROM found
+)
+SELECT c.lines, f.id, f.code, f.entry_date, f.kind, f.memo, -f.amount_cents,
+       y.method, y.check_number, y.reference, v.id, v.name,
+       b.invoice_number, b.description
+FROM counted c
+LEFT JOIN found f ON c.lines <= %s
+LEFT JOIN vendor_payment y ON y.entry_id = f.entry_id
+LEFT JOIN vendor v ON v.id = y.vendor_id
+LEFT JOIN vendor_bill b ON b.id = y.bill_id
+ORDER BY f.entry_date, f.id
+"""
+
+
+def check_register_rows(
+    association_id: UUID, period_id: UUID, limit: int
+) -> tuple[int, list[CheckRegisterRow]]:
+    """Run the one statement of the check register for a month, with the
+    most lines it may hold handed in, and return what it returned: how many
+    lines it found, which is at most one more than `limit`, and its lines,
+    oldest first by the entry's day and then the line's id. Past the limit
+    it returned no line, and none is given."""
+    params: list[Any] = [
+        period_id,
+        association_id,
+        list(CASH_ROLES.values()),
+        limit + 1,
+        limit,
+    ]
+    with connection.cursor() as cursor:
+        cursor.execute(_check_register_sql(), params)
+        rows = cursor.fetchall()
+    # The statement always returns a row: the number stands on every one.
+    found = int(rows[0][0])
+    return found, [CheckRegisterRow(*row[1:]) for row in rows if row[1] is not None]
+
+
+def _register_line_out(row: CheckRegisterRow) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "entry_date": row.entry_date,
+        "kind": row.kind,
+        "method": row.method,
+        "check_number": row.check_number,
+        "reference": row.reference,
+        "payee": (
+            None
+            if row.payee_id is None
+            else {"id": row.payee_id, "name": row.payee_name}
+        ),
+        "invoice_number": row.invoice_number,
+        "description": row.description,
+        "memo": row.memo,
+        "amount_cents": row.amount_cents,
+    }
+
+
+@router.get(
+    "/associations/{association_id}/check-register",
+    auth=StaffSessionAuth(),
+    response={200: CheckRegisterOut, 404: DetailOut, 500: DetailOut},
+)
+def check_register(
+    request: StaffRequest, association_id: UUID, params: Query[TrialBalanceParams]
+) -> Status[dict[str, Any]]:
+    """The money that left an association's cash accounts in one month:
+    every credit of a fund's cash account dated in the month, whatever
+    posted it, by account. A debit is not listed and is set off against
+    nothing, so an account's total is its Credits on the trial balance of
+    that month."""
+    year, month = (int(part) for part in params.period.split("-"))
+    with connection.cursor() as cursor:
+        cursor.execute(
+            _ASSOCIATION_AND_PERIOD_SQL, [association_id, datetime.date(year, month, 1)]
+        )
+        found = cursor.fetchone()
+    # No row: the association is not this company's, it has no ledger, or
+    # its ledger has no period for that month.
+    if found is None:
+        return Status(404, _NOT_FOUND)
+    name, period_id, first_day, last_day, status, closed_at = found[1:]
+    accounts = list(
+        Account.objects.filter(
+            association_id=association_id, role__in=CASH_ROLES.values()
+        )
+        .select_related("fund")
+        .order_by("fund__code", "code")
+    )
+    banks = {
+        bank.cash_account_id: bank
+        for bank in BankAccount.objects.filter(
+            cash_account_id__in=[account.id for account in accounts]
+        )
+    }
+    count, rows = check_register_rows(association_id, period_id, MAX_REPORT_LINES)
+    complete = count <= MAX_REPORT_LINES
+    items = []
+    for account in accounts:
+        lines = [row for row in rows if row.account_code == account.code]
+        bank = banks.get(account.id)
+        items.append(
+            {
+                "fund": {"code": account.fund.code, "name": account.fund.name},
+                "account": {"code": account.code, "name": account.name},
+                "bank_account": (
+                    None if bank is None else {"id": bank.id, "name": bank.name}
+                ),
+                "count": len(lines) if complete else None,
+                "total_cents": (
+                    sum(line.amount_cents for line in lines) if complete else None
+                ),
+                "lines": [_register_line_out(line) for line in lines],
+            }
+        )
+    body = {
+        "association": {"id": association_id, "name": name},
+        "period": period_out(first_day, last_day, status, closed_at),
+        "complete": complete,
+        "max_lines": MAX_REPORT_LINES,
+        "accounts": items,
+    }
+    if largest_magnitude(body) > MAX_SAFE_CENTS:
+        return Status(500, _TOO_LARGE)
+    return Status(200, body)
+
+
+@dataclass(frozen=True)
+class GeneralLedgerRow:
+    """One row of the general ledger's statement: an account's row of the
+    trial balance, and beside it one of the account's lines of the month,
+    or none."""
+
+    account: TrialBalanceRow
+    line: EntryLineRow | None
+
+
+# The names of what `_TRIAL_BALANCE_SQL` selects, in its order: the fields
+# of `TrialBalanceRow`. That statement gives its columns no names of their
+# own, so the common table that holds it is given these.
+_TRIAL_BALANCE_COLUMNS = (
+    "association_id, association_name, first_day, last_day, status, closed_at, "
+    "fund_code, fund_name, code, name, type, "
+    "opening_cents, debit_cents, credit_cents"
+)
+
+
+def _general_ledger_sql() -> str:
+    """The one statement of the general ledger.
+
+    It holds the trial balance's own statement whole, taken by its name, as
+    a common table, and joins the month's lines to its rows: so an answer is
+    one moment of the books, and an account's figures are the trial
+    balance's by construction. A line is in the month by
+    `LINE_IN_PERIOD_SQL`, which names the entry `e` and what holds the
+    month's first and last day `p`: here `p` is the month the common table
+    was asked for. The lines carry the association's own condition, and
+    stand under the account whose code is theirs: a code is unique in an
+    association and the same in every association of a company.
+
+    The statement looks at no more than the lines its `LIMIT` allows, one
+    past the reading's limit, and says how many it found. Within the limit
+    it returns a row for each line, and one for each account with no line;
+    past it one row for each account, and no line.
+
+    It is built when it is asked, from the two names as they then are.
+    """
+    return f"""
+WITH accounts ({_TRIAL_BALANCE_COLUMNS}) AS ({_TRIAL_BALANCE_SQL}),
+month_lines AS (
+  SELECT l.id, a.code, e.entry_date, e.memo, u.label AS unit_label,
+         v.name AS vendor_name, l.amount_cents, e.actor_type, e.actor_id
+  FROM (SELECT DISTINCT association_id, first_day, last_day FROM accounts) p
+  JOIN journal_line l ON l.association_id = p.association_id
+  JOIN journal_entry e ON e.id = l.entry_id
+  JOIN ledger_account a ON a.id = l.account_id
+  LEFT JOIN unit u ON u.id = l.unit_id
+  LEFT JOIN vendor v ON v.id = l.vendor_id
+  WHERE {LINE_IN_PERIOD_SQL}
+  LIMIT %s
+), counted AS (
+  SELECT count(*) AS lines FROM month_lines
+)
+SELECT t.*, c.lines, m.id, m.entry_date, m.memo, m.unit_label, m.vendor_name,
+       m.amount_cents, m.actor_type, m.actor_id
+FROM accounts t
+CROSS JOIN counted c
+LEFT JOIN month_lines m ON c.lines <= %s AND m.code = t.code
+ORDER BY t.fund_code, t.code, m.entry_date, m.id
+"""
+
+
+def general_ledger_rows(
+    association_id: UUID, first_day: datetime.date, limit: int
+) -> tuple[int, list[GeneralLedgerRow]]:
+    """Run the one statement of the general ledger for the month that
+    starts on `first_day`, with the most lines it may hold handed in, and
+    return what it returned: how many lines it found, which is at most one
+    more than `limit`, and its rows, funds in code order, accounts in code
+    order, and an account's lines oldest first by the entry's day and then
+    the line's id. Past the limit there is one row for each account and no
+    line. No row means no such association, ledger or period."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            _general_ledger_sql(), [association_id, first_day, limit + 1, limit]
+        )
+        rows = cursor.fetchall()
+    if not rows:
+        return 0, []
+    return int(rows[0][14]), [
+        GeneralLedgerRow(
+            account=TrialBalanceRow(*row[:14]),
+            line=None if row[15] is None else EntryLineRow(*row[15:]),
+        )
+        for row in rows
+    ]
+
+
+@router.get(
+    "/associations/{association_id}/general-ledger",
+    auth=StaffSessionAuth(),
+    response={200: GeneralLedgerOut, 404: DetailOut, 500: DetailOut},
+)
+def general_ledger(
+    request: StaffRequest, association_id: UUID, params: Query[TrialBalanceParams]
+) -> Status[dict[str, Any]]:
+    """Every account of an association's chart with its month: its row of
+    the trial balance, and under it the lines that row's Debits and Credits
+    are made of, as the account's entries give them."""
+    year, month = (int(part) for part in params.period.split("-"))
+    count, rows = general_ledger_rows(
+        association_id, datetime.date(year, month, 1), MAX_REPORT_LINES
+    )
+    # No row: the association is not this company's, it has no ledger, or
+    # its ledger has no period for that month.
+    if not rows:
+        return Status(404, _NOT_FOUND)
+    complete = count <= MAX_REPORT_LINES
+    # An account's row stands once for each of its lines: the first of each
+    # is kept, in the statement's order. Past the limit the statement
+    # returned no line, so none is dropped here.
+    accounts: dict[tuple[str, str], TrialBalanceRow] = {}
+    lines: dict[tuple[str, str], list[EntryLineRow]] = {}
+    for row in rows:
+        key = (row.account.fund_code, row.account.code)
+        accounts.setdefault(key, row.account)
+        if row.line is not None:
+            lines.setdefault(key, []).append(row.line)
+    # The figures are made by the function that makes the trial balance's.
+    try:
+        balance = build_trial_balance(list(accounts.values()))
+    except FigureTooLarge:
+        return Status(500, _TOO_LARGE)
+    labels = actor_labels(line for of_account in lines.values() for line in of_account)
+    funds = []
+    for fund in balance["funds"]:
+        fund_accounts = []
+        for account in fund["accounts"]:
+            items = []
+            for line in lines.get((fund["code"], account["code"]), []):
+                debit_cents, credit_cents = _sides(line.amount_cents)
+                items.append(
+                    {
+                        "id": line.id,
+                        "entry_date": line.entry_date,
+                        "memo": line.memo,
+                        "unit_label": line.unit_label,
+                        "vendor_name": line.vendor_name,
+                        "debit_cents": debit_cents,
+                        "credit_cents": credit_cents,
+                        "posted_by": labels[line.id],
+                    }
+                )
+            fund_accounts.append({**account, "lines": items})
+        funds.append(
+            {
+                "code": fund["code"],
+                "name": fund["name"],
+                "debit_cents": fund["debit_cents"],
+                "credit_cents": fund["credit_cents"],
+                "accounts": fund_accounts,
+            }
+        )
+    body = {
+        "association": balance["association"],
+        "period": balance["period"],
+        "complete": complete,
+        "max_lines": MAX_REPORT_LINES,
+        "funds": funds,
+    }
+    if largest_magnitude(body) > MAX_SAFE_CENTS:
+        return Status(500, _TOO_LARGE)
+    return Status(200, body)

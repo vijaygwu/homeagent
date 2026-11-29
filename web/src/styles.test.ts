@@ -1871,3 +1871,143 @@ test.each([
     }
   },
 );
+
+// --- The board's monthly list (docs/specs/b1-the-boards-monthly-list.md) ---
+
+// What the piece adds to the style sheet names one of these.
+const NAMES_THE_MONTHLY_LIST =
+  /\.(table-tools|board-list[\w-]*|statement-check-register|statement-general-ledger)(?![\w-])/;
+
+// protects=B1-18, look rule 7 and money page rule 8: the row of the button "Download CSV" is a row of the staff pages and no page's own: one rule lays it out on a screen and one rule, which names it as closely, does not display it on paper, so that neither the Statements page nor the Trial balance prints it; every rule the piece adds for the two reports begins with the Statements page's class and names no class a packet or the close desk is drawn by; every rule for the list of what boards commonly review begins with its section's class; and nothing of the piece stands in a block for a small window, writes a colour or makes an element scroll;
+// fails_when=the row of the button has no rule on paper, so that it prints, or its rule there or on a screen begins with a page's class, so that the Trial balance, whose section has no class, is not reached, or it has a second rule; the list of the money pages' classes gains a name; a rule for the check register's or the general ledger's table does not begin with `.statements-page` or names `.statement`, `.statement-fund`, `.statement-note`, `.in-balance`, a class of a packet's own page or one of the close desk's two; a rule that names a class of the list does not begin with `.board-list`; a rule of the piece stands in a block for windows under 1100px, 900px or 480px, writes a colour or declares an overflow;
+// no_claim=the style sheet is read as text; the rules of the piece are found by the classes written out here, and a rule that named none of them would not be seen: the four digests above, the test of the money pages' rules and the test of the elements that scroll hold the rest. What a browser makes of the rules is held by the browser test.
+test("the row of the button is no page's own and is not printed, and the list's rules begin with its class", () => {
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  const ofThePiece = everywhere.filter(
+    ({ selector }) =>
+      NAMES_THE_MONTHLY_LIST.test(selector) ||
+      selector === ".statements-page .sheet .sheet-text",
+  );
+
+  // The row of the button: one rule on a screen and one on paper, each of
+  // which names the row and nothing before it.
+  const tools = ofThePiece.filter(({ selector }) =>
+    /\.table-tools(?![\w-])/.test(selector),
+  );
+  expect(tools.map(({ query, selector }) => [query, selector])).toEqual([
+    ["", ".table-tools"],
+    ["print", ".table-tools"],
+  ]);
+  expect(ruleOf(".table-tools").get("display")).toBe("flex");
+  expect(ruleOf(".table-tools").get("flex-wrap")).toBe("wrap");
+  expect([...ruleOf(".table-tools", printRules())]).toEqual([
+    ["display", "none"],
+  ]);
+  // It is a class of the staff pages, as the row of the filters is, and
+  // none of the money pages': their list is as it was.
+  expect(ruleOf(".filters").get("display")).toBe("flex");
+  expect(MONEY_CLASSES).toEqual([
+    "sheet",
+    "sheet-head",
+    "sheet-line",
+    "sheet-note",
+    "sheet-section",
+    "sheet-subtotal",
+    "sheet-total",
+    "sheet-text",
+    "sheet-tabs",
+    "hang",
+    "sum-card",
+    "sum-verdict",
+    "list-count",
+    "line-counts",
+    "proof",
+  ]);
+
+  // The rules for the two reports: each begins with the Statements page's
+  // class, and each report is named by the class its view has.
+  const reports = ofThePiece.filter(({ selector }) =>
+    selector.startsWith(".statements-page"),
+  );
+  expect(reports.map(({ query, selector }) => [query, selector])).toEqual([
+    ["", ".statements-page .sheet .sheet-text"],
+    ["", ".statements-page .statement-check-register .sheet td:first-child"],
+    ["", ".statements-page .statement-check-register .sheet td:nth-child(5)"],
+    ["", ".statements-page .statement-general-ledger .sheet td:first-child"],
+  ]);
+  expect(ruleOf(".statements-page .sheet .sheet-text").get("min-width")).toBe(
+    "14rem",
+  );
+  for (const { selector } of reports.slice(1)) {
+    expect([...ruleOf(selector)], selector).toEqual([
+      ["white-space", "nowrap"],
+    ]);
+  }
+  // No rule names a report's class without the page's before it.
+  expect(
+    ofThePiece.filter(
+      ({ selector }) =>
+        /statement-(check-register|general-ledger)/.test(selector) &&
+        !selector.startsWith(".statements-page "),
+    ),
+  ).toEqual([]);
+
+  // The rules for the list: each begins with the class of its section.
+  const list = ofThePiece.filter(({ selector }) => /board-list/.test(selector));
+  expect(list.map(({ query, selector }) => [query, selector])).toEqual([
+    ["", ".board-list"],
+    ["", ".board-list .board-list-note"],
+    ["", ".board-list label"],
+    ["", ".board-list .board-list-packet"],
+    ["", ".board-list .board-list-where"],
+    ["", ".board-list .board-list-held"],
+    ["", ".board-list .board-list-more"],
+  ]);
+  for (const { selector } of list) {
+    expect(/^\.board-list( |$)/.test(selector), selector).toBe(true);
+  }
+  // Its answers are words in a cell: no rule of it names a pill.
+  for (const { selector } of list) {
+    expect(selector).not.toMatch(/\.pill\b/);
+  }
+
+  // Nothing of the piece names a class of the four groups a packet and
+  // the close desk are drawn by, stands in a block for a small window,
+  // writes a colour or makes an element scroll.
+  expect(ofThePiece).toHaveLength(2 + 4 + 7);
+  for (const { query, selector, body } of ofThePiece) {
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${selector} names ${group}`).toBe(false);
+    }
+    expect(["", "print"], selector).toContain(query);
+    // The property `white-space` is no colour.
+    expect(body.replaceAll("white-space", ""), selector).not.toMatch(
+      /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black|gr[ae]y)\b/i,
+    );
+    expect(body, selector).not.toMatch(/overflow/);
+  }
+  for (const block of mediaBlocks().filter(
+    (block) => block.query !== "print",
+  )) {
+    expect(
+      selectorsOf(block.rules).filter(([selector]) =>
+        NAMES_THE_MONTHLY_LIST.test(selector),
+      ),
+      block.query,
+    ).toEqual([]);
+  }
+  // The scan sees what it looks for.
+  expect(NAMES_THE_MONTHLY_LIST.test(".statements-page .table-tools")).toBe(
+    true,
+  );
+  expect(NAMES_THE_MONTHLY_LIST.test(".board-list .board-list-note")).toBe(
+    true,
+  );
+  expect(NAMES_THE_MONTHLY_LIST.test(".statement-fund h3")).toBe(false);
+});

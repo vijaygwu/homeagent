@@ -1288,7 +1288,11 @@ test("the packets page links to the drafted reports in every state, and its othe
       // The button that opens the form, above the table: the form waits
       // behind it, and is not drawn. January is closed and has no packet,
       // so the table stands with its five headings and January's row, and
-      // the sentence of a page with nothing to list is not shown.
+      // the sentence of a page with nothing to list is not shown. Last, the
+      // list of what boards commonly review
+      // (docs/specs/b1-the-boards-monthly-list.md), for the one closed
+      // month, which has no packet: its heading, its two sentences, its
+      // field, its line about the packet, and its table of two columns.
       [
         "Make a packet",
         [
@@ -1300,11 +1304,60 @@ test("the packets page links to the drafted reports in every state, and its othe
           "January 2025",
           "No packet yet",
         ].join(""),
+        [
+          "What boards commonly review",
+          "Things boards commonly review each month, drawn from public guidance for community associations, with where each one is in the product for the month chosen and whether that month's latest packet holds it.",
+          "This is not a statement of what any law or any association's documents ask for. A board's own counsel and documents decide that.",
+          "List for",
+          "January 2025",
+          "January 2025 has no packet yet.",
+          "A board commonly reviews",
+          "In the product",
+          "Reconciliation of the operating account",
+          "Bank reconciliation: Operating account",
+          "Reconciliation of the reserve account",
+          "Bank reconciliation: Reserve account",
+          "Actual income and expenses against the budget",
+          "Income statement",
+          "The bank's statements",
+          "Not held as a document. The lines of each statement, as they were taken in, stand under its reconciliation on the Bank page.",
+          "Income and expense statement",
+          "Income statement",
+          "Check register",
+          "Check register",
+          "General ledger",
+          "General ledger",
+          "Owners who are behind",
+          "Owners' balances by age",
+        ].join(""),
       ],
     ],
   ];
   for (const [name, packets, months, words] of states) {
-    stubFetch({ [PACKETS_ROUTE]: packets, [PERIODS_ROUTE]: months });
+    stubFetch({
+      [PACKETS_ROUTE]: packets,
+      [PERIODS_ROUTE]: months,
+      // What the list reads, where it is drawn: the bank accounts.
+      [`GET /api/associations/${ASSOCIATION_ID}/bank-accounts`]: () =>
+        json(200, {
+          items: [
+            {
+              id: "01960000-0000-7000-8000-0000000000e1",
+              name: "Operating account",
+              opened_on: "2025-01-01",
+              account: { code: "1000", name: "Operating cash" },
+              fund: { code: "operating", name: "Operating fund" },
+            },
+            {
+              id: "01960000-0000-7000-8000-0000000000e2",
+              name: "Reserve account",
+              opened_on: "2025-01-01",
+              account: { code: "1500", name: "Reserve cash" },
+              fund: { code: "reserve", name: "Reserve fund" },
+            },
+          ],
+        }),
+    });
     queryClient.setQueryData(SESSION_KEY, staff("manager"));
     const page = renderAt(
       PACKETS,
@@ -1316,6 +1369,13 @@ test("the packets page links to the drafted reports in every state, and its othe
       </Routes>,
     );
     await screen.findByText(words[0]?.split(" Read again")[0] ?? "");
+    if (name === "no packet yet") {
+      // The state that has a closed month: the list's words are read once
+      // its table is drawn.
+      await screen.findByRole("table", {
+        name: "What boards commonly review",
+      });
+    }
     const links = screen.getByRole("heading", { level: 1 })
       .nextElementSibling as HTMLElement;
     expect(links.className, name).toBe("page-links");
