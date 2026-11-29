@@ -110,6 +110,8 @@ def _one_after_the_other(
     return outs["first"]["result"], outs["second"]["result"]
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 @pytest.mark.parametrize("first", ["the post", "the close"])
 def test_close_command_and_post_race(django_db_blocker: Any, first: str) -> None:
     """protects=the balances a close stores are the balances of everything
@@ -171,6 +173,8 @@ def test_close_command_and_post_race(django_db_blocker: Any, first: str) -> None
         connection.close()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 @pytest.mark.parametrize("first", ["the reversal", "the close"])
 def test_reversal_and_close_do_not_deadlock(django_db_blocker: Any, first: str) -> None:
     """protects=a reversal and a close of the same month always both finish;

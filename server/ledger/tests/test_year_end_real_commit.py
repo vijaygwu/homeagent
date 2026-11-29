@@ -11,6 +11,7 @@ test_real_commit.py do.
 from typing import Any
 from uuid import uuid4
 
+import pytest
 from django.db import connection, transaction
 
 from actions.execute import execute
@@ -33,6 +34,8 @@ from tenancy.context import set_company
 from tenancy.models import Unit
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_openings(django_db_blocker: Any) -> None:
     """protects=two openings at once leave twelve new months;
     fails_when=24 are added, or one ends `duplicate`;
@@ -85,6 +88,8 @@ def test_concurrent_openings(django_db_blocker: Any) -> None:
         connection.close()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_year_closes(django_db_blocker: Any) -> None:
     """protects=two closes at once leave one closing entry;
     fails_when=two entries are posted;

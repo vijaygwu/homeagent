@@ -18,6 +18,7 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-django",
+    "pytest-xdist",
     "hypothesis",
     "ruff",
     "mypy",
@@ -30,6 +31,9 @@ package = false
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "homeagent.settings"
 python_files = ["test_*.py"]
+markers = [
+    "serial: cannot run beside other tests; run after them, one after another",
+]
 
 [tool.ruff.lint]
 extend-select = ["I"]

@@ -197,6 +197,8 @@ def _together(invited: Invited, clients: dict[str, ApiClient]) -> dict[str, int]
     return {name: outs[name]["result"].status_code for name in ("a", "b")}
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_activation(django_db_blocker: Any) -> None:
     """protects=one link used twice at once makes one login;
     fails_when=both uses succeed or two logins exist;

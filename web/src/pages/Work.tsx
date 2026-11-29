@@ -27,8 +27,10 @@ const KIND_TEXT: Record<Kind, string> = {
   packet_to_make: "Packets to make",
 };
 
-/** The address of the page an item is worked on: one of six, which the
- * pages read today. */
+/** The address of the page an item is worked on: one of eight, which the
+ * pages read today. A draft that waits leads to the page where it is
+ * decided: a questionnaire's to that questionnaire, a drafted report's to
+ * the drafted reports of its association. */
 export function addressOf(target: Target): string {
   const association = `/associations/${target.association_id}`;
   switch (target.page) {
@@ -44,6 +46,10 @@ export function addressOf(target: Target): string {
       return `${association}/trial-balance?period=${target.period}`;
     case "board-packets":
       return `${association}/board-packets`;
+    case "questionnaire":
+      return `/questionnaires/${target.questionnaire_id}`;
+    case "board-reports":
+      return `${association}/board-packets/reports`;
   }
 }
 

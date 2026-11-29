@@ -46,7 +46,12 @@ from django.db.models.functions import TruncDate
 
 from actions.models import Agent, Proposal
 from agents.api import emails_with_status
-from agents.models import InboundEmail, InvoiceCoding
+from agents.models import (
+    BoardReportDraft,
+    InboundEmail,
+    InvoiceCoding,
+    QuestionnaireDraft,
+)
 from ledger import bank
 from ledger.models import BankAccount, BankReconciliation, BankStatement, Period
 from ledger.status import (
@@ -114,6 +119,8 @@ class Item:
     reconciliation: str | None = None
     bank_account_id: UUID | None = None
     status: str | None = None
+    # The questionnaire a proposal's draft is of, for the page `questionnaire`.
+    questionnaire_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -189,12 +196,37 @@ def _first_proposals(scope: Scope) -> list[Item]:
             pk__in={proposal.proposed_by_agent_id for proposal in proposals}
         ).values_list("id", "name")
     )
-    # A proposal that came of an invoice email is decided in the inbox.
+    # Where each is decided, by the row of an agent that names it. A
+    # proposal that came of an invoice email is decided in the inbox, the
+    # proposal of a questionnaire's draft on that questionnaire's page, and
+    # the proposal of a drafted report on the drafted reports of its
+    # association. One that no such row names leads to the audit log.
+    ids = [proposal.id for proposal in proposals]
     of_codings = set(
-        InvoiceCoding.objects.filter(
-            proposal_id__in=[proposal.id for proposal in proposals]
-        ).values_list("proposal_id", flat=True)
+        InvoiceCoding.objects.filter(proposal_id__in=ids).values_list(
+            "proposal_id", flat=True
+        )
     )
+    questionnaires = dict(
+        QuestionnaireDraft.objects.filter(proposal_id__in=ids).values_list(
+            "proposal_id", "questionnaire_id"
+        )
+    )
+    of_reports = set(
+        BoardReportDraft.objects.filter(proposal_id__in=ids).values_list(
+            "proposal_id", flat=True
+        )
+    )
+
+    def page_of(proposal_id: UUID) -> str:
+        if proposal_id in of_codings:
+            return "invoices"
+        if proposal_id in questionnaires:
+            return "questionnaire"
+        if proposal_id in of_reports:
+            return "board-reports"
+        return "audit"
+
     return [
         Item(
             kind="proposal",
@@ -202,10 +234,14 @@ def _first_proposals(scope: Scope) -> list[Item]:
             row_id=proposal.id,
             association_id=proposal.association_id,
             title=proposal.command_name,
-            page="invoices" if proposal.id in of_codings else "audit",
+            page=page,
             agent=agents[proposal.proposed_by_agent_id],
+            questionnaire_id=questionnaires[proposal.id]
+            if page == "questionnaire"
+            else None,
         )
         for proposal in proposals
+        for page in [page_of(proposal.id)]
     ]
 
 

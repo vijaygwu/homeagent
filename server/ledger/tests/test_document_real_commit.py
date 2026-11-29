@@ -152,6 +152,8 @@ def _move_in(
     return move_in
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_payments_one_charge(django_db_blocker: Any) -> None:
     """protects=two payments at once cannot both settle the same charge;
     fails_when=applications to the charge exceed its amount;
@@ -219,6 +221,8 @@ def test_concurrent_payments_one_charge(django_db_blocker: Any) -> None:
         connection.close()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_bills_one_payment(django_db_blocker: Any) -> None:
     """Two bill_assessment calls for one unit, run at the same time in two
     real connections over one payment sitting in prepaid, apply at most the
