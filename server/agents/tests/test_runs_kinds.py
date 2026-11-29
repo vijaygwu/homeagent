@@ -468,6 +468,10 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": ["Alder Association 2", "2025-01"],
         "outcome": "needs_person",
         "started_at": before[0]["started_at"],
+        # Why it stopped: the fixture's reason.
+        "detail": _step(
+            "draft_report", "The model refused to write this month's report.", "flagged"
+        ),
     }
     assert before[1] == {
         "id": f"questionnaire-draft:{company.questionnaire_draft_id}",
@@ -476,6 +480,12 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [LENDER, "Alder Association 2"],
         "outcome": "finalized",
         "started_at": before[1]["started_at"],
+        # What it came to: the admin finalized it.
+        "detail": _step(
+            "finalize_answers",
+            [company.admin_email, _finalized(company.questionnaire_id)],
+            "done",
+        ),
     }
     # Reading it makes no agent either: the runner's own lookup, which
     # creates the agent it does not find, is not what is asked.
@@ -533,6 +543,7 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [office_name, "2025-02"],
         "outcome": "needs_person",
         "started_at": iso_utc(february.created_at),
+        "detail": _step("draft_report", MONTH_TOO_LARGE, "flagged"),
     }
     assert february.proposal_id is None
     assert items[1]["agent"] == _agent("Invoice agent")
@@ -545,6 +556,12 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [office_name, "2025-01"],
         "outcome": "pending",
         "started_at": iso_utc(january.created_at),
+        # What waits in it: the kinds of the report's statements.
+        "detail": _step(
+            "write_report",
+            ["cash", "result", "over_budget", "over_budget", "owners", "bills_waiting"],
+            "done",
+        ),
     }
     proposed_by = _proposal(january.proposal_id).proposed_by_agent_id
     assert str(proposed_by) == report_agent["id"]
@@ -555,6 +572,9 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
         "subject": [LENDER, _name(desk.association_id)],
         "outcome": "drafted",
         "started_at": iso_utc(answers.created_at),
+        # What waits in it: one answer that stands as supported, none
+        # under the other two labels, and none set aside.
+        "detail": _step("draft_answers", [1, 0, 0, 0], "done"),
     }
     assert str(answers.agent_id) == items[3]["agent"]["id"]
     # The fixture's report still has no proposal, and the company now has

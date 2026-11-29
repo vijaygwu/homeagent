@@ -21,6 +21,7 @@ from work.tests.support import (
     proposed_on,
     queue,
     target,
+    thing,
 )
 
 
@@ -157,11 +158,16 @@ def test_with_an_association_the_queue_holds_that_association_alone(
                 title="create_unit",
                 agent="Alder Agent",
                 target=target("audit"),
+                # The unit it would add, by its label.
+                thing=thing("home", home="1"),
             )
         ]
-        # The one open bill of the association asked for, as one line.
+        # The one open bill of the association asked for, as one line,
+        # which comes to that bill's amount: the other association's bill
+        # of 2,200 is not in it.
         (line,) = items_of(body, "bill_to_approve")
         assert line["count"] == 1
+        assert line["total_cents"] == 1_100
         assert line["association"] == {"id": str(asked.association_id), "name": name}
         # No email, though the fixture's waits: it belongs to no association.
         assert items_of(body, "invoice_email") == []

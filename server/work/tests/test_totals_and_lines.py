@@ -3,8 +3,10 @@ half of U4-10 of docs/specs/u4-what-waits-first.md).
 
 The board says what waits by kind, over the associations of the scope and
 the items of no association together. The queue gives the bills of a state
-as one line for each association, with how many, and every item holds nine
-names, `count` among them. Both are read over HTTP, as a page reads them.
+as one line for each association, with how many and what they come to, and
+every item holds eleven names, `count`, `thing` and `total_cents` among
+them (U5-4 of docs/specs/u5-rows-that-name-the-thing.md). Both are read
+over HTTP, as a page reads them.
 
 Nothing is imported from another test file but `support.py`: the bills in
 every state are recorded here.
@@ -51,7 +53,7 @@ from work.tests.support import (
     target,
 )
 
-# The nine names of an item, written out here.
+# The eleven names of an item, written out here.
 ITEM_NAMES = {
     "association",
     "date",
@@ -62,6 +64,8 @@ ITEM_NAMES = {
     "reconciliation",
     "count",
     "target",
+    "thing",
+    "total_cents",
 }
 BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 
@@ -112,10 +116,12 @@ def _assign(world: World, role: str, association_id: UUID) -> None:
     )
 
 
-def _line(books: Books, name: str, kind: str, count: int) -> dict[str, Any]:
+def _line(
+    books: Books, name: str, kind: str, count: int, total_cents: int
+) -> dict[str, Any]:
     """A line of bills as the queue writes one: its association, how many
-    bills it stands for, no title and no date, and the association's bills
-    of that status as its target."""
+    bills it stands for and what they come to, no title, no date and no
+    thing, and the association's bills of that status as its target."""
     return {
         "association": {"id": str(books.association_id), "name": name},
         "date": None,
@@ -128,6 +134,8 @@ def _line(books: Books, name: str, kind: str, count: int) -> dict[str, Any]:
         "target": target(
             "bills", association_id=books.association_id, status=BILL_KINDS[kind]
         ),
+        "thing": None,
+        "total_cents": total_cents,
     }
 
 
@@ -348,18 +356,24 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
     body = queue(client, scope="all")
 
     # By the association's name, which is not the order they were made in.
+    # Each line with what its bills come to: 1,100 for the one open bill,
+    # and for Birchwood Commons 1,100, 2,000 and 2,001.
     assert items_of(body, "bill_to_approve") == [
-        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_approve", 1),
-        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_approve", 3),
-        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1),
+        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_approve", 1, 1_100),
+        _line(
+            made["Birchwood Commons"], "Birchwood Commons", "bill_to_approve", 3, 5_101
+        ),
+        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100),
     ]
     # Quince Row has an approved bill and no open one: a line here, and
-    # none above.
+    # none above. The approved bills: 1,200 for each of the three, with
+    # 3,000, 3,001 and 3,002 for Acacia Terrace and 3,000 for Maple Court,
+    # and Quince Row's 5,000.
     assert items_of(body, "bill_to_pay") == [
-        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_pay", 4),
-        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_pay", 1),
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2),
-        _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1),
+        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_pay", 4, 10_203),
+        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_pay", 1, 1_200),
+        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200),
+        _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1, 5_000),
     ]
     # The kind's count is the number of bills: the sum of its lines. The
     # six paid bills, approved or not, and the fixture's paid one are in
@@ -382,10 +396,10 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
     # With one association asked for, each kind holds one line or none.
     one = queue(client, association_id=made["Maple Court"].association_id)
     assert items_of(one, "bill_to_approve") == [
-        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1)
+        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100)
     ]
     assert items_of(one, "bill_to_pay") == [
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2)
+        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200)
     ]
     quince = queue(client, association_id=made["Quince Row"].association_id)
     assert items_of(quince, "bill_to_approve") == []
@@ -505,12 +519,13 @@ def test_a_line_counts_what_the_bills_endpoint_lists(
 
 
 @pytest.mark.django_db
-def test_an_item_holds_nine_names_a_count_and_a_date_but_for_a_line(
+def test_an_item_holds_eleven_names_a_count_and_a_date_but_for_a_line(
     inbox: Inbox,
 ) -> None:
-    """protects=U4-5: a page can word every row from the same nine names,
-    and can say "and N more" from the counts of the rows it shows;
-    fails_when=an item of any kind holds another name than the nine, as
+    """protects=U4-5: a page can word every row from the same eleven names,
+    `thing` and `total_cents` among them, and can say "and N more" from the
+    counts of the rows it shows;
+    fails_when=an item of any kind holds another name than the eleven, as
     `invoice_number` or `amount_cents` sent as null; `count` is not 1 for a
     proposal, an email, a bank account, a month or a packet; a line of
     bills has a date or another item has none; or for a kind that shows all

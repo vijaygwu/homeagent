@@ -44,6 +44,7 @@ ITEM_KEYS = {
     "proposal_id",
     "error_code",
     "error_detail",
+    "thing",
 }
 
 
@@ -159,6 +160,20 @@ def test_audit_list_is_scoped_to_the_company_and_newest_first(
         "proposal_id": None,
         "error_code": "forbidden",
         "error_detail": "forbidden",
+        # A call that was denied was valid: it names the agent it would
+        # have added, the third name the world made up in this test.
+        "thing": {
+            "kind": "named",
+            "command_name": None,
+            "name": "Valid Agent 3",
+            "home": None,
+            "invoice_number": None,
+            "amount_cents": None,
+            "day": None,
+            "period": None,
+            "version": None,
+            "target": None,
+        },
     }
     assert (agent_item["actor_type"], agent_item["actor_label"]) == (
         "agent",

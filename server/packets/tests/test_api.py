@@ -74,7 +74,7 @@ def _listed(client: ApiClient, association_id: UUID | str) -> dict[str, Any]:
     response = client.get(_list_url(association_id))
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
-    assert list(body) == ["association", "items"]
+    assert list(body) == ["association", "items", "drafts_to_decide"]
     for item in body["items"]:
         assert list(item) == ITEM_KEYS
         assert list(item["period"]) == ["label", "first_day", "last_day"]

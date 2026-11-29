@@ -90,6 +90,12 @@ def test_the_list_shows_each_email_with_its_status(inbox: Inbox) -> None:
         "from_address": inbox.sender,
         "subject": "Invoice GW-P",
         "status": "proposed",
+        # What the agent found: the association it placed the email in,
+        # the vendor it matched and the amount it read. No reason.
+        "association": {"id": str(inbox.association_id), "name": "Alder Association 1"},
+        "vendor": {"id": str(inbox.vendor_id), "name": "Greenway Lawn Care"},
+        "amount_cents": 125_000,
+        "reason": None,
     }
     for status in STATUSES:
         items = listed(client, status=status)["items"]
@@ -320,6 +326,10 @@ def test_waiting_lists_the_emails_that_are_not_finished(inbox: Inbox) -> None:
         "from_address": inbox.sender,
         "subject": "Invoice GW-P",
         "status": "proposed",
+        "association": {"id": str(inbox.association_id), "name": "Alder Association 1"},
+        "vendor": {"id": str(inbox.vendor_id), "name": "Greenway Lawn Care"},
+        "amount_cents": 125_000,
+        "reason": None,
     }
     # Exactly the emails the three statuses list.
     of_three = [

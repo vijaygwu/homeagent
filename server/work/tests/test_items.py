@@ -53,6 +53,8 @@ from work.tests.support import (
     quiet_statement,
     square,
     target,
+    thing,
+    thing_target,
 )
 from world.questions import KINDS_BY_CODE
 
@@ -90,6 +92,8 @@ def test_a_pending_proposal_is_an_item(world: World) -> None:
             title="create_vendor",
             agent="Alder Agent",
             target=target("audit"),
+            # What the proposal is about: the vendor it would add.
+            thing=thing("named", name="Alder Roofing"),
         ),
         item(
             association,
@@ -97,6 +101,9 @@ def test_a_pending_proposal_is_an_item(world: World) -> None:
             title="create_unit",
             agent="Alder Agent",
             target=target("audit"),
+            # The unit it would add, by its label: the first the world
+            # made up in this test.
+            thing=thing("home", home="V1"),
         ),
     ]
     assert counts_of(body) == {**FIXTURE_COUNTS, "proposal": 2}
@@ -186,6 +193,14 @@ def test_an_email_with_a_pending_proposal_is_counted_once(inbox: Inbox) -> None:
             agent="Invoice agent",
             # The inbox on the email the coding is of.
             target=target("invoices", email_id=email_id),
+            # The bill it would record: the inbox's vendor, and the number
+            # and the amount of the email that was taken in.
+            thing=thing(
+                "bill",
+                name=inbox.vendor_name,
+                invoice_number="GW-P",
+                amount_cents=125_000,
+            ),
         )
     ]
     # The email itself is no item: the one email listed is the fixture's.
@@ -230,13 +245,15 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
     association = (association_id, _name(association_id))
 
     # One line for each state, of one bill each: the open bill and the
-    # approved one. The two paid bills are in neither.
+    # approved one, each with what its bill comes to. The two paid bills
+    # are in neither.
     assert items_of(body, "bill_to_approve") == [
         item(
             association,
             None,
             count=1,
             target=target("bills", association_id=association_id, status="open"),
+            total_cents=4_100,
         )
     ]
     assert items_of(body, "bill_to_pay") == [
@@ -245,6 +262,7 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
             None,
             count=1,
             target=target("bills", association_id=association_id, status="approved"),
+            total_cents=12_500,
         )
     ]
     assert counts_of(body) == {**FIXTURE_COUNTS, "bill_to_approve": 1, "bill_to_pay": 1}
@@ -261,6 +279,8 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
             None,
             count=2,
             target=target("bills", association_id=association_id, status="approved"),
+            # Both, once both are approved.
+            total_cents=16_600,
         )
     ]
 
@@ -566,6 +586,10 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
     lender_desk = (desk.association_id, _name(desk.association_id))
     the_office = (office.association_id, _name(office.association_id))
 
+    # The first questionnaire is of the desk's first home, the second of
+    # its second.
+    homes = {first: "101", second: "102"}
+
     def answers_item(questionnaire_id: UUID) -> dict[str, object]:
         proposal_id = answers[questionnaire_id].proposal_id
         assert proposal_id is not None
@@ -577,6 +601,13 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
             # A page of the company: the questionnaire's id, and no
             # association.
             target=target("questionnaire", questionnaire_id=questionnaire_id),
+            # The questionnaire it would finalize: its lender and its home.
+            thing=thing(
+                "questionnaire",
+                name="Larkmoor Home Loans",
+                home=homes[questionnaire_id],
+                target=thing_target("questionnaire", questionnaire_id=questionnaire_id),
+            ),
         )
 
     report_item = item(
@@ -589,6 +620,9 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         target=target(
             "board-reports", association_id=office.association_id, period="2025-01"
         ),
+        # The packet it would make: its month. The packet is not made, so
+        # it has no version and no page.
+        thing=thing("packet", period="2025-01"),
     )
     body = queue(client, scope="all")
     # Oldest first: the fixture's, which no agent's row names, then the
@@ -600,6 +634,7 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
             title="create_vendor",
             agent="Alder Agent",
             target=target("audit"),
+            thing=thing("named", name="Alder Roofing"),
         ),
         item(
             (inbox.association_id, inbox.association_name),
@@ -607,6 +642,12 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
             title="record_vendor_invoice",
             agent="Invoice agent",
             target=target("invoices", email_id=email_id),
+            thing=thing(
+                "bill",
+                name="Greenway Lawn Care",
+                invoice_number="GW-T",
+                amount_cents=125_000,
+            ),
         ),
         answers_item(first),
         report_item,
@@ -783,6 +824,67 @@ def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> Non
 
     association = (desk.association_id, "Close Desk One")
     body = queue(client, scope="all")
+
+    # What each step is about, by its command, of the desk's own rows: a
+    # bank account's month, a line of a statement, or the month.
+    def bank(account_id: UUID) -> dict[str, object]:
+        return thing_target(
+            "bank",
+            association_id=desk.association_id,
+            bank_account_id=account_id,
+            period="2025-01",
+        )
+
+    operating_month = thing(
+        "bank_month",
+        name="Operating account",
+        period="2025-01",
+        target=bank(desk.operating_account),
+    )
+    reserve_month = thing(
+        "bank_month",
+        name="Reserve account",
+        period="2025-01",
+        target=bank(desk.reserve_account),
+    )
+    things = [
+        operating_month,
+        # The fee of 15.00 the operating statement shows on the 31st.
+        thing(
+            "bank_line",
+            name="Operating account",
+            amount_cents=1_500,
+            day="2025-01-31",
+            target=bank(desk.operating_account),
+        ),
+        operating_month,
+        reserve_month,
+        # The interest of 3.00 the reserve statement shows on the 31st.
+        thing(
+            "bank_line",
+            name="Reserve account",
+            amount_cents=300,
+            day="2025-01-31",
+            target=bank(desk.reserve_account),
+        ),
+        reserve_month,
+        thing(
+            "month",
+            period="2025-01",
+            target=thing_target(
+                "trial-balance", association_id=desk.association_id, period="2025-01"
+            ),
+        ),
+    ]
+    assert [step.command_name for step in steps] == [
+        "match_bank_statement",
+        "record_bank_item",
+        "reconcile_bank_account",
+        "match_bank_statement",
+        "record_bank_item",
+        "reconcile_bank_account",
+        "close_period",
+    ]
     # Oldest first: the fixture's, which names no association, the seven
     # steps in their order, and the one made after them.
     assert items_of(body, "proposal") == [
@@ -792,6 +894,7 @@ def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> Non
             title="create_vendor",
             agent="Alder Agent",
             target=target("audit"),
+            thing=thing("named", name="Alder Roofing"),
         ),
         *[
             item(
@@ -800,8 +903,9 @@ def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> Non
                 title=step.command_name,
                 agent="Close agent",
                 target=target("close", association_id=desk.association_id),
+                thing=named,
             )
-            for step in steps
+            for step, named in zip(steps, things, strict=True)
         ],
         item(
             association,
@@ -809,6 +913,7 @@ def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> Non
             title="create_unit",
             agent="Alder Agent",
             target=target("audit"),
+            thing=thing("home", home="9"),
         ),
     ]
     # Written out once, so that the helper is not taken at its word.
