@@ -50,6 +50,7 @@ type Reconciliation = {
   deposits_in_transit: { total_cents: number; items: Item[] };
   outstanding_payments: { total_cents: number; items: Item[] };
   difference_cents: number;
+  reconciliation: { reconciled_at: string; current: boolean } | null;
 };
 
 type Account = { code: string; name: string; amount_cents: number };
@@ -152,6 +153,22 @@ function centsOf(text: string): number {
   const cents = Number(text.replace(/[(),.]/g, ""));
   return text.startsWith("(") ? -cents : cents;
 }
+
+// The short names of the months, as a day in words has them.
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 /** The whole days from a day to the month's last day. */
 function daysTo(day: string, last: string): number {
@@ -335,8 +352,8 @@ async function expectUnderTheHeader(page: Page, where: string) {
   ).toBeVisible();
 }
 
-// protects=U6-19: after `make check` the reconciliation of each bank account of the first association for February 2025 is a sum of the world's own figures: the bank's closing balance from the world's file, the four figures the endpoint sends, the adjusted bank balance their sum, and a difference of nothing; the statement's lines are counted and totalled as the world's file gives them and proved to add up; each list counts its items and says how long each has waited; and the single and the double rule are drawn where a browser computes them, over the figures alone;
-// fails_when=a figure of the sum differs from the world's file or the endpoint, the adjusted bank balance is not the closing balance plus the deposits in transit less the outstanding payments, the rows do not come to the difference shown, a count or a total of the statement differs from the world's file, the money in and the money out are exchanged, the proof is an alert or holds another balance, a list's count or an item's days differ from the endpoint's items, a rule is missing, too narrow to be drawn over the border above it, drawn across a row's label or under another row, or anything but the sign-in is sent;
+// protects=U6-19: after `make check` the reconciliation of each bank account of the first association for February 2025 is a sum of the world's own figures: the bank's closing balance from the world's file, the four figures the endpoint sends, the adjusted bank balance their sum, and a difference of nothing; the statement's lines are counted and totalled as the world's file gives them and proved to add up; each list counts its items and says how long each has waited; and the single and the double rule are drawn where a browser computes them, over the figures alone; and since the join with the one set of words, the month's state and the reconciliation's are green pills of the one table, and the day it was reconciled is the UTC day of the time the server holds, in words;
+// fails_when=a figure of the sum differs from the world's file or the endpoint, the adjusted bank balance is not the closing balance plus the deposits in transit less the outstanding payments, the rows do not come to the difference shown, a count or a total of the statement differs from the world's file, the money in and the money out are exchanged, the proof is an alert or holds another balance, a list's count or an item's days differ from the endpoint's items, a rule is missing, too narrow to be drawn over the border above it, drawn across a row's label or under another row, the pill of a closed month or of a reconciliation that stands has another class, the day beside "Reconciled" is as stored or another day than the UTC day of the server's time, or anything but the sign-in is sent;
 // no_claim=Chromium only; the admin; one association and one month; the books' side is the endpoint's own answer, which the server's tests and `verify_ledger` hold; that a rule shows is read in the widths and the styles a browser computes, and seen in the photographs.
 test("the reconciliation of both accounts is a sum of the world's figures, with its rules over the figures", async ({
   page,
@@ -424,6 +441,28 @@ test("the reconciliation of both accounts is a sum of the world's figures, with 
     await expect(
       page.locator(".sum-card").getByText("Reconciled", { exact: true }),
     ).toBeVisible();
+    // The two states are pills of the one table of states
+    // (docs/specs/u3-one-set-of-words.md): a reconciliation that stands
+    // and a closed month are green. And the day it was reconciled is the
+    // UTC day of the time the server holds, in words. That it does not move
+    // with a reader's zone is held by `web/src/words.test.tsx`, with a time
+    // chosen for it: this run has one zone and the world's time is the gate's.
+    await expect(
+      page.locator(".sum-card .reconciliation-state .pill"),
+      where,
+    ).toHaveClass("pill green");
+    await expect(page.locator(".period-status"), where).toHaveText("Closed");
+    await expect(page.locator(".period-status"), where).toHaveClass(
+      "period-status pill green",
+    );
+    const reconciledAt = answer.reconciliation?.reconciled_at ?? "";
+    const [year = "", month = "", day = ""] = reconciledAt
+      .slice(0, 10)
+      .split("-");
+    expect(Number(month), where).toBeGreaterThan(0);
+    await expect(page.locator(".sum-card .reconciled-on"), where).toHaveText(
+      `on ${MONTH_NAMES[Number(month) - 1]} ${Number(day)}, ${year}`,
+    );
 
     // The statement: its lines counted as the world's file counts them,
     // and its two totals the sums of the month's lines by their direction.
