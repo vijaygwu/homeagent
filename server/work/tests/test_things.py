@@ -563,7 +563,9 @@ def test_nothing_is_guessed_and_nothing_crosses_the_fence(
     fails the page;
     fails_when=an entry whose payload names another company's vendor has a
     thing, a name or a target, or that vendor's id stands anywhere in the
-    answer but in the payload as stored; an entry refused with
+    answer but in the payload as stored; an entry whose payload names a
+    month of another company's association has a target, or loses its
+    month; an entry refused with
     `validation_error` has a thing, also one whose payload holds a name and
     an approval whose proposal's stored payload no longer holds; a bill
     whose vendor does not exist has a name, or loses its number or its
@@ -584,6 +586,18 @@ def test_nothing_is_guessed_and_nothing_crosses_the_fence(
         "update_vendor", {"vendor_id": str(b.vendor_id), "phone": "555-0100"}, admin
     )
     assert (crossed.outcome, crossed.error_code) == ("rejected_invalid", "not_found")
+    # A month of an association of company B, named by a call of company
+    # A: not found. The month is the payload's, and the association was
+    # not read, so there is no page to lead to.
+    crossed_month = run_command(
+        "close_period",
+        {"association_id": str(b.association_ids[1]), "period": "2025-02"},
+        admin,
+    )
+    assert (crossed_month.outcome, crossed_month.error_code) == (
+        "rejected_invalid",
+        "not_found",
+    )
     # Refused as not valid: an empty payload, one that holds a name, and
     # one with a number where an id belongs.
     empty = run_command("create_vendor", {}, admin)
@@ -675,6 +689,11 @@ def test_nothing_is_guessed_and_nothing_crosses_the_fence(
     # The payload is as it was stored, and nothing else holds that id.
     assert of_crossed["payload"]["vendor_id"] == str(b.vendor_id)
     assert str(b.vendor_id) not in _outside_the_payload(of_crossed)
+    # An association's id is sent on only where the reading found that
+    # association: the month is named, and has no target.
+    of_crossed_month = entries[str(crossed_month.audit_id)]
+    assert of_crossed_month["thing"] == thing("month", period="2025-02")
+    assert str(b.association_ids[1]) not in _outside_the_payload(of_crossed_month)
     for refused in (empty, with_a_name, a_number, not_held):
         assert entries[str(refused.audit_id)]["thing"] is None, refused
     assert entries[str(with_a_name.audit_id)]["payload"]["name"] == "Named But Refused"
