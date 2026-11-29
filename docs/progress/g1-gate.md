@@ -16,8 +16,7 @@ The code is in five commits, `ff54388` to `313d784`. Every commit after `313d784
 - 2026-11-28: By command: the copies after six and then two workers, the five refused arguments, `make test JOBS=`, and `scripts/test_db.sh 4` with a session held open in one copy and again with it closed (G1-4, G1-11).
 - 2026-11-28: The runs with a temporary change, each restored: a test that ends its worker, a worker ended when its collection is done, a misspelt marker, the first test of each worker failing under `make check`, and one marked test failing (G1-9, G1-10).
 - 2026-11-28: G1-11: `make test` interrupted by `SIGINT` to the process group of make; the run's container was left up and was stopped by hand; the next `make test` exit 0. Then `make test JOBS=1`: exit 0, `2034 passed in 2621.43s`, and the cluster held `homeagent_test` and no copy.
-
-The criteria, the seven claims, the paired gates, the gate of G1-13 and the production check are added below when their runs are made.
+- 2026-11-28: The pair of gates of G1-14, both exit 0, and `make check-prod`, exit 0 in 212 seconds. Only G1-13 is left, and waits for a moment with no other gate running.
 
 ## The default: what Docker is given, the memory, and the two runs (G1-2)
 
@@ -32,7 +31,7 @@ Memory was read with `docker stats --no-stream` every 10 seconds for the whole o
 
 Both runs were made while two other projects, `homeagent-c1` and `homeagent-m4-6-2`, each ran its own server tests on the laptop, in a `tools` container that `docker ps` named before and after. So neither time is a time on a quiet laptop: see "The time".
 
-**The stop was not reached.** The run at 4 read 2,284 MiB, under half of what Docker is given, and no process was killed for memory. Over all eight runs at 4 workers that ran the first phase to its end, the highest reading was 2,527 MiB, 32 percent, in the run with the misspelt marker. Two gates at once are in G1-14. So the default stays 4, as the spec has it.
+**The stop was not reached.** The run at 4 read 2,284 MiB, under half of what Docker is given, and no process was killed for memory. Over the six runs of this project alone at 4 workers that ran the first phase to its end, the highest reading was 2,527 MiB, 32 percent, in the run with the misspelt marker. Two gates at once read 3,576 MiB together, 45 percent: G1-14. So the default stays 4, as the spec has it.
 
 ## Every run of the suite
 
@@ -47,6 +46,8 @@ Runs with no temporary change in them:
 | 9 | `make test`, interrupted on purpose (G1-11) | 16:25:56 | 130 | 44 s | 4 | `4 workers [2006 items]`, then the signal | none | not printed | not sampled |
 | 10 | `make test`, the next one | 16:27:07 | 0 | 925 s | 4 | `2006 passed in 849.18s`; `28 passed, 2006 deselected in 44.30s` | the line | 1 + 902 | 2,392 (93) |
 | 11 | `make test JOBS=1` | 16:42:46 | 0 | 2,650 s | none | `2034 passed in 2621.43s (0:43:41)` | none, by design | 0 for the check; pytest 2,621 | 1,434 (265) |
+| 12 | `make check`, in `homeagent-g1`, one of the pair (G1-14) | 17:27:58 | 0 | 1,544 s | 4 | `2006 passed in 1092.19s`; `28 passed, 2006 deselected in 49.04s` | the line | 0 + 1,151 | 3,576 (157), both projects together |
+| 13 | `make check`, in `homeagent-g1-b`, the other of the pair | 17:27:58 | 0 | 1,576 s | 4 | `2006 passed in 1088.87s`; `28 passed, 2006 deselected in 49.16s` | the line | 1 + 1,158 | in row 12's sum |
 
 Runs with a temporary change, each restored after it:
 
@@ -59,9 +60,118 @@ Runs with a temporary change, each restored after it:
 | 7 | `make test`, G1-9 (b): one marked test fails | 15:56:53 | 2 | 852 s | `2006 passed in 782.58s`; `1 failed, 27 passed, 2006 deselected in 42.63s` | not reached | 0 + 833 | 2,093 (86) |
 | 8 | `make test`, G1-10: every marker out | 16:11:14 | 0 | 871 s | `2034 passed in 832.67s`; `2034 deselected in 2.00s`, exit 5 | `server tests: 2034 collected, 2034 passed side by side, 0 passed one after another` | 0 + 842 | 2,291 (88) |
 
-In every run that reached them, ruff printed `All checks passed!` and `433 files already formatted`, mypy `Success: no issues found in 433 source files`, and the screens' part of `make test` 371 Vitest tests passed in 28 files.
+In every run that reached them, ruff printed `All checks passed!` and `433 files already formatted`, mypy `Success: no issues found in 433 source files`, and in the screens' part of `make test` 371 Vitest tests passed in 28 files.
 
-**What else was running on the laptop.** `docker ps` was read before and after every run. For runs 1 to 11 it named, each time, a `tools` container of `homeagent-c1` and one of `homeagent-m4-6-2`, each running its own project's server tests one after another; during runs 6 and 7 also the browser tests of `homeagent-c1`; and during a part of run 11 a `tools` container of `homeagent-m4-5-1`. The stack of `homeagent` itself was up throughout, at rest. So no time above is a time on a quiet laptop.
+**What else was running on the laptop.** `docker ps` was read before and after every run. For runs 1 to 11 it named, each time, a `tools` container of `homeagent-c1` and one of `homeagent-m4-6-2`, each running its own project's server tests one after another; during runs 6 and 7 also the browser tests of `homeagent-c1`; and during a part of run 11 a `tools` container of `homeagent-m4-5-1`. The stack of `homeagent` itself was up throughout, at rest. So no time above is a time on a quiet laptop. During the pair, runs 12 and 13, the same two ran their server tests, and `homeagent-m4-5-1` started its own before the end.
+
+
+## The time
+
+The bar is the server's time in the gate of G1-13: 606 seconds or less, at a moment with no other gate running. That gate has not been run yet.
+
+Every run so far shared the laptop with two or three other projects running their own tests. Under that load:
+
+| How the server's tests ran | The server's time |
+|---|---|
+| One after another, `JOBS=1` | 2,621 seconds in pytest. The record on a quieter laptop is 1,817 to 1,969 |
+| 2 workers | 1,414 seconds |
+| 4 workers, six runs | 825 to 903 seconds |
+| 4 workers, two gates at once | 1,151 and 1,159 seconds |
+
+So under one and the same load, 4 workers took a third of the time one after another took, and 2 workers a little over half. Whether 4 workers reach 606 seconds on a quiet laptop is what G1-13 measures; the runs above do not show it.
+
+## The criteria, G1-1 to G1-17
+
+Each with the command and what it printed. "The base" is `e2a9519`. N is 2,034: the base's 2,030 tests and the four of `test_gate.py`.
+
+**G1-1, the dependency: shown.**
+
+- `git diff e2a9519 -- server/pyproject.toml` adds `"pytest-xdist",` to the `dev` group, with no bound, and the three lines of `markers`, and nothing else.
+- `git diff --numstat e2a9519 -- server/uv.lock` prints `24 0`: the two packages `execnet` 2.1.2 and `pytest-xdist` 3.8.0, and `{ name = "pytest-xdist" }` in the two lists of the project's own entry. No line is removed and no other package changes.
+- The `upload-time` of the two files of `pytest-xdist` is `2025-07-01T13:30:59.346Z` and `2025-07-01T13:30:56.632Z`, and of `execnet` `2025-11-12T09:56:37.75Z` and `2025-11-12T09:56:36.333Z`: all before 2026-11-14.
+- In the rebuilt `tools` image, `uv run python -c "import xdist; print(xdist.__version__)"` printed `3.8.0`, `uv run pytest --help` lists `--no-loadscope-reorder` beside `--loadscope-reorder`, and `uv run pytest --version` printed `pytest 9.2.0`.
+
+**G1-2, the default: shown.** See "The default" below: what Docker is given, and the two runs. The run at 4 read under half of it and no process was killed, so the stop was not reached and the default is 4, as the spec has it.
+
+**G1-3, `JOBS=1` is today's run: shown.**
+
+- `make -n test` on the base and `make -n test JOBS=1` on the branch, compared with `diff`, differ in one line, the argument: `docker compose run --rm tools /repo/scripts/test_db.sh` against `… /repo/scripts/test_db.sh "1"`. The server's line is the same, character for character.
+- `make test JOBS=1`: started 16:42:46 on `85063d2`, whose code is that of `313d784`: exit 0 in 2,650 seconds. The line make ran for the server ended `&& uv run mypy . && uv run pytest`, and pytest's last line was `2034 passed in 2621.43s (0:43:41)`: N, with none failed and none skipped. After it `pg_database` held `homeagent_test`, owned by `homeagent_owner`, and no database named `homeagent_test_gw…`. No record was written and no count made; `var/test-server/` still held the three files of the run before it.
+- The collection of the branch, compared with the base's by `diff`: the base's 2,030 ids in the base's order, and between them only the four ids of `homeagent/tests/test_gate.py`, one at line 417 and three at lines 1,461 to 1,463. No test file was changed under rule 2, so there is no other difference to list.
+
+**G1-4, the copies: shown.**
+
+- After `make test` with the default (the run after the interrupt), `pg_database` held `homeagent_test`, `homeagent_test_gw0`, `gw1`, `gw2` and `gw3`, each owned by `homeagent_owner`, and the script had printed for all five `57 tables, 0 with autovacuum on, 46 with forced row-level security, 47 policies, 61 triggers, 166 table grants to homeagent_app`.
+- `docker compose run --rm tools /repo/scripts/test_db.sh 6`: exit 0, seven lines of figures, and the cluster held the template and `gw0` to `gw5`. Then `… test_db.sh 2`: exit 0, seven `DROP DATABASE`, and the cluster held the template, `gw0` and `gw1` only.
+- `… test_db.sh` with `0`, `9`, `x`, `01` and an empty argument: exit 2 each time, with `test_db: the number of workers must be one of 1 to 8, not '…'; nothing was changed`, and the three databases kept their oids. `make test JOBS=` and `make test JOBS=01`: exit 2, the same line, the same oids.
+
+**G1-5, a worker reads its own database: shown.**
+
+- `test_a_process_reads_the_database_it_must` passes outside a worker, on `homeagent_test`, and in a worker, where `-v` names it: `[gw0] [ 25%] PASSED homeagent/tests/test_gate.py::test_a_process_reads_the_database_it_must`. It passed in every whole run.
+- Three samples of `pg_stat_activity`, a minute apart, in the side-by-side phase of the first whole run, at 14:44:46, 14:45:46 and 14:46:46: one session of `homeagent_app` in each of `homeagent_test_gw0`, `gw1`, `gw2` and `gw3` every time, one of `homeagent_owner` in `gw3` the third time, and none in `homeagent_test`.
+
+**G1-6, the count: shown.** `test_the_count_holds_what_passed_to_what_was_collected` passes the two runs the criterion names and refuses each of its nine cases, and more: see the test. By command, every whole side-by-side run printed the count's line with N of 2,034: see "Every run of the suite". `make test JOBS=1` passed 2,034 too.
+
+**G1-7, the gate's lines: shown.** `test_the_lines_that_run_pytest_hold_their_options_and_no_other` reads the three files. By command: `grep -c -E '^name = "(pytest-rerunfailures|pytest-retry|flaky|pytest-randomly|pytest-random-order|pytest-order)"' server/uv.lock` printed `0`. `git diff e2a9519 -- server` adds no line that holds `pytest.skip`, `mark.skip`, `skipif`, `xfail` or `importorskip`. It does add six lines that hold the word "skip": they are in the count and its test, and name the element the count refuses.
+
+**G1-8, the marker: shown.** `test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker` reads every Python file under `server/`. By command, `uv run pytest --collect-only -q -m serial` printed the 28 tests of the table and no other, and `28/2034 tests collected (2006 deselected)`.
+
+**G1-9, a failure fails the gate: shown, all four.** Each with a hook added to `server/conftest.py` for the one run and taken out after it; the tree was clean before and after each.
+
+- (a) The first test each worker runs fails in its call. `make check`: exit 2, `4 failed, 2002 passed in 845.24s`. The four messages read `G1-9 (a): the first test of gw0 fails on purpose`, and the same for `gw1`, `gw2` and `gw3`, each once. The log ends `make[1]: *** [test] Error 1`, `make: *** [check] Error 2`, and holds no line of `scripts/check_full_world.sh`.
+- (b) One marked test, `packets/tests/test_real_commit.py::test_concurrent_packets`, fails. `make test`: exit 2. The first phase: `2006 passed in 782.58s`. The second: `1 failed, 27 passed, 2006 deselected in 42.63s`. The count was not reached.
+- (c) A test, `accounts/tests/test_signin.py::test_login_me_logout`, ends its worker's process with `os._exit(1)`. `make test`: exit 2, in 34 seconds. `worker 'gw1' crashed while running 'accounts/tests/test_signin.py::test_login_me_logout'`, `xdist: worker gw1 crashed and worker restarting disabled`, `1 failed, 24 passed in 12.54s`. No worker was started in its place: the log holds no "replacing crashed worker".
+- (d) The worker `gw1` is ended when its collection is done, before it reports it, so before any test is handed out. `make test`: exit 2, in 69 seconds. **The count stopped it, and not pytest's own exit.** The first phase printed `worker gw1 crashed and worker restarting disabled` and `no tests ran in 4.13s`, and pytest exited 0, so the script went on; the second phase ran, `28 passed, 2006 deselected in 44.50s`; and the count printed `server tests: REFUSED: 2034 tests were collected, and 0 passed side by side and 28 one after another`. Whether pytest exits 0 here depends on whether another worker had reported its collection by then; one had.
+
+**G1-10, the second phase: shown, with two differences in what is printed.**
+
+- In every whole run the second phase ran 28: `28 passed, 2006 deselected`. The first phase does not print "28 deselected": under xdist the workers deselect, and the process that prints knows only what they collected. Its line is `4 workers [2006 items]`, which is N less 28, and then `2006 passed`.
+- With every marker taken out and the part of the fourth test that asks for them switched off, both for the one run: `make test` exit 0. `4 workers [2034 items]`, `2034 passed in 832.67s`; the second phase `2034 deselected in 2.00s`, exit 5; the script printed `no test is marked serial`; and the count `server tests: 2034 collected, 2034 passed side by side, 0 passed one after another`. The 28 thread tests passed beside the others in that run.
+- A marker misspelt `@pytest.mark.serail` in `packets/tests/test_real_commit.py`: `make test` exit 2. The first phase ended with an error for each worker, `ERROR collecting packets/tests/test_real_commit.py`, `'serail' not found in `markers` configuration option`, and with the fourth test of `test_gate.py` failed: `1 failed, 2005 passed, 4 errors in 819.97s`. The second phase and the count were not reached. It did not stop at once, as the criterion's words suggest: under xdist an error in a worker's collection does not interrupt the run, so the other tests ran first. The collection of step 2 passed, since it has no `--strict-markers`.
+
+**G1-11, an interrupted run: shown.**
+
+- `make test` was started in a process group of its own and, 20 seconds after pytest printed `4 workers [2006 items]`, sent `SIGINT` with `kill -INT -- -<group>`, as a terminal sends Ctrl-C, but with no terminal. `make` exited 130 at once, with `make: *** [test] Error 130`.
+- `docker compose ps -a` then showed the run's container still up, `homeagent-g1-tools-run-3808625fb0a3  running`, with one session of `homeagent_app` in each of the four copies: the signal reached make and the Compose client, and not the tests in the container.
+- With it up, `scripts/test_db.sh 4` exited 1 with Postgres's message and the script's line, for `homeagent_test_gw0`. The container was stopped with `docker stop homeagent-g1-tools-run-3808625fb0a3`, exit 0 in 3 seconds, and was gone from `docker compose ps -a`.
+- The next `make test`: exit 0 in 925 seconds, with the count's line, and the cluster then held the template and `gw0` to `gw3`.
+- Without a run of the suite: with `SELECT pg_sleep(45)` held open by hand as `homeagent_owner` in `homeagent_test_gw1`, `scripts/test_db.sh 4` exited 1 and printed `ERROR:  database "homeagent_test_gw1" is being accessed by other users`, `DETAIL:  There is 1 other session using the database.` and `test_db: a session is still in that database. Stop the tools container an earlier run left (`docker compose ps -a` names it, `docker stop <its name>` ends it), and run again. This script ends no session itself.` With the session closed it exited 0 and made the four copies.
+
+**G1-12, every run agrees: shown for the five runs made so far.** Runs 1, 2, 10, 12 and 13 of "Every run of the suite" are the side-by-side runs of the whole suite with no temporary change in them. Each ended with exit 0 and `server tests: 2034 collected, 2006 passed side by side, 28 passed one after another`. No such run failed. The sixth is the gate of G1-13.
+
+
+**G1-13, the time: not run yet.** It needs a moment with no other gate running on the laptop, and there has been none since the build began.
+
+
+**G1-14, a pair of gates: shown.** `make check` with the default in both worktrees, both at `b0b1b42`, both started at 17:27:58 by one script. Both exit 0.
+
+| Worktree and project | Wall | pytest's own lines | The count's line | The server's time |
+|---|---|---|---|---|
+| `homeagent-g1` | 1,544 s | `2006 passed in 1092.19s (0:18:12)`; `28 passed, 2006 deselected in 49.04s` | `server tests: 2034 collected, 2006 passed side by side, 28 passed one after another` | 1,151 s: the copies 0, `scripts/test_server.sh` 1,151 |
+| `homeagent-g1-b` | 1,576 s | `2006 passed in 1088.87s (0:18:08)`; `28 passed, 2006 deselected in 49.16s` | the same line | 1,159 s: the copies 1, `scripts/test_server.sh` 1,158 |
+
+The memory of both projects together, sampled as in G1-2: 157 samples, and a highest sum of 3,576 MiB, the two `tools` containers 3,104 and the two databases 473. That is 45 percent of what Docker is given. All the containers Docker ran read 5,028 MiB at that moment and 5,317 MiB at their highest in the run, which is 67 percent: two other projects ran their own server tests for the whole of it, and a third started before its end. Each of the two gates then counted 371 Vitest tests in 28 files, the checks of the six scripts, and `29 passed` in Playwright. In the second worktree the build ran `git checkout --detach b0b1b42`, `make check` and `make down`, exit 0, and nothing else; its first gate there also installed the screens' packages, which is in its wall time and not in its server's time.
+
+**G1-15, the production image: shown.** `make check-prod` on `b0b1b42`, whose code is that of `313d784`, with a clean tree: exit 0 in 212 seconds, started 18:01:07, under `homeagent-g1-prod`. The image check passed, which holds that the image has no pytest, no `tests` folder and no `conftest.py`. The three loads ended `load_demo: all 55 steps ran; the company gained 25120 audit entries`, then `28`, then `0`. `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and December 2025 of `assoc-002`; `assoc-002 2025: all 6 checks hold`; `268 documents and 3083 sections are in the database as written`; the database held what the script asks; the probe's five lines each said `probe: ok`; and the browser test ended `1 passed`. These are the lines `docs/progress/m4-agent-4.md` records for `main`. Afterwards no container and no volume of `homeagent-g1-prod` was left, and the development project's containers were the same as before. A first run of it, at 17:54, ran to its last line too, and its exit was lost to a slip in the builder's shell, so it is not counted and the run was made again.
+
+**G1-16, the rows: shown.** See "The rows proposed for `CLAUDE.md`".
+
+**G1-17, the scope: shown.** `git diff --stat e2a9519` names 23 paths, all of the spec's table: the `Makefile`; `scripts/test_db.sh` and `scripts/test_server.sh`; `server/conftest.py`, `server/pyproject.toml` and `server/uv.lock`; `server/homeagent/tests/gate_count.py` and `test_gate.py`; the thirteen test files; and this file and decision log `0051`. In the thirteen files the diff adds 45 lines and removes none: the marker and its comment for each of the twenty functions, and `import pytest` in the five files that lacked it. In the `Makefile` only the target `test` and the comment above it changed, and in `server/conftest.py` the docstring, two imports, the name of the test database, the function that says which database a process must use, the hook and the guard; nothing of `build_company` or `two_companies`.
+
+## The seven claims the spec had the build verify
+
+None proved false. The sixth holds as it is worded, and the way it was shown turned up the difference recorded under "Where the code differs from the spec's Current State".
+
+| # | Claim | How it came out |
+|---|---|---|
+| 1 | `PYTEST_XDIST_WORKER` is set before the hook runs in a worker; changing `NAME` there moves every later connection, of every alias and every thread; pytest-django adds no suffix of its own | **Holds.** The first test of `test_gate.py`, run in a worker (`uv run pytest -n 2 … -v homeagent/tests/test_gate.py`, which printed `[gw0] … PASSED … test_a_process_reads_the_database_it_must`), read `homeagent_test_gw0` from `current_database()` on `default`, on `owner` and on both of a second thread's connections. The three samples of `pg_stat_activity` in the first whole run found sessions in `homeagent_test_gw0` to `gw3` and none in `homeagent_test` (G1-5). In the image, `xdist/remote.py` sets the variable at line 417 and makes pytest's configuration at line 420. Breaks 1 to 5 show that the test and the guard see each part of the pointing. |
+| 2 | pytest exits 5 when `-m` leaves no test | **Holds.** By hand on two folders that hold no marked test, `uv run pytest --strict-markers -m serial --junitxml=… tenancy accounts` printed `70 deselected in 0.15s` and exited 5. In the run of G1-10 with every marker out, the second phase printed `2034 deselected in 2.00s`, the script `no test is marked serial`, and the count took the first record alone. |
+| 3 | A worker that dies ends the run as the source reads: with a failed test when it had one in hand, and with no failure of pytest's own when it had none | **Holds, both ways.** G1-9 (c): `worker 'gw1' crashed while running 'accounts/tests/test_signin.py::test_login_me_logout'`, `1 failed, 24 passed`, `xdist: worker gw1 crashed and worker restarting disabled`, and pytest exited 1. G1-9 (d): `worker gw1 crashed and worker restarting disabled`, `no tests ran in 4.13s`, and pytest exited 0, so the script went on to the second phase, and the count refused the run. `dsession.py` in the image reads as the spec says. |
+| 4 | `--junitxml` holds one test case for every test of every worker, with its time | **Holds** in every whole run: the count found 2,006 test cases in the first record and 28 in the second, or 2,034 and none, each once. A test case reads `<testcase classname="actions.tests.test_concurrency" name="test_concurrent_same_key" time="2.134" />`. |
+| 5 | The locked pytest-xdist works with pytest 9.2.0 and pytest-django 4.14.0, and its `--help` lists `--no-loadscope-reorder` | **Holds.** pytest's header reads `plugins: xdist-3.8.0, anyio-4.16.0, hypothesis-6.170.17, django-4.14.0, Faker-40.63.0` under `pytest-9.2.0`, and `uv run pytest --help` lists the option (G1-1). |
+| 6 | Under `--dist loadfile --no-loadscope-reorder` each worker runs its files in the order collected, and a file's tests in the order collected | **Holds as worded.** By hand: `uv run pytest -n 4 --dist loadfile --no-loadscope-reorder --max-worker-restart 0 --strict-markers -m "not serial" -v tenancy accounts`, 70 tests of 9 files, `70 passed`. A script held the `-v` lines to the collection of the same two folders: on each worker the files came in the order in which the collection first names them, each file whole and in one worker, and a file's tests in the order collected. `gw0` ran `tenancy/tests/test_associations.py`; `gw1` `test_context.py` and then `accounts/tests/test_signin.py`; `gw2` `test_fence.py`, `test_cursor.py`, `test_real_commit.py`, `test_rls_helpers.py` and `accounts/tests/test_settings.py`; `gw3` `accounts/tests/test_bootstrap.py`. "The order collected" is not file by file, though, and that is the difference recorded above. |
+| 7 | Several workers may write `__pycache__`, `server/.pytest_cache` and `server/.hypothesis` at once without harm | Not shown yet: it is the gate of G1-13, which starts with none of the three. Every run so far started with all three there, and none was harmed.
+ |
 
 ## Where the code differs from the spec's "Current State"
 
@@ -185,3 +295,17 @@ Three things about the script's own first pass, which is kept in `var/g1-build/b
 > | `make check` | The merge gate: `make types`, fails if either generated file is untracked or differs from its committed copy, then `make test`, with the server's tests side by side in 4 workers unless `JOBS` says otherwise (`make check JOBS=6`), then `scripts/check_full_world.sh`, then `scripts/check_month_close.sh`, then `scripts/check_invoice_inbox.sh`, then `scripts/check_documents.sh`, then `scripts/check_lender_questionnaire.sh`, then `scripts/check_board_report.sh`, then the Playwright tests in the `e2e` service. `make check JOBS=1` is the same gate with the server's tests one after another, exactly as before; where a test fails side by side it is used for a merge only when the founder says so, and the finding stays open. It calls no model and needs no API key. … |
 
 The four sentences the spec asks for are in the row of `make test`: a failure side by side is a finding and is never run again; `JOBS=1` runs the tests one after another, exactly as before; a test may be marked `serial` only with its reason beside it; and a skipped test fails the side-by-side gate and would pass with `JOBS=1`.
+
+## Deviations
+
+From the spec, and from the brief of this run. None changes what a criterion asks; each is said where it bears on one.
+
+1. **The lock was written in a container of the `tools` service**, and not with the `docker run` of M0 the spec points at: decision log `0051`, item 1. It is a one-off container with the uv the Dockerfile pins, 0.9.30.
+2. **The line about a session is not printed for a refused drop of `homeagent_test` itself**, since the spec keeps that line of the script unchanged: decision log `0051`, item 5.
+3. **G1-10 expects two things that xdist does not print or do.** The first phase prints no "28 deselected", and a misspelt marker does not stop the first phase at once: it fails it at its end. Both are under the criterion, with what was printed.
+4. **"On the last commit".** G1-3 and G1-15 ask for a run on the last commit. Each run is recorded in this file, so a commit follows it. Every commit after `313d784` changes this file and decision log `0051` alone, which no run reads: `git diff --stat 313d784 HEAD` names those two files. Each run's commit is in its row.
+5. **G1-11's interrupt had no terminal.** `SIGINT` was sent to the process group of `make` with `kill`, from a shell with job control. What Ctrl-C does in a terminal, where Compose gives the container a terminal of its own, was not tried.
+6. **G1-9 (d) ended the worker before it reported its collection**, which is the one way to be sure that no test had been handed out. Whether pytest then exits 0 or 5 depends on whether another worker had reported; in the run made, one had, and pytest exited 0.
+7. **Two commands on the host that were not to be there.** Early in the run, while reading the code, the builder's shell twice started the laptop's own `python3`: once with an empty program on its standard input, and once with `--version`. Neither ran any code of the project, read a file or wrote one. Every Python command of the build itself ran in the `tools` service. The scripts the build wrote for its own use, on the host, are shell, `awk` and `perl`.
+8. **The break script's first pass** wrote "not caught" for three breaks that were caught or that had failed for another reason: see "The deliberate breaks". They were made again.
+9. **The time before was not measured**, as the spec says: no gate was run on the base. On this laptop, on this day, with two to three other projects running their own tests, `make test JOBS=1` took 2,621 seconds in pytest, against the 1,817 to 1,969 of the record.
