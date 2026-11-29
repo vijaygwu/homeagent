@@ -29,7 +29,7 @@ const TABS: [string, string][] = [
   ["Bank", "bank"],
   ["Close", "close"],
   ["Statements", "statements"],
-  ["Packets", "board-packets"],
+  ["Board packets", "board-packets"],
   ["Owners", "owners"],
   ["Documents", "documents"],
 ];

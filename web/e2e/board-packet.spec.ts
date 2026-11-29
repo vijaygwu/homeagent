@@ -155,7 +155,7 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await row.getByRole("link", { name, exact: true }).click();
   await page
     .getByRole("navigation", { name: "Association", exact: true })
-    .getByRole("link", { name: "Packets", exact: true })
+    .getByRole("link", { name: "Board packets", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Board packets" }),
@@ -279,7 +279,7 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   // Version 2, with the same note.
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Packets", exact: true })
+    .getByRole("link", { name: "Board packets", exact: true })
     .click();
   await expect(
     page.getByRole("table", { name: "Board packets" }),
@@ -293,7 +293,7 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   // Version 3, with no note: the section is not there.
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Packets", exact: true })
+    .getByRole("link", { name: "Board packets", exact: true })
     .click();
   await expect(
     page.getByRole("table", { name: "Board packets" }),
@@ -309,7 +309,7 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   // The list holds the three, the highest version first. Open version 1.
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Packets", exact: true })
+    .getByRole("link", { name: "Board packets", exact: true })
     .click();
   const listed = page
     .getByRole("table", { name: "Board packets" })

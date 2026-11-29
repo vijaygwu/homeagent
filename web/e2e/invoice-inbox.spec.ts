@@ -79,13 +79,13 @@ test("a manager approves the agent's coding and finds the bill", async ({
   await expect(rows).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
   const statuses = rows.locator(`td:nth-child(${INBOX_STATUS_COLUMN + 1})`);
-  await expect(statuses.filter({ hasText: /^Proposed$/ })).toHaveCount(1);
+  await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(1);
   await expect(statuses.filter({ hasText: /^Needs a person$/ })).toHaveCount(2);
 
   // Open the proposed one: the body and the proposed association, vendor
   // and amount are shown.
   const proposed = rows.filter({
-    has: page.getByRole("cell", { name: "Proposed", exact: true }),
+    has: page.getByRole("cell", { name: "To decide", exact: true }),
   });
   await proposed.getByRole("button").click();
   const detail = page.locator(".inbox-detail");
@@ -100,7 +100,7 @@ test("a manager approves the agent's coding and finds the bill", async ({
   await expect(field("Amount")).toHaveText("1,250.00");
   await expect(field("Invoice number")).toHaveText(INVOICE_NUMBER);
   await expect(field("Proposed by")).toHaveText("Invoice agent");
-  await expect(field("Status")).toHaveText("Proposed");
+  await expect(field("Status")).toHaveText("To decide");
 
   // Approve it: its status is Approved, beside the list and in it, and
   // nothing more is offered.
@@ -111,7 +111,7 @@ test("a manager approves the agent's coding and finds the bill", async ({
     detail.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
   await expect(statuses.filter({ hasText: /^Approved$/ })).toHaveCount(1);
-  await expect(statuses.filter({ hasText: /^Proposed$/ })).toHaveCount(0);
+  await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
   expect(posted).toEqual(["approve_proposal"]);
 
   // The bills page of `assoc-001` lists that invoice as Open.
@@ -145,7 +145,9 @@ test("a manager approves the agent's coding and finds the bill", async ({
     await expect(bills).not.toHaveCount(shown);
   }
   await expect(bill).toHaveCount(1);
-  await expect(bill.locator("td").nth(BILL_STATUS_COLUMN)).toHaveText("Open");
+  await expect(bill.locator("td").nth(BILL_STATUS_COLUMN)).toHaveText(
+    "To approve",
+  );
   await expect(
     bill.getByRole("cell", { name: vendor, exact: true }),
   ).toBeVisible();

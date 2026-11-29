@@ -175,7 +175,9 @@ test("a manager approves a bill and an accountant pays it", async ({
   // the month after the replay's last day.
   const manager = await openBills(browser, MANAGER_EMAIL, name, posted);
   const toApprove = await billRow(manager, invoiceNumber);
-  await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText("Open");
+  await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText(
+    "To approve",
+  );
   // Approve opens the confirmation in the place of the list. Cancel
   // closes it, and no command was sent.
   const approving = manager.locator("section.confirmation");
@@ -196,9 +198,7 @@ test("a manager approves a bill and an accountant pays it", async ({
   await expect(
     manager.getByText("1 bill approved.", { exact: true }),
   ).toBeVisible();
-  await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText(
-    "Approved",
-  );
+  await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText("To pay");
   await expect(toApprove.getByRole("alert")).toHaveCount(0);
   // A manager may approve and may not pay: with every bill of the list
   // shown, the approved ones among them, no row offers Pay.
@@ -216,7 +216,7 @@ test("a manager approves a bill and an accountant pays it", async ({
     manager.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(openInvoices.length - 1);
   await expect(
-    manager.locator("tbody tr").filter({ hasText: "Approved" }).first(),
+    manager.locator("tbody tr").filter({ hasText: "To pay" }).first(),
   ).toBeVisible();
   await expect(
     manager.getByRole("button", { name: "Pay", exact: true }),
@@ -227,7 +227,7 @@ test("a manager approves a bill and an accountant pays it", async ({
   // transfer on the third day of that month.
   const accountant = await openBills(browser, ACCOUNTANT_EMAIL, name, posted);
   const toPay = await billRow(accountant, invoiceNumber);
-  await expect(toPay.locator("td").nth(STATUS_COLUMN)).toHaveText("Approved");
+  await expect(toPay.locator("td").nth(STATUS_COLUMN)).toHaveText("To pay");
   // Pay opens the confirmation. With the day, the method and a reference,
   // the card of Operating cash shows what the books hold on that day, and
   // only then is Record payment pressed.
