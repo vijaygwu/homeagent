@@ -1,7 +1,9 @@
 // The board packets of an association: the list of them, and the form that
 // makes one, which waits behind a button and says which version it would
 // make (docs/specs/u4-what-waits-first.md). With `?make=YYYY-MM` in the
-// address the form opens on that month.
+// address the form opens on that month. Last on the page, where a month is
+// closed, stands what boards commonly review, for a closed month
+// (docs/specs/b1-the-boards-monthly-list.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -17,6 +19,29 @@ type PacketItem = components["schemas"]["BoardPacketItemOut"];
 type Period = components["schemas"]["PeriodOut"];
 type Payload = components["schemas"]["MakeBoardPacketPayload"];
 type Role = StaffUser["role"];
+
+// What boards commonly review is drawn by `BoardList.tsx`. That file is
+// taken by its whole name, with its extension: beside it stands
+// `boardList.ts`, and on a disk that takes two names that differ only in
+// their case for one, as this project's is in development, an import of
+// "BoardList" with no extension is given that other file. An import may
+// not write the extension of such a file, so the file is found the way a
+// folder of files is found, by its name as it is on the disk.
+const LIST_FILES = import.meta.glob<typeof import("./BoardList.jsx")>(
+  "./BoardList.tsx",
+  { eager: true },
+);
+
+/** The section of what boards commonly review, from its own file. It is
+ * asked for when the page is drawn, and not when this file is read: that
+ * file reads this one for the key and the address of a packet. */
+function listSection() {
+  const found = LIST_FILES["./BoardList.tsx"];
+  if (found === undefined) {
+    throw new Error("BoardList.tsx does not stand beside this file");
+  }
+  return found.BoardList;
+}
 
 // The roles the server lets make a packet. The server decides; this only
 // chooses who is shown the button that opens the form.
@@ -472,6 +497,7 @@ export function BoardPackets() {
   );
 
   function content() {
+    const List = listSection();
     // The list's answer is looked at first, whatever the months answer.
     if (packets.data === null) {
       return <p className="status">No such association.</p>;
@@ -506,6 +532,15 @@ export function BoardPackets() {
             its place the form while it is open. */}
         {mayMake && making()}
         <PacketTable associationId={associationId} items={packets.data.items} />
+        {/* Last, for an association with a closed month: what boards
+            commonly review, for a closed month. Every role sees it. */}
+        {closed.length > 0 && (
+          <List
+            associationId={associationId}
+            closed={closed}
+            items={packets.data.items}
+          />
+        )}
       </>
     );
   }

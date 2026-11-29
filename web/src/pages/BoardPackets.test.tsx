@@ -31,6 +31,7 @@ type PacketItem = components["schemas"]["BoardPacketItemOut"];
 type PacketList = components["schemas"]["BoardPacketList"];
 type Packet = components["schemas"]["BoardPacketOut"];
 type Maker = components["schemas"]["BillActorOut"];
+type BankAccount = components["schemas"]["BankAccountOut"];
 
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const PAGE = `/associations/${ASSOCIATION_ID}/board-packets`;
@@ -43,6 +44,32 @@ const SECOND = "01960000-0000-7000-8000-0000000000c2";
 const THIRD = "01960000-0000-7000-8000-0000000000c3";
 const AUDIT_ID = "01960000-0000-7000-8000-0000000000f1";
 const SAMPLE: Packet = JSON.parse(sampleText);
+
+// What the list of what boards commonly review reads
+// (docs/specs/b1-the-boards-monthly-list.md): the bank accounts, and the
+// latest packet of the month it shows.
+const BANK_ROUTE = `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`;
+const OPERATING_BANK = "01960000-0000-7000-8000-0000000000e1";
+const RESERVE_BANK = "01960000-0000-7000-8000-0000000000e2";
+const BANK_ACCOUNTS: BankAccount[] = [
+  {
+    id: OPERATING_BANK,
+    name: "Operating account",
+    opened_on: "2025-01-01",
+    account: { code: "1000", name: "Operating cash" },
+    fund: { code: "operating", name: "Operating fund" },
+  },
+  {
+    id: RESERVE_BANK,
+    name: "Reserve account",
+    opened_on: "2025-01-01",
+    account: { code: "1500", name: "Reserve cash" },
+    fund: { code: "reserve", name: "Reserve fund" },
+  },
+];
+/** The list's heading, of level 2, by which its section and its table are
+ * named. */
+const LIST_HEADING = "What boards commonly review";
 
 function staff(role: StaffUser["role"]): StaffUser {
   return { ...ADMIN, role, email: `${role}@alder.example.com` };
@@ -129,11 +156,47 @@ function refused(status: number, errorCode: string): Response {
   });
 }
 
-/** The two reads the page makes first, each answering 200. */
+/** A packet of the list as the list of what boards commonly review reads
+ * it: the sample's content, under the item's id, version and month. */
+function packetOf(one: PacketItem): Packet {
+  return {
+    ...SAMPLE,
+    id: one.id,
+    version: one.version,
+    period: { ...SAMPLE.period, ...one.period },
+  };
+}
+
+/** The routes of the list's two reads: two bank accounts, and each packet
+ * among the items. */
+function listRoutes(items: PacketItem[]) {
+  return {
+    [BANK_ROUTE]: () => json(200, { items: BANK_ACCOUNTS }),
+    ...Object.fromEntries(
+      items.map((one) => [
+        `GET /api/board-packets/${one.id}`,
+        () => json(200, packetOf(one)),
+      ]),
+    ),
+  };
+}
+
+/** The words of the page's headings of level 2, in order. */
+function level2(): (string | null)[] {
+  return screen
+    .queryAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent);
+}
+
+/** The two reads the page makes first, each answering 200, and the reads
+ * of the list of what boards commonly review, which stands last on the
+ * page: two bank accounts, and for each packet among the items, that
+ * packet with the sample's content. */
 function readRoutes(items: PacketItem[] = ITEMS, periods: Period[] = PERIODS) {
   return {
     [LIST_ROUTE]: () => json(200, list(items)),
     [PERIODS_ROUTE]: () => json(200, { items: periods }),
+    ...listRoutes(items),
   };
 }
 
@@ -261,6 +324,8 @@ test("test_packets_list_page", async () => {
 
   // The heading, the link back, and the association's name.
   const table = await screen.findByRole("table", { name: "Board packets" });
+  // The list under it has made its two reads.
+  await screen.findByRole("table", { name: LIST_HEADING });
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Board packets");
   // Under the heading, a line that holds the one link neither the tabs nor
@@ -273,8 +338,9 @@ test("test_packets_list_page", async () => {
       (link) => [link.textContent, link.getAttribute("href")],
     ),
   ).toEqual([["Drafted reports", `${PAGE}/reports`]]);
-  // No heading of level 2 until the button that opens the form is pressed.
-  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  // Until the button that opens the form is pressed, the headings of
+  // level 2 are the list's alone.
+  expect(level2()).toEqual([LIST_HEADING]);
   expect(document.querySelector("h2.association-name")).toBeNull();
   expect(screen.queryByText("Abbott Townhomes")).toBeNull();
 
@@ -310,9 +376,7 @@ test("test_packets_list_page", async () => {
   // only, the latest first, in words; the note box and how much it still
   // takes.
   await openForm();
-  expect(
-    screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Make a packet"]);
+  expect(level2()).toEqual(["Make a packet", LIST_HEADING]);
   expect(
     Array.from(monthSelect().options).map((option) => [
       option.value,
@@ -352,6 +416,10 @@ test("test_packets_list_page", async () => {
   expect(seen()).toEqual([
     `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    // The list's reads, after the page's own: the bank accounts, and the
+    // latest packet of the month it shows.
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
     "POST /api/commands/make_board_packet",
     `GET /api/board-packets/${SECOND}`,
   ]);
@@ -371,6 +439,7 @@ test("shows the loading text, and no table and no form, until both reads have co
       new Promise<Response>((resolve) => {
         answerPeriods = resolve;
       }),
+    ...listRoutes(ITEMS),
   });
   renderPage();
 
@@ -412,6 +481,7 @@ test("is still loading while the months are known and the list is not", async ()
         answerList = resolve;
       }),
     [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    ...listRoutes([]),
   });
   renderPage();
   await vi.waitFor(() => expect(answerList).toBeDefined());
@@ -449,6 +519,7 @@ test("says when a read failed, and reads both again", async () => {
         ? json(500, { detail: "Server error" })
         : json(200, { items: PERIODS });
     },
+    ...listRoutes(ITEMS),
   });
   renderPage();
 
@@ -489,6 +560,8 @@ test("says when a read failed, and reads both again", async () => {
   expect(
     await screen.findByRole("table", { name: "Board packets" }),
   ).toBeTruthy();
+  // The list under it has made its two reads.
+  await screen.findByRole("table", { name: LIST_HEADING });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
     `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
@@ -497,6 +570,9 @@ test("says when a read failed, and reads both again", async () => {
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
     `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
     `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    // The list's reads, once the page is there.
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
   ]);
 });
 
@@ -953,6 +1029,7 @@ test("a packet opened before is read afresh after a newer version is made", asyn
     },
     [`GET /api/board-packets/${SECOND}`]: () =>
       json(200, packet(SECOND, 2, 2, SECOND)),
+    [BANK_ROUTE]: () => json(200, { items: BANK_ACCOUNTS }),
   });
   renderPage(ADMIN, `${PAGE}/${FIRST}`);
 
@@ -1119,7 +1196,7 @@ test("the form that makes a packet waits behind its button", async () => {
     expect(open, role).not.toBeNull();
     expect(open.getAttribute("type")).toBe("button");
     expect(screen.getAllByRole("button"), role).toEqual([open]);
-    expect(screen.queryByRole("heading", { level: 2 }), role).toBeNull();
+    expect(level2(), role).toEqual([LIST_HEADING]);
     expect(document.querySelector("form"), role).toBeNull();
     expect(screen.queryByLabelText("Month"), role).toBeNull();
     expect(screen.queryByLabelText("Manager's note (optional)")).toBeNull();
@@ -1162,7 +1239,7 @@ test("the form that makes a packet waits behind its button", async () => {
   view = renderPage(staff("read_only"));
   await screen.findByRole("table", { name: "Board packets" });
   expect(screen.queryByRole("button")).toBeNull();
-  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(level2()).toEqual([LIST_HEADING]);
   expect(screen.queryByText("No month is closed yet.")).toBeNull();
   view.unmount();
   queryClient.clear();
@@ -1209,7 +1286,7 @@ test("the form that makes a packet waits behind its button", async () => {
   await userEvent.type(noteBox(), "A note that is dropped.");
   await userEvent.click(cancelButton());
   expect(document.querySelector("form")).toBeNull();
-  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(level2()).toEqual([LIST_HEADING]);
   expect(openButton()).not.toBeNull();
   expect(document.activeElement).toBe(openButton());
   expect(await sent(calls)).toEqual([]);
@@ -1362,13 +1439,21 @@ test("with make in the address the form opens on that month, and closing it take
           },
     );
     const view = renderFrom("/work", `${PAGE}${search}`, user);
-    await screen.findByText(
-      ledger ? "January 2025" : "This association has no ledger yet.",
-    );
+    // "January 2025" is found in the table of packets: the list's field
+    // holds a choice of the same words.
+    if (ledger) {
+      await within(
+        await screen.findByRole("table", { name: "Board packets" }),
+      ).findByText("January 2025");
+    } else {
+      await screen.findByText("This association has no ledger yet.");
+    }
     await settled(["periods", ASSOCIATION_ID]);
     expect(document.querySelector("form"), search).toBeNull();
     expect(screen.queryByLabelText("Month"), search).toBeNull();
-    expect(screen.queryByRole("heading", { level: 2 }), search).toBeNull();
+    // With a ledger the headings of level 2 are the list's alone; with
+    // none the list is not drawn, and there is none.
+    expect(level2(), search).toEqual(ledger ? [LIST_HEADING] : []);
     expect(place(), search).toBe(`${PAGE}${search}`);
     view.unmount();
     queryClient.clear();
