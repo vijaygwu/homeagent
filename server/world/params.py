@@ -301,3 +301,10 @@ LENDERS = (
 # world.json, events.jsonl, the two agents' golden sets and the governing
 # documents stay what they were.
 REPORTS_SEED_OFFSET = 6_000_003
+
+# What is on file for every vendor: a tax form, insurance certificates and
+# licenses (world/vendor_records.py). Every draw there comes from an eighth
+# stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw
+# of the first seven streams moves, and world.json, events.jsonl, the three
+# agents' golden sets and the governing documents stay what they were.
+VENDOR_RECORDS_SEED_OFFSET = 7_000_003
