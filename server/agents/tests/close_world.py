@@ -34,7 +34,13 @@ from ledger.models import (
 from tenancy.context import set_company
 from world.tests.conftest import Written
 from world.tests.loading import Ran, read_id_map, run
-from world.tests.replaying import loaded_dir, replay
+from world.tests.replaying import (
+    SET_UP_COMMANDS,
+    loaded_dir,
+    money_events,
+    read_events,
+    replay,
+)
 
 # The association the close desk's month belongs to, in `make check` and in
 # the demo, and the month. Written out here, not taken from the code.
@@ -239,3 +245,36 @@ def books_of_the_month(association_id: UUID) -> dict[str, Any]:
             )
         ),
     }
+
+
+# --- The demo's four steps of the close desk -----------------------------------
+
+# The commands of the seven proposals the demo's last step leaves waiting,
+# sorted, as a test that lists every proposal that waits reads them.
+CLOSE_STEPS_SORTED = [
+    "close_period",
+    "match_bank_statement",
+    "match_bank_statement",
+    "reconcile_bank_account",
+    "reconcile_bank_account",
+    "record_bank_item",
+    "record_bank_item",
+]
+
+
+def close_desk_commands(folder: Path) -> int:
+    """How many commands the demo's four steps of the close desk execute on
+    a database that does not hold them, counted from the folder's events
+    alone: the ledger of `assoc-003` and its two bank accounts, one command
+    for each of its money events of January 2025, the budget, the two
+    statements taken in, the agent created, the seven steps proposed and
+    the preparation logged."""
+    return (
+        SET_UP_COMMANDS
+        + len(money_events(read_events(folder), ASSOCIATION, MONTH_END))
+        + 1
+        + 2
+        + 1
+        + len(CLOSE_STEPS_SORTED)
+        + 1
+    )

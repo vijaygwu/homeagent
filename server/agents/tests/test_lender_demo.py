@@ -31,6 +31,7 @@ from agents.models import (
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.tests.close_world import CLOSE_STEPS_SORTED, close_desk_commands
 from agents.tests.lender_support import not_found
 from conftest import PASSWORD, run_command, staff_actor
 from ledger.models import Period
@@ -50,10 +51,12 @@ AGENT = "Lender questionnaire agent"
 FINALIZE = "finalize_lender_questionnaire"
 # The steps a hosted copy had run before this piece, the place of this
 # piece's step, and the list's length today: the two steps of the drafted
-# board reports (docs/specs/m4-4-board-report-agent.md) come after it.
+# board reports (docs/specs/m4-4-board-report-agent.md) come after it, and
+# after those the four of the close desk
+# (docs/specs/m4-5-1-close-desk.md).
 BEFORE = 52
 PLACE = 53
-ALL = 55
+ALL = 59
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -278,27 +281,41 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     assert len(closed_months(ids["associations"][SECOND])) == 12
 
     # 2. The next release: the whole list on that database. The 52 are
-    # found there, but for the matchings; this piece's step executes, and
-    # the two steps of the drafted board reports after it.
+    # found there, but for the matchings; this piece's step executes, the
+    # two steps of the drafted board reports after it, and the four of the
+    # close desk after those.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + SEEDED + REPORTS
-    # The step is the 53rd, the two after it are the board reports', and
-    # the load says so.
-    assert ran.output.splitlines()[-4] == (
+    close_desk = close_desk_commands(folder)
+    assert gained(ran) == MATCHINGS + SEEDED + REPORTS + close_desk
+    # The step is the 53rd, the two after it are the board reports', the
+    # four after those the close desk's, and the load says so.
+    assert ran.output.splitlines()[-8] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-3:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-7:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
-        f"load_demo: step {ALL} (seed_board_report)",
+        f"load_demo: step {PLACE + 2} (seed_board_report)",
+        f"load_demo: step {PLACE + 3} (replay_events)",
+        f"load_demo: step {PLACE + 4} (adopt_world_budget)",
+        f"load_demo: step {PLACE + 5} (import_statements)",
+        f"load_demo: step {ALL} (seed_close_desk)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + SEEDED + REPORTS} audit entries"
+        f"{MATCHINGS + SEEDED + REPORTS + close_desk} audit entries"
     )
     first, second = assert_seeded(folder)
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
-    ) == [FINALIZE, "make_board_packet", "make_board_packet", "record_vendor_invoice"]
+    ) == sorted(
+        [
+            FINALIZE,
+            "make_board_packet",
+            "make_board_packet",
+            "record_vendor_invoice",
+            *CLOSE_STEPS_SORTED,
+        ]
+    )
 
     # 3. The release after that executes nothing at all, and the two are
     # as they were; and so does the step by itself.
