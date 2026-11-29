@@ -2,13 +2,17 @@
 
 Spec: `docs/specs/t1-model-call-traces.md`. Decision: `docs/decision-logs/0052-model-calls-traced-by-hand.md`. Branch: `t1-model-call-traces`, cut from `main` at `2a9592b`. Built in its own worktree and Compose project (`homeagent-t1`). Choices the spec left open are in `docs/decision-logs/0054-t1-choices.md`.
 
-The build called no model and sent nothing to Braintrust. The worktree's `.env` holds no model key and no Braintrust variable, it was not opened or changed, and every command ran with `ANTHROPIC_API_KEY` and `BRAINTRUST_API_KEY` exported empty in its shell. T1-11, the one live run, is the founder's session's and is reported here as not run.
+The build called no model and sent nothing to Braintrust. The worktree's `.env` was not changed, and every Compose command ran with `ANTHROPIC_API_KEY` and `BRAINTRUST_API_KEY` exported empty in its shell. T1-11, the one live run, is the founder's session's and is reported here as not run.
 
 ## Steps
 
 - 2026-11-28: Read the brief, `CLAUDE.md`, the spec twice, decision log `0052`, rules 1 to 6 and the conventions of `docs/specs/m0-foundations.md`, the rules for the implementing agent of `docs/specs/m1-ledger.md`, and the code the spec cites: `server/agents/model.py`, `questionnaire_model.py`, `report_model.py`, `spend.py`, `files.py`, `evalrun.py`, `lender_eval.py`, `report_eval.py`, the runner's calls in `questionnaire.py`, the three eval commands, the tests' support modules and the three evals' test modules, `server/homeagent/settings.py` with its tests, the two Compose files, `.env.example` and the `Makefile`.
 - 2026-11-28: The settings: `BRAINTRUST_PROJECT`, read from `HA_BRAINTRUST_PROJECT`, and the refusal of a `BRAINTRUST_API_KEY` under `HA_HTTPS=1`, in the model key's words. `docker-compose.yml` hands the two variables to `server` alone. `.env.example` holds both, empty, under a comment. Commit `92b082e`.
 - 2026-11-28: `server/agents/tracing.py`: what is kept for a call, the event, the tracer that sends once at `close` on a daemon thread, and `tracer_for_eval`. `_parse` keeps its body as `_call` and notes a reserved call when a tracer was handed in; the three models and builders take `tracer`; `instructions_sha256` moved to `model.py`; each `run_eval` asks for the tracer once and closes it in its `finally`. The tests of T1-1 to T1-9 in `server/agents/tests/test_tracing.py`, with `tracing_support.py`. Commit `843925f`.
+- 2026-11-28: The server's whole suite on `843925f`, before the breaks: ruff, the formatter's check and mypy clean, and 2,119 tests passed in 45 minutes 9 seconds, on a laptop busy with other builds. `main` has 2,064.
+- 2026-11-28: The noting moved into a method of its own, `_note`, so that `_parse` keeps no reference to an error after a call. Three things the spec says and no break of its list tried were given a test: the tracer is closed after the lock is let go, a run locked out by another asks for no tracer, and the client is built with `trust_env=False`, no redirects and the tracer's one time limit. Commit `6031f14`.
+- 2026-11-28: The deliberate breaks, 27 of them. See "Deliberate breaks".
+- 2026-11-28: The gate from a clean state and `make check-prod`. See "The gates".
 
 ## Edits to existing tests
 
@@ -28,7 +32,13 @@ None from what an acceptance criterion requires. Four things are other than a re
 1. **The making of a refusal's text has one step more** (0054, item 9). The spec's three steps are made in the spec's order, and the key is taken out once more between the second and the third.
 2. **The three places where an error is swallowed hold no `except Exception`** (0054, item 16). ruff's `BLE001` is among this project's rules, and no rule may be disabled and no pragma added. They are written with `contextlib.suppress(Exception)` and with a small class of the module's own that keeps the error's class name.
 3. **The test of several inserts hands in a limit of some two thousand bytes**, where T1-7 says a few hundred (0054, item 22): one event is some nine hundred bytes.
-4. **The piece is larger than the spec's estimate.** The spec guessed about 250 lines of code, some 170 of them the module, and about 550 of tests. The module is 513 lines, 299 of them code and the rest comments, docstrings and empty lines. The tests are 1,936 lines, 1,427 of them code, with a docstring that states each test's card.
+4. **The piece is larger than the spec's estimate.** The spec guessed about 250 lines of code, some 170 of them the module, and about 550 of tests. The module is 513 lines, 299 of them code and the rest comments, docstrings and empty lines. The tests are 2,007 lines, 1,483 of them code: 27 test functions, 55 tests with their cases, each with a docstring that states its card.
+
+Three things the build did against the brief's rules for the run, none of which changed a file wrongly or reached anything outside the worktree:
+
+1. At its start the build read one line of the worktree's `.env`, the Compose project's name, and printed it, to see that its commands would act on `homeagent-t1`. The brief says to print no part of that file. The line holds no secret and is the name the brief itself gives. Nothing else of the file was read or printed.
+2. Two sections of this file were first appended with a shell command, where the brief says edits are made with the file tools. Every other edit was made with them.
+3. The first run of the break script was started from a folder that held other sessions' files, and Python loaded one of them, a script named `inspect.py`, in place of its own module. It ran in the `tools` container, tried to read a world file that this worktree does not have, and stopped there with an error. The break script itself never started. It was moved into a folder of its own and run with Python's isolated mode.
 
 ## Where the code differed from the spec's "Current State"
 
@@ -42,6 +52,56 @@ The spec was read at `beb450b`, before the lender agent's second piece was merge
 - Everything else the section cites was where it says, and reads as it says.
 
 Nothing in these changed what was built.
+
+## Deliberate breaks
+
+27 breaks, one at a time, by a script run in the `tools` service. For each, the text to replace had to stand in its file exactly once, or the script stops; the file was changed, `agents/tests/test_tracing.py` and `homeagent/tests/test_settings.py` were run, and the file was put back byte for byte. Every break was caught. The spec's seventeen were each caught by a test written before any break was tried. Of the ten more, three needed a test first: the checks of commit `6031f14`, that the tracer is closed after the lock is let go, that a locked-out run asks for none and how the client is built, were written for things no break of the spec's list tries, and the second of them was first written for the invoice agent's eval alone and then widened to all three, so that breaks 25 and 26 would be caught. `git status` showed no file changed by the script afterwards.
+
+The spec's seventeen, each with the test that failed:
+
+| # | Card | The break | Caught by |
+|---|---|---|---|
+| 1 | T1-1 | the guard on building a `BraintrustTracer` reads the setting | `test_tracing_is_off_unless_a_key_and_a_project_are_set` |
+| 2 | T1-2 | `tracer_for_eval` gives a tracer for `test` | `test_only_the_set_named_dev_gives_a_tracer`, and `test_an_evals_run_is_traced_on_dev_alone` for each of the three evals |
+| 3 | T1-2 | `draft_board_reports` hands its builder a tracer | `test_a_model_gets_a_tracer_by_one_path` |
+| 4 | T1-3 | `_parse` adds a block to the system texts before the call | `test_the_request_is_the_same_with_a_tracer` and `test_a_traced_run_of_dev_sends_what_an_untraced_one_sends`, three cases each, and nine more |
+| 5 | T1-4 | `_parse` notes a call the guard refused | `test_a_call_that_was_not_reserved_gives_none` |
+| 6 | T1-5 | the guard around the noting taken out | `test_noting_never_raises_into_a_call`, six cases, and two more |
+| 7 | T1-6 | the key put into an event's metadata | `test_the_two_requests` |
+| 8 | T1-7 | `record` makes the project call | `test_nothing_is_sent_before_the_close_and_it_is_sent_on_a_daemon_thread`, and 23 more |
+| 9 | T1-7 | the thread made not a daemon | `test_nothing_is_sent_before_the_close_and_it_is_sent_on_a_daemon_thread` |
+| 10 | T1-8 | the wait taken out of `close` | `test_a_send_that_takes_too_long_is_given_up`, when the transport's own wait of 20 seconds ended |
+| 11 | T1-8 | the thread goes on to the insert after `close` gave up | `test_a_send_that_takes_too_long_is_given_up` |
+| 12 | T1-8 | the body cut to 200 characters before the key is taken out | `test_a_failure_is_said_once_and_stays_there`, the case of the 400 |
+| 13 | T1-8 | a 401's body printed | the same test, the case of the 401 |
+| 14 | T1-8 | an `id` with a slash let into the path | the same test, the case of the id with a slash |
+| 15 | T1-8 | the client told to follow redirects | the same test, the case of the 307, and `test_the_client_is_built_for_this_alone` |
+| 16 | T1-9 | the refusal taken out of the settings | `test_hosted_copy_refuses_a_braintrust_key` |
+| 17 | T1-9 | the two variables handed to `tools` | `test_compose_hands_the_two_variables_to_the_server_alone` |
+
+Ten more, of the build's own:
+
+| # | The break | Caught by |
+|---|---|---|
+| 18, 23, 24 | each eval in turn closes its tracer before the guard's lock is let go | `test_an_evals_run_is_traced_on_dev_alone`, that eval's case |
+| 19, 25, 26 | each eval in turn asks for the tracer before the lock is held | the same test, that eval's case |
+| 20 | the client told to trust the environment | `test_the_client_is_built_for_this_alone` |
+| 21 | the key taken out of a refusal's text once and not twice | `test_the_text_of_a_refusal_is_cut_after_the_key_is_taken_out` |
+| 22 | a second `close` sends again | `test_a_failure_is_said_once_and_stays_there`, every case, and three more |
+| 27 | the lender's eval does not close its tracer | `test_an_evals_run_is_traced_on_dev_alone` and two more |
+
+Break 1 builds a `BraintrustTracer` with no transport inside a test, which is what the guard is there to refuse. The test fails at that line, the tracer holds no call and is never closed, so nothing could be sent.
+
+The check with a time limit, `test_a_send_that_takes_too_long_is_given_up`, passed every time it was run without a break, on a laptop whose load average was about 8.
+
+## What was not verified
+
+- **T1-11, the live run.** Not run. Nothing was sent to Braintrust, so everything the spec lists under "Not confirmed" is still unconfirmed: any limit of Braintrust's on a request's size or rows; that a row whose three ids are equal is shown as a trace of one span; how the page shows several `system` messages, an `output` that is an object and a `created` in the past; the shape of a refusal's body; and that the founder's organization is served by `api.braintrust.dev`.
+- **That a tracer with no transport sends.** No test builds one, by the spec. The last step of `tracer_for_eval` is seen to build a tracer for the project the setting names, and to be refused in a test. That the client's own transport then reaches Braintrust over TLS is the live run's to show.
+- **That a held thread cannot hold the process at its exit.** The tests hold that the thread is a daemon, and that `close` comes back within its limit. No test ends a process while a request is in flight.
+- **Ctrl-C.** A call interrupted from the keyboard is noted and the interrupt goes on: a test holds that. That a second Ctrl-C ends the wait of `close` follows from the code, which swallows no `BaseException`, and was not tried on a running process.
+- **A real `dev` run's size.** The spec says a `dev` run of the lender agent holds about 18 MB, which is several inserts. The tests send five small events in four inserts.
+- **`make prepare-report-eval` and the three `make eval-…-agent` targets** were not run by this build. That Compose hands the two variables to the `server` container is read from the file by a test, not from a running container.
 
 ## Text proposed for `CLAUDE.md`
 
