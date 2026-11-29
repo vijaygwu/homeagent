@@ -14,7 +14,8 @@ Spec: `docs/specs/u1-the-association-in-view.md`. Branch: `u1-the-association-in
 - 2026-11-28: The sources of the header, the list and the marks are held to no colour and no HTML. Commit `c2636ed`.
 - 2026-11-28: The deliberate breaks, 63, one at a time, each put back. One was caught by no test, and a test was added for it: see "Deliberate breaks". Commit `8748d3a`.
 - 2026-11-28: Decision log `0056`, and this file. While the breaks ran the notes were kept under `var/scratch/`: the script that makes the breaks stops unless the working tree is as committed.
-- 2026-11-28: The two gates from a clean state: see "The two gates".
+- 2026-11-28: The two gates from a clean state: see "The two gates, before the join".
+- 2026-11-28: The join, on the word of the founder's session: the close desk's branch, which holds the gate that runs the server's tests side by side and the tracing, merged into this one, the close desk's page brought under the header, and the two gates run again: see "The join with the close desk, the gate and tracing" and "The two gates, after the join".
 
 ## The test of U1-18 before the change
 
@@ -353,7 +354,7 @@ Looked at and left: a name of 104 characters takes three lines at 390 wide and p
 
 ## Proposed text for `CLAUDE.md`
 
-`CLAUDE.md` is the founder's and was not changed. Proposed, against the file as it is on `37eb566`. That file's row of `make check` still tells of twenty-three photographs and of the invoice agent's three runs: the repairs' own proposal for the same sentence (`docs/progress/c1-repairs.md`) is not in it yet, and the sentence below holds both.
+`CLAUDE.md` is the founder's and was not changed. Proposed, against the file as it is in the joined tree, after the merge of `m4-5-1-close-desk` at `9eff4ec`. That file's row of `make check` tells of six `zz-` files, of twenty-seven photographs and of the five runs of the three agents, and does not yet tell of the close desk's three lines at the gate's end: those words are the close desk's to propose, and "For the close desk's own words" below says what the join changes in them.
 
 - **In the paragraph that begins "The current specs are"**, after the sentence on the look of the screens: "The association in view, the header above the tabs of an association and the list of the associations, is `docs/specs/u1-the-association-in-view.md`."
 
@@ -361,7 +362,7 @@ Looked at and left: a name of 104 characters takes three lines at 390 wide and p
 
 - **Look rule 4**, two sentences more, as the spec words them, for when the sibling is on `main` as well: "Under its title a page of an association has a link only where neither the tabs nor the side navigation has it, but for a packet's link back to **Packets**. The header names the association, and a page does not name it again in a line of its own; a packet's cover keeps the name the packet saved."
 
-- **Look rule 4**, three sentences more, which this build's work shows are needed: "A page that closes or opens a month invalidates `associationHeaderKey(associationId)` after its command, so that the header does not stand behind the page. A tab that was pressed with a pointer gives the keyboard's place up, by `blur()` on a click whose `detail` is above zero, so that no outline stays on it; nothing else in `Shell.tsx` moves the keyboard's place. The list of the associations takes the tabs from `TABS` of `Shell.tsx`: whoever adds a tab there gives the list its `?tab=` with it."
+- **Look rule 4**, three sentences more, which this build's work shows are needed: "A page that closes or opens a month invalidates `associationHeaderKey(associationId)` after its command, so that the header does not stand behind the page; the close desk does, once the steps of a card were sent. A tab that was pressed with a pointer gives the keyboard's place up, by `blur()` on a click whose `detail` is above zero, so that no outline stays on it; nothing else in `Shell.tsx` moves the keyboard's place. The list of the associations takes the tabs from `TABS` of `Shell.tsx`: whoever adds a tab there gives the list its `?tab=` with it." The rule's sentence on the row of links, "nothing there scrolls an element into view or moves the keyboard's place", stays true of the row: the click of a tab is another place of the same file.
 
 - **Look rule 7**, one sentence more: "Of the header of an association the name alone is printed, and on a board packet's page nothing of it."
 
@@ -378,12 +379,22 @@ Looked at and left: a name of 104 characters takes three lines at 390 wide and p
 - **In the row of `make check`**, the sentence that begins "Last, six files named" becomes:
 
   ```
-  Last, seven files named `zz-…`, which issue no command: as the admin they read the list of the fifty associations, hold the row of that association to 25 waiting, February 2025 and the two cash figures the trial balance of that month closes with, search the list and sort it, follow the header of that association through its seven tabs, which asks its one reading once, and by **Change association** to the Bank page of a second association, hold a clicked tab to no outline after a key, open the list and that association's Bank page at 390 by 844, read the header under print media on a page and on a packet, follow the eight links of the side navigation and the tabs of that association, read a packet under print media, open three screens at 390 by 844, hold the row of links there to the marked link on four places and after a link and the browser's Back, photograph thirty-one screens into `var/look/`, which git ignores, find a vendor in the list of the vendors, hold its page to figures worked out from the world's files, and open the list and that page at 390 by 844 and under print media, and read the board of every association, the work of that association and the five runs of the three agents, the invoice agent's approved one, the lender questionnaire agent's and the board report agent's each with its steps and its trail, on a wide window and at 390 by 844.
+  Last, seven files named `zz-…`, which issue no command: as the admin they read the list of the fifty associations, hold the row of that association to 25 waiting, February 2025 and the two cash figures the trial balance of that month closes with, search the list and sort it, follow the header of that association through its eight tabs, which asks its one reading once, and by **Change association** to the Bank page of a second association, hold a clicked tab to no outline after a key, open the list and that association's Bank page at 390 by 844, read the header under print media on a page and on a packet, follow the eight links of the side navigation and the tabs of that association, read a packet under print media, open three screens at 390 by 844, hold the row of links there to the marked link on four places and after a link and the browser's Back, photograph thirty-one screens into `var/look/`, which git ignores, find a vendor in the list of the vendors, hold its page to figures worked out from the world's files, and open the list and that page at 390 by 844 and under print media, and read the board of every association, the work of that association and the five runs of the three agents, the invoice agent's approved one, the lender questionnaire agent's and the board report agent's each with its steps and its trail, on a wide window and at 390 by 844.
   ```
 
   The seventh file is `web/e2e/zz-association-in-view.spec.ts`. The photographs are `01` to `27` and `30` to `33`; `28` and `29` are the close desk's own file's.
 
 - **In the same row**, nothing changes in what the earlier browser files do. They now enter an association by its name in the list and then by a tab, and reach the audit log, the invoice inbox and the lender questionnaires from the associations by the side navigation.
+
+- **For the close desk's own words**, wherever its proposal for the row of `make check` tells of its browser file: the accountant opens Close of `assoc-003` by the association's name in the list and then by the tab; the header above the tabs says "No month closed" and "Open from January 2025" before the press and "Closed through January 2025" and "Open from February 2025" after it; and the list, reached by **Change association**, says January 2025 in that association's row. The photographs `28` and `29` show the header.
+
+### Proposed text for the look spec and for the close desk's spec
+
+Neither file is this build's to change.
+
+- **`docs/specs/d1-look-of-the-screens.md`** holds every amendment `u1` lists but the one sentence that was to be added at the merge if part 4 was built. It was built. After "- Every link, button, field and select shows where the keyboard is, with an outline in `--primary`." add: " A tab that was pressed with a pointer gives the keyboard's place up, so no outline stays on it; a tab reached with the keyboard keeps its outline."
+- **The same file**, "Photographs of the look": the close desk's own file still writes `28` and `29`; both now show the header of an association above the tabs, and neither shows a line of links or the association's name under the title.
+- **`docs/specs/m4-5-1-close-desk.md:158`** says of the page: "Page links: "Associations · Trial balance · Bank". The association's name." Since the join the page has neither: after that sentence add " Since `u1` the page has no line of links and names no association: the tabs and the side navigation have the three links, and the header of an association, above the tabs, has the name and reads again once the steps of a card were sent."
 
 ## Where the code differed from the spec's "Current State"
 
@@ -406,7 +417,9 @@ Nothing that changes what is built.
 - **A password of the development database was printed once**: `grep` on a failed pytest run's log matched a line of psycopg's traceback that holds the connection's text. It is the value `.env.example`, which is tracked, gives for `HA_DB_APP_PASSWORD`; that `.env` has the same was seen from that line alone. No other part of `.env`, no environment and no output of `docker compose config` was read or printed. Two counts of lines of `.env` were printed, each 1: the Compose project's name, and the API key's line with nothing after it.
 - **The world and the test database were built outside the gate**: the six check scripts and every browser file twice, to have the world to run the browser files against and to photograph; `scripts/test_db.sh` three times.
 - **Temporary files under `web/e2e/` were written and removed, never committed**: `zz-association-scratch.spec.ts`, which read a tab's outline after each of seven keys, and `zz-scratch-u1.spec.ts`, which timed the readings and took the scratch photographs. Each signed in as the admin, which writes a session; the second answered the header's reading itself in some of its photographs. Neither issued a command.
-- **The harness named another checkout as the working directory** throughout, `/Users/vraghavan/homeagent`. Every command was run in this worktree, by its full path. Nothing was read or run in another checkout.
+- **The harness named another checkout as the working directory** throughout, `/Users/vraghavan/homeagent`, and during the join `/Users/vraghavan/homeagent-g1`, with a note to run every command there. Every command was run in this worktree, by its full path, as the brief and the join's instruction say. Nothing was read or run in another checkout.
+- **During the join the merge commit's message was written a second time** (`git commit --amend`, on a commit made a moment before and shared with nobody): git had left its list of the conflicted files after the trailer, and every commit's message is to end with the trailer.
+- **During the join the world was built once more outside the gate**, for the dry run of the close desk's browser file.
 - **Commands run on the host**: git, docker, make and a shell, and `grep`, `sed`, `awk`, `cut`, `sort`, `wc`, `head`, `tail`, `cat`, `ls`, `cp`, `rm`, `mkdir`, `chmod` and `date`, to read files and command output and to move the scratch tests in and out of `web/e2e/`. Every Python and Node command ran in a Compose service, the script that applies a break among them.
 - **Scratch files** are in `var/scratch/` of this worktree, which git ignores: logs, the scripts of the breaks and their results, and the scratch photographs.
 - **The trailer of the commits** is the brief's and the ledger spec's, `Co-Authored-By: Claude <noreply@anthropic.com>`. The harness suggested a trailer that names a model; the brief was followed. No git configuration was changed.
@@ -437,7 +450,7 @@ The spec's "Where this piece meets the others" lists the files. What this build 
 - **`Vendor.test.tsx:787-792`** lists the header's request third, after the session's two; the sibling adds the summary's.
 - **`Bills.test.tsx:942-964`**: this piece draws the list with `?tab=bills` and holds the name's link; the sibling brings the second half to its new requests.
 - **`web/openapi.json` and `web/src/api/schema.d.ts`**: `make types` again.
-- **With the close desk**: `TABS` gains **Close**, and with it the list's `?tab=close`. The lists of seven tabs in `web/e2e/zz-association-in-view.spec.ts` and in `Associations.test.tsx` gain it; the desk's page loses its line of links and its line with the name; and the desk invalidates `associationHeaderKey` after its last step.
+- **With the close desk**: done in the join, which "The join with the close desk, the gate and tracing" records. What is left for the sibling is every bullet above.
 
 ## For the founder to decide
 
@@ -450,7 +463,50 @@ The spec's "Where this piece meets the others" lists the files. What this build 
 7. **`bank.spec.ts:70` and `statements.spec.ts:130`** find the header's heading now, and pass. They could be pointed at the header by name.
 8. **The hosted demo** changes with the push of `main`: the list and the header are as on the laptop, and Boone Townhomes shows December 2025 and its cash.
 
-## The two gates
+## The join with the close desk, the gate and tracing
+
+On the word of the founder's session, after the first hand-back: `git merge --no-ff m4-5-1-close-desk`, at `9eff4ec`, in this worktree alone. That branch holds `main` at `6f999e6`, with the gate that runs the server's tests side by side (`g1`) and the tracing (`t1`), and the close desk (`m4-5-1`). A merge, not a rebase; nothing pushed. The merge commit is `c74ad82`.
+
+**Conflicts, two.** The other six files changed on both sides merged by themselves: `Shell.tsx`, `Shell.test.tsx`, `pills.test.tsx`, `styles.css` and the two generated files.
+
+- `web/e2e/zz-navigation.spec.ts:101-107`: one comment. This side said "by its name on its row: the seven tabs", the other "by its row: the eight tabs". It now says "by its name on its row: the eight tabs".
+- `web/src/styles.test.ts:633-781`: each side added a test at the end of the file. Both are kept whole, this piece's first, then the close desk's.
+
+**`make types` after the merge** changed neither generated file: `git status` showed neither.
+
+**What the join changed after the merge, and why.** Commit `6991e76`:
+
+- `web/src/pages/CloseDesk.tsx`: the page's `p.page-links` is gone, since its three links, **Associations**, **Trial balance** and **Bank**, are the side navigation's and the tabs'; its `h2.association-name` is gone, since the header above the tabs names the association; and once the steps of a card were sent, the page invalidates `associationHeaderKey(associationId)`, by a second callback of the card, `onApproved`, beside `onRefresh`. No word of a step, no figure, no button and no rule of who may approve is changed. A rejection closes no month and marks nothing.
+- `web/src/styles.css:2429`: `.tabs ~ main h1 + .close-month` joins the rule that sets what follows a title 18px under it.
+- `web/e2e-close/close-desk.spec.ts` and `web/src/pages/CloseDesk.test.tsx`: as listed below.
+
+Commit `a1e5769`: `web/src/pages/Associations.test.tsx` and `web/e2e/zz-association-in-view.spec.ts` count the eighth tab, as listed below. The browser file of this piece reads the header on the Close page of `assoc-001` and presses nothing there; it holds none of the words `web/src/closeDeskFiles.test.ts` forbids under `web/e2e/`.
+
+Needed no change: `Shell.tsx` (the header's place, `TABS` exported with **Close**, the click of a tab, each as merged); `Shell.test.tsx` (`ROUTES` has 22 rows and its own test holds that number; this piece's test of the header runs once for each row, the close desk's among them, and holds **Change association** there to `?tab=close`); `Associations.tsx`, which takes its tabs from `TABS`; `zz-look.spec.ts`, whose head comment and `NAMES` hold thirty-one, `01` to `27` and `30` to `33`, with `28` and `29` the close desk's own file's; `pills.test.tsx`, `look.test.tsx`, `styles.test.ts` and `zz-small-window.spec.ts`, which pass as merged.
+
+**The header's facts on the close desk's association.** Held by lines in the close desk's browser file, the smaller of the two ways, and by one Vitest test: before the press the header of Gallagher Townhomes says "No month closed" and "Open from January 2025", and its row of the list says "No month closed"; after the press, and before the second photograph, the header says "Closed through January 2025" and "Open from February 2025"; and at the end the list, reached by **Change association** from the trial balance, says "January 2025" in that row.
+
+**The gate's rules for the server's tests.** `server/work/tests/test_associations.py` holds ten tests, each rolled back (`@pytest.mark.django_db`, none with `transaction=True`), starts no thread, and has no marker `serial`. `server/homeagent/tests/test_gate.py` passes on the joined tree. No test of this piece is skipped.
+
+**Edits to existing tests made in the join.** None weakened, skipped or deleted. Lines of the close desk's files are those of `9eff4ec`; lines of this piece's files those of `3516877`.
+
+1. `web/src/pages/CloseDesk.test.tsx:317`: the card's first line says that the page has no line of links and no name of the association.
+2. `web/src/pages/CloseDesk.test.tsx:327-341`: in place of the line of links with its three addresses and the heading of level 2 with the name, the page has no `.page-links`, no `.association-name`, no link, no heading of level 2 and no name in its text.
+3. `web/src/pages/CloseDesk.test.tsx:343-345`: the month's section is the title's next element.
+4. `web/src/pages/CloseDesk.test.tsx:500`, `:508-512`: while it loads the one line stands right under the title, and the page has no link and no line of links.
+5. `web/src/pages/CloseDesk.test.tsx:556-558`: with no open month, no heading of level 2, no name and no line of links.
+6. `web/src/pages/CloseDesk.test.tsx:716-720`: the test of text with markup holds that the page shows no name; its other claims stay, and the name's is the header's own test's.
+7. `web/src/pages/CloseDesk.test.tsx:12`, one import line; after `:1029`, one new test: "after Approve and close the header of the association is read again".
+8. `web/e2e-close/close-desk.spec.ts:167-168`, `:178`: the association is entered by its name in the list; the row says "No month closed" first.
+9. `web/e2e-close/close-desk.spec.ts:190`, and fourteen lines after `:193`: the heading of the association's name is looked for in the header, which says "No month closed" and "Open from January 2025"; `main` has no line of links and no heading of the name.
+10. `web/e2e-close/close-desk.spec.ts`, four lines after `:284`: after the press the header says "Closed through January 2025" and "Open from February 2025", before the second photograph.
+11. `web/e2e-close/close-desk.spec.ts`, six lines after `:322`: by **Change association** the list says "January 2025" in the association's row.
+12. `web/src/pages/Associations.test.tsx:704`, and one line after `:719`: the list leads to the Close page with `?tab=close`; the comment says eight tabs.
+13. `web/e2e/zz-association-in-view.spec.ts:23`, one line after `:27`, `:227`, `:249`: `TABS` holds **Close** after **Bank**, and the comments say eight.
+
+**A dry run before the gate**, on the joined tree with the changes above: the six check scripts, the browser files, `scripts/check_close_desk.sh`, the close desk's browser file and `scripts/check_close_desk_closed.sh`, each exit 0; 39 browser tests passed and then the close desk's 1. Before it: `tsc` clean, Biome "Checked 104 files", Vitest 486 passed in 31 files, ruff, the formatter and mypy clean on 462 files, and the 31 tests of `server/work/tests/` with the 5 of `test_gate.py` passed, one after another. The photographs `28` and `29` of that run were looked at: on each the header stands above the eight tabs with **Close** marked, the title has the month 18px under it and no line between, and `29` says "Closed through January 2025" and "Open from February 2025".
+
+## The two gates, before the join
 
 Run on 2026-11-28 on commit `cf41545`, which holds everything but this section, with the working tree as committed and `ANTHROPIC_API_KEY` exported empty, one command after the other by a script that stops at the first that fails. The laptop was busy with other builds throughout: its load average was between 9 and 12 while the server's tests ran.
 

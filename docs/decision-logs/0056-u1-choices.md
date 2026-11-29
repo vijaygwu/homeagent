@@ -51,6 +51,14 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 28. **The sources of `AssociationHeader.tsx`, `Associations.tsx` and `marks.tsx` are read by a test** for a colour and for HTML set from a string (`dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`). The style sheet's own test holds the rules; this one holds the three files a rule of the look could be broken in without the style sheet.
 29. **The list's two extra lines in U1-6's test**: no statement names `inbound_email`, and exactly two statements read a month of each association. Two deliberate breaks change no answer and only have the list ask more, and the comparison of the list with itself would not have shown either.
 
+### The join with the close desk
+
+30. **The close desk has the header read again after approvals, and not after a rejection or a plain reading.** The card has a second callback, `onApproved`, beside `onRefresh`: the page invalidates `associationHeaderKey(associationId)` and reads the desk again. It is called once, after the steps were sent, whether the last was carried out or not: a step before the one that stopped may have changed the books. A rejection closes no month. The reading the card makes before it sends anything marks nothing, so a press that sends nothing asks the header nothing.
+31. **The close desk's whole line of links goes, and not a part of it.** Its three links are the side navigation's **Associations** and the tabs **Trial balance** and **Bank**, so by the spec's rule none stays, and a line with no link is no line.
+32. **That the header and the list follow a close is held in the close desk's browser file**, by lines there before the press, after it and at the file's end, and by one Vitest test of the page, which holds that the header's answer is marked. A browser file of this piece's own could not: the first run of the browser files meets a world in which no month of that association is prepared, and nothing under `web/e2e/` may name the desk.
+33. **This piece's browser file reads the header on the Close page of `assoc-001`**, the eighth tab, and presses nothing there. `zz-navigation.spec.ts` opens the same page in the same run.
+34. **What stands first under the close desk's title is set 18px under it** by the one rule the other pages of an association with no line of links have, which gained `.close-month`. A line of status and an error were in that rule or stand off by their own padding.
+
 ## Why
 
 - The spec fixes what the two readings answer, what the header and the list hold, and where each line of links goes. These are the places it leaves open, or where the code as it stands asked for a choice.
