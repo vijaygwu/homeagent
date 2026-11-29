@@ -521,7 +521,6 @@ test("on paper nothing of the navigation shows, no card is a card and nothing sc
     ".inbox-list",
     ".packet-section",
     ".statement-fund",
-    ".statement-receivables",
     ".table-card",
     ".tabs",
   ]);
@@ -1043,3 +1042,267 @@ test.each(HELD)(
     expect(digestOf(held.join("\n")), read).toBe(digest);
   },
 );
+
+// The classes the money pages add to the screens, each of which a rule of
+// the style sheet names. `bank-page` and `statements-page` are the classes
+// of the two pages' own sections, which every rule of the piece begins
+// with.
+const MONEY_PAGES = /^\.(bank-page|statements-page)(?![\w-])/;
+const MONEY_CLASSES = [
+  "sheet",
+  "sheet-head",
+  "sheet-line",
+  "sheet-note",
+  "sheet-section",
+  "sheet-subtotal",
+  "sheet-total",
+  "sheet-text",
+  "sheet-tabs",
+  "hang",
+  "sum-card",
+  "sum-verdict",
+  "list-count",
+  "line-counts",
+  "proof",
+];
+const NAMES_A_MONEY_CLASS = new RegExp(
+  `\\.(${MONEY_CLASSES.join("|")})(?![\\w-])`,
+);
+
+/** Every selector of a sheet of rules, each with what its rule declares. */
+function selectorsOf(sheet: string): [string, string][] {
+  return [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(
+    ([, selectors, body]) =>
+      (selectors ?? "")
+        .split(",")
+        .map((selector): [string, string] => [
+          selector.trim().replace(/\s+/g, " "),
+          (body ?? "").trim().replace(/\s+/g, " "),
+        ]),
+  );
+}
+
+// protects=U6-17 and packet rule 2: every rule the money pages add begins with the class of one of the two pages' own sections, so that none reaches a board packet or the close desk; none of them names a class a packet or the close desk is drawn by; none stands in a block for a small window; none writes a colour; and no rule of the style sheet names the owners' wrapper, which is no card any more;
+// fails_when=a selector that names `.sheet` or another class of the piece does not begin with `.bank-page` or `.statements-page`, a selector that begins with one of the two names `.statement`, `.in-balance`, a class of a packet's own page or one of the close desk's two, a rule of the piece stands in a block for windows under 1100px, 900px or 480px, a class of the list has no rule, or a selector names `.statement-receivables`;
+// no_claim=the style sheet is read as text; the list of the piece's classes is written out here, and a class a later piece adds to the two pages is added to it.
+test("every rule of the money pages begins with its page's class, and names no class of a packet", () => {
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector]) => ({
+      query: block.query,
+      selector,
+    })),
+  );
+  // Every selector that names a class of the piece begins with a page's
+  // class, and every class of the list is named by a rule.
+  const ofThePiece = everywhere.filter(
+    ({ selector }) =>
+      NAMES_A_MONEY_CLASS.test(selector) || MONEY_PAGES.test(selector),
+  );
+  expect(ofThePiece.length).toBeGreaterThanOrEqual(40);
+  for (const { selector } of ofThePiece) {
+    expect(MONEY_PAGES.test(selector), selector).toBe(true);
+  }
+  for (const name of MONEY_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  // None of them names a class of the four groups a packet and the close
+  // desk are drawn by.
+  for (const { selector } of ofThePiece) {
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${selector} names ${group}`).toBe(false);
+    }
+  }
+  // They stand outside every `@media` block or in the block for paper,
+  // and never in a block for a small window.
+  expect(new Set(ofThePiece.map(({ query }) => query))).toEqual(
+    new Set(["", "print"]),
+  );
+  const small = mediaBlocks().filter((block) => block.query !== "print");
+  expect(small.map((block) => block.query)).toEqual([
+    "(max-width: 1100px)",
+    "(max-width: 900px)",
+    "(max-width: 480px)",
+  ]);
+  for (const block of small) {
+    expect(
+      selectorsOf(block.rules).filter(
+        ([selector]) =>
+          NAMES_A_MONEY_CLASS.test(selector) ||
+          /\.(bank-page|statements-page)(?![\w-])/.test(selector),
+      ),
+      block.query,
+    ).toEqual([]);
+  }
+  // No rule names the owners' wrapper: the owners' table stands in a
+  // `div.table-card`, which scrolls.
+  expect(styleSheet).not.toContain("statement-receivables");
+});
+
+// protects=U6-17: a single rule stands above a subtotal and above a final total and a double rule under a final total, over the cells that hold a figure and not over the row's label, in the ink: the single rule 2px wide, wider than the border of the cell above it, and the double rule 3px, the least width that shows two lines; they are written once, for the class `sheet`, and no other rule of the style sheet draws a double border;
+// fails_when=the single rule is 1px wide or not the cell's top border, the double rule is 2px wide, solid or not the cell's bottom border, either names another value than `--ink` or writes a colour, a rule of a total does not name `.sheet` or reaches a row's label or an empty cell, a subtotal is given a double rule, or any other rule of the style sheet, a rule that names `.statement` among them, draws a double border;
+// no_claim=the style sheet is read as text: the browser test reads the borders a browser computes, and whether they show is seen in the photographs.
+test("a sheet's totals have a single rule above and a double rule under, in the ink", () => {
+  const figure = (page: string, row: string) =>
+    `.${page} .sheet .${row} td.number:not(:empty)`;
+  for (const page of ["bank-page", "statements-page"]) {
+    // Above a subtotal and above a final total: the single rule.
+    for (const row of ["sheet-subtotal", "sheet-total"]) {
+      const above = ruleOf(figure(page, row));
+      expect(above.get("border-top"), `${page} ${row}`).toBe(
+        "2px solid var(--ink)",
+      );
+    }
+    // Under a final total alone: the double rule.
+    expect(ruleOf(figure(page, "sheet-total")).get("border-bottom"), page).toBe(
+      "3px double var(--ink)",
+    );
+    expect(
+      ruleOf(figure(page, "sheet-subtotal")).has("border-bottom"),
+      page,
+    ).toBe(false);
+    // A row of totals in a table's body stands on the head's ground.
+    const subtotal = ruleOf(`.${page} .sheet .sheet-subtotal td`);
+    expect(subtotal.get("background"), page).toBe("var(--head)");
+    expect(subtotal.get("color"), page).toBe("var(--ink)");
+    expect(
+      [...subtotal.keys()].filter((name) => name.startsWith("border")),
+    ).toEqual([]);
+  }
+  // The wider border wins where two meet: every cell's own is 1px.
+  expect(ruleOf("td").get("border-bottom")).toBe("1px solid var(--line-soft)");
+  expect(ruleOf("tfoot td").get("border-top")).toBe("1px solid var(--line)");
+
+  // The rules of a total, in the whole style sheet: those two, each for
+  // both pages, over a figure's cell that is not empty, and no other.
+  const rules = everyBlock().flatMap((block) => selectorsOf(block.rules));
+  const ofTotals = rules.filter(
+    ([selector, body]) =>
+      /\.sheet-(subtotal|total)(?![\w-])/.test(selector) && /border/.test(body),
+  );
+  expect(ofTotals.map(([selector]) => selector).sort()).toEqual(
+    [
+      figure("bank-page", "sheet-subtotal"),
+      figure("bank-page", "sheet-total"),
+      figure("bank-page", "sheet-total"),
+      figure("statements-page", "sheet-subtotal"),
+      figure("statements-page", "sheet-total"),
+      figure("statements-page", "sheet-total"),
+    ].sort(),
+  );
+  // No other rule draws a double border, and every rule of the piece
+  // names a value of the first block for its colour.
+  const double = rules.filter(([, body]) => /\bdouble\b/.test(body));
+  expect(double.map(([selector]) => selector).sort()).toEqual([
+    figure("bank-page", "sheet-total"),
+    figure("statements-page", "sheet-total"),
+  ]);
+  for (const [selector, body] of rules.filter(([selector]) =>
+    MONEY_PAGES.test(selector),
+  )) {
+    expect(body, selector).not.toMatch(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i);
+    for (const [, name] of body.matchAll(/var\(\s*--([a-z0-9-]+)\s*\)/g)) {
+      expect(named().has(name ?? ""), `${selector} names --${name}`).toBe(true);
+    }
+  }
+});
+
+// protects=U6-17 and look rule 7: a printed statement is the association's name, the statement's heading with its lines and its tables: the page's title, the tabs of the statements and the row of the month are not displayed, each by a rule that names its element as closely as the rule that lays it out on a screen; a sheet's heading rows are a header group, which a browser prints on each page, its foot a group of rows, printed once at the table's end, and its rows are not cut; and on a screen the tabs wrap and nothing of the piece scrolls but a table's card;
+// fails_when=on paper the title, the tabs or the row of the month of the Statements page is displayed, a rule that hides one names its element less closely than a rule that lays it out on a screen, a sheet's heading rows are not a header group, its foot is left a footer group, which a browser repeats, a row may be cut in two, the tabs of the statements scroll or do not wrap on a screen, or a rule of the piece makes an element scroll;
+// no_claim=the style sheet is read as text; the browser test reads what a browser computes under print media, and what Chromium repeats on a printed page was looked at once, in a PDF, and is recorded in the progress file; the Bank page on paper is not designed here.
+test("on paper a statement has no title, no tabs and no row of the month, and a sheet's foot is not repeated", () => {
+  const paper = printRules();
+  for (const selector of [
+    ".statements-page > h1",
+    ".statements-page .sheet-tabs",
+    ".statements-page .filters",
+  ]) {
+    expect(ruleOf(selector, paper).get("display"), selector).toBe("none");
+  }
+  // Each names its element at least as closely as every rule that lays
+  // the element out on a screen: as many classes, and it stands later.
+  const classes = (selector: string) => (selector.match(/\./g) ?? []).length;
+  const onScreen = selectorsOf(screenRules());
+  for (const [tail, forPaper] of [
+    [".sheet-tabs", ".statements-page .sheet-tabs"],
+    [".filters", ".statements-page .filters"],
+  ] as const) {
+    const laidOut = onScreen.filter(
+      ([selector, body]) =>
+        new RegExp(`\\${tail}$`).test(selector) && /\bdisplay\s*:/.test(body),
+    );
+    expect(laidOut.length, tail).toBeGreaterThanOrEqual(1);
+    for (const [selector] of laidOut) {
+      expect(
+        classes(forPaper),
+        `${forPaper} against ${selector}`,
+      ).toBeGreaterThanOrEqual(classes(selector));
+    }
+  }
+  // No rule for a screen sets `display` on a title.
+  expect(
+    onScreen.filter(
+      ([selector, body]) =>
+        /\bh1$/.test(selector) && /\bdisplay\s*:/.test(body),
+    ),
+  ).toEqual([]);
+  expect(styleSheet.indexOf("@media print")).toBeGreaterThan(
+    styleSheet.lastIndexOf(".statements-page .sheet-tabs {"),
+  );
+
+  // A sheet on paper: its heading rows a header group, its foot a group
+  // of rows, and no row cut in two, on both pages.
+  for (const page of ["bank-page", "statements-page"]) {
+    expect(ruleOf(`.${page} .sheet thead`, paper).get("display"), page).toBe(
+      "table-header-group",
+    );
+    expect(ruleOf(`.${page} .sheet tfoot`, paper).get("display"), page).toBe(
+      "table-row-group",
+    );
+    expect(ruleOf(`.${page} .sheet tr`, paper).get("break-inside"), page).toBe(
+      "avoid",
+    );
+    // On a screen the foot is left as it is: a table's foot.
+    expect(ruleOf(`.${page} .sheet tfoot`).has("display"), page).toBe(false);
+  }
+
+  // On a screen the tabs are a box of links that wraps and does not
+  // scroll, drawn as Mine and All are: the one in use filled.
+  const tabs = ruleOf(".statements-page .sheet-tabs");
+  expect(tabs.get("display")).toBe("flex");
+  expect(tabs.get("flex-wrap")).toBe("wrap");
+  expect(tabs.get("background")).toBe("var(--surface)");
+  expect(tabs.get("border")).toBe("1px solid var(--line)");
+  const inUse = ruleOf('.statements-page .sheet-tabs a[aria-current="page"]');
+  expect(inUse.get("background")).toBe("var(--primary)");
+  expect(inUse.get("color")).toBe("var(--on-primary)");
+  expect(ruleOf(".statements-page .sheet-tabs a").get("color")).toBe(
+    "var(--muted)",
+  );
+  for (const selector of [
+    ".scope-links",
+    ".scope-links a",
+    '.scope-links a[aria-current="page"]',
+  ]) {
+    const theirs = ruleOf(selector);
+    const ours = ruleOf(
+      selector.replace(".scope-links", ".statements-page .sheet-tabs"),
+    );
+    for (const property of ["background", "color", "border", "padding"]) {
+      expect(ours.get(property), `${selector} ${property}`).toBe(
+        theirs.get(property),
+      );
+    }
+  }
+  // No rule of the piece makes an element scroll: a table's card does,
+  // by the rule every card has.
+  for (const [selector, body] of onScreen.filter(([selector]) =>
+    MONEY_PAGES.test(selector),
+  )) {
+    expect(body, selector).not.toMatch(/overflow(-[xy])?\s*:/);
+  }
+});

@@ -17,6 +17,12 @@ import {
   renderAt,
   stubFetch,
 } from "./test/helpers";
+import {
+  balanceSheet,
+  incomeStatement,
+  payables,
+  receivables,
+} from "./test/statements";
 
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
@@ -971,4 +977,459 @@ test("the owner's home says what it said before the look", async () => {
       "To sign in again, use this address: https://homes.example.com/portal/signin/01960000-0000-7000-8000-00000000000a",
     ].join(""),
   );
+});
+
+// --- The money pages (docs/specs/u6-money-pages.md, U6-16) --------------------
+
+type Reconciliation = components["schemas"]["ReconciliationOut"];
+
+const OPERATING_ACCOUNT_ID = "01960000-0000-7000-8000-0000000000b1";
+
+// The three months of the two money pages: February, the latest closed
+// month, stands between two others, so that both links of the month are
+// drawn.
+const MONTHS = {
+  items: [
+    period("2025-01", true),
+    period("2025-02", true),
+    period("2025-03", false),
+  ],
+};
+
+// A reconciled February: the statement closes at 1,160.00 and adds up,
+// 200.00 is in transit and 70.00 outstanding, and the books hold 1,290.00,
+// so that the sum ends in a difference of nothing.
+const RECONCILIATION: Reconciliation = {
+  bank_account: { id: OPERATING_ACCOUNT_ID, name: "Operating account" },
+  association: { id: ASSOCIATION_ID, name: "Abbott Townhomes" },
+  period: period("2025-02", true),
+  statement: {
+    opening_balance_cents: 100000,
+    closing_balance_cents: 116000,
+    lines: [
+      {
+        line_no: 1,
+        posted_date: "2025-02-11",
+        kind: "deposit",
+        direction: "in",
+        amount_cents: 30000,
+        reference: "DEP-check-2025-02-10",
+        description: "Deposit of check payments",
+        matched: true,
+      },
+      {
+        line_no: 2,
+        posted_date: "2025-02-24",
+        kind: "check",
+        direction: "out",
+        amount_cents: 12500,
+        reference: "1001",
+        description: "Check 1001",
+        matched: true,
+      },
+      {
+        line_no: 3,
+        posted_date: "2025-02-28",
+        kind: "fee",
+        direction: "out",
+        amount_cents: 1500,
+        reference: "FEE-2025-02",
+        description: "Monthly service fee",
+        matched: true,
+      },
+    ],
+  },
+  ledger_balance_cents: 129000,
+  deposits_in_transit: {
+    total_cents: 20000,
+    items: [
+      {
+        entry_date: "2025-02-28",
+        memo: "Payment received",
+        amount_cents: 20000,
+      },
+    ],
+  },
+  outstanding_payments: {
+    total_cents: 7000,
+    items: [
+      {
+        entry_date: "2025-02-27",
+        memo: "Payment of invoice INV-0002",
+        amount_cents: 7000,
+      },
+    ],
+  },
+  difference_cents: 0,
+  reconciliation: {
+    reconciled_at: "2026-12-01T17:03:11.482913Z",
+    by: { type: "staff", id: ADMIN.id, email: ADMIN.email },
+    current: true,
+  },
+};
+
+// protects=U6-16 and look rule 8: the Bank reconciliation page says the words docs/specs/u6-money-pages.md gives it, and no other: the month in words between its two links, the reconciliation as a sum under its heading, its day in full and the currency, the state and the verdict, the three lists that explain the sum, each with its count, its days and its total, and the statement with its counts, its totals and the line that it adds up;
+// fails_when=a word, a label, a count or a figure is added to, taken from or changed in the page, a day or a month is written as stored, the column "Matched" or a "Yes" is back, a zero of the sum is a dash, or the association's name is written on the page;
+// no_claim=requests are stubbed; the tabs and the header above `main` are the shell's and are not compared here; one reconciled month, with no line unmatched: the other states of the page are held by Bank.test.tsx.
+test("the bank reconciliation page says what the money pages give it", async () => {
+  stubFetch({
+    ...SESSION,
+    [`GET /api/associations/${ASSOCIATION_ID}/bank-accounts`]: () =>
+      json(200, {
+        items: [
+          {
+            id: OPERATING_ACCOUNT_ID,
+            name: "Operating account",
+            opened_on: "2025-01-01",
+            account: { code: "1000", name: "Operating cash" },
+            fund: { code: "operating", name: "Operating fund" },
+          },
+          {
+            id: "01960000-0000-7000-8000-0000000000b2",
+            name: "Reserve account",
+            opened_on: "2025-01-01",
+            account: { code: "1500", name: "Reserve cash" },
+            fund: { code: "reserve", name: "Reserve fund" },
+          },
+        ],
+      }),
+    [`GET /api/associations/${ASSOCIATION_ID}/periods`]: () =>
+      json(200, MONTHS),
+    [`GET /api/bank-accounts/${OPERATING_ACCOUNT_ID}/reconciliation`]: () =>
+      json(200, RECONCILIATION),
+  });
+  renderAt(`/associations/${ASSOCIATION_ID}/bank`, <App />);
+
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  const lines = ["Date", "Kind", "Reference", "Description"];
+  expect(mainText()).toBe(
+    [
+      "Bank reconciliation",
+      // The row of the account and the month.
+      "Account",
+      "Operating account",
+      "Reserve account",
+      "Previous month",
+      "Month",
+      "January 2025",
+      "February 2025",
+      "March 2025",
+      "Next month",
+      "Closed",
+      // The sum.
+      "Reconciliation",
+      "As of February 28, 2025",
+      "Amounts in US dollars",
+      "Statement closing balance",
+      "1,160.00",
+      "Plus deposits in transit",
+      "200.00",
+      "Less outstanding payments",
+      "70.00",
+      "Adjusted bank balance",
+      "1,290.00",
+      "Balance in the books",
+      "1,290.00",
+      "Difference",
+      "0.00",
+      "Reconciled",
+      " ",
+      "on Dec 1, 2026",
+      "In balance",
+      // What explains the sum.
+      "Deposits in transit",
+      "1 item",
+      "Date",
+      "Entry",
+      "Days in transit",
+      "Amount",
+      "Feb 28, 2025",
+      "Payment received",
+      "0",
+      "200.00",
+      "Total",
+      "200.00",
+      "Outstanding payments",
+      "1 item",
+      "Date",
+      "Entry",
+      "Days outstanding",
+      "Amount",
+      "Feb 27, 2025",
+      "Payment of invoice INV-0002",
+      "1",
+      "70.00",
+      "Total",
+      "70.00",
+      "Bank lines not matched",
+      "None.",
+      // The statement.
+      "Statement",
+      "Lines of the statement",
+      "3",
+      "Matched",
+      "3",
+      "Not matched",
+      "0",
+      ...lines,
+      "Money in",
+      "Money out",
+      "Feb 11, 2025",
+      "Deposit",
+      "DEP-check-2025-02-10",
+      "Deposit of check payments",
+      "300.00",
+      "Feb 24, 2025",
+      "Check",
+      "1001",
+      "Check 1001",
+      "125.00",
+      "Feb 28, 2025",
+      "Fee",
+      "FEE-2025-02",
+      "Monthly service fee",
+      "15.00",
+      "Total",
+      "300.00",
+      "140.00",
+      "Opening balance 1,000.00, plus money in 300.00, less money out 140.00, is the closing balance 1,160.00.",
+    ].join(""),
+  );
+  // No line of links and no line with the name: the header above the tabs
+  // names the association.
+  const main = screen.getByRole("main");
+  expect(main.querySelector("p.page-links, h2.association-name")).toBeNull();
+  expect(main.textContent).not.toContain("Abbott Townhomes");
+});
+
+// protects=U6-16 and look rule 8: the Statements page says the words docs/specs/u6-money-pages.md gives it, and no other, on each of its four tabs: the four names as links, the month in words between its two links, each statement's heading with its lines in words and the currency, the balance sheet with its funds side by side, a total and the line that says what the total is, a negative in parentheses and a zero as a dash;
+// fails_when=a word, a label, a count or a figure is added to, taken from or changed on one of the four tabs, the field "Statement" or the heading "Amount" is back, a day or a month is written as stored, a negative has a minus sign, a zero is an empty cell, "In balance" is said once for each fund, or the association's name is written on the page;
+// no_claim=requests are stubbed; the tabs and the header above `main` are the shell's and are not compared here; a closed month with a budget, in balance: the other states of the page are held by Statements.test.tsx.
+test("the statements page says what the money pages give it, on each of its four tabs", async () => {
+  const under = `GET /api/associations/${ASSOCIATION_ID}`;
+  stubFetch({
+    ...SESSION,
+    [`${under}/periods`]: () => json(200, MONTHS),
+    [`${under}/balance-sheet`]: () => json(200, balanceSheet()),
+    [`${under}/income-statement`]: () => json(200, incomeStatement()),
+    [`${under}/receivables-aging`]: () => json(200, receivables()),
+    [`${under}/payables-aging`]: () => json(200, payables()),
+  });
+  renderAt(`/associations/${ASSOCIATION_ID}/statements`, <App />);
+  const tab = (name: string) =>
+    within(
+      within(screen.getByRole("main")).getByRole("navigation", {
+        name: "Statement",
+      }),
+    ).getByRole("link", { name });
+
+  // What stands above every statement: the title, the four tabs and the
+  // row of the month.
+  const above = [
+    "Statements",
+    "Balance sheet",
+    "Income statement",
+    "Owners' balances by age",
+    "Vendors' bills by age",
+    "Previous month",
+    "Month",
+    "January 2025",
+    "February 2025",
+    "March 2025",
+    "Next month",
+    "Closed",
+  ];
+  const DASH = "–";
+
+  // The balance sheet.
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  expect(mainText()).toBe(
+    [
+      ...above,
+      "Balance sheet",
+      "As of February 28, 2025",
+      "Amounts in US dollars",
+      "Account",
+      "Operating fund",
+      "Reserve fund",
+      "Total",
+      "Assets",
+      ...["Operating cash", "138,500.00", DASH, "138,500.00"],
+      ...["Assessments receivable", "20,000.00", DASH, "20,000.00"],
+      ...["Reserve cash", DASH, DASH, DASH],
+      ...["Due from (to) operating fund", DASH, "12,000.00", "12,000.00"],
+      ...["Total assets", "158,500.00", "12,000.00", "170,500.00"],
+      "Liabilities",
+      ...["Accounts payable", "5,200.00", DASH, "5,200.00"],
+      ...["Prepaid assessments", DASH, DASH, DASH],
+      ...["Due to (from) reserve fund", "12,000.00", DASH, "12,000.00"],
+      ...["Accounts payable, reserve", DASH, "14,500.00", "14,500.00"],
+      ...["Total liabilities", "17,200.00", "14,500.00", "31,700.00"],
+      "Fund balance",
+      ...["Operating fund balance", "100,000.00", DASH, "100,000.00"],
+      ...["Replacement fund balance", DASH, DASH, DASH],
+      ...["Results of earlier years", DASH, "1,000.00", "1,000.00"],
+      ...["Net income, year to date", "41,300.00", "(3,500.00)", "37,800.00"],
+      ...[
+        "Fund balance, end of month",
+        "141,300.00",
+        "(2,500.00)",
+        "138,800.00",
+      ],
+      ...[
+        "Total liabilities and fund balance",
+        "158,500.00",
+        "12,000.00",
+        "170,500.00",
+      ],
+      "Total adds the funds and sets off nothing between them: what one fund owes another stands among the assets and among the liabilities.",
+      "In balance",
+    ].join(""),
+  );
+
+  // The income statement.
+  await userEvent.click(tab("Income statement"));
+  await screen.findByRole("table", { name: "Operating fund" });
+  const columns = [
+    "Account",
+    "Month",
+    "Year to date",
+    "Annual budget",
+    "Actual",
+    "Budget",
+    "Difference",
+    "Actual",
+    "Budget",
+    "Difference",
+  ];
+  const assessments = [
+    "24,000.00",
+    "25,000.00",
+    "(1,000.00)",
+    "48,000.00",
+    "47,000.00",
+    "1,000.00",
+    "300,000.00",
+  ];
+  const reserve = [
+    "6,000.00",
+    "6,000.00",
+    DASH,
+    "12,000.00",
+    "12,000.00",
+    DASH,
+    "72,000.00",
+  ];
+  expect(mainText()).toBe(
+    [
+      ...above,
+      "Income statement",
+      "For February 2025 and the fiscal year to date",
+      "Fiscal year January 2025 to December 2025",
+      "Against the budget adopted on Jan 1, 2025",
+      "Amounts in US dollars",
+      "Operating fund",
+      ...columns,
+      "Assessments",
+      ...assessments,
+      "Total revenue",
+      ...assessments,
+      "Landscaping",
+      ...[
+        DASH,
+        "4,000.00",
+        "(4,000.00)",
+        "4,000.00",
+        "8,000.00",
+        "(4,000.00)",
+        "48,000.00",
+      ],
+      "Pool",
+      ...["(900.00)", DASH, "(900.00)", DASH, DASH, DASH, DASH],
+      "Total expenses",
+      ...[
+        "(900.00)",
+        "4,000.00",
+        "(4,900.00)",
+        "4,000.00",
+        "8,000.00",
+        "(4,000.00)",
+        "48,000.00",
+      ],
+      "Net income",
+      ...[
+        "24,900.00",
+        "21,000.00",
+        "3,900.00",
+        "44,000.00",
+        "39,000.00",
+        "5,000.00",
+        "252,000.00",
+      ],
+      "Reserve fund",
+      ...columns,
+      "Reserve assessments",
+      ...reserve,
+      "Total revenue",
+      ...reserve,
+      "Total expenses",
+      ...[DASH, DASH, DASH, DASH, DASH, DASH, DASH],
+      "Net income",
+      ...reserve,
+    ].join(""),
+  );
+
+  // Owners' balances by age.
+  await userEvent.click(tab("Owners' balances by age"));
+  await screen.findByRole("table", { name: "Owners' balances by age" });
+  const ages = [
+    "0 to 30 days",
+    "31 to 60 days",
+    "61 to 90 days",
+    "Over 90 days",
+  ];
+  expect(mainText()).toBe(
+    [
+      ...above,
+      "Owners' balances by age",
+      "As of February 28, 2025",
+      "Amounts in US dollars",
+      "Units that owe: 2. Units in credit: 1.",
+      "Unit",
+      ...ages,
+      "Owed",
+      "Credit",
+      ...["101", "347.00", DASH, DASH, DASH, "347.00", DASH],
+      ...["102", DASH, "100.00", "200.00", "300.00", "600.00", DASH],
+      ...["103", DASH, DASH, DASH, DASH, DASH, "500.00"],
+      ...["Total", "347.00", "100.00", "200.00", "300.00", "947.00", "500.00"],
+      "Agrees with the books",
+    ].join(""),
+  );
+
+  // Vendors' bills by age.
+  await userEvent.click(tab("Vendors' bills by age"));
+  await screen.findByText("Nothing is owed.");
+  expect(mainText()).toBe(
+    [
+      ...above,
+      "Vendors' bills by age",
+      "As of February 28, 2025",
+      "Amounts in US dollars",
+      "Operating fund",
+      "Vendor",
+      ...ages,
+      "Owed",
+      ...["Acme Plumbing", "1,200.00", "4,000.00", DASH, DASH, "5,200.00"],
+      ...["Total", "1,200.00", "4,000.00", DASH, DASH, "5,200.00"],
+      "Agrees with the books",
+      "Reserve fund",
+      "Nothing is owed.",
+      "Agrees with the books",
+    ].join(""),
+  );
+  // No line of links and no line with the name, on any tab.
+  const main = screen.getByRole("main");
+  expect(main.querySelector("p.page-links, h2.association-name")).toBeNull();
+  expect(main.textContent).not.toContain("Abbott Townhomes");
 });

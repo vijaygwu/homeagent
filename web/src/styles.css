@@ -574,7 +574,6 @@ p.in-balance {
 
 .table-card,
 .statement-fund,
-.statement-receivables,
 .reconciliation-summary,
 .inbox-list,
 .inbox-detail,
@@ -603,7 +602,6 @@ main.signin {
 /* A table wider than its card scrolls sideways inside it, never the page. */
 .table-card,
 .statement-fund,
-.statement-receivables,
 .inbox-list,
 .packet-section {
   overflow-x: auto;
@@ -612,7 +610,6 @@ main.signin {
 
 .table-card,
 .statement-fund,
-.statement-receivables,
 .reconciliation-summary,
 .vendor-figures,
 .bill-figures,
@@ -1485,14 +1482,12 @@ p.vendor-status {
 
 /* Inside a card a line of text stands in line with the card's head. */
 .statement-fund > p,
-.statement-receivables > p,
 .packet-section > p {
   margin: 14px 22px;
 }
 
 /* A table under a line of text has a rule above it. */
 .statement-fund > p + table,
-.statement-receivables > p + table,
 .packet-section > p + table {
   border-top: 1px solid var(--line-soft);
 }
@@ -2776,6 +2771,198 @@ h1 + .list-note {
   box-shadow: none;
 }
 
+/* --- The money pages: a sheet, the sum, the lists, the tabs --------------- */
+
+/* The Bank reconciliation page and the Statements page
+   (docs/specs/u6-money-pages.md). Every rule here begins with the class of
+   one of the two pages' own sections, so that none reaches a board packet
+   or the close desk, and none names a class a packet is drawn by. They
+   stand after the rules of every table and of the cards, which they
+   outrank where a figure's cell has a rule of its own. */
+
+/* The heading of a sheet and the lines under it: what day or month the
+   sheet is of, and the currency, said once. On the Bank page they are the
+   head of the sum's card. */
+.statements-page .sheet-head {
+  margin-bottom: 16px;
+}
+
+.bank-page .sheet-head {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.bank-page .sheet-head h2,
+.statements-page .sheet-head h2 {
+  margin-bottom: 4px;
+}
+
+.bank-page .sheet-line,
+.statements-page .sheet-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A section of a sheet begins with a heading row, and a row of totals
+   stands on the head's ground. */
+.statements-page .sheet .sheet-section th {
+  color: var(--ink);
+}
+
+.statements-page .sheet .column-group {
+  text-align: center;
+}
+
+.bank-page .sheet .sheet-subtotal td,
+.statements-page .sheet .sheet-subtotal td {
+  background: var(--head);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* A single rule above a subtotal and above a final total, and a double
+   rule under a final total, over the cells that hold a figure and not over
+   the row's label. A table collapses its borders, and of two borders that
+   meet the wider is drawn: the single rule is the cell's top border, wider
+   than the border of the cell above it, and the double rule its bottom
+   border, at the least width that shows two lines. */
+.bank-page .sheet .sheet-subtotal td.number:not(:empty),
+.bank-page .sheet .sheet-total td.number:not(:empty),
+.statements-page .sheet .sheet-subtotal td.number:not(:empty),
+.statements-page .sheet .sheet-total td.number:not(:empty) {
+  border-top: 2px solid var(--ink);
+}
+
+.bank-page .sheet .sheet-total td.number:not(:empty),
+.statements-page .sheet .sheet-total td.number:not(:empty) {
+  border-bottom: 3px double var(--ink);
+}
+
+/* A sheet that ends its card leaves room under its last row, so that the
+   double rule under a total does not stand on the card's own edge. */
+.bank-page .sheet:last-child,
+.statements-page .sheet:last-child {
+  margin-bottom: 10px;
+}
+
+/* The closing parenthesis of a negative figure takes no room: it hangs to
+   the right of the column's edge, so that the last digit of a figure
+   stands in the same place whether or not the figure is in parentheses. */
+.bank-page .sheet .hang,
+.statements-page .sheet .hang {
+  display: inline-block;
+  width: 0;
+}
+
+/* The reconciliation's sum reads as a sum: its figures stand near their
+   words, not at the far edge of a wide card. */
+.bank-page .sum-card .sheet {
+  width: min(100%, 34rem);
+}
+
+/* Under the sum, inside its card: whether the month is reconciled, and
+   whether the sum comes to nothing. */
+.bank-page .sum-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 16px 22px;
+}
+
+/* How many items a list holds, under its heading. */
+.bank-page .list-count {
+  margin: 0;
+  padding: 10px 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The statement's lines, counted. */
+.bank-page .line-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+  padding: 10px 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.bank-page .line-counts > div {
+  display: flex;
+  gap: 6px;
+}
+
+.bank-page .line-counts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* A table under a line of text has a rule above it. */
+.bank-page .list-count + .sheet,
+.bank-page .line-counts + .sheet {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* What an entry or a line of the bank was keeps room enough that it does
+   not stand a word to a line where the window is narrow: its table then
+   scrolls inside its card. */
+.bank-page .sheet .sheet-text {
+  min-width: 14rem;
+}
+
+/* The line that the statement adds up, under its table. */
+.bank-page .proof {
+  margin: 0;
+  padding: 14px 22px;
+}
+
+/* The four statements as tabs: links side by side on the surface in a
+   border, the one in use filled, as Mine and All are drawn. They wrap
+   where the window is narrow, and do not scroll. */
+.statements-page .sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.statements-page .sheet-tabs a {
+  padding: 5px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.statements-page .sheet-tabs a:hover {
+  background: var(--line-soft);
+  text-decoration: none;
+}
+
+.statements-page .sheet-tabs a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* What the total column is, under the balance sheet. */
+.statements-page .sheet-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -2971,7 +3158,6 @@ h1 + .list-note {
 
   .table-card,
   .statement-fund,
-  .statement-receivables,
   .reconciliation-summary,
   .inbox-list,
   .inbox-detail,
@@ -3027,7 +3213,6 @@ h1 + .list-note {
   }
 
   .statement-fund > p,
-  .statement-receivables > p,
   .packet-section > p {
     margin-right: 0;
     margin-left: 0;
@@ -3111,5 +3296,44 @@ h1 + .list-note {
 
   .answer-sheet .answer {
     break-inside: avoid;
+  }
+
+  /* A statement on paper is the association's name, which the header
+     prints, the statement's heading with its lines, and its tables with
+     their rules and their verdict. The page's title, the tabs of the
+     statements and the row of the month, with its two links, its field and
+     its state, are not printed: each is named as closely as the rule that
+     lays it out on a screen. */
+  .statements-page > h1,
+  .statements-page .sheet-tabs,
+  .statements-page .filters {
+    display: none;
+  }
+
+  /* A sheet's heading rows are printed on each page the table runs over,
+     and its row of totals once, at the table's end: the foot is laid out
+     as a group of rows, so that a browser that repeats a table's foot does
+     not print a total on every page. A row is not cut in two. */
+  .bank-page .sheet thead,
+  .statements-page .sheet thead {
+    display: table-header-group;
+  }
+
+  .bank-page .sheet tfoot,
+  .statements-page .sheet tfoot {
+    display: table-row-group;
+  }
+
+  .bank-page .sheet tr,
+  .statements-page .sheet tr {
+    break-inside: avoid;
+  }
+
+  /* The head of the sum's card stands at the edge of the paper, as the
+     head of every card does. */
+  .bank-page .sheet-head {
+    padding-right: 0;
+    padding-left: 0;
+    border-bottom: 0;
   }
 }

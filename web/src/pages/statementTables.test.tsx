@@ -9,9 +9,13 @@
 // a month as stored, a section and a table for each fund, and each
 // verdict. Each test says which lines of `Statements.test.tsx`, as it was
 // on the commit the branch was cut from, it took its claims from.
+//
+// The last test holds the page's balance sheet, with its funds side by
+// side, to the shared one and to the answer, cell for cell.
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import {
+  type BalanceSheetData,
   balanceSheet,
   incomeStatement,
   payables,
@@ -19,6 +23,11 @@ import {
   receivables,
   withoutBudget,
 } from "../test/statements";
+import sampleText from "./board-packet-v1.sample.json?raw";
+import {
+  balanceSheetOf,
+  BalanceSheet as PageBalanceSheet,
+} from "./statementSheets";
 import {
   BalanceSheet,
   IncomeStatement,
@@ -441,3 +450,206 @@ test("the shared vendors' bills by age are fund by fund, with a fund that owes n
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getAllByRole("table")).toHaveLength(1);
 });
+
+// --- Cell for cell (U6-12) -----------------------------------------------------
+
+/** A balance sheet with three funds, a zero and a negative in each
+ * section, in each fund. Its totals are not held to its accounts: the
+ * tables write what they are sent. */
+function threeFunds(): BalanceSheetData {
+  const fund = (code: string, name: string, base: number) => ({
+    code,
+    name,
+    assets: [
+      { code: `${base}0`, name: `${name} cash`, amount_cents: 0 },
+      { code: `${base}1`, name: `${name} due`, amount_cents: -1200 - base },
+      { code: `${base}2`, name: `${name} deposits`, amount_cents: 880000 },
+    ],
+    total_assets_cents: 878800 - base,
+    liabilities: [
+      { code: `${base}3`, name: `${name} payable`, amount_cents: 0 },
+      { code: `${base}4`, name: `${name} overpaid`, amount_cents: -4500 },
+    ],
+    total_liabilities_cents: -4500,
+    fund_balance: {
+      accounts: [
+        { code: `${base}5`, name: `${name} balance`, amount_cents: 0 },
+        { code: `${base}6`, name: `${name} set aside`, amount_cents: -70000 },
+      ],
+      prior_years_net_cents: base * 100,
+      net_income_ytd_cents: -953300 + base,
+      end_cents: 883300 - base,
+    },
+    total_liabilities_and_fund_balance_cents: 878800 - base,
+  });
+  return {
+    ...balanceSheet(),
+    funds: [
+      fund("operating", "Operating fund", 10),
+      fund("reserve", "Reserve fund", 20),
+      fund("roads", "Roads fund", 30),
+    ],
+  };
+}
+
+/**
+ * What a balance sheet should hold, worked out from the answer alone: for
+ * each row's name, each fund's own figure in cents, in the order of the
+ * funds, and null where the row is an account of another fund.
+ */
+function figuresOf(data: BalanceSheetData): Map<string, (number | null)[]> {
+  const rows = new Map<string, (number | null)[]>();
+  const set = (name: string, at: number, cents: number) => {
+    const row = rows.get(name) ?? data.funds.map(() => null);
+    // An account's name is used once in an answer, and a fund has each of
+    // its six other rows once.
+    expect(row[at], `${name} stands once in a fund`).toBeNull();
+    row[at] = cents;
+    rows.set(name, row);
+  };
+  data.funds.forEach((fund, at) => {
+    for (const account of [
+      ...fund.assets,
+      ...fund.liabilities,
+      ...fund.fund_balance.accounts,
+    ]) {
+      set(account.name, at, account.amount_cents);
+    }
+    set("Total assets", at, fund.total_assets_cents);
+    set("Total liabilities", at, fund.total_liabilities_cents);
+    set(
+      "Results of earlier years",
+      at,
+      fund.fund_balance.prior_years_net_cents,
+    );
+    set("Net income, year to date", at, fund.fund_balance.net_income_ytd_cents);
+    set("Fund balance, end of month", at, fund.fund_balance.end_cents);
+    set(
+      "Total liabilities and fund balance",
+      at,
+      fund.total_liabilities_and_fund_balance_cents,
+    );
+  });
+  return rows;
+}
+
+/** The cents of an amount as a shared table writes it: an empty cell is
+ * nothing, and a negative has a leading minus sign. */
+function sharedCents(text: string): number {
+  if (text === "") {
+    return 0;
+  }
+  expect(text).toMatch(/^-?\d{1,3}(,\d{3})*\.\d{2}$/);
+  const cents = Number(text.replace(/[-,.]/g, ""));
+  return text.startsWith("-") ? -cents : cents;
+}
+
+/** The cents of a figure as the page's table writes it: a dash is
+ * nothing, and a negative stands in parentheses. */
+function pageCents(text: string): number {
+  if (text === "–") {
+    return 0;
+  }
+  expect(text).toMatch(/^\(?\d{1,3}(,\d{3})*\.\d{2}\)?$/);
+  expect(text.startsWith("(")).toBe(text.endsWith(")"));
+  const cents = Number(text.replace(/[(),.]/g, ""));
+  return text.startsWith("(") ? -cents : cents;
+}
+
+const SECTIONS = ["Assets", "Liabilities", "Fund balance"];
+
+// protects=U6-12 and packet rule 2: the page's balance sheet, with its funds side by side, holds the figures the fund by fund tables of a packet hold, cell for cell: every row of a fund's own table stands once on the page's table under its name, with the same cents in that fund's column, a dash in every other cell of the column, and across each row the sum of the funds;
+// fails_when=for the page's own answer, the balance sheet of the packet's sample or an answer with three funds, a figure of a fund stands in another fund's column or on another row, an account's amount is written in more than one fund's column, a cell of the total column is not the row's figures added, leaves a fund out or sets something off, the page's table holds a row the fund by fund tables do not, or lacks one they hold;
+// no_claim=both tables are drawn alone, in jsdom, from one answer; an account's name is taken to be used once in an answer, as a code is in an association; whether a fund's own figures add up down a column is the server's and is not asked here.
+test.each([
+  ["the page's own answer", (): BalanceSheetData => balanceSheet()],
+  [
+    "the balance sheet of the packet's sample",
+    (): BalanceSheetData => JSON.parse(sampleText).content.balance_sheet,
+  ],
+  ["an answer with three funds", threeFunds],
+])(
+  "the page's balance sheet holds the shared tables' figures cell for cell, for %s",
+  (_name, answer) => {
+    const data = answer();
+    const fundCount = data.funds.length;
+    expect(fundCount).toBeGreaterThanOrEqual(2);
+    const figures = figuresOf(data);
+
+    // The fund by fund tables: each row of a fund's own table holds the
+    // answer's figure for that fund, and the table holds every row the
+    // answer has for the fund and no other.
+    const shared = render(<BalanceSheet data={data} />);
+    data.funds.forEach((fund, at) => {
+      const own = [
+        ...rowTexts(fund.name, "tbody"),
+        ...rowTexts(fund.name, "tfoot"),
+      ];
+      expect(
+        own.filter((row) => row.length === 1).map((row) => row[0]),
+        fund.name,
+      ).toEqual(SECTIONS);
+      const amounts = own.filter((row) => row.length === 2);
+      expect(amounts.length + SECTIONS.length, fund.name).toBe(own.length);
+      for (const [name = "", amount = ""] of amounts) {
+        expect(sharedCents(amount), `${fund.name}: ${name}`).toBe(
+          figures.get(name)?.[at],
+        );
+      }
+      expect(amounts.map((row) => row[0]).sort(), fund.name).toEqual(
+        [...figures.keys()]
+          .filter((name) => figures.get(name)?.[at] !== null)
+          .sort(),
+      );
+    });
+    shared.unmount();
+
+    // The page's table: a column for each fund, in the order sent, and a
+    // column of totals.
+    render(<PageBalanceSheet sheet={balanceSheetOf(data)} />);
+    expect(headings("Balance sheet")).toEqual([
+      "Account",
+      ...data.funds.map((fund) => fund.name),
+      "Total",
+    ]);
+    const rows = [
+      ...rowTexts("Balance sheet", "tbody"),
+      ...rowTexts("Balance sheet", "tfoot"),
+    ];
+    expect(rows.filter((row) => row.length === 1).map((row) => row[0])).toEqual(
+      SECTIONS,
+    );
+    const figureRows = rows.filter((row) => row.length > 1);
+    // It holds every row the fund by fund tables hold, once, and no other.
+    expect(figureRows.map((row) => row[0]).sort()).toEqual(
+      [...figures.keys()].sort(),
+    );
+    let amounts = 0;
+    let dashes = 0;
+    for (const row of figureRows) {
+      const [name = "", ...cells] = row;
+      expect(cells, name).toHaveLength(fundCount + 1);
+      const expected = figures.get(name) ?? [];
+      let total = 0;
+      expected.forEach((cents, at) => {
+        if (cents === null) {
+          // An account of another fund: a dash, and nothing else.
+          expect(cells[at], `${name}, fund ${at + 1}`).toBe("–");
+          dashes += 1;
+        } else {
+          // The fund's own figure, as its own table holds it.
+          expect(pageCents(cells[at] ?? ""), `${name}, fund ${at + 1}`).toBe(
+            cents,
+          );
+          total += cents;
+          amounts += 1;
+        }
+      });
+      // Total is the row's figures added across the funds.
+      expect(pageCents(cells[fundCount] ?? ""), `${name}, Total`).toBe(total);
+    }
+    // Every cell of every fund's column was held to one of the two.
+    expect(amounts + dashes).toBe(figureRows.length * fundCount);
+    expect(dashes).toBeGreaterThan(0);
+  },
+);

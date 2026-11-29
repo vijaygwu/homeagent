@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
 import { addCents, figureCents, formatCents, tableCents } from "./money";
+import bankSource from "./pages/Bank.tsx?raw";
+import monthControlSource from "./pages/MonthControl.tsx?raw";
+import statementsSource from "./pages/Statements.tsx?raw";
+import sheetsSource from "./pages/statementSheets.tsx?raw";
 
 // Each expected string is written out, never computed.
 test("formats integer cents with a comma every three digits and two decimals", () => {
@@ -146,4 +150,28 @@ test("addCents adds whole cents and refuses what cannot be held exactly", () => 
   expect(() => addCents(LARGEST, LARGEST, -LARGEST)).toThrow(RangeError);
   // In another order the same three never pass above it.
   expect(addCents(LARGEST, -1, 1)).toBe(LARGEST);
+});
+
+// protects=U6-14: the two money pages write money in one way: neither page, nor a file made for them, names the other pages' function, so that no amount of them is written with a minus sign or left empty for a zero;
+// fails_when=the source of Bank.tsx, Statements.tsx, statementSheets.tsx or MonthControl.tsx names `formatCents`, in its code or in a comment, or one of the two pages or their tables no longer takes its functions from money.ts;
+// no_claim=the four files are read as text; what a page then draws is each page's own test.
+test("the money pages and their files do not name formatCents", () => {
+  const sources = {
+    "Bank.tsx": bankSource,
+    "Statements.tsx": statementsSource,
+    "statementSheets.tsx": sheetsSource,
+    "MonthControl.tsx": monthControlSource,
+  };
+  for (const [name, source] of Object.entries(sources)) {
+    expect(source.length, name).toBeGreaterThan(500);
+    expect(source, name).not.toMatch(/formatCents/);
+  }
+  // The files that write an amount take the functions that write it from
+  // money.ts.
+  expect(bankSource).toMatch(
+    /import \{ addCents, figureCents, tableCents \} from "\.\.\/money";/,
+  );
+  expect(sheetsSource).toMatch(
+    /import \{ addCents, tableCents \} from "\.\.\/money";/,
+  );
 });

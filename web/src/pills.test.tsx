@@ -328,7 +328,7 @@ function reconciliation(state: "reconciled" | "stale" | "none") {
     },
     period: period("2025-02", true),
     statement: {
-      opening_balance_cents: 0,
+      opening_balance_cents: 100,
       closing_balance_cents: 100,
       lines: [],
     },
@@ -388,12 +388,14 @@ test.each([
     if (state === "reconciled") {
       // The day stands beside the pill, not in it.
       expect(shown.parentElement?.className).toBe("reconciliation-state");
-      expect(screen.getByText("on 2026-12-01").className).toBe("reconciled-on");
+      expect(screen.getByText("on Dec 1, 2026").className).toBe(
+        "reconciled-on",
+      );
     }
   },
 );
 
-// protects=on the statements page the month's state is a pill on the element that stands between the two fields, and the statement is drawn inside one element that names its kind, so that a wide table scrolls inside it;
+// protects=on the statements page the month's state is a pill on the element that stands beside the month's field, and the statement is drawn inside one element that names its kind;
 // fails_when=the state is wrapped or moved, or the statement is not inside `div.statement-view`;
 // no_claim=requests are stubbed; one statement, the owners' balances by age.
 test("the statements page marks the month's state and wraps the statement", async () => {
