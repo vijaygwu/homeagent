@@ -331,7 +331,7 @@ async function colourOf(page: Page, name: string): Promise<string> {
 }
 
 // protects=U3-24: after `make check` the founder finds the one set of words in the world: counts with their nouns on Today, days in words on Work, the states of the inbox, the five runs under Status with the report's month in words, a trail in phrases, a rejected step on the quiet ground, a bill to pay in amber, the dollars of the vendors under Unpaid, and the tab Board packets;
-// fails_when=a pill of Today does not name the associations it counts, the square of `assoc-001` does not read its items and its month in words, a day of its bills to pay is not in words, of January or February 2025 and in order, the inbox is not one Approved and two that need a person, the runs are not Not used, Finalized, and then one Approved and two that need a person, newest first, the approved run's trail lacks one of its three phrases, the step "Propose the answers" of the questionnaire's run does not read Rejected on the quiet ground, a bill to pay is not an amber pill "To pay", the vendors have a column "Waiting", the tabs hold "Packets", or anything but the sign-in is sent;
+// fails_when=a pill of Today does not name the associations it counts or counts none, the square of `assoc-001` does not read its items and its month in words, its bills are not one line to approve and one to pay, each with its count and its noun, the day of an invoice email on Work is not in words, the inbox does not open on the two that need a person or does not hold one Approved among three under "All", the runs are not Not used, Finalized, and then one Approved and two that need a person, newest first, the approved run's trail lacks one of its three phrases, the step "Propose the answers" of the questionnaire's run does not read Rejected on the quiet ground, a bill to pay is not an amber pill "To pay", the vendors have a column "Waiting", the tabs hold "Packets", or anything but the sign-in is sent;
 // no_claim=Chromium only; the admin; the world of seed 1 at full scale as the gate's earlier files leave it, in which no proposal waits: "To decide" is met in the photographs, from answers written in their file.
 test("the states, the counts and the days of the world read in the one set of words", async ({
   page,
@@ -346,26 +346,28 @@ test("the states, the counts and the days of the world read in the one set of wo
   // and its month.
   await page.goto("/today?scope=all");
   await expect(heading(page, "Today")).toBeVisible();
+  // The two pills that are drawn. No association has books and nothing
+  // waiting, so there is no green pill: no pill holds a zero.
   const counts = main.locator(".board-counts .pill");
   await expect(counts).toHaveText([
     "1 association with work waiting",
-    "0 associations with nothing waiting",
     "49 associations with no books yet",
   ]);
   for (const count of await texts(counts)) {
-    expect(count).toMatch(/^\d+ associations? with /);
+    expect(count).toMatch(/^[1-9]\d* associations? with /);
   }
   await expect(counts.nth(0)).toHaveClass("pill amber");
-  await expect(counts.nth(1)).toHaveClass("pill green");
-  await expect(counts.nth(2)).toHaveClass("pill grey");
+  await expect(counts.nth(1)).toHaveClass("pill grey");
+  await expect(main.locator(".board-counts .pill.green")).toHaveCount(0);
   const square = main.locator(".board a.square").filter({ hasText: name });
   await expect(square.locator(".square-state")).toHaveText("25 items waiting");
   await expect(square.locator(".square-closed")).toHaveText(
     "Closed through February 2025",
   );
 
-  // Work, Taylor: the bill to approve and its day, and the bills to pay
-  // with their days in words, oldest first.
+  // Work, Taylor: its bills are one line to approve and one to pay, each
+  // its count with its noun, two empty cells and the association's name. A
+  // line has no day.
   await square.click();
   await expect(heading(page, "Work")).toBeVisible();
   await expect(heading(page, name, 2)).toBeVisible();
@@ -374,20 +376,18 @@ test("the states, the counts and the days of the world read in the one set of wo
     "Bills to approve 1",
     "Bills to pay 24",
   ]);
-  await expect(cards.nth(0).locator("tbody tr td")).toHaveText([
-    "DEMO-0001 · 1,250.00",
-    "Mar 10, 2025",
+  await expect(cards.nth(0).locator("tbody tr > *")).toHaveText([
+    "1 bill to approve",
+    "",
+    "",
     name,
   ]);
-  const days = await texts(
-    cards.nth(1).locator("tbody tr:not(.more) td:nth-child(3)"),
-  );
-  expect(days).toHaveLength(20);
-  const stored = days.map(storedDay);
-  for (const [place, day] of stored.entries()) {
-    expect(day, days[place]).toMatch(/^2025-0[12]-\d\d$/);
-  }
-  expect(stored).toEqual([...stored].sort());
+  await expect(cards.nth(1).locator("tbody tr > *")).toHaveText([
+    "24 bills to pay",
+    "",
+    "",
+    name,
+  ]);
   // No day of the page is left as stored.
   expect(await main.textContent()).not.toMatch(/\d{4}-\d\d-\d\d/);
 
@@ -402,12 +402,30 @@ test("the states, the counts and the days of the world read in the one set of wo
     expect(detail).toMatch(/^Needs a person: \S/);
   }
   await expect(cards.nth(0).locator(".work-reason")).toHaveCount(2);
+  // A day of Work is in words: the two emails were received on one day,
+  // which reads back to the day as stored.
+  const days = await texts(cards.nth(0).locator("tbody tr td:nth-child(3)"));
+  expect(days).toEqual(["Mar 10, 2025", "Mar 10, 2025"]);
+  expect(days.map(storedDay)).toEqual(["2025-03-10", "2025-03-10"]);
 
-  // The inbox: one Approved and two that need a person, received on a day
+  // The inbox as it opens: the two that need a person, received on a day
   // in words.
   await page.goto("/invoices");
   await expect(heading(page, "Invoice inbox")).toBeVisible();
   const emails = main.locator("table.emails tbody tr");
+  await expect(emails).toHaveCount(2);
+  await expect(emails.locator("td:nth-child(4)")).toHaveText([
+    "Needs a person",
+    "Needs a person",
+  ]);
+  await expect(emails.locator("td:nth-child(1)")).toHaveText([
+    "Mar 10, 2025",
+    "Mar 10, 2025",
+  ]);
+  await expect(emails.locator(".pill.amber")).toHaveCount(2);
+  await expect(emails.locator(".pill.green")).toHaveCount(0);
+  // With Status on "All": three, one Approved in green among them.
+  await main.getByLabel("Status").selectOption({ label: "All" });
   await expect(emails).toHaveCount(3);
   expect((await texts(emails.locator("td:nth-child(4)"))).sort()).toEqual([
     "Approved",
@@ -643,8 +661,10 @@ test("on a telephone the Audit log, the Agents page and Today fit the window", a
 
   await page.goto("/today?scope=all");
   await expect(heading(page, "Today")).toBeVisible();
-  await expect(main.locator(".board a.square")).toHaveCount(50);
-  await expect(main.locator(".board-counts .pill")).toHaveCount(3);
+  // One square is a link, and two pills are drawn: the squares with no
+  // books stand behind their button.
+  await expect(main.locator(".board a.square")).toHaveCount(1);
+  await expect(main.locator(".board-counts .pill")).toHaveCount(2);
   await fits("Today");
 
   expect(made).toEqual(["POST /api/auth/login"]);

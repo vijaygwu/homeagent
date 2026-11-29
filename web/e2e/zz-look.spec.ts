@@ -11,17 +11,19 @@ import { chooseVendor } from "./zz-vendor-choice";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// forty-five screens, eight of them in a window of 390 by 844 (`26`,
-// `27`, `32`, `36`, `37`, `41`, `46` and `47`), one under print media
+// fifty screens, nine of them in a window of 390 by 844 (`26`, `27`,
+// `32`, `36`, `37`, `41`, `46`, `47` and `55`), one under print media
 // (`45`) and the others at 1440 by 960, written to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
 // the close desk's, which its own file writes; `30` to `33` are those of
 // the association in view, `34` to `37` those of the Bills page and the
 // Trial balance page (docs/specs/u2-bills-and-trial-balance.md, U2-25),
 // `38` to `41` those of the one set of words
-// (docs/specs/u3-one-set-of-words.md, U3-25), and `42` to `47` those of
+// (docs/specs/u3-one-set-of-words.md, U3-25), `42` to `47` those of
 // the Bank reconciliation page and the Statements page
-// (docs/specs/u6-money-pages.md, U6-25). Every photograph is taken in the
+// (docs/specs/u6-money-pages.md, U6-25), and `51` to `55` those of what
+// waits first (docs/specs/u4-what-waits-first.md, U4-36): `48` to `50`
+// are the vendor records'. Every photograph is taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
 // sees it. The look is judged
 // by eye from them; no test compares pictures. Of a screen this file
@@ -79,6 +81,11 @@ const NAMES = [
   "45-balance-sheet-paper",
   "46-bank-small",
   "47-statements-small",
+  "51-today-by-work",
+  "52-inbox-list-alone",
+  "53-questionnaire-form",
+  "54-packet-form-version",
+  "55-inbox-email-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -208,14 +215,15 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
   await photograph(page, "12-audit-log");
 
   // The invoice inbox, with the email whose status is Approved open, so
-  // that the agent's coding shows.
-  await page.goto("/invoices");
+  // that the agent's coding shows. An approved email is finished: it is
+  // found under "All", and opened by its subject, the row's link.
+  await page.goto("/invoices?status=all");
   await expect(heading("Invoice inbox")).toBeVisible();
   await page
     .locator(".emails tbody tr")
     .filter({ has: page.getByRole("cell", { name: "Approved", exact: true }) })
     .first()
-    .getByRole("button")
+    .getByRole("link")
     .click();
   await heading("Coding", 3).waitFor();
   await page.locator("dl.coding").waitFor();
@@ -284,7 +292,7 @@ test("photographs the four screens of the work in view", async ({ page }) => {
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// protects=the founder can look at the lender questionnaires as they are drawn: the list with the form under it, and a questionnaire that is open beside it;
+// protects=the founder can look at the lender questionnaires as they are drawn: the list as it opens, alone, with the button that opens the form, and a questionnaire that is open beside the list;
 // fails_when=a screen does not show its heading, a photograph cannot be written, or the page sends anything but the sign-in;
 // no_claim=how a screen looks is judged by eye, not here; Chromium only, at one size of window; the questionnaire that is open is the one lender-questionnaire.spec.ts finalized, so a draft that waits is not photographed.
 test("photographs the lender questionnaires", async ({ page }) => {
@@ -301,16 +309,22 @@ test("photographs the lender questionnaires", async ({ page }) => {
   ).toBeVisible();
   const rows = page.locator(".questionnaire-table tbody tr");
   await rows.first().waitFor();
-  await page.getByLabel("Questions, one per line").waitFor();
+  // The page as it opens: the form waits behind its button.
+  await page
+    .getByRole("button", { name: "Add questionnaire", exact: true })
+    .waitFor();
   await photograph(page, "19-questionnaires");
 
-  // The questionnaire whose status is Finalized, open beside the list.
+  // The questionnaire whose status is Finalized, open beside the list. A
+  // finalized one is finished: it is found under "All", and the address
+  // it opens at keeps that choice.
+  await page.goto("/questionnaires?status=all");
   await rows
     .filter({ has: page.getByRole("cell", { name: "Finalized", exact: true }) })
     .first()
     .getByRole("link")
     .click();
-  await expect(page).toHaveURL(/\/questionnaires\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/questionnaires\/[0-9a-f-]{36}\?status=all$/);
   await page.locator(".answer-sheet .answer").first().waitFor();
   await photograph(page, "20-questionnaire");
 
@@ -624,6 +638,7 @@ const stubTarget = (page: string, fields: Record<string, string> = {}) => ({
   bank_account_id: null,
   status: null,
   questionnaire_id: null,
+  email_id: null,
   ...fields,
 });
 const stubItem = (fields: Record<string, unknown>) => ({
@@ -635,20 +650,26 @@ const stubItem = (fields: Record<string, unknown>) => ({
   title: null,
   agent: null,
   reason: null,
-  invoice_number: null,
-  amount_cents: null,
   period: null,
   reconciliation: null,
+  count: 1,
   ...fields,
 });
-// Items of all seven kinds, three proposals among them.
+// A second made-up association, for a second line of bills.
+const STUB_SECOND = {
+  id: STUB_ID(303),
+  name: "Birch Hollow Condominiums",
+};
+// Items of all seven kinds, three proposals among them, in the shape the
+// queue sends: a target holds what its address needs, and the bills of a
+// state are one line for each association, with how many.
 const STUB_WORK: Record<string, Record<string, unknown>[]> = {
   proposal: [
     stubItem({
       date: "2025-03-12",
       title: "record_vendor_invoice",
       agent: "Invoice agent",
-      target: stubTarget("invoices"),
+      target: stubTarget("invoices", { email_id: STUB_ID(401) }),
     }),
     stubItem({
       date: "2025-03-11",
@@ -662,6 +683,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       agent: "Board report agent",
       target: stubTarget("board-reports", {
         association_id: STUB_ASSOCIATION,
+        period: "2025-02",
       }),
     }),
   ],
@@ -670,19 +692,18 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       association: null,
       title: "Invoice for the pool service",
       reason: "no association has the name on the Bill to line",
-      target: stubTarget("invoices"),
+      target: stubTarget("invoices", { email_id: STUB_ID(400) }),
     }),
     stubItem({
       association: null,
       title: "Statement of account",
-      target: stubTarget("invoices"),
+      target: stubTarget("invoices", { email_id: STUB_ID(402) }),
     }),
   ],
   bill_to_approve: [
     stubItem({
-      title: "Greenway Lawn Care",
-      invoice_number: "GW-1002",
-      amount_cents: 125000,
+      date: null,
+      count: 1,
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "open",
@@ -691,12 +712,19 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
   ],
   bill_to_pay: [
     stubItem({
-      date: "2025-02-18",
-      title: "Hart Plumbing",
-      invoice_number: "HP-0417",
-      amount_cents: 148200,
+      date: null,
+      count: 24,
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
+        status: "approved",
+      }),
+    }),
+    stubItem({
+      association: STUB_SECOND,
+      date: null,
+      count: 7,
+      target: stubTarget("bills", {
+        association_id: STUB_SECOND.id,
         status: "approved",
       }),
     }),
@@ -730,6 +758,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       period: "2025-02",
       target: stubTarget("board-packets", {
         association_id: STUB_ASSOCIATION,
+        period: "2025-02",
       }),
     }),
   ],
@@ -812,7 +841,8 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
     association: null,
     kinds: Object.entries(STUB_WORK).map(([kind, items]) => ({
       kind,
-      count: items.length,
+      // What the items stand for: a line of bills is several.
+      count: items.reduce((sum, one) => sum + Number(one.count), 0),
       items,
     })),
   });
@@ -832,7 +862,9 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
     items: STUB_EMAILS,
     next_cursor: null,
   });
-  await page.goto("/invoices");
+  // Every email is asked for: one of the five is approved and one
+  // rejected, which are finished.
+  await page.goto("/invoices?status=all");
   await expect(heading("Invoice inbox")).toBeVisible();
   await expect(main.locator("table.emails tbody .pill")).toHaveText([
     "New",
@@ -1082,6 +1114,167 @@ test("photographs the two money pages", async ({ page }) => {
   await headerShows(page, name);
   await photograph(page, "47-statements-small");
 
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// The board of a made-up company, for photograph `51`: totals of all seven
+// kinds, three associations with work, two with nothing waiting and six
+// with no books. Each total is the sum of that kind over the squares and
+// the three items of no association, a proposal and two invoice emails.
+const stubSquare = (
+  number: number,
+  name: string,
+  state: "waiting" | "clear" | "no_books",
+  fields: Record<string, unknown> = {},
+) => ({
+  association_id: STUB_ID(500 + number),
+  name,
+  mine: false,
+  state,
+  waiting: 0,
+  kinds: {},
+  closed_through: state === "no_books" ? null : "2025-02",
+  ...fields,
+});
+const STUB_BOARD = {
+  scope: "all",
+  unplaced: 3,
+  totals: {
+    proposal: 4,
+    invoice_email: 2,
+    bill_to_approve: 3,
+    bill_to_pay: 31,
+    bank_to_reconcile: 2,
+    month_to_close: 1,
+    packet_to_make: 1,
+  },
+  // By name, as the server sends them: the page puts the most work first.
+  items: [
+    stubSquare(1, "Alder Homeowners Association", "waiting", {
+      mine: true,
+      waiting: 28,
+      kinds: {
+        proposal: 2,
+        bill_to_approve: 1,
+        bill_to_pay: 24,
+        bank_to_reconcile: 1,
+      },
+    }),
+    stubSquare(2, "Birch Hollow Condominiums", "waiting", {
+      waiting: 2,
+      kinds: { bank_to_reconcile: 1, packet_to_make: 1 },
+      closed_through: "2025-03",
+    }),
+    stubSquare(3, "Cedar Court Townhomes", "waiting", {
+      waiting: 11,
+      kinds: {
+        proposal: 1,
+        bill_to_approve: 2,
+        bill_to_pay: 7,
+        month_to_close: 1,
+      },
+      closed_through: "2025-01",
+    }),
+    stubSquare(4, "Dogwood Park Association", "clear"),
+    stubSquare(5, "Elm Grove Condominiums", "clear", { mine: true }),
+    stubSquare(6, "Fern Hill Homeowners Association", "no_books"),
+    stubSquare(7, "Garnet Ridge Townhomes", "no_books"),
+    stubSquare(8, "Hazel Run Condominiums", "no_books"),
+    stubSquare(9, "Iris Meadow Association", "no_books"),
+    stubSquare(10, "Juniper Flats Homeowners Association", "no_books"),
+    stubSquare(11, "Kestrel Point Condominiums", "no_books"),
+  ],
+};
+
+// protects=U4-36: the founder can look at what waits first as it is drawn: Today led by its work, with its three groups and the one with no books opened; the inbox as it opens, the list alone at the full width; the questionnaires with their form open; the Board packets page with its form open and the sentence of the version; and an email open at its own address on a telephone, before its list;
+// fails_when=a page does not show its heading or what it is photographed for, Today does not hold its seven totals or its eleven squares once the last group is opened, the inbox draws a pane with no email open, a form does not open by its button, the packets' form does not say which version it would make, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. `51` is drawn from an answer written in this file, made-up values that no world holds: the world after `make check` has one association with work and none with nothing waiting. The other four are the world's own, and neither form is sent.
+test("photographs what waits first: Today by its work, the inbox alone, the two forms and an email on a telephone", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // Today, with its one reading answered here: what waits by kind, the
+  // three groups, and the associations with no books shown.
+  await answer(page, "/api/work/board", STUB_BOARD);
+  await page.goto("/today?scope=all");
+  await expect(heading("Today")).toBeVisible();
+  await expect(
+    main
+      .getByRole("list", { name: "What waits", exact: true })
+      .getByRole("link"),
+  ).toHaveCount(7);
+  await expect(main.locator(".board-group")).toHaveCount(3);
+  await main.getByRole("button", { name: "Show them", exact: true }).click();
+  await expect(main.locator(".board .square")).toHaveCount(11);
+  await expect(main.locator(".board a.square")).toHaveCount(3);
+  await photographWhole(page, "51-today-by-work");
+  await page.unrouteAll({ behavior: "wait" });
+
+  // The inbox of the world as it opens: the list alone, at the full width.
+  await page.goto("/invoices");
+  await expect(heading("Invoice inbox")).toBeVisible();
+  const emails = main.locator("table.emails tbody tr");
+  await emails.first().waitFor();
+  await expect(main.locator(".inbox-detail")).toHaveCount(0);
+  await photograph(page, "52-inbox-list-alone");
+  const email =
+    (await emails.first().getByRole("link").getAttribute("href")) ?? "";
+  expect(email).toMatch(/^\/invoices\/[0-9a-f-]{36}$/);
+
+  // The questionnaires of the world as they open, with the form open.
+  await page.goto("/questionnaires");
+  await expect(heading("Lender questionnaires")).toBeVisible();
+  await main.locator(".questionnaire-table tbody tr").first().waitFor();
+  await main
+    .getByRole("button", { name: "Add questionnaire", exact: true })
+    .click();
+  await expect(heading("New questionnaire", 2)).toBeVisible();
+  // The associations have come: the first field offers more than its
+  // one line of words.
+  await expect(
+    main.locator(".questionnaire-form select").first().locator("option"),
+  ).not.toHaveCount(1);
+  await photograph(page, "53-questionnaire-form");
+  await main.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(main.locator(".questionnaire-form")).toHaveCount(0);
+
+  // The Board packets page of `assoc-001`, with the form open on February
+  // 2025, which says which version it would make.
+  await page.goto(`${under}/board-packets`);
+  await expect(heading("Board packets")).toBeVisible();
+  await headerShows(page, name);
+  await main
+    .getByRole("button", { name: "Make a packet", exact: true })
+    .click();
+  await expect(main.getByLabel("Month")).toHaveValue("2025-02");
+  await expect(main.locator(".packet-version")).toHaveText(
+    "February 2025 already has version 3. This makes version 4.",
+  );
+  await photograph(page, "54-packet-form-version");
+  await main.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(main.locator(".packet-form")).toHaveCount(0);
+
+  // An email open at its own address, on a telephone: it stands before
+  // its list.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(email);
+  await expect(heading("Invoice inbox")).toBeVisible();
+  await main
+    .locator(".inbox-detail")
+    .getByRole("heading", { level: 2 })
+    .waitFor();
+  await main.locator(".inbox-detail .email-body").waitFor();
+  await photograph(page, "55-inbox-email-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 

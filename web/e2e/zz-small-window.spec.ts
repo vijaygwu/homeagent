@@ -233,25 +233,45 @@ test("at 390 by 844 the row of links opens at the marked link, and follows the a
   await expect(link("Today")).not.toBeInViewport();
   await expect(link("Associations")).not.toBeInViewport();
 
-  // The page's own link to the associations: the address changes, and the
+  // The audit log has no link of its own any more: the side navigation has
+  // the one it had. A link of a page is followed from Work under All,
+  // where the row stands at its start: the subject of the first invoice
+  // email leads to the inbox on that email. The address changes, and the
   // row moves to the link that is now marked.
-  await page
+  await page.goto("/work?scope=all");
+  await expect(
+    page.getByRole("heading", { name: "Work", exact: true, level: 1 }),
+  ).toBeVisible();
+  await expect(link("Work")).toHaveAttribute("aria-current", "page");
+  const atWork = await rowOf(page);
+  expect(atWork.scrollLeft).toBe(0);
+  const subject = page
     .getByRole("main")
-    .getByRole("link", { name: "Associations", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/associations$/);
-  await expect(link("Associations")).toHaveAttribute("aria-current", "page");
-  await expect(link("Associations")).toBeInViewport({ ratio: 1 });
-  await expect(link("Audit log")).not.toBeInViewport();
+    .locator(".table-card", { hasText: "Invoice emails for a person" })
+    .getByRole("link")
+    .first();
+  const words = (await subject.textContent()) ?? "";
+  expect(words).not.toBe("");
+  await subject.click();
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
+  await expect(link("Invoice inbox")).toHaveAttribute("aria-current", "page");
+  await expect(link("Invoice inbox")).toBeInViewport({ ratio: 1 });
+  expect((await rowOf(page)).scrollLeft).toBeGreaterThan(atWork.scrollLeft);
+  // The press lands on the email itself: its subject, the pane's heading,
+  // is in the window, which is not scrolled.
+  await expect(
+    page
+      .locator(".inbox-detail")
+      .getByRole("heading", { name: words, exact: true }),
+  ).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await expectNoSidewaysScroll(page, "the associations, from the audit log");
+  await expectNoSidewaysScroll(page, "the inbox on an email, from the work");
 
-  // Back: the audit log again, and its link again.
+  // Back: the work again, and its link again.
   await page.goBack();
-  await expect(page).toHaveURL(/\/audit$/);
-  await expect(link("Audit log")).toHaveAttribute("aria-current", "page");
-  await expect(link("Audit log")).toBeInViewport({ ratio: 1 });
-  await expect(link("Associations")).not.toBeInViewport();
+  await expect(page).toHaveURL(/\/work\?scope=all$/);
+  await expect(link("Work")).toHaveAttribute("aria-current", "page");
+  await expect(link("Work")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   // A place whose link shows at the row's start: the row is not moved.

@@ -103,10 +103,22 @@ async function rowsOf(table: Locator): Promise<string[][]> {
     );
 }
 
-/** Make a packet for February 2025 from the list page, with that note. */
-async function makePacket(page: Page, note: string) {
+/** Make a packet for February 2025 from the list page, with that note. The
+ * form waits behind its button, which is pressed first. `version` is what
+ * the open form says of the version it would make, or null where February
+ * has no packet yet and it says nothing of one. */
+async function makePacket(page: Page, note: string, version: string | null) {
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/board-packets$/);
+  await page
+    .getByRole("button", { name: "Make a packet", exact: true })
+    .click();
   await page.getByLabel("Month").selectOption({ label: "February 2025" });
+  const sentence = page.locator(".packet-form .packet-version");
+  if (version === null) {
+    await expect(sentence).toHaveCount(0);
+  } else {
+    await expect(sentence).toHaveText(version);
+  }
   await page.getByLabel("Manager's note (optional)").fill(note);
   await page.getByRole("button", { name: "Make packet" }).click();
   await expect(page).toHaveURL(
@@ -163,14 +175,26 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByText("No packet yet.", { exact: true })).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
-  // The two closed months are offered, the latest first.
+  // The form waits behind its button. Opened, it has the keyboard's place
+  // in Month, offers the two closed months, the latest first, and says
+  // nothing of a version: no packet is made yet. "Cancel" closes it, and
+  // the keyboard's place is on the button again.
+  const open = page.getByRole("button", { name: "Make a packet", exact: true });
+  await expect(page.getByLabel("Month")).toHaveCount(0);
+  await open.click();
+  await expect(page.getByLabel("Month")).toBeFocused();
   await expect(page.getByLabel("Month").locator("option")).toHaveText([
     "February 2025",
     "January 2025",
   ]);
+  await expect(page.locator(".packet-version")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByLabel("Month")).toHaveCount(0);
+  await expect(open).toBeFocused();
 
-  // Version 1: February 2025, with a note of two lines.
-  await makePacket(page, NOTE);
+  // Version 1: February 2025, with a note of two lines. The form says
+  // nothing of a version.
+  await makePacket(page, NOTE, null);
   const cover = page.locator(".board-packet .packet-cover");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(cover.getByText("February 2025", { exact: true })).toBeVisible();
@@ -284,7 +308,11 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await expect(
     page.getByRole("table", { name: "Board packets" }),
   ).toBeVisible();
-  await makePacket(page, NOTE);
+  await makePacket(
+    page,
+    NOTE,
+    "February 2025 already has version 1. This makes version 2.",
+  );
   await expect(
     cover.getByText("Version 2 of 2", { exact: true }),
   ).toBeVisible();
@@ -298,7 +326,11 @@ test("a manager makes three packets of a closed month, reads one and prints it",
   await expect(
     page.getByRole("table", { name: "Board packets" }),
   ).toBeVisible();
-  await makePacket(page, "");
+  await makePacket(
+    page,
+    "",
+    "February 2025 already has version 2. This makes version 3.",
+  );
   await expect(
     cover.getByText("Version 3 of 3", { exact: true }),
   ).toBeVisible();
