@@ -5,7 +5,9 @@ Nothing here changes a row, and every role may read both.
 The board also says what waits by kind, over the associations of the scope
 and the items of no association together, and the queue gives the bills of
 a state as one line for each association, with how many
-(docs/specs/u4-what-waits-first.md).
+(docs/specs/u4-what-waits-first.md) and what they come to, and a proposal's
+item says what the proposal is about
+(docs/specs/u5-rows-that-name-the-thing.md).
 
 An association is mine for a staff member when a StaffAssignment links the
 two. A scope is `mine`, which holds the items of my associations and the
@@ -16,6 +18,10 @@ stands (docs/specs/u1-the-association-in-view.md): one association for the
 header above its tabs, and every association of the company for their
 list. Each reads, every role may read both, and no figure or order of
 either comes from a time a row was written or from the day's date.
+
+And one reading for the shell: how many things wait beside three of its
+links, each the number its own page counts
+(docs/specs/u5-rows-that-name-the-thing.md).
 """
 
 import datetime
@@ -28,6 +34,9 @@ from django.db.models import Count
 from ninja import Query, Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
+from agents.api import emails_not_finished, questionnaires_not_finished
+from agents.models import InboundEmail, LenderQuestionnaire
+from audit.things import ThingOut
 from ledger.api import MAX_SAFE_CENTS, DetailOut
 from ledger.balances import closing_cash
 from tenancy.models import Association, StaffAssignment
@@ -160,6 +169,15 @@ class WorkItemOut(Schema):
     # where it is the number of the association's bills of that state.
     count: int
     target: TargetOut
+    # What a proposal is about: the thing its stored command and payload
+    # name. Null for every other kind of work, and for a proposal that
+    # names nothing. Its own target is where the thing is shown; `target`
+    # above is where the proposal is decided.
+    thing: ThingOut | None
+    # What the bills of a line come to, in cents: the sum of the amounts of
+    # the association's bills of that state. Null for an item that is no
+    # line of bills.
+    total_cents: int | None
 
 
 class WorkKindOut(Schema):
@@ -273,6 +291,8 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
             "questionnaire_id": item.questionnaire_id,
             "email_id": item.email_id,
         },
+        "thing": None if item.thing is None else item.thing.out(),
+        "total_cents": item.total_cents,
     }
 
 
@@ -297,15 +317,16 @@ def _in_shown_order(
 @router.get(
     "/work/queue",
     auth=StaffSessionAuth(),
-    response={200: QueueOut, 404: DetailOut},
+    response={200: QueueOut, 404: DetailOut, 500: DetailOut},
 )
 def work_queue(
     request: StaffRequest, params: Query[QueueParams]
 ) -> Status[dict[str, Any]]:
     """What waits for a person, by kind: each kind's count and its first
     20 items, and for the two kinds of bill a line for each association
-    that has such bills. An id that is not an association of the company
-    answers 404."""
+    that has such bills, with what they come to. An id that is not an
+    association of the company answers 404, and a line's total a browser
+    would not read exactly 500."""
     asked_for = None
     if params.association_id is not None:
         asked_for = (
@@ -322,6 +343,13 @@ def work_queue(
     else:
         name, scope = _scope(params.scope, _mine(request))
     kinds = queue(scope)
+    # A figure a browser would not read exactly is not sent.
+    if any(
+        item.total_cents is not None and abs(item.total_cents) > MAX_SAFE_CENTS
+        for kind in kinds
+        for item in kind.items
+    ):
+        return Status(500, {"detail": "figure too large"})
     # The names of the items' associations, read once and in the order the
     # board gives its squares, by name and then id: the lines of bills
     # stand in that order, and no statement is added for it.
@@ -358,7 +386,43 @@ def work_queue(
     )
 
 
+# --- What waits, counted for the shell -----------------------------------------
+
+
+class WaitingOut(Schema):
+    """How many things wait beside three links of the side navigation.
+    Each is the number its own page counts, and has no rule of its own."""
+
+    # The items of the scope the Work page opens with for the person who
+    # asks: `mine` with an association assigned, `all` with none.
+    work: int
+    # The emails the inbox opens on: those that are not finished.
+    invoice_emails: int
+    # The questionnaires that page opens on: those that are not finished.
+    questionnaires: int
+
+
+@router.get("/work/waiting", auth=StaffSessionAuth(), response=WaitingOut)
+def waiting(request: StaffRequest) -> dict[str, Any]:
+    """The three counts of the shell. `work` is a whole count of the
+    board, by `tally`: the sum of the queue's seven counts under no scope,
+    and the sum of the board's `totals`. The two lists are counted by the
+    condition each gives `status=waiting`. The three rules are read by
+    their names when this is asked. It reads, and it reads no name."""
+    _, scope = _scope(None, _mine(request))
+    counted = tally(scope)
+    return {
+        "work": counted.unplaced
+        + sum(sum(kinds.values()) for kinds in counted.by_association.values()),
+        "invoice_emails": InboundEmail.objects.filter(emails_not_finished()).count(),
+        "questionnaires": LenderQuestionnaire.objects.filter(
+            questionnaires_not_finished()
+        ).count(),
+    }
+
+
 # --- The association in view ---------------------------------------------------
+
 
 AssociationKind = Literal["hoa", "condo", "townhome"]
 

@@ -3,8 +3,10 @@ half of U4-10 of docs/specs/u4-what-waits-first.md).
 
 The board says what waits by kind, over the associations of the scope and
 the items of no association together. The queue gives the bills of a state
-as one line for each association, with how many, and every item holds nine
-names, `count` among them. Both are read over HTTP, as a page reads them.
+as one line for each association, with how many and what they come to, and
+every item holds eleven names, `count`, `thing` and `total_cents` among
+them (U5-4 of docs/specs/u5-rows-that-name-the-thing.md). Both are read
+over HTTP, as a page reads them.
 
 Nothing is imported from another test file but `support.py`: the bills in
 every state are recorded here.
@@ -51,7 +53,7 @@ from work.tests.support import (
     target,
 )
 
-# The nine names of an item, written out here.
+# The eleven names of an item, written out here.
 ITEM_NAMES = {
     "association",
     "date",
@@ -62,6 +64,8 @@ ITEM_NAMES = {
     "reconciliation",
     "count",
     "target",
+    "thing",
+    "total_cents",
 }
 BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 
@@ -112,10 +116,12 @@ def _assign(world: World, role: str, association_id: UUID) -> None:
     )
 
 
-def _line(books: Books, name: str, kind: str, count: int) -> dict[str, Any]:
+def _line(
+    books: Books, name: str, kind: str, count: int, total_cents: int
+) -> dict[str, Any]:
     """A line of bills as the queue writes one: its association, how many
-    bills it stands for, no title and no date, and the association's bills
-    of that status as its target."""
+    bills it stands for and what they come to, no title, no date and no
+    thing, and the association's bills of that status as its target."""
     return {
         "association": {"id": str(books.association_id), "name": name},
         "date": None,
@@ -128,6 +134,8 @@ def _line(books: Books, name: str, kind: str, count: int) -> dict[str, Any]:
         "target": target(
             "bills", association_id=books.association_id, status=BILL_KINDS[kind]
         ),
+        "thing": None,
+        "total_cents": total_cents,
     }
 
 
@@ -348,18 +356,24 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
     body = queue(client, scope="all")
 
     # By the association's name, which is not the order they were made in.
+    # Each line with what its bills come to: 1,100 for the one open bill,
+    # and for Birchwood Commons 1,100, 2,000 and 2,001.
     assert items_of(body, "bill_to_approve") == [
-        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_approve", 1),
-        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_approve", 3),
-        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1),
+        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_approve", 1, 1_100),
+        _line(
+            made["Birchwood Commons"], "Birchwood Commons", "bill_to_approve", 3, 5_101
+        ),
+        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100),
     ]
     # Quince Row has an approved bill and no open one: a line here, and
-    # none above.
+    # none above. The approved bills: 1,200 for each of the three, with
+    # 3,000, 3,001 and 3,002 for Acacia Terrace and 3,000 for Maple Court,
+    # and Quince Row's 5,000.
     assert items_of(body, "bill_to_pay") == [
-        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_pay", 4),
-        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_pay", 1),
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2),
-        _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1),
+        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_pay", 4, 10_203),
+        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_pay", 1, 1_200),
+        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200),
+        _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1, 5_000),
     ]
     # The kind's count is the number of bills: the sum of its lines. The
     # six paid bills, approved or not, and the fixture's paid one are in
@@ -382,10 +396,10 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
     # With one association asked for, each kind holds one line or none.
     one = queue(client, association_id=made["Maple Court"].association_id)
     assert items_of(one, "bill_to_approve") == [
-        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1)
+        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100)
     ]
     assert items_of(one, "bill_to_pay") == [
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2)
+        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200)
     ]
     quince = queue(client, association_id=made["Quince Row"].association_id)
     assert items_of(quince, "bill_to_approve") == []
@@ -505,12 +519,13 @@ def test_a_line_counts_what_the_bills_endpoint_lists(
 
 
 @pytest.mark.django_db
-def test_an_item_holds_nine_names_a_count_and_a_date_but_for_a_line(
+def test_an_item_holds_eleven_names_a_count_and_a_date_but_for_a_line(
     inbox: Inbox,
 ) -> None:
-    """protects=U4-5: a page can word every row from the same nine names,
-    and can say "and N more" from the counts of the rows it shows;
-    fails_when=an item of any kind holds another name than the nine, as
+    """protects=U4-5: a page can word every row from the same eleven names,
+    `thing` and `total_cents` among them, and can say "and N more" from the
+    counts of the rows it shows;
+    fails_when=an item of any kind holds another name than the eleven, as
     `invoice_number` or `amount_cents` sent as null; `count` is not 1 for a
     proposal, an email, a bank account, a month or a packet; a line of
     bills has a date or another item has none; or for a kind that shows all
@@ -791,3 +806,213 @@ def test_the_statements_do_not_grow_with_the_associations_or_the_bills(
         assert len(of_bills) == 2, name
         assert all("GROUP BY b.association_id" in sql for sql in of_bills), name
         assert not any("invoice_number" in sql for sql in with_thirty[name]), name
+
+
+# --- U5-4 of docs/specs/u5-rows-that-name-the-thing.md ---------------------------
+
+
+def _line_totals(client: ApiClient, kind: str, **asked: Any) -> dict[str, int | None]:
+    """What each line of a kind comes to, by its association's name."""
+    body = queue(client, **(asked or {"scope": "all"}))
+    return {
+        line["association"]["name"]: line["total_cents"]
+        for line in items_of(body, kind)
+    }
+
+
+@pytest.mark.django_db
+def test_a_line_of_bills_says_what_its_bills_come_to(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=U5-4: a line of bills on Work says what the bills come to,
+    and the figure is the one the Bills page shows above its list when the
+    line is followed, because both sum by one rule;
+    fails_when=for an association of the named four a line's `total_cents`
+    is not `amount_cents` of that state of the bills' summary, or not the
+    sum of the amounts the bills list gives under that status: as when a
+    bill is left out, a paid bill is summed, approved or not, or the total
+    of the bills to approve stands on the line of the bills to pay; a line
+    holds another association's bill; the total is sent under another
+    name, as `amount_cents`; or the totals do not follow when the
+    `BILL_STATUS_SQL` the work items read is replaced;
+    no_claim=four associations whose bills of every state have unlike
+    amounts; the condition is replaced by one that selects the paid bills.
+    """
+    made = _three_with_bills(world)
+    client = world.client("read_only")
+
+    def summed(association_id: UUID, status: str) -> int:
+        """What the bills' summary says the bills of a state come to."""
+        response = client.get(f"/api/associations/{association_id}/bills/summary")
+        assert response.status_code == 200, response.content
+        figure: int = response.json()[status]["amount_cents"]
+        return figure
+
+    def listed(association_id: UUID, status: str) -> int:
+        """The amounts the bills list gives under a status, added up."""
+        response = client.get(
+            f"/api/associations/{association_id}/bills", {"status": status}
+        )
+        assert response.status_code == 200, response.content
+        assert response.json()["next_cursor"] is None
+        return sum(bill["amount_cents"] for bill in response.json()["items"])
+
+    for kind, status in BILL_KINDS.items():
+        said = _line_totals(client, kind)
+        for name, books in made.items():
+            of_summary = summed(books.association_id, status)
+            assert of_summary == listed(books.association_id, status), (kind, name)
+            if name in said:
+                assert said[name] == of_summary, (kind, name)
+            else:
+                # No bill of that state, so no line and nothing summed.
+                assert of_summary == 0, (kind, name)
+    # Written out. No two amounts of an association are alike, so a bill
+    # left out, a paid bill let in or a bill under the wrong state changes
+    # a figure: each of the three has paid bills of 1,300 and 1,400, and
+    # the fixture's first association, whose one bill is paid, has no line.
+    assert _line_totals(client, "bill_to_approve") == {
+        "Acacia Terrace": 1_100,
+        "Birchwood Commons": 5_101,
+        "Maple Court": 1_100,
+    }
+    assert _line_totals(client, "bill_to_pay") == {
+        "Acacia Terrace": 10_203,
+        "Birchwood Commons": 1_200,
+        "Maple Court": 4_200,
+        "Quince Row": 5_000,
+    }
+    # With one association asked for, its own totals and no other's.
+    maple = made["Maple Court"].association_id
+    assert _line_totals(client, "bill_to_approve", association_id=maple) == {
+        "Maple Court": 1_100
+    }
+    assert _line_totals(client, "bill_to_pay", association_id=maple) == {
+        "Maple Court": 4_200
+    }
+    # The sum has a name of its own: an item holds no `amount_cents`.
+    for kind in BILL_KINDS:
+        for line in items_of(queue(client, scope="all"), kind):
+            assert set(line) == ITEM_NAMES
+            assert "amount_cents" not in line and "invoice_number" not in line
+
+    # The condition the work items read, replaced: the bills to approve are
+    # then the paid ones, 1,300 and 1,400 for each of the three and the
+    # fixture's one of 12,500, and the totals follow.
+    monkeypatch.setattr(
+        work_items,
+        "BILL_STATUS_SQL",
+        {**BILL_STATUS_SQL, "open": BILL_STATUS_SQL["paid"]},
+    )
+    assert _line_totals(client, "bill_to_approve") == {
+        "Acacia Terrace": 2_700,
+        "Alder Association 1": 12_500,
+        "Birchwood Commons": 2_700,
+        "Maple Court": 2_700,
+    }
+    # The other kind reads its own condition, which was left.
+    assert _line_totals(client, "bill_to_pay")["Acacia Terrace"] == 10_203
+
+
+@pytest.mark.django_db
+def test_a_total_is_a_lines_alone_and_holds_no_other_companys_bill(
+    inbox: Inbox, two_companies: TwoCompanies
+) -> None:
+    """protects=U5-4 and work rule 7: `total_cents` is the total of a line
+    of bills and of nothing else, and a line sums the bills of its own
+    company alone;
+    fails_when=an item that is no line of bills holds a total, a line
+    holds none, an item of any kind holds another name than the eleven, a
+    line's total is not what the bills' summary says for that association,
+    or a line of one company sums a bill of the other;
+    no_claim=company A with an item of every kind, and company B with two
+    open bills and an approved one; the fence is what keeps the companies
+    apart, and no query here filters by company.
+    """
+    world = inbox.world
+    a, b = two_companies.a, two_companies.b
+    held = _work_of_every_kind(inbox)
+    set_company(b.id)
+    theirs = staff_actor(b.admin_id)
+    books = books_of(b.association_ids[0])
+    for amount_cents in (9_900, 9_800):
+        new_bill(theirs, books, b.vendor_id, amount_cents, "2025-03-10")
+    approve(
+        theirs, new_bill(theirs, books, b.vendor_id, 9_700, "2025-03-10"), "2025-03-11"
+    )
+    set_company(a.id)
+    client = world.client("accountant")
+
+    body = queue(client, scope="all")
+
+    seen = set()
+    for kind in body["kinds"]:
+        assert kind["items"], kind["kind"]
+        for entry in kind["items"]:
+            assert set(entry) == ITEM_NAMES, (kind["kind"], set(entry))
+            if kind["kind"] in BILL_KINDS:
+                assert isinstance(entry["total_cents"], int), entry
+                assert entry["total_cents"] > 0, entry
+            else:
+                assert entry["total_cents"] is None, entry
+            seen.add(kind["kind"])
+    assert seen == set(KINDS)
+    # The admin's one open bill of 1,000 and two approved ones of 2,000 and
+    # 2,001; the manager's four open ones, 4,000 to 4,003; and the bill
+    # the approved coding recorded for the inbox's association, 1,250.00.
+    names = {
+        line["association"]["id"]: line["association"]["name"]
+        for kind in BILL_KINDS
+        for line in items_of(body, kind)
+    }
+    assert _line_totals(client, "bill_to_approve") == {
+        names[str(held["admins"])]: 1_000,
+        names[str(held["managers"])]: 16_006,
+        "Alder Association 1": 125_000,
+    }
+    assert _line_totals(client, "bill_to_pay") == {names[str(held["admins"])]: 4_001}
+    # Company B's bills are in none of them, and its own lines hold them.
+    as_b = ApiClient()
+    assert as_b.login(b.admin_email).status_code == 200
+    assert _line_totals(as_b, "bill_to_approve") == {"Birch Association 1": 19_700}
+    assert _line_totals(as_b, "bill_to_pay") == {"Birch Association 1": 9_700}
+
+
+@pytest.mark.django_db
+def test_a_total_a_browser_cannot_read_exactly_is_not_sent(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=U5-4: a line's total is shown as money only where a
+    browser reads it exactly, as the bills' summary and the list of the
+    associations answer a figure that is too large;
+    fails_when=a line's total above 2^53 - 1 answers anything but 500 with
+    `{"detail": "figure too large"}`, or the largest total a browser reads
+    exactly is refused;
+    no_claim=no bill can hold such an amount, so the function that reads
+    the rows of the statement is replaced, for the bills to pay alone.
+    """
+    client = world.client("manager")
+    association_id = world.association_id
+    rows = work_items.bill_rows
+
+    def with_a_total(total_cents: int) -> Any:
+        def replaced(kind: str, scope: Any) -> list[tuple[UUID, int, int]]:
+            if kind == "bill_to_pay":
+                return [(association_id, 1, total_cents)]
+            return rows(kind, scope)
+
+        monkeypatch.setattr(work_items, "bill_rows", replaced)
+        return client.get(QUEUE, {"scope": "all"})
+
+    # The largest whole number a browser reads from JSON exactly.
+    largest = with_a_total(9_007_199_254_740_991)
+    assert largest.status_code == 200, largest.content
+    (line,) = items_of(largest.json(), "bill_to_pay")
+    assert (line["count"], line["total_cents"]) == (1, 9_007_199_254_740_991)
+    too_large = with_a_total(9_007_199_254_740_992)
+    assert too_large.status_code == 500
+    assert too_large.json() == {"detail": "figure too large"}
+    # With one association asked for, the same.
+    one = client.get(QUEUE, {"association_id": str(association_id)})
+    assert one.status_code == 500
+    assert one.json() == {"detail": "figure too large"}

@@ -1,0 +1,127 @@
+// What a call of a command names, in words: the one place for every page
+// (docs/specs/u5-rows-that-name-the-thing.md). The server sends a thing as
+// a kind, a few values and a target, and no sentence; a proposal on Work
+// and an entry of the Audit log are worded here, so the two read alike.
+//
+// The words are the values that are there, in one order, joined by " · ".
+// A stored text is shown as stored, character for character, as text.
+import { Fragment } from "react";
+import type { components } from "./api/schema";
+import { commandPhrase } from "./commands";
+
+import { dayInWords, monthInWords } from "./dates";
+import { formatCents } from "./money";
+
+export type Thing = components["schemas"]["ThingOut"];
+export type ThingTarget = components["schemas"]["ThingTargetOut"];
+
+/** What stands between two values of a thing. */
+export const BETWEEN = " · ";
+
+/**
+ * An amount of a row that names a thing, and the total of a line of bills:
+ * as `formatCents` writes it, but for nothing, which that function writes
+ * as an empty text for an empty cell. A bill of no cents is still a bill,
+ * and its row says "0.00".
+ */
+export function amountInWords(cents: number): string {
+  return cents === 0 ? "0.00" : formatCents(cents);
+}
+
+/** One value of a thing in words: which value it is, and whether it is a
+ * number or an amount, which is never broken over two lines. */
+type Part = { value: string; text: string; whole: boolean };
+
+function partsOf(thing: Thing): Part[] {
+  const parts: Part[] = [];
+  const add = (value: string, text: string, whole = false) =>
+    parts.push({ value, text, whole });
+  if (thing.command_name !== null) {
+    // A command is named by its phrase, as a thing proposed, and never by
+    // its name as stored.
+    add("command_name", commandPhrase(thing.command_name, "proposed"));
+  }
+  if (thing.name !== null) {
+    add("name", thing.name);
+  } else if (thing.kind === "email") {
+    // The words the pages have for an email with no subject.
+    add("name", "(no subject)");
+  }
+  if (thing.home !== null) {
+    add("home", `Home ${thing.home}`);
+  }
+  if (thing.invoice_number !== null) {
+    add("invoice_number", thing.invoice_number, true);
+  }
+  if (thing.amount_cents !== null) {
+    add("amount_cents", amountInWords(thing.amount_cents), true);
+  }
+  if (thing.day !== null) {
+    add("day", dayInWords(thing.day));
+  }
+  if (thing.period !== null) {
+    const month = monthInWords(thing.period);
+    add("period", thing.kind === "year" ? `Fiscal year from ${month}` : month);
+  }
+  if (thing.version !== null) {
+    add("version", `version ${thing.version}`);
+  }
+  return parts;
+}
+
+/** The words of a thing: its values in their order, joined by " · ". */
+export function thingText(thing: Thing): string {
+  return partsOf(thing)
+    .map((part) => part.text)
+    .join(BETWEEN);
+}
+
+/** The words of a thing, drawn: the same text, with a number and an amount
+ * each in an element that does not break. */
+export function ThingWords({ thing }: { thing: Thing }) {
+  const parts = partsOf(thing);
+  return (
+    <>
+      {parts.map((part, place) => (
+        // A thing holds each of its values once, so the value's name is
+        // its key.
+        <Fragment key={part.value}>
+          {place > 0 && BETWEEN}
+          {part.whole ? <span className="nowrap">{part.text}</span> : part.text}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The address at which a thing is shown by itself, or as the one subject
+ * of its page, which holds what that page reads and nothing more. For the
+ * six pages a work item's target has too, it is the address `addressOf` of
+ * `pages/Work.tsx` gives the same values; a test holds the two together.
+ */
+export function thingAddress(target: ThingTarget): string {
+  const association = `/associations/${target.association_id}`;
+  switch (target.page) {
+    case "bank":
+      return target.period === null
+        ? `${association}/bank?account=${target.bank_account_id}`
+        : `${association}/bank?account=${target.bank_account_id}&period=${target.period}`;
+    case "trial-balance":
+      return `${association}/trial-balance?period=${target.period}`;
+    case "board-packet":
+      return `${association}/board-packets/${target.packet_id}`;
+    case "board-reports":
+      return `${association}/board-packets/reports?period=${target.period}`;
+    case "close":
+      return `${association}/close`;
+    case "questionnaire":
+      return `/questionnaires/${target.questionnaire_id}`;
+    case "invoices":
+      return `/invoices/${target.email_id}`;
+    case "vendor":
+      return `/vendors/${target.vendor_id}`;
+    case "document":
+      return `${association}/documents/${target.document_id}`;
+  }
+}

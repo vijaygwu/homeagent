@@ -18,6 +18,7 @@ import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
 import { associationHeaderKey } from "../shell/AssociationHeader";
+import { WAITING_KEY } from "../shell/waiting";
 import { CLOSE_CONDITION, CLOSE_STEP, PREPARATION, pillClass } from "../states";
 import { monthInWords } from "./packetText";
 
@@ -439,8 +440,12 @@ type CardProps = {
    * read failed. */
   onRefresh: () => Promise<Desk | null>;
   /** Reads the desk again once the steps were sent, and has the header of
-   * the association read again as well. */
-  onApproved: () => Promise<Desk | null>;
+   * the association read again as well, and the count of what waits where
+   * a step was carried out. */
+  onApproved: (carried: boolean) => Promise<Desk | null>;
+  /** Reads the desk again once steps of the card were rejected, and has
+   * the count of what waits read again as well. */
+  onRejected: () => Promise<Desk | null>;
 };
 
 /** One preparation: its month, its number, what it has come to, its steps,
@@ -450,6 +455,7 @@ function PreparationCard({
   user,
   onRefresh,
   onApproved,
+  onRejected,
 }: CardProps) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -501,6 +507,7 @@ function PreparationCard({
     }
     // In order, one at a time, stopping at the first that is not carried
     // out: each approval is a request and a transaction of its own.
+    let carried = 0;
     for (const step of pendingSteps(now)) {
       setRunning(step.number);
       const payload: ApprovePayload = { proposal_id: step.proposal_id };
@@ -512,11 +519,13 @@ function PreparationCard({
         setMessage(notApprovedText(step, answer));
         break;
       }
+      carried += 1;
     }
     setRunning(null);
     // After the last step, or the one that was not carried out, the desk
-    // is read again, and the header of the association with it.
-    await onApproved();
+    // is read again, and the header of the association with it; and where
+    // a step was carried out, the count of what waits.
+    await onApproved(carried > 0);
     setBusy(false);
   }
 
@@ -530,6 +539,7 @@ function PreparationCard({
     // The reason is optional: left empty, none is sent.
     const given = reason.trim();
     let done = true;
+    let carried = 0;
     // The last step first, so that the close goes first.
     for (const step of [...pending].reverse()) {
       const payload: RejectPayload =
@@ -545,11 +555,14 @@ function PreparationCard({
         done = false;
         break;
       }
+      carried += 1;
     }
     if (done) {
       setRejecting(false);
     }
-    await onRefresh();
+    // The desk is read again, and where a step was rejected, the count of
+    // what waits with it.
+    await (carried > 0 ? onRejected() : onRefresh());
     setBusy(false);
   }
 
@@ -710,13 +723,32 @@ export function CloseDesk() {
     return result.isError ? null : (result.data ?? null);
   }
 
+  /** Steps of a card were carried out: what waits has changed, so the
+   * count beside the side links is asked again
+   * (docs/specs/u5-rows-that-name-the-thing.md). It is said once for the
+   * steps of a card, and never for a run of which nothing was carried out. */
+  function waitingChanged() {
+    void queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+  }
+
   /** Read the desk again once the steps of a card were sent. A step may
    * have closed the month, so the header above the tabs, which says how
-   * the books stand, reads again as well. */
-  async function refreshAfterApproval(): Promise<Desk | null> {
+   * the books stand, reads again as well; and where a step was carried
+   * out, so does the count of what waits. */
+  async function refreshAfterApproval(carried: boolean): Promise<Desk | null> {
     void queryClient.invalidateQueries({
       queryKey: associationHeaderKey(associationId),
     });
+    if (carried) {
+      waitingChanged();
+    }
+    return refresh();
+  }
+
+  /** Read the desk again once steps of a card were rejected: they wait no
+   * longer, so the count of what waits is asked again. */
+  async function refreshAfterRejection(): Promise<Desk | null> {
+    waitingChanged();
     return refresh();
   }
 
@@ -780,6 +812,7 @@ export function CloseDesk() {
               user={session.data ?? null}
               onRefresh={refresh}
               onApproved={refreshAfterApproval}
+              onRejected={refreshAfterRejection}
             />
           ))
         )}

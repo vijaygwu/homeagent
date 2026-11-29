@@ -441,6 +441,16 @@
               }
             ]
           },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunStepOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -495,7 +505,8 @@
           "agent",
           "subject",
           "outcome",
-          "started_at"
+          "started_at",
+          "detail"
         ],
         "title": "AgentRunOut",
         "type": "object"
@@ -962,6 +973,22 @@
         "title": "AssociationRef",
         "type": "object"
       },
+      "AuditCommandsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AuditCommandsOut",
+        "type": "object"
+      },
       "AuditEntryOut": {
         "properties": {
           "actor_id": {
@@ -1074,6 +1101,16 @@
               }
             ],
             "title": "Proposal Id"
+          },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1089,7 +1126,8 @@
           "outcome",
           "proposal_id",
           "error_code",
-          "error_detail"
+          "error_detail",
+          "thing"
         ],
         "title": "AuditEntryOut",
         "type": "object"
@@ -2025,6 +2063,13 @@
           "association": {
             "$ref": "#/components/schemas/AssociationRef"
           },
+          "drafts_to_decide": {
+            "items": {
+              "$ref": "#/components/schemas/PacketMonthOut"
+            },
+            "title": "Drafts To Decide",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BoardPacketItemOut"
@@ -2035,7 +2080,8 @@
         },
         "required": [
           "association",
-          "items"
+          "items",
+          "drafts_to_decide"
         ],
         "title": "BoardPacketList",
         "type": "object"
@@ -6568,6 +6614,27 @@
       },
       "InvoiceEmailOut": {
         "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "association": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceNamedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "from_address": {
             "title": "From Address",
             "type": "string"
@@ -6576,6 +6643,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "received_date": {
             "format": "date",
@@ -6596,6 +6674,16 @@
           "subject": {
             "title": "Subject",
             "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceNamedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6603,7 +6691,11 @@
           "received_date",
           "from_address",
           "subject",
-          "status"
+          "status",
+          "association",
+          "vendor",
+          "amount_cents",
+          "reason"
         ],
         "title": "InvoiceEmailOut",
         "type": "object"
@@ -11379,6 +11471,273 @@
         "title": "TargetOut",
         "type": "object"
       },
+      "ThingOut": {
+        "description": "What a call of a command names: a kind and a few values, and no\nsentence. A value the rule cannot read is null.",
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "command_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Name"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "home": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "kind": {
+            "enum": [
+              "bill",
+              "bank_month",
+              "bank_line",
+              "named",
+              "month",
+              "year",
+              "packet",
+              "report",
+              "close",
+              "questionnaire",
+              "email",
+              "home",
+              "entry",
+              "transfer",
+              "command"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThingTargetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "command_name",
+          "name",
+          "home",
+          "invoice_number",
+          "amount_cents",
+          "day",
+          "period",
+          "version",
+          "target"
+        ],
+        "title": "ThingOut",
+        "type": "object"
+      },
+      "ThingTargetOut": {
+        "description": "Where a thing is shown: a page, and what its address needs. Null\nfor what it has not.",
+        "properties": {
+          "association_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association Id"
+          },
+          "bank_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Account Id"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "email_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Id"
+          },
+          "packet_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packet Id"
+          },
+          "page": {
+            "enum": [
+              "bank",
+              "trial-balance",
+              "board-packet",
+              "board-reports",
+              "close",
+              "questionnaire",
+              "invoices",
+              "vendor",
+              "document"
+            ],
+            "title": "Page",
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "questionnaire_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questionnaire Id"
+          },
+          "vendor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Id"
+          }
+        },
+        "required": [
+          "page",
+          "association_id",
+          "period",
+          "bank_account_id",
+          "packet_id",
+          "questionnaire_id",
+          "email_id",
+          "vendor_id",
+          "document_id"
+        ],
+        "title": "ThingTargetOut",
+        "type": "object"
+      },
       "TokenIn": {
         "properties": {
           "token": {
@@ -12673,6 +13032,30 @@
         "title": "VendorYearOut",
         "type": "object"
       },
+      "WaitingOut": {
+        "description": "How many things wait beside three links of the side navigation.\nEach is the number its own page counts, and has no rule of its own.",
+        "properties": {
+          "invoice_emails": {
+            "title": "Invoice Emails",
+            "type": "integer"
+          },
+          "questionnaires": {
+            "title": "Questionnaires",
+            "type": "integer"
+          },
+          "work": {
+            "title": "Work",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "work",
+          "invoice_emails",
+          "questionnaires"
+        ],
+        "title": "WaitingOut",
+        "type": "object"
+      },
       "WeakPasswordOut": {
         "properties": {
           "error": {
@@ -12794,6 +13177,16 @@
           "target": {
             "$ref": "#/components/schemas/TargetOut"
           },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "anyOf": [
               {
@@ -12804,6 +13197,17 @@
               }
             ],
             "title": "Title"
+          },
+          "total_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cents"
           }
         },
         "required": [
@@ -12815,7 +13219,9 @@
           "period",
           "reconciliation",
           "count",
-          "target"
+          "target",
+          "thing",
+          "total_cents"
         ],
         "title": "WorkItemOut",
         "type": "object"
@@ -13416,7 +13822,7 @@
     },
     "/api/associations/{association_id}/board-packets": {
       "get": {
-        "description": "Every board packet of an association, the latest month first and\nwithin a month the highest version first. An association with no\nledger, or with no packet, answers an empty list.",
+        "description": "Every board packet of an association, the latest month first and\nwithin a month the highest version first, and the months whose drafted\nreport waits for a decision. An association with no ledger, or with no\npacket, answers an empty list.",
         "operationId": "packets_api_list_board_packets",
         "parameters": [
           {
@@ -14271,6 +14677,31 @@
           }
         ],
         "summary": "List Audit"
+      }
+    },
+    "/api/audit/commands": {
+      "get": {
+        "description": "The commands the company's log holds an entry of, each once, in\nthe order of the names, for the filter of the log's page. One\nstatement, and one pass over the company's entries: the log has no\nindex on the command's name.",
+        "operationId": "audit_api_list_audit_commands",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCommandsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Audit Commands"
       }
     },
     "/api/auth/csrf": {
@@ -18519,7 +18950,7 @@
     },
     "/api/invoice-emails": {
       "get": {
-        "description": "The company's invoice emails, newest first, one page at a time: all\nof them, those of one status, or with `waiting` those that are not\nfinished.",
+        "description": "The company's invoice emails, newest first, one page at a time: all\nof them, those of one status, or with `waiting` those that are not\nfinished. A row holds what the agent found, or why it stopped: both\nare read from the rows, a coding's reason and the payload of the\nproposal a coding names, and never decided by a status.",
         "operationId": "agents_api_list_invoice_emails",
         "parameters": [
           {
@@ -19628,7 +20059,7 @@
     },
     "/api/work/queue": {
       "get": {
-        "description": "What waits for a person, by kind: each kind's count and its first\n20 items, and for the two kinds of bill a line for each association\nthat has such bills. An id that is not an association of the company\nanswers 404.",
+        "description": "What waits for a person, by kind: each kind's count and its first\n20 items, and for the two kinds of bill a line for each association\nthat has such bills, with what they come to. An id that is not an\nassociation of the company answers 404, and a line's total a browser\nwould not read exactly 500.",
         "operationId": "work_api_work_queue",
         "parameters": [
           {
@@ -19689,6 +20120,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           }
         },
         "security": [
@@ -19697,6 +20138,31 @@
           }
         ],
         "summary": "Work Queue"
+      }
+    },
+    "/api/work/waiting": {
+      "get": {
+        "description": "The three counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's seven counts under no scope,\nand the sum of the board's `totals`. The two lists are counted by the\ncondition each gives `status=waiting`. The three rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
+        "operationId": "work_api_waiting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Waiting"
       }
     }
   },

@@ -15,6 +15,7 @@ import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { useSession } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import {
   ANSWER_LABEL,
   ANSWER_SOURCE,
@@ -1410,7 +1411,12 @@ export function Questionnaires() {
     return `${path}${search === "" ? "" : `?${search}`}`;
   }
 
+  /** The list is asked again when a command of the page was carried out: a
+   * questionnaire was taken in, or one has another status than it had.
+   * What waits has then changed too, so the count beside the side links
+   * is asked again with it (docs/specs/u5-rows-that-name-the-thing.md). */
   function refreshList() {
+    void queryClient.invalidateQueries({ queryKey: WAITING_KEY });
     return queryClient.invalidateQueries({
       queryKey: ["lender-questionnaires"],
     });

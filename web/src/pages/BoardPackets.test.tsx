@@ -13,6 +13,7 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import {
   ADMIN,
   associationRow,
@@ -109,7 +110,7 @@ const ITEMS = [
 ];
 
 function list(items: PacketItem[] = ITEMS): PacketList {
-  return { association: ASSOCIATION, items };
+  return { association: ASSOCIATION, items, drafts_to_decide: [] };
 }
 
 function executed(packetId: string, version = 1): Response {
@@ -424,7 +425,16 @@ test("is still loading while the months are known and the list is not", async ()
   expect(openButton()).toBeNull();
   expect(screen.queryByText("No such association.")).toBeNull();
   answerList?.(json(200, list([])));
-  expect(await screen.findByText("No packet yet.")).toBeTruthy();
+  // January and February are closed and have no packet: a row for each,
+  // the latest first, and not the sentence of a page with nothing to list.
+  expect(
+    await screen.findByRole("table", { name: "Board packets" }),
+  ).toBeTruthy();
+  expect(rowTexts()).toEqual([
+    ["February 2025", "No packet yet"],
+    ["January 2025", "No packet yet"],
+  ]);
+  expect(screen.queryByText("No packet yet.")).toBeNull();
   await openForm();
   expect(monthSelect().value).toBe("2025-02");
 });
@@ -965,12 +975,16 @@ test("a packet opened before is read afresh after a newer version is made", asyn
   await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
   await openForm();
   expect(await screen.findByLabelText("Month")).toBeTruthy();
-  expect(rowTexts()).toHaveLength(1);
+  // February's one packet, and January, which is closed and has none.
+  expect(rowTexts()).toHaveLength(2);
+  expect(rowTexts()[1]).toEqual(["January 2025", "No packet yet"]);
   await userEvent.click(makeButton());
   expect(await screen.findByText("Version 2 of 2")).toBeTruthy();
-  // Back to the list, which is read afresh and now holds both.
+  // Back to the list, which is read afresh and now holds both, above
+  // January's row.
   await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
-  await vi.waitFor(() => expect(rowTexts()).toHaveLength(2));
+  await vi.waitFor(() => expect(rowTexts()).toHaveLength(3));
+  expect(rowTexts()[2]).toEqual(["January 2025", "No packet yet"]);
   expect(screen.queryByText("Loading packets…")).toBeNull();
   // The first version is opened again. What was read before is not shown:
   // not for a moment does the page say "of 1".
@@ -1385,4 +1399,291 @@ test("with make in the address the form opens on that month, and closing it take
   await vi.waitFor(() => expect(place()).toBe(PAGE));
   await userEvent.click(screen.getByRole("button", { name: "Go back" }));
   await vi.waitFor(() => expect(place()).toBe("/work"));
+});
+
+/** A month as the list writes one of `drafts_to_decide`. */
+function waitingMonth(label: string): PacketList["drafts_to_decide"][number] {
+  return { label, first_day: `${label}-01`, last_day: `${label}-28` };
+}
+
+/** The lines of the drafts that wait, as the page draws them. */
+function waitingNotes(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>("p.waiting-note"));
+}
+
+// protects=U5-17: the Board packets page says that a drafted report waits for a decision, and leads to that month's draft: one line for each month of `drafts_to_decide`, under the line of links and above the button and the table;
+// fails_when=with one month the page holds no such line, the line reads another sentence, its link has another name than "Read the draft of January 2025" or leads elsewhere than the drafted reports at `?period=2025-01`, the line stands under the button or the table, or the link "Drafted reports" is gone; with two months there are not two lines in the order the list gave them, the earliest first; with none a line is drawn; a read-only person is not shown the line; or the page asks anything but its two readings;
+// no_claim=requests are stubbed, and the order of the months is the list's, which the server's test holds to earliest first. That a draft which is not to decide is not in the list is the server's to hold, and the look of the line is held by the style sheet's test and by a photograph.
+test("a line for each month whose drafted report waits leads to that month's draft", async () => {
+  // One month waits.
+  const one = stubFetch({
+    [LIST_ROUTE]: () =>
+      json(200, { ...list(), drafts_to_decide: [waitingMonth("2025-01")] }),
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+  });
+  let view = renderPage(staff("manager"));
+  let table = await screen.findByRole("table", { name: "Board packets" });
+  expect(waitingNotes().map((note) => note.textContent)).toEqual([
+    "A drafted report waits for a decision. Read the draft of January 2025",
+  ]);
+  let note = waitingNotes()[0] as HTMLElement;
+  expect(
+    within(note)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["Read the draft of January 2025", `${PAGE}/reports?period=2025-01`],
+  ]);
+  // Under the line of links, which still holds its one link, and above the
+  // button and the table.
+  expect(note.previousElementSibling?.className).toBe("page-links");
+  expect(note.previousElementSibling?.textContent).toBe("Drafted reports");
+  const open = openButton() as HTMLButtonElement;
+  expect(
+    note.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    note.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  // The form opens under the line, which stays.
+  await openForm();
+  const form = document.querySelector("form.packet-form") as HTMLFormElement;
+  expect(form.previousElementSibling).toBe(note);
+  expect(waitingNotes()).toHaveLength(1);
+  // The two readings, and no other.
+  expect(one.seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // Two months wait: two lines, in the order the list gave them, the
+  // earliest first. A read-only person is shown them too: a line is no
+  // button.
+  stubFetch({
+    [LIST_ROUTE]: () =>
+      json(200, {
+        ...list(),
+        drafts_to_decide: [waitingMonth("2025-01"), waitingMonth("2025-02")],
+      }),
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+  });
+  view = renderPage(staff("read_only"));
+  table = await screen.findByRole("table", { name: "Board packets" });
+  expect(waitingNotes().map((line) => line.textContent)).toEqual([
+    "A drafted report waits for a decision. Read the draft of January 2025",
+    "A drafted report waits for a decision. Read the draft of February 2025",
+  ]);
+  expect(
+    waitingNotes().map((line) => line.querySelector("a")?.getAttribute("href")),
+  ).toEqual([
+    `${PAGE}/reports?period=2025-01`,
+    `${PAGE}/reports?period=2025-02`,
+  ]);
+  note = waitingNotes()[1] as HTMLElement;
+  expect(
+    note.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  // No month waits: no such line, and no such sentence anywhere.
+  const none = stubFetch(readRoutes());
+  renderPage(staff("manager"));
+  await screen.findByRole("table", { name: "Board packets" });
+  expect(waitingNotes()).toEqual([]);
+  expect(document.body.textContent).not.toContain("A drafted report waits");
+  expect(document.body.textContent).not.toContain("Read the draft of");
+  expect(none.seen()).toHaveLength(2);
+});
+
+// protects=U5-17: the Board packets page lists every closed month, so that a closed month with no packet is seen: the rows stand by month, the latest first, a month's packets as they stood, the highest version first, and a month with none as one row that says so;
+// fails_when=a closed month with no packet has no row, its row has more or fewer than two cells, reads anything but the month in words and "No packet yet", holds a link, or does not span the other four columns; the months stand in another order than the latest first; a month's versions are not the list's rows in the list's order; an open month has a row; the sentence "No packet yet." is shown beside a table; with no closed month and no packet the sentence is not shown or a table is; a packet whose month the page does not hold as closed is left out or stands out of its month's place; or the page asks anything but its two readings;
+// no_claim=requests are stubbed; the months are those the page has read for its form, and nothing more is asked for them. That the form and its sentence of the version are as they were is held by the tests of U4-25 and U4-26 above, which pass as they stood.
+test("the table lists every closed month, the latest first, and says where a month has no packet", async () => {
+  // Three closed months, packets of two of them and two versions of one.
+  const three = [
+    period("2025-01", true),
+    period("2025-02", true),
+    period("2025-03", true),
+    period("2025-04", false),
+  ];
+  const first = stubFetch(readRoutes(ITEMS, three));
+  let view = renderPage(staff("manager"));
+  let table = await screen.findByRole("table", { name: "Board packets" });
+  expect(rowTexts()).toEqual([
+    ["March 2025", "No packet yet"],
+    ["February 2025", "2", "Mar 5, 2025", "An agent", ""],
+    [
+      "February 2025",
+      "1",
+      "Mar 5, 2025",
+      "manager@alder.example.com",
+      "With a note",
+    ],
+    ["January 2025", "1", "Feb 3, 2025", "The system", ""],
+  ]);
+  // March's row: the month as text and no link, and one cell across the
+  // other four.
+  const march = table.querySelector("tbody tr") as HTMLTableRowElement;
+  expect(march.querySelectorAll("a")).toHaveLength(0);
+  expect(march.querySelectorAll("th")).toHaveLength(0);
+  const cells = Array.from(march.querySelectorAll("td"));
+  expect(cells.map((cell) => [cell.className, cell.colSpan])).toEqual([
+    ["", 1],
+    ["no-packet", 4],
+  ]);
+  // The packets' links are the three they were, in the rows they were.
+  expect(
+    within(table)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["February 2025", `${PAGE}/${THIRD}`],
+    ["February 2025", `${PAGE}/${SECOND}`],
+    ["January 2025", `${PAGE}/${FIRST}`],
+  ]);
+  // April is open: it has no row. And the sentence of a page with nothing
+  // to list is not shown beside the table.
+  expect(table.textContent).not.toContain("April 2025");
+  expect(screen.queryByText("No packet yet.")).toBeNull();
+  expect(first.seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // The month with no packet stands in its place, between two that have
+  // one, and a read-only person is shown its row as well.
+  stubFetch(
+    readRoutes(
+      [
+        item(THIRD, "2025-03", 1, false, BY_AGENT),
+        item(FIRST, "2025-01", 1, false, BY_SYSTEM),
+      ],
+      three,
+    ),
+  );
+  view = renderPage(staff("read_only"));
+  await screen.findByRole("table", { name: "Board packets" });
+  expect(rowTexts().map((row) => row.slice(0, 2))).toEqual([
+    ["March 2025", "1"],
+    ["February 2025", "No packet yet"],
+    ["January 2025", "1"],
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // Closed months and no packet at all: the table, a row for each month,
+  // and not the sentence.
+  stubFetch(readRoutes([], three));
+  view = renderPage(staff("accountant"));
+  await screen.findByRole("table", { name: "Board packets" });
+  expect(rowTexts()).toEqual([
+    ["March 2025", "No packet yet"],
+    ["February 2025", "No packet yet"],
+    ["January 2025", "No packet yet"],
+  ]);
+  expect(screen.queryByText("No packet yet.")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  // No closed month and no packet: the sentence, as before, and no table.
+  stubFetch(readRoutes([], [period("2025-01", false)]));
+  view = renderPage(staff("accountant"));
+  expect((await screen.findByText("No packet yet.")).className).toBe("status");
+  expect(screen.queryByRole("table")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  // A packet of a month the page does not hold as closed is still a row,
+  // in its month's place: February's two, between March and January.
+  stubFetch(
+    readRoutes(ITEMS, [
+      period("2025-01", true),
+      period("2025-02", false),
+      period("2025-03", true),
+    ]),
+  );
+  view = renderPage(staff("manager"));
+  table = await screen.findByRole("table", { name: "Board packets" });
+  expect(rowTexts().map((row) => row.slice(0, 2))).toEqual([
+    ["March 2025", "No packet yet"],
+    ["February 2025", "2"],
+    ["February 2025", "1"],
+    ["January 2025", "1"],
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // And with no month held as closed at all, every packet is a row.
+  stubFetch(readRoutes(ITEMS, [period("2025-01", false)]));
+  renderPage(staff("read_only"));
+  await screen.findByRole("table", { name: "Board packets" });
+  expect(rowTexts().map((row) => row.slice(0, 2))).toEqual([
+    ["February 2025", "2"],
+    ["February 2025", "1"],
+    ["January 2025", "1"],
+  ]);
+});
+
+// protects=U5-21: the count beside the side links follows a packet that was made: the page says that what waits has changed once its command was carried out, and at no other time;
+// fails_when=after a packet is made the key of the shell's count is not invalidated; or it is invalidated by a form that was cancelled, by a command that was refused, or by a call whose result is not known; or the page itself asks the count;
+// no_claim=requests are stubbed and no shell is drawn, so the invalidated key asks nothing here; that the shell then asks its reading once more is held by the shell's own test.
+test("making a packet says that what waits has changed, and a refusal and a cancel do not", async () => {
+  let answer: () => Response = () => refused(409, "period_open");
+  const { calls, seenAll } = stubFetch({
+    ...readRoutes(),
+    [COMMAND_ROUTE]: () => answer(),
+    [`GET /api/board-packets/${SECOND}`]: () =>
+      json(200, packet(SECOND, 3, 3, SECOND)),
+  });
+  renderPage(staff("manager"));
+  queryClient.setQueryData(WAITING_KEY, {
+    work: 3,
+    invoice_emails: 0,
+    questionnaires: 0,
+  });
+  const stale = () => queryClient.getQueryState(WAITING_KEY)?.isInvalidated;
+
+  // A form that is opened and cancelled: nothing is sent and nothing is
+  // said of what waits.
+  await openForm();
+  await userEvent.type(noteBox(), "A note that is dropped.");
+  await userEvent.click(cancelButton());
+  expect(document.querySelector("form")).toBeNull();
+  expect(await sent(calls)).toEqual([]);
+  expect(stale()).toBe(false);
+
+  // A command that was refused.
+  await openForm();
+  await userEvent.click(makeButton());
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "That month is not closed.",
+  );
+  expect(await sent(calls)).toHaveLength(1);
+  expect(stale()).toBe(false);
+
+  // A call whose result is not known: not yet.
+  answer = () => new Response("Bad gateway", { status: 502 });
+  await userEvent.click(makeButton());
+  await screen.findByRole("button", { name: "Try again" });
+  expect(await sent(calls)).toHaveLength(2);
+  expect(stale()).toBe(false);
+
+  // The same call again, and this time it is carried out: what waits has
+  // changed.
+  answer = () => executed(SECOND, 3);
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await vi.waitFor(() => expect(address()).toBe(`${PAGE}/${SECOND}`));
+  expect(await sent(calls)).toHaveLength(3);
+  expect(stale()).toBe(true);
+  // The page asked nothing for the count: with no shell drawn the key has
+  // nobody to ask for it.
+  expect(
+    seenAll().filter((request) => request.includes("/api/work/waiting")),
+  ).toEqual([]);
 });

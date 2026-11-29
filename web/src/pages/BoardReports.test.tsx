@@ -10,6 +10,7 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { BoardPackets, packetsKey } from "./BoardPackets";
 import { BoardReports, reportsKey } from "./BoardReports";
@@ -1266,17 +1267,40 @@ test("the packets page links to the drafted reports in every state, and its othe
     ],
     [
       "no ledger",
-      () => json(200, { association: ASSOCIATION, items: [] }),
+      () =>
+        json(200, {
+          association: ASSOCIATION,
+          items: [],
+          drafts_to_decide: [],
+        }),
       () => json(404, { detail: "not found" }),
       ["This association has no ledger yet."],
     ],
     [
       "no packet yet",
-      () => json(200, { association: ASSOCIATION, items: [] }),
+      () =>
+        json(200, {
+          association: ASSOCIATION,
+          items: [],
+          drafts_to_decide: [],
+        }),
       () => json(200, { items: periods }),
-      // The button that opens the form, above the line: the form waits
-      // behind it, and is not drawn.
-      ["Make a packet", "No packet yet."],
+      // The button that opens the form, above the table: the form waits
+      // behind it, and is not drawn. January is closed and has no packet,
+      // so the table stands with its five headings and January's row, and
+      // the sentence of a page with nothing to list is not shown.
+      [
+        "Make a packet",
+        [
+          "Month",
+          "Version",
+          "Made",
+          "By",
+          "Note",
+          "January 2025",
+          "No packet yet",
+        ].join(""),
+      ],
     ],
   ];
   for (const [name, packets, months, words] of states) {
@@ -1322,7 +1346,12 @@ test("the app shows the drafted reports at their route, and the packets page lea
   const { seen } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
-    [PACKETS_ROUTE]: () => json(200, { association: ASSOCIATION, items: [] }),
+    [PACKETS_ROUTE]: () =>
+      json(200, {
+        association: ASSOCIATION,
+        items: [],
+        drafts_to_decide: [],
+      }),
     [PERIODS_ROUTE]: () => json(200, { items: [] }),
     [LIST_ROUTE]: () => json(200, list([draft()])),
   });
@@ -1532,4 +1561,314 @@ test("with a month in the address the page shows that month's draft alone", asyn
   expect(
     screen.queryByRole("link", { name: "All drafted reports" }),
   ).toBeNull();
+});
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+/** Whether the key of the shell's count has been invalidated since a test
+ * put an answer under it. */
+function waitingIsStale(): boolean | undefined {
+  return queryClient.getQueryState(WAITING_KEY)?.isInvalidated;
+}
+
+/** Puts an answer under the key of the shell's count, as a shell that was
+ * drawn would hold one. */
+function holdWaiting(): void {
+  queryClient.setQueryData(WAITING_KEY, {
+    work: 5,
+    invoice_emails: 0,
+    questionnaires: 0,
+  });
+}
+
+// protects=U5-21: the count beside the side links follows a drafted report that was decided: each of the three ways on says that what waits has changed, once, when its command or its run of two commands was carried out, and at no other time;
+// fails_when=the key of the shell's count is not invalidated after "Make packet as drafted", after "Make packet with changes", also where the rejection that follows the packet fails, or after "Record rejection"; or it is invalidated by a way on whose command was refused or got no answer, by a packet that could not be made with the changed report, or by a form that was opened and cancelled; or the page itself asks the count;
+// no_claim=requests are stubbed and no shell is drawn, so the invalidated key asks nothing here; that the shell then asks its reading once more is held by the shell's own test. Whether the key is invalidated before or after the drafts are read again is not held: it is held once the drafts have been read again.
+test("each of the three ways on says that what waits has changed, and a refusal and a cancel do not", async () => {
+  // What each case presses, what the server answers, the words that stand
+  // once the drafts were read again, and whether what waits has changed.
+  const cases: {
+    name: string;
+    routes: Record<string, () => Response | Promise<Response>>;
+    press: () => Promise<void>;
+    /** What the draft has come to when the drafts are read again. */
+    left: Partial<Draft>;
+    after: string;
+    changed: boolean;
+  }[] = [
+    {
+      name: "made as drafted",
+      routes: { [APPROVE_ROUTE]: () => approved() },
+      press: () => userEvent.click(button("Make packet as drafted")),
+      left: { status: "approved", packet_made: true },
+      after: "Made as drafted",
+      changed: true,
+    },
+    {
+      name: "as drafted, refused",
+      routes: {
+        [APPROVE_ROUTE]: () => refused(409, "proposal_not_pending"),
+      },
+      press: () => userEvent.click(button("Make packet as drafted")),
+      left: {},
+      after: "The packet could not be made: proposal_not_pending",
+      changed: false,
+    },
+    {
+      name: "as drafted, with no answer",
+      routes: { [APPROVE_ROUTE]: () => noAnswer() },
+      press: () => userEvent.click(button("Make packet as drafted")),
+      left: {},
+      after: "The result is not known. The drafts have been read again.",
+      changed: false,
+    },
+    {
+      name: "made with changes",
+      routes: {
+        [MAKE_ROUTE]: () => packetMade(),
+        [REJECT_ROUTE]: () => rejected(),
+      },
+      press: async () => {
+        await userEvent.click(button("Change the report"));
+        fireEvent.change(noteBox(), { target: { value: "Changed." } });
+        await userEvent.click(button("Make packet with changes"));
+      },
+      left: { status: "rejected", packet_made: true },
+      after: "Open the packet",
+      changed: true,
+    },
+    {
+      name: "made with changes, the rejection refused",
+      routes: {
+        [MAKE_ROUTE]: () => packetMade(),
+        [REJECT_ROUTE]: () => refused(409, "proposal_not_pending"),
+      },
+      press: async () => {
+        await userEvent.click(button("Change the report"));
+        fireEvent.change(noteBox(), { target: { value: "Changed." } });
+        await userEvent.click(button("Make packet with changes"));
+      },
+      left: { packet_made: true },
+      after: "The packet was made. The draft still waits: reject it.",
+      changed: true,
+    },
+    {
+      name: "with changes, the packet refused",
+      routes: { [MAKE_ROUTE]: () => refused(409, "period_open") },
+      press: async () => {
+        await userEvent.click(button("Change the report"));
+        fireEvent.change(noteBox(), { target: { value: "Changed." } });
+        await userEvent.click(button("Make packet with changes"));
+      },
+      left: {},
+      after: "The packet could not be made: period_open",
+      changed: false,
+    },
+    {
+      name: "rejected",
+      routes: { [REJECT_ROUTE]: () => rejected() },
+      press: async () => {
+        await userEvent.click(button("Reject"));
+        await userEvent.click(button("Record rejection"));
+      },
+      left: { status: "rejected" },
+      after: "Not used",
+      changed: true,
+    },
+    {
+      name: "the rejection refused",
+      routes: { [REJECT_ROUTE]: () => refused(403, "forbidden") },
+      press: async () => {
+        await userEvent.click(button("Reject"));
+        await userEvent.click(button("Record rejection"));
+      },
+      left: {},
+      after: "Your role cannot do this.",
+      changed: false,
+    },
+  ];
+  for (const { name, routes, press, left, after, changed } of cases) {
+    let read = 0;
+    const { calls, seen, seenAll } = stubFetch({
+      [LIST_ROUTE]: () => {
+        read += 1;
+        return json(200, list([draft(read === 1 ? {} : left)]));
+      },
+      ...routes,
+    });
+    const view = renderPage();
+    holdWaiting();
+    await card();
+    expect(waitingIsStale(), name).toBe(false);
+
+    await press();
+    // The drafts were read again: once at first and once after the way on.
+    await vi.waitFor(() => expect(reads(seen), name).toBe(2));
+    await vi.waitFor(() =>
+      expect(document.body.textContent, name).toContain(after),
+    );
+    expect(waitingIsStale(), name).toBe(changed);
+    expect(await sent(calls), name).toHaveLength(Object.keys(routes).length);
+    // The page asked nothing for the count.
+    expect(
+      seenAll().filter((request) => request.includes("/api/work/waiting")),
+      name,
+    ).toEqual([]);
+    view.unmount();
+    queryClient.clear();
+    vi.unstubAllGlobals();
+  }
+
+  // A form that was opened and cancelled, twice over: nothing is sent and
+  // nothing is said of what waits.
+  const { calls } = stubFetch({
+    [LIST_ROUTE]: () => json(200, list([draft()])),
+  });
+  renderPage();
+  holdWaiting();
+  await card();
+  await userEvent.click(button("Change the report"));
+  fireEvent.change(noteBox(), { target: { value: "Changed." } });
+  await userEvent.click(button("Cancel"));
+  await userEvent.click(button("Reject"));
+  await userEvent.type(screen.getByLabelText("Reason"), "No.");
+  await userEvent.click(button("Cancel"));
+  expect(await sent(calls)).toEqual([]);
+  expect(waitingIsStale()).toBe(false);
+});
+
+// protects=U5-21: the line of a draft on the Board packets page does not outlive its draft: after a draft is rejected the packets' list is gone from what the page keeps, as it is after a packet was made, so that the Board packets page, opened next, asks its list again and draws no line for that draft;
+// fails_when=after a rejection that was carried out the list kept under `packetsKey` is still kept; a rejection that was refused, or that got no answer, takes the kept list away; or the Board packets page, opened after a rejection, draws the line of the rejected draft from the list it kept, for however short a time, or does not ask its list again;
+// no_claim=requests are stubbed. The second half draws the whole app, whose shell's own readings are answered by the stub and are not held here.
+test("a rejected draft leaves the packets' list, so the packets page draws no line for it", async () => {
+  // A rejection that was carried out: the kept list is gone.
+  let items = [draft()];
+  stubFetch({
+    [LIST_ROUTE]: () => json(200, list(items)),
+    [REJECT_ROUTE]: () => {
+      items = [draft({ status: "rejected" })];
+      return rejected();
+    },
+  });
+  queryClient.setQueryData(packetsKey(ASSOCIATION_ID), { stale: true });
+  let view = renderPage();
+  let january = await card();
+  await userEvent.click(button("Reject"));
+  await userEvent.click(button("Record rejection"));
+  expect(await within(january).findByText("Not used")).toBeTruthy();
+  expect(queryClient.getQueryData(packetsKey(ASSOCIATION_ID))).toBeUndefined();
+  // The drafts themselves are kept under a key of their own.
+  expect(queryClient.getQueryData(reportsKey(ASSOCIATION_ID))).toBeTruthy();
+  view.unmount();
+  queryClient.clear();
+  vi.unstubAllGlobals();
+
+  // A rejection that was refused, and one with no answer: the kept list is
+  // left as it was.
+  for (const answer of [
+    () => refused(409, "proposal_not_pending"),
+    () => noAnswer(),
+  ]) {
+    const { seen } = stubFetch({
+      [LIST_ROUTE]: () => json(200, list([draft()])),
+      [REJECT_ROUTE]: answer,
+    });
+    queryClient.setQueryData(packetsKey(ASSOCIATION_ID), { stale: true });
+    view = renderPage();
+    january = await card();
+    await userEvent.click(button("Reject"));
+    await userEvent.click(button("Record rejection"));
+    await screen.findByRole("alert");
+    await vi.waitFor(() => expect(reads(seen)).toBe(2));
+    expect(queryClient.getQueryData(packetsKey(ASSOCIATION_ID))).toEqual({
+      stale: true,
+    });
+    view.unmount();
+    queryClient.clear();
+    vi.unstubAllGlobals();
+  }
+
+  // In the app: the packets page says that January's draft waits; the
+  // draft is rejected on the drafted reports; and the packets page, opened
+  // next by its tab, asks its list again and draws no line meanwhile.
+  const january2025 = {
+    label: "2025-01",
+    first_day: "2025-01-01",
+    last_day: "2025-01-31",
+  };
+  let waits = true;
+  let answerSecond: ((response: Response) => void) | undefined;
+  let listsAsked = 0;
+  const packetsList = () => ({
+    association: ASSOCIATION,
+    items: [],
+    drafts_to_decide: waits ? [january2025] : [],
+  });
+  const { calls } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    [PACKETS_ROUTE]: () => {
+      listsAsked += 1;
+      if (listsAsked === 1) {
+        return json(200, packetsList());
+      }
+      return new Promise<Response>((resolve) => {
+        answerSecond = resolve;
+      });
+    },
+    [PERIODS_ROUTE]: () =>
+      json(200, {
+        items: [
+          {
+            ...january2025,
+            status: "closed",
+            closed_at: "2025-02-04T00:05:00.000000Z",
+          },
+        ],
+      }),
+    [LIST_ROUTE]: () =>
+      json(200, list([draft(waits ? {} : { status: "rejected" })])),
+    [REJECT_ROUTE]: () => {
+      waits = false;
+      return rejected();
+    },
+  });
+  renderAt(PACKETS, <App />);
+  const main = await screen.findByRole("main");
+  const line = await within(main).findByText(
+    /A drafted report waits for a decision\./,
+  );
+  expect(line.className).toBe("waiting-note");
+  await userEvent.click(
+    within(line).getByRole("link", { name: "Read the draft of January 2025" }),
+  );
+  january = await card();
+  await userEvent.click(
+    within(january).getByRole("button", { name: "Reject" }),
+  );
+  await userEvent.click(
+    within(january).getByRole("button", { name: "Record rejection" }),
+  );
+  expect(await within(january).findByText("Not used")).toBeTruthy();
+  expect((await sent(calls)).map(({ command }) => command)).toEqual([
+    "reject_proposal",
+  ]);
+
+  // Back to the packets, by the tab: the list is asked a second time, and
+  // while it is on its way the page shows no line of the draft.
+  await userEvent.click(
+    within(screen.getByRole("navigation", { name: "Association" })).getByRole(
+      "link",
+      { name: "Board packets" },
+    ),
+  );
+  await within(main).findByRole("heading", { level: 1, name: "Board packets" });
+  await vi.waitFor(() => expect(answerSecond).toBeDefined());
+  expect(listsAsked).toBe(2);
+  expect(within(main).getByText("Loading packets…")).toBeTruthy();
+  expect(main.querySelector("p.waiting-note")).toBeNull();
+  answerSecond?.(json(200, packetsList()));
+  await within(main).findByRole("table", { name: "Board packets" });
+  expect(main.querySelector("p.waiting-note")).toBeNull();
+  expect(main.textContent).not.toContain("A drafted report waits");
 });

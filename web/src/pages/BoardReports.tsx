@@ -5,6 +5,7 @@ import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { keyFor } from "../idempotency";
 import { useSession } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { pillClass, REPORT } from "../states";
 import { MAX_NOTE_LENGTH, packetPath, packetsKey } from "./BoardPackets";
 import { monthInWords } from "./packetText";
@@ -259,6 +260,14 @@ function WaysOn({
     }
   }
 
+  /** A way on was taken: what waits has changed, so the count beside the
+   * side links is asked again (docs/specs/u5-rows-that-name-the-thing.md).
+   * It is said once for a way on, where the drafts are read again, and
+   * never for a command that was not carried out. */
+  function waitingChanged() {
+    queryClient.invalidateQueries({ queryKey: WAITING_KEY });
+  }
+
   /** What a call that was not carried out leaves on the page: its message,
    * and the drafts as they are now, so that a draft someone else decided
    * meanwhile shows its new state. */
@@ -284,6 +293,7 @@ function WaysOn({
     );
     if (answer.kind === "executed") {
       made(answer.packetId);
+      waitingChanged();
       await onRefresh();
     } else {
       await notDone(NOT_MADE, answer);
@@ -329,6 +339,9 @@ function WaysOn({
       onMessage(STILL_WAITS);
     }
     setOpen(null);
+    // Once for the run of the two commands: the packet was made, whatever
+    // became of the rejection.
+    waitingChanged();
     await onRefresh();
     setBusy(false);
   }
@@ -351,6 +364,11 @@ function WaysOn({
       payload,
     );
     if (answer.kind === "executed") {
+      // The draft no longer waits: the list of the packets, which says
+      // that a drafted report waits, is read afresh when it is next
+      // opened, as it is after a packet was made.
+      queryClient.removeQueries({ queryKey: packetsKey(associationId) });
+      waitingChanged();
       setOpen(null);
       await onRefresh();
     } else {

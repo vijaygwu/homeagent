@@ -19,8 +19,11 @@ There are seven kinds:
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
-(docs/specs/u4-what-waits-first.md). An item's target holds what the
-address of its page needs: ids, a month and a status, and nothing else.
+(docs/specs/u4-what-waits-first.md) and what they come to, `total_cents`
+(docs/specs/u5-rows-that-name-the-thing.md). An item's target holds what
+the address of its page needs: ids, a month and a status, and nothing else.
+A proposal's item carries its thing, what its stored command and payload
+name, by the one rule of `audit/things.py`.
 
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
@@ -58,6 +61,7 @@ from agents.models import (
     InvoiceCoding,
     QuestionnaireDraft,
 )
+from audit.things import Call, Thing, things_of
 from ledger import bank
 from ledger.models import BankAccount, BankReconciliation, BankStatement, Period
 from ledger.status import (
@@ -139,6 +143,12 @@ class Item:
     # The email an item is, or the email a proposal's coding is of, for the
     # page `invoices`.
     email_id: UUID | None = None
+    # What a proposal's stored command and payload name; None for every
+    # other kind of work, and for a proposal that names nothing.
+    thing: Thing | None = None
+    # What the bills of a line come to, in cents; None for an item that is
+    # no line of bills.
+    total_cents: int | None = None
 
 
 @dataclass(frozen=True)
@@ -254,6 +264,12 @@ def _first_proposals(scope: Scope) -> list[Item]:
         ).values_list("steps", flat=True)
         for step in steps
     }
+    # What each proposal is about: the thing of its stored command and
+    # payload, by the one rule, whose tables are each read once for the
+    # proposals shown.
+    things = things_of(
+        [Call(proposal.command_name, proposal.payload) for proposal in proposals]
+    )
 
     def page_of(proposal_id: UUID) -> str:
         if proposal_id in emails:
@@ -282,8 +298,9 @@ def _first_proposals(scope: Scope) -> list[Item]:
             if page == "questionnaire"
             else None,
             email_id=emails[proposal.id] if page == "invoices" else None,
+            thing=thing,
         )
-        for proposal in proposals
+        for proposal, thing in zip(proposals, things, strict=True)
         for page in [page_of(proposal.id)]
     ]
 
@@ -324,11 +341,12 @@ def _first_emails() -> list[Item]:
 
 # --- Vendor bills --------------------------------------------------------------
 
-# The bills of one status, counted by association. `{joins}` and `{status}`
-# are the joins and the condition of `ledger/status.py`, which name the
-# bill `b`.
+# The bills of one status, counted and summed by association. `{joins}` and
+# `{status}` are the joins and the condition of `ledger/status.py`, which
+# name the bill `b`: the count and the sum are of the same bills, and the
+# statement has no condition of its own.
 _BILL_COUNTS_SQL = """
-SELECT b.association_id, count(*)
+SELECT b.association_id, count(*), sum(b.amount_cents)
 FROM vendor_bill b
 {joins}
 WHERE TRUE{status}{scope}
@@ -338,9 +356,10 @@ GROUP BY b.association_id
 _BILL_SCOPE_SQL = " AND b.association_id = ANY(%s::uuid[])"
 
 
-def _bill_counts(kind: str, scope: Scope) -> Counter[UUID]:
-    """How many bills of a kind wait, by association: the one statement
-    above, for the bills of the kind's status."""
+def bill_rows(kind: str, scope: Scope) -> list[tuple[UUID, int, int]]:
+    """The bills of a kind that wait, by association: how many they are
+    and what they come to in cents. It is the one statement above, for the
+    bills of the kind's status, and the one place its rows are read."""
     params: list[Any] = []
     kept = ""
     if scope.association_ids is not None:
@@ -351,20 +370,29 @@ def _bill_counts(kind: str, scope: Scope) -> Counter[UUID]:
     )
     with connection.cursor() as cursor:
         cursor.execute(statement, params)
-        return Counter(
-            {
-                association_id: int(waiting)
-                for association_id, waiting in cursor.fetchall()
-            }
-        )
+        return [
+            (association_id, int(waiting), int(total_cents))
+            for association_id, waiting, total_cents in cursor.fetchall()
+        ]
 
 
-def _bill_lines(kind: str, counts: Counter[UUID]) -> list[Item]:
+def _bill_counts(kind: str, scope: Scope) -> Counter[UUID]:
+    """How many bills of a kind wait, by association."""
+    return Counter(
+        {
+            association_id: waiting
+            for association_id, waiting, _ in bill_rows(kind, scope)
+        }
+    )
+
+
+def _bill_lines(kind: str, rows: Sequence[tuple[UUID, int, int]]) -> list[Item]:
     """The bills of a kind as lines: one for each association that has any,
-    with how many, as the one statement counted them. A line names no bill:
-    it has no title and no date, and its target is the association's bills
-    of that status. The lines come in no order of their own; the endpoint
-    puts them by their associations' names, which it reads."""
+    with how many and what they come to, as the one statement counted and
+    summed them. A line names no bill: it has no title and no date, and its
+    target is the association's bills of that status. The lines come in no
+    order of their own; the endpoint puts them by their associations'
+    names, which it reads."""
     return [
         Item(
             kind=kind,
@@ -375,8 +403,9 @@ def _bill_lines(kind: str, counts: Counter[UUID]) -> list[Item]:
             page="bills",
             count=waiting,
             status=_BILL_KINDS[kind],
+            total_cents=total_cents,
         )
-        for association_id, waiting in counts.items()
+        for association_id, waiting, total_cents in rows
     ]
 
 
@@ -617,9 +646,9 @@ def queue(scope: Scope) -> list[KindItems]:
         elif kind in _BILL_KINDS:
             # The kind's count is the number of bills, and its items are the
             # lines, which are not cut at QUEUE_LIMIT.
-            counted = _bill_counts(kind, scope)
-            count = sum(counted.values())
-            items = _bill_lines(kind, counted)
+            rows = bill_rows(kind, scope)
+            count = sum(waiting for _, waiting, _ in rows)
+            items = _bill_lines(kind, rows)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]

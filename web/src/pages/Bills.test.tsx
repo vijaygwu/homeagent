@@ -6,6 +6,7 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Associations } from "./Associations";
 import { Bills } from "./Bills";
@@ -3224,3 +3225,198 @@ test.each([
     }
   },
 );
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+/**
+ * Watches the page say that what waits has changed. Puts an answer under
+ * the key of the shell's count, as a shell that was drawn would hold one,
+ * and keeps, for each time the page invalidates that key, every request
+ * that had been made by then.
+ */
+function watchWaiting(seenAll: () => string[]) {
+  queryClient.setQueryData(WAITING_KEY, {
+    work: 9,
+    invoice_emails: 0,
+    questionnaires: 0,
+  });
+  const said: string[][] = [];
+  const invalidate = queryClient.invalidateQueries.bind(queryClient);
+  vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+    (filters, options) => {
+      if (JSON.stringify(filters?.queryKey) === JSON.stringify(WAITING_KEY)) {
+        said.push(seenAll());
+      }
+      return invalidate(filters, options);
+    },
+  );
+  return {
+    /** What had been asked each time the page said so. */
+    said,
+    stale: () => queryClient.getQueryState(WAITING_KEY)?.isInvalidated,
+  };
+}
+
+// protects=U5-21 and Bills page rules 1 and 5: the count beside the side links follows the Bills page: after a run of payments has ended the page says that what waits has changed, once for the run and only after its list was asked again, and sends nothing between two commands that it did not send before;
+// fails_when=after a run of three payments the key of the shell's count is not invalidated, is invalidated more than once, or is invalidated before the list was asked again, as when the page says so after each payment; a request is made between two payments, the count's among them; the key is invalidated when a confirmation is opened, when the balance is shown, or when the page is first drawn; or the page itself asks the count;
+// no_claim=answers are stubbed, each payment held until the test gives it, and no shell is drawn, so the invalidated key asks nothing here; that the shell then asks its reading once more is held by the shell's own test.
+test("a run of three payments says once that what waits has changed, after the list was asked again", async () => {
+  const { calls, seenAll, bills, waiting, carryOut } = threeToPay();
+  renderPage(staff("accountant"));
+  const { said, stale } = watchWaiting(seenAll);
+  await rowOf(bills[0] as Bill);
+  await payAll(3);
+  setDate("Paid on", "2025-02-05");
+  await userEvent.type(
+    within(confirmation()).getByLabelText("First check number"),
+    "2001",
+  );
+  await balanceShown();
+  // Drawn, a confirmation opened and the balance shown: nothing is said.
+  expect(said).toEqual([]);
+  expect(stale()).toBe(false);
+  const before = seenAll().length;
+
+  await confirm("Record 3 payments");
+  await vi.waitFor(() => expect(waiting).toHaveLength(1));
+  await carryOut();
+  await vi.waitFor(() => expect(waiting).toHaveLength(2));
+  await settled();
+  // Between two payments nothing is said and nothing is asked: every
+  // request, the shell's reading among them, is one of the two payments.
+  expect(said).toEqual([]);
+  expect(stale()).toBe(false);
+  expect(seenAll().slice(before)).toEqual([
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+  ]);
+  await carryOut();
+  await vi.waitFor(() => expect(waiting).toHaveLength(3));
+  await settled();
+  expect(said).toEqual([]);
+  expect(seenAll().slice(before)).toEqual([
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+  ]);
+  await carryOut();
+
+  await vi.waitFor(() => expect(isOpen()).toBe(false));
+  await screen.findByText("3 bills paid.");
+  await settled();
+  // Once for the run of three, and only when the list had been asked
+  // again after the last payment.
+  expect(said).toHaveLength(1);
+  expect(said[0]?.slice(before, before + 4)).toEqual([
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+    WAITING,
+  ]);
+  expect(stale()).toBe(true);
+  // What the page sent is what it sent before, and nothing for the count.
+  expect(seenAll().slice(before)).toEqual([
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+    `POST ${PAY_PATH}`,
+    WAITING,
+    SUMMARY,
+  ]);
+  expect(await sentTo(calls, PAY_PATH)).toHaveLength(3);
+});
+
+// protects=U5-21: on the Bills page a run of approvals says that what waits has changed, once, also where it stopped part of the way with a bill approved; and a command that was refused, a confirmation that was cancelled and a run of which nothing was carried out say nothing;
+// fails_when=after a run of approvals of which one was carried out before a refusal the key of the shell's count is not invalidated, or is invalidated more than once; the run that takes the rest up again does not say so once more when it has ended; or the key is invalidated by a confirmation that was opened and cancelled, or by an approval or a payment that was refused with nothing carried out;
+// no_claim=answers are stubbed and no shell is drawn. The page says so where it asks its own list again: a refusal that says a bill has changed, and a payment with no answer, have the list asked again and so the count; neither is drawn here.
+test("a run of approvals says so once, and a refusal and a cancel say nothing", async () => {
+  const state = { bills: [OPEN, bill(5, "open"), bill(6, "open")] };
+  let made = 0;
+  let refuseAll = true;
+  const { calls, seenAll } = stubFetch({
+    ...reads(() => state.bills),
+    [APPROVE]: async (request) => {
+      made += 1;
+      if (refuseAll || made === 3) {
+        return refusal(409, "approved_before_invoice");
+      }
+      const id = await billOf(request);
+      state.bills = state.bills.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "approved" as const,
+              approval: {
+                approved_on: "2025-02-01",
+                by: { ...BY_MANAGER, email: "manager2@alder.example.com" },
+              },
+            }
+          : item,
+      );
+      return executed(APPROVED_RESULT);
+    },
+  });
+  renderPage(staff("manager"));
+  const { said, stale } = watchWaiting(seenAll);
+  await rowOf(OPEN);
+  const openThree = async () => {
+    // The ticks stay when a confirmation is cancelled.
+    if (screen.queryByRole("button", { name: "Approve 3 bills" }) === null) {
+      await userEvent.click(
+        screen.getByRole("checkbox", { name: "Choose all" }),
+      );
+    }
+    await userEvent.click(
+      screen.getByRole("button", { name: "Approve 3 bills" }),
+    );
+  };
+
+  // A confirmation that is opened and cancelled sends nothing.
+  await openThree();
+  await confirm("Cancel");
+  expect(isOpen()).toBe(false);
+  expect(await sentTo(calls, APPROVE_PATH)).toEqual([]);
+  expect(said).toEqual([]);
+
+  // A run whose first approval is refused: nothing was carried out, the
+  // list is not asked again, and nothing is said of what waits.
+  await openThree();
+  const before = seenAll().length;
+  await confirm("Record 3 approvals");
+  await within(confirmation()).findByRole("alert");
+  await settled();
+  expect(seenAll().slice(before)).toEqual([`POST ${APPROVE_PATH}`]);
+  expect(said).toEqual([]);
+  expect(stale()).toBe(false);
+
+  // Sent again: the first is approved and the second refused. One was
+  // carried out, so the list is asked again and the page says so, once.
+  refuseAll = false;
+  made = 1;
+  await confirm("Record 3 approvals");
+  await vi.waitFor(() =>
+    expect(within(confirmation()).getByRole("alert").textContent).toMatch(
+      /^1 of 3 bills was approved\./,
+    ),
+  );
+  await settled();
+  expect(said).toHaveLength(1);
+  // By then the list had been asked again, after the three approvals.
+  expect(said[0]?.slice(before, before + 4)).toEqual([
+    `POST ${APPROVE_PATH}`,
+    `POST ${APPROVE_PATH}`,
+    `POST ${APPROVE_PATH}`,
+    WAITING,
+  ]);
+  expect(stale()).toBe(true);
+
+  // The two that are left are taken up again and both approved: the run
+  // has ended, and the page says so once more.
+  await confirm("Record 2 approvals");
+  expect(await screen.findByText("3 bills approved.")).toBeTruthy();
+  await settled();
+  expect(said).toHaveLength(2);
+  expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(5);
+  expect(
+    seenAll().filter((request) => request.includes("/api/work/waiting")),
+  ).toEqual([]);
+});

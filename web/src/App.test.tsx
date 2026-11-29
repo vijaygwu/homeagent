@@ -111,6 +111,8 @@ test("from the associations the side navigation leads to the audit log at /audit
     "GET /api/me": () => json(200, ADMIN),
     "GET /api/work/associations": NO_ASSOCIATIONS,
     "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
+    // The commands the log holds, for its filter: none, as the log is empty.
+    "GET /api/audit/commands": () => json(200, { items: [] }),
   });
   renderAt("/associations", <App />);
 

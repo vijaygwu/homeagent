@@ -13,10 +13,11 @@ const WORLD_DIR = "/repo/var/world/seed-1-full";
 const ASSOCIATION_KEY = "assoc-001";
 const MANAGER_EMAIL = "manager1@example.com";
 const INVOICE_NUMBER = "DEMO-0001";
-// The columns of the inbox's list and of the bills table that are read. A
+// The columns of the inbox's list and of the bills table that are read.
+// The inbox's list has seven columns, and the status is the seventh. A
 // manager's bills have a column of ticks and one for the account, so the
 // status is the ninth cell.
-const INBOX_STATUS_COLUMN = 3;
+const INBOX_STATUS_COLUMN = 6;
 const BILL_STATUS_COLUMN = 8;
 
 type World = {

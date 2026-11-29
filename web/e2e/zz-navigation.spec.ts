@@ -47,11 +47,17 @@ function tabs(page: Page): Locator {
 }
 
 /** The words of the links of a navigation that are marked as the place a
- * person is in. */
+ * person is in: a side link's label, which stands in an element of its
+ * own since a count may stand beside it, and a tab's text. */
 async function marked(navigation: Locator): Promise<string[]> {
   return navigation
     .locator('a[aria-current="page"]')
-    .evaluateAll((links) => links.map((link) => link.textContent ?? ""));
+    .evaluateAll((links) =>
+      links.map(
+        (link) =>
+          (link.querySelector(".place-label") ?? link).textContent ?? "",
+      ),
+    );
 }
 
 /** The one <h1> of the page. */
@@ -76,7 +82,7 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   // The associations: the side navigation, with the link of the
   // associations marked, and no tabs.
   await expect(heading(page, "Associations")).toBeVisible();
-  await expect(side(page).getByRole("link")).toHaveText(
+  await expect(side(page).getByRole("link").locator(".place-label")).toHaveText(
     PLACES.map(([words]) => words),
   );
   for (const [words, address] of PLACES) {
