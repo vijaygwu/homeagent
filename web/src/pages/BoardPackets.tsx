@@ -12,6 +12,7 @@ import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
 import { randomKey } from "../idempotency";
 import { useSession } from "../session";
+import { BoardList } from "./BoardList";
 import { makerText, monthInWords, utcDay } from "./packetText";
 
 type PacketList = components["schemas"]["BoardPacketList"];
@@ -20,28 +21,9 @@ type Period = components["schemas"]["PeriodOut"];
 type Payload = components["schemas"]["MakeBoardPacketPayload"];
 type Role = StaffUser["role"];
 
-// What boards commonly review is drawn by `BoardList.tsx`. That file is
-// taken by its whole name, with its extension: beside it stands
-// `boardList.ts`, and on a disk that takes two names that differ only in
-// their case for one, as this project's is in development, an import of
-// "BoardList" with no extension is given that other file. An import may
-// not write the extension of such a file, so the file is found the way a
-// folder of files is found, by its name as it is on the disk.
-const LIST_FILES = import.meta.glob<typeof import("./BoardList.jsx")>(
-  "./BoardList.tsx",
-  { eager: true },
-);
-
-/** The section of what boards commonly review, from its own file. It is
- * asked for when the page is drawn, and not when this file is read: that
- * file reads this one for the key and the address of a packet. */
-function listSection() {
-  const found = LIST_FILES["./BoardList.tsx"];
-  if (found === undefined) {
-    throw new Error("BoardList.tsx does not stand beside this file");
-  }
-  return found.BoardList;
-}
+// What boards commonly review is drawn by `BoardList.tsx`, which reads
+// this file for the key and the address of a packet: each of the two files
+// reads the other, and neither uses the other before a page is drawn.
 
 // The roles the server lets make a packet. The server decides; this only
 // chooses who is shown the button that opens the form.
@@ -497,7 +479,6 @@ export function BoardPackets() {
   );
 
   function content() {
-    const List = listSection();
     // The list's answer is looked at first, whatever the months answer.
     if (packets.data === null) {
       return <p className="status">No such association.</p>;
@@ -535,7 +516,7 @@ export function BoardPackets() {
         {/* Last, for an association with a closed month: what boards
             commonly review, for a closed month. Every role sees it. */}
         {closed.length > 0 && (
-          <List
+          <BoardList
             associationId={associationId}
             closed={closed}
             items={packets.data.items}

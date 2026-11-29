@@ -12,7 +12,7 @@
 // latest packet of the month shown, where the month has one. Each answer is
 // kept under the key its own page has, as that page keeps it. What a packet
 // holds never changes, so a packet this page holds is not asked for again.
-// What a packet holds is read by `boardList.ts`, and by nothing here.
+// What a packet holds is read by `packetHolds.ts`, and by nothing here.
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -20,7 +20,7 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { monthInWords } from "../dates";
 import { packetPath, packetsKey } from "./BoardPackets";
-import { type Held, packetHolds, type Thing } from "./boardList";
+import { type Held, packetHolds, type Thing } from "./packetHolds";
 
 type Period = components["schemas"]["PeriodOut"];
 type PacketItem = components["schemas"]["BoardPacketItemOut"];

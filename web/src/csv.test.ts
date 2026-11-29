@@ -268,7 +268,7 @@ const NEW_FILES = [
   "src/pages/reportCsv.ts",
   "src/pages/ledgerSheets.tsx",
   "src/pages/DownloadCsv.tsx",
-  "src/pages/boardList.ts",
+  "src/pages/packetHolds.ts",
   "src/pages/BoardList.tsx",
 ];
 

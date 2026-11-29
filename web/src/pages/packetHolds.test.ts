@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import type { components } from "../api/schema";
 import sampleText from "./board-packet-v1.sample.json?raw";
-import { type Held, packetHolds, THINGS } from "./boardList";
+import { type Held, packetHolds, THINGS } from "./packetHolds";
 
 type Packet = components["schemas"]["BoardPacketOut"];
 
