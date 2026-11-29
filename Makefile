@@ -50,6 +50,7 @@ check:
 	scripts/check_documents.sh
 	scripts/check_lender_questionnaire.sh
 	scripts/check_board_report.sh
+	scripts/check_vendor_records.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 	scripts/check_close_desk.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts
@@ -137,6 +138,17 @@ documents: build
 .PHONY: load-documents
 load-documents: build
 	$(COMPOSE) run --rm server uv run manage.py load_documents --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes what is on file for every vendor of the world, a tax form,
+# insurance certificates and licenses, beside world.json
+# (docs/specs/v2-vendor-records.md). Calls no model.
+.PHONY: vendor-records
+vendor-records: build
+	$(COMPOSE) run --rm server uv run manage.py build_vendor_records --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: load-vendor-records
+load-vendor-records: build
+	$(COMPOSE) run --rm server uv run manage.py load_vendor_records --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds

@@ -21,7 +21,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from world import documents, generator, params
+from world import documents, generator, params, vendor_records
 from world.generator import (
     EVENTS_FILE,
     WORLD_FILE,
@@ -570,6 +570,21 @@ def test_documents_arithmetic_is_whole_numbers() -> None:
     assert float_faults("path = folder / name\n") != []
     assert float_faults("path = folder / name\n", ("folder",)) == []
     assert float_faults("cents = folder / 2.5\n", ("folder",)) != []
+    assert PATH_JOINS == ("Path(__file__).parent", "TEMPLATE_DIR", "out_dir")
+
+
+def test_vendor_records_arithmetic_is_whole_numbers() -> None:
+    """world/vendor_records.py divides with `/` nowhere but where it joins
+    the folder it reads world.json from and writes its one file into,
+    writes no number with a point, calls neither float nor round and does
+    not import math (V2-5). Its join is allowed for it alone: the list the
+    generator and the parameters are checked against is as it was."""
+    source = Path(vendor_records.__file__).read_text()
+    assert float_faults(source, ("folder",)) == []
+    # The module does join paths so, and without the argument the same
+    # source is reported.
+    assert len(float_faults(source)) >= 2
+    assert "//" in source
     assert PATH_JOINS == ("Path(__file__).parent", "TEMPLATE_DIR", "out_dir")
 
 
