@@ -8,10 +8,11 @@ import {
   watchRequests,
 } from "./zz-staff";
 import { chooseVendor } from "./zz-vendor-choice";
+import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// forty-five screens, eight of them in a window of 390 by 844 (`26`,
+// forty-eight screens, eight of them in a window of 390 by 844 (`26`,
 // `27`, `32`, `36`, `37`, `41`, `46` and `47`), one under print media
 // (`45`) and the others at 1440 by 960, written to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
@@ -21,7 +22,9 @@ import { chooseVendor } from "./zz-vendor-choice";
 // `38` to `41` those of the one set of words
 // (docs/specs/u3-one-set-of-words.md, U3-25), and `42` to `47` those of
 // the Bank reconciliation page and the Statements page
-// (docs/specs/u6-money-pages.md, U6-25). Every photograph is taken in the
+// (docs/specs/u6-money-pages.md, U6-25), and `48` to `50` those of the
+// vendors' records (docs/specs/v2-vendor-records.md, V2-32). Every
+// photograph is taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
 // sees it. The look is judged
 // by eye from them; no test compares pictures. Of a screen this file
@@ -79,6 +82,9 @@ const NAMES = [
   "45-balance-sheet-paper",
   "46-bank-small",
   "47-statements-small",
+  "48-vendors-attention",
+  "49-vendor-records",
+  "50-bills-standing",
 ];
 
 // The photographs this run has taken, by name.
@@ -1081,6 +1087,54 @@ test("photographs the two money pages", async ({ page }) => {
     .waitFor();
   await headerShows(page, name);
   await photograph(page, "47-statements-small");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=V2-32 of docs/specs/v2-vendor-records.md: the founder can look at the vendors' records as they are drawn, with the world's data in them: the list under "Needs attention" as of a stated day, the page of the vendor whose insurance has expired, with its standing, its three cards of what is on file and its year's payments, and the bills of `assoc-001` with the row that carries a mark;
+// fails_when=a page does not show its heading, the list does not show its five rows, the vendor's page does not show its standing or its year's table, no row of the bills carries a mark, the header does not show the association's name before the photograph of its bills, a photograph cannot be written, or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only; `48` is photographed as the window shows it and `49` and `50` whole, at 1440 wide. The first two ask for their day in the address, and the mark of the third is the same on any day, so none depends on the day or the zone the file runs in.
+test("photographs the vendors' records", async ({ page }) => {
+  const made = watchRequests(page);
+  const day = "2026-12-15";
+  const expired = needingAttention(day).find(
+    (vendor) => vendor.state === "insurance_expired",
+  );
+  expect(expired, "a vendor with expired insurance").toBeDefined();
+  const heading = (text: string) =>
+    page.getByRole("heading", { name: text, exact: true, level: 1 });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // The list under "Needs attention" as of the stated day.
+  await page.goto(`/vendors?on=${day}&show=attention`);
+  await expect(heading("Vendors")).toBeVisible();
+  await expect(page.locator("table.vendors tbody tr")).toHaveCount(5);
+  await photograph(page, "48-vendors-attention");
+
+  // The page of the vendor with expired insurance, as of that day.
+  await page
+    .locator("table.vendors tbody tr")
+    .getByRole("link", { name: expired?.name ?? "", exact: true })
+    .click();
+  await expect(heading(expired?.name ?? "")).toBeVisible();
+  await expect(page.locator("p.vendor-status .pill")).toHaveText([
+    "Insurance expired",
+  ]);
+  await page
+    .getByRole("table", { name: "Payments by year", exact: true })
+    .waitFor();
+  await page.getByRole("table", { name: "Bills", exact: true }).waitFor();
+  await photographWhole(page, "49-vendor-records");
+
+  // The bills of `assoc-001`, with the row that carries a mark.
+  await page.goto(`${under}/bills`);
+  await expect(heading("Bills")).toBeVisible();
+  await expect(
+    page.locator("table.bills td .row-link + .pill").first(),
+  ).toHaveText("No tax form on file");
+  await headerShows(page, associationName());
+  await photographWhole(page, "50-bills-standing");
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });

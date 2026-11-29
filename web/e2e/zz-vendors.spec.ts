@@ -115,7 +115,7 @@ test("an admin finds a vendor and reads its page against the world's files", asy
   await expect(found.locator("td")).toHaveText([
     chosen.name,
     /.+/,
-    "Active",
+    "",
     String(chosen.billCount),
     moneyText(chosen.billedCents),
     moneyText(chosen.paidCents),
@@ -327,20 +327,21 @@ test("on paper the vendors and a vendor's page have no navigation and no card", 
   expect(await styleOf(list), "the list").toEqual(NO_CARD);
   await page.emulateMedia({ media: "screen" });
 
-  // A vendor's page: the four figures and the three cards of its tables.
+  // A vendor's page: the four figures and its seven cards, the four of
+  // what is on file and of the year's payments and the three of its bills.
   await openVendor(page, chosen.name);
   await expect(
     page.getByRole("table", { name: "Bills", exact: true }).locator("tbody tr"),
   ).toHaveCount(chosen.billCount);
   const figures = page.locator(".vendor-figures");
   const cards = page.locator(".table-card");
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(7);
   expect((await styleOf(figures)).boxShadow).not.toBe("none");
   expect((await styleOf(figures)).radius).toBe("16px");
   await page.emulateMedia({ media: "print" });
   await expectPaper(page, "a vendor's page");
   expect(await styleOf(figures), "the four figures").toEqual(NO_CARD);
-  for (let index = 0; index < 3; index += 1) {
+  for (let index = 0; index < 7; index += 1) {
     expect(await styleOf(cards.nth(index)), `card ${index}`).toEqual(NO_CARD);
   }
   // What prints is still there.

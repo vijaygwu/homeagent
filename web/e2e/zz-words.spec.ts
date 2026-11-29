@@ -210,7 +210,7 @@ test("the Audit log reads every command in words and a time in the reader's zone
 
   // The filter Action holds every command in words, and sends the name.
   const action = page.getByLabel("Action");
-  await expect(action.locator("option")).toHaveCount(49);
+  await expect(action.locator("option")).toHaveCount(52);
   expect((await texts(action.locator("option")))[0]).toBe("All");
   for (const choice of await texts(action.locator("option"))) {
     expect(choice).not.toContain("_");
@@ -570,7 +570,7 @@ test("the states, the counts and the days of the world read in the one set of wo
   const columns = await texts(main.locator("table thead th"));
   expect(columns).toContain("Unpaid");
   expect(columns).not.toContain("Waiting");
-  expect(columns).toContain("Status");
+  expect(columns).toContain("Standing");
 
   expect(made).toEqual(["POST /api/auth/login"]);
 });
