@@ -211,7 +211,7 @@ Not held by any test, by the look's own rule that the look is judged by eye: tha
 
 ## The photographs
 
-The twenty-seven are in `var/look/`, which git ignores. The four of this piece were each looked at:
+The twenty-seven are in `var/look/`, which git ignores. The four of this piece were each looked at, as an earlier run of the browser tests wrote them and again as the gate's own run did:
 
 - `24-agent-run-questionnaire.png`, the whole page at 1440 wide. The side navigation with Agents filled; "Agents", and under it "Lender questionnaire agent"; the box on the primary tint, "A lender's questionnaire was taken in", "From Larkmoor Home Loans · 2025-03-10", "Taylor Homeowners Association · 0001"; a green "Finalized"; five steps, four with a tick on the green tint and "Propose the answers" with the warning sign on the amber tint, "Rejected by manager1@example.com on" the day; "3 Supported · 1 Needs confirmation · 1 Not found"; the line that says the steps are worked out from the record; and a trail of three.
 - `25-agent-run-report.png`, the whole page at 1440 wide. "Board report agent"; the box, "A month was closed", "Taylor Homeowners Association · 2025-01"; a grey "Not used"; three steps, of which "Write the report" says "Cash · Result · Over budget · Over budget · Owners · Bills waiting" and "Propose the packet" is amber, rejected by the manager; and a trail of three.
@@ -266,7 +266,7 @@ Nothing that changes what is built.
 
 ## Not verified
 
-- **The gates on the commit that records them.** See "The two gates".
+- **The gates on the commit that records them.** Both gates ran on `cf2e780`. The commit after it changes this file alone and was not gated.
 - **`make check-years`.** Not run. The piece changes no command, no oracle and nothing of the replay.
 - **The hosted demo.** Nothing was pushed, and the host was not touched. Lines 9 to 12 of the hosting file's section 7 are what the code and the small demo show; nobody has looked at a hosted copy.
 - **The demo at full scale through the two endpoints.** C1-13 loads seed 1 at the small scale. `make check-prod` loads the full one and does not read the runs or the queue.
@@ -290,7 +290,7 @@ Nothing that changes what is built.
 4. **The runs' list on a telephone.** The table keeps a least width of 40rem and scrolls inside its card, and an agent's name and a time do not wrap, by the rules of the three screens. With "Lender questionnaire agent" and a subject of two parts, at 390 by 844 a subject takes four or five lines and the outcome stands to the right of the card's edge until the table is moved. The rules of `.runs` are not this piece's to change. A wider least width would do.
 5. **A step's result on a telephone.** The first column of a run's steps keeps its words on one line, so at 390 by 844 the result has some 120px: "Rejected by manager1@example.com on 2026-11-28" takes four lines and breaks the address inside a word. That is the rule the invoice agent's run had; the two newer kinds have longer results.
 6. **The row is not moved when the window is resized**, by the spec's known limit. Seen in a scratch photograph.
-7. **One month, two items**, as found at the board report agent's join. In the demo December 2025 of Boone Townhomes is still counted twice, as a proposal to decide and as a packet to make. With this piece the two lead to two pages: the proposal to the drafted reports, the packet to make to the packets. Nothing else was found about it.
+7. **One month, two items**, as found at the board report agent's join: by that join's record, December 2025 of Boone Townhomes is counted twice in the demo, as a proposal to decide and as a packet to make. This piece changes no count, and the board was not counted again here. What it changes is where the first of the two leads: the proposal to the drafted reports, while the packet to make leads to the packets, as it did. Nothing else was found about it.
 8. **A link's words for an item of no association.** The Work page names such a link "Invoice inbox" for the inbox and "Audit log" for everything else. A proposal that led to a questionnaire and had no association would be named "Audit log". It cannot be today: both drafts' proposals carry their association.
 9. **The merge with the lender piece.** Both pieces have `make types` write `web/openapi.json` and `web/src/api/schema.d.ts`: whoever merges second runs `make types` again. This piece reads `unusable` and the proposal's stored answers, and no field the lender piece adds.
 10. **A hosted copy.** This piece adds no data and no step. After a push of `main` with it the demo's Agents page lists six runs, and the work of Taylor Homeowners Association three proposals whose links lead to the invoice inbox, to the questionnaire and to the drafted reports; lines 9 to 12 of `docs/hosting/railway.md`, section 7, are to be checked then.
@@ -298,4 +298,39 @@ Nothing that changes what is built.
 
 ## The two gates
 
-To be written once they have run.
+Both were run once, from a clean state, on `cf2e780`, the commit that holds everything but this section. The working tree was as committed before the first step and after each gate. `ANTHROPIC_API_KEY` was exported empty in the shell for every command. The commit after `cf2e780` changes this file alone: it adds this section and rewords three lines above, on the photographs, on the gates under "Not verified", and on the month counted twice.
+
+**`make check`, from a clean state**, in this worktree's own Compose project, `homeagent-c1`, in this order and without `make reset`:
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 4 seconds |
+| `git clean -Xdf -- server web` | exit 0, in under a second |
+| `docker compose --profile tools build --no-cache` | exit 0, in 44 seconds |
+| `make up` | exit 0, in 25 seconds |
+| `make check` | exit 0, in 3,392 seconds, which is 56 minutes 32 seconds |
+
+Seven containers of other builds were running on the machine when this run began and twelve when the gate ended: the server's tests took 49 minutes where `main`'s record is 33, and the world's load 77 seconds where it is 53. No timing check failed, so none was run a second time, and nothing was measured on a quiet machine. What `make check` ran and counted:
+
+- `make types` wrote `web/openapi.json` and `web/src/api/schema.d.ts`, and neither differed from its committed copy.
+- ruff: `All checks passed!`, `435 files already formatted`. mypy: `Success: no issues found in 435 source files`.
+- pytest: `2043 passed in 2940.75s (0:49:00)`: `main`'s 2,030 and this piece's 13.
+- Biome: `Checked 96 files in 143ms. No fixes applied.` `tsc --noEmit`: no finding. Vitest: 393 passed in 28 files: `main`'s 371 and this piece's 22.
+- `scripts/check_full_world.sh`: 22,294 commands loaded in 76.973 seconds and replayed in 15.892 on the second load; all 12 checks hold after each.
+- `scripts/check_month_close.sh`: all 55 and all 37 checks hold for January and for February 2025, and in the last pass, which executed none of its 1,507 commands, all 55 and all 36 for each.
+- `scripts/check_invoice_inbox.sh`: the file is the pinned one.
+- `scripts/check_documents.sh`: both files are the pinned ones; 268 documents and 3,083 sections are in the database as written, both times.
+- `scripts/check_lender_questionnaire.sh`: the file is the pinned one; one questionnaire `drafted` with its proposal, the other `not drafted: it is left for a person`.
+- `scripts/check_board_report.sh`: `assoc-001 2025-01: drafted, proposal …`, then `skipped: it has a draft already`, then `one draft: January 2025 of assoc-001, drafted, with its proposal of make_board_packet pending`.
+- Playwright: `33 passed (37.9s)`: `main`'s 29 and this piece's 4.
+- The run left twenty-seven photographs in `var/look/`, `01` to `27`, each written by that run. The four of this piece and `17-agents` were looked at as that run wrote them: they show what "The photographs" says, and the agents' list its five runs.
+
+**`make check-prod`**, on the same commit, under `homeagent-c1-prod`: exit 0, in 257 seconds.
+
+- The three loads gained 25,120, 28 and 0 audit entries, each ending `load_demo: all 55 steps ran`. The first printed `assoc-001 2025-01: drafted, proposal …` and `assoc-002 2025-12: drafted, proposal …`, and each of the other two `skipped: it has a draft already` for the questionnaire and for both months. These are the figures of `main` after the board report agent's merge: this piece adds no step and no entry.
+- `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`; `verify_year_end` held all 6 for 2025 of `assoc-002`; 268 documents and 3,083 sections were in the database as written; the packet made once more was a replay.
+- The database held what the script asks, line for line: the one packet, March 2025 of `assoc-001` open, `'pending proposals': 4`, the two lender questionnaires with the one draft and no answer sheet, and the two drafted board reports, each `drafted`, by `stand-in`, with a pending `make_board_packet`.
+- The probe's five lines each said `probe: ok`, and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (1.5s)`.
+- Afterwards no container and no volume of `homeagent-c1-prod` was left, the development project's three containers were running, and the working tree was as committed.
+
+Then `make down`.
