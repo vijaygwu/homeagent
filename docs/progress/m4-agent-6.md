@@ -808,3 +808,36 @@ Not broken on purpose: the migration, which the test of the table holds from out
 7. **A later call's failure is written nowhere but the spend ledger** (0048, "Consequences"). The row says two replies were asked for and holds the first.
 8. **The parent spec is behind in two places it was not amended in**: its step 3 of "The eval" lists the fields of a result line, which now has three more, and its sentence on the second `tuning` line lists that line's fields, which now has three more. Both are said in this piece's spec. Whether the parent is amended to match is the founder's session's choice.
 9. **A hosted copy gains the column at its next release**, with every draft it holds reading 1, and no command of the demo runs again for it. `make check-prod` shows that on a fresh copy; a copy that holds the demo was not tried here.
+
+### The gate, and the production check
+
+Run from a clean state on `71726d5`, with a clean working tree, and with `ANTHROPIC_API_KEY` exported empty in the shell for every command. `.env` holds no key and was neither changed nor printed. A command run in the `server` service after the gate printed that the key was unset or empty there, and this worktree holds no spend ledger: the gate called no model. The commit after it changes this file alone: it adds this section.
+
+1. `make down`: exit 0, in 3 seconds.
+2. `git clean -Xdf -- server web`: exit 0, in under a second.
+3. `docker compose --profile tools build --no-cache`: exit 0, in 54 seconds.
+4. `make up`: exit 0, in 21 seconds.
+5. `make check`: exit 0, in 3,407 seconds, which is 56 minutes 47 seconds. Other builds were using the machine. No timing check failed, so none was run a second time.
+6. `make check-prod`, from the same commit with the tree clean: exit 0, in 288 seconds.
+
+`git status` showed a clean tree before the gate, after `make check` and after `make check-prod`.
+
+What `make check` counted, beside what `main` runs:
+
+| | This branch | `main` |
+|---|---|---|
+| pytest | `2064 passed in 2973.16s (0:49:33)` | 2,030 |
+| Vitest | 371 passed in 28 files | 371 in 28 files |
+| Playwright | `29 passed (46.0s)` | 29 |
+
+- `make types` wrote the two generated files, and neither differed from its committed copy.
+- ruff: `All checks passed!` and `432 files already formatted`. mypy: `Success: no issues found in 432 source files`.
+- pytest: the 34 tests more than `main` are this piece's: 21 in `test_lender_runner.py` (S2-1 to S2-10 and S2-17, with their cases), one in `test_lender_commands.py` and one in `test_lender_tables.py` (S2-11), six in `test_lender_grading.py` (S2-12), four in `test_lender_eval.py` (S2-13 to S2-16) and one in `test_lender_model.py` (S2-18).
+- Biome: `Checked 96 files`, no fix applied. `tsc --noEmit`: no finding.
+- The six scripts exit 0. The two golden files and the two documents files are each the pinned one. `scripts/check_lender_questionnaire.sh` printed one questionnaire `drafted` with its proposal and the other `not drafted: it is left for a person`, as on `main`: neither line says "asked".
+
+What `make check-prod` showed: the migration `0004_questionnaire_draft_calls` applied in the release; the three loads gained 25,120, 28 and 0 audit entries, each ending `load_demo: all 55 steps ran`; `verify_ledger` held all 55 checks and `verify_statements` all 36 for January and February 2025 of `assoc-001` and for December 2025 of `assoc-002`, and `verify_year_end` all 6; 268 documents and 3,083 sections were in the database as written; the database held what it must, the four proposals that wait, the two lender questionnaires and the one draft among them; the probe's checks were `ok`; and the browser test of the sign-in passed, `1 passed (1.8s)`. No line of `scripts/check_prod.sh` was changed. No container of `homeagent-m4-6-2-prod` was left.
+
+**The migration, back and forth on a table that holds a row.** After the gate the development database held one draft, the stand-in's, with `calls` 1. `manage.py migrate agents 0003 --database owner` printed `Unapplying agents.0004_questionnaire_draft_calls... OK`: the draft's row was still there, and the column and its check were gone. `manage.py migrate --database owner` printed `Applying agents.0004_questionnaire_draft_calls... OK`: the row read `calls` 1 again, the column was `smallint` with the default 1 and not null, the check read `((calls >= 1) AND (calls <= 3))`, and the table's two append-only triggers were in place. So a database that holds drafts gains the column without a row being written, and the reverse drops it and changes nothing else.
+
+The stack was stopped with `make down` after the last commit. The database volume holds what the gate left.
