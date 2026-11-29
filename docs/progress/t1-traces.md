@@ -201,3 +201,20 @@ T1-11 is not run by the build. The steps, in order, in the checkout that holds t
 9. To switch tracing off again, empty `BRAINTRUST_API_KEY` in `.env`.
 
 What the live run is the first to show is listed under "What was not verified".
+
+## Merged
+
+Merged into `main` on 2026-11-28 as the merge of `62f621a`, by the founder's session, on the user's word of that evening that each of the four waiting pieces is merged as it passes the founder's session's checks.
+
+**The join.** The build's own `git merge main` was refused by its session's permission check, as the section above says. The founder's session did not run it on the build's word: it asked the user, who answered that the founder's session run it. `62f621a` is that merge of `main` at `6961723` into the branch. It met no conflict: no file of this piece is changed by the round of repairs or by the gate piece.
+
+**The founder's session's own checks, on `62f621a`:**
+
+- Sixteen breaks, one at a time, each restored, through `agents/tests/test_tracing.py` and `homeagent/tests/test_settings.py`. All sixteen were caught: a measured set given a tracer; the client following a redirect; the client reading the environment; the body of a 401 repeated; the key not taken out of a refusal's text; the sending thread no daemon; a tracer that could send built under `HA_TESTING`; a host taking a Braintrust key; noting raising into a call; a run that never closes its tracer; a request started after `close` gave up; a figure of the event another's; the runner asking for `dev` whatever the set; every event in one body; any project id going into the path; and a run on another set said to be "never traced" with no project named.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty and another piece's gate running beside it: `make check` exit 0 in 1,371 seconds. `server tests: 2142 collected, 2114 passed side by side, 28 passed one after another`, which is `main`'s 2,085 and this piece's 57; 393 Vitest in 28 files; 33 Playwright; the tree unchanged after it. The tracing tests passed side by side at their first run there.
+- `make check-prod`: exit 0 in 212 seconds, on the branch and again on `main` after the merge.
+- The edits to existing tests are additions: the agents' test fixture takes the two Braintrust variables and the stand-in tracer away for every test, and the settings' tests gain the test of a host that is given a Braintrust key.
+
+**What is not shown.** Nothing has been sent to Braintrust: no key has been in any environment of this project. The live run of the spec, one eval's run on `dev` with the two variables set, about a quarter of a dollar, waits for the user, who enters the two values in `.env` themself and gives their word for the spend. Until then the piece is proven against a stand-in for Braintrust's two calls and no more: that Braintrust's API takes the events as they are built is not shown.
+
+`CLAUDE.md` takes the text of "Text proposed for `CLAUDE.md`" with this merge.
