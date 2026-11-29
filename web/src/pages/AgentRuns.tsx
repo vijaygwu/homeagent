@@ -6,6 +6,11 @@
 // write nothing. A run's steps are worked out from the record: they are not
 // a log of what a model did, which is not stored.
 //
+// A run of the list says what waits in it, or what it came to
+// (docs/specs/u5-rows-that-name-the-thing.md): under Detail, the last of
+// its steps that holds a result, in the words the run's own page writes
+// for that step, by the one function.
+//
 // A run's state, a step's state and how a call ended are worded and
 // coloured by `web/src/states.ts`, a command by `web/src/commands.ts`, a
 // day and a month by `web/src/dates.ts` and a time by `web/src/times.tsx`
@@ -411,6 +416,7 @@ function RunList() {
               <th scope="col">Subject</th>
               {/* "To decide" is no outcome: the column is a run's state. */}
               <th scope="col">Status</th>
+              <th scope="col">Detail</th>
               <th scope="col">When</th>
             </tr>
           </thead>
@@ -428,6 +434,12 @@ function RunList() {
                   </td>
                   <td>
                     <span className={pillClass(state)}>{state.text}</span>
+                  </td>
+                  {/* The step the server names, worded as the run's own
+                      page words it: a reason is the stored text, as text.
+                      An empty cell for a run with none. */}
+                  <td className="run-detail">
+                    {run.detail === null ? "" : resultText(run.detail)}
                   </td>
                   <td>
                     <Time value={run.started_at} />
