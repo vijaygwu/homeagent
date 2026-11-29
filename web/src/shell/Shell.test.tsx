@@ -423,7 +423,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(21);
+  expect(ROUTES).toHaveLength(22);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);
