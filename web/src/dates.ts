@@ -1,6 +1,7 @@
 // A day and a month in words: the one place for both
-// (docs/specs/u2-bills-and-trial-balance.md). The Bills page and the Trial
-// balance page write every day and every month through this file.
+// (docs/specs/u2-bills-and-trial-balance.md). The Bills page, the Trial
+// balance page, the Bank reconciliation page and the Statements page write
+// every day and every month through this file.
 //
 // Both arrive as text and are read as text. Nothing here builds a calendar
 // object, so that no time zone of a browser can move a day or a month. A
