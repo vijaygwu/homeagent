@@ -53,9 +53,18 @@ export function noContent(): Response {
 
 type Answer = Response | Promise<Response>;
 
+// The shell's own reading, the counts beside three of its links
+// (docs/specs/u5-rows-that-name-the-thing.md), as "METHOD /path".
+const SHELL_READING = "GET /api/work/waiting";
+
 /**
  * Replaces the global fetch with a vi.fn that answers by "METHOD /path".
  * A request with no route fails the test, so nothing is answered by accident.
+ *
+ * One request is answered where a test names no route for it: the shell's
+ * reading of what waits, which every test that draws the whole app would
+ * otherwise have to name. It is answered 200 with three zeros, so that no
+ * count is drawn. A route a test names for it is used as any route is.
  */
 export function stubFetch(
   routes: Record<string, (request: Request) => Answer>,
@@ -65,21 +74,40 @@ export function stubFetch(
     calls.push(request.clone());
     const key = `${request.method} ${new URL(request.url).pathname}`;
     const route = routes[key];
-    if (!route) {
-      throw new Error(`unexpected request: ${key}`);
+    if (route) {
+      return route(request);
     }
-    return route(request);
+    if (key === SHELL_READING) {
+      return json(200, { work: 0, invoice_emails: 0, questionnaires: 0 });
+    }
+    throw new Error(`unexpected request: ${key}`);
   });
   vi.stubGlobal("fetch", fetchMock);
+  /** A request as "METHOD /path?query". */
+  const written = (request: Request) => {
+    const url = new URL(request.url);
+    return `${request.method} ${url.pathname}${url.search}`;
+  };
   return {
     fetchMock,
     calls,
-    /** Requests made so far, as "METHOD /path?query". */
+    /**
+     * Requests made so far, as "METHOD /path?query", in the order they
+     * were made, without the shell's reading: exactly the requests whose
+     * method is GET and whose path is `/api/work/waiting`, whatever
+     * answered them, are left out, and no other request is. What a page
+     * asks is held by this; what the shell asks is held with `seenAll`.
+     */
     seen: () =>
-      calls.map((request) => {
-        const url = new URL(request.url);
-        return `${request.method} ${url.pathname}${url.search}`;
-      }),
+      calls
+        .filter(
+          (request) =>
+            `${request.method} ${new URL(request.url).pathname}` !==
+            SHELL_READING,
+        )
+        .map(written),
+    /** Every request made so far, the shell's reading among them. */
+    seenAll: () => calls.map(written),
   };
 }
 
