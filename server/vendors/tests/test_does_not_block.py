@@ -59,8 +59,13 @@ def test_a_standing_does_not_block_a_bill(world: World) -> None:
 
 
 def test_no_command_of_the_ledger_reads_a_vendors_record() -> None:
-    """No module under server/ledger/commands/ imports `vendors`, read on
-    each module's syntax tree, and none names one of the three tables."""
+    """protects=no command of the ledger reads a vendor's record, so that
+    none can come to refuse a bill for it;
+    fails_when=a module under server/ledger/commands/ imports `vendors`,
+    names one of the three tables, or names the rule or its facts;
+    no_claim=the modules are read on their syntax trees and as text; a
+    record read through another module would not be seen.
+    """
     folder = Path(ledger.commands.__file__).parent
     paths = sorted(folder.glob("*.py"))
     assert len(paths) > 15

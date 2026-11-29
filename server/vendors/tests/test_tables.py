@@ -313,9 +313,13 @@ def test_rows_cannot_be_changed_by_the_owner_role() -> None:
 
 @pytest.mark.django_db(databases=["default", "owner"])
 def test_owner_role_cannot_truncate_the_tables() -> None:
-    """The owner role is refused a `TRUNCATE` of each of the three tables
-    by its own trigger. Several together, with and without `CASCADE`, are
-    refused by the trigger on the first table named."""
+    """protects=the three tables cannot be emptied, even by the role that
+    holds every privilege;
+    fails_when=a `TRUNCATE` of one of them, alone, with others or with
+    `CASCADE`, is carried out for the owner role, or is refused by
+    anything but the table's own trigger;
+    no_claim=the owner role can still drop a trigger.
+    """
     # No fixture and no insert in this test: a TRUNCATE in the transaction
     # of an insert fails earlier, on pending trigger events.
     assert _current_user("owner") == "homeagent_owner"
@@ -344,11 +348,17 @@ def test_owner_role_cannot_truncate_the_tables() -> None:
 
 @pytest.mark.django_db
 def test_triggers_and_privileges_exist() -> None:
-    """Each of the three tables has its two append-only triggers, enabled,
-    which call the app's own function; the app role holds SELECT and INSERT
-    on it and nothing else; each is fenced, with the fence forced; and each
-    has its key and its same-company reference to the vendor, and no index
-    beyond those of its keys and of its two references."""
+    """protects=each of the three tables has what the migration gives it:
+    its two append-only triggers, the app role's SELECT and INSERT and
+    nothing else, the fence, forced, its key and its same-company
+    reference to the vendor, and no index beyond those of its keys and its
+    two references;
+    fails_when=a trigger, a grant, the fence or its forcing, a key or a
+    reference is missing or is another, or an index or a unique constraint
+    was added;
+    no_claim=the catalog is read; what each of them refuses is held by the
+    other tests of this file.
+    """
     tables = list(VENDOR_RECORD_TABLES)
     triggers = run_sql(
         "SELECT tgrelid::regclass::text, tgname, tgenabled, p.proname "

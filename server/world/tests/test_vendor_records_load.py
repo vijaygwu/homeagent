@@ -275,11 +275,14 @@ def test_world_vendor_records_load_and_verify(folder: Path) -> None:
 def test_load_vendor_records_needs_its_files_and_the_worlds_own_records(
     folder: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
-    """With id-map.json taken away `load_vendor_records` exits 1 and names
-    it; with vendor-records.jsonl taken away as well it names that, and
-    with world.json gone too, that. With the file of another seed at the
-    same scale, and with its own file after one day of one line was
-    changed, it exits 1 and records nothing."""
+    """protects=only the world's own records are loaded, and only into a
+    world that was loaded whole;
+    fails_when=`load_vendor_records` runs a command with id-map.json,
+    vendor-records.jsonl or world.json missing and does not name the first
+    of them, loads the file of another seed or its own file after one day
+    of one line was changed, or loads for a vendor that has no id;
+    no_claim=seed 1 and seed 2 at the small scale.
+    """
     ids = read_id_map(folder)
     before = _counts(ids["company"])
     kept = {
@@ -337,11 +340,13 @@ def test_load_vendor_records_needs_its_files_and_the_worlds_own_records(
 
 @pytest.mark.django_db
 def test_load_vendor_records_stops_at_a_refusal(folder: Path) -> None:
-    """With one vendor's id in id-map.json put in the place of another
-    company's, which no row can name, `load_vendor_records` exits 1 at
-    that vendor's first line, naming `not_found`, with the rows before it
-    stored, none after it, one audit entry for the refused call and no
-    report written."""
+    """protects=a load that is refused stops where it is, says so, and can
+    be finished by running it again;
+    fails_when=`load_vendor_records` goes on after a command that did not
+    end `executed`, writes a report, loses the rows before it, or a second
+    run executes them again;
+    no_claim=the one refusal tried is a vendor whose id names nothing.
+    """
     ids = read_id_map(folder)
     lines = written(folder)
     keys = [line["key"] for line in lines]

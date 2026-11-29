@@ -163,9 +163,13 @@ def test_each_state_and_their_order() -> None:
 def test_the_days_that_count_as_soon_are_read_when_asked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The rule reads `SOON_DAYS` of the settings each time it is asked, in
-    Python and in the condition for a statement, so that a change to the
-    setting reaches both."""
+    """protects=the days that count as soon are a setting, which the rule
+    reads each time it is asked, in Python and in the condition for a
+    statement;
+    fails_when=the rule or the condition keeps the number it was first
+    read with, or writes thirty itself;
+    no_claim=the setting is put in place by the test, with 45.
+    """
     monkeypatch.setattr(settings, "SOON_DAYS", 45)
     forty_five = datetime.date(2027, 1, 29)
     assert (forty_five - ON).days == 45
@@ -205,9 +209,14 @@ def test_the_rule_answers_at_the_end_of_the_calendar() -> None:
 
 
 def test_which_row_stands_is_the_row_recorded_last() -> None:
-    """Of the rows of one group the one with the greatest id stands,
-    whatever the days: the facts of a vendor are those of the rows that
-    stand, the earliest of them where there are two groups."""
+    """protects=of the rows of one group the one with the greatest id
+    stands, whatever the days, and a vendor's facts are those of the rows
+    that stand, the earliest of them where there are two groups;
+    fails_when=the row with the later day stands, the order the rows come
+    in decides, or a row that does not stand is counted;
+    no_claim=ids and days written here; the statement's own way of
+    choosing the row is held by `test_the_condition_is_the_rule`.
+    """
     first, second, third, fourth = (UUID(int=number) for number in (1, 2, 3, 4))
     assert standing_rows([(first, "a"), (second, "a"), (third, "b")]) == {
         "a": second,
@@ -336,10 +345,14 @@ def test_the_condition_is_the_rule(world: World) -> None:
 
 
 def test_the_rule_reads_no_clock_and_nothing_of_the_ledger() -> None:
-    """vendors/standing.py imports nothing from `ledger`, and names no
-    date of today: not `date.today`, not `datetime.now`, not
-    `timezone.now`, read on its syntax tree, and no `CURRENT_DATE`, `now(`
-    or `clock_timestamp` in a statement it writes."""
+    """protects=a standing is worked out from the records and a day handed
+    in, by a module that depends on nothing of the ledger;
+    fails_when=vendors/standing.py imports from `ledger`, names
+    `date.today`, `datetime.now` or `timezone.now`, or writes
+    `CURRENT_DATE`, `now(` or `clock_timestamp` in a statement;
+    no_claim=the module is read on its syntax tree; the statements the
+    readings send are read in ledger/tests/test_vendor_standing_api.py.
+    """
     source = Path(standing.__file__).read_text()
     tree = ast.parse(source)
     modules = []

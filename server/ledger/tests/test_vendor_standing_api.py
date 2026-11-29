@@ -404,9 +404,11 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
     client = world.client("read_only")
     good = new_vendor(admin, "Aa Good Plumbing")
     record_tax_form(admin, good)
-    soon = new_vendor(admin, "Ab Soon Plumbing")
-    record_tax_form(admin, soon)
-    record_license(admin, soon, expires_on=SOON)
+    # A license that ends on 2027-02-10: in good standing on the day asked,
+    # and within thirty days of its end from 2027-01-11 on.
+    later = new_vendor(admin, "Ab Later Plumbing")
+    record_tax_form(admin, later)
+    record_license(admin, later, expires_on="2027-02-10")
 
     def statements(**query: Any) -> int:
         with CaptureQueriesContext(connection) as captured:
@@ -428,13 +430,13 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
     with_day = _get(client, LIST_URL, on=ON)
     assert [item["name"] for item in without["items"]] == [
         "Aa Good Plumbing",
-        "Ab Soon Plumbing",
+        "Ab Later Plumbing",
         FIXTURE_VENDOR,
     ]
     assert [item["standing"] for item in without["items"]] == [None, None, None]
     assert [item["standing"] for item in with_day["items"]] == [
         {"state": "good", "soon_days": 30},
-        {"state": "license_expiring", "soon_days": 30},
+        {"state": "good", "soon_days": 30},
         {"state": "insurance_expired", "soon_days": 30},
     ]
     assert without == {
@@ -458,12 +460,24 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
     assert [
         item["name"]
         for item in _get(client, LIST_URL, on=ON, attention="true")["items"]
-    ] == ["Ab Soon Plumbing", FIXTURE_VENDOR]
+    ] == [FIXTURE_VENDOR]
     # Another day, another standing: the day is the request's.
     assert [
         item["standing"]["state"]
         for item in _get(client, LIST_URL, on="2025-11-30")["items"]
     ] == ["good", "good", "good"]
+    assert [
+        item["standing"]["state"]
+        for item in _get(client, LIST_URL, on="2027-01-11")["items"]
+    ] == ["good", "license_expiring", "insurance_expired"]
+    assert [
+        item["name"]
+        for item in _get(client, LIST_URL, on="2027-01-11", attention="true")["items"]
+    ] == ["Ab Later Plumbing", FIXTURE_VENDOR]
+    assert [
+        item["standing"]["state"]
+        for item in _get(client, LIST_URL, on="2027-01-10")["items"]
+    ] == ["good", "good", "insurance_expired"]
 
     # `attention=true` needs the day; a day that is no day is refused.
     for refused in (
@@ -497,11 +511,11 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
     client = world.client("read_only")
     one_statement_each()
 
-    # At `limit` 15 the forty without a tax form, the one whose license
-    # ends soon and the fixture's own vendor are paged with none twice and
-    # none missing, and every page but the last is full.
-    expected = sorted([*without_form, "Ab Soon Plumbing", FIXTURE_VENDOR])
-    assert len(expected) == 42
+    # At `limit` 15 the forty without a tax form and the fixture's own
+    # vendor, whose cover ended on 2025-12-31, are paged with none twice
+    # and none missing, and every page but the last is full.
+    expected = sorted([*without_form, FIXTURE_VENDOR])
+    assert len(expected) == 41
     pages = []
     query: dict[str, Any] = {"on": ON, "attention": "true", "limit": 15}
     while True:
@@ -509,10 +523,10 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
         if pages[-1]["next_cursor"] is None:
             break
         query = {**query, "cursor": pages[-1]["next_cursor"]}
-    assert [len(page["items"]) for page in pages] == [15, 15, 12]
+    assert [len(page["items"]) for page in pages] == [15, 15, 11]
     listed = [item["name"] for page in pages for item in page["items"]]
     assert listed == expected
-    assert len({item["id"] for page in pages for item in page["items"]}) == 42
+    assert len({item["id"] for page in pages for item in page["items"]}) == 41
     states = {
         item["name"]: item["standing"]["state"]
         for page in pages
@@ -520,15 +534,14 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
     }
     assert states == {
         **dict.fromkeys(without_form, "no_tax_form"),
-        "Ab Soon Plumbing": "license_expiring",
         FIXTURE_VENDOR: "insurance_expired",
     }
     # A full last page has no cursor: no empty page follows it.
     assert (
-        _get(client, LIST_URL, on=ON, attention="true", limit=42)["next_cursor"] is None
+        _get(client, LIST_URL, on=ON, attention="true", limit=41)["next_cursor"] is None
     )
     assert (
-        _get(client, LIST_URL, on=ON, attention="true", limit=41)["next_cursor"]
+        _get(client, LIST_URL, on=ON, attention="true", limit=40)["next_cursor"]
         is not None
     )
     # With `q` it pages those of them the search keeps: the vendors 000 to
@@ -548,7 +561,7 @@ def test_the_list_gives_each_vendor_its_standing(world: World) -> None:
     every = _listed(client, on=ON, limit=50)
     assert len(every) == 123
     assert sum(1 for item in every.values() if item["standing"]["state"] != "good") == (
-        42
+        41
     )
 
 

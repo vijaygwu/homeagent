@@ -327,9 +327,12 @@ def test_vendor_records_are_deterministic(
 
 
 def test_the_new_parameter_is_the_specified_one() -> None:
-    """The records' stream is seeded with the seed and an offset of its
-    own, 7,000,003, which no older stream uses and which stands last in
-    the parameters."""
+    """protects=the records' stream is seeded with the seed and an offset of
+    its own, 7,000,003, so that no draw of an older stream moves;
+    fails_when=the offset is another, is one an older stream uses, or does
+    not stand last in the parameters;
+    no_claim=the tests of the parameters themselves are unchanged.
+    """
     assert params.VENDOR_RECORDS_SEED_OFFSET == 7_000_003 == SEED_OFFSET
     offsets = [
         params.MONEY_SEED_OFFSET,
@@ -462,8 +465,13 @@ def test_rows_follow_the_draws_and_the_rules(folders: list[Folder]) -> None:
 
 
 def test_too_few_vendors_for_the_five(small_world: Written) -> None:
-    """The module raises when two of the five places are one, which cannot
-    happen with twelve vendors or more."""
+    """protects=the five that differ are five vendors, or the module says
+    why they cannot be;
+    fails_when=two of the five places are one for a world of twelve
+    vendors or more, or a world with too few vendors, or with none named,
+    is given records and no error;
+    no_claim=worlds of 0 to 199 vendors.
+    """
     for count in range(12, 200):
         assert len(set(few_places(count).values())) == 5
         assert max(few_places(count).values()) <= count
@@ -856,10 +864,14 @@ TREE = ast.parse(SOURCE)
 
 
 def test_the_module_imports_nothing_of_the_application() -> None:
-    """world/vendor_records.py imports nothing from `ledger`, `actions`,
-    `vendors` or `django`; from `world.generator` only `dump_line` and
-    `WORLD_FILE`; and from `world.documents` only the three names of the
-    made-up insurers."""
+    """protects=the world's code can be run with no database and no
+    application;
+    fails_when=world/vendor_records.py imports from `ledger`, `actions`,
+    `vendors` or `django`, more from `world.generator` than `dump_line`
+    and `WORLD_FILE`, or more from `world.documents` than the three names
+    of the made-up insurers;
+    no_claim=the module's imports are read on its syntax tree.
+    """
     modules = []
     names: dict[str, list[str]] = {}
     for node in ast.walk(TREE):
@@ -896,11 +908,13 @@ def test_the_module_imports_nothing_of_the_application() -> None:
 
 
 def test_the_module_keeps_the_worlds_rules() -> None:
-    """Checked on the syntax tree of world/vendor_records.py: the stream is
-    drawn from with `randrange` alone, nothing calls `set` or builds a
-    set, and nothing imports `time` or `datetime`. There is one stream,
-    seeded with the seed and the records' offset, and one place that draws
-    from it."""
+    """protects=the file is the same on every machine and on every day;
+    fails_when=the module draws with anything but `randrange`, builds a
+    set, imports `time` or `datetime`, or has a second stream or a second
+    place that draws;
+    no_claim=checked on the syntax tree, so that the words of a comment
+    cannot trip the check.
+    """
     assert world_rule_faults(TREE) == []
     drawn_from = [
         ast.unparse(node.func.value)

@@ -77,9 +77,13 @@ def test_registry_holds_the_three_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_the_three_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the three commands when Django
-    starts, with and without TESTING. Checked in fresh processes, because
-    this one has already imported the modules."""
+    """protects=the three commands are there when the server starts, with
+    and without TESTING;
+    fails_when=a new Python process that sets Django up does not hold the
+    three, or holds another from the package;
+    no_claim=checked in fresh processes, because this one has already
+    imported the modules.
+    """
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
     env["DJANGO_SETTINGS_MODULE"] = "homeagent.settings"
     if testing:
@@ -101,10 +105,14 @@ def test_the_three_commands_register_at_start_up(testing: bool) -> None:
 
 
 def test_the_classifications_and_the_kinds_are_written_once_in_each_place() -> None:
-    """The seven classifications are the same seven, in the same order, in
-    the settings and in the command's payload, and the two kinds of cover
-    the same two in the model, in the command's payload and in a vendor's
-    answer. The database's two checks are held to them in test_tables.py."""
+    """protects=the seven classifications are the same seven, in the same
+    order, in the settings and in the command's payload, and the two kinds
+    of cover the same two in the model, in the payload and in a vendor's
+    answer;
+    fails_when=one of those places holds another list or another order;
+    no_claim=the database's two checks are held to them in
+    test_tables.py.
+    """
     assert get_args(TaxClassification) == settings.TAX_CLASSIFICATIONS
     assert len(settings.TAX_CLASSIFICATIONS) == 7
     assert get_args(InsuranceKind) == INSURANCE_KINDS

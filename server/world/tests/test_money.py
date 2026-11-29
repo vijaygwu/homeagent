@@ -574,11 +574,15 @@ def test_documents_arithmetic_is_whole_numbers() -> None:
 
 
 def test_vendor_records_arithmetic_is_whole_numbers() -> None:
-    """world/vendor_records.py divides with `/` nowhere but where it joins
-    the folder it reads world.json from and writes its one file into,
-    writes no number with a point, calls neither float nor round and does
-    not import math (V2-5). Its join is allowed for it alone: the list the
-    generator and the parameters are checked against is as it was."""
+    """protects=the vendor records are worked out in whole numbers on every
+    machine (V2-5);
+    fails_when=world/vendor_records.py divides with `/` anywhere but where
+    it joins the folder it reads world.json from and writes its one file
+    into, writes a number with a point, calls float or round, or imports
+    math;
+    no_claim=its join is allowed for it alone: the list the generator and
+    the parameters are checked against is as it was.
+    """
     source = Path(vendor_records.__file__).read_text()
     assert float_faults(source, ("folder",)) == []
     # The module does join paths so, and without the argument the same
