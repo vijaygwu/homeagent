@@ -455,3 +455,22 @@ From the spec, and from the brief of this run. None changes what a criterion ask
 12. **`server/conftest.py` holds a second hook**, where the spec's table names the hook, the guard and the docstring: it keeps the collection for the fifth test, which the founder's session asked to hold its rule from the collection. Decision log `0051`, item 20.
 13. **The break script's first pass, again.** On the joined tree it wrote "not caught" for breaks 37 to 39, which were caught: the same slip as before, in the words it looked for. They were run again.
 14. **The time before was not measured**, as the spec says: no gate was run on the base. On this laptop, on this day, with two to three other projects running their own tests, `make test JOBS=1` took 2,621 seconds in pytest, against the 1,817 to 1,969 of the record.
+
+## Merged
+
+Merged into `main` on 2026-11-28 as `49c60bb`, from `baba121`, by the founder's session on the user's advance decision of that evening. The merge changes no file of the branch: `git diff baba121 49c60bb` is empty.
+
+**The founder's session's own checks, on `baba121`:**
+
+- Four breaks through `homeagent/tests/test_gate.py`, one at a time, each restored. An option that stops at the first failure, put on the side-by-side line: caught by `test_the_lines_that_run_pytest_hold_their_options_and_no_other`. A worker left on the template database: an error in `test_a_process_reads_the_database_it_must`. The count's comparison weakened so that a test that did not run is not missed: caught by `test_the_count_holds_what_passed_to_what_was_collected`. A `serial` marker taken off a test that watches a blocked thread: caught by `test_a_marker_has_its_reason_and_the_one_second_check_has_the_marker`.
+- One break through the whole run: a `pytest.skip` put into `tenancy/tests/test_associations.py::test_associations_scoped_to_company`. `make test` exited 2 after 808 seconds, with pytest's `2056 passed, 1 skipped` and the count's ``server tests: REFUSED: tenancy.tests.test_associations::test_associations_scoped_to_company, run side by side, holds a `skipped` ``.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty: `make down`, `git clean -Xdf -- server web`, a build with no cache (49 s), `make up` (20 s), `make check` exit 0 in 1,143 seconds. `server tests: 2085 collected, 2057 passed side by side, 28 passed one after another`; 393 Vitest in 28 files; 33 Playwright; the tree unchanged after it.
+- `make check-prod`: exit 0 in 185 seconds.
+- Every edit to an existing test file is an added marker with its reason, 20 functions in 13 files, and an import where the file had none. No line of an existing test was taken out or changed.
+
+**What stays open:**
+
+- **G1-13 is not shown.** No run was made as the criterion asks, with the names `docker ps` gave before and after and no other project's stack up. In the founder's session's gate, with one other project's stack up and idle and a second in use for its first two minutes, `scripts/test_server.sh` printed 793 seconds (737 side by side, 41 one after another, and the collection), which is above the bar of 606 seconds for the copies and the tests together. The gate as a whole took 19 minutes where it took 36 to 59. The run of `var/g1-build/g13.sh` on a quiet laptop is still to be made, and if it is above the bar too, the 25 slowest tests are the next thing to read.
+- The default stays 4 workers. All containers together read 2,885 MiB at their highest in the build's gate, of the 7.7 GiB Docker is given, so two gates at once fit and three come near the limit.
+
+`CLAUDE.md` takes the two rows of "The rows proposed for `CLAUDE.md`" with this merge, and the spec takes the amended collection line, the note on G1-13 and G1-18.
