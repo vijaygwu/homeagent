@@ -811,7 +811,7 @@ function PaymentsByYear({
                 ))}
                 {/* The sum of the rows: a plain sum, with no verdict. */}
                 <tr className="year-total">
-                  <th scope="row">All associations</th>
+                  <td>All associations</td>
                   <td className="number">{formatCents(shown.paid_cents)}</td>
                   <td />
                 </tr>

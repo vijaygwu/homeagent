@@ -2915,3 +2915,312 @@ test("each choice of Status reads its state's words and asks with the stored val
   ]);
   expect(seen().join(" ")).not.toMatch(/To%20|To\+|Unpaid/);
 });
+
+// --- The vendors' records (docs/specs/v2-vendor-records.md, V2-29, V2-36) ---
+
+type Standing = NonNullable<Bill["vendor"]["standing"]>;
+
+/** A bill whose vendor has that standing, under a name of its own. */
+function billOfVendor(
+  number: number,
+  status: Bill["status"],
+  name: string,
+  standing: Standing | null,
+  changes: Partial<Bill> = {},
+): Bill {
+  return bill(number, status, {
+    vendor: {
+      id: `01960000-0000-7000-8000-0000000000c${number}`,
+      name,
+      standing,
+    },
+    ...changes,
+  });
+}
+
+const NOT_REFUSED_ONE =
+  "1 bill here is for a vendor that is not in good standing. The payment is not refused.";
+const NOT_REFUSED_TWO =
+  "2 bills here are for vendors that are not in good standing. The payments are not refused.";
+
+/** The vendor's cell of each row of the list: its text, and the tag and
+ * the class of each element it holds. */
+function vendorCells(): [string, string[]][] {
+  return listRows().map((row) => {
+    const cell = row.querySelector("a.row-link")?.closest("td") as HTMLElement;
+    return [
+      cell.textContent ?? "",
+      Array.from(
+        cell.children,
+        (child) => `${child.tagName.toLowerCase()}.${child.className}`,
+      ),
+    ];
+  });
+}
+
+/** The first cell of each bill's row of the confirmation. */
+function confirmedVendors(): [string, string[]][] {
+  const rows = confirmation().querySelectorAll(
+    "table.confirmation-bills tbody tr",
+  );
+  return Array.from(rows, (row) => {
+    const cell = row.children[0] as HTMLElement;
+    return [
+      cell.textContent ?? "",
+      Array.from(cell.children, (child) => child.className),
+    ];
+  });
+}
+
+// protects=V2-29: a bill whose vendor is not in good standing carries the standing's amber pill after the vendor's link, with the words the one table gives it and the answer's own number of days; a bill whose vendor is in good standing, or has a null standing, or has none in the answer at all, has its cell as it was;
+// fails_when=the mark is missing, stands before the link or in another cell, has other words or another colour, a vendor in good standing or with no standing gains an element or a word, or the status pill of a row changes;
+// no_claim=five bills of five vendors, answered by the test; the standing itself is the server's to work out.
+test("a bill's row carries its vendor's mark after the link, and no other row changes", async () => {
+  const noStanding = billOfVendor(5, "paid", "No Standing Paving", null);
+  // An answer of before this piece: the vendor has no `standing` at all.
+  const { standing: _, ...bare } = noStanding.vendor;
+  const bills = [
+    billOfVendor(1, "open", "No Form Pest Control", {
+      state: "no_tax_form",
+      soon_days: 30,
+    }),
+    billOfVendor(2, "approved", "Soon Pool Care", {
+      state: "insurance_expiring",
+      soon_days: 45,
+    }),
+    billOfVendor(3, "approved", "Good Plumbing", {
+      state: "good",
+      soon_days: 30,
+    }),
+    billOfVendor(4, "paid", "Lapsed Roofing", {
+      state: "license_expired",
+      soon_days: 30,
+    }),
+    { ...noStanding, vendor: bare as Bill["vendor"] },
+  ];
+  stubFetch({ ...reads(() => bills) });
+  renderPage(ADMIN, `${PAGE}?status=all`);
+  await rowOf(bills[0] as Bill);
+
+  expect(vendorCells()).toEqual([
+    [
+      "No Form Pest Control No tax form on file",
+      ["a.row-link", "span.pill amber"],
+    ],
+    // The number is the answer's.
+    [
+      "Soon Pool Care Insurance expires within 45 days",
+      ["a.row-link", "span.pill amber"],
+    ],
+    // In good standing, a null standing and no standing: the cell is the
+    // link alone, as it was.
+    ["Good Plumbing", ["a.row-link"]],
+    ["Lapsed Roofing License expired", ["a.row-link", "span.pill amber"]],
+    ["No Standing Paving", ["a.row-link"]],
+  ]);
+  // The link is the vendor's, with nothing after its id, and the pill
+  // holds its words and nothing else.
+  for (const [place, row] of listRows().entries()) {
+    const link = row.querySelector("a.row-link");
+    expect(link?.getAttribute("href")).toBe(
+      `/vendors/${(bills[place] as Bill).vendor.id}`,
+    );
+  }
+  for (const pill of document.querySelectorAll("table.bills .pill")) {
+    expect(pill.children).toHaveLength(0);
+  }
+  // Each row's status is the pill it was: the last pill of the row.
+  expect(
+    listRows().map((row) => {
+      const pills = row.querySelectorAll(".pill");
+      const last = pills[pills.length - 1];
+      return [last?.textContent, last?.className];
+    }),
+  ).toEqual([
+    ["To approve", "pill amber"],
+    ["To pay", "pill amber"],
+    ["To pay", "pill amber"],
+    ["Paid", "pill green"],
+    ["Paid", "pill green"],
+  ]);
+  // Neither the words of good standing nor "Active" are written.
+  expect(screen.queryByText("In good standing")).toBeNull();
+});
+
+// protects=V2-29: the confirmation shows the mark after the vendor's name, for approving and for paying; before a payment one line says how many bills here are for a vendor that is not in good standing and that the payment is not refused, in the singular and in the plural, between the table and the cash; it is not there when approving, and not when no bill carries a mark;
+// fails_when=the mark is missing in the confirmation, the line is missing when paying a marked bill, stands after the cash or inside the table's card, has other words, counts a bill in good standing, or is shown when approving or when no bill here carries a mark;
+// no_claim=answers are given by the test; nothing is sent in this test.
+test("the confirmation carries the mark, and says before a payment that it is not refused", async () => {
+  const noForm = { state: "no_tax_form", soon_days: 30 } as const;
+  const bills = [
+    billOfVendor(1, "open", "No Form Pest Control", noForm),
+    billOfVendor(2, "approved", "No Form Pest Control", noForm, {
+      vendor: {
+        id: "01960000-0000-7000-8000-0000000000c1",
+        name: "No Form Pest Control",
+        standing: noForm,
+      },
+    }),
+    billOfVendor(3, "approved", "Lapsed Roofing", {
+      state: "insurance_expired",
+      soon_days: 30,
+    }),
+    billOfVendor(4, "approved", "Good Plumbing", {
+      state: "good",
+      soon_days: 30,
+    }),
+  ];
+  const [open, marked, , good] = bills as [Bill, Bill, Bill, Bill];
+  stubFetch({ ...reads(() => bills), ...PLENTY });
+  // An accountant may approve and pay, and approved none of these.
+  renderPage(staff("accountant"));
+  const note = () => confirmation().querySelector("p.standing-note");
+
+  // Approving a marked bill: the mark after the name, and no line.
+  await press(await rowOf(open), "Approve");
+  expect(confirmedVendors()).toEqual([
+    ["No Form Pest Control No tax form on file", ["pill amber"]],
+  ]);
+  expect(note()).toBeNull();
+  expect(confirmation().textContent).not.toContain("not in good standing");
+  await confirm("Cancel");
+
+  // Paying one marked bill: the mark, and the line in the singular,
+  // after the table's card and before the cash.
+  await press(await rowOf(marked), "Pay");
+  expect(confirmedVendors()).toEqual([
+    ["No Form Pest Control No tax form on file", ["pill amber"]],
+  ]);
+  expect(note()?.textContent).toBe(NOT_REFUSED_ONE);
+  expect(note()?.previousElementSibling?.className).toBe("table-card");
+  expect(note()?.nextElementSibling?.className).toBe("cash-cards");
+  expect(note()?.children).toHaveLength(0);
+  // It stays where the cash is shown.
+  setDate("Paid on", "2025-02-05");
+  await balanceShown();
+  expect(note()?.textContent).toBe(NOT_REFUSED_ONE);
+  expect(note()?.nextElementSibling?.className).toBe("cash-cards");
+  await confirm("Cancel");
+
+  // Paying a bill whose vendor is in good standing: neither.
+  await press(await rowOf(good), "Pay");
+  expect(confirmedVendors()).toEqual([["Good Plumbing", []]]);
+  expect(note()).toBeNull();
+  expect(confirmation().querySelector(".pill")).toBeNull();
+  await confirm("Cancel");
+
+  // Paying three, of which two carry a mark: the line in the plural,
+  // which counts the bills and not the vendors in good standing.
+  await payAll(3);
+  expect(confirmedVendors()).toEqual([
+    ["No Form Pest Control No tax form on file", ["pill amber"]],
+    ["Lapsed Roofing Insurance expired", ["pill amber"]],
+    ["Good Plumbing", []],
+  ]);
+  expect(note()?.textContent).toBe(NOT_REFUSED_TWO);
+  await confirm("Cancel");
+  expect(isOpen()).toBe(false);
+});
+
+// protects=V2-29: the mark warns and does not block: "Record payment" and "Record approval" are enabled exactly when they are for a bill with no mark, and the command sent for a marked bill holds the payload of today and no field more;
+// fails_when=a button is disabled for a bill that carries a mark, a payment is held back until something about the vendor is done, or the payload gains a field, such as the vendor's standing or the day asked with;
+// no_claim=one marked bill approved and one paid by check, answered by the test; that the server carries both out for such a vendor is `server/vendors/tests/test_does_not_block.py`'s.
+test("a marked bill is approved and paid as any other, with today's payload", async () => {
+  const noForm = { state: "no_tax_form", soon_days: 30 } as const;
+  const open = billOfVendor(1, "open", "No Form Pest Control", noForm);
+  const approved = billOfVendor(2, "approved", "Lapsed Roofing", {
+    state: "license_expired",
+    soon_days: 30,
+  });
+  let bills = [open, approved];
+  const { calls } = stubFetch({
+    ...reads(() => bills),
+    ...PLENTY,
+    [APPROVE]: () => {
+      bills = [{ ...open, status: "approved" }, approved];
+      return executed(APPROVED_RESULT);
+    },
+    [PAY]: () => {
+      bills = bills.filter((item) => item.id !== approved.id);
+      return executed(PAID_RESULT);
+    },
+  });
+  renderPage(staff("accountant"));
+  const button = (name: string) =>
+    within(confirmation()).getByRole("button", { name }) as HTMLButtonElement;
+
+  // Approving: enabled as it opens, as for any bill.
+  await press(await rowOf(open), "Approve");
+  expect(button("Record approval").disabled).toBe(false);
+  setDate("Approved on", "2025-02-01");
+  await confirm("Record approval");
+  await vi.waitFor(() => expect(isOpen()).toBe(false));
+
+  // Paying: disabled until the balance is shown, as for any bill, and
+  // enabled from then on.
+  await press(await rowOf(approved), "Pay");
+  expect(button("Record payment").disabled).toBe(true);
+  setDate("Paid on", "2025-02-05");
+  await balanceShown();
+  expect(button("Record payment").disabled).toBe(false);
+  await userEvent.type(
+    within(confirmation()).getByLabelText("Check number"),
+    "1001",
+  );
+  expect(button("Record payment").disabled).toBe(false);
+  await confirm("Record payment");
+  await vi.waitFor(() => expect(isOpen()).toBe(false));
+
+  // The payloads are those of today, and hold no field more.
+  expect(
+    (await sentTo(calls, APPROVE_PATH)).map((sent) => sent.payload),
+  ).toEqual([{ bill_id: open.id, approved_on: "2025-02-01" }]);
+  expect((await sentTo(calls, PAY_PATH)).map((sent) => sent.payload)).toEqual([
+    {
+      bill_id: approved.id,
+      paid_date: "2025-02-05",
+      amount_cents: 1250000,
+      method: "check",
+      check_number: 1001,
+    },
+  ]);
+  for (const sent of [
+    ...(await sentTo(calls, APPROVE_PATH)),
+    ...(await sentTo(calls, PAY_PATH)),
+  ]) {
+    expect(Object.keys(sent).sort()).toEqual(["idempotency_key", "payload"]);
+  }
+});
+
+// protects=V2-29 and V2-36: the list is asked with the day of the reader's own clock, and with no other: the page takes no day from its address, alone or beside a status, and its other requests are as they were;
+// fails_when=the list is asked without `on`, with the `on` of the page's address or with another day, the summary or the cash gains a parameter, or the address's `on` changes what is listed;
+// no_claim=answers are given by the test, which puts a fixed day in the place of today; a reader in another zone has another day, which `today.test.ts` holds.
+test.each([
+  ["", `${LIST}?status=waiting&limit=50&on=2026-12-15`],
+  ["?on=2030-01-01", `${LIST}?status=waiting&limit=50&on=2026-12-15`],
+  ["?on=2030-01-01&status=paid", `${LIST}?status=paid&limit=50&on=2026-12-15`],
+  ["?status=all&on=2025-01-01", `${LIST}?limit=50&on=2026-12-15`],
+  ["?on=not-a-day", `${LIST}?status=waiting&limit=50&on=2026-12-15`],
+])(
+  "the address %s asks the list with today's day and no other",
+  async (search, asked) => {
+    const { seen } = stubFetch({
+      ...reads(() => [OPEN, APPROVED, PAID]),
+      ...PLENTY,
+    });
+    renderPage(ADMIN, `${PAGE}${search}`);
+    await screen.findByRole("table");
+
+    // The list with the day, and the summary as it was.
+    expect(seen()).toEqual([asked, SUMMARY]);
+    expect(seen().join(" ")).not.toContain("2030");
+    expect(seen().join(" ")).not.toContain("2025-01-01");
+    // The cash is asked with the day of payment, as it was.
+    if (search === "") {
+      await press(await rowOf(APPROVED), "Pay");
+      setDate("Paid on", "2025-02-05");
+      await balanceShown();
+      expect(seen().slice(2)).toEqual([`${CASH}?on=2025-02-05`]);
+    }
+  },
+);
