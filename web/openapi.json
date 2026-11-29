@@ -563,6 +563,174 @@
         "title": "AssignStaffResult",
         "type": "object"
       },
+      "AssociationInViewOut": {
+        "description": "One association as the header above its tabs shows it.",
+        "properties": {
+          "closed_through": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Through"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "hoa",
+              "condo",
+              "townhome"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open From"
+          },
+          "unit_count": {
+            "title": "Unit Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "unit_count",
+          "closed_through",
+          "open_from"
+        ],
+        "title": "AssociationInViewOut",
+        "type": "object"
+      },
+      "AssociationListItemOut": {
+        "description": "One association as the list of the associations shows it: what the\nheader shows, and four things more.",
+        "properties": {
+          "closed_through": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Through"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "hoa",
+              "condo",
+              "townhome"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open From"
+          },
+          "operating_cash_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Cash Cents"
+          },
+          "reserve_cash_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Cash Cents"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "unit_count": {
+            "title": "Unit Count",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "unit_count",
+          "closed_through",
+          "open_from",
+          "state",
+          "waiting",
+          "operating_cash_cents",
+          "reserve_cash_cents"
+        ],
+        "title": "AssociationListItemOut",
+        "type": "object"
+      },
+      "AssociationListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssociationListItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AssociationListOut",
+        "type": "object"
+      },
       "AssociationOut": {
         "properties": {
           "id": {
@@ -16936,6 +17104,87 @@
           }
         ],
         "summary": "List Vendor Bills"
+      }
+    },
+    "/api/work/associations": {
+      "get": {
+        "description": "Every association of the company, by name and then id, in one\nanswer: what it is, what waits there, where its books stand and what\nits two cash accounts closed its latest closed month with.",
+        "operationId": "work_api_associations_in_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssociationListOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Associations In View"
+      }
+    },
+    "/api/work/associations/{association_id}": {
+      "get": {
+        "description": "One association, for the header above its tabs: its name, its kind,\nthe number of its units and where its books stand. An id that is not\nan association of the company answers 404.",
+        "operationId": "work_api_association_in_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssociationInViewOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Association In View"
       }
     },
     "/api/work/board": {
