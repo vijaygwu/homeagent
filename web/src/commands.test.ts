@@ -1,0 +1,367 @@
+// The table of the commands' phrases (docs/specs/u3-one-set-of-words.md,
+// U3-1 and U3-3): it holds every command the product has and no other, and
+// its phrases are the spec's.
+//
+// This is a test of the screens and not of the server: the `web` service
+// has the whole repository at `/repo`, so the generated schema and the
+// server's own files are read from the disk, as text.
+import { expect, test } from "vitest";
+import {
+  COMMAND_NAMES,
+  COMMAND_PHRASES,
+  commandPhrase,
+  entryPhrase,
+  OUTSIDE_THE_ACTION_LAYER,
+} from "./commands";
+
+/**
+ * The files of the repository, read from the disk. The tests run in Node,
+ * whose types the screens do not have, so the functions used are described
+ * here, as the style sheet's test describes its own. Vitest runs in `web/`.
+ */
+type Entry = { name: string; isDirectory(): boolean };
+type FileSystem = {
+  readFileSync(path: string, encoding: "utf8"): string;
+  readdirSync(path: string, options: { withFileTypes: true }): Entry[];
+};
+const node = globalThis as unknown as {
+  process: {
+    cwd(): string;
+    getBuiltinModule(name: "node:fs"): FileSystem;
+  };
+};
+const files = node.process.getBuiltinModule("node:fs");
+const WEB = node.process.cwd();
+
+function read(path: string): string {
+  return files.readFileSync(`${WEB}/${path}`, "utf8");
+}
+
+/**
+ * Every `.py` file under a folder, by its path from `web/`, outside every
+ * folder named `tests` or `migrations` and every folder whose name begins
+ * with a full stop or two underscores.
+ */
+function pythonFilesUnder(folder: string): string[] {
+  return files
+    .readdirSync(`${WEB}/${folder}`, { withFileTypes: true })
+    .flatMap((entry) => {
+      const path = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) {
+        return /^(tests|migrations|\..*|__.*)$/.test(entry.name)
+          ? []
+          : pythonFilesUnder(path);
+      }
+      return entry.name.endsWith(".py") ? [path] : [];
+    });
+}
+
+/** A Python file without the lines that are comments. */
+function python(path: string): string {
+  return read(path).replace(/^\s*#.*$/gm, "");
+}
+
+/**
+ * The calls of `_audit` in a Python file, each as the text between its
+ * brackets, and how many times the function is defined.
+ */
+function auditCalls(path: string): { defined: number; calls: string[] } {
+  const text = python(path);
+  const calls: string[] = [];
+  let defined = 0;
+  for (const found of text.matchAll(/(def\s+)?(?<![A-Za-z0-9_])_audit\(/g)) {
+    if (found[1] !== undefined) {
+      defined += 1;
+      continue;
+    }
+    // From the opening bracket to the one that closes it.
+    const start = found.index + found[0].length;
+    let depth = 1;
+    let end = start;
+    while (depth > 0 && end < text.length) {
+      const character = text[end];
+      depth += character === "(" ? 1 : character === ")" ? -1 : 0;
+      end += 1;
+    }
+    calls.push(text.slice(start, end - 1));
+  }
+  return { defined, calls };
+}
+
+/** The name a call of `_audit` writes: its `command_name=`, or else the
+ * first text of its arguments. Undefined where the name is no plain text. */
+function nameOf(call: string): string | undefined {
+  const named = /command_name\s*=\s*"([^"]*)"/.exec(call);
+  if (named !== null) {
+    return named[1];
+  }
+  // The second argument, where the arguments stand in order.
+  return /^[^,"]*,\s*"([^"]*)"/.exec(call)?.[1];
+}
+
+// The table of part 1 of the spec, written out: a name, its phrase for a
+// thing proposed or asked for, and its phrase for a thing done.
+const TABLE: [string, string, string][] = [
+  ["adopt_budget", "Adopt a budget", "Adopted a budget"],
+  ["approve_proposal", "Approve a proposal", "Approved a proposal"],
+  ["approve_vendor_bill", "Approve a bill", "Approved a bill"],
+  [
+    "assign_staff",
+    "Assign a staff member to an association",
+    "Assigned a staff member to an association",
+  ],
+  ["bill_assessment", "Bill an assessment", "Billed an assessment"],
+  ["close_fiscal_year", "Close a fiscal year", "Closed a fiscal year"],
+  ["close_period", "Close a month", "Closed a month"],
+  ["create_agent", "Add an agent", "Added an agent"],
+  ["create_association", "Add an association", "Added an association"],
+  ["create_person", "Add a person", "Added a person"],
+  ["create_unit", "Add a unit", "Added a unit"],
+  ["create_vendor", "Add a vendor", "Added a vendor"],
+  [
+    "finalize_lender_questionnaire",
+    "Finalize a lender questionnaire",
+    "Finalized a lender questionnaire",
+  ],
+  [
+    "import_bank_statement",
+    "Import a bank statement",
+    "Imported a bank statement",
+  ],
+  [
+    "invite_owner",
+    "Invite an owner to the portal",
+    "Invited an owner to the portal",
+  ],
+  [
+    "log_board_report_draft",
+    "Record a drafted board report",
+    "Recorded a drafted board report",
+  ],
+  [
+    "log_close_preparation",
+    "Record a prepared close",
+    "Recorded a prepared close",
+  ],
+  [
+    "log_invoice_coding",
+    "Record the coding of an invoice email",
+    "Recorded the coding of an invoice email",
+  ],
+  [
+    "log_questionnaire_draft",
+    "Record a drafted questionnaire",
+    "Recorded a drafted questionnaire",
+  ],
+  ["make_board_packet", "Make a board packet", "Made a board packet"],
+  [
+    "match_bank_line",
+    "Match a bank statement line",
+    "Matched a bank statement line",
+  ],
+  [
+    "match_bank_statement",
+    "Match a bank statement by rule",
+    "Matched a bank statement by rule",
+  ],
+  ["open_bank_account", "Add a bank account", "Added a bank account"],
+  [
+    "open_next_year",
+    "Open the next year's months",
+    "Opened the next year's months",
+  ],
+  ["pay_vendor_bill", "Pay a bill", "Paid a bill"],
+  ["post_journal_entry", "Post a journal entry", "Posted a journal entry"],
+  [
+    "receive_invoice_email",
+    "Receive an invoice email",
+    "Received an invoice email",
+  ],
+  [
+    "receive_lender_questionnaire",
+    "Add a lender questionnaire",
+    "Added a lender questionnaire",
+  ],
+  [
+    "reconcile_bank_account",
+    "Reconcile a bank account",
+    "Reconciled a bank account",
+  ],
+  [
+    "record_bank_item",
+    "Record a bank fee or interest",
+    "Recorded a bank fee or interest",
+  ],
+  [
+    "record_document",
+    "Record a governing document",
+    "Recorded a governing document",
+  ],
+  [
+    "record_owner_payment",
+    "Record an owner's payment",
+    "Recorded an owner's payment",
+  ],
+  ["record_vendor_invoice", "Record a bill", "Recorded a bill"],
+  ["reject_proposal", "Reject a proposal", "Rejected a proposal"],
+  [
+    "reverse_journal_entry",
+    "Reverse a journal entry",
+    "Reversed a journal entry",
+  ],
+  [
+    "set_autonomy_level",
+    "Change what an agent may do",
+    "Changed what an agent may do",
+  ],
+  ["set_board_seat", "Change a board seat", "Changed a board seat"],
+  ["set_ownership", "Change who owns a unit", "Changed who owns a unit"],
+  [
+    "set_portal_access",
+    "Change an owner's portal access",
+    "Changed an owner's portal access",
+  ],
+  [
+    "set_residency",
+    "Change who lives in a unit",
+    "Changed who lives in a unit",
+  ],
+  ["set_spend_cap", "Change a spend cap", "Changed a spend cap"],
+  ["set_up_ledger", "Start the books", "Started the books"],
+  [
+    "transfer_between_funds",
+    "Transfer between funds",
+    "Transferred between funds",
+  ],
+  ["update_vendor", "Change a vendor", "Changed a vendor"],
+  ["bootstrap_company", "Start the company", "Started the company"],
+  ["create_staff", "Add a staff member", "Added a staff member"],
+  [
+    "take_portal_link",
+    "Make a sign-up link for an owner",
+    "Made a sign-up link for an owner",
+  ],
+  [
+    "activate_portal_login",
+    "Activate an owner's login",
+    "Activated an owner's login",
+  ],
+];
+
+// protects=every command a person can meet on a screen has a phrase: the table's names are exactly the commands the action layer registers, read from the generated schema, and the four names the server writes to the audit log outside it, read from the server's own files, so that a fifth cannot be written unseen;
+// fails_when=a command is left out of the table, the table holds a name no command has, one of the four names of the bootstrap and of an owner's login is left out, a third call of `_audit` is added to one of the two files or a call names a name the table lacks, or another file of the server comes to write an audit entry of its own;
+// no_claim=the server's files are read as text: a name handed to `_audit` in a variable fails here and is not followed, and an entry written by another spelling than `AuditEntry.objects.create` is not seen. `test_spend`, registered only under `HA_TESTING`, is in no schema and has no phrase.
+test("the table holds every command of the product, and no other", () => {
+  const schema = JSON.parse(read("openapi.json")) as {
+    paths: Record<string, unknown>;
+  };
+  const registered = Object.keys(schema.paths)
+    .filter((path) => path.startsWith("/api/commands/"))
+    .map((path) => path.slice("/api/commands/".length));
+  expect(registered).toHaveLength(44);
+  for (const name of registered) {
+    expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
+  }
+
+  // The four names written outside the action layer, from the two files
+  // that write them: one definition of `_audit` and two calls in each.
+  const outside: string[] = [];
+  for (const path of [
+    "../server/accounts/bootstrap.py",
+    "../server/portal/logins.py",
+  ]) {
+    const { defined, calls } = auditCalls(path);
+    expect(defined, path).toBe(1);
+    expect(calls, path).toHaveLength(2);
+    for (const call of calls) {
+      const name = nameOf(call);
+      expect(name, `${path}: _audit(${call})`).toBeDefined();
+      outside.push(name ?? "");
+    }
+  }
+  expect(outside).toEqual([
+    "bootstrap_company",
+    "create_staff",
+    "take_portal_link",
+    "activate_portal_login",
+  ]);
+  expect([...OUTSIDE_THE_ACTION_LAYER]).toEqual(outside);
+  for (const name of outside) {
+    expect(Object.hasOwn(COMMAND_PHRASES, name), name).toBe(true);
+    // None of the four is a command of the action layer too.
+    expect(registered).not.toContain(name);
+  }
+
+  // The table: those 44 and those four, none missing and none more.
+  expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
+  expect(COMMAND_NAMES).toHaveLength(48);
+
+  // No other file of the server writes an audit entry: the action layer's
+  // own, the approval's second entry, and the two files above.
+  const all = pythonFilesUnder("../server");
+  expect(all.length).toBeGreaterThan(100);
+  const writers = all.filter((path) =>
+    python(path).includes("AuditEntry.objects.create"),
+  );
+  expect(writers.sort()).toEqual([
+    "../server/accounts/bootstrap.py",
+    "../server/actions/commands/approve_proposal.py",
+    "../server/actions/execute.py",
+    "../server/portal/logins.py",
+  ]);
+});
+
+// protects=a command reads to a person as the spec's table gives it, in one of two forms, and never as its name in the code;
+// fails_when=a phrase differs from the spec's by a letter, begins with a small letter, ends with a full stop, holds an underscore or is longer than 60 characters, a command's two phrases are the same, two commands share a phrase, the function gives the wrong form, or a name the table lacks is printed as stored;
+// no_claim=whether a phrase is the best word for its command is the spec's to say, and is not weighed here.
+test("the phrases are the spec's, each of a form, and no two alike", () => {
+  expect(
+    COMMAND_NAMES.map((name) => [
+      name,
+      COMMAND_PHRASES[name].proposed,
+      COMMAND_PHRASES[name].done,
+    ]),
+  ).toEqual(TABLE);
+  expect(TABLE).toHaveLength(48);
+
+  for (const [name, proposed, done] of TABLE) {
+    for (const phrase of [proposed, done]) {
+      expect(phrase, name).toMatch(/^[A-Z]/);
+      expect(phrase, name).not.toMatch(/\.$/);
+      expect(phrase, name).not.toContain("_");
+      expect(phrase.length, name).toBeLessThanOrEqual(60);
+      expect(phrase, name).toBe(phrase.trim());
+    }
+    expect(proposed, name).not.toBe(done);
+    // The function gives each form.
+    expect(commandPhrase(name, "proposed")).toBe(proposed);
+    expect(commandPhrase(name, "done")).toBe(done);
+    // An entry that was carried out reads as done, and every other as
+    // proposed, since nothing was done.
+    expect(entryPhrase(name, "executed")).toBe(done);
+    for (const outcome of [
+      "proposed",
+      "held_over_cap",
+      "blocked_off",
+      "denied_permission",
+      "rejected_invalid",
+      "failed",
+    ]) {
+      expect(entryPhrase(name, outcome), `${name} ${outcome}`).toBe(proposed);
+    }
+  }
+  // No two commands share a phrase of either form, or one across the two.
+  const proposed = TABLE.map(([, phrase]) => phrase);
+  const done = TABLE.map(([, , phrase]) => phrase);
+  expect(new Set(proposed).size).toBe(48);
+  expect(new Set(done).size).toBe(48);
+  expect(new Set([...proposed, ...done]).size).toBe(96);
+
+  // A name the table does not hold is never printed as stored.
+  expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");
+  expect(commandPhrase("some_new_thing", "done")).toBe("Some new thing");
+  expect(entryPhrase("some_new_thing", "executed")).toBe("Some new thing");
+  // A name every object has is no command of the table.
+  expect(commandPhrase("toString", "done")).toBe("ToString");
+  expect(commandPhrase("constructor", "proposed")).toBe("Constructor");
+});
