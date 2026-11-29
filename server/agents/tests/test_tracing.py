@@ -19,6 +19,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -134,6 +135,11 @@ def tracing_lines(capsys: pytest.CaptureFixture[str]) -> list[str]:
         for line in capsys.readouterr().err.splitlines()
         if line.startswith("tracing:")
     ]
+
+
+def sending_threads() -> list[threading.Thread]:
+    """The threads a tracer started to send, that have not ended."""
+    return [thread for thread in threading.enumerate() if thread.name == "tracing-send"]
 
 
 def holds_a_part_of(key: str, text: str, least: int = 6) -> bool:
@@ -1498,14 +1504,16 @@ def test_the_client_is_built_for_this_alone(
 
     monkeypatch.setattr(httpx2, "Client", client)
     transport = BraintrustTransport(project_reply(), rows_reply)
-    tracer = BraintrustTracer(PROJECT, transport, send_seconds=7.5)
+    # A limit of the test's own, longer than the tracer's thirty seconds: a
+    # thread that other workers starve has the longer to answer.
+    tracer = BraintrustTracer(PROJECT, transport, send_seconds=45.0)
     tracer.record(a_call(ATTEMPTS[0]))
     tracer.close()
     assert built == [
         {
             "base_url": "https://api.braintrust.dev",
             "headers": {"Authorization": f"Bearer {braintrust_key}"},
-            "timeout": 7.5,
+            "timeout": 45.0,
             "trust_env": False,
             "follow_redirects": False,
             "transport": transport,
@@ -1514,8 +1522,8 @@ def test_the_client_is_built_for_this_alone(
     assert [
         request.extensions["timeout"]["read"] for request in transport.requests
     ] == [
-        7.5,
-        7.5,
+        45.0,
+        45.0,
     ]
     assert capsys.readouterr().err == "tracing: 1 calls sent to Braintrust\n"
 
@@ -1553,11 +1561,14 @@ def test_nothing_is_sent_before_the_close_and_it_is_sent_on_a_daemon_thread(
     """
     transport = BraintrustTransport(project_reply(), rows_reply)
     tracer = BraintrustTracer(PROJECT, transport)
-    threads_before = threading.active_count()
+    assert sending_threads() == []
     for attempt in ATTEMPTS[:3]:
         tracer.record(a_call(attempt))
     assert transport.requests == []
-    assert threading.active_count() == threads_before
+    # No thread of the tracer's is started before the close. The threads of
+    # the process are not counted: a worker of the side-by-side run has
+    # threads of its own, which come and go.
+    assert sending_threads() == []
     assert capsys.readouterr().err == ""
 
     tracer.close()
@@ -1869,8 +1880,12 @@ def test_a_send_that_takes_too_long_is_given_up(
     no_claim=the limit is 0.2 seconds here and 30 in a run. The project
     call waits on an event this test holds, for at most 20 seconds of its
     own: a `close` that does not give up returns only then, and the test
-    fails. On a machine too busy to start the thread's request in 0.2
-    seconds it fails as well. (T1-8)
+    fails. The test holds whichever way the thread and the limit raced,
+    so it is safe beside other workers: a thread they starved, which had
+    not started the project call when `close` gave up, starts no request
+    at all, and one that had started it starts no second. The send cannot
+    end within the limit either way, since its first request waits on the
+    event. (T1-8)
     """
     held_back = threading.Event()
 
@@ -1885,23 +1900,71 @@ def test_a_send_that_takes_too_long_is_given_up(
     tracer.record(a_call(ATTEMPTS[0]))
     tracer.record(a_call(ATTEMPTS[1]))
     try:
-        # The project call still waits when `close` comes back and says so.
+        # `close` comes back at its limit and says so: the project call
+        # still waits, or the thread has not got as far as to make it.
         tracer.close()
         err = capsys.readouterr().err
         assert err == (
             "tracing: 0 of 2 calls sent to Braintrust; not sent within 0.2 seconds\n"
         )
         assert not holds_a_part_of(braintrust_key, err)
-        assert len(transport.requests) == 1
+        assert len(transport.requests) <= 1
         tracer.close()
         assert capsys.readouterr().err == ""
     finally:
-        # Let the project call go. The thread ends with no further request.
+        # Let the project call go.
         held_back.set()
-    (thread,) = transport.threads
-    thread.join(20)
-    assert not thread.is_alive()
-    assert len(transport.requests) == 1
+    # The thread ends, and it has started no request since `close` gave up:
+    # at most the project call, and never the insert. Thirty seconds are
+    # for a thread that is starved, and fail loudly when they are not
+    # enough.
+    for thread in sending_threads():
+        thread.join(30)
+        assert not thread.is_alive()
+    assert len(transport.requests) <= 1
+    assert [request.url.path for request in transport.requests] in (
+        [],
+        ["/v1/project"],
+    )
+    assert capsys.readouterr().err == ""
+
+
+def test_a_thread_too_slow_to_start_its_first_request_starts_none(
+    braintrust_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A thread that has not started the project call when `close` gives
+    up, as one that other workers starved would not have, starts no request
+    at all. The thread is held where it builds its client, on an event this
+    test sets once `close` has come back, so the order is the test's own
+    and not the machine's. (T1-8)"""
+    after_the_close = threading.Event()
+    real = httpx2.Client
+
+    def slow_client(**options: Any) -> httpx2.Client:
+        # Held until `close` has given up, or for thirty seconds, after
+        # which `close` has given up as well: its limit is 0.2 seconds.
+        after_the_close.wait(30)
+        return real(**options)
+
+    monkeypatch.setattr(httpx2, "Client", slow_client)
+    transport = BraintrustTransport(project_reply(), rows_reply)
+    tracer = BraintrustTracer(PROJECT, transport, send_seconds=0.2)
+    tracer.record(a_call(ATTEMPTS[0]))
+    tracer.record(a_call(ATTEMPTS[1]))
+    try:
+        tracer.close()
+        assert capsys.readouterr().err == (
+            "tracing: 0 of 2 calls sent to Braintrust; not sent within 0.2 seconds\n"
+        )
+        assert transport.requests == []
+    finally:
+        after_the_close.set()
+    for thread in sending_threads():
+        thread.join(30)
+        assert not thread.is_alive()
+    assert transport.requests == []
     assert capsys.readouterr().err == ""
 
 
@@ -1913,16 +1976,24 @@ def test_a_thread_that_cannot_be_started_is_a_failure_said_once(
     """When no thread can be started nothing is sent, `close` raises
     nothing, and the one line says so. (T1-8)"""
 
-    def no_thread(thread: threading.Thread) -> None:
-        raise RuntimeError("can't start new thread")
+    class NoThread:
+        """Stands in for `threading.Thread` in agents/tracing.py alone, so
+        that no other thread of the process is kept from starting."""
+
+        def __init__(self, **options: Any) -> None:
+            self.options = options
+
+        def start(self) -> None:
+            raise RuntimeError("can't start new thread")
 
     transport = BraintrustTransport(project_reply(), rows_reply)
     tracer = BraintrustTracer(PROJECT, transport)
     tracer.record(a_call(ATTEMPTS[0]))
     tracer.record(a_call(ATTEMPTS[1]))
     with monkeypatch.context() as patch:
-        patch.setattr(threading.Thread, "start", no_thread)
+        patch.setattr("agents.tracing.threading", SimpleNamespace(Thread=NoThread))
         tracer.close()
+    assert sending_threads() == []
     assert transport.requests == []
     assert capsys.readouterr().err == (
         "tracing: 0 of 2 calls sent to Braintrust; the project call failed "
