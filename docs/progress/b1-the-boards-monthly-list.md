@@ -1,0 +1,540 @@
+# Screens piece 7: the board's monthly list, progress
+
+Spec: `docs/specs/b1-the-boards-monthly-list.md`. Branch: `b1-the-boards-monthly-list`, cut from `main` at `d657d2e`. Built by one agent in its own worktree, `homeagent-b1`, with its own two Compose projects. No other checkout was read, no website was opened, and nothing calls a model: `ANTHROPIC_API_KEY` is empty in `.env` and was exported empty in every shell that ran a make or a Compose command. Choices the spec left open are in `docs/decision-logs/0064-b1-choices.md`.
+
+This file is kept up to date as the work goes, so that the work can be picked up from it.
+
+## Where it stands
+
+**Built, with every test of the piece passing by hand. The gates from a clean state are run on the commit that holds this file; what they gave is written here in the commit after it.**
+
+Three things to read first:
+
+- **Two names of the spec are one name on this laptop's disk.** The spec's list of new files holds `web/src/pages/boardList.ts` and `web/src/pages/BoardList.tsx`. The development stack reads the tree through a disk that takes names that differ only in their case for one name, and there an import of `./BoardList` is given `boardList.ts`. No file was added outside the spec's list: `BoardPackets.tsx` takes `BoardList.tsx` by its whole name, with `import.meta.glob`. It works, on both kinds of disk, and it is not how a component should be taken. A plain import needs one of the two files under a name that differs in more than its case, which is the founder's to decide. See "A name the disk takes for another".
+- **A packet reads as it did**: one packet photographed whole, on a screen and under print media, before the first change to the style sheet and after the last, is the same file, byte for byte, and so are the four digests of `web/src/styles.test.ts`, which no line of this piece changed.
+- **The amendments to the look spec are not in `docs/specs/d1-look-of-the-screens.md`**, which the build does not change: they are the founder's session's to make at the merge.
+
+Nothing is pushed and nothing is merged into `main` or from it. No join with `u5` was asked for, and none was made.
+
+## Steps
+
+- 2026-11-29: Read the brief, `CLAUDE.md` whole, the spec twice, the look spec whole, and of `docs/specs/u6-money-pages.md`, `docs/progress/u6-money-pages.md` and `docs/specs/u4-what-waits-first.md` the parts on the Statements page, on paper, on the rules of that piece, on how a build is recorded and on the form behind its button. What was read of the code is under "What was read".
+- 2026-11-29: The gate on the untouched branch point, `d657d2e`, to have a world and a packet to photograph before any change: `make up` exit 0 in 28 seconds, `make check` exit 0 in 1,563 seconds. `server tests: 2294 collected, 2265 passed side by side, 29 passed one after another`, 683 screen tests in 39 files, 64 browser tests and the close desk's one, 55 photographs: the numbers of `main`. The 55 photographs were copied to `var/look-before/`, and one packet was photographed whole by a one-off script: see "The packet, before and after". While that gate ran, nothing in the tree was changed: the code was drafted under `var/`, which git ignores.
+- 2026-11-29: The two readings in `server/ledger/api.py`, their two test files, and the generated schema and types (`1dbc7e9`). One thing the first run of the tests found is under "What the tests found while they were written".
+- 2026-11-29: The list on the Board packets page, with the rule of what a packet holds and the edits to the two existing tests of that page (`0c3b2f0`); then the two reports, the writer of a file, the rows of the seven files, the button, the style sheet's rules, and the edits to the tests of the Statements page, of the look and of the words (`be54533`).
+- 2026-11-29: Scratch photographs of the new pages, wide, at 390 by 844 and under print media, looked at; two things were changed for what they showed (`2cc3d3c`): see "What the scratch photographs changed".
+- 2026-11-29: The pages' own tests of the button, of the six tabs, of the list and of the style sheet's rules (`db58db8`).
+- 2026-11-29: The browser files: the new one, the six photographs, and the edits to four (`02d65e8`). Each was run against the world the first gate left, but for `board-packet.spec.ts`, which issues commands and was left to the gate.
+- 2026-11-29: One read of each reading for January 2025 of `assoc-036`, timed: see "One read of each reading".
+- 2026-11-29: The general ledger's reading no longer looks at whether the month is whole before it takes a line (`07bd4aa`).
+- 2026-11-29: The deliberate breaks: see "Deliberate breaks". Two, 47 and 53, were caught at first only by tests that stood before this piece; the list's own tests were made stronger (`b05ad59`) and the two made again.
+- 2026-11-29: The packet photographed again, after the style sheet's last change; the two reports printed to PDF and looked at.
+- 2026-11-29: The decision log and this file; then the gates from a clean state: see "The gates".
+
+## The acceptance criteria
+
+**Each of the 28 is shown by the test below.** Every one of these tests passed when it was run by hand on this commit's code; the gate from a clean state is run on the commit that holds this file, and what it gave is in the commit after it.
+
+| Criterion | Where it is shown |
+|---|---|
+| B1-1 What is in the register | `server/ledger/tests/test_check_register_api.py`: `test_the_register_lists_every_credit_of_a_cash_account_and_nothing_else` |
+| B1-2 The register and the trial balance | the same file: `test_the_register_is_the_credits_of_cash_on_the_trial_balance` |
+| B1-3 The general ledger and the trial balance | `server/ledger/tests/test_general_ledger_api.py`: `test_the_general_ledger_is_the_trial_balance_with_its_lines` |
+| B1-4 One rule for a month, and its edges | `test_a_line_is_in_a_months_register_by_the_one_rule`; `test_a_line_is_in_a_months_general_ledger_by_the_one_rule`, which also replaces `_TRIAL_BALANCE_SQL` |
+| B1-5 Who reads, and what is refused | `test_the_register_is_read_by_the_companys_staff_and_refuses_the_rest`; `test_the_general_ledger_is_read_by_the_companys_staff_and_refuses_the_rest` |
+| B1-6 Nothing is written, and the statements are counted | `test_the_register_changes_nothing_and_reads_the_journal_once`; `test_the_general_ledger_changes_nothing_and_reads_the_journal_once` |
+| B1-7 The limit | `test_the_register_holds_no_more_lines_than_its_limit`; `test_the_general_ledger_holds_no_more_lines_than_its_limit` |
+| B1-8 The bytes of a file | `web/src/csv.test.ts`: "a file is its header and its rows, byte for byte", "a text is quoted only where it must be, and nothing is an empty field", "an amount is a plain number with two decimals, and what is not exact is refused", "a text that begins like a formula gets an apostrophe, and a negative amount none", "a column's name is a text, a day is the day as stored, and a row has the header's length" |
+| B1-9 A file's name, and one place for a file | the same file: "a file's name is the association, the report and the month", "one file hands a file over, and the new files read no clock and write no money as a page does" |
+| B1-10 A file holds what its table shows | `web/src/pages/reportCsv.test.tsx`: its seven tests, one for each file |
+| B1-11 The button | `TrialBalance.test.tsx`: "the button that takes the trial balance away stands in a row of its own, with the tables alone", "a press hands over the file of the month shown, and says so when it could not"; `Statements.test.tsx`: "each of the six tabs hands over the file of the answer shown, from a row of its own", "no button where the page shows no table or the table has no row", "a hand-over that throws is said beside the button, and the statement stays"; `ledgerSheets.test.tsx`: "the check register's button hands over the file of the answer shown, or says that it could not", "the general ledger's button hands over the file of the month shown, or says that it could not", and the two tests past the limit |
+| B1-12 The tabs and their addresses | `Statements.test.tsx`: "the check register and the general ledger are the fifth and the sixth tab, with addresses", "a report that loads, fails or has no books says what a statement says"; its tests of today, with six tabs |
+| B1-13 The check register on the page | `ledgerSheets.test.tsx`: "the check register is a sheet with a section and a table for each cash account", "past the limit the check register says so, and draws no table and no button" |
+| B1-14 The general ledger on the page | the same file: "the general ledger is a sheet with a table for each fund and a group of rows for each account", "past the limit the general ledger says so, and draws no table and no button" |
+| B1-15 What a packet holds, by its content | `web/src/pages/boardList.test.ts`: "what a packet holds is read from its content, and nothing is said of a version with no rule" |
+| B1-16 The list on the Board packets page | `BoardPackets.test.tsx`: "the list of what boards commonly review stands last, with its words, its links and what the latest packet holds", "the list's month is the address's, and its field puts the month in the address", "the list says nothing of a packet of a form it does not know, and says where a fund has no bank account", "the list says when it loads and when a read failed, and the page above it stays", "the list is drawn where a month is closed, to every role, and nowhere else"; and its 36 tests of today |
+| B1-17 The words | `look.test.tsx`: "the trial balance page says what it said before the look", "the statements page says what the money pages give it, on each of its four tabs", and the new "the two new tabs of the statements page say what the board's monthly list gives them"; its test of the five pages that write a line of links, unchanged; `words.test.tsx`: "the check register …" and "the general ledger leaves no day as stored and moves none with the reader's zone", "the pages drawn are the ones the spec names", with 11 times of day |
+| B1-18 The style sheet | `styles.test.ts`: "the row of the button is no page's own and is not printed, and the list's rules begin with its class"; the four digests, the test of the money pages' rules, of a sheet's totals and of the elements that scroll, unchanged |
+| B1-19 A packet is as it was | `BoardPacket.test.tsx` and every test under `server/packets/tests/`, with no line changed, in the gate; `git diff d657d2e` names none of `board-packet-v1.sample.json`, `BoardPacket.tsx`, `statementTables.tsx`, `packetText.ts` or a file under `server/packets/`; "The packet, before and after" |
+| B1-20 The register in the world | `web/e2e/zz-monthly-list.spec.ts`: "the check register of February is the world's payments, the transfer and the fee, and totals to the trial balance's credits" |
+| B1-21 The general ledger in the world | the same file: "the general ledger of February is the trial balance with the lines the world's files tell" |
+| B1-22 A file in the world | "a press on Download CSV saves the check register's file, made in the page" |
+| B1-23 The list in the world | "the list of what boards commonly review says what February's latest packet holds, and its links lead there" |
+| B1-24 Paper | "on paper the two reports are their heading, their lines and their tables, and the button's row is printed on no page" |
+| B1-25 A small window | "at 390 by 844 the two reports and the list fit the window, and their tables scroll inside" |
+| B1-26 Photographs | `zz-look.spec.ts`: "photographs the board's monthly list", "leaves every photograph of the list in var/look", with fifty-nine names; `07-packets` waits for the list's table |
+| B1-27 The other browser files | the gate: `board-packet.spec.ts` and `zz-waits-first.spec.ts` with one edit each, `zz-money-pages.spec.ts` with two and a comment, every other browser file unchanged, `web/e2e-close/close-desk.spec.ts` among them; `closeDeskFiles.test.ts`, unchanged; the new file's six tests each hold that nothing but the sign-in is sent that is not a GET, and its test of the list that the label "Month" finds the form's field alone |
+| B1-28 The gates | "The gates"; `git diff --stat d657d2e -- server` names `server/ledger/api.py` and the two new test files; no migration; `commands.test.ts` (51 commands), `Shell.test.tsx` (`ROUTES`, 23 rows) and the demo's tests (61 steps) pass unchanged; `git diff d657d2e` names none of `web/package.json`, `web/package-lock.json`, `server/pyproject.toml` and `server/uv.lock` |
+
+## A name the disk takes for another
+
+The spec's closed list of new files holds two whose names differ only in the case of the first letter and in the ending: `web/src/pages/boardList.ts`, the rule of what a packet holds, and `web/src/pages/BoardList.tsx`, the section. On this laptop every Python and Node command runs in a container that sees the tree through the laptop's disk, and that disk takes two names that differ only in their case for one name.
+
+What was tried, each in the `web` service:
+
+- `import { BoardList } from "./BoardList"`: TypeScript refuses it, `TS1149: File name '/repo/web/src/pages/boardList.ts' differs from already included file name '/repo/web/src/pages/BoardList.ts' only in casing`, and with it `TS2305: Module '"./BoardList"' has no exported member 'BoardList'`. It looked for `BoardList.ts` before `BoardList.tsx`, and the disk gave it `boardList.ts`.
+- `import { BoardList } from "./BoardList.jsx"`, which TypeScript takes for `BoardList.tsx`: `tsc` passes, and Vite 8.3.8 gives the wrong file. A scratch test, which is not kept, asked for `./BoardList.jsx`, for `./BoardList` and for `./boardList` and printed what each module holds: all three held `THINGS` and `packetHolds`, the two exports of `boardList.ts`. The page then drew nothing: `Element type is invalid … got: undefined`, and 29 of the 36 tests of `BoardPackets.test.tsx` failed.
+- `import { BoardList } from "./BoardList.tsx"` needs the compiler option `allowImportingTsExtensions`, which stands in `web/tsconfig.json`, a file the piece may not change.
+
+A file under another name would be outside the spec's list, so none was made. What stands: `BoardPackets.tsx` finds the section's file by its name as it is on the disk, `import.meta.glob<typeof import("./BoardList.jsx")>("./BoardList.tsx", { eager: true })`, and asks for the component when the page is drawn. `tsc`, Biome, Vitest, the development server and the production build all take it; on a disk that tells the two names apart nothing changes, since the name is written whole.
+
+What it costs: the import is of a form no other file of the screens has, and whoever writes `import … from "./BoardList"` anywhere meets the same trap; TypeScript refuses that line on this laptop, so the gate would say so. **Proposed:** rename one of the two, `boardList.ts` to a name that says what it holds, `packetHolds.ts`, with its test, and put a plain import in `BoardPackets.tsx` and in `BoardList.tsx`. It is one `git mv` of two files and four lines, with the names in B1-9's test, in the text proposed for `CLAUDE.md` below and in the spec. It is not made, since the spec's list is closed.
+
+## What the tests found while they were written
+
+- **A captured list of statements is read lazily.** Django empties its record of statements at the start of each request, and `CaptureQueriesContext.captured_queries` reads that record when it is asked, not when the block ends. The general ledger's test of the limit asked the trial balance between the block and the read, and found no statement at all. The statement is now read before the next request, and a comment says why.
+- **Rows written by raw SQL are checked when a test ends.** The general ledger's test of twenty accounts first wrote each account's debit against operating cash, which leaves a reserve account's entry out of balance in its fund; the database's deferred check refused it when the test's transaction ended. Each pair is now written against the cash account of its own fund.
+- **`white-space` is no colour.** The new test of the style sheet first took the property's name for the word `white`. It now leaves the property's name out, as the look spec does.
+- **`toBeInstanceOf(Uint8Array)` fails across the test's two worlds**: the encoder's array is Node's and the test's `Uint8Array` is jsdom's. The test holds the bytes themselves and the array's own tag.
+
+## One read of each reading
+
+Each reading says how many statements it sends, counted in its test.
+
+| Reading | Statements of its own | In all, for one request of the tests | What the count grows with |
+|---|---|---|---|
+| check register | 4: the association and the month; the cash accounts with their funds; their bank accounts; the lines, with the payment, the vendor and the bill joined to them | 9 | nothing. It is 9 for a month of ten lines and of a thousand, and for three bills paid and for thirty, each with a vendor and a bill of its own (`test_the_register_changes_nothing_and_reads_the_journal_once`) |
+| general ledger | 1: the accounts, their figures and the month's lines together; and by `actor_labels` one more where a line was posted by a staff member and one more where one was posted by an agent | 6, 7 or 8 | the kinds of actor that posted a line of the month, two at most. It is 7 for a month of ten lines and of a thousand posted by a staff member and the system, and 6 with lines in two accounts and in twenty posted by the system alone (`test_the_general_ledger_changes_nothing_and_reads_the_journal_once`) |
+
+The five others of a request are not the reading's: a savepoint and its release, the session, the company's fence, and the staff member. Exactly one statement of each reading names `journal_line`. The figures above were read from the tests' own captures, printed once by a wrapper that changed no file.
+
+Neither reads a clock, a `created_at`, a `posted_at` or an audit entry, and neither writes: each test holds the row count of every fenced table before and after, and that the only statement that changes a row is the session's. Both run inside the company's fence, and each statement that names `journal_line` holds the association's own condition on the lines: a second association of the same company, with lines under the same codes and a payment under the same check number, is in neither answer of the first.
+
+**Timed, for January 2025 of `assoc-036`, the largest association, at full scale.** The month was replayed on the development database of this worktree (`replay_events --through 2025-01-31`, 1,241 commands) and reconciled (`reconcile_month`, which records the bank's fee and its interest), and a one-off script in the `e2e` service asked each reading five times as the admin, through the development server:
+
+| Reading | Lines | Size of the answer | One read, in milliseconds |
+|---|---|---|---|
+| check register | 26: 24 payments, the transfer and the fee | 11,578 bytes | 39, 39, 39, 35, 36 |
+| general ledger | 3,571 | 762,591 bytes | 125, 123, 127, 179, 125 |
+| trial balance, beside them | | 7,581 bytes | 52, 53, 51, 50, 52 |
+
+The page drew the general ledger of that month, 3,679 rows of both tables, 624 milliseconds after the address was opened. The count of lines is the lower figure of the spec's estimate, 3,571; the answer is about three quarters of a megabyte, where the spec expected up to 1.3 for the largest month. It is one laptop, one run, with the sibling's stack up beside this one.
+
+## The packet, before and after
+
+**A packet reads as it did.**
+
+One packet, the one the first row of the table of packets of `assoc-001` leads to in the world the first gate left (February 2025, version 3, made by `manager1@example.com`), was photographed by a one-off script in the `e2e` service, which is not committed: whole on a screen 1440 wide, whole under print media, the window as `08-packet` takes it, and the table of packets alone. It was photographed twice before the first change to the style sheet, to see that two runs give one file, and once after the last change to it (`2cc3d3c`; no later commit names `web/src/styles.css`), on the same database, so that the packet and the times on it are the same.
+
+| Photograph | sha256 before the first change | After the last |
+|---|---|---|
+| the packet whole, on a screen | `aca3ea0636b2fd4c092c0f4ccb3f81939c1e2d8203e6db9e61ea68bf63cb76d5` | the same |
+| the packet whole, under print media | `6d63f27ef1ec3d72796c49351da2d22a4c6b248896c642025909a2daca45ba4d` | the same |
+| the packet's window, as `08-packet` | `d4608e88a2fc034c3ae20e7cedfb034b5be73139ac9b9816d61a96f4ec04ef7f`, which is also the first gate's `08-packet.png` | the same |
+| the table of packets alone | `d4cda143b0edff1a7ee46406bfea8688c4df435818ac5ccbcd929ddd1844507b` | the same |
+
+All four are the same file, byte for byte. The style sheet gained 85 lines and no line of it was changed or taken out (`git diff d657d2e -- web/src/styles.css` holds no removed line). The four digests of `web/src/styles.test.ts` stand: that file gained one test and a pattern, and no line of it was changed or taken out. `BoardPacket.tsx`, `statementTables.tsx`, `packetText.ts`, `board-packet-v1.sample.json` and every file under `server/packets/` are as they were. `07-packets`, the page of the packets, is another photograph than before, as it must be: the list stands under its table. What the gate's own `08-packet` then shows is under "The photographs".
+
+## What the scratch photographs changed
+
+The new pages were photographed by a one-off script while the style sheet was written, wide, at 390 by 844 and under print media. Two things were changed for what they showed (`2cc3d3c`):
+
+- **A day stood on two lines**, "Feb 1," over "2025", in both reports wherever a row's words were long, and an invoice number broke at its hyphen. A day stays on one line in both reports, and an invoice number in the register.
+- **At 390 by 844 the list's second column stood a word to a line**, and the third was pushed out of sight with its words broken. The two cells keep a least width, and the table scrolls inside its card.
+
+## What was read
+
+Read whole before the first change: `CLAUDE.md`; the spec, twice; the look spec; of the server `ledger/api.py`, `ledger/tests/test_entries_api.py`, `ledger/tests/books.py`, `payments.py`, `banking.py`, `year_end.py`, `conftest.py` of the ledger's tests and of the server, `actions/tests/world.py`; of the screens `pages/Statements.tsx`, `statementSheets.tsx`, `TrialBalance.tsx`, `BoardPackets.tsx`, `MonthControl.tsx`, `money.ts`, `dates.ts`, `today.ts`, `api/client.ts`, `session.ts`, `test/helpers.tsx`, `test/setup.ts`, `test/statements.ts`, and `pages/BoardPackets.test.tsx`. Read in part or by search: `docs/specs/u6-money-pages.md` (parts 4 to 7 and its rules), `docs/progress/u6-money-pages.md` (its form, the packet, the edits, the breaks, the gates, the photographs, the proposed text), `docs/specs/u4-what-waits-first.md` (part 6), `ledger/models.py`, `ledger/cash.py`, `ledger/chart.py`, `ledger/types.py`, `audit/api.py` (`actor_labels`), `audit/models.py`, the commands `transfer_between_funds`, `pay_vendor_bill`, `record_bank_item`, `import_bank_statement`, `reverse_journal_entry` and `close_period` (`close_conditions`), `work/tests/test_one_rule.py`, `styles.css` (the first rules, the filters, the cards and tables, the statements', the money pages' block, the block for paper), `styles.test.ts`, `look.test.tsx`, `words.test.tsx`, `states.test.ts`, `times.test.tsx`, `money.test.ts`, `pages/Bank.tsx`, `BoardPacket.tsx`, `packetText.ts`, `Statements.test.tsx`, `TrialBalance.test.tsx`, `BoardReports.test.tsx`, `closeDeskFiles.test.ts`, the `Makefile`, `docker-compose.yml`, `web/playwright.config.ts`, and of the browser files `zz-staff.ts`, `zz-money-pages.spec.ts`, `zz-look.spec.ts`, and the lines rule 4 names in `board-packet.spec.ts` and `zz-waits-first.spec.ts`. The spec of `u5` was not read beyond what this spec says of it: no join was asked for.
+
+## Where the code differed from the spec's Current State
+
+Every line the spec gives for `main` at `293317c` is the line of `d657d2e`: the two commits between them change files under `docs/` alone. Each place was as the spec says. What differs:
+
+1. **Two of the spec's new files cannot be told apart by an import on this laptop**: "A name the disk takes for another".
+2. **The look spec holds none of the seven amendments.** The spec says the founder's session makes them "in the commit that holds this spec". `docs/specs/d1-look-of-the-screens.md` at `d657d2e` names `b1` nowhere. The build does not change that file, and the brief says that this is no finding.
+3. **`BoardReports.test.tsx:1279` needs a wait the rule names in words and not by a line.** Rule 4 has the state "no packet yet" read "once the list's table is drawn"; the loop that draws the five states waits for a state's first words alone. One `if` of three lines after `:1294` waits for the list's table in that one state. It is listed with the edits.
+4. **Rule 4's `:951-957` of `Statements.test.tsx` speaks of "a test that walks `TABS`".** No test walks it: `TABS` is read by `tabsFor` alone, which says what the tabs should be and presses none. So no existing test asks the two new readings, and `statementRoutes()` at `:45-53` is as it was. The loop of five views at `:1083-1093` is as it was too; the six views are walked by a new test.
+5. **The estimate.** The spec expected about 18 server tests and about 60 Vitest tests; there are 11 and 37.
+
+## Edits to existing tests
+
+Every change to an existing test, by the lines of `d657d2e`, which are the lines of `293317c` the spec's rule 4 gives. Each is one rule 4 names, or an import, a constant, a helper or a comment that follows such an edit, and each of those is marked. No test was weakened, skipped or deleted, no assertion was taken out or made looser, and no validator, timeout, threshold, snapshot or suppression was touched. The reasons (a) to (d) are those of rule 4: (a) the Board packets page reads two more things; (b) that page holds one more section; (c) the Statements page has six tabs; (d) a table has a button's row above it.
+
+**`web/src/pages/BoardPackets.test.tsx`**, the page's own file. Its 36 tests keep their names and what they protect, and all 36 pass with these edits and no other.
+
+1. After `:33` and after `:46`: the type `BankAccount`, and the constants `BANK_ROUTE`, `OPERATING_BANK`, `RESERVE_BANK`, `BANK_ACCOUNTS` and `LIST_HEADING`. *Follow the edits below.*
+2. `:132`, the helper's comment, and before it three helpers: `packetOf`, a packet of the list with the sample's content; `listRoutes`, the routes of the list's two reads; and `level2`, the words of the page's headings of level 2. *Follow the edits below.*
+3. `:133-138`: `readRoutes` answers the list's reads as well, by `...listRoutes(items)` (a).
+4. After `:263`: the first test waits for the list's table, so that the list's reads are made before the command. `:352-357`: its list of requests holds the bank accounts and the latest packet of February after the page's own two, before the command (a).
+5. `:276-277`: the headings of level 2 are the list's alone, with its comment (b). `:313-315`: with the form open they are "Make a packet" and then the list's (b).
+6. `:365-374`, `:409-415`, `:439-452`: the three tests' own routes gain the list's, by `...listRoutes(…)`, with the items the list then holds (a). `:928-956`: the fourth gains the bank accounts; its two packets were there (a).
+7. `:493-500`: the test waits for the list's table, and its list of requests ends with the list's two reads (a).
+8. `:1122`, `:1165`, `:1212`: the headings of level 2 are the list's alone (b).
+9. `:1365-1367`: "January 2025" is found in the table named "Board packets" (b). `:1371`: in the three cases with a ledger the headings of level 2 are the list's alone, and in the fourth there is none (b).
+10. After `:1388`: five new tests, with their helpers.
+
+The lines rule 4 says stand were run as they are, and pass: `:385-388`, `:420-422`, `:427`, `:460`, `:470`, `:477`, `:482`, `:540-542`, `:557-562`, `:580-585`, `:602`, `:709`, `:834-841`, `:995-997`, `:1121`, `:1123-1125`, `:1145-1146`, `:1157-1158`, `:1164`, `:1189-1193`, `:1211` and `:1332-1342`.
+
+**`web/src/pages/BoardReports.test.tsx`.**
+
+11. `:1277-1279`: the state "no packet yet" has one element more under the page's `section`, the list's, with its whole text for a month with no packet; the comment above says so (b).
+12. `:1283`: the stub answers the bank accounts (a).
+13. After `:1294`: in that one state the loop waits for the list's table before it reads the page's words. *Follows 11: rule 4 has the words read "once the list's table is drawn" and names no line for the wait.*
+
+**`web/src/words.test.tsx`.**
+
+14. After `:16`: the import of the sample packet. *Follows 15.*
+15. `:1205-1208`, in "the packets": the answers gain the bank accounts and the packet of February (a); the page is read once the list's table is drawn, `ready: "In the packet"`, and its words gain the line about the packet (b).
+16. Before `:920`: two answers, `CHECK_REGISTER` and `GENERAL_LEDGER`. *Follow 17.*
+17. After `:1492`: two pages more, the check register and the general ledger, each with its month and its days in words (c). After `:1593`: the list of the pages' names gains the two, last (c). The count of the times of day is 11, as it was.
+
+**`web/src/look.test.tsx`.**
+
+18. `:315-324`: the Trial balance's words gain "Download CSV" after "Closed", with a comment (d).
+19. `:1222`: the comment says that the six names stand as links (c). `:1243-1258`: what stands above every statement gains "Check register" and "General ledger" after "Vendors' bills by age" and "Download CSV" after "Closed", and its comment says so (c, d).
+20. After `:1453`: one new test, the text of the two new tabs.
+
+**`web/src/pages/Statements.test.tsx`.**
+
+21. `:4`, after `:6`, after `:25`: imports for the new tests, `beforeEach`, the schema's types, `csvBytes` and the six functions of `reportCsv.ts`. After `:27`: a function of the file's own in the place of `saveFile`, by `vi.mock("../download")`, and the record of what it was handed. *Follow the new tests. The mock holds for every test of the file; none of the 21 that were there presses the button.*
+22. `:284` and `:892`, two comments: the page's links are the six tabs and the two of the month. `:290-301` and `:895-906`: the two lists of links gain the two new tabs (c).
+23. `:313-323`: the tabs' six names, with the comment (c).
+24. `:325-333`: the element after the row of the month is the button's row, `table-tools`, and the statement follows it, with the comment (d).
+25. `:951-957`: `TABS` holds the six, with its comment (c). No test walks `TABS`, so none answers a new reading for it: "Where the code differed", point 4.
+26. After `:1743`: five new tests, with their helpers.
+
+The lines rule 4 says stand were run as they are, and pass: `:154-156`, `:263-265`, `:329-330`, `:334-339`, `:736-742`, `:1033-1034`, `:1082-1095` and `:1604-1611`.
+
+**`web/src/pages/TrialBalance.test.tsx`.** No line of an existing test changes.
+
+27. `:4`, after `:7`, after `:9`: imports for the new tests. After `:11`: the function in the place of `saveFile`, as in 21. *Follow the new tests.*
+28. After `:1151`: two new tests. `:814-819` stands, and passes.
+
+**`web/src/styles.test.ts`.** No line of an existing test changes; after `:1675`, one new test and the pattern it finds the piece's rules by. `MONEY_CLASSES` is as it was.
+
+**`web/e2e/board-packet.spec.ts`.** `:177`: before the first packet the page has no table named "Board packets", with a comment (b). `:176` stands.
+
+**`web/e2e/zz-waits-first.spec.ts`.** `:361`: before the button is pressed the headings of level 2 in `main` are the list's alone, with a comment (b).
+
+**`web/e2e/zz-money-pages.spec.ts`.** `:679-684`: the tabs' six names (c). `:1003`: six links, and the comment at `:1015` (c).
+
+**`web/e2e/zz-look.spec.ts`.** `:15-17` and `:28`: the count in the head comment, fifty-nine, eleven of them in a small window and two under print media, and whose the numbers `62` to `67` and `56` to `61` are. After `:93`: six names more in `NAMES`. After `:183`: the test waits for the list's table before it takes `07-packets` (b). After `:1333`: the new test, before the last.
+
+**Outside rule 4's places.** The brief allows two kinds of line without asking, a count that moves only because of what this piece adds and an exact list of an answer's names, to be listed here. **There is none**: no count and no list of a test outside rule 4's places had to move.
+
+## Paths changed, against the spec's table
+
+`git diff --stat d657d2e` names 35 files: the 33 below and this file with the decision log. Every one is in the spec's table of shared files, among the tests rule 4 names, or in its list of new files.
+
+| Path | What changed |
+|---|---|
+| `server/ledger/api.py` | `MAX_REPORT_LINES`; the schemas of the two readings; `check_register_rows` and `general_ledger_rows` with their two statements, each built when it is asked; the two endpoints; and the file's first comment, which names them. No line of `LINE_IN_PERIOD_SQL`, `_TRIAL_BALANCE_SQL`, `trial_balance_rows`, `build_trial_balance`, the entries' endpoint, the bills' part or another reading changed: the diff is one hunk of the first comment and one hunk added at the file's end |
+| `server/ledger/tests/test_check_register_api.py`, `test_general_ledger_api.py` | new: six tests and five |
+| `web/openapi.json`, `web/src/api/schema.d.ts` | generated by `make types`, and by nothing else |
+| `web/src/csv.ts`, `web/src/download.ts`, `web/src/csv.test.ts` | new |
+| `web/src/pages/reportCsv.ts`, `reportCsv.test.tsx`, `DownloadCsv.tsx`, `ledgerSheets.tsx`, `ledgerSheets.test.tsx`, `boardList.ts`, `boardList.test.ts`, `BoardList.tsx` | new |
+| `web/e2e/zz-monthly-list.spec.ts` | new: six tests |
+| `web/src/pages/Statements.tsx` | two views, two readings, the two reports and the button's row, with `fileOf`, which says which file a tab hands over and where it has none |
+| `web/src/pages/statementSheets.tsx` | the word `export` before `linesOf` and before `FundSection`. Nothing else |
+| `web/src/pages/TrialBalance.tsx` | the button's row and its three imports; the word `export` before `entryText` and before `GROUP_TEXT`. The formatter then sets `GROUP_TEXT`'s type on three lines, since the line is longer by the word |
+| `web/src/pages/BoardPackets.tsx` | the section is drawn last, and the eighteen lines by which its file is found. The title, the link, the button, the form, the table and the page's own two reads are as they were |
+| `web/src/styles.css` | 85 lines added and none changed or taken out, in three places: `.table-tools` after the filters' rules; after the money pages' rules, two rules for the two reports, each beginning with `.statements-page`, and seven for the list, each beginning with `.board-list`; and `.table-tools` in the block for paper. No colour is written, no value is added to the first block, and no rule stands in a block for a small window |
+| `web/src/pages/BoardPackets.test.tsx`, `BoardReports.test.tsx`, `Statements.test.tsx`, `TrialBalance.test.tsx`, `web/src/look.test.tsx`, `words.test.tsx`, `styles.test.ts` | as "Edits to existing tests" says, and the new tests |
+| `web/e2e/board-packet.spec.ts`, `zz-waits-first.spec.ts`, `zz-money-pages.spec.ts`, `zz-look.spec.ts` | as "Edits to existing tests" says, and the new test of photographs |
+| `docs/progress/b1-the-boards-monthly-list.md`, `docs/decision-logs/0064-b1-choices.md` | new, the build's own |
+
+Not changed, as the spec's closed list asks: every other file under `server/`, so no command, no model, no migration, `server/packets/`, `server/audit/`, `server/vendors/`, `server/work/`, `server/agents/`, `server/actions/`, `server/tenancy/`, `server/world/`, `server/homeagent/` and `server/conftest.py`; `db/`, `scripts/`, the `Makefile`, the Compose files, the `Dockerfile`s and `docs/hosting/`; `web/src/shell/`, `App.tsx`; `money.ts`, `dates.ts`, `today.ts`, `states.ts`, `commands.ts`, `times.tsx`, `idempotency.ts`, `test/helpers.tsx`, `test/statements.ts`; `board-packet-v1.sample.json`, `BoardPacket.tsx`, `BoardPacket.test.tsx`, `statementTables.tsx`, `packetText.ts`, `MonthControl.tsx`, `Bank.tsx`, `Bills.tsx`, `BoardReports.tsx` and every other page; every other browser file; `web/package.json`, `web/package-lock.json`, `server/pyproject.toml`, `server/uv.lock`, `web/tsconfig.json`, `web/vite.config.ts`; every spec; `CLAUDE.md`.
+
+## Test counts
+
+As run by hand on this commit's code; the gate's own counts are in the commit after it.
+
+| Suite | `main` at `d657d2e` | This branch | New |
+|---|---|---|---|
+| Server tests | 2,294 | 2,305 expected | 11: six in `test_check_register_api.py`, five in `test_general_ledger_api.py` |
+| Vitest | 683 in 39 files | 720 in 43 files | 37: `csv.test.ts` 7, `reportCsv.test.tsx` 7, `ledgerSheets.test.tsx` 6, `boardList.test.ts` 1, `Statements.test.tsx` 5, `BoardPackets.test.tsx` 5, `TrialBalance.test.tsx` 2, `words.test.tsx` 2, `look.test.tsx` 1, `styles.test.ts` 1 |
+| Browser tests | 64, and the close desk's 1 | 71 expected, and the close desk's 1 | 7: the six of `zz-monthly-list.spec.ts` and "photographs the board's monthly list" |
+| Photographs | 55 | 61 expected | `62` to `67` |
+
+## The texts of `look.test.tsx`, line by line against `main`'s
+
+`look.test.tsx` holds the whole text of `main` of seven pages. What this piece changes of it, word by word; a line with no mark is as it was, `+` comes, and nothing goes.
+
+### The Trial balance
+
+```
+  Trial balance
+  Previous month
+  Month
+  January 2025 / February 2025 / March 2025
+  Next month
+  Closed
++ Download CSV
+  Operating fund
+  Code … (every word after it as it was)
+```
+
+### Statements, what stands above every statement
+
+```
+  Statements
+  Balance sheet
+  Income statement
+  Owners' balances by age
+  Vendors' bills by age
++ Check register
++ General ledger
+  Previous month
+  Month
+  January 2025 / February 2025 / March 2025
+  Next month
+  Closed
++ Download CSV
+```
+
+Under it, the texts of the four statements are as they were, to the word: the balance sheet, the income statement, owners' balances by age and vendors' bills by age.
+
+### The check register, new, in a test of its own
+
+Under what stands above every statement:
+
+```
++ Check register
++ For February 2025
++ Amounts in US dollars
++ Operating cash
++ Operating fund · Operating account
++ 3 payments
++ Day / Paid by / Number or reference / Paid to / Invoice / For / Amount
++ Feb 10, 2025 / Check / 1017 / Gonzalez, King and Dodson / GKD-7 / Monthly grounds maintenance / 1,058.74
++ Feb 25, 2025 / Transfer between funds / Transfer to reserve / 23,596.00
++ Feb 28, 2025 / Bank fee / Monthly service fee / 25.00
++ Total / 24,679.74
++ Reserve cash
++ Reserve fund
++ 1 payment
++ Day / Paid by / Number or reference / Paid to / Invoice / For / Amount
++ Feb 19, 2025 / Bank transfer / ACH-000030 / Brown, Phillips and Brown / BPB-2 / Seal coating of the parking lot / 5,092.41
++ Total / 5,092.41
+```
+
+### The general ledger, new, in the same test
+
+Under what stands above every statement:
+
+```
++ General ledger
++ For February 2025
++ Amounts in US dollars
++ Operating fund
++ Day / Entry / Posted by / Debit / Credit / Balance
++ 1000 Operating cash
++ Opening balance / 253,077.34 Dr
++ Feb 3, 2025 / Payment received / system / 347.00
++ Feb 10, 2025 / Payment of invoice GKD-7 / accountant1@example.com / 1,058.74
++ Total / 347.00 / 1,058.74
++ Closing balance / 252,365.60 Dr
++ 1200 Assessments receivable
++ Opening balance / 347.00 Dr
++ Feb 3, 2025 / Payment received · Unit 101 / system / 347.00
++ Total / – / 347.00
++ Closing balance / –
++ 2000 Accounts payable
++ Opening balance / 3,000.00 Cr
++ Feb 10, 2025 / Payment of invoice GKD-7 · Gonzalez, King and Dodson / accountant1@example.com / 1,058.74
++ Total / 1,058.74 / –
++ Closing balance / 1,941.26 Cr
++ Total / 1,405.74 / 1,405.74
++ Reserve fund
++ Day / Entry / Posted by / Debit / Credit / Balance
++ 1500 Reserve cash
++ Opening balance / –
++ Total / – / –
++ Closing balance / –
++ Total / – / –
+```
+
+No other text of the file changes, and its test of the five pages that write a line of links passes unchanged: no new file of the pages writes one.
+
+## The seven files, and what each was compared with
+
+A file holds what the spec's one rule says and nothing a sheet would run: a text that begins with `=`, `+`, `-`, `@`, a tab or a carriage return gets an apostrophe (`csv.test.ts`), and an amount is digits, one point and at most one minus sign. For each of the seven files, what it was compared with:
+
+| File | Compared with | Where |
+|---|---|---|
+| `trial-balance` | The page's two tables, drawn by `TrialBalance` from one answer written in the test, with an account's entries open: every row but a group's heading row and the entries, every text, every figure read back as cents, an opening balance as two fields, the empty cells of the page as `0.00`, the openings of the rows of totals empty and no other. Each fund's accounts add up to its "Total" in four columns. And, in a browser, the world's February: 26 rows marked `Item`, and Operating cash's row to the six figures of the spec | `reportCsv.test.tsx`; `zz-monthly-list.spec.ts` (B1-22) |
+| `balance-sheet` | The page's one table, drawn by `BalanceSheet` from `balanceSheet()` of `web/src/test/statements.ts`: every row, the section's heading in a column, a column for each fund under its name and one for their total, a dash as `0.00`, a figure in parentheses with a minus sign, the four totals marked `Total`. The total across the funds is the one `balanceSheetOf` gave the table | `reportCsv.test.tsx` |
+| `income-statement` | The page's two tables, drawn by `IncomeStatement` from `incomeStatement()` with one account renamed to hold a comma, and again with no budget: every row, each difference as the table shows it, and with no budget the two actuals alone, the five other fields empty | `reportCsv.test.tsx` |
+| `owners-balances-by-age` | The page's table, drawn by `Receivables` from `receivables()` with one unit renamed to hold a comma: each unit and the "Total", and the units add up to the total in six columns | `reportCsv.test.tsx` |
+| `vendors-bills-by-age` | The page's one table, drawn by `Payables` from `payables()` with the vendor renamed to hold a comma: the vendor and the fund's "Total"; the fund that owes nothing has no table and no row | `reportCsv.test.tsx` |
+| `check-register` | The page's two tables, drawn by `CheckRegister` from one answer written in the test, with a vendor's name that holds a comma, a bill's description that holds a quote and a fee whose memo holds a quote: every row, the fund and the bank account from the line the page shows above the table, the code from the answer, the day as the stored day whose words the cell shows. And, in a browser, a real download: the bytes Chromium saved are, byte for byte, those a writer of the test's own writes from the world's files: 40 payments and 2 totals | `reportCsv.test.tsx`; `zz-monthly-list.spec.ts` (B1-22) |
+| `general-ledger` | The page's two tables, drawn by `GeneralLedger` from one answer written in the test, with a memo that holds a quote and a vendor's name that holds a comma: for each account its heading row's code and name in two columns, its opening balance, its lines, its "Total" and its closing balance, a balance in two fields, a line's empty side as `0.00`, and each fund's "Total". The lines of the fund that has lines add up to its total | `reportCsv.test.tsx` |
+
+Each of the seven is also held, in the page's own test, to be the bytes `csvBytes` gives the rows of `reportCsv.ts` for the answer the page holds, under the name of the association, the report and the month shown (`TrialBalance.test.tsx`, `Statements.test.tsx`, `ledgerSheets.test.tsx`). No file was opened in a sheet: what a sheet makes of one is not verified.
+
+## Deliberate breaks
+
+After the tests passed, the piece's own code was broken on purpose, one place at a time, and each break was put back. Each break is a set of exact replacements in one committed file, kept as a file under `var/b1/breaks/`, which is not committed, and made by a script there: it stops unless the tree under `web/` and `server/` is as committed, makes the replacements, each of which must find its text exactly once, checks that the tree then differs, runs the tests named below, writes down every test that failed, puts the file back from the commit, and stops unless the tree is as committed again. No gate ran while a break stood. No break failed to apply.
+
+What was run for a break: for a break of the server, the two new test files, in the `tools` service on `homeagent_test`, one after another; for a break of the screens, `tsc` and the whole of Vitest in the `web` service; and, where the spec's table names a browser's criterion, the new browser file, `zz-monthly-list.spec.ts`, in the `e2e` service against the world the first gate left, after the development server had taken the break in. For breaks 49, 54 and 54b the test of `zz-waits-first.spec.ts` that opens the two forms was run as well, which finds the packet form's field by the label "Month". `board-packet.spec.ts`, which also finds it so, issues commands and was not run against that world.
+
+The server's breaks were made on `07bd4aa` and the screens' on `2d9c180`; breaks 47 and 53 were made again, and 54b was made, on `b05ad59`.
+
+**Every break was caught by a test. Two were caught at first only by a test that stood before this piece, and by no test of the criterion the spec's table names for them: 47 and 53.** Both are findings, and the criterion's tests were made stronger (`b05ad59`):
+
+- **Break 47, a packet read again though the page holds it**, made as the list keeping a packet under a key of its own. At first only "a packet opened before is read afresh after a newer version is made" failed, the test that holds `:995-997`: it counts three reads of the packet where it expects two. No test of B1-16 failed: each drew the page of the packets alone, where a packet is read once under either key. The test "the list's month is the address's, and its field puts the month in the address" now opens a packet's own page first and goes from it to the list of that packet's month: the list shows what the packet holds, and the packet is asked for once in all. Made again, the break fails that test as well (`BoardPackets.test.tsx:1919`).
+- **Break 53, the list drawn while the page's own reads are on their way.** At first only "is still loading while the months are known and the list is not" failed, the test that holds `:420-422`. The list's own test of where it is drawn held the page with neither read back, where the break draws nothing, since no month is known. The test "the list is drawn where a month is closed, to every role, and nowhere else" now also holds the page with the months back and the packets on their way, and with the packets back and the months on their way: no section, and no read of the list. Made again, the break fails that test as well (`BoardPackets.test.tsx:2232`).
+
+Every other break was caught at the first try by a test of every criterion the table names for it; where the table names a second criterion that is a browser's, both failed. Four things to know:
+
+- **Break 26 has two halves**, a line feed alone and a mark before the header, and was made as two breaks, 26a and 26b. **Break 54 has two forms**, the table named with the word and the section's heading written with it, and was made as 54 and 54b. So the spec's 63 breaks are 65 runs, and with the two made again 67.
+- **Break 18, another company's association answered, cannot be made in a reading**: the fence is the database's, and no statement of the app's role sees another company's rows. It was made as what a reading can get wrong: an answer of nothing, 200, where it found no row, in place of 404.
+- **Break 31, the button drawn past the limit, changes nothing for the check register unless it is made both ways**: past the limit the register's answer holds no line, and the page offers no file for a register with no payment whatever the limit says. The break turns the test of the limit round for the register and takes it out for the general ledger. The two tests past the limit catch it; each is a test of two criteria, B1-11 with B1-13 and B1-11 with B1-14, and says so in its first line.
+- **The four places the table says stand** are in the tests that failed with their breaks: `TrialBalance.test.tsx:814-819` in "the months beside the one shown are a link away, and neither at its end of the ledger" (34), `Statements.test.tsx:1604-1611` in "the three other statements keep their shape" (35), `BoardPackets.test.tsx:420-422` in "is still loading while the months are known and the list is not" (53) and `:995-997` in "a packet opened before is read afresh after a newer version is made" (63).
+
+No break changed no answer. Rows are the spec's, in its order; the rows of 47 and 53 are of the second run. A criterion's name stands for the test that shows it, as "The acceptance criteria" lists them; "(n tests)" says how many tests of that criterion failed.
+
+| # | The break | Caught by |
+|---|---|---|
+| 01 | a payment dated the day after the month's last day listed in the register | Server: B1-4 (register) |
+| 02 | an owner's payment, a debit, listed in the register | Server: B1-1, B1-2 |
+| 03 | the register listing entries of the kind vendor_payment alone | Server: B1-1, B1-2, B1-4 (register), B1-6 (register), B1-7 (register). Browser: B1-20, B1-22 |
+| 04 | the reserve side of a transfer listed under reserve cash | Server: B1-1, B1-2 |
+| 05 | a reversal that puts cash back taken off the register's total | Server: B1-1, B1-2 |
+| 06 | one total for both cash accounts | Server: B1-1, B1-2. Browser: B1-20, B1-22 |
+| 07 | a payment joined by its vendor and not by its entry, so that it takes another payment's number | Server: B1-1, B1-2 |
+| 08 | a register amount sent below zero | Server: B1-1, B1-2, B1-4 (register), B1-5 (register), B1-6 (register), B1-7 (register) |
+| 09 | a line left out of an account: the lines joined to a unit, so that a line with no unit is lost | Server: B1-3, B1-4 (ledger), B1-5 (ledger), B1-6 (ledger), B1-7 (ledger) |
+| 10 | a debit written as a credit | Server: B1-3, B1-5 (ledger). Browser: B1-21 |
+| 11 | an opening balance that takes the month's own lines | Server: B1-3, B1-4 (ledger), B1-7 (ledger) |
+| 12 | a closing balance worked out again as the opening plus the debits plus the credits | Server: B1-3, B1-4 (ledger), B1-7 (ledger) |
+| 13 | an account with no line left out of the general ledger | Server: B1-3, B1-4 (ledger), B1-7 (ledger) |
+| 14 | the lines of a year_end entry left out of January | Server: B1-3 |
+| 15 | the ledger's lines ordered by their id alone | Server: B1-3, B1-4 (ledger), B1-5 (ledger) |
+| 16 | the trial balance's statement pasted into the general ledger's as a copy, and not taken by its name | Server: B1-4 (ledger) |
+| 17 | one statement for each account | Server: B1-6 (ledger), B1-7 (ledger) |
+| 18 | another company's association answered: where the reading finds no row it answers with nothing in place of 404 | Server: B1-5 (register), B1-4 (ledger), B1-5 (ledger) |
+| 19 | a month past the limit sent cut off, with complete true | Server: B1-7 (register), B1-7 (ledger) |
+| 20 | an audit entry written by a reading | Server: B1-6 (register), B1-6 (ledger) |
+| 21 | an amount in a file with a thousands separator | Vitest: B1-8 (3 tests), B1-10 (6 tests). Browser: B1-22 |
+| 22 | a field with a comma left unquoted | Vitest: B1-8 (3 tests), B1-10 (7 tests). Browser: B1-22 |
+| 23 | a double quote not written twice | Vitest: B1-8 (3 tests), B1-10 (2 tests) |
+| 24 | a negative amount in a file in parentheses | Vitest: B1-8 (2 tests), B1-10 (2 tests) |
+| 25 | a day in a file in words | Vitest: B1-8 (2 tests), B1-10 (2 tests) |
+| 26a | lines that end with a line feed alone | Vitest: B1-8 (5 tests), B1-10 (7 tests) |
+| 26b | a mark before the header | Vitest: B1-8 (2 tests) |
+| 27 | a dash of the table written as an empty field | Vitest: B1-10 |
+| 28 | a subtotal marked Item | Vitest: B1-10 |
+| 29 | an apostrophe put before a negative amount | Vitest: B1-10 (2 tests), B1-8 (2 tests) |
+| 30 | a file made from the month first shown after another is chosen | Vitest: B1-11 (4 tests) |
+| 31 | the button drawn past the limit | Vitest: B1-13 and B1-11 (the test past the limit), B1-14 and B1-11 (the test past the limit) |
+| 32 | the button asking the server for the file | Vitest: B1-11 (5 tests). Browser: B1-22 |
+| 33 | the button printed | Vitest: B1-18. Browser: B1-24 |
+| 34 | the button's row drawn as a child of the row of the month | Vitest: B1-11; and of the tests that were there "the months beside the one shown are a link away, and neither at its end of the ledger" |
+| 35 | the button's row drawn inside div.statement-view | Vitest: B1-11 (3 tests); and of the tests that were there "shows the balance sheet of the latest closed month, the funds side by side", "the three other statements keep their shape" |
+| 36 | the button's row hidden on paper by a rule that begins with .statements-page, so that the Trial balance prints it | Vitest: B1-18. Browser: B1-24 |
+| 37 | a rule for the general ledger's table that does not begin with .statements-page | Vitest: B1-18; and of the tests that were there "every rule of the money pages begins with its page's class, and names no class of a packet" |
+| 38 | a new tab whose address leaves the month out | Vitest: B1-12 (2 tests), B1-11; and of the tests that were there "shows the balance sheet of the latest closed month, the funds side by side", "each association row links to its statements, which the app shows at its route", "the four statements are tabs with addresses, and Back returns to the statement before", "the tabs are there once the periods are known, whatever the statement does" |
+| 39 | the page adding the register's total itself | Vitest: B1-13 |
+| 40 | the list saying the general ledger is in a packet | Vitest: B1-16, B1-15. Browser: B1-23 and B1-27 |
+| 41 | the list saying the reserve reconciliation is in a packet that holds none | Vitest: B1-15, B1-16 |
+| 42 | the list saying the budget is in a packet whose budget is null | Vitest: B1-15 |
+| 43 | a packet of an unknown content_version read by the rule of version 1 | Vitest: B1-15, B1-16 |
+| 44 | the list reading the month's first packet and not its latest | Vitest: B1-16 (5 tests); and of the tests that were there "test_packets_list_page", "says when a read failed, and reads both again" |
+| 45 | the list shown for an open month | Vitest: B1-16 |
+| 46 | a link of the list that leaves the month out | Vitest: B1-16 (2 tests). Browser: B1-23 and B1-27 |
+| 47 | a packet read again though the page holds it: the list keeps a packet under a key of its own | Vitest: B1-16; and of the tests that were there "a packet opened before is read afresh after a newer version is made" |
+| 48 | a statute named in the section: a made-up act's name put into the second sentence | Vitest: B1-16 (2 tests); and of the tests that were there "the packets page links to the drafted reports in every state, and its other words are as they were" |
+| 49 | the list's field named Month | Vitest: B1-16 (5 tests); and of the tests that were there "the packets page links to the drafted reports in every state, and its other words are as they were", "test_packets_list_page", "is still loading while the months are known and the list is not", "a read-only user sees the packets and no form", "shows the form to a user of the role admin", "shows the form to a user of the role accountant", "shows the form to a user of the role manager", "sends an empty note as it should be sent", "sends a note of spaces only as it should be sent", "sends a note of a NUL character and spaces as it should be sent", "sends a note with a NUL character in it as it should be sent", "sends a note with white space inside as it should be sent", "shows the message of period_open", "shows the message of a 403", "shows the message of a 403 with no body", "shows the message of another refusal", "shows the message of a 422", "shows the message of a 500 with internal_error", "shows the message of a 400 with no code", "shows the message of a 413 that is not JSON", "the button is disabled while a call is on its way", "the note box takes 5,000 characters and no more", "test_packet_form_keys", "a packet opened before is read afresh after a newer version is made", "each association row links to its packets, which the app shows at their routes", "the form that makes a packet waits behind its button", "the form says which version of the month it would make", "with make in the address the form opens on that month, and closing it takes make out". Browser: B1-23 and B1-27, B1-25. Browser, `zz-waits-first.spec.ts`: B1-27 |
+| 50 | the list drawn above the table of packets | Vitest: B1-16; and of the tests that were there "the packets page links to the drafted reports in every state, and its other words are as they were" |
+| 51 | the list's button after a failed read named Try again | Vitest: B1-16 |
+| 52 | a change of List for that takes make out of the address | Vitest: B1-16 |
+| 53 | the list drawn while the page's own reads are on their way | Vitest: B1-16; and of the tests that were there "is still loading while the months are known and the list is not" |
+| 54 | the list's table named "What a board reviews each month" | Vitest: B1-16 (5 tests); and of the tests that were there "the packets page links to the drafted reports in every state, and its other words are as they were", "test_packets_list_page", "says when a read failed, and reads both again". Browser: B1-23 and B1-27, B1-25. Browser, `zz-waits-first.spec.ts`: B1-27 |
+| 54b | the list's section named by a heading with that word: the heading reads "What a board reviews each month" | Vitest: B1-16 (5 tests); and of the tests that were there "the packets page links to the drafted reports in every state, and its other words are as they were", "test_packets_list_page", "says when a read failed, and reads both again", "the form that makes a packet waits behind its button", "with make in the address the form opens on that month, and closing it takes make out". Browser: B1-23 and B1-27, B1-25. Browser, `zz-waits-first.spec.ts`: B1-27 |
+| 55 | the register's lines read without the association's condition, so that it lists another association's payment | Server: B1-1, B1-2, B1-4 (register), B1-6 (register), B1-7 (register) |
+| 56 | the ledger's lines joined to their accounts by the code alone | Server: B1-3, B1-6 (ledger), B1-7 (ledger) |
+| 57 | the payment, its vendor or its bill asked for once for each line of the register | Server: B1-6 (register) |
+| 58 | every line fetched past the limit, and dropped where the answer is made | Server: B1-7 (register), B1-7 (ledger) |
+| 59 | the register's statement built when the module is loaded | Server: B1-4 (register) |
+| 60 | a zero written as an empty field in the trial balance's file | Vitest: B1-10 |
+| 61 | a balance's other side left empty in the general ledger's file | Vitest: B1-10 |
+| 62 | a saveFile that throws leaving the page with no word of it | Vitest: B1-11 (4 tests) |
+| 63 | the section's read of a packet stale at once, as the client's default is | Vitest: B1-16; and of the tests that were there "a packet opened before is read afresh after a newer version is made" |
+
+## The gates
+
+Not yet run on this commit. On the untouched branch point, `d657d2e`, before any change: `make up` exit 0 in 28 seconds and `make check` exit 0 in 1,563 seconds, with the numbers of `main`.
+
+## The photographs
+
+The gate's photographs are looked at once the gate has written them; what was seen is in the commit after this one. Before it, the new pages were photographed by one-off scripts and the two reports were printed to PDF by Chromium, for February 2025 of `assoc-001`: see "What the scratch photographs changed".
+
+## What was joined with `u5`
+
+Nothing. `u5` was not merged first, and no join was asked for. Its spec stands in this tree and no code of it. The numbers `56` to `61` are left free in `NAMES` of `zz-look.spec.ts`, and the head comment says whose they are.
+
+## Proposed text for `CLAUDE.md`
+
+`CLAUDE.md` is the founder's and was not changed. Proposed, for the commit that records the merge. Each "for … read …" below is against `CLAUDE.md` as this branch has it, which is the file of `main` at `d657d2e`.
+
+- **In the paragraph that begins "The current specs are"**, after the sentence on the vendors' records: "The board's monthly list is `docs/specs/b1-the-boards-monthly-list.md`: a check register and a general ledger for a month as two more tabs of the Statements page, "Download CSV" on seven tables, each file made in the page from what the page holds, and on the Board packets page what boards commonly review each month, where each thing is in the product and whether the month's latest packet holds it."
+
+- **Bills page rule 6**: for "for the trial balance and for an account's entries alike" read "for the trial balance, for an account's entries, for the check register and for the general ledger alike".
+
+- **Bills page rule 7**: for "The readings of these two pages read" read "The readings of these two pages, the check register and the general ledger read".
+
+- **Money page rule 8** gains: "The row of the button "Download CSV", `table-tools`, stands on the Trial balance as well and is a class of the staff pages, as `filters` is: it is not in that list, and its two rules begin with no page's class. A rule for one of the two reports alone names the report by the class its view has, after `.statements-page`."
+
+- **Money page rule 9**: for "The four statements are links with addresses" read "The four statements, the check register and the general ledger are six links with addresses". And it gains: "A balance of the general ledger is written by `tableCents` with "Dr" or "Cr" after it, as the Trial balance writes an opening balance, and every figure of the two reports is the server's."
+
+- **Look rule 7**: for "the page's title, the tabs of the statements and the row of the month are not printed" read "the page's title, the tabs of the statements, the row of the month and the row of the button "Download CSV" are not printed, and the Trial balance prints no such row either".
+
+- **Packet rule 2** gains: "The list of what boards commonly review reads a packet's content and changes nothing of it."
+
+- **A new section after "Money page rules":**
+
+  ```
+  ## Monthly list rules
+
+  1. The check register is every credit of a fund's cash account (`CASH_ROLES`) in a month, whatever posted it. It names no kind of entry and sets no debit off. Its total for an account is that account's Credits on the trial balance, and a test holds it.
+  2. The general ledger is one statement, which holds the trial balance's statement whole, by its name and not by a copy. Its figures are the trial balance's and its lines an account's entries, and a test holds both. Its lines are joined to their accounts by the association and the code, never by the code alone. Whoever changes `_TRIAL_BALANCE_SQL`, `build_trial_balance` or `AccountEntryOut` changes the general ledger with it.
+  3. Each of the two readings holds at most `MAX_REPORT_LINES` lines, and the limit is the statement's: it looks at no more than one line past the limit and returns no line past it. The answer then says so, and the page shows no table and offers no file.
+  4. A file is written by `web/src/csv.ts` and handed over by `web/src/download.ts`, and by nothing else. An amount goes in as cents and a day as stored. A table's rows for a file are made in `web/src/pages/reportCsv.ts` from the answer the page holds. No endpoint makes a file. A file is data: an amount is a plain number, a zero is `0.00`, a negative has a minus sign, and a field is empty only where the table has no figure for that row at all.
+  5. The list of what boards commonly review states what the product holds. What a packet holds is read from its content by `web/src/pages/boardList.ts`, one rule for each `content_version`; whoever adds a content version adds its rule there, and the page says nothing of a version it has no rule for. The list cites no statute, states no duty and gives no advice, and says that it is not a statement of what any law or any association's documents ask for.
+  6. The browser tests find the packet form's field by the label "Month", which answers to every name that holds the word. Nothing on the Board packets page but that field is named with it.
+  ```
+
+  In rule 2, `build_trial_balance` is this build's word more than the spec's text: the reading makes its figures with that function (decision log `0064`, item 9). If the founder renames `boardList.ts` (see "A name the disk takes for another"), rule 5 names the new file, and a seventh rule may say why: "No two files of a folder of the screens differ only in the case of their names: the development stack reads the tree through a disk that takes such names for one."
+
+- **In the row of `make check`**:
+  - for "Last, twelve files named `zz-…`, which issue no command:" read "Last, thirteen files named `zz-…`, which issue no command:";
+  - for "photograph fifty-three screens into `var/look/`" read "photograph fifty-nine screens into `var/look/`";
+  - before "and read the board of every association", after the sentence on the vendors' records that stands there, add "read the check register and the general ledger of February 2025 against the world's files and the trial balance, take two tables away as files and hold their bytes, and read the list of what boards commonly review against the month's latest packet,";
+  - where `u5` is merged first, the two numbers are those its merge left, plus one file and six photographs: together fourteen files and sixty-five photographs.
+
+- **The row of `make test`** may gain nothing: the two new server files hold tests that are rolled back, none is marked `serial`, and they pass side by side.
+
+- No word more is needed for look rule 4, since the shell asks nothing more; for look rule 8, since the look's test still holds seven pages; for work rule 2, since no command is added; and for the row `make check-prod` and hosting rule 4, since the demo's 61 steps are as they are.
+
+## Deviations
+
+From the spec:
+
+- **`BoardList.tsx` is taken with `import.meta.glob`, and not by an import**: "A name the disk takes for another". No file was added outside the spec's list.
+- **One rule of the style sheet names each report by its view's class**, `.statements-page .statement-check-register` and `.statements-page .statement-general-ledger`, so that a day stays on one line (decision log `0064`, item 27). The spec says the two reports "need no class of their own": none was added, `MONEY_CLASSES` gains no name, and each selector begins with `.statements-page`; but a class the page already gave a view is named by a rule for the first time. `statement-check-register` is no class of the four held groups: a class is named there exactly, and `.statement` is not `.statement-check-register`.
+- **The address of a file is given up a minute after the press**, where the spec says "and then gives the address up" (item 17).
+- **Eleven server tests, where the spec expected about eighteen**, and 37 new Vitest tests where it expected about sixty (item 12). Each criterion is shown by the test it names.
+- **`BoardReports.test.tsx` has three lines after `:1294`** that rule 4 names in words and not by a line: "Where the code differed", point 3.
+- **`67-board-list-small` is taken with the list brought to the top of the window** (item 30), where the spec says "the window at 390 by 844".
+- **Break 18 was made as an answer of nothing in place of 404** (item 38): no code of a reading can leave the database's fence.
+- **Breaks 26 and 54 were each made twice**, once for each of their two halves, so the spec's 63 breaks are 65 runs (item 39).
+- **Two breaks, 47 and 53, were caught at first only by tests that stood before this piece.** The tests of B1-16 were made stronger and the breaks made again (`b05ad59`): "Deliberate breaks".
+
+From the brief:
+
+- **`python3` was started once on the laptop**, with an empty script, by a slip in a shell line that then changed a draft under `var/` with `perl`. It ran nothing of the project and read no file of it. Rule 2 says that nothing of the project runs on the host, and nothing did; it is said here because the brief asks for every deviation, however small.
+- **The development database of this worktree was given the books of `assoc-036` for January 2025**, by `replay_events` and `reconcile_month`, for the measurement the spec asks for (rule 11). It is this worktree's own project, and the gates begin with a reset of it.
+- **The commits are larger than "small"** in two places: the list (`0c3b2f0`) and the two reports with the files and the button (`be54533`) each landed whole with their tests, so that each commit passes.
+- **One browser test of `main` failed when it was run by hand against the world a finished gate leaves**, `zz-waits-first.spec.ts:61`, which reads Today's kinds of work: after a whole gate `assoc-003` has books and a closed month, so Today holds more. It is no finding: the gate runs that file before the close desk's month is prepared, and it passed there before and after.
+
+## Not verified
+
+- **Any browser but Chromium.** That a press saves a file was seen in Chromium, in the `e2e` service, and nowhere else. The address is given up a minute after the press for the sake of a browser that reads it late; no such browser was tried.
+- **A sheet.** No file was opened in a spreadsheet. What a sheet makes of an apostrophe before a text, of a code or a check's number that it may read as a number, and of a file with no mark before its header is the spec's known limit, not something the build saw.
+- **Paper itself.** Print was read in what Chromium computes under print media, and in two PDFs Chromium printed, which were looked at. No page was printed on a printer.
+- **A month past the real limit.** No month of 10,000 lines was built. The limit was tried at 5, with months of five, six and a thousand lines.
+- **How the two readings do under load, or on the host.** One read of each was timed on this laptop, five times. The hosted demo was not touched, and holds other months.
+- **The join with `u5`.** Its spec was read only where this spec speaks of it, and no code of it was seen.
+- **Every pair of text and ground of the new parts by a test.** The piece adds no value and no pair: the list's words are `--muted` and `--text` on `--page` and on `--surface`, and the button is the button every page has, which the contrast test holds already. The photographs were looked at.
+- **That `main`'s other browser files still pass was seen in the gate alone**, once; `board-packet.spec.ts`, which issues commands, was not run by hand.
