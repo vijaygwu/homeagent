@@ -1118,14 +1118,19 @@ test.each([
 );
 
 // protects=a second press can never carry a step out twice: the same step goes out under the key it had, so the server replays it;
-// fails_when=a step sent again has another key than the first time, or two steps share one;
+// fails_when=a step sent again has another key than the first time, also after another step was sent in between, or two steps share one;
 // no_claim=requests are stubbed; the replay itself is the action layer's.
 test("a second press sends the same key for a step", async () => {
   const { calls } = stubFetch({
+    // The desk still gives every step as pending: the answers were lost
+    // on their way, whatever the server did.
     [DESK_ROUTE]: () => json(200, desk()),
-    // The first step's answer is lost twice.
-    [APPROVE_ROUTE]: inTurn(
+    // The first step is carried out and the second one's answer is lost,
+    // on the first press and again on the second.
+    [APPROVE_ROUTE]: inTurn<[Request]>(
+      (request) => carriedOut(request, approved),
       () => noAnswer(),
+      (request) => carriedOut(request, approved),
       () => noAnswer(),
     ),
   });
@@ -1147,12 +1152,19 @@ test("a second press sends the same key for a step", async () => {
     ).toBe(false),
   );
   await press();
-  await waitFor(async () => expect(await sent(calls)).toHaveLength(2));
-  const [first, second] = await sent(calls);
-  expect(first?.payload).toEqual({ proposal_id: proposal(1) });
-  expect(second?.payload).toEqual({ proposal_id: proposal(1) });
+  await waitFor(async () => expect(await sent(calls)).toHaveLength(4));
+  const commands = await sent(calls);
+  expect(commands.map((one) => one.payload)).toEqual(
+    [1, 2, 1, 2].map((number) => ({ proposal_id: proposal(number) })),
+  );
+  // Each step under the key it had the first time, and the two steps
+  // under two keys.
+  const [first, second, firstAgain, secondAgain] = commands;
   expect(first?.key).toBeTruthy();
-  expect(second?.key).toBe(first?.key);
+  expect(second?.key).toBeTruthy();
+  expect(first?.key).not.toBe(second?.key);
+  expect(firstAgain?.key).toBe(first?.key);
+  expect(secondAgain?.key).toBe(second?.key);
 });
 
 // protects=nothing is approved from a card that is no longer what the person saw: the desk is read once more on the press, and the steps are sent only if the card still waits with the same pending steps;

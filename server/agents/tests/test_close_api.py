@@ -11,7 +11,7 @@ import pytest
 
 from actions.tests.world import ROLES, World, table_rows
 from agents import close_api
-from agents.close_sheet import After, close_sheet
+from agents.close_sheet import After, close_sheet, close_steps
 from agents.tests.close_support import (
     AFTER_JANUARY,
     JANUARY,
@@ -572,3 +572,77 @@ def test_a_figure_a_browser_cannot_read_is_not_sent(
     response = world.client().get(_path(desk.association_id))
     assert response.status_code == 500
     assert response.json() == {"detail": "figure too large"}
+
+
+@pytest.mark.django_db
+def test_each_cause_of_out_of_date_alone(world: World) -> None:
+    """protects=a card is out of date for each of the four causes the rule
+    names, also when the other three do not hold;
+    fails_when=`preparation_state` gives `waiting` for a month that is not
+    the sheet's, for a sheet that is not ready, for another hash, or for
+    other pending steps, each with everything else as it was prepared;
+    no_claim=the rule is called with a sheet the test changed in one
+    place; a sheet that is not ready gives no step, so that cause is never
+    alone in the product, and is held here with the steps differing too.
+    """
+    desk = build_desk(world)
+    desk.prepare()
+    (preparation,) = preparations(desk.association_id)
+    sheet = desk.sheet()
+    steps = [
+        (proposal.command_name, proposal.payload, proposal.status)
+        for proposal in proposals_of(preparation)
+    ]
+
+    def state(**changed: Any) -> str:
+        given: dict[str, Any] = {
+            "period_id": preparation.period_id,
+            "figures_sha256": preparation.figures_sha256,
+            "steps": steps,
+            "sheet": sheet,
+            **changed,
+        }
+        return close_api.preparation_state("prepared", **given)
+
+    assert state() == "waiting"
+
+    # The month is no longer the sheet's: January of another association
+    # has the same name, so the hash and the steps are as they were.
+    january_elsewhere = build_desk(world).period()
+    assert january_elsewhere.id != preparation.period_id
+    moved = dataclasses.replace(sheet, period=january_elsewhere)
+    assert moved.figures_sha256 == preparation.figures_sha256
+    assert close_steps(moved) == close_steps(sheet)
+    assert state(sheet=moved) == "changed"
+    assert state(sheet=dataclasses.replace(sheet, period=None)) == "changed"
+
+    # The sheet is not ready, with the hash as it was.
+    not_ready = dataclasses.replace(sheet, readiness="not_ended")
+    assert not_ready.figures_sha256 == preparation.figures_sha256
+    assert state(sheet=not_ready) == "changed"
+
+    # Another hash, with the month ready and the steps as they were.
+    assert state(figures_sha256="0" * 64) == "changed"
+
+    # Other pending steps, with the hash as it was: one step fewer, one
+    # with another payload, and two in the other order.
+    assert state(steps=steps[1:]) == "changed"
+    other_line = (steps[1][0], {"bank_line_id": str(UUID(int=9))}, "pending")
+    assert state(steps=[steps[0], other_line, *steps[2:]]) == "changed"
+    assert state(steps=[steps[1], steps[0], *steps[2:]]) == "changed"
+    # A step that is approved is not among those compared.
+    approved = [(steps[0][0], steps[0][1], "approved"), *steps[1:]]
+    assert state(steps=approved) == "changed"
+
+    # The three states that come before: a month that needs a person,
+    # every step approved, and a step rejected, whatever the sheet says.
+    assert (
+        close_api.preparation_state(
+            "needs_person", preparation.period_id, None, [], moved
+        )
+        == "needs_person"
+    )
+    closed = [(command, payload, "approved") for command, payload, _ in steps]
+    assert state(steps=closed, sheet=moved) == "closed"
+    rejected = [*steps[:-1], (steps[-1][0], steps[-1][1], "rejected")]
+    assert state(steps=rejected, sheet=moved) == "not_used"

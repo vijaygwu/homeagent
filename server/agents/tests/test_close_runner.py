@@ -66,6 +66,12 @@ def _set_level(
     executed("set_autonomy_level", payload, world.admin)
 
 
+def _never_reached(*args: Any, **options: Any) -> Any:
+    """Stands in for the runner's work on one association where a run must
+    stop before it gets there."""
+    raise AssertionError("an association was looked at")
+
+
 def _proposals(association_id: UUID) -> list[Proposal]:
     """The proposals of the four commands for an association, oldest first."""
     return list(
@@ -366,14 +372,17 @@ def test_an_association_at_off_waits_and_nothing_is_written(
 
 
 @pytest.mark.django_db
-def test_auto_anywhere_stops_the_run_before_a_call(world: World) -> None:
+def test_auto_anywhere_stops_the_run_before_a_call(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """protects=the agent refuses to run where one of its commands would be
     carried out for it, and a level that can never carry a bank's item out
     does not stop it;
     fails_when=a run starts while `match_bank_statement`,
     `reconcile_bank_account` or `close_period` is at `auto` for the company
-    or for any association, or anything is written by it; or a stored
-    `auto` for `record_bank_item` stops the run or carries the item out;
+    or for any association, an association is looked at before the run
+    stops, or anything is written by it; or a stored `auto` for
+    `record_bank_item` stops the run or carries the item out;
     no_claim=the levels are set by the admin through the command, and the
     stored `auto` of `record_bank_item` by a row written around it.
     """
@@ -387,6 +396,11 @@ def test_auto_anywhere_stops_the_run_before_a_call(world: World) -> None:
             before = table_counts()
             with pytest.raises(RunStopped, match=f"the level of {command} is auto"):
                 prepare_closes(company_id, today=AFTER_JANUARY)
+            # The run stops before any association is looked at.
+            with monkeypatch.context() as patch:
+                patch.setattr(close, "prepare_month", _never_reached)
+                with pytest.raises(RunStopped, match="the close agent only proposes"):
+                    prepare_closes(company_id, today=AFTER_JANUARY)
             with pytest.raises(RunStopped, match="the close agent only proposes"):
                 desk.prepare()
             # Handed the month with the run not to be stopped, as the seed

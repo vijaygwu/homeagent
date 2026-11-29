@@ -28,7 +28,6 @@ from agents.close_sheet import (
     BY_RULE,
     MATCH_COMMAND,
     MATCHED,
-    READY,
     RECONCILE_COMMAND,
     RECORD_COMMAND,
     TO_RECORD,
@@ -218,6 +217,10 @@ def preparation_state(
     are not the pending steps, by command and payload, in order; `waiting`
     otherwise, since what is left of it is what the runner would prepare
     now.
+
+    A sheet that is not `ready` gives no step, so it is out of date by the
+    last of the four comparisons, and needs none of its own: at least one
+    step is pending here.
     """
     if outcome == "needs_person":
         return NEEDS_PERSON
@@ -233,7 +236,6 @@ def preparation_state(
     if (
         sheet.period is None
         or sheet.period.id != period_id
-        or sheet.readiness != READY
         or sheet.figures_sha256 != figures_sha256
         or now != pending
     ):
