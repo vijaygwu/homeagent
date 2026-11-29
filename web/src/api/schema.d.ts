@@ -13,7 +13,9 @@ export interface paths {
         };
         /**
          * List Agent Runs
-         * @description The runs of the company's agents, newest first, one page at a time.
+         * @description The runs of the company's agents, of every kind together, newest
+         *     first by the time the row was written and then by its id, one page at a
+         *     time. The number of queries does not grow with the runs.
          */
         get: operations["agents_api_list_agent_runs"];
         put?: never;
@@ -33,8 +35,9 @@ export interface paths {
         };
         /**
          * Get Agent Run
-         * @description One run, with its steps and its trail. An id of another shape, a run
-         *     of another company and an id that is no run's all answer 404.
+         * @description One run, with its steps and its trail. An id of another shape, the
+         *     id of a row of another kind's table, a run of another company and an
+         *     id that is no run's all answer 404.
          */
         get: operations["agents_api_get_agent_run"];
         put?: never;
@@ -1867,21 +1870,21 @@ export interface components {
         };
         /** AgentRunDetailOut */
         AgentRunDetailOut: {
-            agent: components["schemas"]["RunAgentOut"];
+            agent: components["schemas"]["RunAgentOut"] | null;
             /** Id */
             id: string;
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "invoice_coding";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft";
             /** Model */
             model: string;
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending";
             /** Prompt Version */
             prompt_version: string;
             /** Started At */
@@ -1890,7 +1893,8 @@ export interface components {
             steps: components["schemas"]["RunStepOut"][];
             /** Trail */
             trail: components["schemas"]["RunTrailEntryOut"][];
-            trigger: components["schemas"]["RunTriggerOut"];
+            /** Trigger */
+            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"];
         };
         /** AgentRunListParams */
         AgentRunListParams: {
@@ -1904,23 +1908,23 @@ export interface components {
         };
         /** AgentRunOut */
         AgentRunOut: {
-            agent: components["schemas"]["RunAgentOut"];
+            agent: components["schemas"]["RunAgentOut"] | null;
             /** Id */
             id: string;
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "invoice_coding";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending";
             /** Started At */
             started_at: string;
             /** Subject */
-            subject: string | null;
+            subject: string | string[] | null;
         };
         /** AgentRunPage */
         AgentRunPage: {
@@ -5467,10 +5471,65 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * RunEmailTriggerOut
+         * @description What set an invoice coding off: an email.
+         */
+        RunEmailTriggerOut: {
+            /** From Address */
+            from_address: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "invoice_email";
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /** Subject */
+            subject: string | null;
+        };
+        /**
+         * RunMonthTriggerOut
+         * @description What set a drafted report off: a closed month of an association.
+         */
+        RunMonthTriggerOut: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "closed_month";
+            /** Period */
+            period: string;
+        };
+        /**
+         * RunQuestionnaireTriggerOut
+         * @description What set a questionnaire's draft off: a lender's questionnaire
+         *     about one home.
+         */
+        RunQuestionnaireTriggerOut: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "lender_questionnaire";
+            /** Lender Name */
+            lender_name: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            unit: components["schemas"]["QuestionnaireUnitOut"];
+        };
         /** RunStepOut */
         RunStepOut: {
             /** Result */
-            result: string | (string | number)[] | null;
+            result: string | number | (string | number)[] | null;
             /**
              * State
              * @enum {string}
@@ -5480,7 +5539,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -5495,23 +5554,6 @@ export interface components {
              * @enum {string}
              */
             outcome: "executed" | "proposed" | "held_over_cap" | "blocked_off" | "denied_permission" | "rejected_invalid" | "failed";
-        };
-        /** RunTriggerOut */
-        RunTriggerOut: {
-            /** From Address */
-            from_address: string;
-            /**
-             * Kind
-             * @constant
-             */
-            kind: "invoice_email";
-            /**
-             * Received Date
-             * Format: date
-             */
-            received_date: string;
-            /** Subject */
-            subject: string | null;
         };
         /**
          * SectionSourcePayload
@@ -5800,9 +5842,11 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports";
             /** Period */
             period: string | null;
+            /** Questionnaire Id */
+            questionnaire_id: string | null;
             /** Status */
             status: ("open" | "approved") | null;
         };

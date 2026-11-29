@@ -90,6 +90,7 @@ def target(page: str, **fields: Any) -> dict[str, Any]:
         "period": None,
         "bank_account_id": None,
         "status": None,
+        "questionnaire_id": None,
         **{name: _text(value) for name, value in fields.items()},
     }
 

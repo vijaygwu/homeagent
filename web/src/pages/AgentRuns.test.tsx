@@ -2,12 +2,25 @@
 // what the list and one run show of the answers of GET /api/agent-runs and
 // GET /api/agent-runs/{id}, in the words the spec gives, and their place
 // in the shell.
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  KIND_TEXT as REPORT_KIND_TEXT,
+  STATE_PILL as REPORT_PILL,
+  STATE_TEXT as REPORT_TEXT,
+} from "./BoardReports";
+import {
+  STATUS_PILL as INBOX_PILL,
+  STATUS_TEXT as INBOX_TEXT,
+} from "./InvoiceInbox";
+import {
+  STATUS_PILL as QUESTIONNAIRE_PILL,
+  STATUS_TEXT as QUESTIONNAIRE_TEXT,
+} from "./Questionnaires";
 
 type RunItem = components["schemas"]["AgentRunOut"];
 type Run = components["schemas"]["AgentRunDetailOut"];
@@ -485,7 +498,10 @@ test.each<[string, Partial<Run>, (string | null)[][], string, string]>([
   expect(steps).toHaveLength(fields.steps?.length ?? 0);
   const outcome = main.querySelector(".run-trigger")?.nextElementSibling;
   expect([outcome?.textContent, outcome?.className]).toEqual([words, pill]);
-  if (fields.trigger?.subject === null) {
+  if (
+    fields.trigger?.kind === "invoice_email" &&
+    fields.trigger.subject === null
+  ) {
     expect(main.querySelector(".run-trigger-subject")?.textContent).toBe(
       "(no subject)",
     );
@@ -609,4 +625,711 @@ test("a row of the list opens its run, and Agents leads back", async () => {
     await within(main).findByRole("link", { name: "Invoice DEMO-0001" }),
   ).toBeTruthy();
   expect(main.querySelector("table.run-steps")).toBeNull();
+});
+
+// --- The runs of the two newer agents (docs/specs/
+// c1-agents-in-view-and-small-repairs.md, C1-9 and C1-10) ---------------
+
+const LENDER_AGENT = {
+  id: "01960000-0000-7000-8000-0000000000e2",
+  name: "Lender questionnaire agent",
+};
+const REPORT_AGENT = {
+  id: "01960000-0000-7000-8000-0000000000e3",
+  name: "Board report agent",
+};
+const ANSWERS_ID = "questionnaire-draft:01960000-0000-7000-8000-0000000000f4";
+const REPORT_ID = "board-report-draft:01960000-0000-7000-8000-0000000000f5";
+const TAYLOR = {
+  id: "01960000-0000-7000-8000-0000000000a1",
+  name: "Taylor Homeowners Association",
+};
+
+/** A run's id of a kind, numbered so that each is another's. */
+function runId(kind: RunItem["kind"], number: number): string {
+  return `${kind.replaceAll("_", "-")}:01960000-0000-7000-8000-00000000${String(number).padStart(4, "0")}`;
+}
+
+// Each of the eleven pairs of a kind and an outcome, with the words and
+// the pill the spec's table gives it, written out here.
+const PAIRS: [RunItem["kind"], RunItem["outcome"], string, string][] = [
+  ["invoice_coding", "proposed", "Proposed", "pill blue"],
+  ["invoice_coding", "needs_person", "Needs a person", "pill amber"],
+  ["invoice_coding", "approved", "Approved", "pill green"],
+  ["invoice_coding", "rejected", "Rejected", "pill grey"],
+  ["questionnaire_draft", "drafted", "Drafted", "pill blue"],
+  ["questionnaire_draft", "needs_person", "Needs a person", "pill amber"],
+  ["questionnaire_draft", "finalized", "Finalized", "pill green"],
+  ["board_report_draft", "pending", "Waiting", "pill amber"],
+  ["board_report_draft", "approved", "Made as drafted", "pill green"],
+  ["board_report_draft", "rejected", "Not used", "pill grey"],
+  ["board_report_draft", "needs_person", "Needs a person", "pill amber"],
+];
+
+// What a run of each kind is listed with: its agent, what the server sends
+// as its subject, and the subject as the page words it.
+const LISTED_AS: Record<
+  RunItem["kind"],
+  { agent: RunItem["agent"]; subject: RunItem["subject"]; words: string }
+> = {
+  invoice_coding: {
+    agent: AGENT,
+    subject: "Invoice DEMO-0001",
+    words: "Invoice DEMO-0001",
+  },
+  questionnaire_draft: {
+    agent: LENDER_AGENT,
+    subject: ["Larkmoor Home Loans", "Taylor Homeowners Association"],
+    words: "Larkmoor Home Loans · Taylor Homeowners Association",
+  },
+  board_report_draft: {
+    agent: REPORT_AGENT,
+    subject: ["Taylor Homeowners Association", "2025-01"],
+    words: "Taylor Homeowners Association · 2025-01",
+  },
+};
+
+// protects=C1-9: the Agents page lists what every agent did: each run with its agent's name, what it worked on as the link to the run, and what came of it in the words and the pill its agent's own page gives that state;
+// fails_when=a run of a new kind is listed with no agent's name, with a subject that is not the two values with " · " between them, with a link that leads elsewhere than its run, or with other words or another pill than the spec's table gives one of the eleven pairs of a kind and an outcome; a run that names no agent has a name in its cell; or a new outcome's words or pill differ from the constant its agent's own page exports;
+// no_claim=the answer is stubbed: one run for each pair, and the last with no agent; the colours of the classes are the style sheet's.
+test("the list shows the runs of every kind with their agents' own words and pills", async () => {
+  const items = PAIRS.map(([kind, outcome], index) =>
+    listed({
+      id: runId(kind, index + 1),
+      kind,
+      outcome,
+      agent: LISTED_AS[kind].agent,
+      subject: LISTED_AS[kind].subject,
+    }),
+  );
+  // The last, a month that needs a person in a company with no agent of
+  // the report runner's name: it names none.
+  const last = items.at(-1) as RunItem;
+  last.agent = null;
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () => json(200, { items, next_cursor: null }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findAllByText(LISTED_AS.questionnaire_draft.words);
+
+  const table = main.querySelector("table.runs");
+  expect(headingsOf(table)).toEqual(["Agent", "Subject", "Outcome", "When"]);
+  expect(rowsOf(table)).toEqual(
+    PAIRS.map(([kind, , words], index) => [
+      index === PAIRS.length - 1 ? "" : (LISTED_AS[kind].agent?.name ?? ""),
+      LISTED_AS[kind].words,
+      words,
+      "2026-12-01 17:03:11 UTC",
+    ]),
+  );
+  // The agents' names, as the server sent them, and the one empty cell.
+  expect(rowsOf(table).map((row) => row[0])).toEqual([
+    ...Array(4).fill("Invoice agent"),
+    ...Array(3).fill("Lender questionnaire agent"),
+    ...Array(3).fill("Board report agent"),
+    "",
+  ]);
+  expect(
+    table?.querySelector("tbody tr:last-child td")?.childNodes,
+  ).toHaveLength(0);
+  // The subject is the link to the run, and the only link of its row.
+  expect(
+    within(main)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual(
+    PAIRS.map(([kind], index) => [
+      LISTED_AS[kind].words,
+      `/agents/${runId(kind, index + 1)}`,
+    ]),
+  );
+  // The outcome: a pill that holds the state and nothing else.
+  const pills = Array.from(main.querySelectorAll("td:nth-child(3)")).map(
+    (cell) => {
+      expect(cell.children).toHaveLength(1);
+      return [
+        cell.firstElementChild?.textContent,
+        cell.firstElementChild?.className,
+      ];
+    },
+  );
+  expect(pills).toEqual(PAIRS.map(([, , words, pill]) => [words, pill]));
+
+  // One place: a new kind's words and pill are its agent's own page's.
+  for (const [index, [kind, outcome]] of PAIRS.entries()) {
+    const [words, pill] = pills[index] ?? [];
+    if (kind === "questionnaire_draft") {
+      const state = outcome as keyof typeof QUESTIONNAIRE_TEXT;
+      expect(words).toBe(QUESTIONNAIRE_TEXT[state]);
+      expect(pill).toBe(QUESTIONNAIRE_PILL[state]);
+    } else if (kind === "board_report_draft") {
+      const state = outcome as keyof typeof REPORT_TEXT;
+      expect(words).toBe(REPORT_TEXT[state]);
+      expect(pill).toBe(REPORT_PILL[state]);
+    } else {
+      const state = outcome as keyof typeof INBOX_TEXT;
+      expect(words).toBe(INBOX_TEXT[state]);
+      expect(pill).toBe(INBOX_PILL[state]);
+    }
+  }
+});
+
+/** A run of a questionnaire's draft, approved and finalized, unless
+ * `fields` say otherwise. */
+function answersRun(fields: Partial<Run> = {}): Run {
+  return {
+    id: ANSWERS_ID,
+    kind: "questionnaire_draft",
+    agent: LENDER_AGENT,
+    outcome: "finalized",
+    trigger: {
+      kind: "lender_questionnaire",
+      lender_name: "Larkmoor Home Loans",
+      received_date: "2025-03-10",
+      association: TAYLOR,
+      unit: { id: "01960000-0000-7000-8000-0000000000b7", label: "101" },
+    },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: "2026-12-01T17:03:11.482913Z",
+    steps: [
+      { task: "read_questions", result: 5, state: "done" },
+      { task: "read_figures", result: "2025-02", state: "done" },
+      { task: "draft_answers", result: [3, 1, 1, 0], state: "done" },
+      {
+        task: "propose_answers",
+        result: ["manager1@example.com", "2026-12-02"],
+        state: "flagged",
+      },
+      {
+        task: "finalize_answers",
+        result: ["manager1@example.com", "2026-12-02"],
+        state: "done",
+      },
+    ],
+    trail: [
+      {
+        occurred_at: "2026-12-01T17:03:11.100000Z",
+        actor_label: "Lender questionnaire agent",
+        command_name: "finalize_lender_questionnaire",
+        outcome: "proposed",
+      },
+      {
+        occurred_at: "2026-12-01T17:03:11.200000Z",
+        actor_label: "system",
+        command_name: "log_questionnaire_draft",
+        outcome: "executed",
+      },
+      {
+        occurred_at: "2026-12-02T09:15:00.000000Z",
+        actor_label: "manager1@example.com",
+        command_name: "reject_proposal",
+        outcome: "executed",
+      },
+    ],
+    ...fields,
+  };
+}
+
+/** A run of a drafted report that waits, unless `fields` say otherwise. */
+function reportRun(fields: Partial<Run> = {}): Run {
+  return {
+    id: REPORT_ID,
+    kind: "board_report_draft",
+    agent: REPORT_AGENT,
+    outcome: "pending",
+    trigger: { kind: "closed_month", association: TAYLOR, period: "2025-01" },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: "2026-12-01T17:03:11.482913Z",
+    steps: [
+      { task: "read_figures", result: "2025-01", state: "done" },
+      {
+        task: "write_report",
+        result: [
+          "cash",
+          "result",
+          "over_budget",
+          "over_budget",
+          "owners",
+          "bills_waiting",
+        ],
+        state: "done",
+      },
+      { task: "propose_packet", result: null, state: "waiting" },
+    ],
+    trail: [
+      {
+        occurred_at: "2026-12-01T17:03:11.100000Z",
+        actor_label: "Board report agent",
+        command_name: "make_board_packet",
+        outcome: "proposed",
+      },
+      {
+        occurred_at: "2026-12-01T17:03:11.200000Z",
+        actor_label: "system",
+        command_name: "log_board_report_draft",
+        outcome: "executed",
+      },
+    ],
+    ...fields,
+  };
+}
+
+/** Draw one run's page from a stubbed answer, and wait for its steps. */
+async function drawRun(shown: Run): Promise<HTMLElement> {
+  stubFetch({
+    ...SESSION,
+    [`GET ${runPath(shown.id)}`]: () => json(200, shown),
+  });
+  renderAt(`/agents/${shown.id}`, <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Worked out from what the agent recorded.");
+  return main;
+}
+
+/** The lines of the tinted box, and the outcome's pill after it. */
+function boxOf(main: HTMLElement) {
+  const box = main.querySelector(".run-trigger") as HTMLElement;
+  const outcome = box.nextElementSibling;
+  return {
+    lines: Array.from(box.children).map((line) => line.textContent),
+    outcome: [outcome?.tagName, outcome?.textContent, outcome?.className],
+  };
+}
+
+// protects=C1-10: the run of a questionnaire's draft says who ran, that a lender's questionnaire was taken in, from whom, when and for which home, what came of it, each thing the record shows with its state in words, and the commands that were part of it;
+// fails_when=the agent's name, a line of the box, the outcome's pill, a task's or a result's words, a state's word, the line under the steps or a row of the trail is missing, reworded or out of order; a count of answers set aside is shown where none was; or a rejected proposal reads as approved;
+// no_claim=the answer is stubbed: a draft a person finalized with changes; the colours of the classes are the style sheet's.
+test("a questionnaire draft's run shows its box, its steps and its trail", async () => {
+  const main = await drawRun(answersRun());
+
+  expect(main.textContent).toBe(
+    [
+      "Agents",
+      "Lender questionnaire agent",
+      "A lender's questionnaire was taken in",
+      "From Larkmoor Home Loans · 2025-03-10",
+      "Taylor Homeowners Association · 101",
+      "Finalized",
+      "TaskResult",
+      "Done Read the questions",
+      "5 questions",
+      "Done Read the month's figures",
+      "2025-02",
+      "Done Draft the answers",
+      "3 Supported · 1 Needs confirmation · 1 Not found",
+      "Needs a person Propose the answers",
+      "Rejected by manager1@example.com on 2026-12-02",
+      "Done Finalize the answers",
+      "Finalized by manager1@example.com on 2026-12-02",
+      "Worked out from what the agent recorded.",
+      "Trail",
+      "WhenWhoCommandOutcome",
+      "2026-12-01 17:03:11 UTC",
+      "Lender questionnaire agent",
+      "finalize_lender_questionnaire",
+      "proposed",
+      "2026-12-01 17:03:11 UTC",
+      "system",
+      "log_questionnaire_draft",
+      "executed",
+      "2026-12-02 09:15:00 UTC",
+      "manager1@example.com",
+      "reject_proposal",
+      "executed",
+    ].join(""),
+  );
+  expect(
+    within(main).getByRole("heading", {
+      level: 2,
+      name: "Lender questionnaire agent",
+    }),
+  ).toBeTruthy();
+  expect(boxOf(main)).toEqual({
+    lines: [
+      "A lender's questionnaire was taken in",
+      "From Larkmoor Home Loans · 2025-03-10",
+      "Taylor Homeowners Association · 101",
+    ],
+    outcome: ["P", "Finalized", "pill green"],
+  });
+  expect(shownSteps(main).map((row) => row[3])).toEqual([
+    "step done",
+    "step done",
+    "step done",
+    "step flagged",
+    "step done",
+  ]);
+  // Nothing is done from here: the page has no link and no button.
+  expect(within(main).queryAllByRole("link")).toEqual([]);
+  expect(within(main).queryAllByRole("button")).toEqual([]);
+});
+
+// protects=C1-10: the run of a drafted report says who ran, that a month was closed and whose, what came of it, the statements the report holds in the drafted reports' own words, and whether its packet waits;
+// fails_when=the agent's name, a line of the box, the outcome's pill, a task's or a result's words, a state's word or a row of the trail is missing, reworded or out of order, or a kind of statement is shown as the server names it;
+// no_claim=the answer is stubbed: a draft whose packet waits.
+test("a drafted report's run shows its box, its steps and its trail", async () => {
+  const main = await drawRun(reportRun());
+
+  expect(main.textContent).toBe(
+    [
+      "Agents",
+      "Board report agent",
+      "A month was closed",
+      "Taylor Homeowners Association · 2025-01",
+      "Waiting",
+      "TaskResult",
+      "Done Read the month's figures",
+      "2025-01",
+      "Done Write the report",
+      "Cash · Result · Over budget · Over budget · Owners · Bills waiting",
+      "Waiting Propose the packet",
+      "Waiting for a person",
+      "Worked out from what the agent recorded.",
+      "Trail",
+      "WhenWhoCommandOutcome",
+      "2026-12-01 17:03:11 UTC",
+      "Board report agent",
+      "make_board_packet",
+      "proposed",
+      "2026-12-01 17:03:11 UTC",
+      "system",
+      "log_board_report_draft",
+      "executed",
+    ].join(""),
+  );
+  expect(boxOf(main)).toEqual({
+    lines: ["A month was closed", "Taylor Homeowners Association · 2025-01"],
+    outcome: ["P", "Waiting", "pill amber"],
+  });
+  expect(shownSteps(main).map((row) => row[3])).toEqual([
+    "step done",
+    "step done",
+    "step waiting",
+  ]);
+  // A kind of statement is worded as the drafted reports word it.
+  expect(shownSteps(main)[1]?.[2]).toBe(
+    [
+      REPORT_KIND_TEXT.cash,
+      REPORT_KIND_TEXT.result,
+      REPORT_KIND_TEXT.over_budget,
+      REPORT_KIND_TEXT.over_budget,
+      REPORT_KIND_TEXT.owners,
+      REPORT_KIND_TEXT.bills_waiting,
+    ].join(" · "),
+  );
+});
+
+// protects=C1-10: every step a run of either new kind can hold is shown with its task's words, what it established in words and its state's word, whichever way the draft went;
+// fails_when=one question is written "1 questions", a count of answers set aside is left out above zero or shown at zero, a proposal that waits reads as decided or a decided one as waiting, an approval reads as a rejection, who finalized is shown as the server names the system or an agent, a kind of statement is left out, or a reason is not shown;
+// no_claim=the answers are stubbed, one for each way a draft can go; the steps of the two tests above are not drawn again.
+test.each<[string, Run, (string | null)[][], string, string]>([
+  [
+    "a questionnaire's draft that waits, with one answer set aside",
+    answersRun({
+      outcome: "drafted",
+      steps: [
+        { task: "read_questions", result: 1, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+        { task: "draft_answers", result: [0, 0, 0, 1], state: "flagged" },
+        { task: "propose_answers", result: null, state: "waiting" },
+      ],
+    }),
+    [
+      ["Done", "Done Read the questions", "1 question", "step done"],
+      ["Done", "Done Read the month's figures", "2025-02", "step done"],
+      [
+        "Needs a person",
+        "Needs a person Draft the answers",
+        "0 Supported · 0 Needs confirmation · 0 Not found · 1 with no usable answer",
+        "step flagged",
+      ],
+      [
+        "Waiting",
+        "Waiting Propose the answers",
+        "Waiting for a person",
+        "step waiting",
+      ],
+    ],
+    "Drafted",
+    "pill blue",
+  ],
+  [
+    "a questionnaire's draft that was approved",
+    answersRun({
+      steps: [
+        { task: "read_questions", result: 12, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+        { task: "draft_answers", result: [7, 2, 1, 2], state: "flagged" },
+        {
+          task: "propose_answers",
+          result: ["manager1@example.com", "2026-12-02"],
+          state: "done",
+        },
+        {
+          task: "finalize_answers",
+          result: ["manager1@example.com", "2026-12-02"],
+          state: "done",
+        },
+      ],
+    }),
+    [
+      ["Done", "Done Read the questions", "12 questions", "step done"],
+      ["Done", "Done Read the month's figures", "2025-02", "step done"],
+      [
+        "Needs a person",
+        "Needs a person Draft the answers",
+        "7 Supported · 2 Needs confirmation · 1 Not found · 2 with no usable answer",
+        "step flagged",
+      ],
+      [
+        "Done",
+        "Done Propose the answers",
+        "Approved by manager1@example.com on 2026-12-02",
+        "step done",
+      ],
+      [
+        "Done",
+        "Done Finalize the answers",
+        "Finalized by manager1@example.com on 2026-12-02",
+        "step done",
+      ],
+    ],
+    "Finalized",
+    "pill green",
+  ],
+  [
+    "a questionnaire's draft that needs a person, finalized by the system",
+    answersRun({
+      steps: [
+        { task: "read_questions", result: 2, state: "done" },
+        { task: "read_figures", result: "2025-01", state: "done" },
+        {
+          task: "draft_questionnaire",
+          result: "The model refused to answer for this questionnaire.",
+          state: "flagged",
+        },
+        {
+          task: "finalize_answers",
+          result: ["system", "2026-12-03"],
+          state: "done",
+        },
+      ],
+    }),
+    [
+      ["Done", "Done Read the questions", "2 questions", "step done"],
+      ["Done", "Done Read the month's figures", "2025-01", "step done"],
+      [
+        "Needs a person",
+        "Needs a person Draft the questionnaire",
+        "The model refused to answer for this questionnaire.",
+        "step flagged",
+      ],
+      [
+        "Done",
+        "Done Finalize the answers",
+        "Finalized by the system on 2026-12-03",
+        "step done",
+      ],
+    ],
+    "Finalized",
+    "pill green",
+  ],
+  [
+    "a questionnaire's draft that an agent finalized, were one ever to",
+    answersRun({
+      outcome: "needs_person",
+      steps: [
+        { task: "read_questions", result: 2, state: "done" },
+        { task: "read_figures", result: "2025-01", state: "done" },
+        {
+          task: "finalize_answers",
+          result: ["agent", "2026-12-03"],
+          state: "done",
+        },
+      ],
+    }),
+    [
+      ["Done", "Done Read the questions", "2 questions", "step done"],
+      ["Done", "Done Read the month's figures", "2025-01", "step done"],
+      [
+        "Done",
+        "Done Finalize the answers",
+        "Finalized by an agent on 2026-12-03",
+        "step done",
+      ],
+    ],
+    "Needs a person",
+    "pill amber",
+  ],
+  [
+    "a drafted report whose packet was made as drafted",
+    reportRun({
+      outcome: "approved",
+      steps: [
+        { task: "read_figures", result: "2025-12", state: "done" },
+        { task: "write_report", result: ["cash", "owners"], state: "done" },
+        {
+          task: "propose_packet",
+          result: ["accountant1@example.com", "2026-12-04"],
+          state: "done",
+        },
+      ],
+    }),
+    [
+      ["Done", "Done Read the month's figures", "2025-12", "step done"],
+      ["Done", "Done Write the report", "Cash · Owners", "step done"],
+      [
+        "Done",
+        "Done Propose the packet",
+        "Approved by accountant1@example.com on 2026-12-04",
+        "step done",
+      ],
+    ],
+    "Made as drafted",
+    "pill green",
+  ],
+  [
+    "a drafted report that was not used",
+    reportRun({
+      outcome: "rejected",
+      steps: [
+        { task: "read_figures", result: "2025-01", state: "done" },
+        { task: "write_report", result: ["cash"], state: "done" },
+        {
+          task: "propose_packet",
+          result: ["manager1@example.com", "2026-12-05"],
+          state: "flagged",
+        },
+      ],
+    }),
+    [
+      ["Done", "Done Read the month's figures", "2025-01", "step done"],
+      ["Done", "Done Write the report", "Cash", "step done"],
+      [
+        "Needs a person",
+        "Needs a person Propose the packet",
+        "Rejected by manager1@example.com on 2026-12-05",
+        "step flagged",
+      ],
+    ],
+    "Not used",
+    "pill grey",
+  ],
+  [
+    "a month that needs a person",
+    reportRun({
+      outcome: "needs_person",
+      steps: [
+        { task: "read_figures", result: "2025-04", state: "done" },
+        {
+          task: "draft_report",
+          result: "The model refused to write this month's report.",
+          state: "flagged",
+        },
+      ],
+      trail: [],
+    }),
+    [
+      ["Done", "Done Read the month's figures", "2025-04", "step done"],
+      [
+        "Needs a person",
+        "Needs a person Draft the report",
+        "The model refused to write this month's report.",
+        "step flagged",
+      ],
+    ],
+    "Needs a person",
+    "pill amber",
+  ],
+])("%s is shown step by step", async (_, shown, rows, words, pill) => {
+  const main = await drawRun(shown);
+  expect(shownSteps(main).map((row) => row.slice(0, 4))).toEqual(rows);
+  // The sign of each row is its state's.
+  expect(shownSteps(main).map((row) => row[4])).toEqual(
+    rows.map((row) => row[3]?.replace("step ", "step-sign ")),
+  );
+  expect(boxOf(main).outcome).toEqual(["P", words, pill]);
+});
+
+// protects=C1-10: a run that names no agent has no second heading, and what the server sends for a run of a new kind is shown as text;
+// fails_when=a run with no agent draws an empty heading or another's name, or markup in a lender's name, an association's name, a home's label or a reason is drawn as markup;
+// no_claim=the answers are stubbed; nothing in the page sets HTML, which the test of the three pages' sources holds as well.
+test("a run with no agent has no second heading, and a new kind's words are shown as text", async () => {
+  const first = await drawRun(
+    reportRun({
+      agent: null,
+      outcome: "needs_person",
+      trigger: {
+        kind: "closed_month",
+        association: { ...TAYLOR, name: "<i>Taylor</i> Association" },
+        period: "2025-01",
+      },
+      steps: [
+        { task: "read_figures", result: "2025-01", state: "done" },
+        { task: "draft_report", result: "<b>too large</b>", state: "flagged" },
+      ],
+      trail: [],
+    }),
+  );
+  // The title, and then the box: no heading of level 2 between them.
+  expect(within(first).queryAllByRole("heading", { level: 2 })).toEqual([]);
+  expect(first.querySelector("h1")?.nextElementSibling?.className).toBe(
+    "run-trigger",
+  );
+  expect(first.textContent).toBe(
+    [
+      "Agents",
+      "A month was closed",
+      "<i>Taylor</i> Association · 2025-01",
+      "Needs a person",
+      "TaskResult",
+      "Done Read the month's figures",
+      "2025-01",
+      "Needs a person Draft the report",
+      "<b>too large</b>",
+      "Worked out from what the agent recorded.",
+      "Trail",
+      "WhenWhoCommandOutcome",
+    ].join(""),
+  );
+  expect(first.querySelector("b, i")).toBeNull();
+  cleanup();
+  const { queryClient } = await import("../api/client");
+  queryClient.clear();
+
+  const second = await drawRun(
+    answersRun({
+      outcome: "needs_person",
+      trigger: {
+        kind: "lender_questionnaire",
+        lender_name: "<b>Larkmoor</b> Home Loans",
+        received_date: "2025-03-10",
+        association: TAYLOR,
+        unit: { id: "01960000-0000-7000-8000-0000000000b7", label: "<i>1</i>" },
+      },
+      steps: [
+        { task: "read_questions", result: 5, state: "done" },
+        { task: "read_figures", result: "2025-02", state: "done" },
+        {
+          task: "draft_questionnaire",
+          result: "<script>alert(1)</script> and <b>more</b>",
+          state: "flagged",
+        },
+      ],
+      trail: [],
+    }),
+  );
+  expect(boxOf(second).lines).toEqual([
+    "A lender's questionnaire was taken in",
+    "From <b>Larkmoor</b> Home Loans · 2025-03-10",
+    "Taylor Homeowners Association · <i>1</i>",
+  ]);
+  expect(
+    within(second).getByText("<script>alert(1)</script> and <b>more</b>"),
+  ).toBeTruthy();
+  expect(second.querySelector("b, i, script")).toBeNull();
 });

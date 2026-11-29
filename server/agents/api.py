@@ -21,6 +21,8 @@ now, and whether the month's figures have changed since the draft.
 """
 
 import datetime
+from collections import Counter
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -41,8 +43,16 @@ from agents.models import (
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.report import AGENT_NAME as REPORT_AGENT_NAME
+from agents.report import month_label
 from agents.report_sheet import report_sheet
-from audit.api import Outcome, actor_labels, iso_utc, page_newest_first
+from audit.api import (
+    Outcome,
+    actor_labels,
+    encode_time_cursor,
+    iso_utc,
+    page_newest_first,
+)
 from audit.models import AuditEntry
 from documents.models import Document
 from ledger.api import AssociationRef, DetailOut
@@ -787,16 +797,30 @@ def questionnaire_options(
 
 # A run is one piece of work one agent did on one thing. Nothing is stored
 # for it: it is read from what the agent's own tables hold. This names the
-# kinds of run there are, so that the next agent's runs are one entry more.
-# An `invoice_coding` is one InvoiceCoding. A run's id is its kind, written
-# with hyphens, a colon and the id of the row it is read from:
-# `invoice-coding:` and the coding's id.
-RUN_KINDS = ("invoice_coding",)
+# kinds of run there are, one for each agent, so that the next agent's runs
+# are one entry more. An `invoice_coding` is one InvoiceCoding, a
+# `questionnaire_draft` one QuestionnaireDraft and a `board_report_draft`
+# one BoardReportDraft. A run's id is its kind, written with hyphens, a
+# colon and the id of the row it is read from: `invoice-coding:`,
+# `questionnaire-draft:` or `board-report-draft:`, and the row's id.
+RUN_KINDS = ("invoice_coding", "questionnaire_draft", "board_report_draft")
 
-RunKind = Literal["invoice_coding"]
-# The status of a coded email: every status but `new`.
-RunOutcome = Literal["proposed", "needs_person", "approved", "rejected"]
+RunKind = Literal["invoice_coding", "questionnaire_draft", "board_report_draft"]
+# What a run came to, in the words its agent's own endpoint has for that
+# state. A coding: the status of a coded email, every status but `new`. A
+# questionnaire's draft: the status of its questionnaire, every status but
+# `new`. A drafted report: `needs_person`, or the status of its proposal.
+RunOutcome = Literal[
+    "proposed",
+    "needs_person",
+    "approved",
+    "rejected",
+    "drafted",
+    "finalized",
+    "pending",
+]
 RunTask = Literal[
+    # Of an invoice coding.
     "read_email",
     "find_association",
     "find_vendor",
@@ -804,6 +828,17 @@ RunTask = Literal[
     "read_invoice",
     "propose_bill",
     "code_invoice",
+    # Of a questionnaire's draft.
+    "read_questions",
+    "read_figures",
+    "draft_answers",
+    "propose_answers",
+    "draft_questionnaire",
+    "finalize_answers",
+    # Of a drafted report, which has `read_figures` as well.
+    "write_report",
+    "propose_packet",
+    "draft_report",
 ]
 
 
@@ -821,9 +856,14 @@ class AgentRunOut(Schema):
     # The run's kind, a colon and the id of the row it is read from.
     id: str
     kind: RunKind
-    agent: RunAgentOut
-    # The email's subject; null when it has none.
-    subject: str | None
+    # Null for a drafted report with no proposal, in a company that has no
+    # agent of the report runner's name: a drafted report keeps no agent.
+    agent: RunAgentOut | None
+    # What the run worked on, in the order fixed for its kind. A coding:
+    # the email's subject, or null when it has none. A questionnaire's
+    # draft: the lender's name and the association's. A drafted report:
+    # the association's name and the month, written YYYY-MM.
+    subject: str | list[str] | None
     outcome: RunOutcome
     # ISO 8601 in UTC with six microsecond digits.
     started_at: str
@@ -834,7 +874,9 @@ class AgentRunPage(Schema):
     next_cursor: str | None
 
 
-class RunTriggerOut(Schema):
+class RunEmailTriggerOut(Schema):
+    """What set an invoice coding off: an email."""
+
     kind: Literal["invoice_email"]
     from_address: str
     # The email's subject; null when it has none.
@@ -842,11 +884,31 @@ class RunTriggerOut(Schema):
     received_date: datetime.date
 
 
+class RunQuestionnaireTriggerOut(Schema):
+    """What set a questionnaire's draft off: a lender's questionnaire
+    about one home."""
+
+    kind: Literal["lender_questionnaire"]
+    lender_name: str
+    received_date: datetime.date
+    association: AssociationRef
+    unit: QuestionnaireUnitOut
+
+
+class RunMonthTriggerOut(Schema):
+    """What set a drafted report off: a closed month of an association."""
+
+    kind: Literal["closed_month"]
+    association: AssociationRef
+    # Written YYYY-MM.
+    period: str
+
+
 class RunStepOut(Schema):
     # A name the page words.
     task: RunTask
     # Null, one value, or values in the order fixed for the task.
-    result: str | list[str | int] | None
+    result: str | int | list[str | int] | None
     state: Literal["done", "waiting", "flagged"]
 
 
@@ -861,9 +923,13 @@ class RunTrailEntryOut(Schema):
 class AgentRunDetailOut(Schema):
     id: str
     kind: RunKind
-    agent: RunAgentOut
+    agent: RunAgentOut | None
     outcome: RunOutcome
-    trigger: RunTriggerOut
+    # One of three shapes, told apart by its `kind`.
+    trigger: Annotated[
+        RunEmailTriggerOut | RunQuestionnaireTriggerOut | RunMonthTriggerOut,
+        Field(discriminator="kind"),
+    ]
     model: str
     prompt_version: str
     started_at: str
@@ -893,46 +959,151 @@ def _row_of_run(run_id: str) -> tuple[str, UUID] | None:
     return None
 
 
+def report_run_outcome(draft_outcome: str, proposal_status: str | None) -> str:
+    """What a drafted report has come to, as the outcome of its run:
+    `needs_person` for a month that needs a person, and otherwise the
+    status of the draft's proposal, `pending`, `approved` or `rejected`.
+    Both endpoints for runs read it from here. The drafted reports'
+    endpoint gives the same two fields apart, and its page puts them
+    together; a test holds this function to that endpoint's answer for a
+    draft in every state."""
+    if draft_outcome == "needs_person" or proposal_status is None:
+        return "needs_person"
+    return proposal_status
+
+
+# The rows a run is read from, one table for each kind.
+_RunRow = InvoiceCoding | QuestionnaireDraft | BoardReportDraft
+
+
 @router.get("/agent-runs", auth=StaffSessionAuth(), response=AgentRunPage)
 def list_agent_runs(
     request: StaffRequest, params: Query[AgentRunListParams]
 ) -> dict[str, Any]:
-    """The runs of the company's agents, newest first, one page at a time."""
-    page, next_cursor = page_newest_first(
-        InvoiceCoding.objects.all(), "created_at", params.cursor, params.limit
+    """The runs of the company's agents, of every kind together, newest
+    first by the time the row was written and then by its id, one page at a
+    time. The number of queries does not grow with the runs."""
+    # Each table's newest rows after the cursor, as many as a page holds:
+    # the page's runs are among them, whichever kinds it holds. A table
+    # that has more says so.
+    codings, more_codings = page_newest_first(
+        InvoiceCoding.objects.select_related("email"),
+        "created_at",
+        params.cursor,
+        params.limit,
     )
+    answers, more_answers = page_newest_first(
+        QuestionnaireDraft.objects.select_related("questionnaire"),
+        "created_at",
+        params.cursor,
+        params.limit,
+    )
+    reports, more_reports = page_newest_first(
+        BoardReportDraft.objects.select_related("period"),
+        "created_at",
+        params.cursor,
+        params.limit,
+    )
+    newest: list[_RunRow] = sorted(
+        [*codings, *answers, *reports],
+        key=lambda row: (row.created_at, row.id),
+        reverse=True,
+    )
+    page = newest[: params.limit]
+    # The cursor is the page's last run, of whichever kind: the next page
+    # asks each table for what stands after it.
+    left = len(newest) > len(page) or any(
+        more is not None for more in (more_codings, more_answers, more_reports)
+    )
+    next_cursor = (
+        encode_time_cursor(page[-1].created_at, page[-1].id) if left and page else None
+    )
+
     # What each run of the page is shown with, each read by id.
-    subjects = dict(
-        InboundEmail.objects.filter(
-            pk__in=[coding.email_id for coding in page]
-        ).values_list("id", "subject")
+    proposals = {
+        proposal_id: (status, agent_id)
+        for proposal_id, status, agent_id in Proposal.objects.filter(
+            pk__in=[row.proposal_id for row in page if row.proposal_id]
+        ).values_list("id", "status", "proposed_by_agent_id")
+    }
+
+    def status_of(row: _RunRow) -> str | None:
+        """The status of a row's proposal, or None when it has none."""
+        found = proposals.get(row.proposal_id) if row.proposal_id else None
+        return None if found is None else found[0]
+
+    # A drafted report keeps no agent: its proposal's, or the company's
+    # agent of the report runner's name where it has no proposal.
+    agent_ids = {
+        row.agent_id for row in page if not isinstance(row, BoardReportDraft)
+    } | {agent_id for _, agent_id in proposals.values()}
+    wanted = Q(pk__in=agent_ids)
+    if any(isinstance(row, BoardReportDraft) and not row.proposal_id for row in page):
+        wanted |= Q(name=REPORT_AGENT_NAME)
+    agents = dict(Agent.objects.filter(wanted).values_list("id", "name"))
+    by_name = {name: agent_id for agent_id, name in agents.items()}
+
+    def agent_of(row: _RunRow) -> dict[str, Any] | None:
+        agent_id: UUID | None
+        if not isinstance(row, BoardReportDraft):
+            agent_id = row.agent_id
+        elif row.proposal_id:
+            agent_id = proposals[row.proposal_id][1]
+        else:
+            agent_id = by_name.get(REPORT_AGENT_NAME)
+        return None if agent_id is None else {"id": agent_id, "name": agents[agent_id]}
+
+    associations = dict(
+        Association.objects.filter(
+            pk__in={
+                row.questionnaire.association_id
+                if isinstance(row, QuestionnaireDraft)
+                else row.association_id
+                for row in page
+                if not isinstance(row, InvoiceCoding)
+            }
+        ).values_list("id", "name")
     )
-    agents = dict(
-        Agent.objects.filter(pk__in={coding.agent_id for coding in page}).values_list(
-            "id", "name"
+    finalized = set(
+        QuestionnaireAnswerSheet.objects.filter(
+            questionnaire_id__in=[
+                row.questionnaire_id
+                for row in page
+                if isinstance(row, QuestionnaireDraft)
+            ]
+        ).values_list("questionnaire_id", flat=True)
+    )
+
+    items = []
+    for row in page:
+        subject: str | list[str] | None
+        if isinstance(row, InvoiceCoding):
+            kind = "invoice_coding"
+            subject = row.email.subject or None
+            outcome = email_status(row.outcome, status_of(row))
+        elif isinstance(row, QuestionnaireDraft):
+            kind = "questionnaire_draft"
+            subject = [
+                row.questionnaire.lender_name,
+                associations[row.questionnaire.association_id],
+            ]
+            outcome = questionnaire_status(
+                row.questionnaire_id in finalized, row.outcome, status_of(row)
+            )
+        else:
+            kind = "board_report_draft"
+            subject = [associations[row.association_id], month_label(row.period)]
+            outcome = report_run_outcome(row.outcome, status_of(row))
+        items.append(
+            {
+                "id": _run_id(kind, row.id),
+                "kind": kind,
+                "agent": agent_of(row),
+                "subject": subject,
+                "outcome": outcome,
+                "started_at": iso_utc(row.created_at),
+            }
         )
-    )
-    proposals = dict(
-        Proposal.objects.filter(
-            pk__in=[coding.proposal_id for coding in page if coding.proposal_id]
-        ).values_list("id", "status")
-    )
-    items = [
-        {
-            "id": _run_id("invoice_coding", coding.id),
-            "kind": "invoice_coding",
-            "agent": {"id": coding.agent_id, "name": agents[coding.agent_id]},
-            "subject": subjects[coding.email_id] or None,
-            "outcome": email_status(
-                coding.outcome,
-                None
-                if coding.proposal_id is None
-                else proposals.get(coding.proposal_id),
-            ),
-            "started_at": iso_utc(coding.created_at),
-        }
-        for coding in page
-    ]
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -950,6 +1121,19 @@ def _decision(proposal: Proposal) -> list[str | int] | None:
         return None
     day = proposal.decided_at.astimezone(datetime.UTC).date()
     return [email, day.isoformat()]
+
+
+def _proposal_step(task: str, proposal: Proposal) -> dict[str, Any]:
+    """The step of a run that is its proposal: it waits while the proposal
+    is pending; once the proposal is decided it says who decided and on
+    which day, and is done for an approval and flagged for a rejection."""
+    if proposal.status == "pending":
+        return {"task": task, "result": None, "state": "waiting"}
+    return {
+        "task": task,
+        "result": _decision(proposal),
+        "state": "done" if proposal.status == "approved" else "flagged",
+    }
 
 
 def _invoice_coding_steps(
@@ -992,17 +1176,8 @@ def _invoice_coding_steps(
                 ],
                 "state": "done",
             },
+            _proposal_step("propose_bill", proposal),
         ]
-        if proposal.status == "pending":
-            steps.append({"task": "propose_bill", "result": None, "state": "waiting"})
-        else:
-            steps.append(
-                {
-                    "task": "propose_bill",
-                    "result": _decision(proposal),
-                    "state": "done" if proposal.status == "approved" else "flagged",
-                }
-            )
     if coding.outcome == "needs_person":
         steps.append(
             {"task": "code_invoice", "result": coding.reason, "state": "flagged"}
@@ -1010,19 +1185,119 @@ def _invoice_coding_steps(
     return steps
 
 
-def _trail(coding: InvoiceCoding) -> list[dict[str, Any]]:
-    """Every audit entry of one coding, oldest first, each once: the two
-    calls the runner made for the email, found by the idempotency keys it
-    gives them (`agents/invoice.py`), and every entry that names the
-    coding's proposal."""
-    of_run = Q(
-        idempotency_key__in=[
-            f"invoice-agent:log:{coding.email_id}",
-            f"invoice-agent:{coding.email_id}",
+def _finalized_by(sheet: QuestionnaireAnswerSheet) -> list[str | int]:
+    """Who finalized a questionnaire and on which day, in UTC, as two
+    values: the email of the staff member who did, or the actor's type
+    when no staff member did. The questionnaire's own endpoint names the
+    same staff member."""
+    email = None
+    if sheet.finalized_by_type == "staff" and sheet.finalized_by_id is not None:
+        email = (
+            StaffUser.objects.filter(pk=sheet.finalized_by_id)
+            .values_list("email", flat=True)
+            .first()
+        )
+    day = sheet.created_at.astimezone(datetime.UTC).date()
+    return [email or sheet.finalized_by_type, day.isoformat()]
+
+
+def _questionnaire_draft_steps(
+    draft: QuestionnaireDraft,
+    proposal: Proposal | None,
+    sheet: QuestionnaireAnswerSheet | None,
+) -> list[dict[str, Any]]:
+    """The steps of one questionnaire's draft, in their fixed order: what
+    the record shows was established. The questionnaire and the month are
+    the ones the row names, as `read_email` names the email. No step holds
+    the text of a question, an answer, a value or a source: a step counts
+    them, and no more."""
+    steps: list[dict[str, Any]] = [
+        {
+            "task": "read_questions",
+            "result": len(draft.questionnaire.questions),
+            "state": "done",
+        },
+        {
+            "task": "read_figures",
+            "result": month_label(draft.as_of_period),
+            "state": "done",
+        },
+    ]
+    if proposal is not None:
+        # The labels of the answers that stand. An answer that was set
+        # aside is in the proposal as `not_found` with a fixed sentence: it
+        # is counted as set aside, and not as an answer that found nothing.
+        set_aside = {entry["question"] for entry in draft.unusable}
+        labels = Counter(
+            answer["label"]
+            for answer in proposal.payload["answers"]
+            if answer["question"] not in set_aside
+        )
+        steps += [
+            {
+                "task": "draft_answers",
+                "result": [
+                    labels["supported"],
+                    labels["needs_confirmation"],
+                    labels["not_found"],
+                    len(draft.unusable),
+                ],
+                "state": "flagged" if draft.unusable else "done",
+            },
+            _proposal_step("propose_answers", proposal),
         ]
-    )
-    if coding.proposal_id is not None:
-        of_run |= Q(proposal_id=coding.proposal_id)
+    if draft.outcome == "needs_person":
+        steps.append(
+            {"task": "draft_questionnaire", "result": draft.reason, "state": "flagged"}
+        )
+    if sheet is not None:
+        steps.append(
+            {
+                "task": "finalize_answers",
+                "result": _finalized_by(sheet),
+                "state": "done",
+            }
+        )
+    return steps
+
+
+def _board_report_draft_steps(
+    draft: BoardReportDraft, proposal: Proposal | None
+) -> list[dict[str, Any]]:
+    """The steps of one drafted report, in their fixed order: what the
+    record shows was established. The month is the one the row names. No
+    step says that a check passed or what a model read: the record does
+    not hold that."""
+    steps: list[dict[str, Any]] = [
+        {"task": "read_figures", "result": month_label(draft.period), "state": "done"}
+    ]
+    if draft.outcome == "drafted":
+        steps.append(
+            {
+                "task": "write_report",
+                # The kinds of the report's statements, in the report's
+                # order: as many as the report has statements.
+                "result": [statement["kind"] for statement in draft.statements],
+                "state": "done",
+            }
+        )
+    if proposal is not None:
+        steps.append(_proposal_step("propose_packet", proposal))
+    if draft.outcome == "needs_person":
+        steps.append(
+            {"task": "draft_report", "result": draft.reason, "state": "flagged"}
+        )
+    return steps
+
+
+def _trail(keys: Sequence[str], proposal_id: UUID | None) -> list[dict[str, Any]]:
+    """Every audit entry of one run, oldest first, each once: the two
+    calls the runner made for it, found by the idempotency keys it gives
+    them, each matched whole and never by its beginning; and every entry
+    that names the run's proposal."""
+    of_run = Q(idempotency_key__in=list(keys))
+    if proposal_id is not None:
+        of_run |= Q(proposal_id=proposal_id)
     entries = list(AuditEntry.objects.filter(of_run).order_by("occurred_at", "id"))
     labels = actor_labels(entries)
     return [
@@ -1036,51 +1311,159 @@ def _trail(coding: InvoiceCoding) -> list[dict[str, Any]]:
     ]
 
 
+def _proposal_of(row: _RunRow) -> Proposal | None:
+    """The proposal a run's row names, or None when it names none."""
+    return None if row.proposal_id is None else Proposal.objects.get(pk=row.proposal_id)
+
+
+def _coding_run(coding: InvoiceCoding) -> dict[str, Any]:
+    """One coding as a run. Its runner's two keys are those of
+    `agents/invoice.py`."""
+    email = InboundEmail.objects.get(pk=coding.email_id)
+    proposal = _proposal_of(coding)
+    return {
+        "id": _run_id("invoice_coding", coding.id),
+        "kind": "invoice_coding",
+        "agent": Agent.objects.values("id", "name").get(pk=coding.agent_id),
+        "outcome": email_status(
+            coding.outcome, None if proposal is None else proposal.status
+        ),
+        "trigger": {
+            "kind": "invoice_email",
+            "from_address": email.from_address,
+            "subject": email.subject or None,
+            "received_date": email.received_date,
+        },
+        "model": coding.model,
+        "prompt_version": coding.prompt_version,
+        "started_at": iso_utc(coding.created_at),
+        "steps": _invoice_coding_steps(coding, email, proposal),
+        "trail": _trail(
+            [
+                f"invoice-agent:log:{coding.email_id}",
+                f"invoice-agent:{coding.email_id}",
+            ],
+            coding.proposal_id,
+        ),
+    }
+
+
+def _questionnaire_run(draft: QuestionnaireDraft) -> dict[str, Any]:
+    """One questionnaire's draft as a run. Its runner's two keys are those
+    of `agents/questionnaire.py`."""
+    questionnaire = draft.questionnaire
+    proposal = _proposal_of(draft)
+    sheet = QuestionnaireAnswerSheet.objects.filter(
+        questionnaire_id=questionnaire.id
+    ).first()
+    return {
+        "id": _run_id("questionnaire_draft", draft.id),
+        "kind": "questionnaire_draft",
+        "agent": Agent.objects.values("id", "name").get(pk=draft.agent_id),
+        "outcome": questionnaire_status(
+            sheet is not None,
+            draft.outcome,
+            None if proposal is None else proposal.status,
+        ),
+        "trigger": {
+            "kind": "lender_questionnaire",
+            "lender_name": questionnaire.lender_name,
+            "received_date": questionnaire.received_date,
+            "association": Association.objects.values("id", "name").get(
+                pk=questionnaire.association_id
+            ),
+            "unit": Unit.objects.values("id", "label").get(pk=questionnaire.unit_id),
+        },
+        "model": draft.model,
+        "prompt_version": draft.prompt_version,
+        "started_at": iso_utc(draft.created_at),
+        "steps": _questionnaire_draft_steps(draft, proposal, sheet),
+        "trail": _trail(
+            [
+                f"lender-agent:log:{questionnaire.id}",
+                f"lender-agent:{questionnaire.id}",
+            ],
+            draft.proposal_id,
+        ),
+    }
+
+
+def _board_report_run(draft: BoardReportDraft) -> dict[str, Any]:
+    """One drafted report as a run. Its runner's two keys are those of
+    `agents/report.py`.
+
+    The row keeps no agent. The run's is the agent of the draft's
+    proposal; for a month with no proposal, the company's agent of the
+    runner's own name, which is how the runner finds the agent it drafts
+    as; and none where the company has none. This reads: the runner's own
+    lookup creates the agent it does not find, and is not called."""
+    month = month_label(draft.period)
+    proposal = _proposal_of(draft)
+    agents = Agent.objects.values("id", "name")
+    return {
+        "id": _run_id("board_report_draft", draft.id),
+        "kind": "board_report_draft",
+        "agent": agents.filter(name=REPORT_AGENT_NAME).first()
+        if proposal is None
+        else agents.get(pk=proposal.proposed_by_agent_id),
+        "outcome": report_run_outcome(
+            draft.outcome, None if proposal is None else proposal.status
+        ),
+        "trigger": {
+            "kind": "closed_month",
+            "association": Association.objects.values("id", "name").get(
+                pk=draft.association_id
+            ),
+            "period": month,
+        },
+        "model": draft.model,
+        "prompt_version": draft.prompt_version,
+        "started_at": iso_utc(draft.created_at),
+        "steps": _board_report_draft_steps(draft, proposal),
+        "trail": _trail(
+            [
+                f"report-agent:log:{draft.association_id}:{month}",
+                f"report-agent:{draft.association_id}:{month}",
+            ],
+            draft.proposal_id,
+        ),
+    }
+
+
 @router.get(
     "/agent-runs/{run_id}",
     auth=StaffSessionAuth(),
     response={200: AgentRunDetailOut, 404: DetailOut},
 )
 def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
-    """One run, with its steps and its trail. An id of another shape, a run
-    of another company and an id that is no run's all answer 404."""
+    """One run, with its steps and its trail. An id of another shape, the
+    id of a row of another kind's table, a run of another company and an
+    id that is no run's all answer 404."""
     named = _row_of_run(run_id)
-    # Every kind there is today is read from a coding. Another company's is
-    # outside the fence, and is not found.
-    coding = (
-        None if named is None else InvoiceCoding.objects.filter(pk=named[1]).first()
-    )
-    if coding is None:
+    if named is None:
         return Status(404, _NOT_FOUND)
-    email = InboundEmail.objects.get(pk=coding.email_id)
-    agent = Agent.objects.values("id", "name").get(pk=coding.agent_id)
-    proposal = (
-        None
-        if coding.proposal_id is None
-        else Proposal.objects.get(pk=coding.proposal_id)
-    )
-    return Status(
-        200,
-        {
-            "id": _run_id("invoice_coding", coding.id),
-            "kind": "invoice_coding",
-            "agent": agent,
-            "outcome": email_status(
-                coding.outcome, None if proposal is None else proposal.status
-            ),
-            "trigger": {
-                "kind": "invoice_email",
-                "from_address": email.from_address,
-                "subject": email.subject or None,
-                "received_date": email.received_date,
-            },
-            "model": coding.model,
-            "prompt_version": coding.prompt_version,
-            "started_at": iso_utc(coding.created_at),
-            "steps": _invoice_coding_steps(coding, email, proposal),
-            "trail": _trail(coding),
-        },
-    )
+    # A kind is read from its own table and no other. Another company's
+    # row is outside the fence, and is not found.
+    kind, row_id = named
+    run: dict[str, Any] | None = None
+    if kind == "invoice_coding":
+        coding = InvoiceCoding.objects.filter(pk=row_id).first()
+        run = None if coding is None else _coding_run(coding)
+    elif kind == "questionnaire_draft":
+        answers = (
+            QuestionnaireDraft.objects.filter(pk=row_id)
+            .select_related("questionnaire", "as_of_period")
+            .first()
+        )
+        run = None if answers is None else _questionnaire_run(answers)
+    else:
+        report = (
+            BoardReportDraft.objects.filter(pk=row_id).select_related("period").first()
+        )
+        run = None if report is None else _board_report_run(report)
+    if run is None:
+        return Status(404, _NOT_FOUND)
+    return Status(200, run)
 
 
 # --- The board report agent ---------------------------------------------------------

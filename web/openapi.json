@@ -214,14 +214,25 @@
       "AgentRunDetailOut": {
         "properties": {
           "agent": {
-            "$ref": "#/components/schemas/RunAgentOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunAgentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "title": "Id",
             "type": "string"
           },
           "kind": {
-            "const": "invoice_coding",
+            "enum": [
+              "invoice_coding",
+              "questionnaire_draft",
+              "board_report_draft"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -234,7 +245,10 @@
               "proposed",
               "needs_person",
               "approved",
-              "rejected"
+              "rejected",
+              "drafted",
+              "finalized",
+              "pending"
             ],
             "title": "Outcome",
             "type": "string"
@@ -262,7 +276,26 @@
             "type": "array"
           },
           "trigger": {
-            "$ref": "#/components/schemas/RunTriggerOut"
+            "discriminator": {
+              "mapping": {
+                "closed_month": "#/components/schemas/RunMonthTriggerOut",
+                "invoice_email": "#/components/schemas/RunEmailTriggerOut",
+                "lender_questionnaire": "#/components/schemas/RunQuestionnaireTriggerOut"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunEmailTriggerOut"
+              },
+              {
+                "$ref": "#/components/schemas/RunQuestionnaireTriggerOut"
+              },
+              {
+                "$ref": "#/components/schemas/RunMonthTriggerOut"
+              }
+            ],
+            "title": "Trigger"
           }
         },
         "required": [
@@ -307,14 +340,25 @@
       "AgentRunOut": {
         "properties": {
           "agent": {
-            "$ref": "#/components/schemas/RunAgentOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunAgentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "title": "Id",
             "type": "string"
           },
           "kind": {
-            "const": "invoice_coding",
+            "enum": [
+              "invoice_coding",
+              "questionnaire_draft",
+              "board_report_draft"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -323,7 +367,10 @@
               "proposed",
               "needs_person",
               "approved",
-              "rejected"
+              "rejected",
+              "drafted",
+              "finalized",
+              "pending"
             ],
             "title": "Outcome",
             "type": "string"
@@ -336,6 +383,12 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
@@ -8979,12 +9032,111 @@
         "title": "RunAgentOut",
         "type": "object"
       },
+      "RunEmailTriggerOut": {
+        "description": "What set an invoice coding off: an email.",
+        "properties": {
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "kind": {
+            "const": "invoice_email",
+            "title": "Kind",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "kind",
+          "from_address",
+          "subject",
+          "received_date"
+        ],
+        "title": "RunEmailTriggerOut",
+        "type": "object"
+      },
+      "RunMonthTriggerOut": {
+        "description": "What set a drafted report off: a closed month of an association.",
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "kind": {
+            "const": "closed_month",
+            "title": "Kind",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "association",
+          "period"
+        ],
+        "title": "RunMonthTriggerOut",
+        "type": "object"
+      },
+      "RunQuestionnaireTriggerOut": {
+        "description": "What set a questionnaire's draft off: a lender's questionnaire\nabout one home.",
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "kind": {
+            "const": "lender_questionnaire",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lender_name": {
+            "title": "Lender Name",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/QuestionnaireUnitOut"
+          }
+        },
+        "required": [
+          "kind",
+          "lender_name",
+          "received_date",
+          "association",
+          "unit"
+        ],
+        "title": "RunQuestionnaireTriggerOut",
+        "type": "object"
+      },
       "RunStepOut": {
         "properties": {
           "result": {
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "type": "integer"
               },
               {
                 "items": {
@@ -9022,7 +9174,16 @@
               "choose_account",
               "read_invoice",
               "propose_bill",
-              "code_invoice"
+              "code_invoice",
+              "read_questions",
+              "read_figures",
+              "draft_answers",
+              "propose_answers",
+              "draft_questionnaire",
+              "finalize_answers",
+              "write_report",
+              "propose_packet",
+              "draft_report"
             ],
             "title": "Task",
             "type": "string"
@@ -9071,43 +9232,6 @@
           "outcome"
         ],
         "title": "RunTrailEntryOut",
-        "type": "object"
-      },
-      "RunTriggerOut": {
-        "properties": {
-          "from_address": {
-            "title": "From Address",
-            "type": "string"
-          },
-          "kind": {
-            "const": "invoice_email",
-            "title": "Kind",
-            "type": "string"
-          },
-          "received_date": {
-            "format": "date",
-            "title": "Received Date",
-            "type": "string"
-          },
-          "subject": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subject"
-          }
-        },
-        "required": [
-          "kind",
-          "from_address",
-          "subject",
-          "received_date"
-        ],
-        "title": "RunTriggerOut",
         "type": "object"
       },
       "SectionSourcePayload": {
@@ -9760,7 +9884,9 @@
               "bills",
               "bank",
               "trial-balance",
-              "board-packets"
+              "board-packets",
+              "questionnaire",
+              "board-reports"
             ],
             "title": "Page",
             "type": "string"
@@ -9775,6 +9901,18 @@
               }
             ],
             "title": "Period"
+          },
+          "questionnaire_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questionnaire Id"
           },
           "status": {
             "anyOf": [
@@ -9797,7 +9935,8 @@
           "association_id",
           "period",
           "bank_account_id",
-          "status"
+          "status",
+          "questionnaire_id"
         ],
         "title": "TargetOut",
         "type": "object"
@@ -10864,7 +11003,7 @@
   "paths": {
     "/api/agent-runs": {
       "get": {
-        "description": "The runs of the company's agents, newest first, one page at a time.",
+        "description": "The runs of the company's agents, of every kind together, newest\nfirst by the time the row was written and then by its id, one page at a\ntime. The number of queries does not grow with the runs.",
         "operationId": "agents_api_list_agent_runs",
         "parameters": [
           {
@@ -10918,7 +11057,7 @@
     },
     "/api/agent-runs/{run_id}": {
       "get": {
-        "description": "One run, with its steps and its trail. An id of another shape, a run\nof another company and an id that is no run's all answer 404.",
+        "description": "One run, with its steps and its trail. An id of another shape, the\nid of a row of another kind's table, a run of another company and an\nid that is no run's all answer 404.",
         "operationId": "agents_api_get_agent_run",
         "parameters": [
           {

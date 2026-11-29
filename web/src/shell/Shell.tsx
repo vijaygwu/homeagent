@@ -2,8 +2,10 @@
 // association and `main` with the page (docs/specs/d1-look-of-the-screens.md).
 // It is drawn from the address alone and asks the server nothing: an
 // association's name is on the page, where the page shows it, and not in
-// the tabs.
-import type { ReactNode } from "react";
+// the tabs. Below 900px the links of Main stand in one row that scrolls
+// sideways; the shell keeps the marked link in view there
+// (docs/specs/c1-agents-in-view-and-small-repairs.md).
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import {
   AgentsIcon,
@@ -55,6 +57,36 @@ const TABS = [
   { segment: "documents", label: "Documents" },
 ];
 
+// The room the row of links keeps around a link, in pixels, as the style
+// sheet gives it.
+const ROW_ROOM = 4;
+
+/**
+ * Where the row of links must stand for one of its links to be wholly in
+ * it, with `room` on each side: the nearest such place to where it stands.
+ * `left` is how far the row is scrolled and `width` how much of it shows;
+ * `start` and `end` are the link's two edges, measured from the start of
+ * what the row scrolls. The link's start is looked at first, and then its
+ * end. The values are compared as they are given, and only an answer that
+ * moves the row is rounded: down for a move towards the start, which never
+ * goes below 0, and up for a move towards the end.
+ */
+export function rowPositionFor(
+  left: number,
+  width: number,
+  start: number,
+  end: number,
+  room: number,
+): number {
+  if (start - room < left) {
+    return Math.max(0, Math.floor(start - room));
+  }
+  if (end + room > left + width) {
+    return Math.ceil(end + room - width);
+  }
+  return left;
+}
+
 /** Whether a path is `place` itself or a path under it. */
 export function isAtOrUnder(pathname: string, place: string): boolean {
   return pathname === place || pathname.startsWith(`${place}/`);
@@ -88,6 +120,45 @@ export function Shell({
 }) {
   const { pathname } = useLocation();
   const place = associationPlace(pathname);
+  const places = useRef<HTMLElement>(null);
+  // The path the row of links was last looked at for.
+  const lookedAt = useRef<string | null>(null);
+
+  // When the shell is first drawn, and whenever the path changes: where the
+  // links stand in a row that scrolls, as they do in a narrow window, the
+  // row is moved so that the marked link is wholly in it. Nothing but the
+  // row's own position is set, so the window stays where it is and so does
+  // the keyboard's place. A row that does not scroll is left alone, and so
+  // is a row a person has moved, until the path changes.
+  useLayoutEffect(() => {
+    if (lookedAt.current === pathname) {
+      return;
+    }
+    lookedAt.current = pathname;
+    const row = places.current;
+    const marked = row?.querySelector('a[aria-current="page"]');
+    if (!row || !marked || row.scrollWidth <= row.clientWidth) {
+      return;
+    }
+    // The link's edges, from the start of what the row scrolls.
+    const link = marked.getBoundingClientRect();
+    const start =
+      link.left -
+      row.getBoundingClientRect().left -
+      row.clientLeft +
+      row.scrollLeft;
+    const position = rowPositionFor(
+      row.scrollLeft,
+      row.clientWidth,
+      start,
+      start + link.width,
+      ROW_ROOM,
+    );
+    if (position !== row.scrollLeft) {
+      row.scrollLeft = position;
+    }
+  });
+
   return (
     <div className="shell">
       {/* The side navigation is the app's header, so that what hides the
@@ -97,7 +168,7 @@ export function Shell({
           <Mark />
           homeagent
         </span>
-        <nav className="places" aria-label="Main">
+        <nav className="places" aria-label="Main" ref={places}>
           {PLACES.map((entry) => (
             <Link
               key={entry.to}
