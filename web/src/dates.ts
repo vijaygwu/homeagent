@@ -29,3 +29,77 @@ export function dayInWords(day: string): string {
   const name = monthInWords(`${year}-${month}`).slice(0, 3);
   return `${name} ${date.replace(/^0/, "")}, ${year}`;
 }
+
+// --- The money pages (docs/specs/u6-money-pages.md) --------------------------
+
+/**
+ * A day in full, for a line that says what day a statement is of: the
+ * month's whole name, the day with no leading zero, a comma, the year, so
+ * that the day 28 of month 02 of 2025 is written as a statement's heading
+ * writes it. The name is the one a month in words has, with its year cut
+ * off. A text `dayInWords` would return as it is, is returned as it is.
+ *
+ * It stands on a line that begins "As of" and nowhere else: every other
+ * day of the pages is written by `dayInWords`.
+ */
+export function dayInFull(day: string): string {
+  const found = DAY.exec(day);
+  if (found === null) {
+    return day;
+  }
+  const [, year = "", month = "", date = ""] = found;
+  // A month in words ends in a space and the year: what stands before
+  // them is the month's whole name.
+  const name = monthInWords(`${year}-${month}`).slice(0, -(year.length + 1));
+  return `${name} ${date.replace(/^0/, "")}, ${year}`;
+}
+
+// How many days of a year stand before the first of each month, in a year
+// with no leap day.
+const DAYS_BEFORE_MONTH = [
+  0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334,
+];
+
+/** Whether a year has a leap day: every fourth, but of the hundreds only
+ * every fourth. */
+function hasLeapDay(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+/**
+ * The number of a day, counted on from one fixed day, the same for every
+ * day: the days of the years before it, their leap days, the days of its
+ * year's months before it, and its own number in its month. Whole numbers
+ * throughout.
+ */
+function dayNumber(year: number, month: number, date: number): number {
+  const before = year - 1;
+  const leapDays =
+    Math.floor(before / 4) -
+    Math.floor(before / 100) +
+    Math.floor(before / 400);
+  const inYear =
+    (DAYS_BEFORE_MONTH[month - 1] ?? 0) +
+    (month > 2 && hasLeapDay(year) ? 1 : 0);
+  return before * 365 + leapDays + inYear + date;
+}
+
+/**
+ * The whole days from one day to another, from their texts alone: from
+ * 2025-02-20 to 2025-02-28 it is 8, and 0 from a day to itself. Where the
+ * second day is the earlier it is below zero: from 2025-02-01 to
+ * 2025-01-31 it is -1. Null where either text is not written as a day.
+ *
+ * A text the pattern of `dayInWords` takes is a day here: whether the
+ * calendar holds it is not asked, and the server sends no other.
+ */
+export function daysBetween(first: string, second: string): number | null {
+  const from = DAY.exec(first);
+  const to = DAY.exec(second);
+  if (from === null || to === null) {
+    return null;
+  }
+  const numberOf = (found: RegExpExecArray) =>
+    dayNumber(Number(found[1]), Number(found[2]), Number(found[3]));
+  return numberOf(to) - numberOf(from);
+}
