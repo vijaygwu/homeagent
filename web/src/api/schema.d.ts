@@ -68,6 +68,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/accounts/{code}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Account Entries
+         * @description The lines of one account of an association's chart in one month,
+         *     oldest first, one page at a time: what stands behind the account's
+         *     debits and credits on the trial balance of that month.
+         */
+        get: operations["ledger_api_account_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/balance-sheet": {
         parameters: {
             query?: never;
@@ -120,9 +142,33 @@ export interface paths {
         /**
          * List Bills
          * @description An association's vendor bills, newest invoice date first, each with
-         *     its status, its approval and its payment, one page at a time.
+         *     its status, the account it is coded to, its approval and its payment,
+         *     one page at a time. `status=waiting` keeps the bills that are open or
+         *     approved.
          */
         get: operations["ledger_api_list_bills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/bills/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bill Summary
+         * @description How many of an association's bills wait for a person and what they
+         *     come to: those to approve, those to pay, and the two together. The
+         *     figures are of the whole association, whatever a list is filtered by.
+         */
+        get: operations["ledger_api_bill_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -167,6 +213,29 @@ export interface paths {
          *     has no ledger, answers 404. Nothing is written.
          */
         get: operations["agents_api_list_board_report_drafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cash
+         * @description What each fund's cash account of an association holds in the books
+         *     on a day, and the most a payment dated that day may take from it, as
+         *     `ledger.cash.can_spare` would allow. It takes no lock, so the figures
+         *     are those of a moment: the command that pays decides.
+         */
+        get: operations["ledger_api_cash"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1775,6 +1844,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountEntryOut */
+        AccountEntryOut: {
+            /** Credit Cents */
+            credit_cents: number;
+            /** Debit Cents */
+            debit_cents: number;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Memo */
+            memo: string;
+            /** Posted By */
+            posted_by: string;
+            /** Unit Label */
+            unit_label: string | null;
+            /** Vendor Name */
+            vendor_name: string | null;
+        };
+        /** AccountEntryPage */
+        AccountEntryPage: {
+            /** Items */
+            items: components["schemas"]["AccountEntryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** ActivateIn */
         ActivateIn: {
             /** Password */
@@ -2001,6 +2102,18 @@ export interface components {
             /** Assigned */
             assigned: boolean;
         };
+        /** AssociationBillListParams */
+        AssociationBillListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Status */
+            status?: ("open" | "approved" | "paid" | "waiting") | null;
+        };
         /** AssociationOut */
         AssociationOut: {
             /**
@@ -2202,6 +2315,13 @@ export interface components {
             /** Opening Balance Cents */
             opening_balance_cents: number;
         };
+        /** BillAccountOut */
+        BillAccountOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
         /** BillActorOut */
         BillActorOut: {
             /** Email */
@@ -2257,6 +2377,13 @@ export interface components {
              */
             entry_id: string;
         };
+        /** BillCountOut */
+        BillCountOut: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Count */
+            count: number;
+        };
         /** BillListParams */
         BillListParams: {
             /** Cursor */
@@ -2271,6 +2398,7 @@ export interface components {
         };
         /** BillOut */
         BillOut: {
+            account: components["schemas"]["BillAccountOut"];
             /** Amount Cents */
             amount_cents: number;
             approval: components["schemas"]["BillApprovalOut"] | null;
@@ -2325,6 +2453,12 @@ export interface components {
             paid_date: string;
             /** Reference */
             reference: string | null;
+        };
+        /** BillSummaryOut */
+        BillSummaryOut: {
+            approved: components["schemas"]["BillCountOut"];
+            open: components["schemas"]["BillCountOut"];
+            waiting: components["schemas"]["BillCountOut"];
         };
         /** BillVendorOut */
         BillVendorOut: {
@@ -2468,6 +2602,34 @@ export interface components {
             statements: components["schemas"]["ReportStatementOut"][];
             /** Status */
             status: ("pending" | "approved" | "rejected") | null;
+        };
+        /** CashAccountOut */
+        CashAccountOut: {
+            account: components["schemas"]["CodeAndNameOut"];
+            /** Balance Cents */
+            balance_cents: number;
+            bank_account: components["schemas"]["BankAccountRef"] | null;
+            fund: components["schemas"]["CodeAndNameOut"];
+            /** Spare Cents */
+            spare_cents: number;
+        };
+        /** CashOut */
+        CashOut: {
+            /** Accounts */
+            accounts: components["schemas"]["CashAccountOut"][];
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
+        /** CashParams */
+        CashParams: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
         };
         /**
          * CloseFiscalYearFund
@@ -3703,6 +3865,18 @@ export interface components {
             replaced: boolean;
             /** Title */
             title: string;
+        };
+        /** EntryListParams */
+        EntryListParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Period */
+            period: string;
         };
         /** ErrorOut */
         ErrorOut: {
@@ -5916,8 +6090,26 @@ export interface components {
             credit_cents: number;
             /** Debit Cents */
             debit_cents: number;
+            /** Groups */
+            groups: components["schemas"]["TrialBalanceGroupOut"][];
             /** Name */
             name: string;
+        };
+        /** TrialBalanceGroupOut */
+        TrialBalanceGroupOut: {
+            /** Closing Credit Cents */
+            closing_credit_cents: number;
+            /** Closing Debit Cents */
+            closing_debit_cents: number;
+            /** Credit Cents */
+            credit_cents: number;
+            /** Debit Cents */
+            debit_cents: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "asset" | "liability" | "equity" | "revenue" | "expense";
         };
         /** TrialBalanceOut */
         TrialBalanceOut: {
@@ -6300,6 +6492,51 @@ export interface operations {
             };
         };
     };
+    ledger_api_account_entries: {
+        parameters: {
+            query: {
+                period: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountEntryPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     ledger_statements_api_balance_sheet: {
         parameters: {
             query: {
@@ -6376,7 +6613,7 @@ export interface operations {
     ledger_api_list_bills: {
         parameters: {
             query?: {
-                status?: ("open" | "approved" | "paid") | null;
+                status?: ("open" | "approved" | "paid" | "waiting") | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -6399,6 +6636,46 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_api_bill_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillSummaryOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6461,6 +6738,48 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    ledger_api_cash: {
+        parameters: {
+            query: {
+                on: string;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
