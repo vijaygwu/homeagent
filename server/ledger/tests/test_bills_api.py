@@ -82,6 +82,13 @@ def _listed(world: World) -> Listed:
             "invoice_date": invoice_date,
             "description": description,
             "amount_cents": amount_cents,
+            # The expense account the bill is coded to: plumbing for an
+            # operating bill and roofing for a reserve one.
+            "account": (
+                {"code": "6200", "name": "Plumbing"}
+                if fund == "operating"
+                else {"code": "7100", "name": "Roofing"}
+            ),
             "fund": fund,
             "status": status,
             "approval": None,

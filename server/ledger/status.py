@@ -43,6 +43,13 @@ BILL_STATUS_SQL = {
     "approved": " AND a.id IS NOT NULL AND p.id IS NULL",
     "paid": " AND p.id IS NOT NULL",
 }
+# A bill that waits for a person: one that is open or approved
+# (docs/specs/u2-bills-and-trial-balance.md). It is made of the two
+# fragments above and has no condition of its own, so that whoever changes
+# what open or approved means changes what waits with it.
+BILL_WAITING_SQL = (
+    f" AND ((TRUE{BILL_STATUS_SQL['open']}) OR (TRUE{BILL_STATUS_SQL['approved']}))"
+)
 
 
 def reconciliation_is_current(

@@ -156,7 +156,7 @@ def _assert_well_formed(body: dict[str, Any]) -> None:
     assert listed == CHART
     assert [len(fund["accounts"]) for fund in body["funds"]] == [17, 9]
     for fund in body["funds"]:
-        assert set(fund) == {"code", "name", "accounts", *TOTAL_FIELDS}
+        assert set(fund) == {"code", "name", "accounts", "groups", *TOTAL_FIELDS}
         for account in fund["accounts"]:
             assert set(account) == {"code", "name", "type", *FIGURE_FIELDS}
             for field in FIGURE_FIELDS:
@@ -520,6 +520,149 @@ def test_trial_balance_answers_500_for_a_figure_too_large(
     )
     assert response.status_code == 500
     assert response.json() == {"detail": "figure too large"}
+
+
+# --- U2-9: the groups of a fund -------------------------------------------------
+
+# The order the groups of a fund stand in, written out by hand from
+# docs/specs/u2-bills-and-trial-balance.md.
+GROUP_ORDER = ["asset", "liability", "equity", "revenue", "expense"]
+
+
+@pytest.mark.django_db
+def test_trial_balance_groups_the_accounts_of_a_fund_by_type(world: World) -> None:
+    """protects=U2-9: a trial balance can be read down in five groups, each
+    with subtotals that are the sums of its own accounts, and the groups
+    together are the fund;
+    fails_when=a fund's groups are not in the order assets, liabilities,
+    fund balance, income, expenses, a figure of a group is not the sum of
+    that figure over the accounts of its type, an account is left out of
+    its group or counted in another, or the groups' figures do not sum to
+    the fund's four totals;
+    no_claim=January of `january_books`, in both funds, whose chart has an
+    account of every type; a fund that lacks a type is the builder's test.
+    """
+    books, _ = january_books(world)
+    body = _trial_balance(world.client("read_only"), books.association_id, "2025-01")
+
+    _assert_well_formed(body)
+    for fund in body["funds"]:
+        groups = fund["groups"]
+        assert [group["type"] for group in groups] == GROUP_ORDER
+        for group in groups:
+            assert set(group) == {"type", *TOTAL_FIELDS}
+            of_type = [
+                account
+                for account in fund["accounts"]
+                if account["type"] == group["type"]
+            ]
+            assert of_type, group["type"]
+            for field in TOTAL_FIELDS:
+                assert group[field] == sum(account[field] for account in of_type), (
+                    group["type"],
+                    field,
+                )
+        for field in TOTAL_FIELDS:
+            assert sum(group[field] for group in groups) == fund[field], field
+
+    # January of `january_books`, written out by hand: (debits, credits,
+    # closing debit, closing credit) of each group.
+    def figures(fund: dict[str, Any]) -> dict[str, tuple[int, ...]]:
+        return {
+            group["type"]: tuple(group[field] for field in TOTAL_FIELDS)
+            for group in fund["groups"]
+        }
+
+    operating, reserve = body["funds"]
+    assert figures(operating) == {
+        "asset": (160_000, 30_000, 130_000, 0),
+        "liability": (0, 10_000, 0, 10_000),
+        "equity": (0, 100_000, 0, 100_000),
+        "revenue": (0, 24_000, 0, 24_000),
+        "expense": (4_000, 0, 4_000, 0),
+    }
+    assert figures(reserve) == {
+        "asset": (206_000, 0, 206_000, 0),
+        "liability": (0, 0, 0, 0),
+        "equity": (0, 200_000, 0, 200_000),
+        "revenue": (0, 6_000, 0, 6_000),
+        "expense": (0, 0, 0, 0),
+    }
+
+
+def test_the_response_builder_groups_by_type_and_sets_nothing_off() -> None:
+    """protects=U2-9: a group's two closing figures are each the sum of
+    their own column, so that an account standing on its contrary side is
+    seen and not hidden in a net figure; and a type with no account has no
+    group;
+    fails_when=the group of liabilities, with account 2000 closing in
+    credit and account 2900 closing in debit, holds one net figure, or a
+    figure that is not the sum of its column; a group is made for a type
+    that has no account; or the groups follow the order of the rows and
+    not the stated order;
+    no_claim=rows written in the test, of one fund; no database is read.
+    """
+    body = build_trial_balance(
+        [
+            # Opens with 500 in debit and closes with 600.
+            _row("1000", "asset", 500, 200, 100),
+            # Accounts payable: opens with 300 in credit, closes with 400.
+            _row("2000", "liability", -300, 50, 150),
+            # Due to (from) reserve fund, on its contrary side: opens with
+            # 80 in debit and closes with 100.
+            _row("2900", "liability", 80, 20, 0),
+            # Opens with 280 in credit and closes with 300.
+            _row("3000", "equity", -280, 0, 20),
+        ]
+    )
+    (fund,) = body["funds"]
+    assert fund["groups"] == [
+        {
+            "type": "asset",
+            "debit_cents": 200,
+            "credit_cents": 100,
+            "closing_debit_cents": 600,
+            "closing_credit_cents": 0,
+        },
+        {
+            "type": "liability",
+            "debit_cents": 70,
+            "credit_cents": 150,
+            # 2900 stands in debit and 2000 in credit: both are shown, and
+            # neither is 300, the net of the two.
+            "closing_debit_cents": 100,
+            "closing_credit_cents": 400,
+        },
+        {
+            "type": "equity",
+            "debit_cents": 0,
+            "credit_cents": 20,
+            "closing_debit_cents": 0,
+            "closing_credit_cents": 300,
+        },
+    ]
+    assert [fund[field] for field in TOTAL_FIELDS] == [270, 270, 700, 700]
+
+    # Rows that come in another order than the groups': the groups are in
+    # the stated order all the same, and hold only the types that came.
+    mixed = build_trial_balance(
+        [
+            _row("6100", "expense", 0, 40, 0),
+            _row("4000", "revenue", 0, 0, 40),
+            _row("1000", "asset", 0, 40, 40),
+        ]
+    )
+    (fund,) = mixed["funds"]
+    assert [group["type"] for group in fund["groups"]] == [
+        "asset",
+        "revenue",
+        "expense",
+    ]
+    assert [account["code"] for account in fund["accounts"]] == [
+        "6100",
+        "4000",
+        "1000",
+    ]
 
 
 # --- The periods ---------------------------------------------------------------
