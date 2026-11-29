@@ -77,10 +77,10 @@ function cellOf(text: string, column: number): Element | undefined {
   return row?.querySelectorAll("td")[column];
 }
 
-// protects=a bill's status is a pill of the spec's colour: Open and Approved blue, Paid green;
+// protects=a bill's status is a pill of the spec's colour: To approve and To pay amber, since a person must act, and Paid green;
 // fails_when=a status is plain text, has another colour, or shares its pill with other text;
 // no_claim=requests are stubbed; the colours are the style sheet's.
-test("a bill's status is a pill: Open and Approved blue, Paid green", async () => {
+test("a bill's status is a pill: To approve and To pay amber, Paid green", async () => {
   const bill = (number: number, status: Bill["status"]): Bill => ({
     id: `01960000-0000-7000-8000-0000000000b${number}`,
     vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
@@ -193,7 +193,7 @@ test("a row's button is a button, and the approver's sentence is no pill", async
 });
 
 // protects=an invoice email's status is a pill of the spec's colour in the list and beside it, and a state inside a sentence is not;
-// fails_when=New or Proposed is not blue, Needs a person not amber, Approved not green, Rejected not the quiet one, or the sentence that begins "Needs a person:" is drawn as a pill;
+// fails_when=New is not blue, To decide or Needs a person not amber, Approved not green, Rejected not the quiet one, or the sentence that begins "Needs a person:" is drawn as a pill;
 // no_claim=requests are stubbed; the colours are the style sheet's.
 test("an invoice email's status is a pill, in the list and beside it", async () => {
   const email = (number: number, status: Email["status"]): Email => ({
@@ -708,7 +708,7 @@ test.each([
   expect(container.querySelector("header, nav, svg")).toBeNull();
 });
 
-// protects=the states of the close desk are pills of the colours the look spec's table gives them: a condition that holds green and one that stops the close amber; a card Waiting, Out of date or Needs a person amber, Closed green, Not used grey; a step Proposed blue, Approved green, Rejected grey; and "In balance" green by the style sheet with no class added;
+// protects=the states of the close desk are pills of the colours the look spec's table gives them: a condition that holds green and one that stops the close amber; a card To decide, Out of date or Needs a person amber, Closed green, Not used grey; a step To decide amber, Approved green, Rejected grey; and "In balance" green by the style sheet with no class added;
 // fails_when=one of them is plain text, has another colour, shares its pill with other text, or `p.in-balance` is given a class;
 // no_claim=requests are stubbed; the page's own test holds every word of it.
 test("the states of the close desk are pills of the look's colours", async () => {

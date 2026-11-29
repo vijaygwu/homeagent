@@ -1317,7 +1317,7 @@ test("the packets page links to the drafted reports in every state, and its othe
   }
 });
 
-// protects=the app draws the drafted reports at their own address, before the route of a packet, inside the shell with the Packets tab marked, and the packets page's link leads there;
+// protects=the app draws the drafted reports at their own address, before the route of a packet, inside the shell with the Board packets tab marked, and the packets page's link leads there;
 // fails_when=the address is taken for a packet's, the link leads elsewhere, or another tab is marked;
 // no_claim=requests are stubbed; the browser test follows the same link against the real server.
 test("the app shows the drafted reports at their route, and the packets page leads there", async () => {

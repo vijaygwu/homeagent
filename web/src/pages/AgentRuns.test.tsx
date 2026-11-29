@@ -390,7 +390,7 @@ function shownSteps(main: HTMLElement): (string | null | undefined)[][] {
   );
 }
 
-// protects=W-10: a proposal that waits is shown as waiting, a rejected one as needing a person, and a coding that was handed over shows its reason, each with the state's own word and class; an email with no subject says so;
+// protects=W-10: a proposal that waits is shown as To decide, a rejected one as Rejected, and a coding that was handed over shows its reason, each with the state's own word and class; an email with no subject says so;
 // fails_when=a pending proposal is shown as done, a rejected one as done or with the approver's words, a coding that needs a person shows no reason, a state's word or class is another's, or an email with no subject is shown empty;
 // no_claim=the answers are stubbed, one for each of the three.
 test.each<[string, Partial<Run>, (string | null)[][], string, string]>([
