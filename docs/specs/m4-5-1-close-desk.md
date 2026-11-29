@@ -155,7 +155,7 @@ The fixture of `server/conftest.py` gains, for each company, as its last command
 
 ### One page
 
-**`/associations/:associationId/close`** (`web/src/pages/CloseDesk.tsx`), with a tab **Close** after **Bank**. Heading "Close desk". Page links: "Associations · Trial balance · Bank". The association's name. While loading, "Loading the close desk…"; on a failure, "Could not load the close desk." with a button "Try again"; for a 404, "This association has no ledger yet."; with no open month, "No month is open." Nothing the server sends is set as HTML.
+**`/associations/:associationId/close`** (`web/src/pages/CloseDesk.tsx`), with a tab **Close** after **Bank**. Heading "Close desk". Page links: "Associations · Trial balance · Bank". The association's name. Since `u1` the page has no line of links and names no association: the tabs and the side navigation have the three links, and the header of an association, above the tabs, has the name and reads again once the steps of a card were sent. While loading, "Loading the close desk…"; on a failure, "Could not load the close desk." with a button "Try again"; for a 404, "This association has no ledger yet."; with no open month, "No month is open." Nothing the server sends is set as HTML.
 
 **The month that waits**, under its name in words:
 

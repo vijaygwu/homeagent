@@ -566,3 +566,19 @@ Run on 2026-11-28 on commit `484cf7f`, the joined tree with everything but this 
 The commit after `484cf7f` changes this file alone.
 
 Not verified in the join: the gates on that last commit; `make check-years`; the join with the sibling, `u2`; the close desk's page by hand, at 390 by 844 and on paper, beyond what its own tests and the two photographs show; a rejection from the desk in a browser, which marks nothing for the header by the code and is held by no test; and the photographs of this run other than `29`: `28` and `29` were looked at as the dry run wrote them, and the others as the gate before the join did.
+
+## Merged
+
+Merged into `main` on 2026-11-29 as the merge of `5444167`, by the founder's session, on the user's word that each waiting piece is merged as it passes the founder's session's checks. `5444167` holds the close desk, on top of which this piece was joined; the merge differs from it in two files of record alone, `CLAUDE.md` and the close desk's progress file, which `main` gained when the close desk was merged.
+
+**The founder's session's own checks, on `5444167`:**
+
+- Fifteen breaks, one at a time, each restored, all caught. Eight on the server, through `work/tests`: the cash a close stored with its sign turned; what waits counted by kinds and not by items; the list not in the order of names; "closed through" and "open from" changed places; a figure too large sent; the header read with no session; the earliest closed month for the latest; the reserve column holding operating cash. Seven on the pages: the search minding capitals; a column sorting the wrong way; "Closed through" naming the open month; "No books yet" for books with no closed month; the reserve cell showing operating cash; **Change association** forgetting the tab; a close leaving the header behind.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty and another piece's gate beside it: `make check` exit 0 in 1,646 seconds. `server tests: 2206 collected, 2177 passed side by side, 29 passed one after another`; 486 Vitest in 31 files; 39 Playwright and then 1 for the close desk; the tree unchanged after it.
+- `make check-prod`: exit 0 in 216 seconds on the branch, and again on `main` after the merge.
+- The edits to existing tests were read. Where an assertion left, the thing it held left with it by this spec: a row's cell of links, a page's line of links, a page's own line with the association's name. Each such test now enters an association by its name and a tab and holds that the page has no such line. A packet is held to two links where it was held to three, as the spec says. Nothing is skipped.
+- The photographs `30` to `33` were looked at: the list sorted by what waits, the list searched, the header on a small window, and a tab after a press. They read well.
+
+**Recorded with this merge:** `CLAUDE.md` takes the proposed text but for two sentences of look rule 4 that are true only once the sibling piece is on `main` as well, which go in at that merge; the look spec takes the sentence on a tab pressed with a pointer; the close desk's spec says that its page has no line of links and no name line since this piece.
+
+**What stays open:** a rejection from the close desk marks nothing for the header, which no test holds; the trial balance keeps its own name line until the sibling piece takes it out.
