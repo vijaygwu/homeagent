@@ -153,6 +153,7 @@ INSTALLED_APPS = [
     "portal",
     "packets",
     "documents",
+    "vendors",
     "work",
     "world",
 ]
