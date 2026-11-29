@@ -2,8 +2,14 @@
 the company's vendors with what each was billed, one vendor's figures by
 association and by month, and one vendor's bills in every association.
 
+Since docs/specs/v2-vendor-records.md they also give what is on file for
+a vendor, its standing on a day the request hands in, and what each
+association paid it in a calendar year, held against a reporting
+threshold.
+
 Nothing here changes a row. Every figure is worked out from the stored
-days and amounts as they are when asked: nothing reads the time a row was
+days and amounts as they are when asked, and a standing from the stored
+days and the day a request hands in: nothing reads the time a row was
 written, the audit log or today's date.
 """
 
@@ -20,6 +26,7 @@ from pydantic import AfterValidator, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
+from actions.registry import IsoDate
 from ledger.api import (
     AFTER_CURSOR_SQL,
     MAX_SAFE_CENTS,
@@ -28,11 +35,17 @@ from ledger.api import (
     BillStatus,
     DetailOut,
     FigureTooLarge,
+    VendorStandingOut,
     largest_magnitude,
+    standing_out,
 )
 from ledger.status import BILL_STATUS_SQL, bill_status
 from tenancy.api import decode_cursor, encode_cursor
 from tenancy.models import Vendor
+from vendors import settings as vendor_settings
+from vendors import standing
+from vendors.models import INSURANCE_KINDS
+from vendors.standing import StandingFacts
 
 router = Router()
 
@@ -85,6 +98,12 @@ class VendorListParams(Schema):
     ) = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
+    # The day each vendor's standing is asked for, written YYYY-MM-DD.
+    # Absent means no standing.
+    on: IsoDate | None = None
+    # True keeps the vendors that are not in good standing on that day,
+    # active or not, and needs `on`. False is as if it were left out.
+    attention: bool = False
 
 
 class VendorListOut(Schema):
@@ -99,6 +118,8 @@ class VendorListOut(Schema):
     billed_cents: int
     paid_cents: int
     waiting_cents: int
+    # Null when the request names no day.
+    standing: VendorStandingOut | None
 
 
 class VendorPage(Schema):
@@ -118,57 +139,92 @@ class VendorListRow:
     billed_cents: int
     paid_cents: int
     waiting_cents: int
+    # The three facts its standing is worked out from. The last name, with
+    # a default, so that a row can be built by the eight names above.
+    facts: StandingFacts | None = None
 
 
-# One statement gives a page of vendors with the figures of each, whatever
-# the number of vendors or bills. The page is chosen first, by name and then
-# id, so that only the bills of its vendors are read. A vendor with no bill
-# is one row of nulls, which counts no bill and sums to zero.
+# One statement gives a page of vendors with the figures and the facts of
+# each, whatever the number of vendors, bills or records. The page is
+# chosen first, by name and then id, so that only the bills of its vendors
+# are read. A vendor with no bill is one row of nulls, which counts no bill
+# and sums to zero. The facts are those of `vendors/standing.py`, joined
+# inside the choice of the page, where the vendor is named `v`: so the
+# vendors that need attention are kept before the page is cut, and a page
+# of them is as long as any other. The statement is put together when it
+# is asked for, so that a change to the rule's fragments reaches it.
 _VENDORS_SQL = f"""
 SELECT v.id, v.name, v.trade, v.is_active,
        COUNT(b.id),
        COALESCE(SUM(b.amount_cents), 0)::bigint,
        COALESCE(SUM(b.amount_cents) FILTER (WHERE {_PAID}), 0)::bigint,
        COALESCE(SUM(b.amount_cents) FILTER (
-         WHERE ({_APPROVED}) OR ({_OPEN})), 0)::bigint
+         WHERE ({_APPROVED}) OR ({_OPEN})), 0)::bigint,
+       v.tax_form_on_file, v.insured_through, v.licensed_through
 FROM (
-  SELECT id, name, trade, is_active
-  FROM vendor
-  WHERE TRUE{{search}}{{after}}
-  ORDER BY name, id
+  SELECT v.id, v.name, v.trade, v.is_active, {{facts_columns}}
+  FROM vendor v{{facts}}{{asked}}
+  WHERE TRUE{{search}}{{after}}{{attention}}
+  ORDER BY v.name, v.id
   LIMIT %s
 ) v
 LEFT JOIN vendor_bill b ON b.vendor_id = v.id
 LEFT JOIN vendor_bill_approval a ON a.bill_id = b.id
 LEFT JOIN vendor_payment p ON p.bill_id = b.id
-GROUP BY v.id, v.name, v.trade, v.is_active
+GROUP BY v.id, v.name, v.trade, v.is_active,
+         v.tax_form_on_file, v.insured_through, v.licensed_through
 ORDER BY v.name, v.id
 """
 # The name holds the text, whatever the letter case. The text is looked for
 # as it is, with no pattern, so `%`, `_` and `\` are themselves.
-_SEARCH_SQL = " AND strpos(lower(name), lower(%s)) > 0"
-_AFTER_VENDOR_SQL = " AND (name, id) > (%s, %s)"
+_SEARCH_SQL = " AND strpos(lower(v.name), lower(%s)) > 0"
+_AFTER_VENDOR_SQL = " AND (v.name, v.id) > (%s, %s)"
 
 
 def vendor_list_rows(
-    search: str | None, after: tuple[str, UUID] | None, limit: int
+    search: str | None,
+    after: tuple[str, UUID] | None,
+    limit: int,
+    attention_on: datetime.date | None = None,
 ) -> list[VendorListRow]:
     """Run the one statement of the list: up to `limit` vendors of the
     company by name and then id, those after `after` and whose name holds
-    `search` where either is given, each with its figures."""
+    `search` where either is given, each with its figures and its facts.
+    With `attention_on`, only those that are not in good standing on that
+    day, by the condition `vendors/standing.py` gives."""
     params: list[Any] = []
+    if attention_on is not None:
+        params.append(attention_on)
     if search is not None:
         params.append(search)
     if after is not None:
         params += list(after)
     params.append(limit)
     sql = _VENDORS_SQL.format(
+        facts_columns=standing.FACTS_COLUMNS_SQL,
+        facts=standing.FACTS_JOIN_SQL,
+        asked="" if attention_on is None else standing.ASKED_JOIN_SQL,
         search="" if search is None else _SEARCH_SQL,
         after="" if after is None else _AFTER_VENDOR_SQL,
+        attention=("" if attention_on is None else f" AND {standing.not_good_sql()}"),
     )
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
-        return [VendorListRow(*row) for row in cursor.fetchall()]
+        # The eight figures, and then the three facts.
+        return [
+            VendorListRow(
+                id=row[0],
+                name=row[1],
+                trade=row[2],
+                is_active=row[3],
+                bill_count=row[4],
+                billed_cents=row[5],
+                paid_cents=row[6],
+                waiting_cents=row[7],
+                facts=StandingFacts(row[8], row[9], row[10]),
+            )
+            for row in cursor.fetchall()
+        ]
 
 
 @router.get(
@@ -180,7 +236,19 @@ def list_vendors(
     request: StaffRequest, params: Query[VendorListParams]
 ) -> Status[dict[str, Any]]:
     """The company's vendors by name and then id, those with no bill among
-    them, each with what it was billed, one page at a time."""
+    them, each with what it was billed, one page at a time. With `on`,
+    each with its standing on that day; with `attention=true` as well,
+    only those that are not in good standing on it."""
+    if params.attention and params.on is None:
+        raise ValidationError(
+            [
+                {
+                    "type": "missing",
+                    "loc": ["query", "on"],
+                    "msg": "attention needs the day the standing is asked for",
+                }
+            ]
+        )
     after = None
     if params.cursor:
         try:
@@ -191,7 +259,11 @@ def list_vendors(
         except ValueError as exc:
             raise _bad_cursor(exc) from exc
     # One row more than asked for: its presence means another page exists.
-    rows = vendor_list_rows(params.q, after, params.limit + 1)
+    # The function is handed what it needs by place: the day only when the
+    # vendors that need attention are asked for.
+    rows = vendor_list_rows(
+        params.q, after, params.limit + 1, params.on if params.attention else None
+    )
     page = rows[: params.limit]
     items = [
         {
@@ -203,6 +275,11 @@ def list_vendors(
             "billed_cents": row.billed_cents,
             "paid_cents": row.paid_cents,
             "waiting_cents": row.waiting_cents,
+            "standing": (
+                None
+                if params.on is None or row.facts is None
+                else standing_out(row.facts, params.on)
+            ),
         }
         for row in page
     ]
@@ -258,6 +335,79 @@ class VendorMonthOut(Schema):
     paid_cents: int
 
 
+class VendorDetailParams(Schema):
+    # The day the vendor's standing and the state of each record are asked
+    # for, written YYYY-MM-DD. Absent means neither.
+    on: IsoDate | None = None
+
+
+class VendorStandingDetailOut(VendorStandingOut):
+    # The day the request handed in.
+    on: datetime.date
+    # The three facts the state follows from.
+    tax_form_on_file: bool
+    insured_through: datetime.date | None
+    licensed_through: datetime.date | None
+
+
+class VendorTaxFormOut(Schema):
+    id: UUID
+    received_on: datetime.date
+    # One of the seven classifications, as it is stored.
+    tax_classification: str
+    state: Literal["on_file", "replaced"]
+
+
+RecordState = Literal["in_force", "expiring", "expired", "replaced"]
+
+
+class VendorInsuranceOut(Schema):
+    id: UUID
+    kind: Literal["general_liability", "workers_compensation"]
+    carrier: str
+    policy_number: str
+    expires_on: datetime.date
+    # Null when the request names no day.
+    state: RecordState | None
+
+
+class VendorLicenseOut(Schema):
+    id: UUID
+    license_number: str
+    issued_by: str
+    expires_on: datetime.date
+    # Null when the request names no day.
+    state: RecordState | None
+
+
+class VendorThresholdOut(Schema):
+    # A setting of `vendors/settings.py`: the amount, and the name of the
+    # instructions it was read in.
+    cents: int
+    read_in: str
+
+
+class VendorYearAssociationOut(Schema):
+    association: AssociationRef
+    # What the association paid the vendor in the year, by the day each
+    # payment was made.
+    paid_cents: int
+    # Whether that is the year's threshold or more: a comparison of two
+    # numbers. Null where the year has no threshold.
+    reached: bool | None
+
+
+class VendorYearOut(Schema):
+    year: int
+    # Null for a year the settings hold no threshold for.
+    threshold: VendorThresholdOut | None
+    # The associations that paid the vendor in the year, by name and then
+    # id. Each is a payer of its own.
+    associations: list[VendorYearAssociationOut]
+    # The sum of those rows. It carries no verdict.
+    paid_cents: int
+
+
 class VendorDetailOut(Schema):
     id: UUID
     name: str
@@ -271,12 +421,26 @@ class VendorDetailOut(Schema):
     # Newest first; a month with no bill dated and no payment dated in it
     # is not listed.
     by_month: list[VendorMonthOut]
+    # Null when the request names no day.
+    standing: VendorStandingDetailOut | None
+    # The one recorded last first.
+    tax_forms: list[VendorTaxFormOut]
+    # General liability first, then workers' compensation; in a kind, the
+    # row recorded last first.
+    insurance: list[VendorInsuranceOut]
+    # By license number, and in a number the row recorded last first.
+    licenses: list[VendorLicenseOut]
+    # Newest first; a calendar year in which no payment to the vendor is
+    # dated is not listed.
+    by_year: list[VendorYearOut]
 
 
 @dataclass(frozen=True)
 class VendorAssociationRow:
-    """One vendor's bills in one association, as the statement below
-    returns them."""
+    """One vendor's bills in one association whose payment is dated in one
+    calendar year, as the statement below returns them. The bills of an
+    association that have no payment stand together in a row with no
+    year."""
 
     association_id: UUID
     association_name: str
@@ -291,6 +455,10 @@ class VendorAssociationRow:
     # Over the paid bills, the whole days from invoice date to paid date,
     # added up.
     paid_days: int
+    # The calendar year of the day of payment; None for the bills that have
+    # no payment. The last name, with a default, so that a row can be built
+    # by the eleven names above.
+    paid_year: int | None = None
 
 
 @dataclass(frozen=True)
@@ -311,8 +479,11 @@ class VendorFigureRows:
 
 
 # One statement gives every figure of the vendor, a row for each association
-# it has a bill in: the totals are sums of these rows, so the totals and the
-# table by association are one moment of the database.
+# it has a bill in and each calendar year a payment of those bills is dated
+# in, the bills with no payment in a row with no year. The totals, the
+# table by association and the table of a year are sums of these rows, so
+# the three are one moment of the database.
+_PAID_YEAR = "EXTRACT(YEAR FROM p.paid_date)::int"
 _BY_ASSOCIATION_SQL = f"""
 SELECT s.id, s.name,
        COUNT(*),
@@ -324,14 +495,15 @@ SELECT s.id, s.name,
        COUNT(*) FILTER (WHERE {_OPEN}),
        COALESCE(SUM(b.amount_cents) FILTER (WHERE {_OPEN}), 0)::bigint,
        COALESCE(SUM(p.paid_date - b.invoice_date) FILTER (
-         WHERE {_PAID}), 0)::bigint
+         WHERE {_PAID}), 0)::bigint,
+       {_PAID_YEAR}
 FROM vendor_bill b
 JOIN association s ON s.id = b.association_id
 LEFT JOIN vendor_bill_approval a ON a.bill_id = b.id
 LEFT JOIN vendor_payment p ON p.bill_id = b.id
 WHERE b.vendor_id = %s
-GROUP BY s.id, s.name
-ORDER BY s.name, s.id
+GROUP BY s.id, s.name, {_PAID_YEAR}
+ORDER BY s.name, s.id, {_PAID_YEAR}
 """
 
 # A bill counts in the month of its invoice date and its payment in the
@@ -357,9 +529,9 @@ ORDER BY m.month DESC
 
 def vendor_figure_rows(vendor_id: UUID) -> VendorFigureRows:
     """Run the two statements of one vendor's figures: a row for each
-    association it has a bill in, by the association's name and then id,
-    and a row for each month it has a bill or a payment dated in, newest
-    first."""
+    association it has a bill in and each year a payment of those bills is
+    dated in, by the association's name and then id, and a row for each
+    month it has a bill or a payment dated in, newest first."""
     with connection.cursor() as cursor:
         cursor.execute(_BY_ASSOCIATION_SQL, [vendor_id])
         by_association = [VendorAssociationRow(*row) for row in cursor.fetchall()]
@@ -377,15 +549,87 @@ def days_to_pay(paid_days: int, paid_count: int) -> int | None:
     return (2 * paid_days + paid_count) // (2 * paid_count)
 
 
+def _by_association(rows: Sequence[VendorAssociationRow]) -> list[VendorAssociationRow]:
+    """One row for each association, in the order the associations first
+    stand in: each figure is the sum of that figure over the association's
+    rows, and the row has no year."""
+    merged: dict[UUID, VendorAssociationRow] = {}
+    for row in rows:
+        so_far = merged.get(row.association_id)
+        merged[row.association_id] = VendorAssociationRow(
+            association_id=row.association_id,
+            association_name=row.association_name,
+            bill_count=row.bill_count + (so_far.bill_count if so_far else 0),
+            billed_cents=row.billed_cents + (so_far.billed_cents if so_far else 0),
+            paid_count=row.paid_count + (so_far.paid_count if so_far else 0),
+            paid_cents=row.paid_cents + (so_far.paid_cents if so_far else 0),
+            approved_count=row.approved_count
+            + (so_far.approved_count if so_far else 0),
+            approved_cents=row.approved_cents
+            + (so_far.approved_cents if so_far else 0),
+            open_count=row.open_count + (so_far.open_count if so_far else 0),
+            open_cents=row.open_cents + (so_far.open_cents if so_far else 0),
+            paid_days=row.paid_days + (so_far.paid_days if so_far else 0),
+        )
+    return list(merged.values())
+
+
+def _by_year(rows: Sequence[VendorAssociationRow]) -> list[dict[str, Any]]:
+    """The `by_year` of one vendor, newest first: for each calendar year a
+    payment is dated in, what each association paid in it, in the order of
+    the rows, held against the year's threshold, and the sum of those
+    rows. Each association is a payer of its own, so the threshold is held
+    for each and never for the sum. The thresholds are read from their
+    module when this is asked."""
+    thresholds = vendor_settings.REPORTING_THRESHOLDS
+    years: dict[int, list[VendorAssociationRow]] = {}
+    for row in rows:
+        if row.paid_year is not None:
+            years.setdefault(row.paid_year, []).append(row)
+    by_year = []
+    for year in sorted(years, reverse=True):
+        threshold = thresholds.get(year)
+        by_year.append(
+            {
+                "year": year,
+                "threshold": (
+                    None
+                    if threshold is None
+                    else {"cents": threshold.cents, "read_in": threshold.read_in}
+                ),
+                "associations": [
+                    {
+                        "association": {
+                            "id": row.association_id,
+                            "name": row.association_name,
+                        },
+                        "paid_cents": row.paid_cents,
+                        "reached": (
+                            None
+                            if threshold is None
+                            else row.paid_cents >= threshold.cents
+                        ),
+                    }
+                    for row in years[year]
+                ],
+                "paid_cents": sum(row.paid_cents for row in years[year]),
+            }
+        )
+    return by_year
+
+
 def build_vendor_figures(rows: VendorFigureRows) -> dict[str, Any]:
-    """The `totals`, `by_association` and `by_month` of one vendor.
+    """The `totals`, `by_association`, `by_month` and `by_year` of one
+    vendor.
 
     Every figure of `totals` is a sum over the rows by association, and its
     days to pay are over all the paid bills together: not an average of the
-    associations' figures. Raises FigureTooLarge if any figure, a total
-    included, is above MAX_SAFE_CENTS.
+    associations' figures. An association's row is the sum of its rows by
+    year, and a year's table is the rows of that year: one reading. Raises
+    FigureTooLarge if any figure, a total included, is above
+    MAX_SAFE_CENTS.
     """
-    by_association = rows.by_association
+    by_association = _by_association(rows.by_association)
     paid_count = sum(row.paid_count for row in by_association)
     approved_count = sum(row.approved_count for row in by_association)
     approved_cents = sum(row.approved_cents for row in by_association)
@@ -430,10 +674,133 @@ def build_vendor_figures(rows: VendorFigureRows) -> dict[str, Any]:
             }
             for row in rows.by_month
         ],
+        "by_year": _by_year(rows.by_association),
     }
     if largest_magnitude(body) > MAX_SAFE_CENTS:
         raise FigureTooLarge
     return body
+
+
+@dataclass(frozen=True)
+class VendorRecordRows:
+    """What is on file for one vendor, as the statement below returns it,
+    in no order: its tax forms as (id, received on, classification), its
+    certificates as (id, kind, carrier, policy number, expires on) and its
+    licenses as (id, license number, issued by, expires on)."""
+
+    tax_forms: Sequence[tuple[UUID, datetime.date, str]]
+    certificates: Sequence[tuple[UUID, str, str, str, datetime.date]]
+    licenses: Sequence[tuple[UUID, str, str, datetime.date]]
+
+
+# One statement gives every record of the vendor, whatever their number:
+# the rows of the three tables, one after another. Which row stands, and
+# the order they are shown in, is worked out from the ids.
+_RECORDS_SQL = """
+SELECT 'tax_form', id, tax_classification, NULL::text, NULL::text, received_on
+FROM vendor_tax_form
+WHERE vendor_id = %s
+UNION ALL
+SELECT 'insurance', id, kind, carrier, policy_number, expires_on
+FROM vendor_insurance_certificate
+WHERE vendor_id = %s
+UNION ALL
+SELECT 'license', id, license_number, issued_by, NULL::text, expires_on
+FROM vendor_license
+WHERE vendor_id = %s
+"""
+
+
+def vendor_record_rows(vendor_id: UUID) -> VendorRecordRows:
+    """Run the one statement of one vendor's records."""
+    tax_forms = []
+    certificates = []
+    licenses = []
+    with connection.cursor() as cursor:
+        cursor.execute(_RECORDS_SQL, [vendor_id, vendor_id, vendor_id])
+        for record, row_id, first, second, third, day in cursor.fetchall():
+            if record == "tax_form":
+                tax_forms.append((row_id, day, first))
+            elif record == "insurance":
+                certificates.append((row_id, first, second, third, day))
+            else:
+                licenses.append((row_id, first, second, day))
+    return VendorRecordRows(tax_forms, certificates, licenses)
+
+
+def build_vendor_records(
+    rows: VendorRecordRows, on: datetime.date | None
+) -> dict[str, Any]:
+    """The `standing`, `tax_forms`, `insurance` and `licenses` of one
+    vendor. Which row stands and each row's state are asked of
+    `vendors/standing.py`, and the standing is worked out from these same
+    rows. Without `on` the standing is null, and so is the state of a
+    certificate and of a license; a tax form's state needs no day."""
+    # The row recorded last has the greatest id: newest first, and then by
+    # what groups the rows, which keeps the newest first inside a group.
+    forms = sorted(rows.tax_forms, key=lambda row: row[0], reverse=True)
+    certificates = sorted(rows.certificates, key=lambda row: row[0], reverse=True)
+    certificates.sort(key=lambda row: INSURANCE_KINDS.index(row[1]))
+    licenses = sorted(rows.licenses, key=lambda row: row[0], reverse=True)
+    licenses.sort(key=lambda row: row[1])
+    standing_forms = standing.standing_rows((row[0], None) for row in forms)
+    standing_cover = standing.standing_rows((row[0], row[1]) for row in certificates)
+    standing_licenses = standing.standing_rows((row[0], row[1]) for row in licenses)
+
+    def state(row_id: UUID, stands: bool, expires_on: datetime.date) -> str | None:
+        if on is None:
+            return None
+        return standing.record_state(expires_on, stands, on)
+
+    vendor_standing = None
+    if on is not None:
+        facts = standing.facts_of_rows(
+            len(forms),
+            [(row[0], row[1], row[4]) for row in certificates],
+            [(row[0], row[1], row[3]) for row in licenses],
+        )
+        vendor_standing = {
+            **standing_out(facts, on),
+            "on": on,
+            "tax_form_on_file": facts.tax_form_on_file,
+            "insured_through": facts.insured_through,
+            "licensed_through": facts.licensed_through,
+        }
+    return {
+        "standing": vendor_standing,
+        "tax_forms": [
+            {
+                "id": row_id,
+                "received_on": received_on,
+                "tax_classification": classification,
+                "state": standing.tax_form_state(standing_forms.get(None) == row_id),
+            }
+            for row_id, received_on, classification in forms
+        ],
+        "insurance": [
+            {
+                "id": row_id,
+                "kind": kind,
+                "carrier": carrier,
+                "policy_number": policy_number,
+                "expires_on": expires_on,
+                "state": state(row_id, standing_cover.get(kind) == row_id, expires_on),
+            }
+            for row_id, kind, carrier, policy_number, expires_on in certificates
+        ],
+        "licenses": [
+            {
+                "id": row_id,
+                "license_number": number,
+                "issued_by": issued_by,
+                "expires_on": expires_on,
+                "state": state(
+                    row_id, standing_licenses.get(number) == row_id, expires_on
+                ),
+            }
+            for row_id, number, issued_by, expires_on in licenses
+        ],
+    }
 
 
 @router.get(
@@ -441,10 +808,15 @@ def build_vendor_figures(rows: VendorFigureRows) -> dict[str, Any]:
     auth=StaffSessionAuth(),
     response={200: VendorDetailOut, 404: DetailOut, 500: DetailOut},
 )
-def vendor_detail(request: StaffRequest, vendor_id: UUID) -> Status[dict[str, Any]]:
+def vendor_detail(
+    request: StaffRequest, vendor_id: UUID, params: Query[VendorDetailParams]
+) -> Status[dict[str, Any]]:
     """One vendor of the company: who it is, its eleven figures, five of
-    them for each association it has a bill in, and what it was billed and
-    paid month by month."""
+    them for each association it has a bill in, what it was billed and
+    paid month by month, what is on file for it, and what each association
+    paid it in each calendar year against that year's threshold. With
+    `on`, its standing on that day and the state of each certificate and
+    license."""
     vendor = (
         Vendor.objects.filter(pk=vendor_id)
         .values("id", "name", "trade", "email", "phone", "is_active")
@@ -457,7 +829,8 @@ def vendor_detail(request: StaffRequest, vendor_id: UUID) -> Status[dict[str, An
         figures = build_vendor_figures(vendor_figure_rows(vendor_id))
     except FigureTooLarge:
         return Status(500, _TOO_LARGE)
-    return Status(200, {**vendor, **figures})
+    records = build_vendor_records(vendor_record_rows(vendor_id), params.on)
+    return Status(200, {**vendor, **figures, **records})
 
 
 # --- One vendor's bills ------------------------------------------------------------

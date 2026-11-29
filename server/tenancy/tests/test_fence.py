@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 46 commands per company: each leaves a stored
+    # Child 2. The fixture runs 49 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -52,12 +52,16 @@ FENCED_TABLES = {
     # M4 agent 5, first piece, added the 46th, the fixture's last:
     # `log_close_preparation`, with a stored result and an audit entry.
     # `main` had 45 and 47 before it.
+    # The vendors' records added the 47th, the 48th and the 49th, the
+    # fixture's last: `record_vendor_tax_form`, `record_vendor_insurance`
+    # and `record_vendor_license`, each with a stored result and an audit
+    # entry. `main` had 46 and 48 before them.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 46),
-    "audit_entry": ("company_id", 48),
+    "command_result": ("company_id", 49),
+    "audit_entry": ("company_id", 51),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -143,6 +147,12 @@ FENCED_TABLES = {
     # preparation of its open February needs a person, so no proposal
     # comes of it.
     "close_preparation": ("company_id", 1),
+    # The vendors' records. Three more commands, the fixture's last, for
+    # the company's one vendor: the admin records a tax form, a general
+    # liability certificate and a license.
+    "vendor_tax_form": ("company_id", 1),
+    "vendor_insurance_certificate": ("company_id", 1),
+    "vendor_license": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -253,6 +263,11 @@ SAME_COMPANY_REFERENCES = {
     # makes. Its steps name their proposals in a list, not by a column.
     ("close_preparation", "association_id", "association"),
     ("close_preparation", "period_id", "ledger_period"),
+    # The vendors' records: the one reference each of the three tables
+    # makes.
+    ("vendor_tax_form", "vendor_id", "vendor"),
+    ("vendor_insurance_certificate", "vendor_id", "vendor"),
+    ("vendor_license", "vendor_id", "vendor"),
 }
 
 

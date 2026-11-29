@@ -45,6 +45,9 @@ from ledger.status import (
 )
 from ledger.types import Month
 from tenancy.api import decode_cursor, encode_cursor
+from vendors import settings as vendor_settings
+from vendors import standing
+from vendors.standing import StandingFacts
 
 router = Router()
 
@@ -402,11 +405,47 @@ class AssociationBillListParams(Schema):
     status: BillListStatus | None = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
+    # The day the standing of each bill's vendor is asked for, written
+    # YYYY-MM-DD (docs/specs/v2-vendor-records.md). Absent means no
+    # standing.
+    on: IsoDate | None = None
+
+
+StandingState = Literal[
+    "no_tax_form",
+    "insurance_expired",
+    "license_expired",
+    "insurance_expiring",
+    "license_expiring",
+    "good",
+]
+
+
+class VendorStandingOut(Schema):
+    # A vendor's standing on the day the request handed in, by the one
+    # rule of `vendors/standing.py`. It warns and blocks nothing.
+    state: StandingState
+    # How many days count as soon, for the words of the two states that
+    # expire soon.
+    soon_days: int
+
+
+def standing_out(facts: StandingFacts, on: datetime.date) -> dict[str, Any]:
+    """A vendor's standing on the day `on`, as a bill's row and the list of
+    the vendors give it. The rule and the days that count as soon are read
+    from their modules when this is asked, so a change to either reaches
+    every reading."""
+    return {
+        "state": standing.vendor_standing(facts, on),
+        "soon_days": vendor_settings.SOON_DAYS,
+    }
 
 
 class BillVendorOut(Schema):
     id: UUID
     name: str
+    # Null when the request names no day.
+    standing: VendorStandingOut | None
 
 
 class BillActorOut(Schema):
@@ -538,7 +577,8 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
     status = bill_status(approved=approval is not None, paid=payment is not None)
     return {
         "id": bill_id,
-        "vendor": {"id": vendor_id, "name": vendor_name},
+        # The standing is given by the list, once for its page.
+        "vendor": {"id": vendor_id, "name": vendor_name, "standing": None},
         "invoice_number": invoice_number,
         "invoice_date": invoice_date,
         "description": description,
@@ -576,7 +616,8 @@ def list_bills(
     """An association's vendor bills, newest invoice date first, each with
     its status, the account it is coded to, its approval and its payment,
     one page at a time. `status=waiting` keeps the bills that are open or
-    approved."""
+    approved. With `on`, each bill's vendor carries its standing on that
+    day, which warns and blocks nothing."""
     # No fund: the association is not this company's, or has no ledger.
     if not Fund.objects.filter(association_id=association_id).exists():
         return Status(404, _NOT_FOUND)
@@ -598,6 +639,13 @@ def list_bills(
         cursor.execute(_BILLS_SQL.format(status=status, after=after), sql_params)
         rows = cursor.fetchall()
     page = [_bill_out(row) for row in rows[: params.limit]]
+    if params.on is not None:
+        # The facts of the page's vendors, by one statement more whatever
+        # the number of bills or vendors.
+        facts = standing.standing_facts(item["vendor"]["id"] for item in page)
+        for item in page:
+            vendor = item["vendor"]
+            vendor["standing"] = standing_out(facts[vendor["id"]], params.on)
     next_cursor = (
         encode_cursor(page[-1]["invoice_date"].isoformat(), page[-1]["id"])
         if len(rows) > params.limit
