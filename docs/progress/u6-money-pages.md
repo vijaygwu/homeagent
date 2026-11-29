@@ -6,7 +6,16 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-The code and its tests are committed, `51a880e`, with the decision log and this file. The deliberate breaks are made and recorded. What is left: the gates from a clean state, and the photographs they write. Nothing of them is written here yet.
+**Done.** Every acceptance criterion, U6-1 to U6-27, is shown by the test it names. The 41 deliberate breaks of the spec's table were each made and seen caught, and fifteen more of the build's own. From a clean state `make check` and `make check-prod` exit 0 on `442f548`, which holds all the code and its tests; the commit after it changes this file alone. The tree is clean and the stack is down.
+
+Four things to read first:
+
+- **The first run of the gates stopped in `make check` after 18 seconds, before any test ran**: the linter could not write its cache, in a folder `git clean` had removed on the host and a container still saw. The seven steps were then run again from the first, on the same commit, and all exit 0. See "The gates".
+- **A packet looks as it did**: the gate's `07-packets` and `08-packet` on the branch are, byte for byte, those of the gate on `ec01e7e`, and so are the close desk's `28` and `29`.
+- **One break was caught by no test when first made**, `addCents` taking a term that is no whole number, and five more by one kind of test where two could hold them. Each is held now, and was made again. See "Deliberate breaks".
+- **The look spec holds none of the seven amendments** the spec says were made in its commit. See "Where the code differed", point 1.
+
+Nothing is pushed and nothing is merged.
 
 ## Steps
 
@@ -21,11 +30,12 @@ The code and its tests are committed, `51a880e`, with the decision log and this 
 - 2026-11-29: What Chromium repeats on a printed page, from PDFs: see "Three things the spec could not try".
 - 2026-11-29: The packet photographed again on the same world, after the style sheet's last edit: byte for byte the photographs of before.
 - 2026-11-29: The 41 deliberate breaks of the spec's table on `e5a91c4`. What they found was put right (`b306732`); then fifteen breaks of the build's own, and what those found (`51a880e`): see "Deliberate breaks".
-- 2026-11-29: The decision log and this file. Then the gates from a clean state: see "The gates".
+- 2026-11-29: The decision log and this file (`442f548`).
+- 2026-11-29: The gates from a clean state on `442f548`. The first run stopped at the linter's cache; the second, from the first step on, exits 0 at every step: see "The gates". The photographs it wrote were compared with those of before and looked at: see "The photographs".
 
 ## The acceptance criteria
 
-Each row passed on `51a880e` before the gates: the rows of Vitest in the `web` service, 556 tests in 33 files, and the browser rows against the world the first gate left. The gates from a clean state are still to run.
+**All 27 pass.** Each row passed in the gate from a clean state on `442f548`: the rows of Vitest among its 556 tests in 33 files, the browser rows among its 48 tests and the close desk's one, and the server's among its 2,223. Each had passed on `51a880e` before, the browser rows then against the world the first gate left.
 
 | Criterion | Where it is shown |
 |---|---|
@@ -69,11 +79,11 @@ The brief asks that these be tried early and reported plainly. All three hold.
 
 **A packet looks as it did.** Three things show it.
 
-- **The gate's own photographs.** `07-packets` and `08-packet` of the gate on `ec01e7e` are in `var/look-before/`. The gate on the branch is still to write its pair.
+- **The gate's own photographs.** `07-packets` and `08-packet` of the gate on `ec01e7e` are in `var/look-before/`. The gate on the branch, on a world made anew, wrote the same two files, byte for byte: `07-packets` SHA-256 `48a87b9d…e3eaac5f`, 162,416 bytes, and `08-packet` `0908b4c0…d8c88bc0`, 167,349 bytes.
 - **One packet photographed whole, on one and the same world.** A one-off Playwright script under `var/u6/once/`, not committed, signs in as the admin, opens the first packet of the list of `assoc-001` and sends nothing else: February 2025, version 3 of 3, prepared by `manager1@example.com`. It photographed that packet whole at 1440 wide, 9,693 pixels tall, before the first edit to the style sheet, as `var/look-before/packet-whole-before.png`, and again after the last, on the world the first gate had left, as `packet-whole-after.png`. **The two files are the same, byte for byte** (SHA-256 `f96166c2…2cbf9f41`). Run twice in a row before any edit, the script had written the same bytes twice, so equal bytes mean equal pictures. The photograph was looked at: the cover, the summary's two tables, the balance sheet fund by fund with "As of 2025-02-28" and each fund's "In balance", the income statement against the budget with its differences under a minus sign, the owners who owe, the unpaid bills by fund, the two bank reconciliations and the payments made, to the three lines of totals under the last table.
 - **The same packet under print media, and the two windows.** A second one-off script took the list of the packets and the packet as the window shows them, as `07` and `08` are taken, and the packet whole under print media, before and after, on the same world. Each pair is the same byte for byte: the list `48a87b9d…e3eaac5f`, the packet's window `0908b4c0…d8c88bc0`, the packet on paper `414f431e…c9221636`. The two windows of before are also, byte for byte, the gate's own `07-packets` and `08-packet`.
 
-The close desk shares two classes with the Bank page. Its page as it stands after its month is closed was photographed whole with the style sheet of `ec01e7e` put into the tree for the moment, and with the branch's, on the same world: the same bytes (`5a13f528…caef63d`). That state of the desk draws no summary of four figures and no table of bank lines; the state that does, photograph `28`, can only be compared between two gates. The gate on the branch is still to write it.
+The close desk shares two classes with the Bank page. Its page as it stands after its month is closed was photographed whole with the style sheet of `ec01e7e` put into the tree for the moment, and with the branch's, on the same world: the same bytes (`5a13f528…caef63d`). That state of the desk draws no summary of four figures and no table of bank lines; the state that does, photograph `28`, can only be compared between two gates. It was: `28-close-desk-waiting` of the gate on the branch is, byte for byte, that of the gate on `ec01e7e` (`2a7fd059…`, 266,600 bytes), and so is `29-close-desk-closed` (`d04fea83…`, 200,365 bytes). `28` was looked at: the checks of the close, each account's four figures in a row with "In balance", the counts of the statement's lines, the tables "To record" and the seven steps.
 
 With these stand the four digests of U6-17, for the rules that name a class of a packet or of the close desk, and the style sheet's diff against `ec01e7e`, which is seven lines taken out, each `.statement-receivables` in a list, one block of rules added before the small windows' blocks and one at the end of the block for paper, and nothing else: `git diff ec01e7e -U0 -- web/src/styles.css` has nine hunks, seven of one line taken out and two of lines added.
 
@@ -401,11 +411,67 @@ Fifty-six breaks, seven of them made a second time. One was caught by no test wh
 
 ## The gates
 
-Not run yet.
+The brief's seven steps, one after another, on `442f548` with the tree committed and `ANTHROPIC_API_KEY` exported empty, by a script under `var/u6/` that writes down each step's exit and its seconds and stops at the first that is not 0. The photographs of the earlier runs were moved out of `var/look/` first, so that every file there after the gate is the gate's.
+
+**The first run stopped in `make check`, exit 2 after 18 seconds, before any test ran.** `make down` 0 in 3 seconds, `git clean -Xdf -- server web` 0, the build without cache 0 in 30 seconds, `make up` 0 in 21 seconds. Then, in `make test`, the linter: `error: Failed to initialize cache at /repo/server/.ruff_cache: No such file or directory`. What happened:
+
+- `git clean` had removed `server/.ruff_cache/`, `.mypy_cache/`, `.pytest_cache/` and `.hypothesis/` on the host, 70 seconds before.
+- A container still saw them. Asked some minutes later, a `tools` container saw three of the four as folders that list nothing, not even themselves, where the host had none; the fourth, the linter's, it no longer saw. The linter had found its folder there and could write no file into it.
+- Asked a second time, a container saw none of the four. So Docker Desktop's file sharing showed a container a folder for some minutes after the host had removed it, until a container looked inside.
+- Nothing of the piece is in it: it changes no server file and nothing the linter reads, and the gate on `ec01e7e`, in a worktree that had never had those folders, passed that step.
+- No Docker setting was changed, nothing was pruned, no file of the project was changed, and the two looks from a container wrote nothing: the second tried to make a file in each of the three folders and was refused.
+
+It is said first in the report, and it is a finding for whoever runs this sequence on this laptop: after `git clean -Xdf -- server web`, the first tool that writes a cache can fail on a folder that is gone.
+
+**The second run, the same seven steps from the first on, on the same commit, with nothing changed between:**
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 30 |
+| `make up` | 0 | 18 |
+| `make check` | 0 | 1,502 |
+| `make check-prod` | 0 | 221 |
+| `make down` | 0 | 4 |
+
+The build made every layer anew; the two base images were on the laptop already. Of `make check`:
+
+- ruff clean, 465 files formatted, mypy clean in 465 files.
+- `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`, the numbers of `main`. No test failed side by side, and none was run again.
+- Biome clean in 112 files, `tsc` clean, Vitest 556 passed in 33 files (`main`: 514 in 32).
+- The eight scripts, each to its end.
+- Playwright: 48 passed in one worker (`main`: 43), then the close desk's own file, 1 passed. None was retried.
+- 43 photographs in `var/look/` (`main`: 37): `01` to `37` and `42` to `47`.
+
+Of `make check-prod`: every line of the probe `ok`, and the sign-in through Chromium, 1 passed. No container was killed for memory in either run. The sibling piece's stack and the main checkout's were up beside this one's throughout.
+
+The gate on `ec01e7e`, at the start, is under "Steps": exit 0, with the numbers of `main`.
 
 ## The photographs
 
-Not written yet.
+The gate on the branch wrote 43 photographs. Compared with those of the gate on `ec01e7e` that were kept in `var/look-before/`:
+
+| Photograph | Against before |
+|---|---|
+| `07-packets`, `08-packet` | the same, byte for byte |
+| `28-close-desk-waiting`, `29-close-desk-closed` | the same, byte for byte |
+| `05-bank`, `06-statements`, `32-association-header-small`, `33-tab-after-click` | differ, as they must: each shows one of the two pages |
+
+`32` is the Bank page at 390 by 844 and is, byte for byte, the new `46`; `33` is the Statements page and is, byte for byte, `06`. The other photographs of before were not kept apart, so they were not compared: the piece changes no rule they are drawn by, which the style sheet's diff and its test show, and not a comparison.
+
+What was seen, each looked at whole:
+
+- **`07-packets`, `08-packet`.** As before: the packet's cover with the association's name, "Board packet", "February 2025", "Prepared on 2026-11-29 by manager1@example.com", "Version 3 of 3", and the summary's table with its two funds. The same bytes as before, so the same picture.
+- **`05-bank`.** Under the title one row: the account's field, "Previous month", the month's field reading "February 2025", "Next month", and the pill "Closed". Then the sum's card: "Reconciliation", "As of February 28, 2025", "Amounts in US dollars", and six rows with their figures in one column close to their words, 263,276.34, 12,492.00, 11,735.41, 264,032.93, 264,032.93 and 0.00. A single dark rule stands above the figure of "Adjusted bank balance" and of "Difference" and not above their words, and a double rule under 0.00. Under the sum "Reconciled", "on Nov 29, 2026" and "In balance". Before, the four figures stood in a row across the card and the statement came directly under them, with a column of "Yes".
+- **`42-bank-whole`.** The whole page, 7,370 pixels tall: the sum; "Deposits in transit" with "36 items", their days 1 and 0, and the total 12,492.00 under a single rule and over a double; "Outstanding payments" with "7 items", days from 15 down to 0, and 11,735.41; "Bank lines not matched" with "None."; and last the statement, its three counts 78, 78 and 0, its 78 lines, the totals 87,444.00 and 77,404.03, and the sentence that it adds up to 263,276.34. What explains the sum stands before the statement.
+- **`43-bank-difference`.** The made-up March 2025: the difference reads "(1,309.50)", its last digit under the last digits of the figures above it and the closing parenthesis hanging to the right of the column; "Not reconciled" in amber and "Out of balance by 1,309.50" as an alert; "1 item", "2 items" and "2 lines"; a dash for the money in of the unmatched lines' total; and under the statement of six lines its proof.
+- **`44-income-statement`.** The tab "Income statement" marked; the heading with its four lines, the fiscal year and the budget's day in words; a card for each fund. A difference under budget stands in parentheses with its digits in line with the others, a zero is a dash, and each row of totals has the single rule over its seven figures, "Net income" the double rule under them.
+- **`45-balance-sheet-paper`.** Under print media: the association's name, "Balance sheet", its two lines, and the table with no card around it, the columns Account, Operating fund, Reserve fund and Total, a double rule under "Total assets" and under "Total liabilities and fund balance", then the line about the total and "In balance". No title, no tabs, no row of the month, no navigation.
+- **`46-bank-small`, `47-statements-small`.** At 390 by 844 neither page is wider than the window. The four tabs stand in two rows, each whole. The balance sheet scrolls inside its card: the reserve fund's column is cut at the card's edge. The sum fits, words and figures.
+- **`06-statements`, `33-tab-after-click`.** The tabs under the title, "Balance sheet" marked, the month's row under them, the heading and its lines, and one table with the funds side by side, a dash where a fund has nothing, 1,097,450.87 as the total of the assets. No outline stands on a tab.
+
+**One thing the eye may want changed, and the build left as it is.** At 390 by 844 the row of the Bank page's fields wraps so that "Previous month" stands beside the account's field, a row above the month's field and "Next month" (`46`). On the Statements page, which has no field of the account, the two links stand either side of the month. No criterion speaks of it, and the style sheet was not touched after the packet's last photographs.
 
 ## Proposed text for `CLAUDE.md`
 
@@ -462,10 +528,14 @@ From the brief:
 - **Names of `.env`'s variables were printed once.** A `grep` listed the names of five variables of `.env`, the project's name and the four ports, with each value replaced by a placeholder. No value was printed.
 - **A shell command emptied a test file once.** A script that was to edit `Bank.test.tsx` failed after the shell had opened the file for writing. The file was put back from the commit at once, and the edits were then made one at a time.
 - **The first gate, on `ec01e7e`, was not from a clean state.** It ran `make up` and `make check` with the images Docker had, in a project that had no container and no volume, to take the packet's photographs before any change. The gates the brief asks for, at the end, are from a clean state.
-- **Files stood in the tree for a moment and were put back**, none committed: the style sheet of `ec01e7e`, to photograph the close desk with it; `BoardPacket.tsx`, for one deliberate break; and two copies of the pages of `ec01e7e` with a scratch test, to print the words the pages had. Each of the 41 breaks changed one committed file and put it back from the commit.
+- **Files stood in the tree for a moment and were put back**, none committed: the style sheet of `ec01e7e`, to photograph the close desk with it; `BoardPacket.tsx`, for one deliberate break; and two copies of the pages of `ec01e7e` with a scratch test, to print the words the pages had. Each of the 56 breaks changed one committed file and put it back from the commit.
 - **One commit's message was amended**, before anything else was committed on top of it: its title said "four comments" of five.
 - **The largest commit is not small**: the two pages, their two new files, the style sheet and the tests that change with them are one commit, since the tests do not pass without the pages.
 - **The trailer of the commits** is the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`. The harness the agent ran in suggested another; the project's rule was followed.
+- **The gates were run twice.** The first run stopped at the linter's cache before any test ran, and the seven steps were run again from the first: "The gates". No test was run again to get a pass.
+- **Two commands looked at the checkout from a container between the two runs**, to find why the linter had failed. The second tried to make a file in each of three folders the host no longer had, and was refused. Neither wrote anything.
+- **`var/look/` was moved aside before the gates**, to `var/look-scratch/`, so that the gate's photographs could be told from those of the runs before. Both are under `var/`, which git ignores.
+- **The gates ran on the commit before the head.** The head changes this file alone, to write the gates down.
 - **The session's own directory** was another checkout throughout. Nothing was read, changed or run there: every command began by changing into this worktree.
 
 ## Not verified
@@ -473,7 +543,7 @@ From the brief:
 - **Any browser but Chromium**, and paper itself: print is read in what Chromium computes under print media and in PDFs it wrote.
 - **A screen reader.** Nothing was tried with one: how the dash, the parentheses, the sum without a heading row and the `nav` of the tabs are read.
 - **The Bank page on paper** was photographed once by a scratch file and looked at, and is not designed: its field of the account prints as a field.
-- **The close desk's two shared classes in a browser.** The desk's state that draws them, photograph `28`, was compared between the two gates' photographs and not on one world. The four digests hold their rules.
+- **The close desk's two shared classes in a browser.** The desk's state that draws them, photograph `28`, was compared between the two gates' photographs, where it is the same byte for byte, and not on one world. The four digests hold their rules.
 - **The hosted demo** was neither touched nor looked at.
 - **`make check-years`** was not run: the piece changes no server file.
 - **The sibling piece.** Its branch was not read, and the two were not joined.
