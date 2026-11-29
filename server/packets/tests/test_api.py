@@ -15,11 +15,14 @@ from django.test.utils import CaptureQueriesContext
 
 from actions.tests.world import ROLES, World, table_counts
 from audit.api import iso_utc
+from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
 from ledger.api import MAX_SAFE_CENTS
 from ledger.models import Period
 from ledger.tests.actors import system_actor
 from ledger.tests.books import books_of, new_association, new_books
+from ledger.tests.closing import close
+from packets import api as packets_api
 from packets.commands import make_board_packet
 from packets.content import CONTENT_KEYS as BUILT_KEYS
 from packets.content import build_content, summarize
@@ -668,3 +671,226 @@ def test_the_exported_schema_holds_the_packet_operations() -> None:
     }
     assert '"/api/commands/make_board_packet"' in generated
     assert 'components["schemas"]["MakeBoardPacketPayload"]' in generated
+
+
+# --- U5-7 of docs/specs/u5-rows-that-name-the-thing.md ---------------------------
+
+_NO_TOKENS = {
+    "model": "stand-in",
+    "prompt_version": "stand-in",
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0,
+}
+
+
+def _month_out(month: str, last_day: str) -> dict[str, str]:
+    """A month as the list writes one."""
+    return {"label": month, "first_day": f"{month}-01", "last_day": last_day}
+
+
+def _drafted_report(world: World, association_id: UUID, month: str) -> UUID:
+    """A drafted report of a closed month that waits for a decision, as
+    the board report agent's runner leaves one: the agent's proposal to
+    make the month's packet with the report as its note, and the system
+    actor's log of the draft. Returns the proposal's id."""
+    note = f"The books of {month} are in order."
+    proposal_id = world.propose(
+        "make_board_packet",
+        {"association_id": str(association_id), "period": month, "note": note},
+    )
+    executed(
+        "log_board_report_draft",
+        {
+            "association_id": str(association_id),
+            "period": month,
+            "outcome": "drafted",
+            "proposal_id": str(proposal_id),
+            "note": note,
+            "statements": [{"kind": "cash", "text": note, "figures": [], "bills": []}],
+            "figures_sha256": "0" * 64,
+            **_NO_TOKENS,
+        },
+        system_actor(world.company.id),
+    )
+    return proposal_id
+
+
+def _report_that_needs_a_person(world: World, association_id: UUID, month: str) -> None:
+    """A month the board report agent could not draft, as its runner logs
+    one: no proposal comes of it."""
+    executed(
+        "log_board_report_draft",
+        {
+            "association_id": str(association_id),
+            "period": month,
+            "outcome": "needs_person",
+            "disposition": "refused",
+            "reason": "The model refused to write this month's report.",
+            "statements": [],
+            "figures_sha256": "0" * 64,
+            **_NO_TOKENS,
+        },
+        system_actor(world.company.id),
+    )
+
+
+def _closed_through(world: World, last_month: int) -> UUID:
+    """A new association whose months of 2025 are closed through one."""
+    books = new_books(world.admin)
+    for month in range(1, last_month + 1):
+        close(world.admin, books.association_id, f"2025-{month:02d}")
+    return books.association_id
+
+
+@pytest.mark.django_db
+def test_the_list_says_which_drafted_reports_wait(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=U5-7: the Board packets page can say that a drafted
+    report waits for a decision, for the months whose draft is to decide
+    and for no other;
+    fails_when=`drafts_to_decide` lacks the month of a draft whose proposal
+    is pending, holds the month of a draft that was made as drafted, was
+    not used or needs a person, holds a month of another association,
+    writes a month otherwise than `{label, first_day, last_day}`, puts two
+    months in another order than the earliest first, is not empty for an
+    association with no ledger or with no draft, has another key beside it
+    than the two the list had, or does not follow when the name
+    `report_run_outcome` the reading reads is replaced;
+    no_claim=the drafts are made by the commands the agent's runner
+    issues, the agent's proposal and the system actor's log, and not by
+    the runner; five closed months of one association and one of a second.
+    """
+    admin = world.admin
+    first = _closed_through(world, 5)
+    second = _closed_through(world, 1)
+    # May's draft is made first of all and waits: the order the drafts
+    # were made in is never the order of their months.
+    _drafted_report(world, first, "2025-05")
+    # One made as drafted, one not used, and one that needs a person.
+    executed(
+        "approve_proposal",
+        {"proposal_id": str(_drafted_report(world, first, "2025-01"))},
+        world.actors["manager"],
+    )
+    executed(
+        "reject_proposal",
+        {"proposal_id": str(_drafted_report(world, first, "2025-02"))},
+        world.actors["accountant"],
+    )
+    _report_that_needs_a_person(world, first, "2025-03")
+    # A draft that waits in the second association.
+    _drafted_report(world, second, "2025-01")
+    client = world.client("read_only")
+
+    body = _listed(client, first)
+
+    # The answer's keys are the three, and the one month that waits.
+    assert list(body) == ["association", "items", "drafts_to_decide"]
+    assert body["drafts_to_decide"] == [
+        {"label": "2025-05", "first_day": "2025-05-01", "last_day": "2025-05-31"}
+    ]
+    # The month made as drafted has its packet, and is no month to decide.
+    assert [(item["period"]["label"], item["version"]) for item in body["items"]] == [
+        ("2025-01", 1)
+    ]
+    # The second association's own month, and nothing of the first's.
+    assert _listed(client, second)["drafts_to_decide"] == [
+        _month_out("2025-01", "2025-01-31")
+    ]
+
+    # A second draft that waits, of an earlier month and made last: the
+    # two stand earliest first.
+    set_company(world.company.id)
+    _drafted_report(world, first, "2025-04")
+    assert _listed(client, first)["drafts_to_decide"] == [
+        _month_out("2025-04", "2025-04-30"),
+        _month_out("2025-05", "2025-05-31"),
+    ]
+
+    # An association with no ledger, one with a ledger and no draft, and
+    # the fixture's second, whose one draft needs a person: nothing waits.
+    set_company(world.company.id)
+    for association_id in (
+        new_association(admin),
+        new_books(admin).association_id,
+        world.company.association_ids[1],
+    ):
+        listed = _listed(client, association_id)
+        assert listed["drafts_to_decide"] == [], association_id
+
+    # The one rule for what a drafted report has come to is asked by its
+    # name: replaced by a function that gives `pending` to none, no month
+    # waits; by one that gives it to all, every drafted month does.
+    monkeypatch.setattr(
+        packets_api, "report_run_outcome", lambda outcome, status: "approved"
+    )
+    assert _listed(client, first)["drafts_to_decide"] == []
+    monkeypatch.setattr(
+        packets_api, "report_run_outcome", lambda outcome, status: "pending"
+    )
+    assert [month["label"] for month in _listed(client, first)["drafts_to_decide"]] == [
+        "2025-01",
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+    ]
+
+
+@pytest.mark.django_db
+def test_the_list_with_its_drafts_reads(world: World, api_client: ApiClient) -> None:
+    """protects=U5-7, U5-12 and work rule 1: the packets' list with the
+    months whose draft waits reads: it writes no row and takes no lock,
+    every staff role may read it, and the drafts cost it one statement;
+    fails_when=the list answers anything but 401 with no session or
+    anything but 200 to one of the four roles, it accepts a POST, a
+    request runs a statement that changes a row other than the session's
+    or takes a lock, a fenced table holds another row afterwards, or the
+    drafts are read with another number of statements than one, or with
+    more statements for four drafts than for one;
+    no_claim=one association with one draft that waits and then four; the
+    two counts are made inside this test and compared with each other.
+    """
+    association_id = _closed_through(world, 4)
+    _drafted_report(world, association_id, "2025-01")
+    assert api_client.get(_list_url(association_id)).status_code == 401
+    for role in ROLES:
+        client = world.client(role)
+        assert len(_listed(client, association_id)["drafts_to_decide"]) == 1, role
+        assert client.post(_list_url(association_id), {}).status_code == 405, role
+
+    client = world.client("admin")
+
+    def asked() -> list[str]:
+        with CaptureQueriesContext(connection) as captured:
+            _listed(client, association_id)
+        set_company(world.company.id)
+        return [query["sql"] for query in captured.captured_queries]
+
+    set_company(world.company.id)
+    with_one = asked()
+    for month in ("2025-02", "2025-03", "2025-04"):
+        _drafted_report(world, association_id, month)
+    counts = table_counts()
+    entries = AuditEntry.objects.count()
+    with_four = asked()
+
+    assert len(_listed(client, association_id)["drafts_to_decide"]) == 4
+    assert len(with_four) == len(with_one)
+    # One statement reads the association's drafts, with their proposals'
+    # status by a join.
+    for statements in (with_one, with_four):
+        of_drafts = [sql for sql in statements if '"board_report_draft"' in sql]
+        assert len(of_drafts) == 1
+        assert '"proposal"."status"' in of_drafts[0]
+    changing = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
+    statements = [*with_one, *with_four]
+    written = [sql for sql in statements if sql.lstrip().upper().startswith(changing)]
+    assert all("django_session" in sql for sql in written), written
+    assert not any("FOR UPDATE" in sql or "FOR NO KEY" in sql for sql in statements)
+    set_company(world.company.id)
+    assert table_counts() == counts
+    assert AuditEntry.objects.count() == entries
