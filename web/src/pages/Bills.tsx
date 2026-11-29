@@ -506,9 +506,14 @@ function Confirmation({
   // The first check number as a whole number, or null while it is none.
   const base = Number.isInteger(typed) ? typed : null;
   const placeOf = (bill: Bill) => numbered.indexOf(bill.id);
-  /** The check number of a bill of several: the first plus its place. */
+  /**
+   * The check number of a bill of several: the first plus its place. A
+   * bill that has no place has no number, and is not sent: no bill is ever
+   * given a number worked out for another.
+   */
   function numberOf(bill: Bill): number | null {
-    return base === null ? null : base + placeOf(bill);
+    const place = placeOf(bill);
+    return base === null || place < 0 ? null : base + place;
   }
   const first = left[0];
   const last = left[left.length - 1];
@@ -592,7 +597,13 @@ function Confirmation({
     if (paying && !balancesShown) {
       return;
     }
-    if (paying && method === "check" && several && base === null) {
+    if (
+      paying &&
+      method === "check" &&
+      several &&
+      left.some((bill) => numberOf(bill) === null)
+    ) {
+      // A bill of several with no check number of its own: nothing is sent.
       return;
     }
     sending.current = true;
@@ -728,6 +739,7 @@ function Confirmation({
                 Paid on
                 <input
                   type="date"
+                  className="confirmation-field"
                   required
                   min={earliest}
                   disabled={busy}
@@ -738,6 +750,7 @@ function Confirmation({
               <label>
                 Method
                 <select
+                  className="confirmation-field"
                   disabled={busy}
                   value={method}
                   onChange={(event) => setMethod(event.target.value as Method)}
@@ -751,6 +764,7 @@ function Confirmation({
                   {several ? "First check number" : "Check number"}
                   <input
                     type="number"
+                    className="confirmation-field"
                     required
                     min={1}
                     max={several ? firstMax : MAX_CHECK_NUMBER}
@@ -770,6 +784,7 @@ function Confirmation({
                   Reference
                   <input
                     type="text"
+                    className="confirmation-field"
                     required
                     maxLength={100}
                     disabled={busy}
@@ -784,6 +799,7 @@ function Confirmation({
               Approved on
               <input
                 type="date"
+                className="confirmation-field"
                 min={earliest}
                 disabled={busy}
                 value={approvedOn}

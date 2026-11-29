@@ -928,6 +928,12 @@ p.vendor-status {
 
 /* --- The bills that need a person ----------------------------------------- */
 
+/* The page has no links under its title: the three figures stand apart
+   from it. */
+.bill-figures {
+  margin-top: 18px;
+}
+
 /* What a role may not do, above the list: a quiet line. */
 .bills-note {
   margin: 0 0 16px;
@@ -939,8 +945,8 @@ p.vendor-status {
    than elsewhere, as a vendor's bills are, and a day stays on one line. */
 .bills th,
 .bills td {
-  padding-right: 10px;
-  padding-left: 10px;
+  padding-right: 8px;
+  padding-left: 8px;
 }
 
 .bills th:first-child,
@@ -982,14 +988,14 @@ p.vendor-status {
 }
 
 .bills td:nth-last-child(6) {
-  min-width: 11rem;
+  min-width: 9rem;
 }
 
 /* Why a person who approved a bill is offered no button: a sentence, and
    no pill. */
 .approver-note {
   display: block;
-  min-width: 11rem;
+  min-width: 9rem;
   font-size: 13px;
   color: var(--muted);
 }
@@ -1035,6 +1041,12 @@ p.vendor-status {
   margin-bottom: 18px;
 }
 
+/* A day, a method and a number are fields of one height, so that their
+   labels stand in one line. */
+.confirmation-field {
+  height: 38px;
+}
+
 /* A reference for each bill, in the bill's own row. */
 .bill-reference {
   width: 100%;
@@ -1042,8 +1054,11 @@ p.vendor-status {
   padding: 5px 9px;
 }
 
+/* A bill stays on one line: where the table is wider than its card, the
+   card scrolls. */
 .confirmation-bills td {
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 /* What each fund's cash account holds on the day of payment: a card for
@@ -1454,8 +1469,12 @@ p.vendor-status {
   font-size: 13px;
 }
 
-/* What an entry was keeps room enough that it does not stand a word to a
-   line. */
+/* An entry's day stays on one line, and what the entry was keeps room
+   enough that it does not stand a word to a line. */
+.entry-day {
+  white-space: nowrap;
+}
+
 .entry-text {
   min-width: 14rem;
 }

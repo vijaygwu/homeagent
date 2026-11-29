@@ -144,7 +144,7 @@ function AccountEntries({ associationId, period, account }: EntriesProps) {
         <tbody>
           {rows.map((entry) => (
             <tr key={entry.id}>
-              <td>{dayInWords(entry.entry_date)}</td>
+              <td className="entry-day">{dayInWords(entry.entry_date)}</td>
               <td className="entry-text">{entryText(entry)}</td>
               <td className="number">{formatCents(entry.debit_cents)}</td>
               <td className="number">{formatCents(entry.credit_cents)}</td>
