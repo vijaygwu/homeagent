@@ -97,9 +97,9 @@ test("under All the board shows a square for each association, and marks the ask
       "Today",
       "MineAll",
       "2 items belong to no association",
-      "1 waiting 1 with nothing waiting 1 with no books yet",
-      "Abbott Townhomes 25 waiting Closed through 2025-02 Yours",
-      "Baker Condominiums Nothing waiting Closed through 2025-01",
+      "1 association with work waiting 1 association with nothing waiting 1 association with no books yet",
+      "Abbott Townhomes 25 items waiting Closed through February 2025 Yours",
+      "Baker Condominiums Nothing waiting Closed through January 2025",
       "Cole Homeowners Association No books yet",
     ].join(""),
   );
@@ -127,9 +127,9 @@ test("under All the board shows a square for each association, and marks the ask
       count.className,
     ]),
   ).toEqual([
-    ["1 waiting", "pill amber"],
-    ["1 with nothing waiting", "pill green"],
-    ["1 with no books yet", "pill grey"],
+    ["1 association with work waiting", "pill amber"],
+    ["1 association with nothing waiting", "pill green"],
+    ["1 association with no books yet", "pill grey"],
   ]);
 
   // The squares: one for each association, in the answer's order, each a
@@ -148,15 +148,15 @@ test("under All the board shows a square for each association, and marks the ask
       `/work?association_id=${WAITING_ID}`,
       "square waiting mine",
       "Abbott Townhomes",
-      "25 waiting",
-      "Closed through 2025-02",
+      "25 items waiting",
+      "Closed through February 2025",
     ],
     [
       `/work?association_id=${CLEAR_ID}`,
       "square clear",
       "Baker Condominiums",
       "Nothing waiting",
-      "Closed through 2025-01",
+      "Closed through January 2025",
     ],
     [
       `/work?association_id=${NO_BOOKS_ID}`,
@@ -217,17 +217,17 @@ test("each of the three counts is of its own state", async () => {
       (count) => count.textContent,
     );
   expect(counts()).toEqual([
-    "1 waiting",
-    "2 with nothing waiting",
-    "3 with no books yet",
+    "1 association with work waiting",
+    "2 associations with nothing waiting",
+    "3 associations with no books yet",
   ]);
 
   await userEvent.click(within(main).getByRole("link", { name: "Mine" }));
   await within(main).findByText("waiting 4");
   expect(counts()).toEqual([
-    "4 waiting",
-    "0 with nothing waiting",
-    "2 with no books yet",
+    "4 associations with work waiting",
+    "0 associations with nothing waiting",
+    "2 associations with no books yet",
   ]);
   expect(fetched.seen().slice(2)).toEqual([
     "GET /api/work/board?scope=all",
@@ -278,7 +278,9 @@ test("with no scope in the address the page asks for none and marks the one the 
   // A scope the page does not know is not passed on either.
   const second = stubBoard(board({ scope: "all", unplaced: 0, items: [] }));
   renderAt("/today?scope=everyone", <App />);
-  expect(await screen.findByText("0 with no books yet")).toBeTruthy();
+  expect(
+    await screen.findByText("0 associations with no books yet"),
+  ).toBeTruthy();
   expect(second.seen()).toEqual([
     "GET /api/auth/csrf",
     "GET /api/me",
@@ -289,7 +291,7 @@ test("with no scope in the address the page asks for none and marks the one the 
     [
       "Today",
       "MineAll",
-      "0 waiting 0 with nothing waiting 0 with no books yet",
+      "0 associations with work waiting 0 associations with nothing waiting 0 associations with no books yet",
     ].join(""),
   );
   expect(within(shown).queryByText(/no association/)).toBeNull();
@@ -431,3 +433,58 @@ test.each([
     ).toBeNull();
   },
 );
+
+// protects=U3-20 and U3-18: a count of Today says what it counts: a pill counts associations and a square counts items, each with its noun in the singular for one, and a square's month is written in words;
+// fails_when=a pill reads "1 associations" or "2 association", a square reads "1 items waiting" or a bare "N waiting", a pill counts the items of its squares, or the month a square is closed through is shown as stored;
+// no_claim=the answer is stubbed: two squares that wait, one with one item and one with three, and one of each other state. The count of zero is left as it is, to the piece that owns the page's order.
+test("a pill counts associations and a square counts items, each with its noun", async () => {
+  stubBoard(
+    board({
+      unplaced: 0,
+      items: [
+        { ...WAITING, waiting: 1, kinds: { bill_to_approve: 1 } },
+        {
+          ...WAITING,
+          association_id: "01960000-0000-7000-8000-0000000000a4",
+          name: "Dale Villas",
+          mine: false,
+          waiting: 3,
+          kinds: { bill_to_pay: 3 },
+          closed_through: "2024-12",
+        },
+        CLEAR,
+        NO_BOOKS,
+      ],
+    }),
+  );
+  renderAt("/today?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Dale Villas");
+
+  expect(
+    Array.from(main.querySelectorAll(".board-counts span")).map((count) => [
+      count.textContent,
+      count.className,
+    ]),
+  ).toEqual([
+    // Two associations wait, with four items between them: the pill
+    // counts the associations.
+    ["2 associations with work waiting", "pill amber"],
+    ["1 association with nothing waiting", "pill green"],
+    ["1 association with no books yet", "pill grey"],
+  ]);
+  expect(
+    Array.from(main.querySelectorAll(".board .square")).map((square) => [
+      square.querySelector(".square-name")?.textContent,
+      square.querySelector(".square-state")?.textContent,
+      square.querySelector(".square-closed")?.textContent ?? null,
+    ]),
+  ).toEqual([
+    ["Abbott Townhomes", "1 item waiting", "Closed through February 2025"],
+    ["Dale Villas", "3 items waiting", "Closed through December 2024"],
+    ["Baker Condominiums", "Nothing waiting", "Closed through January 2025"],
+    ["Cole Homeowners Association", "No books yet", null],
+  ]);
+  // No month as stored anywhere on the page.
+  expect(main.textContent).not.toMatch(/[0-9]{4}-[0-9]{2}/);
+});
