@@ -530,3 +530,21 @@ What `make check` ran and counted:
 **Looked at afterwards**, of the 37: `03-trial-balance`, `04-bills`, `36-bills-small` and `37-trial-balance-small`. Each shows the header above the tabs, "Taylor Homeowners Association", HOA, 272 units, "Closed through February 2025", "Open from March 2025" and **Change association**, then eight tabs with **Close** among them, then the title. Under the title of the trial balance stand "Previous month", the field, "Next month" and "Closed", with no line for the name; under the title of Bills, the three figures. At 390 by 844 the header wraps to three lines and neither page is wider than the window. `34` and `35` were not looked at again: their test passed, and they differ from those described under "The photographs" by the header and the eighth tab.
 
 **Not verified in the join.** The deliberate breaks were not made again on the joined tree. `make check-years` was not run. The sibling's own pages and tests were not read beyond what the join touched. Nothing was tried in a browser but Chromium. The scratch file that measured the race stood in `web/e2e/` while it ran, twice, and was never committed.
+
+## Merged
+
+Merged into `main` on 2026-11-29 as the merge of `33e47d3`, by the founder's session, on the user's word that each waiting piece is merged as it passes the founder's session's checks. `33e47d3` holds the association in view and the close desk, on top of which this piece was joined; the merge differs from it in files of record alone, which `main` gained when those two were merged.
+
+**The stop of the first report, settled.** The one line in `web/e2e/invoice-inbox.spec.ts`, a wait for the heading **Bills** before the rows are looked for, was allowed by the founder's session and rule 4 of the spec is amended with this merge. The race it cures is still there after the join, as the build measured. The choices 9, 10, 11, 14 and 24 of decision log `0057` and the three small additions stand as built.
+
+**The founder's session's own checks, on `33e47d3`:**
+
+- Fourteen breaks, one at a time, each restored, all caught. Eight on the server: a paid bill waiting and an approved one not; what cash can spare ignoring a later low; the day's own lines left out of the balance; a month taking the lines after its last day; the groups standing in the other order; a subtotal leaving accounts out; an account's entries not in the order of days; the bills oldest first. Six on the pages: a day keeping its leading zero; a month cut at four letters; every bill of several given the first check number; the page opening on every bill; the first check number running past the largest; a group's credit subtotal showing its debit.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty and nothing else running: `make check` exit 0 in 1,238 seconds. `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`, in 819 seconds; 514 Vitest in 32 files; 43 Playwright and then 1 for the close desk; 37 photographs; the tree unchanged after it.
+- `make check-prod`: exit 0 in 191 seconds on the branch, and again on `main` after the merge.
+- The edits to existing tests were counted: no existing test file lost more assertions than it gained, and none is skipped.
+- The photographs `04` and `34` were looked at: the Bills page with its three figures, its filter and its rows, and the confirmation to pay two bills with their check numbers and what Operating cash holds before and after. They read well.
+
+**Recorded with this merge:** `CLAUDE.md` takes the proposed text, a section "Bills page rules" among it, and the two sentences of look rule 4 that waited for this piece.
+
+**What stays open:** the deliberate breaks of the build were not repeated on the joined tree, the founder's session's fourteen apart; a time on a quiet laptop for the gate piece's own bar is still to be taken with its own script, though this gate's 819 seconds for the server's tests, with nothing else running, is above that bar of 606.
