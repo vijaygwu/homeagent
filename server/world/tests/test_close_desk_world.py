@@ -448,9 +448,16 @@ def test_seed_close_desk_prepares_a_named_month_and_ends_well(desk: SmallDesk) -
 def test_seed_close_desk_logs_a_month_that_needs_a_person_once(
     desk: SmallDesk,
 ) -> None:
-    """A month that needs a person is logged by the seed with its reason
-    and exit 0, and is not logged again: here a month whose operating
-    account was reconciled and whose books then moved."""
+    """protects=a release does not fail, and says once what a person must
+    look at, on a copy whose month cannot be prepared: the seed logs a
+    month that needs a person with its reason and exits 0, and logs it no
+    second time;
+    fails_when=the seed exits other than 0 for such a month, proposes a
+    step for it, logs another reason, or logs it again at the next run;
+    no_claim=the one cause tried is a month whose operating account was
+    reconciled through the desk and whose books then moved; `assoc-003` of
+    seed 1 at the small scale.
+    """
     association_id = desk.association_id
     prepared = desk.prepare()
     assert prepared.steps == 7

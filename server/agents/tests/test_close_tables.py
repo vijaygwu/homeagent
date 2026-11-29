@@ -112,10 +112,16 @@ def _refused(constraint: str, row: dict[str, Any]) -> None:
 def test_the_fence_test_knows_the_table_and_the_fixture_holds_a_row(
     two_companies: TwoCompanies,
 ) -> None:
-    """The table is among the fenced tables with one row for a company of
-    the fixture, its two references are among the same-company ones, and
-    that row is the fixture's: the second association's open February
-    2025, which needs a person since the books do not tie, as number 1."""
+    """protects=the fence's own tests try this table as they try every
+    other: they know it, its two references, and a row of it to try;
+    fails_when=the table is not among the fenced tables with one row for a
+    company of the fixture, a reference of it is not among the
+    same-company ones, or the fixture's row is not the second
+    association's open February 2025, which needs a person since the
+    books do not tie, as number 1;
+    no_claim=what the fence does with the table is held by the fence's
+    tests, not here.
+    """
     assert FENCED_TABLES[TABLE] == ("company_id", 1)
     assert {
         (TABLE, "association_id", "association"),
@@ -208,8 +214,12 @@ def _owner_row() -> UUID:
 
 @pytest.mark.django_db(databases=["default", "owner"])
 def test_owner_role_cannot_update_or_delete_a_preparation() -> None:
-    """The owner role is refused an `UPDATE` and a `DELETE` by the table's
-    trigger."""
+    """protects=what was prepared stays as it was written, whoever asks:
+    the role that owns the table cannot rewrite or remove a preparation;
+    fails_when=an `UPDATE` or a `DELETE` by the owner role is not refused
+    by the table's trigger, or the row is other than it was;
+    no_claim=the application's role is tried in the test before this one.
+    """
     preparation_id = _owner_row()
     assert run_sql("SELECT current_user", using="owner") == [("homeagent_owner",)]
     stored = _rows("owner")
@@ -228,10 +238,13 @@ def test_owner_role_cannot_update_or_delete_a_preparation() -> None:
 
 @pytest.mark.django_db(databases=["default", "owner"])
 def test_owner_role_cannot_truncate_the_table() -> None:
-    """The owner role is refused a `TRUNCATE` by the table's trigger, alone
-    and when a truncate of the months reaches it. No row is inserted here:
-    a truncate in the transaction of an insert fails earlier, on pending
-    trigger events."""
+    """protects=the preparations cannot be emptied in one statement, even
+    by the role that owns the table;
+    fails_when=a `TRUNCATE` by the owner role is not refused by the
+    table's trigger, alone or when a truncate of the months reaches it;
+    no_claim=no row is inserted here: a truncate in the transaction of an
+    insert fails earlier, on pending trigger events.
+    """
     for sql in (f"TRUNCATE {TABLE}", "TRUNCATE ledger_period CASCADE"):
         with (
             pytest.raises(

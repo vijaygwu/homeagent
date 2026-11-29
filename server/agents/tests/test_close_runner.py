@@ -719,8 +719,13 @@ def test_who_may_approve_a_step_and_in_what_order(world: World) -> None:
 
 @pytest.mark.django_db
 def test_an_agent_of_the_company_cannot_carry_a_step_out(world: World) -> None:
-    """No agent decides a proposal: the fixture's agent is denied the
-    approval and the rejection of a step, as the close agent is."""
+    """protects=no agent decides a step of a close: only a person carries
+    one out or turns it down;
+    fails_when=another agent of the company than the close agent is let
+    approve or reject a step, or anything is carried out by its call;
+    no_claim=the fixture's agent stands for every other agent; the close
+    agent itself is tried in the test of a prepared month.
+    """
     desk = build_desk(world)
     desk.prepare()
     (preparation,) = preparations(desk.association_id)
@@ -737,8 +742,14 @@ def test_an_agent_of_the_company_cannot_carry_a_step_out(world: World) -> None:
 
 @pytest.mark.django_db
 def test_an_association_of_another_company_stops_the_run(world: World) -> None:
-    """The runner works inside the company's fence: an association that is
-    not the company's is no association to it."""
+    """protects=the runner works inside the company's fence: it prepares
+    nothing for an association that is not the company's;
+    fails_when=an association that the company does not have is looked at
+    or prepared, or the run goes on; or one of the company's own with a
+    ledger and no bank account is not prepared with its one step;
+    no_claim=an id that no association has stands for another company's:
+    through the fence the two read the same.
+    """
     with pytest.raises(RunStopped, match="is not an association of this company"):
         prepare_month(world.company.id, UUID(int=7), today=AFTER_JANUARY)
     # One of the company's own, with a ledger and no bank account, is.

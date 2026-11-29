@@ -154,9 +154,14 @@ def test_each_line_has_the_place_the_table_gives_it(world: World) -> None:
 
 @pytest.mark.django_db
 def test_interest_on_the_operating_account_matches_no_rule(world: World) -> None:
-    """A fee is to record on the operating account alone and interest on
-    the reserve account alone: the other way round each is `unplaced`, as
-    `record_bank_item` would refuse it."""
+    """protects=the sheet promises to record only what `record_bank_item`
+    will record: a fee on the operating account and interest on the
+    reserve account, and neither the other way round;
+    fails_when=interest on the operating account is `to_record`, or a fee
+    there is not;
+    no_claim=one statement of two lines, written by hand; the fee on the
+    reserve account is in the test of the places.
+    """
     books = new_books(world.admin, operating=10_000)
     account = open_account(world.admin, books, "operating_cash", 10_000)
     import_statement(
@@ -401,8 +406,14 @@ def test_the_readiness_in_its_order_for_figures_handed_over() -> None:
 
 @pytest.mark.django_db
 def test_an_association_with_no_open_month(world: World) -> None:
-    """With every month of its ledger closed an association has no open
-    month: the sheet has no month, no hash and no step."""
+    """protects=an association whose every month is closed waits, and
+    nothing is worked out or prepared for it;
+    fails_when=the sheet of such an association names a month, has a
+    condition, an account, a hash or a step, or is anything but
+    `no_open_month`;
+    no_claim=a ledger of twelve months with no entry but its opening, each
+    closed here in turn.
+    """
     books = new_books(world.admin)
     for month in range(1, 13):
         close(world.admin, books.association_id, f"2025-{month:02d}")

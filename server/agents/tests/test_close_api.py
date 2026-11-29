@@ -558,8 +558,14 @@ def test_who_reads_the_desk(world: World, two_companies: TwoCompanies) -> None:
 def test_a_figure_a_browser_cannot_read_is_not_sent(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """As the bank's endpoint: a figure above what a browser reads exactly
-    is not sent, and the answer is 500 with one line."""
+    """protects=the desk never shows an amount a browser has rounded: as
+    the bank's endpoint, it sends no figure above what a browser reads
+    exactly;
+    fails_when=a figure of the month above 9,007,199,254,740,991 is sent,
+    or the answer is anything but 500 with the one line;
+    no_claim=the figure is put into a sheet by the test: no books of the
+    made-up company come near it.
+    """
     desk = build_desk(world)
     real = close_sheet(desk.association_id, AFTER_JANUARY)
     first = real.accounts[0]

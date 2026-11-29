@@ -241,10 +241,16 @@ def test_the_log_refuses_its_four_cases(world: World) -> None:
 
 @pytest.mark.django_db
 def test_a_payload_has_the_fields_of_its_outcome(world: World) -> None:
-    """Each outcome has the fields that go with it: a prepared month has
-    steps, a sheet and its hash, and no reason; a month that needs a person
-    has one of the four reasons and none of the three. Anything else is
-    refused before the handler runs."""
+    """protects=a logged preparation has the fields of its outcome and no
+    others: a prepared month has steps, a sheet and its hash, and no
+    reason; a month that needs a person has one of the four reasons and
+    none of the three;
+    fails_when=a payload with a reason outside the four, with a field of
+    the other outcome, without one of its own, with a number below 1, with
+    a step of a command that is no step of a close, or with a field the
+    command does not have is let through to the handler;
+    no_claim=the same is held in the database by the table's own test.
+    """
     desk = build_desk(world)
     steps = _proposed(desk)
     good = _prepared(desk, steps)
