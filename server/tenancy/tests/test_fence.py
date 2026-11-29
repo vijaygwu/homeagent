@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 45 commands per company: each leaves a stored
+    # Child 2. The fixture runs 46 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -49,12 +49,15 @@ FENCED_TABLES = {
     # entry. `main` had 41 and 43 before them.
     # M4 agent 4 added the 45th, the fixture's last: `log_board_report_draft`,
     # with a stored result and an audit entry. `main` had 44 and 46 before it.
+    # M4 agent 5, first piece, added the 46th, the fixture's last:
+    # `log_close_preparation`, with a stored result and an audit entry.
+    # `main` had 45 and 47 before it.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 45),
-    "audit_entry": ("company_id", 47),
+    "command_result": ("company_id", 46),
+    "audit_entry": ("company_id", 48),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -135,6 +138,11 @@ FENCED_TABLES = {
     # association: the system logs that the board report agent's draft of
     # its closed January needs a person, so no proposal comes of it.
     "board_report_draft": ("company_id", 1),
+    # M4 agent 5, first piece. One more command, the fixture's last, on the
+    # second association: the system logs that the close agent's
+    # preparation of its open February needs a person, so no proposal
+    # comes of it.
+    "close_preparation": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -241,6 +249,10 @@ SAME_COMPANY_REFERENCES = {
     ("board_report_draft", "association_id", "association"),
     ("board_report_draft", "period_id", "ledger_period"),
     ("board_report_draft", "proposal_id", "proposal"),
+    # M4 agent 5, first piece: the two references a preparation of a close
+    # makes. Its steps name their proposals in a list, not by a column.
+    ("close_preparation", "association_id", "association"),
+    ("close_preparation", "period_id", "ledger_period"),
 }
 
 

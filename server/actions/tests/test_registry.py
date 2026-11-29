@@ -84,11 +84,12 @@ def test_test_spend_is_registered_only_under_testing() -> None:
     )
 
 
-def test_control_commands_are_the_eight_named() -> None:
-    """The control commands are exactly the eight an agent can never call:
+def test_control_commands_are_the_nine_named() -> None:
+    """The control commands are exactly the nine an agent can never call:
     the five of the action layer, the one that logs an agent's coding, the
-    one that logs an agent's draft of a lender questionnaire, and the one
-    that logs an agent's draft of a board report."""
+    one that logs an agent's draft of a lender questionnaire, the one that
+    logs an agent's draft of a board report, and the one that logs an
+    agent's preparation of a month's close."""
     assert CONTROL_COMMANDS == {
         "set_autonomy_level",
         "set_spend_cap",
@@ -98,6 +99,7 @@ def test_control_commands_are_the_eight_named() -> None:
         "log_invoice_coding",
         "log_questionnaire_draft",
         "log_board_report_draft",
+        "log_close_preparation",
     }
     assert CONTROL_COMMANDS <= set(registered_commands())
 

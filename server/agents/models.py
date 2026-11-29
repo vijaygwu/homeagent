@@ -24,6 +24,10 @@ The board report agent has one table, made by the app's third migration
 with the same fence, triggers and grants: what the agent made of one
 closed month of an association, a draft of the manager's report or the
 reason a person must write it.
+
+The close agent has one table as well, with the same fence, triggers and
+grants: what it made of an association's earliest open month, the steps
+that close it, each proposed, or the reason a person must look first.
 """
 
 from django.db import models
@@ -406,5 +410,80 @@ class BoardReportDraft(models.Model):
                 & Q(cache_read_tokens__gte=0)
                 & Q(cache_write_tokens__gte=0),
                 name="board_report_draft_tokens_check",
+            ),
+        )
+
+
+# --- The close agent ------------------------------------------------------------
+
+# What the close agent made of an association's earliest open month: the
+# steps that close it, each proposed, or a person must look first.
+CLOSE_OUTCOMES = ["prepared", "needs_person"]
+# Why a month needs a person, as the month's sheet names it: the year
+# before is not closed, the books do not tie, a line of a bank statement
+# matches no rule, or the bank and the books would not agree after the
+# steps. A prepared month has none.
+CLOSE_REASONS = ["prior_year_open", "not_tied", "unplaced_line", "out_of_balance"]
+
+
+class ClosePreparation(models.Model):
+    """What the close agent made of one open month of an association, at
+    one run: the close agent's one table, made by the migration
+    `0005_close_desk` with the fence, the triggers and the grants of the
+    agents' other tables (docs/specs/m4-5-1-close-desk.md). Never edited
+    or deleted. A month can be prepared more than once, each
+    time under the next number: after its steps were rejected, or after
+    the reason it needed a person for changed.
+
+    A `prepared` row keeps the steps in their order, each the name of a
+    command and the proposal of it, the month's sheet as it was hashed, and
+    that hash. A `needs_person` row keeps the reason and none of the three.
+    What a preparation has come to is not stored: it is read from its
+    proposals and from the books, in `agents/close_api.py`.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    # The month that was prepared: a month of that association.
+    period = models.ForeignKey(Period, on_delete=models.PROTECT)
+    # From 1, for each month of an association.
+    number = models.IntegerField()
+    outcome = models.TextField()
+    # Set exactly when the outcome is `needs_person`: one of CLOSE_REASONS.
+    reason = models.TextField(null=True)
+    # For a prepared month, an array with one item for each step, in the
+    # order they are to be carried out: `{command, proposal_id}`. Empty
+    # otherwise.
+    steps = models.JSONField()
+    # For a prepared month, what was hashed, as named values: the month,
+    # the number of entries, and for each bank account its id, its
+    # statement's id, closing balance and number of lines, each fee and
+    # interest line of the statement, and the three figures of the books
+    # after the steps. Null otherwise.
+    sheet = models.JSONField(null=True)
+    # The SHA-256 of `sheet` in the world's canonical form of JSON. Null
+    # for a month that needs a person.
+    figures_sha256 = models.TextField(null=True)
+
+    class Meta:
+        db_table = "close_preparation"
+        constraints = (
+            # One row to an association, a month and a number.
+            models.UniqueConstraint(
+                fields=["company", "association", "period", "number"],
+                name="close_preparation_association_period_number_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(outcome__in=CLOSE_OUTCOMES),
+                name="close_preparation_outcome_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(reason__isnull=True) | Q(reason__in=CLOSE_REASONS),
+                name="close_preparation_reason_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(number__gte=1), name="close_preparation_number_check"
             ),
         )
