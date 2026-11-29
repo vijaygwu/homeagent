@@ -144,8 +144,9 @@ test("on paper a packet has no navigation, fills the page and cuts nothing off",
   const onPaper = await widths(page);
   expect(onPaper.left).toBe(0);
   expect(onPaper.width).toBe(onPaper.page);
-  // The page's own links are printed: only a packet hides them.
-  await expect(page.locator("p.page-links")).toBeVisible();
+  // The trial balance has no line of links: Associations is in the side
+  // navigation, which is not printed.
+  await expect(page.locator("p.page-links")).toHaveCount(0);
   await page.emulateMedia({ media: "screen" });
   await expect(header).toBeVisible();
   await expect(tabs).toBeVisible();

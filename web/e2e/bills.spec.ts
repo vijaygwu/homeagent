@@ -12,9 +12,12 @@ const WORLD_DIR = "/repo/var/world/seed-1-full";
 const ASSOCIATION_KEY = "assoc-001";
 const MANAGER_EMAIL = "manager1@example.com";
 const ACCOUNTANT_EMAIL = "accountant1@example.com";
-// The columns of the bills table that the test reads.
-const STATUS_COLUMN = 6;
-const ACTION_COLUMN = 7;
+// The columns of the bills table that the test reads, for a person who is
+// shown the column of ticks: the tick, the invoice date, the vendor, the
+// invoice number, the description, the account, the fund and the amount
+// stand before the status.
+const STATUS_COLUMN = 8;
+const ACTION_COLUMN = 9;
 const VERSION_4_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -167,9 +170,26 @@ test("a manager approves a bill and an accountant pays it", async ({
   const manager = await openBills(browser, MANAGER_EMAIL, name, posted);
   const toApprove = await billRow(manager, invoiceNumber);
   await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText("Open");
+  // Approve opens the confirmation in the place of the list. Cancel
+  // closes it, and no command was sent.
+  const approving = manager.locator("section.confirmation");
   await toApprove.getByRole("button", { name: "Approve", exact: true }).click();
-  await toApprove.getByLabel("Approved on").fill(approvedOn);
-  await toApprove.getByRole("button", { name: "Record approval" }).click();
+  await expect(
+    approving.getByRole("heading", { name: "Approve 1 bill", exact: true }),
+  ).toBeVisible();
+  await expect(manager.locator("table.bills")).toHaveCount(0);
+  await approving.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(approving).toHaveCount(0);
+  expect(posted).toEqual([]);
+  // Opened again, with the day set, Record approval leaves the bill
+  // approved.
+  await toApprove.getByRole("button", { name: "Approve", exact: true }).click();
+  await approving.getByLabel("Approved on").fill(approvedOn);
+  await approving.getByRole("button", { name: "Record approval" }).click();
+  await expect(approving).toHaveCount(0);
+  await expect(
+    manager.getByText("1 bill approved.", { exact: true }),
+  ).toBeVisible();
   await expect(toApprove.locator("td").nth(STATUS_COLUMN)).toHaveText(
     "Approved",
   );
@@ -202,14 +222,45 @@ test("a manager approves a bill and an accountant pays it", async ({
   const accountant = await openBills(browser, ACCOUNTANT_EMAIL, name, posted);
   const toPay = await billRow(accountant, invoiceNumber);
   await expect(toPay.locator("td").nth(STATUS_COLUMN)).toHaveText("Approved");
+  // Pay opens the confirmation. With the day, the method and a reference,
+  // the card of Operating cash shows what the books hold on that day, and
+  // only then is Record payment pressed.
+  const paying = accountant.locator("section.confirmation");
   await toPay.getByRole("button", { name: "Pay", exact: true }).click();
-  await toPay.getByLabel("Paid on").fill(paidOn);
-  await toPay.getByLabel("Method").selectOption("Bank transfer");
-  await toPay.getByLabel("Reference").fill(`E2E-${randomUUID()}`);
-  await toPay.getByRole("button", { name: "Record payment" }).click();
-  await expect(toPay.locator("td").nth(STATUS_COLUMN)).toHaveText("Paid");
-  // A paid bill offers nothing more, and nothing was refused.
-  await expect(toPay.locator("td").nth(ACTION_COLUMN)).toBeEmpty();
+  await expect(
+    paying.getByRole("heading", { name: "Pay 1 bill", exact: true }),
+  ).toBeVisible();
+  const record = paying.getByRole("button", { name: "Record payment" });
+  await expect(record).toBeDisabled();
+  await paying.getByLabel("Paid on").fill(paidOn);
+  await paying.getByLabel("Method").selectOption("Bank transfer");
+  await paying.getByLabel("Reference").fill(`E2E-${randomUUID()}`);
+  const cash = paying.locator(".cash-card").filter({
+    has: accountant.getByRole("heading", { name: "Operating cash" }),
+  });
+  await expect(cash).toHaveCount(1);
+  const balance = cash.locator(".cash-line").first();
+  // The day of payment in words: the third day of a month.
+  await expect(balance.locator("dt")).toHaveText(
+    /^Balance in the books on [A-Z][a-z]{2} 3, 20\d\d$/,
+  );
+  await expect(balance.locator("dd")).toHaveText(/^\d{1,3}(,\d{3})*\.\d{2}$/);
+  await expect(record).toBeEnabled();
+  await record.click();
+  // The bill is no longer among those that need a person, and nothing was
+  // refused.
+  await expect(paying).toHaveCount(0);
+  await expect(
+    accountant.getByText("1 bill paid.", { exact: true }),
+  ).toBeVisible();
+  await expect(accountant.getByRole("alert")).toHaveCount(0);
+  await expect(toPay).toHaveCount(0);
+  // Under Paid it is paid, and offers nothing more.
+  await accountant.getByLabel("Status").selectOption("Paid");
+  await expect(accountant).toHaveURL(/\?status=paid$/);
+  const paid = await billRow(accountant, invoiceNumber);
+  await expect(paid.locator("td").nth(STATUS_COLUMN)).toHaveText("Paid");
+  await expect(paid.locator("td").nth(ACTION_COLUMN)).toBeEmpty();
   await accountant.context().close();
 
   // One command each, under a key the page made. The page is served over
