@@ -2,14 +2,14 @@
 
 Spec: `docs/specs/t1-model-call-traces.md`. Decision: `docs/decision-logs/0052-model-calls-traced-by-hand.md`. Branch: `t1-model-call-traces`, cut from `main` at `2a9592b`. Built in its own worktree and Compose project (`homeagent-t1`). Choices the spec left open are in `docs/decision-logs/0054-t1-choices.md`.
 
-The build called no model and sent nothing to Braintrust. The worktree's `.env` was not changed, and every Compose command ran with `ANTHROPIC_API_KEY` and `BRAINTRUST_API_KEY` exported empty in its shell. T1-11, the one live run, is the founder's session's and is reported here as not run.
+The build called no model and sent nothing to Braintrust. The worktree's `.env` was not changed, and every `make` and Compose command ran with `ANTHROPIC_API_KEY` and `BRAINTRUST_API_KEY` exported empty in its shell. T1-11, the one live run, is the founder's session's and is reported here as not run.
 
 ## Steps
 
 - 2026-11-28: Read the brief, `CLAUDE.md`, the spec twice, decision log `0052`, rules 1 to 6 and the conventions of `docs/specs/m0-foundations.md`, the rules for the implementing agent of `docs/specs/m1-ledger.md`, and the code the spec cites: `server/agents/model.py`, `questionnaire_model.py`, `report_model.py`, `spend.py`, `files.py`, `evalrun.py`, `lender_eval.py`, `report_eval.py`, the runner's calls in `questionnaire.py`, the three eval commands, the tests' support modules and the three evals' test modules, `server/homeagent/settings.py` with its tests, the two Compose files, `.env.example` and the `Makefile`.
 - 2026-11-28: The settings: `BRAINTRUST_PROJECT`, read from `HA_BRAINTRUST_PROJECT`, and the refusal of a `BRAINTRUST_API_KEY` under `HA_HTTPS=1`, in the model key's words. `docker-compose.yml` hands the two variables to `server` alone. `.env.example` holds both, empty, under a comment. Commit `92b082e`.
 - 2026-11-28: `server/agents/tracing.py`: what is kept for a call, the event, the tracer that sends once at `close` on a daemon thread, and `tracer_for_eval`. `_parse` keeps its body as `_call` and notes a reserved call when a tracer was handed in; the three models and builders take `tracer`; `instructions_sha256` moved to `model.py`; each `run_eval` asks for the tracer once and closes it in its `finally`. The tests of T1-1 to T1-9 in `server/agents/tests/test_tracing.py`, with `tracing_support.py`. Commit `843925f`.
-- 2026-11-28: The server's whole suite on `843925f`, before the breaks: ruff, the formatter's check and mypy clean, and 2,119 tests passed in 45 minutes 9 seconds, on a laptop busy with other builds. `main` has 2,064.
+- 2026-11-28: A first look at the server's whole suite, started on `843925f`, before the breaks: ruff, the formatter's check and mypy clean, and 2,119 tests passed in 45 minutes 9 seconds, on a laptop busy with other builds. `main` has 2,064. The tests' file and `model.py` were being edited while it ran, so it is no gate: the gate is the one under "The gates".
 - 2026-11-28: The noting moved into a method of its own, `_note`, so that `_parse` keeps no reference to an error after a call. Three things the spec says and no break of its list tried were given a test: the tracer is closed after the lock is let go, a run locked out by another asks for no tracer, and the client is built with `trust_env=False`, no redirects and the tracer's one time limit. Commit `6031f14`.
 - 2026-11-28: The deliberate breaks, 27 of them. See "Deliberate breaks".
 - 2026-11-28: The gate from a clean state and `make check-prod`. See "The gates".
@@ -38,7 +38,7 @@ Three things the build did against the brief's rules for the run, none of which 
 
 1. At its start the build read one line of the worktree's `.env`, the Compose project's name, and printed it, to see that its commands would act on `homeagent-t1`. The brief says to print no part of that file. The line holds no secret and is the name the brief itself gives. Nothing else of the file was read or printed.
 2. Two sections of this file were first appended with a shell command, where the brief says edits are made with the file tools. Every other edit was made with them.
-3. The first run of the break script was started from a folder that held other sessions' files, and Python loaded one of them, a script named `inspect.py`, in place of its own module. It ran in the `tools` container, tried to read a world file that this worktree does not have, and stopped there with an error. The break script itself never started. It was moved into a folder of its own and run with Python's isolated mode.
+3. The first run of the break script was started from a scratch folder outside the worktree that held files which were not this build's, and Python loaded one of them, a script named `inspect.py`, in place of its own module of that name. It ran in the `tools` container, tried to read a world file that this worktree does not have, and stopped there with an error. The break script itself never started. It was moved into a folder of its own and run with Python's isolated mode.
 
 ## Where the code differed from the spec's "Current State"
 
@@ -52,6 +52,29 @@ The spec was read at `beb450b`, before the lender agent's second piece was merge
 - Everything else the section cites was where it says, and reads as it says.
 
 Nothing in these changed what was built.
+
+## The gates
+
+Both were run on commit `409feaa`, with a clean tree, with both keys exported empty. The only commit after it changes this file.
+
+From a clean state, in order, each with its exit status and how long it took:
+
+| Command | Exit | Took |
+|---|---|---|
+| `make down` | 0 | 1 s |
+| `git clean -Xdf -- server web` | 0 | under 1 s |
+| `docker compose --profile tools build --no-cache` | 0 | 36 s |
+| `make up` | 0 | 27 s |
+| `make check` | 0 | 3,280 s, 54 minutes 40 seconds |
+| `make check-prod` | 0 | 241 s |
+
+What `make check` counted: ruff and the formatter's check clean over 435 files, mypy clean over 435 source files, **2,120 server tests** passed in 47 minutes 12 seconds, Biome clean over 96 files, **371 screen tests in 28 files**, and **29 browser tests**. `main` runs 2,064, 371 in 28 and 29: the 56 more are the 55 of `test_tracing.py` and the one of `test_settings.py`. The two generated files did not differ from their committed copies.
+
+`make check-prod` rebuilt the layer of the production image that holds the server's code, loaded the demo, and its one browser test passed. The production stack was removed at its end.
+
+T1-10's command, `git diff --stat 2a9592b`, names 16 paths, each one of the spec's table: `.env.example`, `docker-compose.yml`, `docs/decision-logs/0054-t1-choices.md`, `docs/progress/t1-traces.md`, `server/agents/evalrun.py`, `lender_eval.py`, `model.py`, `questionnaire_model.py`, `report_eval.py`, `report_model.py`, `tracing.py`, `server/agents/tests/conftest.py`, `test_tracing.py`, `tracing_support.py`, `server/homeagent/settings.py` and `server/homeagent/tests/test_settings.py`. No dependency changed: `server/pyproject.toml`, `server/uv.lock` and the Dockerfiles are not among them.
+
+The laptop was busy with other builds throughout: its load average was about 8 during the suite's first run and about 9 to 10 after the gates. No check failed for want of time, so none was run a second time.
 
 ## Deliberate breaks
 
@@ -92,7 +115,7 @@ Ten more, of the build's own:
 
 Break 1 builds a `BraintrustTracer` with no transport inside a test, which is what the guard is there to refuse. The test fails at that line, the tracer holds no call and is never closed, so nothing could be sent.
 
-The check with a time limit, `test_a_send_that_takes_too_long_is_given_up`, passed every time it was run without a break, on a laptop whose load average was about 8.
+The check with a time limit, `test_a_send_that_takes_too_long_is_given_up`, passed every time it was run without a break, on a laptop whose load average was 8 and more.
 
 ## What was not verified
 
