@@ -571,7 +571,8 @@ def test_nothing_is_guessed_and_nothing_crosses_the_fence(
     whose vendor does not exist has a name, or loses its number or its
     amount; an entry with a number where an id belongs, a text that is no
     id, no `period`, or a number as its `name` has a thing or fails the
-    list; or company B's log holds a name or an id of company A;
+    list; an entry with a yes or no where an amount belongs has an amount;
+    or company B's log holds a name or an id of company A;
     no_claim=two companies; four entries are written by the test itself,
     as a command that was carried out with no key leaves one, since no
     command accepts such a payload.
@@ -679,6 +680,17 @@ def test_nothing_is_guessed_and_nothing_crosses_the_fence(
         _insert(a.id, "create_vendor", {"name": "Seven Roofing", "trade": "roofing"}): (
             thing("named", name="Seven Roofing")
         ),
+        # A yes or no where an amount belongs: the vendor and the number
+        # are named, and no amount is read from it.
+        _insert(
+            a.id,
+            "record_vendor_invoice",
+            {
+                "vendor_id": str(a.vendor_id),
+                "invoice_number": "NG-0002",
+                "amount_cents": True,
+            },
+        ): thing("bill", name="Alder Landscaping", invoice_number="NG-0002"),
     }
 
     # The list answers 200 for every page, whatever a payload holds.
