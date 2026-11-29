@@ -87,6 +87,11 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 52. **The test that a standing does not block pays five bills more, of vendors that are not in good standing on the day of the payment itself.** Its bills are of March 2025 and the day its nine vendors' states are told against is 2026-12-15, so a command that told a standing against its own day would have refused nothing.
 53. **In the list's test the vendor whose license ends soon is one that is in good standing on the day asked**, with a license to 2027-02-10, so that `attention=true` pages the spec's forty-one vendors and no more. That the day is the request's is held by the same vendor on 2027-01-10 and 2027-01-11.
 
+### At the join with `main`, which held what waits first
+
+54. **The line of a form's two buttons is laid out by `main`'s one rule, `.form-buttons`.** Both pieces had named that line `form-buttons`. This piece's own rule for it went, and with it the class's place in this piece's list in `styles.test.ts`: one class, one rule. The gap between the two buttons is 8px, where this piece had 10px.
+55. **The three forms of a vendor's page follow look rule 14**, which came to `main` with what waits first: the keyboard's place goes into a form's first field when it opens and back to the button that opened it when it closes, on Cancel and once a command is carried out. The spec of this piece asks for forms behind buttons and says nothing of the keyboard; the rule binds every page of the joined tree.
+
 ## Consequences
 
 - A request of the list with no `on` costs a little more than it did. No page sends one.

@@ -8,6 +8,65 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 GATES-PENDING
 
+## The join with `main`
+
+On 2026-11-29 the founder's session merged what waits first (`u4`) into `main`, at `7aa13b9`, and asked for one merge of `main` into this branch, proved by the gates again. The gates of the piece alone had just ended well on `37ad785` ("The gates"). Nothing was pushed and nothing was merged into `main`.
+
+**The merge commit** is `904f069`: a merge and no rebase, made in this worktree with the tree committed, the stack down and no gate running.
+
+**The conflicts.** Four files held both pieces' lines in one place. Each was resolved by the spec's "Where this piece meets the others" and by "What the second of the two to merge joins" of `docs/progress/u4-what-waits-first.md`.
+
+| File | Where | How it was resolved |
+|---|---|---|
+| `web/e2e/zz-look.spec.ts` | the head comment, in two places; `NAMES`; the new tests before the last | "fifty-three screens, nine of them in a window of 390 by 844"; `48` to `50` are named as the vendors' records' and `51` to `55` as what waits first's; the names stand in the order of their numbers; this piece's test, "photographs the vendors' records", stands before that piece's, and both before the last |
+| `web/e2e/zz-words.spec.ts` | the wait before the vendors' columns are read | one copy, `main`'s, with its comment of two lines; this branch's own copy of the line went. Seven columns are counted, as before. Against `main` the file differs in the two lines rule 4 names and in nothing else |
+| `web/src/states.test.ts` | the words the scan of the pages looks for | one list with both pieces' words: "Not finished" after "Unpaid", and this piece's four at its end |
+| `web/src/styles.test.ts` | the end of the file, where each piece added its test | both tests, this piece's first and that piece's last, as its progress file says its test is |
+
+**What merged by itself** and was read again: `web/src/states.ts`, `web/src/words.test.tsx`, `web/src/look.test.tsx`, `web/src/pills.test.tsx`, `web/src/styles.css`, `server/agents/tests/test_runs_demo.py` and `docs/hosting/railway.md`. `make types` was run on the joined tree and wrote the two generated files exactly as the merge had left them; nothing of them was changed by hand.
+
+**Two places where the pieces met and no conflict showed.**
+
+1. **Both pieces named the line of a form's two buttons `form-buttons`.** `main` has one rule for every form, `.form-buttons`, and this piece had `.vendor-record .form-buttons` before it in the file, which the linter then marked: a rule that weighs less after one that weighs more. This piece's rule went, in the merge commit, and its three forms are laid out by `main`'s rule, with 8px between the buttons where there were 10px. The class left this piece's list of classes in `styles.test.ts`. No rule and no test of `u4` was changed (decision log 0062, item 54).
+2. **Look rule 14 came to `main` with `u4`**: a form behind a button takes the keyboard's place into its first field when it opens, and gives it back to the button when it closes. The three forms of a vendor's page stood behind buttons, opened in place and closed on success and on Cancel, and left the keyboard's place where it was. They follow the rule now (`6c4d3a5`): a new test in `Vendor.test.tsx` holds each form's first field, its button after Cancel and after a command that is carried out, and two breaks of the build's own, x22 and x23, were made and caught by it (decision log 0062, item 55).
+
+Look rule 13 asks nothing of this piece: the list of the vendors is no list of things that are decided or finished one by one, and opens on all of them, as the spec says. Look rule 4 as `main` now words it names a vendor's link back to **Vendors**, and `look.test.tsx` holds `Vendor.tsx` among the five files that write such a line: the line stayed where it was.
+
+**No test of `u4` broke on the joined tree, and none was changed.** JOIN-TESTS
+
+**The lines of rule 4 that `u4` moved**, each found again by what it holds. The first number is the line on `main` at `5eae4c1`, as "Edits to existing tests" gives it, and the second the line on the joined tree.
+
+| File | What the line holds | Was | Is |
+|---|---|---|---|
+| `web/src/states.test.ts` | `vendor` with `inactive` alone, and the two new tables after it | 149-153 | 150-165 |
+| | the comment's last line | 176-178 | 190 |
+| | 59 states | 197 | 209 |
+| | the words the scan looks for | 364-365 | 380 |
+| `web/src/words.test.tsx` | 51 commands, four times; 102, twice; `8 + 52` | 106, 109, 155, 195; 235, 248; 251 | the same lines |
+| | the bill's vendor with a mark | 561-566 | 563-569 |
+| | the vendor's answer with its five names | 575-609 | 615-661 |
+| | the list's item with a standing | 1279-1293 | 1345 |
+| | the vendor's page with its new days | 1307-1313 | 1369-1376 |
+| `web/src/look.test.tsx` | the second bill's vendor with a mark, the other two in good standing | 424-463 | 430-435 |
+| | the comment | 465-467 | 471-473 |
+| | the row with the mark's words | 538-548 | 547-549 |
+| | the confirmation to pay, and the line after the total | 618-633 | 636-638, 645-646 |
+| `web/src/pills.test.tsx` | the two import lines | after 23 | 24-25 |
+| | the bill's vendor with `standing: null`, twice | 86, 130 | 88-92, 136-140 |
+| `web/e2e/zz-words.spec.ts` | 52 choices; "Standing" | 213, 573 | 213, 594 |
+| `web/e2e/zz-look.spec.ts` | the import of the helper | after 10 | 11 |
+| | the head comment | 12-31 | 15-28 |
+| | the three names | 36-82 | 86-88 |
+| | the new test | before 1091 | 1125-1172 |
+| `server/agents/tests/test_runs_demo.py` | the comment and `ALL = 61` | 32-34 | 34-37 |
+| `docs/hosting/railway.md` | 61 steps; the paragraph on what the demo gained; line 14 of the walk; the paragraph on the lines; 61 again | 147, 156, after 183, 185, 206 | 147, 156, 184, 186, 207 |
+
+The other files of rule 4 were not changed by `u4`, and their lines are where "Edits to existing tests" says.
+
+**The counts of the joined tree.** Twelve files named `zz-…`, where `main` has eleven. Fifty-three photographs of `zz-look.spec.ts`, where `main` has fifty, and the close desk's two: 55 files in `var/look/`.
+
+**The gates on the joined tree.** JOIN-GATES
+
 ## Steps
 
 - 2026-11-29: Read the brief, `CLAUDE.md`, the spec, `m2-1-governing-documents.md` with `server/world/documents.py`, `documents_load.py` and `scripts/check_documents.sh`, the look spec, `u3-one-set-of-words.md` for `commands.ts`, `states.ts` and `times.tsx`, and the progress file of `u6`. The spec was read again part by part as each part was built.
@@ -24,7 +83,8 @@ GATES-PENDING
 - 2026-11-29: The three failures repaired (`18c6a1f`); the list's test brought to the spec's forty-one vendors and fifteen new server tests given their three marks (`749d168`).
 - 2026-11-29: The deliberate breaks. Two found a test too weak, and each test was strengthened and the break made again (`ecb45a5`, `a1fedbb`): see "Deliberate breaks".
 - 2026-11-29: The photographs looked at. Two things were repaired for the look: a bill's mark stands under the vendor's name, and the fields of a row have one height (`fcb9b82`).
-- 2026-11-29: The gates from a clean state: see "The gates".
+- 2026-11-29: The gates from a clean state, on the piece alone: see "The gates".
+- 2026-11-29: **The join.** The founder's session merged what waits first into `main` and asked for one merge of `main` into this branch: `904f069`, and the keyboard's place of the three forms (`6c4d3a5`). The gates again on the joined tree. See "The join with `main`".
 
 ## The acceptance criteria
 
@@ -358,7 +418,9 @@ A photograph of the forms is not among the fifty: no photograph of the list open
 
 The build did not change `CLAUDE.md`. The spec's proposed text stands as the spec writes it, brought up to what was built in these places.
 
-**A section, "Vendor record rules":** the spec's nine rules, with these words for what was built, and two more, 10 and 11, for what the build met:
+The text below is fitted to `CLAUDE.md` as `main` has it at `7aa13b9`, with look rules 13 and 14 and work rule 9.
+
+**A section, "Vendor record rules":** the spec's nine rules, with these words for what was built, and one more, 10, for what the build met:
 
 1. A tax form, an insurance certificate and a license of a vendor are each recorded once and never changed or deleted. A newer one is a new row, and of a kind of cover, of a license number and of a vendor's tax forms the row recorded last stands, which is the row with the greatest id.
 2. Only a person records one. An agent may propose one and no more, whatever level is set.
@@ -370,7 +432,6 @@ The build did not change `CLAUDE.md`. The spec's proposed text stands as the spe
 8. The thresholds, the tax classifications and the days that count as soon are settings, in `server/vendors/settings.py`, each written once with the name of what it was read in. The founder's session read the two thresholds and the seven classifications in the IRS's own text on 2026-11-29. Whoever changes one, or adds a year, holds it against that text first, and a year nobody has read has no row. The seven classifications stand in the migration and in the command's payload as well: a change to them is a migration.
 9. The world's vendor records are made up, written for this project. Every policy and license number begins `DEMO-`, and every carrier is one of the world's made-up insurers.
 10. A vendor's page reads who is signed in from the session the app holds and asks nothing: its tests draw it without one, and a page drawn so offers no button.
-11. On the list of the bills a vendor's mark stands under the vendor's name, a block of its own, and beside the name in the confirmation: beside the name on the list it makes the table wider than its card, and the row's button leaves the view. A browser test holds the button inside the card at 1440px.
 
 **Vendor page rule 1**, in the place of its two sentences: "The endpoints of `server/ledger/vendors_api.py` read and write nothing. They read no `created_at`, no audit entry and no date of today: every figure is worked out from the stored days and amounts, and a standing from the stored days and the day a request hands in, so a replayed world reads the same on any day for the same request."
 
@@ -378,7 +439,7 @@ The build did not change `CLAUDE.md`. The spec's proposed text stands as the spe
 
 **Two rows of the table of targets**, as the spec writes them: `make vendor-records SEED=1 SCALE=full` and `make load-vendor-records SEED=1 SCALE=full`.
 
-**In the row `make check`:** after "then `scripts/check_board_report.sh`," add "then `scripts/check_vendor_records.sh`,". After the sentence on the sixth script add: "`scripts/check_vendor_records.sh` runs after it and before the browser tests, and is given no number, so that the seventh and the eighth stay the close desk's: it writes the vendors' records beside the world, which fails unless the file is the pinned one, records each through the action layer, and verifies them in the database after a first and a second load, which must execute no command." The count of the files named `zz-…` rises by one, to eleven, and the count of the photographs by three, to forty-eight, from what the row holds on `main` today; to what those files do add: "read the vendors that need attention on a stated day, one vendor's records and what `assoc-001` paid it in 2025 against figures worked out from the world's files, and the mark on a bill's row". To what the stack is left with add: "and every vendor's records".
+**In the row `make check`:** after "then `scripts/check_board_report.sh`," add "then `scripts/check_vendor_records.sh`,". After the sentence on the sixth script add: "`scripts/check_vendor_records.sh` runs after it and before the browser tests, and is given no number, so that the seventh and the eighth stay the close desk's: it writes the vendors' records beside the world, which fails unless the file is the pinned one, records each through the action layer, and verifies them in the database after a first and a second load, which must execute no command." The count of the files named `zz-…` rises by one, to twelve, and the count of the photographs by three, to fifty-three, from the eleven and the fifty the row holds on `main` at `7aa13b9`; to what those files do add: "read the vendors that need attention on a stated day, one vendor's records and what `assoc-001` paid it in 2025 against figures worked out from the world's files, and the mark on a bill's row". To what the stack is left with add: "and every vendor's records".
 
 **In the row `make check-prod`:** after "and the documents with `verify_documents`" add ", and the vendors' records with `verify_vendor_records`, and reads that the company holds as many tax forms, certificates and licenses as the file has lines of each kind". For "holds the one preparation of the demo's last step" read "holds the one preparation of the demo's 59th step". For "the two drafted reports of the demo's last two steps" read "of the demo's 54th and 55th steps".
 
@@ -386,9 +447,13 @@ The build did not change `CLAUDE.md`. The spec's proposed text stands as the spe
 
 **Work rule 2**, after "the label of an audit entry's actor is in `server/audit/api.py`": ", and a vendor's standing is in `server/vendors/standing.py`".
 
+**A new look rule, the fifteenth**, for what the photographs asked for: "15. A mark that a row gains widens nothing. On the list of the bills a vendor's mark stands under the vendor's name, a block of its own, and beside the name in the confirmation: beside the name on the list the table is wider than its card at 1440px and the row's button leaves the view, which a browser test holds. The fields that stand in one row have one height, so that their labels stand in one line."
+
+**Look rule 14** needs no new word: the three forms of a vendor's page are forms behind a button and follow it, and a test holds them to it.
+
 **Look rule 12**, after its first sentence: "The reader's own day is read there too, by `readersDay`, and reaches a page through `today()` of `web/src/today.ts`."
 
-**The paragraph of the current specs**, after the sentence on `docs/specs/u3-one-set-of-words.md`: the spec's sentence, as it stands.
+**The paragraph of the current specs**, after the sentence on `docs/specs/u4-what-waits-first.md`, which `main` now has after the one on `docs/specs/u3-one-set-of-words.md`: the spec's sentence, as it stands.
 
 **Two sentences of the table of targets that the two new steps make stale**, as the spec writes them: `--steps 59`, and "It is the demo's 59th step".
 
