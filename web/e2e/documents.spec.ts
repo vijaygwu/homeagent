@@ -55,16 +55,19 @@ function section(page: Page, number: string): Locator {
   return page.locator(`article [id="s-${number}"]`);
 }
 
-/** Follow "Documents" on the row of an association of the list. */
+/** Follow the name of an association of the list, and then the tab
+ * "Documents". */
 async function openDocuments(page: Page, name: string) {
   const row = page
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
-  // The "Records" cell stands after "People".
-  await expect(row.getByRole("cell").nth(5)).toHaveText("Owners");
-  await expect(row.getByRole("cell").nth(6)).toHaveText("Documents");
-  await row.getByRole("link", { name: "Documents", exact: true }).click();
+  // The name is the row's link into the association.
+  await row.getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Documents", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/documents$/);
   await expect(
     page.getByRole("heading", { name: "Documents", level: 1 }),
@@ -185,9 +188,10 @@ test("a manager opens and searches an association's documents", async ({
   await expect(list(page).getByText("Nothing found.")).toBeVisible();
   await expect(list(page).getByRole("listitem")).toHaveCount(0);
 
-  // The second association, whose bylaws are amended.
+  // The second association, whose bylaws are amended: by the side
+  // navigation, since the page has no line of links.
   await page
-    .getByRole("main")
+    .getByRole("navigation", { name: "Main", exact: true })
     .getByRole("link", { name: "Associations", exact: true })
     .click();
   await expect(page).toHaveURL(/\/associations$/);

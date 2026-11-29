@@ -409,12 +409,21 @@ test("an owner's access is a pill, but for the sentence that begins Invited", as
 // no_claim=requests are stubbed; upper case is the style sheet's, which styles.test.ts reads.
 test("the kind of an association, an outcome and a replaced mark are quiet pills", async () => {
   stubFetch({
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          { ...ASSOCIATION, kind: "townhome", state: "TX", unit_count: 84 },
+          {
+            ...ASSOCIATION,
+            kind: "townhome",
+            state: "TX",
+            unit_count: 84,
+            waiting: 0,
+            closed_through: null,
+            open_from: null,
+            operating_cash_cents: null,
+            reserve_cash_cents: null,
+          },
         ],
-        next_cursor: null,
       }),
   });
   const list = renderAt("/associations", <Associations />);
@@ -422,12 +431,12 @@ test("the kind of an association, an outcome and a replaced mark are quiet pills
   const kind = cellOf("Abbott Townhomes", 1);
   expect(pillIn(kind)).toBe("pill grey kind");
   expect(kind?.textContent).toBe("townhome");
-  // The row's links stay links, with a dot between them, and are no pills.
-  const ledger = cellOf("Abbott Townhomes", 4);
-  expect(ledger?.textContent).toBe(
-    "Trial balance · Bills · Bank · Statements · Packets",
-  );
-  expect(ledger?.querySelector(".pill")).toBeNull();
+  // The row's one link to a page is the name, which stays a link and is no
+  // pill.
+  const name = cellOf("Abbott Townhomes", 0);
+  expect(name?.textContent).toBe("Abbott Townhomes");
+  expect(name?.querySelector("a")?.textContent).toBe("Abbott Townhomes");
+  expect(name?.querySelector(".pill")).toBeNull();
   list.unmount();
   queryClient.clear();
 

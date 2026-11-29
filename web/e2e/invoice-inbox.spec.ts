@@ -62,9 +62,10 @@ test("a manager approves the agent's coding and finds the bill", async ({
   await page.getByLabel("Password").fill(process.env.HA_STAFF_PASSWORD ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/associations$/);
+  // By the side navigation: the associations page has no line of links.
   await page
-    .getByRole("main")
-    .getByRole("link", { name: "Invoice inbox" })
+    .getByRole("navigation", { name: "Main", exact: true })
+    .getByRole("link", { name: "Invoice inbox", exact: true })
     .click();
   await expect(page).toHaveURL(/\/invoices$/);
   await expect(
@@ -121,7 +122,13 @@ test("a manager approves the agent's coding and finds the bill", async ({
     has: page.getByRole("cell", { name: association, exact: true }),
   });
   await expect(row).toHaveCount(1);
-  await row.getByRole("link", { name: "Bills" }).click();
+  // Into the association by its name, the row's link, and to its bills by
+  // the tab.
+  await row.getByRole("link", { name: association, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Bills", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/bills$/);
   const bills = page.locator("tbody tr");
   const bill = bills.filter({

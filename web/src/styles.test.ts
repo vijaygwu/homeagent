@@ -630,6 +630,108 @@ test("the row of links has its shades and covers below 900px, and nowhere else",
   expect(SHEET.match(/var\(--faint\),\s*transparent/g)).toHaveLength(2);
 });
 
+/** Every rule of a sheet whose list of selectors matches `pattern`: its
+ * selectors and its body. */
+function rulesNaming(pattern: RegExp, sheet: string): [string, string][] {
+  return [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selectors, body]): [string, string] => [
+      (selectors ?? "").trim().replace(/\s+/g, " "),
+      body ?? "",
+    ])
+    .filter(([selectors]) => pattern.test(selectors));
+}
+
+// The header of an association and what the list of the associations
+// gained, as the style sheet names them.
+const IN_VIEW =
+  /\.association-header|\.header-fact|\.header-status|\.list-note|\.association-search|\.associations-page|button\.sort|\.sort-arrow/;
+
+// protects=U1-15 and look rule 7: on paper the header of an association prints its name alone and, on a board packet's page, nothing; on a screen it wraps and does not scroll; it and the list write no colour and name no value the look did not have; and nothing of them stands in the block for windows under 900px;
+// fails_when=a child of the header other than its heading is printed, the header is printed on a packet's page, the rule for paper names the header less closely than the rule for the screen, the header scrolls or does not wrap, one of its rules or of the list's names another value than the quiet ink or gives the header a ground, a rule for the header or the list's table stands in a block for small windows, or the packet's rules for its line of links changed;
+// no_claim=the style sheet is read as text; the browser test reads what a browser makes of it on paper and at 390 by 844, and how the header looks is judged from the photographs.
+test("the header of an association prints its name alone, wraps and does not scroll, and names no new value", () => {
+  const paper = printRules();
+  // On paper: every child of the header but its heading is not displayed,
+  // and on a board packet's page the header itself is not.
+  expect(ruleOf(".association-header > :not(h2)", paper).get("display")).toBe(
+    "none",
+  );
+  expect(
+    ruleOf(
+      ".shell-content:has(.board-packet) > .association-header",
+      paper,
+    ).get("display"),
+  ).toBe("none");
+  // Those two, and no other rule for paper: the name is printed as it is.
+  expect(rulesNaming(IN_VIEW, paper).map(([selectors]) => selectors)).toEqual([
+    ".association-header > :not(h2)",
+    ".shell-content:has(.board-packet) > .association-header",
+  ]);
+  // Each names its element at least as closely as a rule that lays a part
+  // of the header out on a screen: no such rule sets `display` on a child.
+  for (const [selectors, body] of rulesNaming(
+    /\.association-header\s*>|\.header-fact|\.header-status/,
+    screenRules(),
+  )) {
+    expect(body, selectors).not.toMatch(/\bdisplay\s*:/);
+  }
+
+  // On a screen the header is one row that wraps, a long name breaks, and
+  // nothing of it scrolls.
+  const header = ruleOf(".association-header");
+  expect(header.get("display")).toBe("flex");
+  expect(header.get("flex-wrap")).toBe("wrap");
+  expect(ruleOf(".association-header h2").get("overflow-wrap")).toBe(
+    "anywhere",
+  );
+  const onScreen = rulesNaming(IN_VIEW, screenRules());
+  expect(onScreen.length).toBeGreaterThanOrEqual(8);
+  for (const [selectors, body] of onScreen) {
+    expect(body, selectors).not.toMatch(/overflow(-[xy])?\s*:/);
+    expect(body, selectors).not.toMatch(/white-space\s*:\s*nowrap/);
+  }
+
+  // The quiet ink is the one value they name, and the header has no ground:
+  // no pair of text and ground is added to those the look holds.
+  const values = new Set(
+    onScreen.flatMap(([, body]) =>
+      [...body.matchAll(/var\(\s*--([a-z0-9-]+)\s*\)/g)].map(
+        (found) => found[1],
+      ),
+    ),
+  );
+  expect([...values]).toEqual(["muted"]);
+  for (const [selectors, body] of onScreen) {
+    if (!selectors.includes("button.sort")) {
+      expect(body, selectors).not.toMatch(/background/);
+    }
+  }
+  expect(ruleOf("th button.sort").get("background")).toBe("none");
+  // The list's quiet lines: 13px, in the quiet ink.
+  expect(ruleOf(".list-note").get("font-size")).toBe("13px");
+  expect(ruleOf(".list-note").get("color")).toBe("var(--muted)");
+
+  // Nothing of the header or of the list stands in a block for a small
+  // window: the header wraps by itself, and the table scrolls in its card.
+  const small = mediaBlocks().filter((block) => block.query !== "print");
+  expect(small.length).toBeGreaterThanOrEqual(3);
+  for (const block of small) {
+    expect(rulesNaming(IN_VIEW, block.rules), block.query).toEqual([]);
+    expect(rulesNaming(/\.associations\b/, block.rules), block.query).toEqual(
+      [],
+    );
+  }
+
+  // The packet's rules for its line of links are as they were.
+  expect(ruleOf(".board-packet > .page-links").get("margin")).toBe("0 0 14px");
+  expect(ruleOf(".board-packet > h1 + .page-links").get("margin-top")).toBe(
+    "2px",
+  );
+  expect(ruleOf(".board-packet p.page-links", paper).get("display")).toBe(
+    "none",
+  );
+});
+
 // protects=a preparation of a close is drawn as a card of the look: what a person must act on stands on the amber ground, a problem of the books breaks and does not widen the page, the steps are a part of the card and still scroll inside it, and on paper the card is no card;
 // fails_when=the card loses its ground, corners or shadow, the reason is not amber on its tint, the detail under "The books tie" cannot break, the steps inside the card are drawn as a card of their own, the buttons cannot wrap, or the card or the rule over its steps keeps a border on paper;
 // no_claim=the style sheet is read as text: that a browser draws it so is judged from the photographs; the card does not scroll, so it is not in the list of what scrolls.

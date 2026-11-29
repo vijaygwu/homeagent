@@ -312,20 +312,17 @@ test("test_drafted_reports_page", async () => {
   const january = await card();
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Drafted reports");
-  const links = heading.nextElementSibling as HTMLElement;
-  expect(links.className).toBe("page-links");
-  expect(links.textContent).toBe("Associations · Packets");
-  expect(
-    within(links)
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([
-    ["Associations", "/associations"],
-    ["Packets", PACKETS],
-  ]);
-  expect(
-    screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Abbott Townhomes"]);
+  // No line of links under the title: the tab Packets leads back, and the
+  // side navigation has the associations. And no line with the
+  // association's name: the header above the tabs names it. The first
+  // card follows the title.
+  expect(container.querySelector("p.page-links")).toBeNull();
+  expect(container.querySelector("h2.association-name")).toBeNull();
+  expect(heading.nextElementSibling?.className).toBe("report-draft");
+  expect(screen.queryByRole("link", { name: "Associations" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Packets" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
 
   // One card for each draft, the newest month first, as the server lists
   // them; each is named by its month in words.
@@ -411,10 +408,8 @@ test("says that it is loading, that it could not load, that there is no such ass
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
     "Drafted reports",
   );
-  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "Associations",
-    "Packets",
-  ]);
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(document.querySelector("p.page-links")).toBeNull();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByRole("region")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
@@ -438,9 +433,10 @@ test("says that it is loading, that it could not load, that there is no such ass
   // With no draft: the association's name and the one line.
   const none = await screen.findByText("No report was drafted yet.");
   expect(none.className).toBe("status");
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "Abbott Townhomes",
-  );
+  // The one line stands right under the title: no line names the
+  // association.
+  expect(none.previousElementSibling?.tagName).toBe("H1");
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByRole("region")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
@@ -454,7 +450,8 @@ test("says that it is loading, that it could not load, that there is no such ass
   renderPage();
   const said = await screen.findByText("No such association.");
   const heading = screen.getByRole("heading", { level: 1 });
-  expect(heading.nextElementSibling?.nextElementSibling).toBe(said);
+  // Right under the heading: the page has no line of links.
+  expect(heading.nextElementSibling).toBe(said);
   expect(said.nextElementSibling).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
@@ -1205,9 +1202,9 @@ test("a text with markup in it is shown as text", async () => {
   const { container } = renderPage();
   const january = await card();
   expect(container.querySelector("b, i, u, em, script")).toBeNull();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-    "<i>Abbott</i> Townhomes",
-  );
+  // The page shows no name of the association: that a name with markup is
+  // shown as text is held where the name is shown, in the header's test.
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   expect(january.querySelector(".statement-text")?.textContent).toBe(marked);
   expect(january.querySelector(".statement-rests")?.textContent).toBe(
     "<em>Owed</em> to vendors<b>1.00</b><b>Ash</b> & Co, invoice <i>AC-9</i><u>6,250.00</u>",
@@ -1230,8 +1227,8 @@ function packetsPageWords(): string[] {
   return Array.from(section.children).map((child) => child.textContent ?? "");
 }
 
-// protects=the packets page leads to the drafted reports from every state in which it shows its links, and says nothing else it did not say before;
-// fails_when=the link is missing in a state, leads elsewhere or stands before "Associations", or another word of the page changed;
+// protects=the packets page leads to the drafted reports from every state, by a line under its title that holds that one link and no other, names the association in no line of its own, and says nothing else it did not say before;
+// fails_when=the link is missing in a state or leads elsewhere, another link stands beside it, a line with the association's name is shown, or another word of the page changed;
 // no_claim=requests are stubbed; the page's own tests hold its form and its table.
 test("the packets page links to the drafted reports in every state, and its other words are as they were", async () => {
   const periods = [
@@ -1271,14 +1268,13 @@ test("the packets page links to the drafted reports in every state, and its othe
       "no ledger",
       () => json(200, { association: ASSOCIATION, items: [] }),
       () => json(404, { detail: "not found" }),
-      ["Abbott Townhomes", "This association has no ledger yet."],
+      ["This association has no ledger yet."],
     ],
     [
       "no packet yet",
       () => json(200, { association: ASSOCIATION, items: [] }),
       () => json(200, { items: periods }),
       [
-        "Abbott Townhomes",
         "No packet yet.",
         "Make a packet",
         "MonthJanuary 2025Manager's note (optional)5,000 characters leftMake packet",
@@ -1306,16 +1302,15 @@ test("the packets page links to the drafted reports in every state, and its othe
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
       name,
-    ).toEqual([
-      ["Associations", "/associations"],
-      ["Drafted reports", PAGE],
-    ]);
-    // The heading, the links, and then the words the state had before.
+    ).toEqual([["Drafted reports", PAGE]]);
+    // The heading, the one link, and then the words the state had before,
+    // but for the line with the association's name, which is gone.
     expect(packetsPageWords(), name).toEqual([
       "Board packets",
-      "Associations · Drafted reports",
+      "Drafted reports",
       ...words,
     ]);
+    expect(screen.queryByText("Abbott Townhomes"), name).toBeNull();
     page.unmount();
     queryClient.clear();
     vi.unstubAllGlobals();
@@ -1358,8 +1353,10 @@ test("the app shows the drafted reports at their route, and the packets page lea
       .filter((link) => link.hasAttribute("aria-current"))
       .map((link) => link.textContent),
   ).toEqual(["Packets"]);
-  // And back, by the page's own link.
-  await userEvent.click(within(main).getByRole("link", { name: "Packets" }));
+  // And back, by the tab: the drafted reports have no line of links.
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(within(main).queryByRole("link", { name: "Packets" })).toBeNull();
+  await userEvent.click(within(tabs).getByRole("link", { name: "Packets" }));
   expect(
     await within(main).findByRole("heading", {
       level: 1,

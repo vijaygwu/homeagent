@@ -6,7 +6,14 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  ADMIN,
+  associationRow,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+} from "../test/helpers";
 import { Associations } from "./Associations";
 import { BoardPacket } from "./BoardPacket";
 import { BoardPackets } from "./BoardPackets";
@@ -234,18 +241,21 @@ test("test_packets_list_page", async () => {
   const table = await screen.findByRole("table", { name: "Board packets" });
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading.textContent).toBe("Board packets");
+  // Under the heading, a line that holds the one link neither the tabs nor
+  // the side navigation has. No line names the association: the header
+  // above the tabs does.
   expect(heading.nextElementSibling?.className).toBe("page-links");
+  expect(heading.nextElementSibling?.textContent).toBe("Drafted reports");
   expect(
     Array.from(heading.nextElementSibling?.querySelectorAll("a") ?? []).map(
       (link) => [link.textContent, link.getAttribute("href")],
     ),
-  ).toEqual([
-    ["Associations", "/associations"],
-    ["Drafted reports", `${PAGE}/reports`],
-  ]);
+  ).toEqual([["Drafted reports", `${PAGE}/reports`]]);
   expect(
     screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Abbott Townhomes", "Make a packet"]);
+  ).toEqual(["Make a packet"]);
+  expect(document.querySelector("h2.association-name")).toBeNull();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
 
   // The table: five columns; the month in words as a link to the packet;
   // the version; the UTC day; the maker; and a note only where there is one.
@@ -343,7 +353,9 @@ test("shows the loading text, and no table and no form, until both reads have co
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "Board packets",
     );
-    expect(screen.getByRole("link", { name: "Associations" })).toBeTruthy();
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(
+      ["Drafted reports"],
+    );
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByLabelText("Month")).toBeNull();
@@ -487,9 +499,8 @@ test.each([
     // Under the heading and the link, and nothing else.
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toBe("Board packets");
-    expect(heading.nextElementSibling?.textContent).toBe(
-      "Associations · Drafted reports",
-    );
+    expect(heading.nextElementSibling?.className).toBe("page-links");
+    expect(heading.nextElementSibling?.textContent).toBe("Drafted reports");
     expect(heading.nextElementSibling?.nextElementSibling).toBe(said);
     expect(said.nextElementSibling).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -515,7 +526,7 @@ test("says when there is no packet yet and when no month is closed yet", async (
   expect(screen.queryByRole("button")).toBeNull();
   expect(
     screen.getAllByRole("heading", { level: 2 }).map((h2) => h2.textContent),
-  ).toEqual(["Abbott Townhomes", "Make a packet"]);
+  ).toEqual(["Make a packet"]);
 });
 
 // An association with no ledger: its name, one line, and neither of the
@@ -528,11 +539,13 @@ test("says the association has no ledger when the months answer 404", async () =
   renderPage();
 
   const said = await screen.findByText("This association has no ledger yet.");
-  const name = screen.getByRole("heading", { level: 2 });
-  expect(name.textContent).toBe("Abbott Townhomes");
-  expect(name.nextElementSibling).toBe(said);
+  // The one line stands under the line of links: no line names the
+  // association.
+  expect(said.previousElementSibling?.className).toBe("page-links");
+  expect(said.previousElementSibling?.textContent).toBe("Drafted reports");
   expect(said.nextElementSibling).toBeNull();
-  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.queryByText("Abbott Townhomes")).toBeNull();
   expect(screen.queryByText("No packet yet.")).toBeNull();
   expect(screen.queryByText("No month is closed yet.")).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
@@ -938,38 +951,34 @@ test("a packet opened before is read afresh after a newer version is made", asyn
 // last in its "Ledger" cell, and the app routes both addresses to the two
 // pages.
 test("each association row links to its packets, which the app shows at their routes", async () => {
+  // A row's one link to a page is its name. Reached by the header's link
+  // from the packets of an association, or from a packet or the drafted
+  // reports, which have the packets' tab, the name leads to the packets.
   stubFetch({
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          {
+          associationRow({
             id: ASSOCIATION_ID,
             name: "Abbott Townhomes",
             kind: "townhome",
-            state: "TX",
             unit_count: 84,
-          },
+          }),
         ],
-        next_cursor: null,
       }),
   });
-  const page = renderAt("/associations", <Associations />);
+  const page = renderAt("/associations?tab=board-packets", <Associations />);
   const row = (await screen.findByText("Abbott Townhomes")).closest("tr");
   expect(row).not.toBeNull();
-  const cells = within(row as HTMLElement).getAllByRole("cell");
-  expect(cells[4]?.textContent).toBe(
-    "Trial balance · Bills · Bank · Statements · Packets",
-  );
-  expect(
-    within(cells[4] as HTMLElement)
-      .getAllByRole("link")
-      .map((link) => link.textContent),
-  ).toEqual(["Trial balance", "Bills", "Bank", "Statements", "Packets"]);
+  // The name is the row's one link, and leads to the packets.
   expect(
     within(row as HTMLElement)
-      .getByRole("link", { name: "Packets" })
-      .getAttribute("href"),
-  ).toBe(PAGE);
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([["Abbott Townhomes", PAGE]]);
+  expect(
+    screen.getByText("Choose an association to open its Packets page."),
+  ).toBeTruthy();
   page.unmount();
 
   stubFetch({

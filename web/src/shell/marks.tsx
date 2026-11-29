@@ -1,7 +1,8 @@
-// The mark of homeagent and the eight icons of the side navigation, drawn
-// here as SVG for this product: no font, image or icon file is used. Each
-// is decoration: it is hidden from assistive technology and holds no text,
-// so a link's name is its words. Their colours come from the style sheet.
+// The mark of homeagent, the eight icons of the side navigation and the
+// arrow of a sorted column, drawn here as SVG for this product: no font,
+// image or icon file is used. Each is decoration: it is hidden from
+// assistive technology and holds no text, so a link's or a heading's name
+// is its words. Their colours come from the style sheet.
 import type { ReactNode } from "react";
 
 /** The mark: a house with a light in it, on a rounded square. */
@@ -112,6 +113,29 @@ export function AgentsIcon() {
       <path d="M10.5 4.5 12.3 9.2 17 11l-4.7 1.8-1.8 4.7-1.8-4.7L4 11l4.7-1.8z" />
       <path d="M18 15.5v4M16 17.5h4" />
     </Icon>
+  );
+}
+
+/**
+ * The arrow of a sorted column, beside its heading: it points up where the
+ * column rises down the page, A to Z or smallest first, and down where it
+ * falls. Decoration, as the icons are: the heading's `aria-sort` says the
+ * order to assistive technology.
+ */
+export function SortArrow({ descending }: { descending: boolean }) {
+  return (
+    <svg
+      className="sort-arrow"
+      width="10"
+      height="10"
+      viewBox="0 0 10 10"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d={descending ? "M5 1.5v7M2 5.5l3 3 3-3" : "M5 8.5v-7M2 4.5l3-3 3 3"}
+      />
+    </svg>
   );
 }
 

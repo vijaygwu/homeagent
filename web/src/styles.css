@@ -408,6 +408,50 @@ main {
   color: var(--primary);
 }
 
+/* The header of an association: which association a person is in, above
+   the tabs. Its parts stand in one row, which wraps where the window is
+   narrow: a long name breaks, and nothing of it scrolls. It is as tall
+   while it waits and when its request fails as with the name in it, so
+   that the tabs and the page do not move when the answer comes. */
+.association-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 28px;
+  margin: 0 0 12px;
+}
+
+.association-header h2 {
+  min-width: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* The number of its units and the months of its books, and what the header
+   says while it waits and when its request fails: quiet. */
+.header-fact,
+.header-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.header-status button {
+  margin-left: 6px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+/* The way to another association stands at the end of the header's last
+   line. */
+.association-header > a {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* --- A page's title, its links and what it says of itself -------------- */
 
 /* The links under a title: a quiet line. */
@@ -725,6 +769,54 @@ main.signin {
 .associations td:first-child {
   font-weight: 600;
   color: var(--ink);
+}
+
+/* The quiet lines of the list: what a person is choosing an association
+   for, and what the two cash figures are. */
+.list-note {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The search is as wide as the window allows, up to a width a name fits. */
+.association-search label {
+  flex: 1;
+  max-width: 24rem;
+}
+
+.association-search input {
+  width: 100%;
+}
+
+/* A heading that sorts its column is a button that reads as the heading it
+   stands in, with an arrow beside it when its column is the sorted one. */
+th button.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+
+th button.sort:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sort-arrow {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* --- The trial balance, the bank ---------------------------------------- */
@@ -2321,6 +2413,24 @@ table[aria-label="Payments made"] td:first-child {
   margin-top: 8px;
 }
 
+/* The list of the associations and a page of an association have no line
+   of links under their title where the tabs and the side navigation have
+   every link: what follows the title stands off from it. */
+h1 + .list-note {
+  margin-top: 6px;
+}
+
+.associations-page > h1 + .filters,
+.associations-page > h1 + .error,
+.tabs ~ main h1 + .filters,
+.tabs ~ main h1 + .error,
+.tabs ~ main h1 + .owners-address,
+.tabs ~ main h1 + .document-search,
+.tabs ~ main h1 + .report-draft,
+.tabs ~ main h1 + .close-month {
+  margin-top: 18px;
+}
+
 /* A fund inside a section of a packet is a part of that card, not a card
    of its own: the section is what scrolls. */
 .board-packet .statement-fund {
@@ -2512,6 +2622,18 @@ table[aria-label="Payments made"] td:first-child {
   header.app-header.side,
   header.app-header.top,
   nav.tabs {
+    display: none;
+  }
+
+  /* Of the header of an association the name alone is printed: not its
+     pill, its units, its months or its link, nor what it says while it
+     waits and when its request fails. On a board packet's page nothing of
+     it is printed: the cover holds the name the packet saved. */
+  .association-header > :not(h2) {
+    display: none;
+  }
+
+  .shell-content:has(.board-packet) > .association-header {
     display: none;
   }
 

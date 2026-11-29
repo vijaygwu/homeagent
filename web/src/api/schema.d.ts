@@ -1773,6 +1773,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/work/associations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Associations In View
+         * @description Every association of the company, by name and then id, in one
+         *     answer: what it is, what waits there, where its books stand and what
+         *     its two cash accounts closed its latest closed month with.
+         */
+        get: operations["work_api_associations_in_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work/associations/{association_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Association In View
+         * @description One association, for the header above its tabs: its name, its kind,
+         *     the number of its units and where its books stand. An id that is not
+         *     an association of the company answers 404.
+         */
+        get: operations["work_api_association_in_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work/board": {
         parameters: {
             query?: never;
@@ -2044,6 +2088,68 @@ export interface components {
         AssignStaffResult: {
             /** Assigned */
             assigned: boolean;
+        };
+        /**
+         * AssociationInViewOut
+         * @description One association as the header above its tabs shows it.
+         */
+        AssociationInViewOut: {
+            /** Closed Through */
+            closed_through: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hoa" | "condo" | "townhome";
+            /** Name */
+            name: string;
+            /** Open From */
+            open_from: string | null;
+            /** Unit Count */
+            unit_count: number;
+        };
+        /**
+         * AssociationListItemOut
+         * @description One association as the list of the associations shows it: what the
+         *     header shows, and four things more.
+         */
+        AssociationListItemOut: {
+            /** Closed Through */
+            closed_through: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hoa" | "condo" | "townhome";
+            /** Name */
+            name: string;
+            /** Open From */
+            open_from: string | null;
+            /** Operating Cash Cents */
+            operating_cash_cents: number | null;
+            /** Reserve Cash Cents */
+            reserve_cash_cents: number | null;
+            /** State */
+            state: string;
+            /** Unit Count */
+            unit_count: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** AssociationListOut */
+        AssociationListOut: {
+            /** Items */
+            items: components["schemas"]["AssociationListItemOut"][];
         };
         /** AssociationOut */
         AssociationOut: {
@@ -10891,6 +10997,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorBillPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    work_api_associations_in_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociationListOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    work_api_association_in_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssociationInViewOut"];
                 };
             };
             /** @description Not Found */

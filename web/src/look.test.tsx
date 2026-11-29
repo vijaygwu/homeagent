@@ -9,7 +9,14 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import type { components } from "./api/schema";
 import { Root } from "./Root";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "./test/helpers";
+import {
+  ADMIN,
+  associationRow,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+} from "./test/helpers";
 
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
@@ -38,59 +45,106 @@ beforeEach(() => {
 // protects=the associations page says what it said before the look, word for word;
 // fails_when=a word, a label or a count is added to, taken from or changed in the page;
 // no_claim=requests are stubbed; the text around `main`, which the shell draws, is not compared here.
-test("the associations page says what it said before the look", async () => {
+test("the associations page says what the association in view gives it", async () => {
+  // The words are those docs/specs/u1-the-association-in-view.md gives the
+  // list: with its rows, with a search that finds nothing, and reached by
+  // the header's link.
   stubFetch({
     ...SESSION,
-    "GET /api/associations": () =>
+    "GET /api/work/associations": () =>
       json(200, {
         items: [
-          {
+          associationRow({
             id: ASSOCIATION_ID,
             name: "Abbott Townhomes",
             kind: "townhome",
             state: "TX",
             unit_count: 84,
-          },
-          {
+            waiting: 3,
+            closed_through: "2025-02",
+            open_from: "2025-03",
+            operating_cash_cents: 14000000,
+            reserve_cash_cents: 0,
+          }),
+          associationRow({
             id: OTHER_ID,
             name: "Baker Condominiums",
             kind: "condo",
             state: "FL",
             unit_count: 212,
-          },
+            open_from: "2025-01",
+          }),
+          associationRow({
+            id: "01960000-0000-7000-8000-0000000000a3",
+            name: "Cedar Court",
+            kind: "hoa",
+            state: "AZ",
+            unit_count: 12,
+          }),
         ],
-        next_cursor: "after-baker",
       }),
   });
-  renderAt("/associations", <App />);
+  const page = renderAt("/associations", <App />);
 
+  expect(await screen.findByText("Baker Condominiums")).toBeTruthy();
+  const headings = [
+    "Name",
+    "Kind",
+    "State",
+    "Units",
+    "Waiting",
+    "Closed through",
+    "Operating cash",
+    "Reserve cash",
+  ];
+  const rows = [
+    "Abbott Townhomes",
+    "townhome",
+    "TX",
+    "84",
+    "3",
+    "February 2025",
+    "140,000.00",
+    "0.00",
+    "Baker Condominiums",
+    "condo",
+    "FL",
+    "212",
+    "0",
+    "No month closed",
+    "Cedar Court",
+    "hoa",
+    "AZ",
+    "12",
+    "0",
+    "No books yet",
+  ];
+  const note =
+    "Operating cash and reserve cash are the balances at the end of the month the books are closed through.";
+  expect(mainText()).toBe(
+    ["Associations", "Search associations", ...headings, ...rows, note].join(
+      "",
+    ),
+  );
+
+  // With a search that finds nothing.
+  await userEvent.type(screen.getByLabelText("Search associations"), "zzz");
+  expect(mainText()).toBe(
+    ["Associations", "Search associations", "No association matches."].join(""),
+  );
+  page.unmount();
+
+  // Reached by the header's link from a page of an association.
+  renderAt("/associations?tab=bank", <App />);
   expect(await screen.findByText("Baker Condominiums")).toBeTruthy();
   expect(mainText()).toBe(
     [
       "Associations",
-      "Audit log · Invoice inbox · Lender questionnaires",
-      "Name",
-      "Kind",
-      "State",
-      "Units",
-      "Ledger",
-      "People",
-      "Records",
-      "Abbott Townhomes",
-      "townhome",
-      "TX",
-      "84",
-      "Trial balance · Bills · Bank · Statements · Packets",
-      "Owners",
-      "Documents",
-      "Baker Condominiums",
-      "condo",
-      "FL",
-      "212",
-      "Trial balance · Bills · Bank · Statements · Packets",
-      "Owners",
-      "Documents",
-      "Load more",
+      "Choose an association to open its Bank page.",
+      "Search associations",
+      ...headings,
+      ...rows,
+      note,
     ].join(""),
   );
 });

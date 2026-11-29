@@ -8,14 +8,15 @@
 // decides: the page only chooses who is offered a button. Everything the
 // server sends is text and is shown as text: React escapes it, and nothing
 // here ever sets HTML.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
+import { associationHeaderKey } from "../shell/AssociationHeader";
 import { monthInWords } from "./packetText";
 
 type Desk = components["schemas"]["CloseDeskOut"];
@@ -457,11 +458,19 @@ type CardProps = {
   /** Reads the desk again; resolves to what it now holds, or null when the
    * read failed. */
   onRefresh: () => Promise<Desk | null>;
+  /** Reads the desk again once the steps were sent, and has the header of
+   * the association read again as well. */
+  onApproved: () => Promise<Desk | null>;
 };
 
 /** One preparation: its month, its number, what it has come to, its steps,
  * and, while steps wait, what a person can do with them. */
-function PreparationCard({ preparation, user, onRefresh }: CardProps) {
+function PreparationCard({
+  preparation,
+  user,
+  onRefresh,
+  onApproved,
+}: CardProps) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -526,8 +535,8 @@ function PreparationCard({ preparation, user, onRefresh }: CardProps) {
     }
     setRunning(null);
     // After the last step, or the one that was not carried out, the desk
-    // is read again.
-    await onRefresh();
+    // is read again, and the header of the association with it.
+    await onApproved();
     setBusy(false);
   }
 
@@ -691,6 +700,7 @@ function PreparationCard({ preparation, user, onRefresh }: CardProps) {
 export function CloseDesk() {
   const { associationId = "" } = useParams();
   const session = useSession();
+  const queryClient = useQueryClient();
 
   const desk = useQuery({
     queryKey: closeDeskKey(associationId),
@@ -718,18 +728,22 @@ export function CloseDesk() {
     return result.isError ? null : (result.data ?? null);
   }
 
+  /** Read the desk again once the steps of a card were sent. A step may
+   * have closed the month, so the header above the tabs, which says how
+   * the books stand, reads again as well. */
+  async function refreshAfterApproval(): Promise<Desk | null> {
+    void queryClient.invalidateQueries({
+      queryKey: associationHeaderKey(associationId),
+    });
+    return refresh();
+  }
+
+  // The page has no line of links and names no association: the tabs and
+  // the side navigation have every link, and the header above the tabs has
+  // the name (docs/specs/u1-the-association-in-view.md).
   return (
     <section className="close-desk">
       <h1>Close desk</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/trial-balance`}>
-          Trial balance
-        </Link>
-        {" · "}
-        <Link to={`/associations/${associationId}/bank`}>Bank</Link>
-      </p>
       {content()}
     </section>
   );
@@ -755,7 +769,7 @@ export function CloseDesk() {
     if (desk.data === undefined) {
       return <p className="status">Loading the close desk…</p>;
     }
-    const { association, month, preparations } = desk.data;
+    const { month, preparations } = desk.data;
     // Whether a preparation of the month that waits still has something a
     // person can do with it here.
     const prepared =
@@ -767,7 +781,6 @@ export function CloseDesk() {
       );
     return (
       <>
-        <h2 className="association-name">{association.name}</h2>
         {month === null ? (
           <p className="status">No month is open.</p>
         ) : (
@@ -784,6 +797,7 @@ export function CloseDesk() {
               preparation={preparation}
               user={session.data ?? null}
               onRefresh={refresh}
+              onApproved={refreshAfterApproval}
             />
           ))
         )}

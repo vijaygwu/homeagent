@@ -164,8 +164,8 @@ test("an accountant closes a month from the close desk with one press", async ({
     }
   });
 
-  // Sign in as the accountant, and open Close of the association by its
-  // tab.
+  // Sign in as the accountant, and open Close of the association: by its
+  // name in the list, and then by its tab.
   await page.goto("/signin");
   await page.getByLabel("Email").fill(ACCOUNTANT_EMAIL);
   await page.getByLabel("Password").fill(password ?? "");
@@ -175,7 +175,10 @@ test("an accountant closes a month from the close desk with one press", async ({
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(row).toHaveCount(1);
-  await row.getByRole("link", { name: "Trial balance" }).click();
+  // The list, before the close: the association has books and no closed
+  // month.
+  await expect(row.locator("td").nth(5)).toHaveText("No month closed");
+  await row.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/trial-balance$/);
   const under = new URL(page.url()).pathname.replace(/\/trial-balance$/, "");
   const tabs = page.getByRole("navigation", {
@@ -187,10 +190,23 @@ test("an accountant closes a month from the close desk with one press", async ({
   await expect(
     page.getByRole("heading", { name: "Close desk", exact: true, level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(
     tabs.getByRole("link", { name: "Close", exact: true }),
   ).toHaveAttribute("aria-current", "page");
+  // The header above the tabs names the association and says how its books
+  // stand; the page itself has no line of links and names no association.
+  const header = page.getByRole("region", {
+    name: "Association in view",
+    exact: true,
+  });
+  await expect(
+    header.getByRole("heading", { name, exact: true }),
+  ).toBeVisible();
+  await expect(header).toContainText("No month closed");
+  await expect(header).toContainText(`Open from ${MONTH}`);
+  const main = page.getByRole("main");
+  await expect(main.locator(".page-links")).toHaveCount(0);
+  await expect(main.getByRole("heading", { name, exact: true })).toHaveCount(0);
 
   // January 2025 waits: the month under its name, and its card.
   await expect(
@@ -282,6 +298,10 @@ test("an accountant closes a month from the close desk with one press", async ({
   await expect(
     page.getByText("A bank statement of this month is not in."),
   ).toBeVisible();
+  // The header above the tabs has read again, and says what the close did.
+  await expect(header).toContainText(`Closed through ${MONTH}`);
+  await expect(header).toContainText("Open from February 2025");
+  await expect(header).not.toContainText("No month closed");
   await photograph(page, CLOSED, started);
 
   // The Bank page: January, the latest closed month, is reconciled and in
@@ -319,6 +339,12 @@ test("an accountant closes a month from the close desk with one press", async ({
   await expect(page.getByLabel("Month")).toHaveValue(PERIOD);
   await expect(page.getByText("Closed", { exact: true })).toBeVisible();
   await expect(page.getByText("In balance", { exact: true })).toBeVisible();
+
+  // The list of the associations says so too: by the header's link, which
+  // keeps the tab, the association's row is closed through January.
+  await header.getByRole("link", { name: "Change association" }).click();
+  await expect(page).toHaveURL(/\/associations\?tab=trial-balance$/);
+  await expect(row.locator("td").nth(5)).toHaveText(MONTH);
 
   // Nothing but the sign-in and the seven approvals was sent.
   expect(made).toEqual([

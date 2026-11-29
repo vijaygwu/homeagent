@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import {
   BalanceSheet,
@@ -138,9 +138,6 @@ export function Statements() {
   return (
     <section>
       <h1>Statements</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-      </p>
       {content()}
     </section>
   );
@@ -156,14 +153,11 @@ export function Statements() {
       return <p className="status">This association has no ledger yet.</p>;
     }
     // The two selects are there as soon as the periods are known. The
-    // association's name above them and the month's status beside the month
-    // come from the statement's body, once it has loaded.
+    // month's status beside the month comes from the statement's body, once
+    // it has loaded.
     const loaded = statement.data;
     return (
       <>
-        {loaded && (
-          <h2 className="association-name">{loaded.body.association.name}</h2>
-        )}
         <div className="filters">
           <label>
             Month

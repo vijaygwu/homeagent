@@ -1921,24 +1921,29 @@ test("the page's states are pills, and its table stands in a card", async () => 
 
 // The associations page links to the questionnaires after the inbox, both
 // routes are signed-in pages, and without a session they lead to sign-in.
-test("the associations page links to the questionnaires at their route", async () => {
+test("from the associations the side navigation leads to the questionnaires at their route", async () => {
+  // The associations page has no line of links of its own: the side
+  // navigation has the questionnaires.
   const { seen } = stub({
     "GET /api/auth/csrf": () => noContent(),
     "GET /api/me": () => json(200, ADMIN),
+    // The list of the associations, and the form's own reading of them.
+    "GET /api/work/associations": () => json(200, { items: [] }),
     [ASSOCIATIONS]: () => json(200, { items: [], next_cursor: null }),
     [LIST]: () => json(200, page([FINALIZED])),
     [detailOf(FINALIZED)]: () => json(200, DETAILS[FINALIZED.id]?.()),
   });
   let view = renderAt("/associations", <App />);
-  // The page's own link, in `main`: the side navigation has one of the
-  // same name.
+  // The page has no such link: the side navigation has it.
   const main = await screen.findByRole("main");
-  const link = await within(main).findByRole("link", {
-    name: "Lender questionnaires",
-  });
-  expect(link.parentElement?.textContent).toBe(
-    "Audit log · Invoice inbox · Lender questionnaires",
-  );
+  await within(main).findByText("No associations yet");
+  expect(main.querySelector("p.page-links")).toBeNull();
+  expect(
+    within(main).queryByRole("link", { name: "Lender questionnaires" }),
+  ).toBeNull();
+  const link = within(
+    screen.getByRole("navigation", { name: "Main" }),
+  ).getByRole("link", { name: "Lender questionnaires" });
   await userEvent.click(link);
   expect(
     await screen.findByRole("heading", { name: "Lender questionnaires" }),

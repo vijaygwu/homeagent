@@ -1,12 +1,16 @@
-// The shell of the staff's screens: the side navigation, the tabs of an
-// association and `main` with the page (docs/specs/d1-look-of-the-screens.md).
-// It is drawn from the address alone and asks the server nothing: an
-// association's name is on the page, where the page shows it, and not in
-// the tabs. Below 900px the links of Main stand in one row that scrolls
-// sideways; the shell keeps the marked link in view there
+// The shell of the staff's screens: the side navigation, the header and the
+// tabs of an association, and `main` with the page
+// (docs/specs/d1-look-of-the-screens.md). It reads a person's place from
+// the address alone, and its own code asks the server nothing. On a page
+// of an association it draws the header of
+// docs/specs/u1-the-association-in-view.md above the tabs, which asks one
+// reading to say which association a person is in. Below 900px the links
+// of Main stand in one row that scrolls sideways; the shell keeps the
+// marked link in view there
 // (docs/specs/c1-agents-in-view-and-small-repairs.md).
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
+import { AssociationHeader } from "./AssociationHeader";
 import {
   AgentsIcon,
   AssociationsIcon,
@@ -45,9 +49,10 @@ const PLACES = [
  * The eight pages of an association, in the order of the tabs. `segment`
  * is the part of a page's address after the association's id. A packet is
  * under `board-packets` and a document under `documents`, so each has the
- * tab of its list.
+ * tab of its list. The list of the associations reads them, to open the
+ * tab a person came from.
  */
-const TABS = [
+export const TABS = [
   { segment: "trial-balance", label: "Trial balance" },
   { segment: "bills", label: "Bills" },
   { segment: "bank", label: "Bank" },
@@ -189,6 +194,14 @@ export function Shell({
         </button>
       </header>
       <div className="shell-content">
+        {/* Above the tabs and outside `main`: which association a person
+            is in. The header asks for it; the shell does not. */}
+        {place !== null && (
+          <AssociationHeader
+            associationId={place.associationId}
+            segment={place.segment}
+          />
+        )}
         {/* Above `main` and outside it: the tabs are not part of a page. */}
         {place !== null && (
           <nav className="tabs" aria-label="Association">
@@ -199,6 +212,16 @@ export function Shell({
                 aria-current={
                   place.segment === tab.segment ? "page" : undefined
                 }
+                // A tab that was pressed with a pointer gives the keyboard's
+                // place up, so that no outline stays on it once a key is
+                // pressed. A click made with a pointer counts its presses;
+                // one made with Enter counts none, and that tab keeps the
+                // keyboard's place and its outline.
+                onClick={(event) => {
+                  if (event.detail > 0) {
+                    event.currentTarget.blur();
+                  }
+                }}
               >
                 {tab.label}
               </Link>

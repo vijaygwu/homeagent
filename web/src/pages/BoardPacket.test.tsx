@@ -146,7 +146,7 @@ test("test_packet_page_sections", async () => {
       link.getAttribute("href"),
     ]),
   ).toEqual([
-    ["Associations", "/associations"],
+    // The one link, back to the packet's list, and no other.
     ["Packets", PACKETS],
   ]);
   const print = links.nextElementSibling as HTMLElement;
@@ -957,7 +957,7 @@ function withoutPacket(container: HTMLElement): Element {
       link.getAttribute("href"),
     ]),
   ).toEqual([
-    ["Associations", "/associations"],
+    // The one link, back to the packet's list, and no other.
     ["Packets", PACKETS],
   ]);
   expect(screen.queryByRole("button", { name: "Print" })).toBeNull();

@@ -122,7 +122,13 @@ async function openBills(
     .locator("tbody tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) });
   await expect(association).toHaveCount(1);
-  await association.getByRole("link", { name: "Bills" }).click();
+  // Into the association by its name, the row's link, and to its bills by
+  // the tab.
+  await association.getByRole("link", { name, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Association", exact: true })
+    .getByRole("link", { name: "Bills", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/bills$/);
   await expect(page.getByRole("heading", { name: "Bills" })).toBeVisible();
   return page;
