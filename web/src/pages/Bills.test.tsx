@@ -439,9 +439,9 @@ test("test_bills_page_actions", async () => {
       role,
     ).toEqual(offered[role].map((names) => names.join("")));
     expect(rows.map(statusOf)).toEqual([
-      "Open",
-      "Approved",
-      "Approved",
+      "To approve",
+      "To pay",
+      "To pay",
       "Paid",
     ]);
     expect(
@@ -607,7 +607,7 @@ test("lists the bills with their fund, amount and status", async () => {
       "6100 Landscaping",
       "Operating",
       "12,500.00",
-      "Open",
+      "To approve",
       "",
     ],
     [
@@ -618,7 +618,7 @@ test("lists the bills with their fund, amount and status", async () => {
       "6100 Landscaping",
       "Operating",
       "12,500.00",
-      "Approved",
+      "To pay",
       "",
     ],
   ]);
@@ -664,9 +664,9 @@ test("filters by status and appends the next page on Load more", async () => {
     "option",
   ) as HTMLOptionElement[];
   expect(options.map((option) => option.textContent)).toEqual([
-    "Needs a person",
-    "Open",
-    "Approved",
+    "Unpaid",
+    "To approve",
+    "To pay",
     "Paid",
     "All",
   ]);
@@ -679,7 +679,7 @@ test("filters by status and appends the next page on Load more", async () => {
   ]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
 
-  await userEvent.selectOptions(select(), "Approved");
+  await userEvent.selectOptions(select(), "To pay");
 
   await rowOf(APPROVED);
   expect(screen.queryByText(OPEN.invoice_number)).toBeNull();
@@ -705,7 +705,7 @@ test("filters by status and appends the next page on Load more", async () => {
   expect(select().value).toBe("all");
 
   // And back to the bills that need a person: no status in the address.
-  await userEvent.selectOptions(select(), "Needs a person");
+  await userEvent.selectOptions(select(), "Unpaid");
   await vi.waitFor(() => expect(seen()).toHaveLength(9));
   expect(seen().slice(7)).toEqual([WAITING, SUMMARY]);
   expect(select().value).toBe("");
@@ -885,7 +885,7 @@ test("approving calls the command once and refreshes the list", async () => {
 
   await vi.waitFor(() => expect(isOpen()).toBe(false));
   const row = await rowOf(OPEN);
-  expect(statusOf(row)).toBe("Approved");
+  expect(statusOf(row)).toBe("To pay");
   expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
   expect(seen()).toEqual([
     WAITING,
@@ -1417,7 +1417,7 @@ test("the page opens on the bills that need a person, with three figures at its 
 
   expect(seen()).toEqual([WAITING, SUMMARY]);
   expect(figures()).toEqual([
-    ["Needs a person", "39,114.86", "25 bills"],
+    ["Unpaid", "39,114.86", "25 bills"],
     ["To approve", "1,250.00", "1 bill"],
     ["To pay", "37,864.86", "24 bills"],
   ]);
@@ -1429,7 +1429,7 @@ test("the page opens on the bills that need a person, with three figures at its 
   // The figures are of the whole association, whatever the filter.
   await userEvent.selectOptions(screen.getByLabelText("Status"), "Paid");
   await rowOf(PAID);
-  expect(figures()[0]).toEqual(["Needs a person", "39,114.86", "25 bills"]);
+  expect(figures()[0]).toEqual(["Unpaid", "39,114.86", "25 bills"]);
   view.unmount();
   queryClient.clear();
 
@@ -1438,7 +1438,7 @@ test("the page opens on the bills that need a person, with three figures at its 
   renderPage();
   expect(await screen.findByText("No bills to show.")).toBeTruthy();
   expect(figures()).toEqual([
-    ["Needs a person", "0.00", "0 bills"],
+    ["Unpaid", "0.00", "0 bills"],
     ["To approve", "0.00", "0 bills"],
     ["To pay", "0.00", "0 bills"],
   ]);
@@ -1489,7 +1489,7 @@ test("the table gives each bill its account, and ticks choose bills for one conf
     "6100 Landscaping",
     "Operating",
     "12,500.00",
-    "Open",
+    "To approve",
     "Approve",
   ]);
   // The vendor is still a link, and the status a pill of its colour.
@@ -1504,7 +1504,7 @@ test("the table gives each bill its account, and ticks choose bills for one conf
           .closest("tr")
           ?.querySelector(".pill")?.className,
     ),
-  ).toEqual(["pill blue", "pill blue", "pill green"]);
+  ).toEqual(["pill amber", "pill amber", "pill green"]);
 
   // A bill this person approved: no tick box, no button, and the sentence,
   // which is no pill.
@@ -2225,7 +2225,7 @@ test("several bills are sent one at a time, in the table's order", async () => {
     SUMMARY,
   ]);
   expect(await screen.findByText("No bills to show.")).toBeTruthy();
-  expect(figures()[0]).toEqual(["Needs a person", "0.00", "0 bills"]);
+  expect(figures()[0]).toEqual(["Unpaid", "0.00", "0 bills"]);
 
   // In the table's order, each with its own number and its own key.
   const sent = await sentTo(calls, PAY_PATH);
@@ -2810,4 +2810,95 @@ test("another association starts afresh, with no confirmation and no tick carrie
       screen.getByLabelText("Status").closest(".filters") as HTMLElement,
     ),
   ).toEqual([]);
+});
+
+// --- One set of words (docs/specs/u3-one-set-of-words.md) ----------------
+
+// protects=U3-10 and U3-11: a bill reads what it waits for, "To approve" and "To pay" in amber since a person must act and "Paid" in green, and every choice of Status reads as its state reads and asks the server with the value it always sent, the one in the address among them;
+// fails_when=a bill that waits is drawn blue or reads "Open" or "Approved", a paid one is not green, a choice reads another state's words, "To pay" asks with `status=paid` or any choice sends its words, or `?status=open` in the address shows other bills than those to approve;
+// no_claim=the answers are stubbed; that the server gives each choice its bills is the server's tests'.
+test("each choice of Status reads its state's words and asks with the stored value", async () => {
+  const all = [OPEN, APPROVED, PAID];
+  const { seen } = stubFetch({
+    [LIST]: (request) => {
+      const status = new URL(request.url).searchParams.get("status");
+      return json(
+        200,
+        page(
+          all.filter((one) =>
+            status === null
+              ? true
+              : status === "waiting"
+                ? one.status !== "paid"
+                : one.status === status,
+          ),
+        ),
+      );
+    },
+    [SUMMARY]: () => json(200, summaryOf(all)),
+  });
+  // The address names the bills to approve, as a link of Work does.
+  const first = renderPage(ADMIN, `${PAGE}?status=open`);
+  const select = () => screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(statusOf(await rowOf(OPEN))).toBe("To approve");
+  expect(listRows()).toHaveLength(1);
+  expect(select().value).toBe("open");
+  expect(select().selectedOptions[0]?.textContent).toBe("To approve");
+  first.unmount();
+  queryClient.clear();
+
+  // With no status in the address: the bills that are not paid yet.
+  renderPage();
+  await rowOf(OPEN);
+  expect(select().selectedOptions[0]?.textContent).toBe("Unpaid");
+  expect(listRows().map((row) => statusOf(row))).toEqual([
+    "To approve",
+    "To pay",
+  ]);
+  expect(figures().map((figure) => figure[0])).toEqual([
+    "Unpaid",
+    "To approve",
+    "To pay",
+  ]);
+
+  // Each choice, by its words: what the field then holds, and the bills
+  // it shows.
+  const choices: [string, string, string[]][] = [
+    ["To approve", "open", ["To approve"]],
+    ["To pay", "approved", ["To pay"]],
+    ["Paid", "paid", ["Paid"]],
+    ["All", "all", ["To approve", "To pay", "Paid"]],
+  ];
+  for (const [words, value, shown] of choices) {
+    await userEvent.selectOptions(
+      select(),
+      within(select()).getByRole("option", { name: words }),
+    );
+    await vi.waitFor(() =>
+      expect(listRows().map((row) => statusOf(row))).toEqual(shown),
+    );
+    expect(select().value, words).toBe(value);
+  }
+  // Under All, the three pills: amber where a person must act.
+  expect(
+    listRows().map((row) => {
+      const pill = row.querySelector(".pill");
+      return [pill?.textContent, pill?.className];
+    }),
+  ).toEqual([
+    ["To approve", "pill amber"],
+    ["To pay", "pill amber"],
+    ["Paid", "pill green"],
+  ]);
+  // What was asked: the stored values, in the order of the choices. No
+  // choice sent its words, and none another's value.
+  expect(listRequests(seen())).toEqual([
+    `${LIST}?status=open&limit=50`,
+    WAITING,
+    `${LIST}?status=open&limit=50`,
+    `${LIST}?status=approved&limit=50`,
+    `${LIST}?status=paid&limit=50`,
+    `${LIST}?limit=50`,
+  ]);
+  expect(seen().join(" ")).not.toMatch(/To%20|To\+|Unpaid/);
 });
