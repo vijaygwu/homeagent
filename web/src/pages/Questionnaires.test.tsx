@@ -6,6 +6,7 @@ import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Questionnaires } from "./Questionnaires";
 
@@ -2530,4 +2531,193 @@ test("the form that takes a questionnaire in waits behind its button", async () 
   expect(document.querySelector("tr.chosen")?.textContent).toContain("New");
   await waitFor(() => expect(document.activeElement).toBe(opener()));
   expect(opener()).not.toBeNull();
+});
+
+// --- Rows that name the thing (docs/specs/u5-rows-that-name-the-thing.md) ---
+
+/** Puts an answer under the key of the shell's count, as a shell that was
+ * drawn would hold one. */
+function holdWaiting(): void {
+  queryClient.setQueryData(WAITING_KEY, {
+    work: 4,
+    invoice_emails: 0,
+    questionnaires: 2,
+  });
+}
+
+/** Whether the key of the shell's count has been invalidated since. */
+function waitingIsStale(): boolean | undefined {
+  return queryClient.getQueryState(WAITING_KEY)?.isInvalidated;
+}
+
+/** Fills the form that takes a questionnaire in, once it is open. */
+async function fillTheForm(): Promise<void> {
+  const association = (await screen.findByLabelText(
+    "Association",
+  )) as HTMLSelectElement;
+  await waitFor(() => expect(association.options).toHaveLength(2));
+  await userEvent.selectOptions(association, ASSOCIATION.name);
+  const home = screen.getByLabelText("Home") as HTMLSelectElement;
+  await waitFor(() => expect(home.options).toHaveLength(3));
+  await userEvent.selectOptions(home, "101");
+  fireEvent.change(screen.getByLabelText("Lender"), {
+    target: { value: LENDER },
+  });
+  fireEvent.change(screen.getByLabelText("Received"), {
+    target: { value: "2025-03-10" },
+  });
+  fireEvent.change(screen.getByLabelText("Questions, one per line"), {
+    target: { value: "One?" },
+  });
+}
+
+// protects=U5-21: the count beside the side links follows the lender questionnaires: once a questionnaire was finalized, as drafted or with changes, or one was taken in, the page says that what waits has changed, where it asks its own list again, once for the command or for the run of two, and at no other time;
+// fails_when=the key of the shell's count is not invalidated after "Finalize as drafted", after "Finalize with changes", whose rejection of the draft follows in the same run, or after a questionnaire was added; it is invalidated more than once for one of them; or it is invalidated by a finalizing that was refused, by a questionnaire the server refused to take in, or by a form that was opened, filled and cancelled; or the page itself asks the count;
+// no_claim=requests are stubbed and no shell is drawn, so the invalidated key asks nothing here; that the shell then asks its reading once more is held by the shell's own test. The page has no rejection of its own: its one `reject_proposal` follows a finalizing with changes. The count is asked again where the list is, so a refusal that finds the questionnaire in another status than it had asks both again: that is not drawn here.
+test("a questionnaire that is finalized or added says that what waits has changed, and a refusal and a cancel do not", async () => {
+  // How often the page said that what waits has changed.
+  const said = vi.spyOn(queryClient, "invalidateQueries");
+  const times = () =>
+    said.mock.calls.filter(
+      ([filters]) =>
+        JSON.stringify(filters?.queryKey) === JSON.stringify(WAITING_KEY),
+    ).length;
+  const finalized = () =>
+    detail(
+      { ...DRAFTED, status: "finalized" },
+      draftOf(draftAnswers()),
+      sheetOf(draftAnswers()),
+    );
+
+  // Finalized as drafted, by approving the draft's proposal.
+  let current = detail(DRAFTED, draftOf(draftAnswers()));
+  const drafted = stub({
+    [LIST]: () => json(200, page([{ ...DRAFTED, status: current.status }])),
+    [detailOf(DRAFTED)]: () => json(200, current),
+    [APPROVE]: () => {
+      current = finalized();
+      return executed({ proposal_id: PROPOSAL_ID });
+    },
+  });
+  let view = await open(staff("manager"), DRAFTED);
+  holdWaiting();
+  expect(waitingIsStale()).toBe(false);
+  await userEvent.click(button("Finalize as drafted"));
+  await screen.findByText(/^Finalized Nov 27, 2026 by /);
+  await waitFor(() => expect(waitingIsStale()).toBe(true));
+  expect(times()).toBe(1);
+  expect(
+    drafted
+      .seenAll()
+      .filter((request) => request.includes("/api/work/waiting")),
+  ).toEqual([]);
+  view.unmount();
+  queryClient.clear();
+  said.mockClear();
+
+  // Finalized with changes: the finalizing, and then the rejection of the
+  // draft's proposal. Once for the run of the two.
+  current = detail(DRAFTED, draftOf(draftAnswers()));
+  const changed = stub({
+    [LIST]: () => json(200, page([{ ...DRAFTED, status: current.status }])),
+    [detailOf(DRAFTED)]: () => json(200, current),
+    [FINALIZE]: () => {
+      current = finalized();
+      return executed({ answer_sheet_id: PROPOSAL_ID });
+    },
+    [REJECT]: () => executed({ proposal_id: PROPOSAL_ID }),
+  });
+  view = await open(staff("manager"), DRAFTED);
+  holdWaiting();
+  await change(4);
+  type(4, "Answer", "Nothing on file answers this.");
+  await userEvent.click(button("Finalize with changes"));
+  await screen.findByText(/^Finalized Nov 27, 2026 by /);
+  await waitFor(() => expect(waitingIsStale()).toBe(true));
+  expect(times()).toBe(1);
+  expect(
+    changed.seen().filter((request) => request.startsWith("POST")),
+  ).toEqual([`POST ${FINALIZE_PATH}`, `POST ${REJECT_PATH}`]);
+  view.unmount();
+  queryClient.clear();
+  said.mockClear();
+
+  // A finalizing that was refused, each way: the questionnaire is read
+  // again and is as it was, and nothing is said of what waits.
+  for (const how of ["as drafted", "with changes"] as const) {
+    const refused = stub({
+      [detailOf(DRAFTED)]: () =>
+        json(200, detail(DRAFTED, draftOf(draftAnswers()))),
+      [APPROVE]: () => refusal(403, "forbidden"),
+      [FINALIZE]: () => refusal(409, "period_open"),
+    });
+    view = await open(staff("manager"), DRAFTED);
+    holdWaiting();
+    if (how === "with changes") {
+      await change(4);
+      type(4, "Answer", "Nothing on file answers this.");
+    }
+    await userEvent.click(button(`Finalize ${how}`));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(button(`Finalize ${how}`).disabled).toBe(false));
+    expect(
+      refused.seen().filter((request) => request.startsWith("POST")),
+      how,
+    ).toHaveLength(1);
+    expect(waitingIsStale(), how).toBe(false);
+    expect(times(), how).toBe(0);
+    view.unmount();
+    queryClient.clear();
+    said.mockClear();
+  }
+
+  // The form that takes one in: filled and cancelled, nothing; refused by
+  // the server, nothing; taken in, the count is asked again.
+  const received = item(9, "new");
+  let answer: () => Response = () => refusal(403, "forbidden");
+  let list = [DRAFTED];
+  const added = stub({
+    [LIST]: () => json(200, page(list)),
+    [RECEIVE]: () => answer(),
+    [detailOf(received)]: () => json(200, detail(received)),
+  });
+  renderPage(staff("accountant"));
+  holdWaiting();
+  const openTheForm = async () =>
+    userEvent.click(
+      await screen.findByRole("button", { name: "Add questionnaire" }),
+    );
+  await openTheForm();
+  await fillTheForm();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByLabelText("Lender")).toBeNull();
+  expect(await sentTo(added.calls, RECEIVE_PATH)).toEqual([]);
+  expect(waitingIsStale()).toBe(false);
+
+  await openTheForm();
+  await fillTheForm();
+  const takeIn = screen.getByRole("button", { name: "Add questionnaire" });
+  await userEvent.click(takeIn);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your role cannot do this.",
+  );
+  expect(await sentTo(added.calls, RECEIVE_PATH)).toHaveLength(1);
+  expect(waitingIsStale()).toBe(false);
+  expect(times()).toBe(0);
+
+  answer = () => {
+    list = [received, DRAFTED];
+    return executed({ questionnaire_id: received.id });
+  };
+  await waitFor(() =>
+    expect((takeIn as HTMLButtonElement).disabled).toBe(false),
+  );
+  await userEvent.click(takeIn);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  expect(await sentTo(added.calls, RECEIVE_PATH)).toHaveLength(2);
+  expect(waitingIsStale()).toBe(true);
+  expect(times()).toBe(1);
+  expect(
+    added.seenAll().filter((request) => request.includes("/api/work/waiting")),
+  ).toEqual([]);
 });
