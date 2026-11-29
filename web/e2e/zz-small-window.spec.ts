@@ -164,3 +164,175 @@ test("at 1440 by 960 the staff's sign-in is a card of 380px in the middle", asyn
     heading?.y ?? 0,
   );
 });
+
+/** How the row of links stands: how far it is scrolled, how much of it
+ * shows and how long it is. */
+function rowOf(page: Page) {
+  return page
+    .getByRole("navigation", { name: "Main", exact: true })
+    .evaluate((row) => ({
+      scrollLeft: row.scrollLeft,
+      clientWidth: row.clientWidth,
+      scrollWidth: row.scrollWidth,
+    }));
+}
+
+// protects=C1-15: on a telephone the row of links opens with the link of the place a person is in wholly in view, and moves to it when the address changes, by the row alone: the page is not scrolled and does not get wider;
+// fails_when=at 390 by 844, after the invoice inbox, the lender questionnaires, the agents or the audit log is loaded afresh, the marked link is cut off or out of sight until the row is moved by hand, the window is scrolled down or the document is wider than the window; the row is not moved when a link of the page or the browser's Back leads to another place; the row is moved on a page whose link shows at the row's start; or the row is scrolled in a wide window;
+// no_claim=Chromium only; two sizes of window; the row is not resized while a page is open, and a link in the keyboard's place is not tried.
+test("at 390 by 844 the row of links opens at the marked link, and follows the address", async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALL);
+  const made = watchRequests(page);
+  await signInAsAdmin(page);
+  const row = page.getByRole("navigation", { name: "Main", exact: true });
+  const link = (words: string) =>
+    row.getByRole("link", { name: words, exact: true });
+
+  // Each of the four places whose link stands past the row's first four,
+  // loaded afresh. Nothing is brought into view here: the shell has put
+  // the row where the marked link shows whole.
+  for (const [address, words, title] of [
+    ["/invoices", "Invoice inbox", "Invoice inbox"],
+    ["/questionnaires", "Lender questionnaires", "Lender questionnaires"],
+    ["/agents", "Agents", "Agents"],
+    ["/audit", "Audit log", "Audit log"],
+  ] as const) {
+    await page.goto(address);
+    await expect(
+      page.getByRole("heading", { name: title, exact: true, level: 1 }),
+    ).toBeVisible();
+    await expect(link(words)).toHaveAttribute("aria-current", "page");
+    await expect(link(words), address).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY), address).toBe(0);
+    await expectNoSidewaysScroll(page, address);
+    // The row itself was moved, and no further than it goes.
+    const stands = await rowOf(page);
+    expect(stands.scrollLeft, address).toBeGreaterThan(0);
+    expect(stands.scrollLeft, address).toBeLessThanOrEqual(
+      stands.scrollWidth - stands.clientWidth,
+    );
+    // The link is wholly inside the row, with its room around it. The room
+    // is 4px, less the part of a pixel a row at its end cannot be moved by:
+    // the links are not a whole number of pixels long.
+    const [box, around] = [
+      await link(words).boundingBox(),
+      await row.boundingBox(),
+    ];
+    expect(box?.x ?? 0, address).toBeGreaterThanOrEqual((around?.x ?? 0) + 3);
+    expect((box?.x ?? 0) + (box?.width ?? 0), address).toBeLessThanOrEqual(
+      (around?.x ?? 0) + (around?.width ?? 0) - 3,
+    );
+  }
+
+  // On the audit log the row stands at its end: its first link is out of
+  // the window, and so is Associations.
+  const atAudit = await rowOf(page);
+  expect(atAudit.scrollLeft).toBe(atAudit.scrollWidth - atAudit.clientWidth);
+  await expect(link("Today")).not.toBeInViewport();
+  await expect(link("Associations")).not.toBeInViewport();
+
+  // The page's own link to the associations: the address changes, and the
+  // row moves to the link that is now marked.
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Associations", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/associations$/);
+  await expect(link("Associations")).toHaveAttribute("aria-current", "page");
+  await expect(link("Associations")).toBeInViewport({ ratio: 1 });
+  await expect(link("Audit log")).not.toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expectNoSidewaysScroll(page, "the associations, from the audit log");
+
+  // Back: the audit log again, and its link again.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/audit$/);
+  await expect(link("Audit log")).toHaveAttribute("aria-current", "page");
+  await expect(link("Audit log")).toBeInViewport({ ratio: 1 });
+  await expect(link("Associations")).not.toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  // A place whose link shows at the row's start: the row is not moved.
+  await page.goto("/today");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true, level: 1 }),
+  ).toBeVisible();
+  await expect(link("Today")).toHaveAttribute("aria-current", "page");
+  await expect(link("Today")).toBeInViewport({ ratio: 1 });
+  expect((await rowOf(page)).scrollLeft).toBe(0);
+
+  // In a wide window the links stand one above the other and nothing
+  // scrolls: the row is left alone.
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/audit");
+  await expect(
+    page.getByRole("heading", { name: "Audit log", exact: true, level: 1 }),
+  ).toBeVisible();
+  await expect(link("Audit log")).toHaveAttribute("aria-current", "page");
+  await expect(link("Audit log")).toBeInViewport({ ratio: 1 });
+  const wide = await rowOf(page);
+  expect(wide.scrollLeft).toBe(0);
+  expect(wide.scrollWidth).toBeLessThanOrEqual(wide.clientWidth);
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+/** What a browser makes of the row's backgrounds. */
+function backgroundsOf(page: Page) {
+  return page
+    .getByRole("navigation", { name: "Main", exact: true })
+    .evaluate((row) => {
+      const style = getComputedStyle(row);
+      return {
+        attachment: style.backgroundAttachment,
+        image: style.backgroundImage,
+        repeat: style.backgroundRepeat,
+        size: style.backgroundSize,
+        position: style.backgroundPosition,
+      };
+    });
+}
+
+// protects=C1-16: on a telephone the row of links shows that it goes on: a shade at each edge that stays there, and over each a cover that moves with the links, so that an end of the row has none; in a wide window the row has no background;
+// fails_when=at 390 by 844 the row has not four gradients, the first two do not move with the links or the last two do not stay, one repeats or is not 12px wide, a cover is not as tall as the row or a shade not two pixels less, or at 1440 by 960 the row has a background image;
+// no_claim=Chromium only; the computed style is read, not the pixels: how the shade looks is judged from the photographs 26-links-start and 27-links-end.
+test("at 390 by 844 the row of links has a shade and a cover at each edge, and none in a wide window", async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALL);
+  const made = watchRequests(page);
+  await signInAsAdmin(page);
+  await page.goto("/today");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true, level: 1 }),
+  ).toBeVisible();
+
+  const small = await backgroundsOf(page);
+  expect(small.attachment).toBe("local, local, scroll, scroll");
+  expect(small.image.match(/linear-gradient\(/g)).toHaveLength(4);
+  expect(small.image.match(/url\(|radial-gradient\(/g)).toBeNull();
+  expect(small.repeat).toBe("no-repeat, no-repeat, no-repeat, no-repeat");
+  // A cover is as tall as the row, and a shade a pixel short of the row's
+  // top and of its foot: what moves with the links is drawn a part of a
+  // pixel shorter than a row of 39.5px, and would not hide a taller shade.
+  expect(small.size).toBe(
+    "12px 100%, 12px 100%, 12px calc(100% - 2px), 12px calc(100% - 2px)",
+  );
+  expect(small.position).toBe("0% 50%, 100% 50%, 0% 50%, 100% 50%");
+  // The row scrolls, so there is something for the shades to say.
+  const stands = await rowOf(page);
+  expect(stands.scrollWidth).toBeGreaterThan(stands.clientWidth);
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/today");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true, level: 1 }),
+  ).toBeVisible();
+  const wide = await backgroundsOf(page);
+  expect(wide.image).toBe("none");
+  expect(wide.attachment).toBe("scroll");
+
+  expect(made).toEqual(["POST /api/auth/login"]);
+});

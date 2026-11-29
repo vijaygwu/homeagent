@@ -24,10 +24,19 @@ types: build
 	$(COMPOSE) run --rm server uv run manage.py export_openapi_schema --api homeagent.api.api --sorted --indent 2 --output /repo/web/openapi.json
 	$(WEB_RUN) "./ensure-deps.sh && npx openapi-typescript openapi.json -o src/api/schema.d.ts"
 
+# The server's tests run in JOBS workers side by side, each on its own copy
+# of the test database (docs/specs/g1-server-tests-side-by-side.md):
+# scripts/test_db.sh makes the copies and scripts/test_server.sh runs the
+# tests and counts them. JOBS is one of 1 to 8, and scripts/test_db.sh
+# refuses anything else before a database is changed. JOBS=1 runs the tests
+# one after another, exactly as before that piece: pytest with no option, on
+# homeagent_test. The default is for this target alone, and
+# `make check JOBS=6` hands its own on.
+test: JOBS ?= 4
 test: build
 	$(COMPOSE) up -d --wait db
-	$(COMPOSE) run --rm tools /repo/scripts/test_db.sh
-	$(COMPOSE) run --rm -e HA_DB_NAME=homeagent_test -e HA_TESTING=1 tools sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest"
+	$(COMPOSE) run --rm tools /repo/scripts/test_db.sh "$(JOBS)"
+	$(COMPOSE) run --rm -e HA_DB_NAME=homeagent_test -e HA_TESTING=1 tools sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy . && $(if $(filter 1,$(JOBS)),uv run pytest,/repo/scripts/test_server.sh $(JOBS))"
 	$(WEB_RUN) "./ensure-deps.sh && npx biome check . && npx tsc --noEmit && npx vitest run"
 
 check:

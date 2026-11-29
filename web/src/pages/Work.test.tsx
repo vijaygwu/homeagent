@@ -18,6 +18,7 @@ type Kind = KindOfWork["kind"];
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const OTHER_ID = "01960000-0000-7000-8000-0000000000a2";
 const ACCOUNT_ID = "01960000-0000-7000-8000-0000000000b1";
+const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
 const ABBOTT = { id: ASSOCIATION_ID, name: "Abbott Townhomes" };
 const BAKER = { id: OTHER_ID, name: "Baker Condominiums" };
 const SESSION = {
@@ -43,6 +44,7 @@ function target(page: Target["page"], fields: Partial<Target> = {}): Target {
     period: null,
     bank_account_id: null,
     status: null,
+    questionnaire_id: null,
     ...fields,
   };
 }
@@ -560,15 +562,16 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
   expect(main.querySelector("b, script")).toBeNull();
 });
 
-// protects=a target is turned into the one address of the six that its page has, with what that page reads from its address;
-// fails_when=an address lacks the association, the status, the month or the bank account its page reads, or holds one it does not;
-// no_claim=the function alone; the browser test follows the links against the real pages.
-test("a target is one of six addresses", () => {
+// protects=a target is turned into the one address of the eight that its page has, with what that page reads from its address;
+// fails_when=an address lacks the association, the status, the month, the bank account or the questionnaire its page reads, or holds one it does not;
+// no_claim=the function alone; the browser test follows the links against the real pages, but for the two of a draft that waits, which no browser test meets.
+test("a target is one of eight addresses", () => {
   const all: Partial<Target> = {
     association_id: ASSOCIATION_ID,
     period: "2025-03",
     bank_account_id: ACCOUNT_ID,
     status: "approved",
+    questionnaire_id: QUESTIONNAIRE_ID,
   };
   const under = `/associations/${ASSOCIATION_ID}`;
   expect(addressOf(target("invoices", all))).toBe("/invoices");
@@ -588,6 +591,109 @@ test("a target is one of six addresses", () => {
   expect(addressOf(target("board-packets", all))).toBe(
     `${under}/board-packets`,
   );
+  // A questionnaire's page is a page of the company: its address holds the
+  // questionnaire and no association.
+  expect(addressOf(target("questionnaire", all))).toBe(
+    `/questionnaires/${QUESTIONNAIRE_ID}`,
+  );
+  expect(
+    addressOf(target("questionnaire", { questionnaire_id: QUESTIONNAIRE_ID })),
+  ).toBe(`/questionnaires/${QUESTIONNAIRE_ID}`);
+  expect(addressOf(target("board-reports", all))).toBe(
+    `${under}/board-packets/reports`,
+  );
+  expect(addressOf(target("board-reports", { association_id: OTHER_ID }))).toBe(
+    `/associations/${OTHER_ID}/board-packets/reports`,
+  );
+});
+
+// protects=C1-12: a draft that waits is a row of the proposals to decide whose link leads to the page where it is decided, a questionnaire's to that questionnaire and a drafted report's to the drafted reports of its association, and is named by the association, as every proposal's link is;
+// fails_when=the link of a questionnaire's draft or of a drafted report leads to the audit log or to another questionnaire or association, is named otherwise than by its association, or the page gains a word for them;
+// no_claim=the answer is stubbed; no browser test follows these two links, since after `make check` both drafts are decided.
+test("a waiting draft's row leads to the page where it is decided", async () => {
+  stubQueue(
+    queue({
+      proposal: {
+        items: [
+          item({
+            association: ABBOTT,
+            date: "2025-03-11",
+            title: "finalize_lender_questionnaire",
+            agent: "Lender questionnaire agent",
+            target: target("questionnaire", {
+              questionnaire_id: QUESTIONNAIRE_ID,
+            }),
+          }),
+          item({
+            association: BAKER,
+            date: "2025-03-12",
+            title: "make_board_packet",
+            agent: "Board report agent",
+            target: target("board-reports", { association_id: OTHER_ID }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  expect(
+    await within(main).findByText("finalize_lender_questionnaire"),
+  ).toBeTruthy();
+
+  expect(cards(main)).toEqual([
+    {
+      heading: "Proposals to decide 2",
+      rows: [
+        {
+          cells: [
+            "finalize_lender_questionnaire",
+            "Proposed by Lender questionnaire agent",
+            "2025-03-11",
+            "Abbott Townhomes",
+          ],
+          link: `/questionnaires/${QUESTIONNAIRE_ID}`,
+        },
+        {
+          cells: [
+            "make_board_packet",
+            "Proposed by Board report agent",
+            "2025-03-12",
+            "Baker Condominiums",
+          ],
+          link: `/associations/${OTHER_ID}/board-packets/reports`,
+        },
+      ],
+    },
+  ]);
+  // The page's own words are what they were: its title, the two links of
+  // the scope, and the card.
+  expect(main.textContent).toBe(
+    [
+      "Work",
+      "MineAll",
+      "Proposals to decide 2",
+      "finalize_lender_questionnaire",
+      "Proposed by Lender questionnaire agent",
+      "2025-03-11",
+      "Abbott Townhomes",
+      "make_board_packet",
+      "Proposed by Board report agent",
+      "2025-03-12",
+      "Baker Condominiums",
+    ].join(""),
+  );
+  // Each link is one link of the app, found by its association's name.
+  expect(
+    within(main)
+      .getByRole("link", { name: "Abbott Townhomes" })
+      .getAttribute("href"),
+  ).toBe(`/questionnaires/${QUESTIONNAIRE_ID}`);
+  expect(
+    within(main)
+      .getByRole("link", { name: "Baker Condominiums" })
+      .getAttribute("href"),
+  ).toBe(`/associations/${OTHER_ID}/board-packets/reports`);
 });
 
 // protects=W-11: on the work page the side navigation marks Work, with an association in the address or without, and there are no tabs of an association;

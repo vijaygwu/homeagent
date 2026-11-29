@@ -8,12 +8,20 @@ The items are read through `GET /api/work/queue`, as a page reads them.
 from uuid import UUID
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from actions.actor import Actor
 from actions.tests.world import World
 from agents.invoice import code_emails
 from agents.model import StandInInvoiceModel
-from agents.models import InvoiceCoding
+from agents.models import BoardReportDraft, InvoiceCoding, QuestionnaireDraft
+from agents.questionnaire import draft_questionnaires
+from agents.questionnaire_model import StandInQuestionnaireModel
+from agents.report import draft_reports
+from agents.report_model import StandInReportModel
+from agents.tests.lender_support import build_desk
+from agents.tests.report_support import build_office
 from agents.tests.support import Inbox
 from conftest import executed
 from ledger.models import BankStatement, VendorBill
@@ -27,8 +35,10 @@ from ledger.tests.closing import close
 from ledger.tests.documents import new_vendor
 from ledger.tests.payments import approve, new_bill, pay_bill, raw_vendor_payment
 from packets.tests.support import make_packet
+from tenancy.context import set_company
 from tenancy.models import Association, Vendor
 from work.tests.support import (
+    QUEUE,
     banked_books,
     board,
     counts_of,
@@ -42,6 +52,7 @@ from work.tests.support import (
     square,
     target,
 )
+from world.questions import KINDS_BY_CODE
 
 # What company A holds before a test adds anything: its agent's proposal to
 # create a vendor, which names no association, and the one email of its
@@ -487,3 +498,155 @@ def test_the_latest_closed_month_with_no_packet_is_an_item(world: World) -> None
     make_packet(admin, association_id, "2025-02")
     assert waiting(association_id) == []
     assert counts_of(queue(client, association_id=association_id)) == {}
+
+
+@pytest.mark.django_db
+def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) -> None:
+    """protects=C1-11: a draft that waits leads from a person's work to the
+    page where it is decided: a questionnaire's draft to that
+    questionnaire, a drafted report to the drafted reports of its
+    association, an invoice coding to the inbox, and any other proposal to
+    the audit log;
+    fails_when=the proposal of a questionnaire's draft or of a drafted
+    report leads to the audit log, a target of the page `questionnaire`
+    has no questionnaire's id or names an association, one of the page
+    `board-reports` names no association, another target holds a
+    questionnaire's id, a decided proposal is still an item, or the queue
+    asks the database more often with more drafts waiting;
+    no_claim=the drafts are made by each agent's runner with its stand-in;
+    that the addresses open the pages is held by the screens' tests.
+    """
+    world = inbox.world
+    company = world.company
+    desk = build_desk(world)
+    office = build_office(world)
+    reserve_cash = KINDS_BY_CODE["F01"].wordings[0]
+    client = world.client("manager")
+    set_company(company.id)
+
+    def asked() -> int:
+        """How many statements the queue runs."""
+        with CaptureQueriesContext(connection) as captured:
+            assert client.get(QUEUE, {"scope": "all"}).status_code == 200
+        set_company(company.id)
+        return len(captured.captured_queries)
+
+    # A coding, a questionnaire's draft and a drafted report, in this order.
+    email_id = inbox.take_in(number="GW-T")
+    code_emails(inbox.company_id, [email_id], StandInInvoiceModel())
+    first = desk.take_in([reserve_cash])
+    draft_questionnaires(desk.company_id, [first], StandInQuestionnaireModel())
+    draft_reports(
+        office.company_id, [(office.association_id, "2025-01")], StandInReportModel()
+    )
+    with_three = asked()
+    # A second questionnaire's draft, for another home.
+    second = desk.take_in([reserve_cash], unit_id=str(desk.unit_ids[1]))
+    draft_questionnaires(desk.company_id, [second], StandInQuestionnaireModel())
+    assert asked() == with_three
+
+    coding = InvoiceCoding.objects.get(email_id=email_id)
+    answers = {
+        questionnaire_id: QuestionnaireDraft.objects.get(
+            questionnaire_id=questionnaire_id
+        )
+        for questionnaire_id in (first, second)
+    }
+    report = BoardReportDraft.objects.get(association_id=office.association_id)
+    assert coding.proposal_id and report.proposal_id
+    assert answers[first].proposal_id and answers[second].proposal_id
+    lender_desk = (desk.association_id, _name(desk.association_id))
+    the_office = (office.association_id, _name(office.association_id))
+
+    def answers_item(questionnaire_id: UUID) -> dict[str, object]:
+        proposal_id = answers[questionnaire_id].proposal_id
+        assert proposal_id is not None
+        return item(
+            lender_desk,
+            proposed_on(proposal_id),
+            title="finalize_lender_questionnaire",
+            agent="Lender questionnaire agent",
+            # A page of the company: the questionnaire's id, and no
+            # association.
+            target=target("questionnaire", questionnaire_id=questionnaire_id),
+        )
+
+    report_item = item(
+        the_office,
+        proposed_on(report.proposal_id),
+        title="make_board_packet",
+        agent="Board report agent",
+        # A page of an association: its id, and no questionnaire's.
+        target=target("board-reports", association_id=office.association_id),
+    )
+    body = queue(client, scope="all")
+    # Oldest first: the fixture's, which no agent's row names, then the
+    # four in the order they were proposed in.
+    assert items_of(body, "proposal") == [
+        item(
+            None,
+            proposed_on(company.proposal_id),
+            title="create_vendor",
+            agent="Alder Agent",
+            target=target("audit"),
+        ),
+        item(
+            (inbox.association_id, inbox.association_name),
+            proposed_on(coding.proposal_id),
+            title="record_vendor_invoice",
+            agent="Invoice agent",
+            target=target("invoices"),
+        ),
+        answers_item(first),
+        report_item,
+        answers_item(second),
+    ]
+    assert counts_of(body)["proposal"] == 5
+    # Written out once, so that the helper is not taken at its word.
+    assert items_of(body, "proposal")[2]["target"] == {
+        "page": "questionnaire",
+        "association_id": None,
+        "period": None,
+        "bank_account_id": None,
+        "status": None,
+        "questionnaire_id": str(first),
+    }
+    assert items_of(body, "proposal")[3]["target"] == {
+        "page": "board-reports",
+        "association_id": str(office.association_id),
+        "period": None,
+        "bank_account_id": None,
+        "status": None,
+        "questionnaire_id": None,
+    }
+    # Every other item's target has no questionnaire's id.
+    for kind in body["kinds"]:
+        for entry in kind["items"]:
+            if entry["target"]["page"] != "questionnaire":
+                assert entry["target"]["questionnaire_id"] is None, entry
+    # Under its association each draft's proposal is that association's.
+    of_desk = queue(client, association_id=desk.association_id)
+    assert items_of(of_desk, "proposal") == [answers_item(first), answers_item(second)]
+    of_office = queue(client, association_id=office.association_id)
+    assert items_of(of_office, "proposal") == [report_item]
+
+    # A decided one is no item: approved or rejected, it has left the work.
+    set_company(company.id)
+    executed(
+        "approve_proposal",
+        {"proposal_id": str(answers[first].proposal_id)},
+        world.admin,
+    )
+    executed(
+        "reject_proposal",
+        {"proposal_id": str(answers[second].proposal_id)},
+        world.admin,
+    )
+    executed("reject_proposal", {"proposal_id": str(report.proposal_id)}, world.admin)
+    after = queue(client, scope="all")
+    assert [entry["target"]["page"] for entry in items_of(after, "proposal")] == [
+        "audit",
+        "invoices",
+    ]
+    assert counts_of(after)["proposal"] == 2
+    assert items_of(queue(client, association_id=desk.association_id), "proposal") == []

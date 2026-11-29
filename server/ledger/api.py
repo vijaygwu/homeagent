@@ -382,7 +382,7 @@ WHERE b.association_id = %s{status}{after}
 ORDER BY b.invoice_date DESC, b.id DESC
 LIMIT %s
 """
-_AFTER_CURSOR_SQL = " AND (b.invoice_date, b.id) < (%s, %s)"
+AFTER_CURSOR_SQL = " AND (b.invoice_date, b.id) < (%s, %s)"
 
 
 def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
@@ -467,7 +467,7 @@ def list_bills(
             raise ValidationError(
                 [{"type": "value_error", "loc": ["query", "cursor"], "msg": str(exc)}]
             ) from exc
-        after = _AFTER_CURSOR_SQL
+        after = AFTER_CURSOR_SQL
     status = "" if params.status is None else BILL_STATUS_SQL[params.status]
     # One row more than asked for: its presence means another page exists.
     sql_params.append(params.limit + 1)

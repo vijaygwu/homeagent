@@ -1,11 +1,13 @@
 """How the lender questionnaire agent asks a model about one questionnaire.
 
-For one questionnaire there is one call. The model has no tools and takes
-no action: it is given the association's documents, a data sheet of
-figures and the questions, and returns an answer to each question in one
-fixed shape. `agents/questionnaire.py` decides what to do with it: code
-checks every source the model cites and gives each answer its label, and
-the model is not asked for one.
+One call asks for one questionnaire's whole reply. The runner makes one
+call for a questionnaire, and up to three when a reply is not whole, each
+with the same request. The model has no tools and takes no action: it is
+given the association's documents, a data sheet of figures and the
+questions, and returns an answer to each question in one fixed shape.
+`agents/questionnaire.py` decides what to do with it: code checks every
+source the model cites and gives each answer its label, and the model is
+not asked for one.
 
 Two implementations of one interface, `answer(request) ->
 QuestionnaireReply`. `AnthropicQuestionnaireModel` calls the API through
@@ -587,10 +589,11 @@ class QuestionnaireModel(Protocol):
 
 
 class AnthropicQuestionnaireModel(AnthropicStructuredModel):
-    """The lender questionnaire agent's model behind the SDK: one
-    questionnaire, one call, one draft. It calls as the invoice agent's
-    model does, with a longer reply and a longer wait, no cache marker, and
-    a limit on the size of its request."""
+    """The lender questionnaire agent's model behind the SDK: one call
+    asks for one questionnaire's draft, and the runner calls again, up to
+    three times in all, for a reply that is not whole. It calls as the
+    invoice agent's model does, with a longer reply and a longer wait, no
+    cache marker, and a limit on the size of its request."""
 
     def __init__(
         self,

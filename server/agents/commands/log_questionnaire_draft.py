@@ -23,6 +23,7 @@ from actions.registry import (
     register,
 )
 from agents.models import (
+    MAX_DRAFT_CALLS,
     MAX_MODEL_LENGTH,
     MAX_QUESTIONS,
     MAX_REASON_LENGTH,
@@ -56,6 +57,8 @@ Reason = Annotated[str, Field(min_length=1, max_length=MAX_REASON_LENGTH)]
 ModelName = Annotated[str, Field(min_length=1, max_length=MAX_MODEL_LENGTH)]
 # A count of tokens: an integer, zero or more.
 Tokens = Annotated[int, Field(strict=True, ge=0, le=10**12)]
+# How many replies were asked for: an integer from 1 to 3.
+Calls = Annotated[int, Field(strict=True, ge=1, le=MAX_DRAFT_CALLS)]
 
 
 class UnusableAnswerPayload(CommandPayload):
@@ -77,12 +80,18 @@ class LogQuestionnaireDraftPayload(CommandPayload):
     reason: Reason | None = None
     # In question order.
     unusable: Annotated[list[UnusableAnswerPayload], Field(max_length=MAX_QUESTIONS)]
+    # Those of the reply that stands.
     model: ModelName
     prompt_version: ModelName
+    # The sums over the replies that came.
     input_tokens: Tokens
     output_tokens: Tokens
     cache_read_tokens: Tokens
     cache_write_tokens: Tokens
+    # How many replies the runner asked for, whether or not the last came.
+    # 1 when the payload names none, so that a caller written before the
+    # runner asked again still fits.
+    calls: Calls = 1
 
     @model_validator(mode="after")
     def _fields_go_with_the_outcome(self) -> Self:
@@ -189,5 +198,6 @@ class LogQuestionnaireDraft(Command):
             output_tokens=payload.output_tokens,
             cache_read_tokens=payload.cache_read_tokens,
             cache_write_tokens=payload.cache_write_tokens,
+            calls=payload.calls,
         )
         return LogQuestionnaireDraftResult(draft_id=draft.id)

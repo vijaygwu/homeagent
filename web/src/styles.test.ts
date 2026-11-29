@@ -259,6 +259,8 @@ const PAIRS: [string, string][] = [
   ["amber-ink", "amber-tint"],
   ["red", "red-tint"],
   ["red", "surface"],
+  // A link's words can stand over the shade at an edge of the row of links.
+  ["text", "faint"],
 ];
 
 // protects=every text of the screens can be read on its ground: a contrast of at least 4.5 to 1;
@@ -273,7 +275,7 @@ test.each(PAIRS)(
   },
 );
 
-// protects=the figure the sixteen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
+// protects=the figure the seventeen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
 // fails_when=the sum of the three channels, the curve of a channel or the ratio itself is worked out otherwise;
 // no_claim=three pairs whose contrast is known, none of them the style sheet's.
 test("the contrast is worked out as WCAG does", () => {
@@ -553,6 +555,79 @@ test("on paper nothing of the navigation shows, no card is a card and nothing sc
     ).get("break-before"),
   ).toBe("page");
   expect(ruleOf(".board-packet tr", paper).get("break-inside")).toBe("avoid");
+});
+
+/** The layers of a `background`, in the order they are listed: the value
+ * cut at each comma that stands outside a pair of brackets. */
+function layersOf(background: string): string[] {
+  const layers: string[] = [];
+  let depth = 0;
+  let layer = "";
+  for (const character of background) {
+    depth += character === "(" ? 1 : character === ")" ? -1 : 0;
+    if (character === "," && depth === 0) {
+      layers.push(layer.trim());
+      layer = "";
+    } else {
+      layer += character;
+    }
+  }
+  return [...layers, layer.trim()];
+}
+
+// protects=C1-16 and the look's rule for the row of links: below 900px the row shows that it goes on, by a shade at each edge that stays there and a cover over each that moves with the links, made of the faint value and the header's ground and of nothing else; in a wide window the row has no background at all;
+// fails_when=the row's backgrounds are missing below 900px or stand outside that block, a cover is listed after its shade or does not move with the links, a shade does not stay at its edge, is wider or narrower than 12px, is as tall as its cover or taller, or repeats, a named value other than --surface and --faint is used, or the header's ground is no longer --surface;
+// no_claim=the style sheet is read as text; the browser test reads what a browser makes of it, and how the shade looks is judged from two photographs.
+test("the row of links has its shades and covers below 900px, and nowhere else", () => {
+  const row = ".app-header.side nav";
+  const small = mediaBlocks().filter(
+    (block) => block.query === "(max-width: 900px)",
+  );
+  expect(small).toHaveLength(1);
+  const background = ruleOf(row, small[0]?.rules ?? "").get("background") ?? "";
+
+  // Four layers. The covers come first, so they are drawn on top: each a
+  // gradient of the header's own ground, which moves with the links. Then
+  // the shades: the faint value at the edge, fading to nothing, which stay.
+  // Each is 12px wide and not repeated. A cover is as tall as the row, and
+  // a shade a pixel short of the row's top and of its foot, so that a row
+  // which is not a whole number of pixels tall leaves no hairline of a
+  // shade under its cover.
+  expect(layersOf(background)).toEqual([
+    "linear-gradient(var(--surface), var(--surface)) left center / 12px 100% no-repeat local",
+    "linear-gradient(var(--surface), var(--surface)) right center / 12px 100% no-repeat local",
+    "linear-gradient(to right, var(--faint), transparent) left center / 12px calc(100% - 2px) no-repeat scroll",
+    "linear-gradient(to left, var(--faint), transparent) right center / 12px calc(100% - 2px) no-repeat scroll",
+  ]);
+  // The two values it names, and no other.
+  const namedValues = [...background.matchAll(/var\(\s*--([a-z0-9-]+)\s*\)/g)]
+    .map((found) => found[1])
+    .sort();
+  expect([...new Set(namedValues)]).toEqual(["faint", "surface"]);
+  // The cover is the ground the header stands on, so it hides the shade.
+  expect(ruleOf(".app-header").get("background")).toBe("var(--surface)");
+
+  // Only inside that block: on a wide screen, in every other block and on
+  // paper the row has no background of its own.
+  const elsewhere = [
+    screenRules(),
+    ...mediaBlocks()
+      .filter((block) => block.query !== "(max-width: 900px)")
+      .map((block) => block.rules),
+  ];
+  expect(elsewhere.length).toBeGreaterThanOrEqual(4);
+  for (const sheet of elsewhere) {
+    for (const selector of [row, ".places", "nav", "nav.places"]) {
+      const properties = [...ruleOf(selector, sheet).keys()];
+      expect(
+        properties.filter((property) => property.startsWith("background")),
+        selector,
+      ).toEqual([]);
+    }
+  }
+  // And it is written once.
+  expect(SHEET.match(/background-attachment|\blocal\b/g)).toHaveLength(3);
+  expect(SHEET.match(/var\(--faint\),\s*transparent/g)).toHaveLength(2);
 });
 
 // protects=a preparation of a close is drawn as a card of the look: what a person must act on stands on the amber ground, a problem of the books breaks and does not widen the page, the steps are a part of the card and still scroll inside it, and on paper the card is no card;

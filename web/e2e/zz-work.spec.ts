@@ -41,8 +41,8 @@ async function rows(table: Locator): Promise<string[][]> {
     );
 }
 
-// protects=W-13: after `make check` the founder finds the board of fifty squares with the one association that has work, that association's bills by kind, and the three runs of the invoice agent with the approved one's steps and trail, each a click from the last;
-// fails_when=the board does not hold 50 squares, 49 of them with no books, the square of `assoc-001` does not say "25 waiting" and "Closed through 2025-02", the line of 2 unplaced items is missing, the work of that association is not 1 bill to approve and 24 to pay with twenty shown and "and 4 more", the agents' list is not one Approved and two that need a person, the approved run does not say who approved it, its trail is not the four entries in order, the wrong link of the side navigation is marked on a page, a link of an item leads nowhere, or anything but the sign-in is sent;
+// protects=W-13: after `make check` the founder finds the board of fifty squares with the one association that has work, that association's bills by kind, and the five runs of the three agents, with the steps and the trail of the invoice agent's approved one, each a click from the last;
+// fails_when=the board does not hold 50 squares, 49 of them with no books, the square of `assoc-001` does not say "25 waiting" and "Closed through 2025-02", the line of 2 unplaced items is missing, the work of that association is not 1 bill to approve and 24 to pay with twenty shown and "and 4 more", the agents' list is not the five runs with their agents' names in order, the invoice agent's three are not one Approved and two that need a person, the approved run does not say who approved it, its trail is not the four entries in order, the wrong link of the side navigation is marked on a page, a link of an item leads nowhere, or anything but the sign-in is sent;
 // no_claim=Chromium only; the admin, who is assigned no association; the world of seed 1 at full scale as the gate's earlier files leave it.
 test("the board, the work of an association and an agent's run show what the world holds", async ({
   page,
@@ -177,14 +177,18 @@ test("the board, the work of an association and an agent's run show what the wor
     "/invoices",
   );
 
-  // The agents: three runs, one Approved and two that need a person.
+  // The agents: five runs, newest first: the board report agent's, the
+  // lender questionnaire agent's, and the invoice agent's three, one
+  // Approved and two that need a person.
   await side(page).getByRole("link", { name: "Agents", exact: true }).click();
   await expect(page).toHaveURL(/\/agents$/);
   await expect(heading(page, "Agents")).toBeVisible();
   expect(await marked(page)).toEqual(["Agents"]);
   const runs = main.locator("table.runs tbody tr");
-  await expect(runs).toHaveCount(3);
+  await expect(runs).toHaveCount(5);
   await expect(runs.locator("td:nth-child(1)")).toHaveText([
+    "Board report agent",
+    "Lender questionnaire agent",
     "Invoice agent",
     "Invoice agent",
     "Invoice agent",
@@ -326,7 +330,7 @@ test("at 390 by 844 the three pages and a run fit the window, and the eight link
   // The agents' list, and the approved run.
   await page.goto("/agents");
   const runs = main.locator("table.runs tbody tr");
-  await expect(runs).toHaveCount(3);
+  await expect(runs).toHaveCount(5);
   await fits("the agents' list");
   await runs
     .filter({ has: page.getByRole("cell", { name: "Approved", exact: true }) })
@@ -335,5 +339,174 @@ test("at 390 by 844 the three pages and a run fit the window, and the eight link
   await expect(main.locator("table.audit tbody tr")).toHaveCount(4);
   await fits("a run");
 
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=C1-20: after `make check` the founder finds the work of all three agents on the Agents page, and in the runs of the two newer agents what set each off, what the record shows of it and the commands that were part of it;
+// fails_when=the list does not hold the five runs with the agents' names in order, the board report agent's is not "Not used" for January 2025 or the lender questionnaire agent's not "Finalized", the questionnaire's run does not show its box, its five steps with the answers counted by label, who rejected the draft and who finalized, or its trail of the proposal, the logging and the rejection, the report's run does not show its box, its three steps with the statements from Cash to Bills waiting, or its trail of three, one of the three pages is wider than a window of 390 by 844, or anything but the sign-in is sent;
+// no_claim=Chromium only; the world of seed 1 at full scale as the gate's earlier files leave it: `manager1@example.com` finalized the questionnaire with a change and made January's packet with a changed report, so neither draft waits and neither run shows a proposal that waits; the admin signs in.
+test("the runs of the lender questionnaire agent and of the board report agent show what the world holds", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const made = watchRequests(page);
+  await signInAsAdmin(page);
+  const name = associationName();
+  const main = page.getByRole("main");
+  const day = "\\d{4}-\\d\\d-\\d\\d";
+
+  await side(page).getByRole("link", { name: "Agents", exact: true }).click();
+  await expect(heading(page, "Agents")).toBeVisible();
+  const runs = main.locator("table.runs tbody tr");
+  await expect(runs).toHaveCount(5);
+  // Newest first: the two newer agents' runs, then the three it read
+  // before, one Approved and two that need a person.
+  const listed = await rows(main.locator("table.runs"));
+  expect(listed.map((row) => row.slice(0, 3))).toEqual([
+    ["Board report agent", `${name} · 2025-01`, "Not used"],
+    [
+      "Lender questionnaire agent",
+      `Larkmoor Home Loans · ${name}`,
+      "Finalized",
+    ],
+    ...listed.slice(2).map((row) => row.slice(0, 3)),
+  ]);
+  expect(listed.slice(2).map((row) => row[0])).toEqual([
+    "Invoice agent",
+    "Invoice agent",
+    "Invoice agent",
+  ]);
+  expect(
+    listed
+      .slice(2)
+      .map((row) => row[2])
+      .sort(),
+  ).toEqual(["Approved", "Needs a person", "Needs a person"]);
+  const times = listed.map((row) => row[3] ?? "");
+  expect(times).toEqual([...times].sort().reverse());
+  // Each outcome is its agent's own pill.
+  await expect(runs.nth(0).locator("td:nth-child(3) span")).toHaveClass(
+    "pill grey",
+  );
+  await expect(runs.nth(1).locator("td:nth-child(3) span")).toHaveClass(
+    "pill green",
+  );
+
+  const box = main.locator(".run-trigger p");
+  const outcome = main.locator(".run-trigger + p");
+  const steps = main.locator("table.run-steps");
+  const trail = main.locator("table.audit");
+
+  // The questionnaire's run: the draft the manager finalized with a change,
+  // so its proposal was rejected and the questionnaire is finalized.
+  await runs.nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(/\/agents\/questionnaire-draft:[0-9a-f-]{36}$/);
+  await expect(heading(page, "Agents")).toBeVisible();
+  await expect(heading(page, "Lender questionnaire agent", 2)).toBeVisible();
+  expect(await marked(page)).toEqual(["Agents"]);
+  await expect(box).toHaveText([
+    "A lender's questionnaire was taken in",
+    "From Larkmoor Home Loans · 2025-03-10",
+    new RegExp(`^${name} · \\S.*$`),
+  ]);
+  await expect(outcome).toHaveText("Finalized");
+  await expect(outcome).toHaveClass("pill green");
+  const answered = await rows(steps);
+  expect(answered.map((row) => row[0])).toEqual([
+    "Done Read the questions",
+    "Done Read the month's figures",
+    "Done Draft the answers",
+    "Needs a person Propose the answers",
+    "Done Finalize the answers",
+  ]);
+  expect(answered.slice(0, 3).map((row) => row[1])).toEqual([
+    "5 questions",
+    "2025-02",
+    "3 Supported · 1 Needs confirmation · 1 Not found",
+  ]);
+  expect(answered[3]?.[1]).toMatch(
+    new RegExp(`^Rejected by manager1@example\\.com on ${day}$`),
+  );
+  expect(answered[4]?.[1]).toMatch(
+    new RegExp(`^Finalized by manager1@example\\.com on ${day}$`),
+  );
+  await expect(
+    main.getByText("Worked out from what the agent recorded.", { exact: true }),
+  ).toBeVisible();
+  // Oldest first: the proposal, the logging and the rejection.
+  const answersTrail = await rows(trail);
+  expect(answersTrail.map((row) => row.slice(1))).toEqual([
+    ["Lender questionnaire agent", "finalize_lender_questionnaire", "proposed"],
+    ["system", "log_questionnaire_draft", "executed"],
+    ["manager1@example.com", "reject_proposal", "executed"],
+  ]);
+  const answersTimes = answersTrail.map((row) => row[0] ?? "");
+  expect(answersTimes).toEqual([...answersTimes].sort());
+
+  // The report's run: January's draft, whose packet the manager made with
+  // a changed report, so its proposal was rejected.
+  await page.goBack();
+  await expect(runs).toHaveCount(5);
+  await runs.nth(0).getByRole("link").click();
+  await expect(page).toHaveURL(/\/agents\/board-report-draft:[0-9a-f-]{36}$/);
+  await expect(heading(page, "Board report agent", 2)).toBeVisible();
+  expect(await marked(page)).toEqual(["Agents"]);
+  await expect(box).toHaveText(["A month was closed", `${name} · 2025-01`]);
+  await expect(outcome).toHaveText("Not used");
+  await expect(outcome).toHaveClass("pill grey");
+  const written = await rows(steps);
+  expect(written.map((row) => row[0])).toEqual([
+    "Done Read the month's figures",
+    "Done Write the report",
+    "Needs a person Propose the packet",
+  ]);
+  expect(written[0]?.[1]).toBe("2025-01");
+  // The statements of the report, in its order, in the drafted reports'
+  // words: from Cash to Bills waiting.
+  const kinds = (written[1]?.[1] ?? "").split(" · ");
+  expect(kinds.length).toBeGreaterThanOrEqual(3);
+  expect(kinds[0]).toBe("Cash");
+  expect(kinds.at(-1)).toBe("Bills waiting");
+  for (const kind of kinds) {
+    expect([
+      "Cash",
+      "Result",
+      "Over budget",
+      "Owners",
+      "Bills waiting",
+    ]).toContain(kind);
+  }
+  expect(written[2]?.[1]).toMatch(
+    new RegExp(`^Rejected by manager1@example\\.com on ${day}$`),
+  );
+  const reportTrail = await rows(trail);
+  expect(reportTrail.map((row) => row.slice(1))).toEqual([
+    ["Board report agent", "make_board_packet", "proposed"],
+    ["system", "log_board_report_draft", "executed"],
+    ["manager1@example.com", "reject_proposal", "executed"],
+  ]);
+  const reportAddress = new URL(page.url()).pathname;
+
+  // On a telephone: the list and both runs are no wider than the window.
+  await page.setViewportSize(SMALL);
+  async function fits(where: string) {
+    const { document, window } = await widths(page);
+    expect(window, where).toBe(SMALL.width);
+    expect(document, where).toBeLessThanOrEqual(window);
+  }
+  await expect(trail.locator("tbody tr")).toHaveCount(3);
+  await fits("the report's run");
+  await page.goto("/agents");
+  await expect(runs).toHaveCount(5);
+  await fits("the agents' list");
+  await runs.nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(/\/agents\/questionnaire-draft:/);
+  await expect(steps.locator("tbody tr")).toHaveCount(5);
+  await fits("the questionnaire's run");
+  await page.goto(reportAddress);
+  await expect(steps.locator("tbody tr")).toHaveCount(3);
+  await fits("the report's run, loaded afresh");
+
+  // Nothing was sent but the sign-in: no command, and nothing else.
   expect(made).toEqual(["POST /api/auth/login"]);
 });

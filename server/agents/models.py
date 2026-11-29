@@ -18,7 +18,8 @@ grants: a lender's questions about one home as they arrived, what the agent
 made of them, and the answers a person finalized. A questionnaire's status
 is not stored either: `finalized` with an answer sheet; otherwise `new`
 with no draft, `drafted` while its draft's proposal is pending, and
-`needs_person` in every other case.
+`needs_person` in every other case. The app's fourth migration gives a
+draft the number of replies that were asked for it.
 
 The board report agent has one table, made by the app's third migration
 with the same fence, triggers and grants: what the agent made of one
@@ -189,6 +190,10 @@ UNUSABLE_RULES = [
     "uncited_value",
     "source_without_value",
 ]
+# The most replies that are asked for one questionnaire: what a draft's
+# `calls` may hold. The runner's own number is `REPLY_CALLS` of
+# agents/questionnaire.py, and a test holds the two to each other.
+MAX_DRAFT_CALLS = 3
 # The three labels an answer carries.
 ANSWER_LABELS = ["supported", "needs_confirmation", "not_found"]
 # The sentence that stands in a draft where an answer was set aside. No
@@ -248,15 +253,22 @@ class QuestionnaireDraft(models.Model):
     # An array of `{question, rule}`, in question order: the answers that
     # were set aside. Empty unless the outcome is `proposed`.
     unusable = models.JSONField()
-    # The model id, and the name of the fixed text it was given.
+    # The model id, and the name of the fixed text it was given: those of
+    # the reply that stands.
     model = models.TextField()
     prompt_version = models.TextField()
-    # What the API reported for the call. All zero for a model that calls
-    # nothing.
+    # What the API reported, summed over the replies that came. All zero
+    # for a model that calls nothing.
     input_tokens = models.BigIntegerField()
     output_tokens = models.BigIntegerField()
     cache_read_tokens = models.BigIntegerField()
     cache_write_tokens = models.BigIntegerField()
+    # How many replies the runner asked for, whether or not the last came:
+    # 1 to 3. A reply that is not whole is asked for again, and the reply
+    # that leaves the fewest questions without a usable answer stands;
+    # nothing of the others is stored. The database gives 1 to a row that
+    # names none, as every row written before the runner asked again reads.
+    calls = models.SmallIntegerField(db_default=1)
 
     class Meta:
         db_table = "questionnaire_draft"
@@ -279,6 +291,10 @@ class QuestionnaireDraft(models.Model):
                 & Q(cache_read_tokens__gte=0)
                 & Q(cache_write_tokens__gte=0),
                 name="questionnaire_draft_tokens_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(calls__gte=1) & Q(calls__lte=MAX_DRAFT_CALLS),
+                name="questionnaire_draft_calls_check",
             ),
         )
 

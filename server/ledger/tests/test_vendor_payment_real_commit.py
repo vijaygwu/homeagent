@@ -153,6 +153,8 @@ def _payables(label: str, operating: int) -> Payables:
     return Payables(committed, accountant, vendor_id)
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 def test_concurrent_approvals_of_one_bill(django_db_blocker: Any) -> None:
     """Two `approve_vendor_bill` calls for one bill at the same time, in two
     real connections: one ends `executed` and the other `already_approved`,
@@ -205,6 +207,8 @@ def test_concurrent_approvals_of_one_bill(django_db_blocker: Any) -> None:
         connection.close()
 
 
+# serial: asserts that a thread is still blocked after one second, which a thread starved by other workers would pass as well
+@pytest.mark.serial
 @pytest.mark.parametrize("case", ["one bill twice", "two bills over the cash"])
 def test_concurrent_payments(django_db_blocker: Any, case: str) -> None:
     """protects=two payments at once cannot pay one bill twice or spend the
