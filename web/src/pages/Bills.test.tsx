@@ -2018,6 +2018,69 @@ test("several bills are paid each with its own check number or its own reference
   });
 });
 
+// protects=U2-14 and the rule that a bill is never paid with another bill's reference: several bills by bank transfer each go out with the reference typed in their own row, its ends trimmed, and with no check number;
+// fails_when=a bill is sent with the reference of another row, with the first row's for all, with its ends untrimmed, or with a check number beside it;
+// no_claim=answers are stubbed; three bills, all carried out.
+test("by bank transfer each bill is sent with the reference of its own row", async () => {
+  const { calls, first } = scripted({}, 3);
+  renderPage(staff("accountant"));
+  await rowOf(first);
+  await payAll(3);
+  setDate("Paid on", "2025-02-05");
+  await userEvent.selectOptions(
+    within(confirmation()).getByLabelText("Method"),
+    "Bank transfer",
+  );
+  // Typed out of order, so that the order of typing is not the order of
+  // the rows.
+  for (const [number, reference] of [
+    ["LS-2025-005", " WIRE-5 "],
+    ["LS-2025-002", "WIRE-2"],
+    ["LS-2025-004", "WIRE-4"],
+  ] as const) {
+    await userEvent.type(
+      within(confirmation()).getByRole("textbox", {
+        name: `Reference for ${number}`,
+      }),
+      reference,
+    );
+  }
+  expect(confirmedRows().map((row) => [row[1], row[5]])).toEqual([
+    ["LS-2025-002", "[WIRE-2]"],
+    ["LS-2025-004", "[WIRE-4]"],
+    ["LS-2025-005", "[ WIRE-5 ]"],
+    ["", ""],
+  ]);
+  await balanceShown();
+
+  await confirm("Record 3 payments");
+
+  expect(await screen.findByText("3 bills paid.")).toBeTruthy();
+  expect((await sentTo(calls, PAY_PATH)).map((body) => body.payload)).toEqual([
+    {
+      bill_id: bill(2, "approved").id,
+      paid_date: "2025-02-05",
+      amount_cents: 1250000,
+      method: "ach",
+      reference: "WIRE-2",
+    },
+    {
+      bill_id: bill(4, "approved").id,
+      paid_date: "2025-02-05",
+      amount_cents: 1250000,
+      method: "ach",
+      reference: "WIRE-4",
+    },
+    {
+      bill_id: bill(5, "approved").id,
+      paid_date: "2025-02-05",
+      amount_cents: 1250000,
+      method: "ach",
+      reference: "WIRE-5",
+    },
+  ]);
+});
+
 // --- U2-15: several are sent one at a time ---------------------------------------------
 
 /** Three approved bills, and a stub that answers each payment when told. */
