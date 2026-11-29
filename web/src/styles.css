@@ -692,6 +692,17 @@ td:last-child {
   border-bottom: 0;
 }
 
+/* The sum of a year's payments to a vendor
+   (docs/specs/v2-vendor-records.md): the last row of the table's body,
+   drawn as a row of totals is. It weighs no more than a plain cell, as
+   the row under the pointer does. */
+:where(.vendor-year .year-total) td {
+  border-top: 1px solid var(--line);
+  background: var(--head);
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* A cell of a heading row that is not a heading: the empty corner. */
 thead td {
   border-bottom: 1px solid var(--line);
@@ -953,15 +964,113 @@ th button.sort:hover {
 }
 
 /* What a vendor does and how it is reached: a quiet line under the page's
-   link, and whether it is active under that. */
+   link, and its standing under that. */
 .vendor-line {
   margin: 0 0 8px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 
+/* A vendor's standing (docs/specs/v2-vendor-records.md): the pill of a
+   vendor that is not active, and beside it the pill of a standing that is
+   not good or, for good standing, plain words. Under them a quiet line
+   says which day the standing is of. */
 p.vendor-status {
-  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.vendor-status .standing-good {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vendor-standing-day {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* What is on file for a vendor: a card with its table or its one line and,
+   for a role that may record, a button that opens a form under them. */
+.vendor-record .record-actions {
+  margin: 0;
+  padding: 14px 22px;
+}
+
+.vendor-record .record-form {
+  padding: 16px 22px;
+}
+
+.vendor-record .record-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.vendor-record .form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Under a table the button and the form stand off from it by a line;
+   under the card's one line the button stands close to it. */
+.vendor-record table + .record-actions,
+.vendor-record table + .record-form {
+  border-top: 1px solid var(--line-soft);
+}
+
+.vendor-record .status + .record-actions {
+  padding-top: 0;
+}
+
+/* That a record was made: a quiet line at the card's foot. */
+.vendor-record > .record-message {
+  margin: 0;
+  padding: 0 22px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A year's payments: the threshold and where it was read above the table,
+   the tax form and the limits of what the card says under it. */
+.vendor-years > p {
+  margin: 0;
+  padding: 0 22px;
+}
+
+.vendor-years > .year-threshold {
+  padding-top: 16px;
+  padding-bottom: 16px;
+  color: var(--ink);
+}
+
+.vendor-years > .year-threshold:has(+ .year-note) {
+  padding-bottom: 0;
+}
+
+.vendor-years > .year-note {
+  padding-top: 4px;
+  padding-bottom: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.vendor-years > .year-tax-form {
+  padding-top: 16px;
+  color: var(--ink);
+}
+
+.vendor-years > table {
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
 }
 
 /* The four figures of a vendor, as the bank's four are drawn, each with a
@@ -987,6 +1096,12 @@ p.vendor-status {
   font-weight: 500;
   letter-spacing: 0;
   color: var(--muted);
+}
+
+/* With no line of the day under a vendor's standing, the figures stand
+   off from it. */
+p.vendor-status + .vendor-figures {
+  margin-top: 14px;
 }
 
 /* A vendor's bills have nine columns: a cell is set a little smaller and
@@ -1241,6 +1356,15 @@ p.vendor-status {
 
 .confirmation-message {
   margin-bottom: 14px;
+}
+
+/* What the confirmation to pay says of the bills whose vendor carries a
+   mark (docs/specs/v2-vendor-records.md): a quiet line between the table
+   and the cash. It warns and blocks nothing. */
+.confirmation .standing-note {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .confirmation-buttons {
@@ -3243,6 +3367,21 @@ h1 + .list-note {
   .packet-section > p {
     margin-right: 0;
     margin-left: 0;
+  }
+
+  /* Of what is on file for a vendor the tables and the lines are printed,
+     at the edge of the paper: the buttons that open a form, and a form
+     that is open, are not. */
+  .vendor-record .record-actions,
+  .vendor-record .record-form {
+    display: none;
+  }
+
+  .vendor-record > .status,
+  .vendor-record > .record-message,
+  .vendor-years > p {
+    padding-right: 0;
+    padding-left: 0;
   }
 
   .board-packet .statement-fund {

@@ -1,13 +1,19 @@
 // The firm's vendors (docs/specs/m3-3-vendor-page.md): every vendor of the
 // company by name, with what its associations were billed by it, have paid
 // and still owe. The page reads and changes nothing.
+//
+// Since docs/specs/v2-vendor-records.md each vendor is shown with its
+// standing on a day: the day the address names, or the reader's own, which
+// `web/src/today.ts` gives. The page reads no clock, and the words and the
+// colour of a standing are those of `web/src/states.ts`.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { formatCents } from "../money";
-import { pillClass, UNPAID, VENDOR } from "../states";
+import { pillClass, standingState, UNPAID, VENDOR } from "../states";
+import { dayAsked, isDay } from "../today";
 
 type VendorItem = components["schemas"]["VendorListOut"];
 
@@ -32,14 +38,20 @@ export function tradeText(trade: string): string {
   );
 }
 
-/** Whether a vendor is active, in a word: the one table's. */
-export function activeText(isActive: boolean): string {
-  return (isActive ? VENDOR.active : VENDOR.inactive).text;
-}
+/** What `show` holds in an address that asks for the vendors that need
+ * attention. */
+const ATTENTION = "attention";
 
-/** The colour of the pill that word is shown in: the one table's. */
-export function activePill(isActive: boolean): string {
-  return pillClass(isActive ? VENDOR.active : VENDOR.inactive);
+/** The first and the last day a day's field takes: the days a text of four
+ * digits of a year can name. */
+export const FIRST_DAY = "0001-01-01";
+export const LAST_DAY = "9999-12-31";
+
+/** The `on` of an address when it is a day; null when the address has
+ * none, or one that is no day, which is ignored. */
+export function onOf(searchParams: URLSearchParams): string | null {
+  const on = searchParams.get("on");
+  return on !== null && isDay(on) ? on : null;
 }
 
 /**
@@ -80,19 +92,41 @@ function SearchBox({ asked, onSearch }: SearchBoxProps) {
   );
 }
 
-function VendorRow({ vendor }: { vendor: VendorItem }) {
+type VendorRowProps = {
+  vendor: VendorItem;
+  /** The day the address names, which the name's link carries; null when
+   * it names none. */
+  on: string | null;
+};
+
+function VendorRow({ vendor, on }: VendorRowProps) {
+  // The state of a standing that is not good; none for a vendor in good
+  // standing and for an answer with no standing.
+  const mark = standingState(vendor.standing);
   return (
     <tr>
       <td>
-        <Link className="row-link" to={`/vendors/${vendor.id}`}>
+        <Link
+          className="row-link"
+          to={
+            on === null
+              ? `/vendors/${vendor.id}`
+              : `/vendors/${vendor.id}?on=${on}`
+          }
+        >
           {vendor.name}
         </Link>
       </td>
       <td>{tradeText(vendor.trade)}</td>
+      {/* A vendor that is active and in good standing has an empty cell. */}
       <td>
-        <span className={activePill(vendor.is_active)}>
-          {activeText(vendor.is_active)}
-        </span>
+        {!vendor.is_active && (
+          <span className={pillClass(VENDOR.inactive)}>
+            {VENDOR.inactive.text}
+          </span>
+        )}
+        {!vendor.is_active && mark !== null && " "}
+        {mark !== null && <span className={pillClass(mark)}>{mark.text}</span>}
       </td>
       <td className="number">{vendor.bill_count}</td>
       <td className="number">{formatCents(vendor.billed_cents)}</td>
@@ -105,10 +139,16 @@ function VendorRow({ vendor }: { vendor: VendorItem }) {
 export function Vendors() {
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = askedSearch(searchParams.get("q"));
+  // The day the address names, and the day the list is asked with: that
+  // one, or the reader's own.
+  const onInAddress = onOf(searchParams);
+  const on = dayAsked(searchParams);
+  const attention = searchParams.get("show") === ATTENTION;
 
   const vendors = useInfiniteQuery({
-    // The search is part of the key, so another search fetches afresh.
-    queryKey: ["vendors", asked],
+    // The search, the day and the choice are part of the key, so another
+    // of any of them fetches afresh.
+    queryKey: ["vendors", asked, on, attention],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, response } = await api.GET("/api/vendors", {
@@ -118,6 +158,9 @@ export function Vendors() {
             q: asked === "" ? undefined : asked,
             limit: PAGE_SIZE,
             cursor: pageParam,
+            // The day is always sent; the choice only when it is made.
+            on,
+            attention: attention ? true : undefined,
           },
         },
       });
@@ -129,9 +172,36 @@ export function Vendors() {
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
 
-  /** Put the search in the address, or take it out. */
+  /** The address with a search, a choice and a day: each is left out
+   * where there is none, and the three stand in this order. */
+  function goTo(q: string, show: boolean, day: string | null) {
+    const next: Record<string, string> = {};
+    if (q !== "") {
+      next.q = q;
+    }
+    if (show) {
+      next.show = ATTENTION;
+    }
+    if (day !== null) {
+      next.on = day;
+    }
+    setSearchParams(next);
+  }
+
+  /** Put the search in the address, or take it out. The choice and the
+   * day are kept. */
   function search(text: string) {
-    setSearchParams(text === "" ? {} : { q: text });
+    goTo(text, attention, onInAddress);
+  }
+
+  /** Put a day in the address. An empty field takes it out, which is
+   * today; a text that is no day changes nothing. */
+  function asOf(text: string) {
+    if (text === "") {
+      goTo(asked, attention, null);
+    } else if (isDay(text)) {
+      goTo(asked, attention, text);
+    }
   }
 
   return (
@@ -140,6 +210,30 @@ export function Vendors() {
       {/* Made anew when the address asks for another search, so that the
           field always starts with what the address holds. */}
       <SearchBox key={asked} asked={asked} onSearch={search} />
+      <div className="filters">
+        <label>
+          Show
+          <select
+            value={attention ? ATTENTION : ""}
+            onChange={(event) =>
+              goTo(asked, event.target.value === ATTENTION, onInAddress)
+            }
+          >
+            <option value="">All vendors</option>
+            <option value={ATTENTION}>Needs attention</option>
+          </select>
+        </label>
+        <label>
+          As of
+          <input
+            type="date"
+            value={on}
+            min={FIRST_DAY}
+            max={LAST_DAY}
+            onChange={(event) => asOf(event.target.value)}
+          />
+        </label>
+      </div>
       {content()}
     </section>
   );
@@ -160,11 +254,7 @@ export function Vendors() {
     }
     const rows = vendors.data.pages.flatMap((page) => page.items);
     if (rows.length === 0) {
-      return (
-        <p className="status">
-          {asked === "" ? "No vendors yet." : "No vendor matches."}
-        </p>
-      );
+      return <p className="status">{nothingToShow()}</p>;
     }
     return (
       <>
@@ -174,7 +264,7 @@ export function Vendors() {
               <tr>
                 <th scope="col">Name</th>
                 <th scope="col">Trade</th>
-                <th scope="col">Status</th>
+                <th scope="col">Standing</th>
                 <th scope="col" className="number">
                   Bills
                 </th>
@@ -191,7 +281,7 @@ export function Vendors() {
             </thead>
             <tbody>
               {rows.map((vendor) => (
-                <VendorRow key={vendor.id} vendor={vendor} />
+                <VendorRow key={vendor.id} vendor={vendor} on={onInAddress} />
               ))}
             </tbody>
           </table>
@@ -208,5 +298,13 @@ export function Vendors() {
         )}
       </>
     );
+  }
+
+  /** What the page says when it has no vendor to list. */
+  function nothingToShow(): string {
+    if (asked !== "") {
+      return "No vendor matches.";
+    }
+    return attention ? "No vendor needs attention." : "No vendors yet.";
   }
 }

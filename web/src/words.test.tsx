@@ -103,10 +103,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 48 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 51 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(48);
+  expect(COMMAND_NAMES).toHaveLength(51);
 
   // Work, with a proposal of every command.
   const queue: Schemas["QueueOut"] = {
@@ -152,7 +152,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(48);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(51);
   expect(
     Array.from(main.querySelectorAll("th.work-what")).map(
       (cell) => cell.textContent,
@@ -192,7 +192,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(48);
+  expect(trail).toHaveLength(51);
   expect(trail.map((row) => row.children[2]?.textContent)).toEqual(
     COMMAND_NAMES.map(
       (name, place) =>
@@ -232,7 +232,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(96);
+  expect(rows).toHaveLength(102);
   // Under each phrase stands the name as stored, in its own element.
   expect(
     rows.map((row) => [
@@ -245,10 +245,10 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(96);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(102);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 49);
+  expect(main.querySelectorAll("option").length).toBe(8 + 52);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -560,7 +560,13 @@ const questionnaires = (status: "drafted" | "finalized") => ({
 
 const BILL: Schemas["BillOut"] = {
   id: id(41),
-  vendor: { id: id(42), name: "Greenway Lawn Care" },
+  // The vendor carries a standing that is not good, so that the row shows
+  // its mark.
+  vendor: {
+    id: id(42),
+    name: "Greenway Lawn Care",
+    standing: { state: "insurance_expired", soon_days: 30 },
+  },
   invoice_number: "LS-A",
   invoice_date: "2025-03-01",
   description: "Mowing of the common areas",
@@ -605,6 +611,53 @@ const VENDOR: Schemas["VendorDetailOut"] = {
   by_month: [
     { month: "2025-03", billed_cents: 250000, paid_cents: 0 },
     { month: "2025-01", billed_cents: 125000, paid_cents: 125000 },
+  ],
+  // The vendors' records: a standing, one row of each kind and a year. A
+  // text a person could have typed holds no digit.
+  standing: {
+    state: "insurance_expiring",
+    soon_days: 30,
+    on: "2026-12-15",
+    tax_form_on_file: true,
+    insured_through: "2027-01-09",
+    licensed_through: "2031-03-01",
+  },
+  tax_forms: [
+    {
+      id: id(44),
+      received_on: "2024-10-11",
+      tax_classification: "individual",
+      state: "on_file",
+    },
+  ],
+  insurance: [
+    {
+      id: id(45),
+      kind: "general_liability",
+      carrier: "Fenwright Surety Mutual",
+      policy_number: "DEMO-GL-A",
+      expires_on: "2027-01-09",
+      state: "expiring",
+    },
+  ],
+  licenses: [
+    {
+      id: id(46),
+      license_number: "DEMO-LIC-A",
+      issued_by: "Demo licensing board",
+      expires_on: "2031-03-01",
+      state: "in_force",
+    },
+  ],
+  by_year: [
+    {
+      year: 2025,
+      threshold: { cents: 60000, read_in: "The instructions of the test" },
+      associations: [
+        { association: ABBOTT, paid_cents: 125000, reached: true },
+      ],
+      paid_cents: 125000,
+    },
   ],
 };
 const VENDOR_BILLS: Schemas["VendorBillPage"] = {
@@ -1287,6 +1340,7 @@ const PAGES: Page[] = [
             billed_cents: 375000,
             paid_cents: 125000,
             waiting_cents: 250000,
+            standing: { state: "license_expiring", soon_days: 30 },
           },
         ],
         next_cursor: null,
@@ -1310,6 +1364,14 @@ const PAGES: Page[] = [
       "Jan 1, 2025",
       "Feb 1, 2025",
       "Mar 1, 2025",
+      // The day the standing is of, which is the answer's own; the day
+      // the tax form was received; and the days a certificate and a
+      // license end.
+      "Standing as of Dec 15, 2026",
+      "Oct 11, 2024",
+      "On file, received Oct 11, 2024",
+      "Jan 9, 2027",
+      "Mar 1, 2031",
     ],
     times: 0,
   },

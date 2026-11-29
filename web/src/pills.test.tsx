@@ -83,7 +83,11 @@ function cellOf(text: string, column: number): Element | undefined {
 test("a bill's status is a pill: To approve and To pay amber, Paid green", async () => {
   const bill = (number: number, status: Bill["status"]): Bill => ({
     id: `01960000-0000-7000-8000-0000000000b${number}`,
-    vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
+    vendor: {
+      id: "01960000-0000-7000-8000-0000000000c1",
+      name: "Evergreen",
+      standing: null,
+    },
     invoice_number: `LS-00${number}`,
     invoice_date: "2025-01-20",
     description: "January mowing",
@@ -127,7 +131,11 @@ test("a bill's status is a pill: To approve and To pay amber, Paid green", async
 test("a row's button is a button, and the approver's sentence is no pill", async () => {
   const bill = (number: number, status: Bill["status"]): Bill => ({
     id: `01960000-0000-7000-8000-0000000000b${number}`,
-    vendor: { id: "01960000-0000-7000-8000-0000000000c1", name: "Evergreen" },
+    vendor: {
+      id: "01960000-0000-7000-8000-0000000000c1",
+      name: "Evergreen",
+      standing: null,
+    },
     invoice_number: `LS-00${number}`,
     invoice_date: "2025-01-20",
     description: "January mowing",

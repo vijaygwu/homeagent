@@ -8,14 +8,14 @@ import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
-import {
-  activePill,
-  activeText,
-  askedSearch,
-  MAX_SEARCH_LENGTH,
-  tradeText,
-  Vendors,
-} from "./Vendors";
+import { askedSearch, MAX_SEARCH_LENGTH, tradeText, Vendors } from "./Vendors";
+
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file.
+vi.mock("../times", async (original) => ({
+  ...(await original<typeof import("../times")>()),
+  readersDay: () => "2026-12-15",
+}));
 
 type VendorItem = components["schemas"]["VendorListOut"];
 
@@ -31,6 +31,8 @@ function vendor(number: number, more: Partial<VendorItem> = {}): VendorItem {
     billed_cents: 0,
     paid_cents: 0,
     waiting_cents: 0,
+    // No standing in the answer, but for what a test gives.
+    standing: null,
     ...more,
   };
 }
@@ -110,9 +112,9 @@ async function searchFor(text: string) {
   await userEvent.click(screen.getByRole("button", { name: "Search" }));
 }
 
-// protects=the list shows each vendor with its trade in words, whether it is active, how many bills it has and what was billed, paid and still waits, in one table in a card that scrolls sideways;
-// fails_when=a column or a word differs from the spec's, a zero amount is written out or a count of zero left empty, the name does not link to the vendor's page, the status is not a pill of its colour, or the table stands outside a `div.table-card`;
-// no_claim=three vendors, answered by the test; how the table looks is judged from the photographs.
+// protects=the list shows each vendor with its trade in words, its standing, how many bills it has and what was billed, paid and still waits, in one table in a card that scrolls sideways; a vendor that is active and has no mark has an empty cell under Standing, and "Active" is no longer written;
+// fails_when=a column or a word differs from the spec's, a zero amount is written out or a count of zero left empty, the name does not link to the vendor's page, an active vendor with no mark has anything in its cell, an inactive one has anything but the grey pill, or the table stands outside a `div.table-card`;
+// no_claim=three vendors with no standing in the answer, answered by the test; the five states and their words are held by the test of the standing below; how the table looks is judged from the photographs.
 test("lists the vendors in a table in a card, with their words", async () => {
   const { seen } = stubFetch({
     [LIST]: () => json(200, page([EVERGREEN, IDLE, SUMMIT])),
@@ -125,12 +127,12 @@ test("lists the vendors in a table in a card, with their words", async () => {
   ).toBeTruthy();
   expect(
     screen.getAllByRole("columnheader").map((header) => header.textContent),
-  ).toEqual(["Name", "Trade", "Status", "Bills", "Billed", "Paid", "Unpaid"]);
+  ).toEqual(["Name", "Trade", "Standing", "Bills", "Billed", "Paid", "Unpaid"]);
   expect(rowTexts()).toEqual([
     [
       "Evergreen Landscaping",
       "Landscaping",
-      "Active",
+      "",
       "12",
       "12,500.00",
       "10,000.00",
@@ -138,15 +140,7 @@ test("lists the vendors in a table in a card, with their words", async () => {
     ],
     // A zero amount is an empty cell, and a count of zero is written.
     ["Idle Pest Control", "Pest control", "Inactive", "0", "", "", ""],
-    [
-      "Summit Roofing",
-      "Roofing",
-      "Active",
-      "1",
-      "900,000.00",
-      "900,000.00",
-      "",
-    ],
+    ["Summit Roofing", "Roofing", "", "1", "900,000.00", "900,000.00", ""],
   ]);
 
   // One table, in a card that scrolls sideways.
@@ -165,24 +159,29 @@ test("lists the vendors in a table in a card, with their words", async () => {
     expect(links[0]?.getAttribute("href")).toBe(`/vendors/${item.id}`);
   }
 
-  // The status is a pill and nothing else: green when active, grey when not.
+  // The cell of an active vendor with no mark holds no element, and that
+  // of one that is not active the grey pill and nothing else.
   const pills = rows.map((row) => {
     const cell = within(row).getAllByRole("cell")[2];
-    expect(cell?.children).toHaveLength(1);
-    expect(cell?.firstElementChild?.tagName).toBe("SPAN");
-    expect(cell?.firstElementChild?.textContent).toBe(cell?.textContent);
-    return cell?.firstElementChild?.className;
+    expect(cell?.textContent).toBe(
+      Array.from(cell?.children ?? [], (child) => child.textContent).join(""),
+    );
+    return Array.from(cell?.children ?? [], (child) => [
+      child.tagName,
+      child.className,
+    ]);
   });
-  expect(pills).toEqual(["pill green", "pill grey", "pill green"]);
+  expect(pills).toEqual([[], [["SPAN", "pill grey"]], []]);
 
-  // Nothing more is offered, and one request was made, with no search.
+  // Nothing more is offered, and one request was made, with no search and
+  // with the day.
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-  expect(seen()).toEqual([`${LIST}?limit=50`]);
+  expect(seen()).toEqual([`${LIST}?limit=50&on=2026-12-15`]);
 });
 
-// protects=a trade is shown in the spec's words, and a vendor's state as Active on green or Inactive on grey;
-// fails_when=one of the twelve trades has another word, or a state another word or colour;
-// no_claim=the functions are called alone; the pages that use them are drawn in other tests.
+// protects=a trade is shown in the spec's words;
+// fails_when=one of the twelve trades has another word;
+// no_claim=the function is called alone; the pages that use it are drawn in other tests. A vendor's "Inactive" on grey is held by the list's own test above, and its standing by the test of the standing below.
 test("the words of a trade and of a vendor's state", () => {
   expect(
     [
@@ -212,14 +211,6 @@ test("the words of a trade and of a vendor's state", () => {
     "Janitorial",
     "Tree service",
     "General handyman",
-  ]);
-  expect([activeText(true), activePill(true)]).toEqual([
-    "Active",
-    "pill green",
-  ]);
-  expect([activeText(false), activePill(false)]).toEqual([
-    "Inactive",
-    "pill grey",
   ]);
 });
 
@@ -267,10 +258,10 @@ test("a search asks with q, keeps it in the address and leaves it out when empty
   // again behind it.
   await vi.waitFor(() => expect(seen()).toHaveLength(4));
   expect(seen()).toEqual([
-    `${LIST}?limit=50`,
-    `${LIST}?q=summit&limit=50`,
-    `${LIST}?q=nothing%20like%20it&limit=50`,
-    `${LIST}?limit=50`,
+    `${LIST}?limit=50&on=2026-12-15`,
+    `${LIST}?q=summit&limit=50&on=2026-12-15`,
+    `${LIST}?q=nothing%20like%20it&limit=50&on=2026-12-15`,
+    `${LIST}?limit=50&on=2026-12-15`,
   ]);
 });
 
@@ -288,7 +279,7 @@ test("the field takes 100 characters, and the address's search is asked for", as
   expect(searchField().maxLength).toBe(100);
   expect(MAX_SEARCH_LENGTH).toBe(100);
   expect(searchField().type).toBe("search");
-  expect(seen()).toEqual([`${LIST}?q=Summit%20Roof&limit=50`]);
+  expect(seen()).toEqual([`${LIST}?q=Summit%20Roof&limit=50&on=2026-12-15`]);
 
   // Typing more than the field takes leaves the first 100 characters.
   await userEvent.clear(searchField());
@@ -328,8 +319,8 @@ test("Load more asks with the cursor and appends the next page", async () => {
   ]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   expect(seen()).toEqual([
-    `${LIST}?q=e&limit=50`,
-    `${LIST}?q=e&limit=50&cursor=after-idle`,
+    `${LIST}?q=e&limit=50&on=2026-12-15`,
+    `${LIST}?q=e&limit=50&cursor=after-idle&on=2026-12-15`,
   ]);
 });
 
@@ -381,9 +372,9 @@ test("says that it is loading, that there is no vendor, and that it failed", asy
   expect(await screen.findByText("Evergreen Landscaping")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
-    `${LIST}?limit=50`,
-    `${LIST}?limit=50`,
-    `${LIST}?limit=50`,
+    `${LIST}?limit=50&on=2026-12-15`,
+    `${LIST}?limit=50&on=2026-12-15`,
+    `${LIST}?limit=50&on=2026-12-15`,
   ]);
 });
 
@@ -439,7 +430,7 @@ test("the Vendors link of the side navigation leads to the list", async () => {
     "GET /api/auth/csrf",
     "GET /api/me",
     "GET /api/work/associations",
-    `${LIST}?limit=50`,
+    `${LIST}?limit=50&on=2026-12-15`,
   ]);
 });
 

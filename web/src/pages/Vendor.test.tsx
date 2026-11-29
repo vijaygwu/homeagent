@@ -10,6 +10,13 @@ import type { components } from "../api/schema";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Vendor } from "./Vendor";
 
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file.
+vi.mock("../times", async (original) => ({
+  ...(await original<typeof import("../times")>()),
+  readersDay: () => "2026-12-15",
+}));
+
 type VendorDetail = components["schemas"]["VendorDetailOut"];
 type Totals = components["schemas"]["VendorTotalsOut"];
 type VendorBill = components["schemas"]["VendorBillOut"];
@@ -20,6 +27,8 @@ const ABBOTT_ID = "01960000-0000-7000-8000-0000000000a1";
 const BAKER_ID = "01960000-0000-7000-8000-0000000000a2";
 const PAGE = `/vendors/${VENDOR_ID}`;
 const DETAIL = `GET /api/vendors/${VENDOR_ID}`;
+// The request as it is sent: with the day the page asks with.
+const ASKED = `${DETAIL}?on=2026-12-15`;
 const BILLS = `GET /api/vendors/${VENDOR_ID}/bills`;
 
 const NO_BILL: Totals = {
@@ -81,6 +90,13 @@ const EVERGREEN: VendorDetail = {
     { month: "2025-02", billed_cents: 0, paid_cents: 1250000 },
     { month: "2025-01", billed_cents: 1250000, paid_cents: 0 },
   ],
+  // No standing in the answer, nothing on file and no year, but for what
+  // a test gives.
+  standing: null,
+  tax_forms: [],
+  insurance: [],
+  licenses: [],
+  by_year: [],
 };
 
 function bill(number: number, more: Partial<VendorBill> = {}): VendorBill {
@@ -256,12 +272,12 @@ test("says that it is loading, that it failed, and that the vendor was not found
     }),
   ).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(seen()).toEqual([DETAIL, DETAIL]);
+  expect(seen()).toEqual([ASKED, ASKED]);
 });
 
-// protects=a vendor's page is headed by its name, says its trade and how to reach it in one line, with the email and the phone only where it has them, and shows whether it is active as a pill in an element of its own;
-// fails_when=the heading is not the name, the line holds a word for a missing email or phone or a separator with nothing after it, the state is inside the line, is not a pill or has the wrong colour;
-// no_claim=three vendors, none with a bill, answered by the test.
+// protects=a vendor's page is headed by its name, says its trade and how to reach it in one line, with the email and the phone only where it has them, and shows a vendor that is not active by the grey pill "Inactive" in an element of its own; "Active" is no longer written;
+// fails_when=the heading is not the name, the line holds a word for a missing email or phone or a separator with nothing after it, the state is inside the line, an active vendor has a pill, or the pill of one that is not active is not grey;
+// no_claim=three vendors, none with a bill and none with a standing in the answer, answered by the test; the standing in its place is held by the test of the standing below.
 test.each([
   [
     "with an email and a phone",
@@ -316,12 +332,20 @@ test.each([
     expect(lineElement?.textContent).toBe(line);
     expect(lineElement?.children).toHaveLength(0);
     const pill = lineElement?.nextElementSibling;
-    expect(pill?.textContent).toBe(active ? "Active" : "Inactive");
-    expect(pill?.children).toHaveLength(0);
-    expect(pill?.classList.contains("pill")).toBe(true);
-    expect(pill?.classList.contains(active ? "green" : "grey")).toBe(true);
-    expect(pill?.classList.contains(active ? "grey" : "green")).toBe(false);
-    expect(container.querySelectorAll(".pill")).toHaveLength(1);
+    // No pill "Active": with no standing in the answer an active vendor
+    // has nothing between its line and its figures.
+    expect(screen.queryByText("Active")).toBeNull();
+    if (active) {
+      expect(pill?.className).toBe("vendor-figures");
+    } else {
+      // The grey pill for a vendor that is not active, alone in its line.
+      expect(pill?.className).toBe("vendor-status");
+      expect(pill?.textContent).toBe("Inactive");
+      expect(pill?.children).toHaveLength(1);
+      expect(pill?.firstElementChild?.className).toBe("pill grey");
+      expect(pill?.nextElementSibling?.className).toBe("vendor-figures");
+    }
+    expect(container.querySelectorAll(".pill")).toHaveLength(active ? 0 : 1);
   },
 );
 
@@ -416,7 +440,7 @@ test.each([
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.queryByLabelText("Status")).toBeNull();
       await new Promise((resolve) => setTimeout(resolve, 25));
-      expect(seen()).toEqual([DETAIL]);
+      expect(seen()).toEqual([ASKED]);
     } else {
       expect(screen.queryByText("No bills yet.")).toBeNull();
       expect(await screen.findByRole("table", { name: "Bills" })).toBeTruthy();
@@ -446,7 +470,9 @@ test("the three tables, their columns and their words", async () => {
     expect(table.parentElement?.tagName).toBe("DIV");
     expect(table.parentElement?.className).toBe("table-card");
   }
-  expect(container.querySelectorAll("div.table-card")).toHaveLength(3);
+  // Seven cards: the four of what is on file and of the year's payments,
+  // and the three of the bills.
+  expect(container.querySelectorAll("div.table-card")).toHaveLength(7);
 
   expect(headersOf(byAssociation)).toEqual([
     "Association",
@@ -544,7 +570,7 @@ test("the three tables, their columns and their words", async () => {
     Array.from(filter.options).map((option) => option.textContent),
   ).toEqual(["All", "To approve", "To pay", "Paid"]);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-  expect(seen()).toEqual([DETAIL, `${BILLS}?limit=50`]);
+  expect(seen()).toEqual([ASKED, `${BILLS}?limit=50`]);
 });
 
 // protects=the filter of a vendor's bills is kept in the address and sent to the server, "Load more" asks for the next page with the cursor under the same filter, and a filter that finds none says so;
@@ -604,7 +630,7 @@ test("the filter is kept in the address, and Load more asks with the cursor and 
   // at once from what was read before, and are read again behind it.
   await vi.waitFor(() => expect(seen()).toHaveLength(6));
   expect(seen()).toEqual([
-    DETAIL,
+    ASKED,
     `${BILLS}?limit=50`,
     `${BILLS}?status=approved&limit=50`,
     `${BILLS}?status=approved&limit=50&cursor=after-the-first`,
@@ -666,7 +692,7 @@ test("the bills load and fail in their own place, while the vendor stays shown",
   expect(await screen.findByText("LS-2025-003")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(seen()).toEqual([
-    DETAIL,
+    ASKED,
     `${BILLS}?status=paid&limit=50`,
     `${BILLS}?status=paid&limit=50`,
   ]);
@@ -706,6 +732,7 @@ function associationBill(number: number, vendorName: string): AssociationBill {
     vendor: {
       id: `01960000-0000-7000-8000-0000000000e${number}`,
       name: vendorName,
+      standing: null,
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
@@ -800,8 +827,8 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
     // The header above the tabs asks its one reading of the association.
     // The test gives it no answer, and the header says it could not load.
     `GET /api/work/associations/${ABBOTT_ID}`,
-    `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50`,
+    `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50&on=2026-12-15`,
     `GET /api/associations/${ABBOTT_ID}/bills/summary`,
-    DETAIL,
+    ASKED,
   ]);
 });

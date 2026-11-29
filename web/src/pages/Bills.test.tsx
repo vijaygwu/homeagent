@@ -10,6 +10,13 @@ import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Associations } from "./Associations";
 import { Bills } from "./Bills";
 
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file.
+vi.mock("../times", async (original) => ({
+  ...(await original<typeof import("../times")>()),
+  readersDay: () => "2026-12-15",
+}));
+
 type Bill = components["schemas"]["BillOut"];
 type Summary = components["schemas"]["BillSummaryOut"];
 type Cash = components["schemas"]["CashOut"];
@@ -28,7 +35,7 @@ const APPROVE = `POST ${APPROVE_PATH}`;
 const PAY = `POST ${PAY_PATH}`;
 // What the page asks when it opens: the bills that need a person, and the
 // three figures beside them.
-const WAITING = `${LIST}?status=waiting&limit=50`;
+const WAITING = `${LIST}?status=waiting&limit=50&on=2026-12-15`;
 
 const CHANGED = "This bill has changed. The list has been refreshed.";
 const UNKNOWN = "The result is not known. The list has been refreshed.";
@@ -59,6 +66,7 @@ function bill(
     vendor: {
       id: "01960000-0000-7000-8000-0000000000c1",
       name: "Evergreen Landscaping",
+      standing: null,
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
@@ -563,6 +571,7 @@ test("lists the bills with their fund, amount and status", async () => {
     vendor: {
       id: "01960000-0000-7000-8000-0000000000c2",
       name: "Summit Roofing",
+      standing: null,
     },
   };
   const { seen } = stubFetch({
@@ -692,16 +701,16 @@ test("filters by status and appends the next page on Load more", async () => {
   expect(seen()).toEqual([
     WAITING,
     SUMMARY,
-    `${LIST}?status=approved&limit=50`,
+    `${LIST}?status=approved&limit=50&on=2026-12-15`,
     SUMMARY,
-    `${LIST}?status=approved&limit=50&cursor=after-the-first`,
+    `${LIST}?status=approved&limit=50&cursor=after-the-first&on=2026-12-15`,
   ]);
 
   // All: the list is asked for again, with no status.
   await userEvent.selectOptions(select(), "All");
   await rowOf(PAID);
   await vi.waitFor(() => expect(seen()).toHaveLength(7));
-  expect(seen().slice(5)).toEqual([`${LIST}?limit=50`, SUMMARY]);
+  expect(seen().slice(5)).toEqual([`${LIST}?limit=50&on=2026-12-15`, SUMMARY]);
   expect(select().value).toBe("all");
 
   // And back to the bills that need a person: no status in the address.
@@ -720,10 +729,14 @@ test("uses ?status= only when it names a status", async () => {
   });
   // What the address holds, what the field then shows, and what is asked.
   const cases: [string, string, string][] = [
-    ["?status=paid", "paid", `${LIST}?status=paid&limit=50`],
-    ["?status=open", "open", `${LIST}?status=open&limit=50`],
-    ["?status=approved", "approved", `${LIST}?status=approved&limit=50`],
-    ["?status=all", "all", `${LIST}?limit=50`],
+    ["?status=paid", "paid", `${LIST}?status=paid&limit=50&on=2026-12-15`],
+    ["?status=open", "open", `${LIST}?status=open&limit=50&on=2026-12-15`],
+    [
+      "?status=approved",
+      "approved",
+      `${LIST}?status=approved&limit=50&on=2026-12-15`,
+    ],
+    ["?status=all", "all", `${LIST}?limit=50&on=2026-12-15`],
     // No status, and what is no choice: the bills that need a person.
     ["", "", WAITING],
     ["?status=overdue", "", WAITING],
@@ -1214,10 +1227,10 @@ test("a lost answer to a payment that was recorded shows the bill paid", async (
   expect(buttonsIn(row)).toEqual([]);
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(1);
   expect(seen().filter((request) => !request.startsWith(CASH))).toEqual([
-    `${LIST}?limit=50`,
+    `${LIST}?limit=50&on=2026-12-15`,
     SUMMARY,
     `POST ${PAY_PATH}`,
-    `${LIST}?limit=50`,
+    `${LIST}?limit=50&on=2026-12-15`,
     SUMMARY,
   ]);
 });
@@ -2893,12 +2906,12 @@ test("each choice of Status reads its state's words and asks with the stored val
   // What was asked: the stored values, in the order of the choices. No
   // choice sent its words, and none another's value.
   expect(listRequests(seen())).toEqual([
-    `${LIST}?status=open&limit=50`,
+    `${LIST}?status=open&limit=50&on=2026-12-15`,
     WAITING,
-    `${LIST}?status=open&limit=50`,
-    `${LIST}?status=approved&limit=50`,
-    `${LIST}?status=paid&limit=50`,
-    `${LIST}?limit=50`,
+    `${LIST}?status=open&limit=50&on=2026-12-15`,
+    `${LIST}?status=approved&limit=50&on=2026-12-15`,
+    `${LIST}?status=paid&limit=50&on=2026-12-15`,
+    `${LIST}?limit=50&on=2026-12-15`,
   ]);
   expect(seen().join(" ")).not.toMatch(/To%20|To\+|Unpaid/);
 });
