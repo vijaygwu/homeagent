@@ -2,8 +2,10 @@
 loaded (docs/specs/h1-demo-hosting.md,
 docs/specs/h2-demo-year-and-packet.md; then the step of
 docs/specs/m4-6-lender-questionnaire.md, the two of
-docs/specs/m4-4-board-report-agent.md and the four of
-docs/specs/m4-5-1-close-desk.md).
+docs/specs/m4-4-board-report-agent.md, the four of
+docs/specs/m4-5-1-close-desk.md and the two of
+docs/specs/v2-vendor-records.md, which write and record what is on file
+for every vendor).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -58,12 +60,15 @@ class Command(BaseCommand):
         "and waiting for a person. Then January 2025 of assoc-003 replayed "
         "with its budget adopted and its two bank statements taken in, and "
         "its close prepared: seven steps, each proposed, that wait at the "
-        "close desk. On a database that holds the demo it "
+        "close desk. Then what is on file for every vendor, a tax form, "
+        "insurance certificates and licenses, written beside the world and "
+        "recorded as the system actor. On a database that holds the demo it "
         "loads nothing. Exits 1 at the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "
         "no more. --expect-replay also exits 1 unless the loader, the "
-        "replays, the adoptions of the budgets and the documents executed "
+        "replays, the adoptions of the budgets, the documents and the "
+        "vendors' records executed "
         "no command. --expect-entries N also exits 1 unless the company "
         "gained exactly N audit entries."
     )

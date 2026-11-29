@@ -36,6 +36,7 @@ from agents.tests.lender_support import not_found
 from conftest import PASSWORD, run_command, staff_actor
 from ledger.models import Period
 from tenancy.context import set_company
+from vendors.tests.support import vendor_record_commands
 from world import demo
 from world.management.commands import load_demo as command
 from world.tests.loading import Json, Ran, read_id_map, read_world, run
@@ -51,12 +52,13 @@ AGENT = "Lender questionnaire agent"
 FINALIZE = "finalize_lender_questionnaire"
 # The steps a hosted copy had run before this piece, the place of this
 # piece's step, and the list's length today: the two steps of the drafted
-# board reports (docs/specs/m4-4-board-report-agent.md) come after it, and
+# board reports (docs/specs/m4-4-board-report-agent.md) come after it,
 # after those the four of the close desk
-# (docs/specs/m4-5-1-close-desk.md).
+# (docs/specs/m4-5-1-close-desk.md), and after those the two of the
+# vendors' records (docs/specs/v2-vendor-records.md).
 BEFORE = 52
 PLACE = 53
-ALL = 59
+ALL = 61
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -282,27 +284,31 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
 
     # 2. The next release: the whole list on that database. The 52 are
     # found there, but for the matchings; this piece's step executes, the
-    # two steps of the drafted board reports after it, and the four of the
-    # close desk after those.
+    # two steps of the drafted board reports after it, the four of the
+    # close desk after those, and the two of the vendors' records last.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
-    assert gained(ran) == MATCHINGS + SEEDED + REPORTS + close_desk
+    records = vendor_record_commands(folder)
+    assert gained(ran) == MATCHINGS + SEEDED + REPORTS + close_desk + records
     # The step is the 53rd, the two after it are the board reports', the
-    # four after those the close desk's, and the load says so.
-    assert ran.output.splitlines()[-8] == (
+    # four after those the close desk's, the two after those the vendors'
+    # records', and the load says so.
+    assert ran.output.splitlines()[-10] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-7:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-9:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
         f"load_demo: step {PLACE + 4} (adopt_world_budget)",
         f"load_demo: step {PLACE + 5} (import_statements)",
-        f"load_demo: step {ALL} (seed_close_desk)",
+        f"load_demo: step {PLACE + 6} (seed_close_desk)",
+        f"load_demo: step {PLACE + 7} (build_vendor_records)",
+        f"load_demo: step {ALL} (load_vendor_records)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + SEEDED + REPORTS + close_desk} audit entries"
+        f"{MATCHINGS + SEEDED + REPORTS + close_desk + records} audit entries"
     )
     first, second = assert_seeded(folder)
     assert sorted(

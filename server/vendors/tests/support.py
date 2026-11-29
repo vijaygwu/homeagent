@@ -8,6 +8,7 @@ the world's made-up insurers, and nothing is shaped like a taxpayer number.
 
 import datetime
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -285,6 +286,16 @@ def vendors_in_every_state(actor: Actor, label: str = "") -> dict[str, UUID]:
     record_insurance(actor, older_day, expires_on=NOT_SOON)
     record_insurance(actor, older_day, expires_on=ENDED)
     return vendors
+
+
+def vendor_record_commands(folder: Path) -> int:
+    """How many commands the demo's two steps of the vendors' records
+    execute on a database that does not hold them: one for each line of
+    the file the first of the two writes beside the world, counted here
+    from the file itself."""
+    lines = (folder / "vendor-records.jsonl").read_bytes().splitlines()
+    assert lines, "the file holds the world's records"
+    return len(lines)
 
 
 def state_of(label: str) -> str:
