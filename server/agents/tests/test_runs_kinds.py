@@ -25,7 +25,7 @@ from actions.models import Agent, Proposal
 from actions.tests.world import ROLES, World, table_counts, table_rows
 from agents import report as report_runner
 from agents.api import RUN_KINDS, RunKind, report_run_outcome
-from agents.invoice import code_emails
+from agents.invoice import RunStopped, code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import (
     PLACEHOLDER_ANSWER,
@@ -1232,6 +1232,190 @@ def test_a_new_kinds_trail_holds_its_runners_entries_and_its_proposals(
         logging,
         (accountant, "reject_proposal", "executed"),
     ]
+
+
+@pytest.mark.django_db
+def test_a_refused_call_of_the_lender_agent_is_in_its_drafts_trail(desk: Desk) -> None:
+    """protects=C1-6: where the action layer refused the agent's own call,
+    a person reads that under the run: the refused call and then the
+    logging. The refused call names no proposal, so it is found by the
+    runner's key for the agent's call and by nothing else;
+    fails_when=the agent's key is not among the keys a questionnaire
+    draft's trail is read by, the refused call is listed twice or after
+    the logging, the change of the level is listed with it, or the run
+    shows a proposal's steps;
+    no_claim=the refusal is brought about as the runner's own code meets
+    it: a scripted model sets the command's level to `off` for the
+    association while it answers, with a reply that answers every
+    question, which is not asked for again. Another refusal, as of an
+    agent that is no longer active, takes the same path and is not tried.
+    """
+    world = desk.world
+    questionnaire_id = desk.take_in(QUESTIONS)
+    other = desk.take_in(QUESTIONS, unit_id=str(desk.unit_ids[1]))
+    level = {
+        "association_id": str(desk.association_id),
+        "command_name": "finalize_lender_questionnaire",
+    }
+
+    def switches_off(request: Any) -> Any:
+        executed("set_autonomy_level", {**level, "level": "off"}, desk.admin)
+        return _clean_reply()
+
+    (done,) = draft_questionnaires(
+        desk.company_id, [questionnaire_id], ScriptedQuestionnaireModel(switches_off)
+    )
+    assert (done.outcome, done.disposition, done.proposal_id) == (
+        "needs_person",
+        "blocked",
+        None,
+    )
+    # A second questionnaire of the same home's association, drafted once
+    # the level is `suggest` again: its entries are its own.
+    executed("set_autonomy_level", {**level, "level": "suggest"}, desk.admin)
+    draft_questionnaires(
+        desk.company_id, [other], ScriptedQuestionnaireModel(_clean_reply())
+    )
+
+    client = world.client("read_only")
+    shown = _run(client, _answers_run(questionnaire_id))
+    assert shown["outcome"] == "needs_person"
+    assert shown["steps"] == [
+        _step("read_questions", 2, "done"),
+        _step("read_figures", "2025-01", "done"),
+        # How the agent's call ended is the reason the runner stored.
+        _step("draft_questionnaire", "blocked_off", "flagged"),
+    ]
+    # Oldest first, each once: the call the action layer refused, and the
+    # logging. Neither names a proposal: there is none.
+    refused = (LENDER_AGENT, "finalize_lender_questionnaire", "blocked_off")
+    logging = ("system", "log_questionnaire_draft", "executed")
+    assert _trail(client, _answers_run(questionnaire_id)) == [refused, logging]
+    assert _trail(client, _answers_run(other)) == [
+        (LENDER_AGENT, "finalize_lender_questionnaire", "proposed"),
+        logging,
+    ]
+    set_company(desk.company_id)
+    entry = AuditEntry.objects.get(idempotency_key=f"lender-agent:{questionnaire_id}")
+    assert (entry.outcome, entry.actor_type, entry.proposal_id) == (
+        "blocked_off",
+        "agent",
+        None,
+    )
+    assert _answers_draft(questionnaire_id).proposal_id is None
+
+
+@pytest.mark.django_db
+def test_a_refused_call_of_the_board_report_agent_leaves_no_run(
+    office: Office,
+) -> None:
+    """protects=C1-6, for the one case the board report agent's runner
+    cannot leave: a month whose packet the action layer did not take as a
+    proposal is rolled back whole, so no drafted report has a refused call
+    of the agent in its trail; and the trail is still read by the key of
+    the agent's call, matched whole, as the spec words it;
+    fails_when=a level changed to `off` while the model writes leaves a
+    draft, a run, or an audit entry under either of the runner's two keys;
+    or an entry whose key is exactly the key of the agent's call for a
+    month is left out of that month's trail;
+    no_claim=the runner leaves an entry under the agent's key only
+    together with the proposal it names, and a month that needs a person
+    is one whose reply was no report, for which the agent is never called.
+    So the second half writes such an entry by hand, as the admin, under
+    the agent's key of a month that needs a person: no run of the runner
+    does that.
+    """
+    world = office.world
+    association_id = office.association_id
+    agents_key = f"report-agent:{association_id}:2025-01"
+    logs_key = f"report-agent:log:{association_id}:2025-01"
+
+    def switches_off(request: Any) -> Any:
+        office.set_level("off")
+        return report_support.good(request)
+
+    # What does happen: the run stops, and nothing of the month is kept.
+    with pytest.raises(RunStopped, match="ended blocked_off"):
+        draft_reports(
+            office.company_id,
+            [(association_id, "2025-01")],
+            ScriptedReportModel(switches_off),
+        )
+    assert office.draft_of("2025-01") is None and office.proposals() == []
+    assert not AuditEntry.objects.filter(
+        idempotency_key__in=[agents_key, logs_key]
+    ).exists()
+    client = world.client("read_only")
+    names = {
+        tuple(item["subject"])
+        for item in _listed(client)["items"]
+        if item["kind"] == "board_report_draft"
+    }
+    # The fixture's own draft, and none of the office's.
+    assert names == {("Alder Association 2", "2025-01")}
+
+    # A month that needs a person, by the runner: the logging alone.
+    set_company(office.company_id)
+    office.set_level("suggest")
+    draft_reports(
+        office.company_id,
+        [(association_id, "2025-01")],
+        ScriptedReportModel(report_support.no_draft("too_large")),
+    )
+    run_id = _report_run(office, "2025-01")
+    logged = ("system", "log_board_report_draft", "executed")
+    assert _trail(client, run_id) == [logged]
+    # An entry under exactly the key of the agent's call, written here by
+    # hand: the trail is read by that key, so it is listed, after the
+    # logging. One under another month's key is not.
+    set_company(office.company_id)
+    _with_key(world, agents_key)
+    _with_key(world, f"report-agent:{association_id}:2025-02")
+    assert _trail(client, run_id) == [
+        logged,
+        (world.emails["admin"], "create_person", "executed"),
+    ]
+
+
+@pytest.mark.django_db
+def test_a_refused_call_of_the_invoice_agent_is_in_its_codings_trail(
+    inbox: Inbox,
+) -> None:
+    """protects=the same for the invoice agent's runs, whose trail is read
+    by the same function: a call of the agent that the action layer
+    refused is under the run, before the logging, found by the runner's
+    key for the agent's call;
+    fails_when=the agent's key is not among the keys a coding's trail is
+    read by, or the refused call is listed twice or after the logging;
+    no_claim=the stand-in model, with the level of `record_vendor_invoice`
+    at `off` for the association before the email is coded: the invoice
+    runner codes the email all the same and hands it to a person.
+    """
+    executed(
+        "set_autonomy_level",
+        {
+            "association_id": str(inbox.association_id),
+            "command_name": "record_vendor_invoice",
+            "level": "off",
+        },
+        inbox.admin,
+    )
+    email_id = inbox.take_in(number="GW-B")
+    code_emails(inbox.company_id, [email_id], StandInInvoiceModel())
+    coding = InvoiceCoding.objects.get(email_id=email_id)
+    assert (coding.outcome, coding.disposition, coding.proposal_id) == (
+        "needs_person",
+        "blocked",
+        None,
+    )
+    client = inbox.world.client("read_only")
+    assert _trail(client, f"invoice-coding:{coding.id}") == [
+        ("Invoice agent", "record_vendor_invoice", "blocked_off"),
+        ("system", "log_invoice_coding", "executed"),
+    ]
+    set_company(inbox.company_id)
+    entry = AuditEntry.objects.get(idempotency_key=f"invoice-agent:{email_id}")
+    assert (entry.outcome, entry.proposal_id) == ("blocked_off", None)
 
 
 # --- C1-7 ----------------------------------------------------------------------------
