@@ -19,6 +19,7 @@ Spec: `docs/specs/c1-agents-in-view-and-small-repairs.md`. Branch: `c1-agents-in
 - 2026-11-28: The deliberate breaks, 58, one at a time, each put back. One was caught by no test, and a test was added for it: see "Deliberate breaks". Commit `9acf96b`.
 - 2026-11-28: Decision log `0049`, and this file. This file was written at the end and not as the work went: while the breaks ran, the script that makes them stops unless the working tree is as committed, so the notes were kept under `var/scratch/` until then.
 - 2026-11-28: The two gates from a clean state: see "The two gates".
+- 2026-11-28: After the founder's session read the report and made seven breaks of its own, of which one was caught by no test: three tests of a call of the agent that the action layer refused, one for each kind of run, and that break made again for each kind. See "After the founder's session's check". Commit `e6bbdc9`.
 
 ## What the photographs changed
 
@@ -105,11 +106,11 @@ Nothing was added about the host. No sentence that begins "Found on" was changed
 
 ## Test counts
 
-For comparison, `main` runs 2,030 server tests, 371 screen tests in 28 files, 29 browser tests and 23 photographs. This piece adds 13 server tests, 22 screen tests and 4 browser tests, and four photographs. The gate's own counts are under "The two gates".
+For comparison, `main` runs 2,030 server tests, 371 screen tests in 28 files, 29 browser tests and 23 photographs. This piece adds 16 server tests, 22 screen tests and 4 browser tests, and four photographs: 13 server tests at the gates, and three more after the founder's session's check. The gate's own counts are under "The two gates".
 
 | Layer | New | Where |
 |---|---|---|
-| The three kinds and what is no run; the list across the three tables; a report's agent; the one cursor; a questionnaire draft's run; a drafted report's run; the trails; one rule, one place; who may read, and that reading writes nothing (C1-1 to C1-8) | 9 | `server/agents/tests/test_runs_kinds.py` |
+| The three kinds and what is no run; the list across the three tables; a report's agent; the one cursor; a questionnaire draft's run; a drafted report's run; the trails; a call of the agent that was refused, for each of the three kinds; one rule, one place; who may read, and that reading writes nothing (C1-1 to C1-8) | 12 | `server/agents/tests/test_runs_kinds.py` |
 | Where a waiting draft's proposal leads (C1-11) | 1 | `server/work/tests/test_items.py` |
 | The demo's six runs and its proposals' targets (C1-13) | 1 | `server/agents/tests/test_runs_demo.py` |
 | The vendor module's imports (C1-18) | 1 | `server/ledger/tests/test_vendors_names.py` |
@@ -332,5 +333,39 @@ Seven containers of other builds were running on the machine when this run began
 - The database held what the script asks, line for line: the one packet, March 2025 of `assoc-001` open, `'pending proposals': 4`, the two lender questionnaires with the one draft and no answer sheet, and the two drafted board reports, each `drafted`, by `stand-in`, with a pending `make_board_packet`.
 - The probe's five lines each said `probe: ok`, and `web/e2e/smoke.spec.ts` signed in through Chromium against the production image's built screens: `1 passed (1.5s)`.
 - Afterwards no container and no volume of `homeagent-c1-prod` was left, the development project's three containers were running, and the working tree was as committed.
+
+Then `make down`.
+
+## After the founder's session's check
+
+On 2026-11-28 the founder's session read the report, read every removed line of the existing tests against the list above, looked at photographs 24 and 27, and made seven breaks of its own on `f0098db`. Six were caught. One was caught by no test: with the key of the agent's own call, `lender-agent:<questionnaire id>`, taken out of the keys a questionnaire draft's trail is read by, every test passed. Where a draft has a proposal the agent's entry names it and is found by the proposal's id, so the key added nothing to any trail the tests drew; and C1-6's draft that needs a person is one whose request was too large to send, for which the agent is never called.
+
+**What was added**, in `server/agents/tests/test_runs_kinds.py`, commit `e6bbdc9`. Tests alone: no line of the product changed.
+
+- `test_a_refused_call_of_the_lender_agent_is_in_its_drafts_trail`. A scripted model sets `finalize_lender_questionnaire` to `off` for the association while it answers, with a reply that answers every question, so the lender agent's second piece will not ask for it again. The runner's call then ends `blocked_off`, as the runner's own code meets it, and the draft needs a person with the disposition `blocked`. The trail holds two entries, oldest first, each once: `Lender questionnaire agent`, `finalize_lender_questionnaire`, `blocked_off`; then `system`, `log_questionnaire_draft`, `executed`. The first names no proposal and is found by the key alone. The run's steps are the questions read, the month's figures read, and "Draft the questionnaire", flagged, with the reason `blocked_off`. A second questionnaire, drafted once the level is `suggest` again, has its own two entries and neither of these.
+- `test_a_refused_call_of_the_board_report_agent_leaves_no_run`. For this kind such an entry cannot come to be. `_propose` of `server/agents/report.py` raises `RunStopped` for a call that ends anything but `proposed` (report rule 2), inside the transaction that would hold the proposal and the logging, and the action layer writes a call's audit entry in the caller's transaction: the month is rolled back whole, with no draft, no proposal and no entry. And a month that needs a person is one whose reply was no report, for which the agent is not called. So the agent's entry is there exactly when the proposal it names is, and the key finds nothing that the proposal's id does not. The test shows what does happen: with the level set to `off` while the model writes, the run stops with `ended blocked_off`; the association has no draft and no proposal; no audit entry holds either of the runner's two keys; and the list holds no run of it. The spec still has the trail read by that key, matched whole, and the same test holds it with an entry written by hand: for a month that needs a person, a command of the admin under exactly `report-agent:<association id>:2025-01` stands in the trail after the logging, and one under the next month's key does not. No run of the runner leaves such an entry, and the test's card says so.
+- `test_a_refused_call_of_the_invoice_agent_is_in_its_codings_trail`. The same gap held for the invoice agent's runs, whose trail the same function reads: no test of `test_runs_api.py` draws a coding that was blocked. With `record_vendor_invoice` at `off` for the association the stand-in's coding is handed to a person, and its trail holds `Invoice agent`, `record_vendor_invoice`, `blocked_off`, and then `system`, `log_invoice_coding`, `executed`. The founder's session did not ask for this one.
+
+**The break made again**, for each kind, at `e6bbdc9`, by the script of the other breaks, with 74 tests run after each and the working tree as committed before and after:
+
+| # | The break | Result |
+|---|---|---|
+| s30 | The lender agent's key taken out of the keys of a questionnaire draft's trail | `1 failed, 73 passed`: `test_a_refused_call_of_the_lender_agent_is_in_its_drafts_trail` |
+| s31 | The board report agent's key taken out of the keys of a drafted report's trail | `1 failed, 73 passed`: `test_a_refused_call_of_the_board_report_agent_leaves_no_run`, on the entry written by hand |
+| s32 | The invoice agent's key taken out of the keys of a coding's trail | `1 failed, 73 passed`: `test_a_refused_call_of_the_invoice_agent_is_in_its_codings_trail` |
+
+Each is caught by its new test and by no other, so before `e6bbdc9` none of the three would have been caught. With these the breaks are 61.
+
+**`make test`**, on `e6bbdc9`, with `ANTHROPIC_API_KEY` exported empty:
+
+- ruff: `All checks passed!`, `435 files already formatted`. mypy: `Success: no issues found in 435 source files`.
+- pytest: `2046 passed in 2981.19s (0:49:41)`: `main`'s 2,030 and this piece's 16.
+- Biome: `Checked 96 files in 119ms. No fixes applied.` `tsc --noEmit`: no finding. Vitest: 393 passed in 28 files.
+- It took 3,009 seconds, by the first and the last write of its log.
+- **Its exit status was not captured.** The line that ran it kept the status in a variable named `status`, which the shell that ran it, zsh, refuses to assign; the line stopped there, after `make test` had ended and before it wrote the status down. The log holds no line `make: ***`, and ends with Vitest's summary after pytest's. It was not run a second time.
+
+`make check` and `make check-prod` were not run again: the commits after `cf2e780` change this file and one test file. The browser tests were last run on `cf2e780`.
+
+**Decided by the founder's session on 2026-11-28**, on what "For the founder to decide" asks: the shade two pixels shorter than the row is accepted, and so is the rule for a run that names no agent (items 2 and 3); edit 16 to `AgentRuns.test.tsx` is accepted; the runs' list and a step's result at 390 wide, the row after a resize and the head comment of `zz-work.spec.ts` are left for a later piece (items 4, 5, 6 and 11); and at the merge the founder's session runs `make types` again where the lender piece's generated files meet this one's (item 9).
 
 Then `make down`.
