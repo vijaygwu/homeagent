@@ -432,3 +432,21 @@ And at the paragraph's end:
 5. **`RUN_KINDS` and the work items.** `main` now holds `c1`, and this piece's table still forbids `server/agents/api.py` and `server/work/`: the close agent's runs are not on the Agents page, and each of the seven proposals of a close leads to the audit log from the Work page, where the three other agents' proposals lead to the page they are decided on. A small piece of its own.
 6. **The hosted demo.** A push of `main` with this piece deploys it: the release executes the four new steps once, and eleven proposals then wait there.
 7. **A manager cannot approve a close.** The page says so; changing it is a change to the ledger's roles.
+
+## Merged
+
+Merged into `main` on 2026-11-28 as the merge of `9eff4ec`, by the founder's session, on the user's word of that evening that each of the four waiting pieces is merged as it passes the founder's session's checks. The merge changes no file of the branch: `git diff 9eff4ec` against the merge is empty, so the tree that was checked is the tree on `main`.
+
+**The founder's session's own checks, on `9eff4ec`:**
+
+- Fourteen breaks, one at a time, each restored. Twelve through the close's own tests, the ledger's tests of the close and the tests of the registry, all caught: a month prepared while a command is at `auto`; a month prepared where agents are switched off; a month prepared again while steps wait; a step that was carried out not stopping the run; "needs a person" logged on every run; changed figures leaving a preparation "waiting"; a rejected step leaving it "waiting"; a month closing before an earlier one; a month closing with a bank account not reconciled; a month closing with books that do not tie; the sheet's difference adding the outstanding payments; an agent allowed to log its own preparation. Two through the page's tests, both caught: a manager offered **Approve**, and **Approve** offered for a preparation that is out of date.
+- The gate from a clean state, with `ANTHROPIC_API_KEY` exported empty: `make check` exit 0 in 1,431 seconds. `server tests: 2196 collected, 2167 passed side by side, 29 passed one after another`; 427 Vitest in 30 files; 33 Playwright and then 1 for the close desk; the tree unchanged after it.
+- `make check-prod`: exit 0 in 199 seconds, with 59 steps and the three loads gaining 25,790, 28 and 0 audit entries; and again on `main` after the merge.
+- `make check-years`, full: exit 0 in 1,673 seconds. Every association's 24 months and two years closed and verified, and the second run of `assoc-002` executed no command. The piece changes `server/world/replay.py` and `close_period.py`, which is why the full proof was run.
+- The edits to existing tests are counts brought to what the piece adds (59 steps for 55, eight tabs for seven, 22 routes for 21, nine control commands for eight, seven commands of the agents for six, one more command of the fixture) and the names of the new steps in the demo's tests. No assertion was taken out without its like put in its place.
+
+**Settled by the founder's session, of what the build left to decide:** the router's two lines stand; the comparison taken out of `preparation_state` stays out, since a test holds the fourth cause; a manager cannot approve a close, as the ledger's roles have it.
+
+**What stays open, for a later piece:** the close agent's runs are not on the Agents page, and each of the seven proposals of a close leads to the audit log from the Work page and not to the desk. `docs/specs/m4-5-1-close-desk.md` still describes the page with its own links and name line, which the piece that puts a header on every association's page takes away at its merge.
+
+`CLAUDE.md` takes the twelve places of "Text proposed for `CLAUDE.md`" with this merge.
