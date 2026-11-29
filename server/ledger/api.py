@@ -1732,13 +1732,14 @@ def general_ledger(
         return Status(404, _NOT_FOUND)
     complete = count <= MAX_REPORT_LINES
     # An account's row stands once for each of its lines: the first of each
-    # is kept, in the statement's order.
+    # is kept, in the statement's order. Past the limit the statement
+    # returned no line, so none is dropped here.
     accounts: dict[tuple[str, str], TrialBalanceRow] = {}
     lines: dict[tuple[str, str], list[EntryLineRow]] = {}
     for row in rows:
         key = (row.account.fund_code, row.account.code)
         accounts.setdefault(key, row.account)
-        if row.line is not None and complete:
+        if row.line is not None:
             lines.setdefault(key, []).append(row.line)
     # The figures are made by the function that makes the trial balance's.
     try:
