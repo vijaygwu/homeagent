@@ -983,6 +983,34 @@ function headLines(): (string | null)[] {
   ).map((line) => line.textContent);
 }
 
+/**
+ * The class of each row of a table's body and foot, by the text of the
+ * row's first cell. The style sheet draws a section's heading, a subtotal
+ * and a final total by these classes.
+ */
+function rowClasses(tableName: string): Record<string, string> {
+  const table = screen.getByRole("table", { name: tableName });
+  return Object.fromEntries(
+    Array.from(table.querySelectorAll("tbody tr, tfoot tr")).map((row) => [
+      row.firstElementChild?.textContent ?? "",
+      `${row.parentElement?.tagName} ${row.className}`.trim(),
+    ]),
+  );
+}
+
+/** Every table of the page is a sheet, and none carries the class a
+ * packet's tables are drawn by; the page's own section carries its class. */
+function expectSheets(count: number) {
+  const tables = screen.getAllByRole("table");
+  expect(tables).toHaveLength(count);
+  for (const table of tables) {
+    expect(table.className).toBe("sheet");
+  }
+  expect(
+    screen.getByRole("heading", { level: 1 }).parentElement?.className,
+  ).toBe("statements-page");
+}
+
 /** A link of the month, found in the page. */
 function monthLink(name: "Previous month" | "Next month"): HTMLElement {
   return screen.getByRole("link", { name });
@@ -1315,6 +1343,32 @@ test("the balance sheet says what its total is, has one verdict, and takes one f
   expect(verdict.nextElementSibling).toBeNull();
   expect(verdict.className).toBe("in-balance");
   expect(screen.getAllByText("In balance")).toHaveLength(1);
+  // Which rows are totals: a single rule stands above the four, and a
+  // double rule under the two that must agree, the total of the assets and
+  // the table's last row. An account's row and the two rows of results
+  // are plain rows.
+  expectSheets(1);
+  expect(rowClasses("Balance sheet")).toEqual({
+    Assets: "TBODY sheet-section",
+    "Operating cash": "TBODY",
+    "Assessments receivable": "TBODY",
+    "Reserve cash": "TBODY",
+    "Due from (to) operating fund": "TBODY",
+    "Total assets": "TBODY sheet-subtotal sheet-total",
+    Liabilities: "TBODY sheet-section",
+    "Accounts payable": "TBODY",
+    "Prepaid assessments": "TBODY",
+    "Due to (from) reserve fund": "TBODY",
+    "Accounts payable, reserve": "TBODY",
+    "Total liabilities": "TBODY sheet-subtotal",
+    "Fund balance": "TBODY sheet-section",
+    "Operating fund balance": "TBODY",
+    "Replacement fund balance": "TBODY",
+    "Results of earlier years": "TBODY",
+    "Net income, year to date": "TBODY",
+    "Fund balance, end of month": "TBODY sheet-subtotal",
+    "Total liabilities and fund balance": "TFOOT sheet-total",
+  });
   away(page);
 
   // One fund: its column and no column of totals, and no line about one.
@@ -1516,6 +1570,23 @@ test("the three other statements keep their shape", async () => {
     expect(within(section).getByRole("table", { name }), name).toBeTruthy();
     expect(within(section).queryByText(/with the books|In balance/)).toBeNull();
   }
+  // Which rows are totals: a single rule above the two totals of a fund,
+  // and a single and a double rule on its net income, in the table's foot.
+  expectSheets(2);
+  expect(rowClasses("Operating fund")).toEqual({
+    Assessments: "TBODY",
+    "Total revenue": "TBODY sheet-subtotal",
+    Landscaping: "TBODY",
+    Pool: "TBODY",
+    "Total expenses": "TBODY sheet-subtotal",
+    "Net income": "TFOOT sheet-total",
+  });
+  expect(rowClasses("Reserve fund")).toEqual({
+    "Reserve assessments": "TBODY",
+    "Total revenue": "TBODY sheet-subtotal",
+    "Total expenses": "TBODY sheet-subtotal",
+    "Net income": "TFOOT sheet-total",
+  });
   expect(document.querySelector(".table-card")).toBeNull();
   away(page);
 
@@ -1542,6 +1613,13 @@ test("the three other statements keep their shape", async () => {
     "Units that owe: 2. Units in credit: 1.",
   );
   expect(card.nextElementSibling?.textContent).toBe("Agrees with the books");
+  expectSheets(1);
+  expect(rowClasses("Owners' balances by age")).toEqual({
+    "101": "TBODY",
+    "102": "TBODY",
+    "103": "TBODY",
+    Total: "TFOOT sheet-total",
+  });
   away(page);
 
   // Vendors' bills by age: a section for each fund, its verdict inside it.
@@ -1559,6 +1637,11 @@ test("the three other statements keep their shape", async () => {
     within(fundSection("Reserve fund")).getByText("Nothing is owed.")
       .nextElementSibling?.textContent,
   ).toBe("Agrees with the books");
+  expectSheets(1);
+  expect(rowClasses("Operating fund")).toEqual({
+    "Acme Plumbing": "TBODY",
+    Total: "TFOOT sheet-total",
+  });
   away(page);
 
   // An actual and a budget the server may each send, whose difference a

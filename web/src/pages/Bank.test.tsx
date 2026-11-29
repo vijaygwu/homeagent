@@ -779,6 +779,24 @@ test("the reconciliation is a sum that ends in the difference the server sent", 
     "As of January 31, 2025",
     "Amounts in US dollars",
   ]);
+  // Which rows are totals: the adjusted bank balance is a subtotal of the
+  // table's body, with a single rule above its figure, and the difference
+  // the final total, in the table's foot, with a double rule under it. The
+  // style sheet draws both by these classes.
+  expect(
+    Array.from(
+      screen
+        .getByRole("table", { name: "Reconciliation" })
+        .querySelectorAll("tr"),
+    ).map((row) => [row.parentElement?.tagName, row.className]),
+  ).toEqual([
+    ["TBODY", ""],
+    ["TBODY", ""],
+    ["TBODY", ""],
+    ["TBODY", "sheet-subtotal"],
+    ["TBODY", ""],
+    ["TFOOT", "sheet-total"],
+  ]);
   expect(screen.getAllByText("Amounts in US dollars")).toHaveLength(1);
   expect(document.body.textContent).not.toMatch(/2025-01-31/);
   away(first);
@@ -943,6 +961,23 @@ test("three lists explain the sum, before the statement, each with its count, it
     "Bank lines not matched",
     "Statement",
   ]);
+  // Every table of the page is a sheet, and none carries the class a
+  // packet's tables are drawn by. Each ends in one row of totals, in its
+  // foot, and the page's own section carries the page's class.
+  for (const table of screen.getAllByRole("table")) {
+    const name = table.getAttribute("aria-label") ?? "";
+    expect(table.classList.contains("sheet"), name).toBe(true);
+    expect(table.classList.contains("statement"), name).toBe(false);
+    expect(
+      Array.from(table.querySelectorAll("tfoot tr")).map(
+        (row) => row.className,
+      ),
+      name,
+    ).toEqual(["sheet-total"]);
+  }
+  expect(
+    screen.getByRole("heading", { level: 1 }).parentElement?.className,
+  ).toBe("bank-page");
 
   // Two items: the count, the rows with the day in words and the days to
   // the month's last day, which is 0 for an item of that day, and the
@@ -1450,11 +1485,16 @@ test("the Trial balance, the Bank page and the Statements page choose a month th
 
 // protects=U6-14: on the Bank page money is written in one way: no cell of a figure holds a minus sign or a dollar sign, and every cell under a column of amounts holds a figure or a dash, but for the two kinds of cell the layout leaves empty: the cell of the other kind of a line of the bank, and the days of the row of totals;
 // fails_when=a figure's cell of the page holds a hyphen, a minus sign or a dollar sign, a zero is left as an empty cell under a column of amounts, or a cell holds anything but a figure, a dash or a count of days;
-// no_claim=requests are stubbed; one answer, with a negative difference, a line of each direction, unmatched lines and items in both lists; that the page names no other way of writing money is read from its source by money.test.ts.
+// no_claim=requests are stubbed; one answer, with a negative difference, a line of each direction, two unmatched lines that both went out, so that a total is nothing, and items in both lists; that the page names no other way of writing money is read from its source by money.test.ts.
 test("no figure of the Bank page has a minus sign or a dollar sign, and none is left empty", async () => {
   const answer = nothingMatched();
   answer.ledger_balance_cents = 146650;
   answer.difference_cents = -150;
+  // The deposit is matched: of the lines that are not, none came in.
+  const deposit = answer.statement?.lines[0];
+  if (deposit) {
+    deposit.matched = true;
+  }
   stubPage(() => json(200, answer));
   renderPage(`${PAGE}?period=2025-01`);
   expect((await screen.findByRole("alert")).textContent).toBe(
@@ -1466,7 +1506,7 @@ test("no figure of the Bank page has a minus sign or a dollar sign, and none is 
   // 6 of the sum, 3 and 2 of each row of the two lists and of their
   // totals, and 2 of each line and of each total of the two tables of
   // lines.
-  expect(cells).toHaveLength(6 + 3 * 2 + 2 * 2 + 4 * 2 + 4 * 2);
+  expect(cells).toHaveLength(6 + 3 * 2 + 2 * 2 + 3 * 2 + 4 * 2);
   for (const cell of cells) {
     expect(cell.textContent).not.toMatch(/[-\u2212$]/);
   }
@@ -1500,6 +1540,12 @@ test("no figure of the Bank page has a minus sign or a dollar sign, and none is 
       ).toHaveLength(1);
       expect(`${moneyIn}${moneyOut}`, name).toMatch(FIGURE);
     }
-    expect(footTexts(name)[0]?.slice(4), name).toEqual(["300.00", "140.00"]);
   }
+  // The totals hold both sums: of the two lines that are not matched
+  // nothing came in, which is a dash and no empty cell.
+  expect(footTexts("Bank lines not matched")[0]?.slice(4)).toEqual([
+    "\u2013",
+    "140.00",
+  ]);
+  expect(footTexts("Statement")[0]?.slice(4)).toEqual(["300.00", "140.00"]);
 });
