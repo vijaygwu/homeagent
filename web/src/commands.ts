@@ -148,7 +148,19 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record an owner's payment",
     done: "Recorded an owner's payment",
   },
+  record_vendor_insurance: {
+    proposed: "Record a vendor's insurance certificate",
+    done: "Recorded a vendor's insurance certificate",
+  },
   record_vendor_invoice: { proposed: "Record a bill", done: "Recorded a bill" },
+  record_vendor_license: {
+    proposed: "Record a vendor's license",
+    done: "Recorded a vendor's license",
+  },
+  record_vendor_tax_form: {
+    proposed: "Record a vendor's tax form",
+    done: "Recorded a vendor's tax form",
+  },
   reject_proposal: {
     proposed: "Reject a proposal",
     done: "Rejected a proposal",

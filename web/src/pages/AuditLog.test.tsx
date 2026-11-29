@@ -100,6 +100,9 @@ const ACTIONS: [string, string][] = [
   ["Record a drafted questionnaire", "log_questionnaire_draft"],
   ["Record a governing document", "record_document"],
   ["Record a prepared close", "log_close_preparation"],
+  ["Record a vendor's insurance certificate", "record_vendor_insurance"],
+  ["Record a vendor's license", "record_vendor_license"],
+  ["Record a vendor's tax form", "record_vendor_tax_form"],
   ["Record an owner's payment", "record_owner_payment"],
   ["Record the coding of an invoice email", "log_invoice_coding"],
   ["Reject a proposal", "reject_proposal"],
@@ -205,7 +208,7 @@ test("renders the loaded rows and the two filters", async () => {
     "Failed",
   ]);
   const commands = optionTexts("Action");
-  expect(commands).toHaveLength(49);
+  expect(commands).toHaveLength(52);
   expect(commands[0]).toBe("All");
   // Every command of the product by its proposed phrase, A to Z.
   expect(commands.slice(1)).toEqual(ACTIONS.map(([phrase]) => phrase));
@@ -399,7 +402,7 @@ test("an entry reads its phrase by how the call ended, with its name under it an
 });
 
 // protects=U3-5 and U3-11: the filter Action offers every command of the product in words, and the two filters ask the server with the values they always sent, so that the request of a choice is the one of today;
-// fails_when=a choice of Action sends its phrase or another command's name, the choices are not the 48 phrases A to Z after "All", a choice of Outcome reads as stored or sends its words, or "All" sends a value;
+// fails_when=a choice of Action sends its phrase or another command's name, the choices are not the 51 phrases A to Z after "All", a choice of Outcome reads as stored or sends its words, or "All" sends a value;
 // no_claim=the list is the table's and not what the log holds: a choice can find nothing. The server's own reading of the two parameters is the server's tests'.
 test("the choices of Action and of Outcome read in words and send the stored values", async () => {
   const { seen } = stubFetch({

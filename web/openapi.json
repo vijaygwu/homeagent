@@ -675,6 +675,18 @@
             "title": "Limit",
             "type": "integer"
           },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
           "status": {
             "anyOf": [
               {
@@ -1832,11 +1844,22 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "standing"
         ],
         "title": "BillVendorOut",
         "type": "object"
@@ -4350,6 +4373,49 @@
         "title": "Command_record_owner_payment_Response",
         "type": "object"
       },
+      "Command_record_vendor_insurance_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordVendorInsurancePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_vendor_insurance_Body",
+        "type": "object"
+      },
+      "Command_record_vendor_insurance_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordVendorInsuranceResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_vendor_insurance_Response",
+        "type": "object"
+      },
       "Command_record_vendor_invoice_Body": {
         "properties": {
           "idempotency_key": {
@@ -4391,6 +4457,92 @@
           "result"
         ],
         "title": "Command_record_vendor_invoice_Response",
+        "type": "object"
+      },
+      "Command_record_vendor_license_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordVendorLicensePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_vendor_license_Body",
+        "type": "object"
+      },
+      "Command_record_vendor_license_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordVendorLicenseResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_vendor_license_Response",
+        "type": "object"
+      },
+      "Command_record_vendor_tax_form_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordVendorTaxFormPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_vendor_tax_form_Body",
+        "type": "object"
+      },
+      "Command_record_vendor_tax_form_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordVendorTaxFormResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_vendor_tax_form_Response",
         "type": "object"
       },
       "Command_reject_proposal_Body": {
@@ -9695,6 +9847,65 @@
         "title": "RecordOwnerPaymentResult",
         "type": "object"
       },
+      "RecordVendorInsurancePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Carrier",
+            "type": "string"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "workers_compensation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "policy_number": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 ./-]{0,39}$",
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "kind",
+          "carrier",
+          "policy_number",
+          "expires_on"
+        ],
+        "title": "RecordVendorInsurancePayload",
+        "type": "object"
+      },
+      "RecordVendorInsuranceResult": {
+        "properties": {
+          "certificate_id": {
+            "format": "uuid",
+            "title": "Certificate Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "certificate_id"
+        ],
+        "title": "RecordVendorInsuranceResult",
+        "type": "object"
+      },
       "RecordVendorInvoicePayload": {
         "additionalProperties": false,
         "properties": {
@@ -9767,6 +9978,105 @@
           "entry_id"
         ],
         "title": "RecordVendorInvoiceResult",
+        "type": "object"
+      },
+      "RecordVendorLicensePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "issued_by": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Issued By",
+            "type": "string"
+          },
+          "license_number": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 ./-]{0,39}$",
+            "title": "License Number",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "license_number",
+          "issued_by",
+          "expires_on"
+        ],
+        "title": "RecordVendorLicensePayload",
+        "type": "object"
+      },
+      "RecordVendorLicenseResult": {
+        "properties": {
+          "license_id": {
+            "format": "uuid",
+            "title": "License Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "license_id"
+        ],
+        "title": "RecordVendorLicenseResult",
+        "type": "object"
+      },
+      "RecordVendorTaxFormPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          },
+          "tax_classification": {
+            "enum": [
+              "individual",
+              "c_corporation",
+              "s_corporation",
+              "partnership",
+              "trust_or_estate",
+              "limited_liability_company",
+              "other"
+            ],
+            "title": "Tax Classification",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "received_on",
+          "tax_classification"
+        ],
+        "title": "RecordVendorTaxFormPayload",
+        "type": "object"
+      },
+      "RecordVendorTaxFormResult": {
+        "properties": {
+          "tax_form_id": {
+            "format": "uuid",
+            "title": "Tax Form Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_form_id"
+        ],
+        "title": "RecordVendorTaxFormResult",
         "type": "object"
       },
       "RejectProposalPayload": {
@@ -11663,6 +11973,13 @@
             "title": "By Month",
             "type": "array"
           },
+          "by_year": {
+            "items": {
+              "$ref": "#/components/schemas/VendorYearOut"
+            },
+            "title": "By Year",
+            "type": "array"
+          },
           "email": {
             "anyOf": [
               {
@@ -11679,9 +11996,23 @@
             "title": "Id",
             "type": "string"
           },
+          "insurance": {
+            "items": {
+              "$ref": "#/components/schemas/VendorInsuranceOut"
+            },
+            "title": "Insurance",
+            "type": "array"
+          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
+          },
+          "licenses": {
+            "items": {
+              "$ref": "#/components/schemas/VendorLicenseOut"
+            },
+            "title": "Licenses",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -11697,6 +12028,23 @@
               }
             ],
             "title": "Phone"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorStandingDetailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tax_forms": {
+            "items": {
+              "$ref": "#/components/schemas/VendorTaxFormOut"
+            },
+            "title": "Tax Forms",
+            "type": "array"
           },
           "totals": {
             "$ref": "#/components/schemas/VendorTotalsOut"
@@ -11715,9 +12063,137 @@
           "is_active",
           "totals",
           "by_association",
-          "by_month"
+          "by_month",
+          "standing",
+          "tax_forms",
+          "insurance",
+          "licenses",
+          "by_year"
         ],
         "title": "VendorDetailOut",
+        "type": "object"
+      },
+      "VendorDetailParams": {
+        "properties": {
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "title": "VendorDetailParams",
+        "type": "object"
+      },
+      "VendorInsuranceOut": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "workers_compensation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "policy_number": {
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_force",
+                  "expiring",
+                  "expired",
+                  "replaced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "carrier",
+          "policy_number",
+          "expires_on",
+          "state"
+        ],
+        "title": "VendorInsuranceOut",
+        "type": "object"
+      },
+      "VendorLicenseOut": {
+        "properties": {
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issued_by": {
+            "title": "Issued By",
+            "type": "string"
+          },
+          "license_number": {
+            "title": "License Number",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_force",
+                  "expiring",
+                  "expired",
+                  "replaced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "id",
+          "license_number",
+          "issued_by",
+          "expires_on",
+          "state"
+        ],
+        "title": "VendorLicenseOut",
         "type": "object"
       },
       "VendorListOut": {
@@ -11747,6 +12223,16 @@
             "title": "Paid Cents",
             "type": "integer"
           },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "trade": {
             "title": "Trade",
             "type": "string"
@@ -11764,13 +12250,19 @@
           "bill_count",
           "billed_cents",
           "paid_cents",
-          "waiting_cents"
+          "waiting_cents",
+          "standing"
         ],
         "title": "VendorListOut",
         "type": "object"
       },
       "VendorListParams": {
         "properties": {
+          "attention": {
+            "default": false,
+            "title": "Attention",
+            "type": "boolean"
+          },
           "cursor": {
             "anyOf": [
               {
@@ -11788,6 +12280,18 @@
             "minimum": 1,
             "title": "Limit",
             "type": "integer"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
           },
           "q": {
             "anyOf": [
@@ -11855,6 +12359,147 @@
           "next_cursor"
         ],
         "title": "VendorPage",
+        "type": "object"
+      },
+      "VendorStandingDetailOut": {
+        "properties": {
+          "insured_through": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insured Through"
+          },
+          "licensed_through": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licensed Through"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "soon_days": {
+            "title": "Soon Days",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "no_tax_form",
+              "insurance_expired",
+              "license_expired",
+              "insurance_expiring",
+              "license_expiring",
+              "good"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tax_form_on_file": {
+            "title": "Tax Form On File",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "soon_days",
+          "on",
+          "tax_form_on_file",
+          "insured_through",
+          "licensed_through"
+        ],
+        "title": "VendorStandingDetailOut",
+        "type": "object"
+      },
+      "VendorStandingOut": {
+        "properties": {
+          "soon_days": {
+            "title": "Soon Days",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "no_tax_form",
+              "insurance_expired",
+              "license_expired",
+              "insurance_expiring",
+              "license_expiring",
+              "good"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "soon_days"
+        ],
+        "title": "VendorStandingOut",
+        "type": "object"
+      },
+      "VendorTaxFormOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "on_file",
+              "replaced"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tax_classification": {
+            "title": "Tax Classification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "received_on",
+          "tax_classification",
+          "state"
+        ],
+        "title": "VendorTaxFormOut",
+        "type": "object"
+      },
+      "VendorThresholdOut": {
+        "properties": {
+          "cents": {
+            "title": "Cents",
+            "type": "integer"
+          },
+          "read_in": {
+            "title": "Read In",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cents",
+          "read_in"
+        ],
+        "title": "VendorThresholdOut",
         "type": "object"
       },
       "VendorTotalsOut": {
@@ -11925,6 +12570,72 @@
           "days_to_pay"
         ],
         "title": "VendorTotalsOut",
+        "type": "object"
+      },
+      "VendorYearAssociationOut": {
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached"
+          }
+        },
+        "required": [
+          "association",
+          "paid_cents",
+          "reached"
+        ],
+        "title": "VendorYearAssociationOut",
+        "type": "object"
+      },
+      "VendorYearOut": {
+        "properties": {
+          "associations": {
+            "items": {
+              "$ref": "#/components/schemas/VendorYearAssociationOut"
+            },
+            "title": "Associations",
+            "type": "array"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorThresholdOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "threshold",
+          "associations",
+          "paid_cents"
+        ],
+        "title": "VendorYearOut",
         "type": "object"
       },
       "WeakPasswordOut": {
@@ -12513,7 +13224,7 @@
     },
     "/api/associations/{association_id}/bills": {
       "get": {
-        "description": "An association's vendor bills, newest invoice date first, each with\nits status, the account it is coded to, its approval and its payment,\none page at a time. `status=waiting` keeps the bills that are open or\napproved.",
+        "description": "An association's vendor bills, newest invoice date first, each with\nits status, the account it is coded to, its approval and its payment,\none page at a time. `status=waiting` keeps the bills that are open or\napproved. With `on`, each bill's vendor carries its standing on that\nday, which warns and blocks nothing.",
         "operationId": "ledger_api_list_bills",
         "parameters": [
           {
@@ -12574,6 +13285,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
             }
           }
         ],
@@ -16445,6 +17173,91 @@
         "summary": "Command Record Owner Payment"
       }
     },
+    "/api/commands/record_vendor_insurance": {
+      "post": {
+        "description": "Run the record_vendor_insurance command as the signed-in staff user.",
+        "operationId": "command_record_vendor_insurance",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_vendor_insurance_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_vendor_insurance_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Vendor Insurance"
+      }
+    },
     "/api/commands/record_vendor_invoice": {
       "post": {
         "description": "Run the record_vendor_invoice command as the signed-in staff user.",
@@ -16528,6 +17341,176 @@
           }
         ],
         "summary": "Command Record Vendor Invoice"
+      }
+    },
+    "/api/commands/record_vendor_license": {
+      "post": {
+        "description": "Run the record_vendor_license command as the signed-in staff user.",
+        "operationId": "command_record_vendor_license",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_vendor_license_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_vendor_license_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Vendor License"
+      }
+    },
+    "/api/commands/record_vendor_tax_form": {
+      "post": {
+        "description": "Run the record_vendor_tax_form command as the signed-in staff user.",
+        "operationId": "command_record_vendor_tax_form",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_vendor_tax_form_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_vendor_tax_form_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Vendor Tax Form"
       }
     },
     "/api/commands/reject_proposal": {
@@ -18216,7 +19199,7 @@
     },
     "/api/vendors": {
       "get": {
-        "description": "The company's vendors by name and then id, those with no bill among\nthem, each with what it was billed, one page at a time.",
+        "description": "The company's vendors by name and then id, those with no bill among\nthem, each with what it was billed, one page at a time. With `on`,\neach with its standing on that day; with `attention=true` as well,\nonly those that are not in good standing on it.",
         "operationId": "ledger_vendors_api_list_vendors",
         "parameters": [
           {
@@ -18264,6 +19247,33 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          },
+          {
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Attention",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -18298,7 +19308,7 @@
     },
     "/api/vendors/{vendor_id}": {
       "get": {
-        "description": "One vendor of the company: who it is, its eleven figures, five of\nthem for each association it has a bill in, and what it was billed and\npaid month by month.",
+        "description": "One vendor of the company: who it is, its eleven figures, five of\nthem for each association it has a bill in, what it was billed and\npaid month by month, what is on file for it, and what each association\npaid it in each calendar year against that year's threshold. With\n`on`, its standing on that day and the state of each certificate and\nlicense.",
         "operationId": "ledger_vendors_api_vendor_detail",
         "parameters": [
           {
@@ -18309,6 +19319,23 @@
               "format": "uuid",
               "title": "Vendor Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
             }
           }
         ],
