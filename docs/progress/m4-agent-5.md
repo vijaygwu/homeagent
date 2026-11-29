@@ -4,7 +4,7 @@ Spec: `docs/specs/m4-5-1-close-desk.md`. Branch: `m4-5-1-close-desk`, cut from `
 
 This piece calls no model. The worktree's `.env` holds no API key, `ANTHROPIC_API_KEY` was exported empty in every shell before every command, and nothing looked for a key. The piece has no golden file and no eval.
 
-**State: the piece is built and its tests pass. The gates from a clean state are recorded under "The gates" as they are run.** Nothing was pushed, merged or rebased.
+**State: the piece is built, and its three gates passed from a clean state at `7308d77`: `make check`, `make check-prod` and `make check-years SCALE=small JOBS=4`, each exit 0.** Nothing was pushed, merged or rebased.
 
 ## Steps
 
@@ -38,9 +38,9 @@ Each with the test or command that proves it. "Passes" means the test passed in 
 - **CD-11, `import_statements` and `seed_close_desk`: passes.** `test_close_desk_world.py`: `test_import_statements_takes_in_what_reconcile_month_takes_in`, `test_seed_close_desk_prepares_a_named_month_and_ends_well`, `test_seed_close_desk_logs_a_month_that_needs_a_person_once`.
 - **CD-12, the page: passes.** `web/src/pages/CloseDesk.test.tsx`, 30 cases in 15 tests, four of them tables of cases.
 - **CD-13, the shell: passes.** `web/src/shell/Shell.test.tsx` (the eight tabs in order at every route of an association, the route drawn in the shell with **Close** marked, and `ROUTES` holding it).
-- **CD-14, `make check`: see "The gates".** That the first run of the browser files reads nothing of the close desk is also held by `web/src/closeDeskFiles.test.ts`. Of the existing browser files two are changed: `git diff --stat beb450b -- web/e2e` names `zz-navigation.spec.ts` and `zz-small-window.spec.ts` and no other.
-- **CD-15, the demo: see "The gates"** for `make check-prod`; the small-world part passes in `server/agents/tests/test_close_demo.py::test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitors`.
-- **CD-16, `make check-years SCALE=small`: see "The gates".**
+- **CD-14, `make check`: passes.** Exit 0 from a clean state with its three new lines, leaving photographs `28` and `29` (see "The gates"). Its first run of the browser files ran the 17 spec files under `web/e2e/` and no other, 29 tests as on `main`; that it reads nothing of the close desk is also held by `web/src/closeDeskFiles.test.ts`. Of the existing browser files two are changed: `git diff --name-only beb450b -- web/e2e` names `zz-navigation.spec.ts` and `zz-small-window.spec.ts` and no other. The two generated files are the generated ones: `make check` regenerates them and fails on a difference.
+- **CD-15, the demo: passes.** `make check-prod` exit 0 with the four new steps and its new checks, the three loads gaining 25,790, 28 and 0 audit entries (see "The gates"); the small-world part passes in `server/agents/tests/test_close_demo.py::test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitors`.
+- **CD-16, `make check-years SCALE=small`: passes**, exit 0 in 176 seconds with four shards (see "The gates"). The full one is the founder's session's to run before the merge.
 
 ## Edits to existing tests
 
@@ -222,9 +222,42 @@ Not broken on purpose: the migration's checks, which a migrated database no long
 
 Every command ran with `ANTHROPIC_API_KEY` exported empty in its shell. For comparison, `main` at `beb450b` runs 2,030 server tests, 371 screen tests in 28 files and 29 browser tests, and leaves 23 photographs.
 
-**A first whole run, not from a clean state**, at `697ea25`, on a machine busy with other builds: `make check` exit 0 in 3,100 seconds. 2,084 server tests passed in 2,700 seconds; 405 screen tests passed in 30 files; the first run of the browser files, 29 passed; the close desk's own run, 1 passed; and the two scripts each ended well. `var/look/` then held the 23 photographs and `28` and `29`.
+**A first whole run, not from a clean state**, at `697ea25`, on a machine busy with other builds: `make check` exit 0 in 3,100 seconds. 2,084 server tests passed in 2,700 seconds; 405 screen tests passed in 30 files; the first run of the browser files, 29 passed; the close desk's own run, 1 passed; and the two scripts each ended well. `var/look/` then held the 23 photographs and `28` and `29`. After it, the desk's endpoint read over HTTP as an accountant gave `assoc-003` at February 2025, `no_statement`, with one preparation, and `assoc-001` at March 2025, `no_statement`, with none: what the spec's "What the founder should see" says of the two. That read was not made again after the run from a clean state, whose database `make check-years` then replaced.
 
-The gates from a clean state are recorded here when they have run: PENDING
+**From a clean state**, at `7308d77` with a clean working tree, one command after another:
+
+| Command | Exit | Time |
+|---|---|---|
+| `make down` | 0 | 3 seconds |
+| `git clean -Xdf -- server web` | 0 | under a second |
+| `docker compose --profile tools build --no-cache` | 0 | 88 seconds |
+| `make up` | 0 | 19 seconds |
+| `make check` | 0 | 3,568 seconds |
+
+What `make check` printed, in its order:
+
+- ruff "All checks passed!"; mypy "no issues found in 451 source files".
+- **2,084 server tests passed**, in 3,111 seconds: 54 more than `main`'s 2,030. 48 are the cases of the ten new test files; the other six are cases of existing tests that run once for each command, table or reference, and were not listed one by one.
+- Biome checked 101 files; **405 screen tests passed in 30 files**: 34 more than `main`'s 371, in two more files.
+- The first run of the browser files: **29 passed**, as on `main`, in 40 seconds. The files it ran are the 17 spec files under `web/e2e/` and no other, read from the run's own lines.
+- `scripts/check_close_desk.sh`: the replay of `assoc-003` through 2025-01-31, the budget, the two statements of 57 and 3 lines, then `assoc-003 2025-01: prepared as number 1, 7 steps proposed`; the seed run again printed `not prepared: it has a preparation whose steps wait for a person`.
+- The close desk's own browser file: **1 passed**, in 4 seconds.
+- `scripts/check_close_desk_closed.sh`: `verify_ledger` printed `assoc-003 2025-01: all 52 checks hold` and `verify_statements` `all 36 checks hold`; then `January 2025 of assoc-003 was closed by an accountant, who approved each of the seven steps`; the seed run again printed `not prepared: 2025-01 is not its earliest open month`.
+- `var/look/` then held 25 photographs: the 23, and `28` and `29`.
+
+**From the same commit, tree clean:**
+
+| Command | Exit | Time |
+|---|---|---|
+| `KEEP=1 make check-prod` | 0 | 262 seconds |
+| `make check-prod` | 0 | 253 seconds |
+| `make check-years SCALE=small JOBS=4` | 0 | 176 seconds |
+
+- `make check-prod`, both times: **the three loads gained 25,790, 28 and 0 audit entries.** Of the first load's, 670 are the four new steps': the 658 commands of the replay of `assoc-003`, the budget, the two statements, the agent, the seven proposals and the log. The second load's 28 are the matchings of the fourteen reconciled months, as before this piece; the four new steps add none to it. The database then held **eleven proposals that wait**; January 2025 of `assoc-003` open; one preparation, `prepared`, number 1, its seven proposals pending in the order of the steps; and no match, no reconciliation and no bank's item in that association's books. The browser's sign-in: 1 passed. After the plain run no container and no volume of `homeagent-m4-5-1-prod` was left, and the development project's three containers ran as before.
+- Between the two, the waiting desk was looked at on the stack the first run left up. See "The photographs".
+- `make check-years SCALE=small JOBS=4`: `4 shards: 3 associations, 72 months closed, 6 years closed, 144 statements reconciled, 3744 ledger checks, 2592 statement checks, 36 year-end checks, 12123 commands executed by the replays`; `the summary holds`; and `assoc-002` run again executed 0 commands.
+
+No timing check failed in any of these runs, so none was run a second time. The only commit after `7308d77` changes this file alone.
 
 ## One read of the desk's endpoint at full scale
 
@@ -250,11 +283,20 @@ At 390 by 844 the document is no wider than the window in every state (the scrat
 
 Three things were off and were fixed (`697ea25`): the step's number stood right-aligned in a wide column; at 390px a condition's words did not wrap, so its pill was cut off; and a photograph taken after a press at the page's foot drew the side navigation in the middle of the page.
 
+**The demo's desk on the production stack.** After `KEEP=1 make check-prod`, a scratch browser file run in the development project's `e2e` service signed in at the stack's published port as `accountant1@example.com`, opened **Close** of Gallagher Townhomes by its tab, and found the card "January 2025, preparation 1", "Waiting", with seven steps "Proposed" and both buttons. It pressed nothing of the desk: its one request that was not a GET was the sign-in. Its photograph, `var/scratch/look/prod-waiting.png`, is byte for byte photograph `28`. The plain `make check-prod` after it removed the stack.
+
 One thing is as it is: in a photograph of the whole page the side navigation is as tall as the window, 960px, and the page goes on beside nothing below it. That is the shell's navigation, which stays where the window is; the other photographs of the look are of the window alone and do not show it.
 
 ## Not verified
 
-PENDING
+- **`make check-years SCALE=full`** was not run. The spec leaves it to the founder's session before the merge, since `server/world/replay.py` and `close_period.py` change. The small one passed.
+- **The join with the three pieces built beside this one** was not tried: the lender piece's migration `0004`, on which this piece's `0005` or the other must be made to depend; `c1`'s row of links, its `RUN_KINDS` and its browser files; `g1`'s side-by-side tests, under which `test_close_real_commit.py` needs `serial`. Every count in this file is of this branch alone.
+- **The hosted demo** was not touched, deployed or looked at. What a release does with the four new steps was seen on the laptop's production stack and on the small world only.
+- **The time of a read of the desk** was measured once, by five reads on a busy machine, for one association and one month. Nothing holds it to a time, and no association with more than 60 statement lines in a month was read.
+- **The look** was judged from photographs of Chromium, at 1440 by 960 and 390 by 844 and under print media. No other browser, no screen reader and no real sheet of paper. The states other than waiting and closed were photographed with the endpoint answered by a scratch file, not by books brought to that state.
+- **The first load's gain before this piece**, 25,120, is this run's 25,790 less the 670 entries of the four steps. `make check-prod` was not run on `main` here.
+- **A break of the migration's checks, of the two scripts and of the desk's browser file** was not made (see "Deliberate breaks").
+- Of the specs the brief lists, `m1-4`, `m1-5` and `h2` were read by their headings and through the code they describe, and `m1-7` and `d1` in the parts this piece touches.
 
 ## Text proposed for `CLAUDE.md`
 
