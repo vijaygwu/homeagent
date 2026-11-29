@@ -585,6 +585,9 @@ def test_reading_the_associations_changes_nothing(world: World) -> None:
 
 # A statement that reads the bank's figures of one statement's month.
 FIGURES = "WITH cash AS"
+# A statement that reads one month of each association: `book_months` sends
+# two of them.
+MONTHS = 'SELECT DISTINCT ON ("ledger_period"."association_id")'
 
 
 @pytest.mark.django_db
@@ -594,10 +597,11 @@ def test_the_list_asks_no_more_with_more_associations(world: World) -> None:
     bank's figures are read once for each reconciled statement of an open
     month and for no other;
     fails_when=the list runs a statement for each association, reads the
-    bank's figures for a statement that is not reconciled or whose month
-    is closed, reads them more or less than once for a reconciled
-    statement of an open month, or runs another statement more with three
-    such statements than with none;
+    months of the books more than once, reads the invoice inbox, whose
+    emails belong to no association, reads the bank's figures for a
+    statement that is not reconciled or whose month is closed, reads them
+    more or less than once for a reconciled statement of an open month, or
+    runs another statement more with three such statements than with none;
     no_claim=the number is compared, not pinned. The company with none
     holds one statement of an open month that is not reconciled: with no
     statement of an open month at all, one statement fewer is sent, the
@@ -617,6 +621,13 @@ def test_the_list_asks_no_more_with_more_associations(world: World) -> None:
     # The fixture's one statement is reconciled and of a closed month: its
     # figures are not read.
     assert not any(FIGURES in sql for sql in with_thirty)
+    # No item of no association is counted: an invoice email belongs to
+    # none, and the list does not read the inbox.
+    assert not any('"inbound_email"' in sql for sql in with_thirty)
+    # The months are read once, for the list and for what waits alike: one
+    # statement for the earliest open month of every association and one
+    # for the latest closed.
+    assert len([sql for sql in with_thirty if MONTHS in sql]) == 2
 
     # A statement of an open month that is not reconciled: no figures.
     _, unreconciled = banked_books(world, "operating_cash")
