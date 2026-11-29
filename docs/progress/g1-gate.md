@@ -474,3 +474,16 @@ Merged into `main` on 2026-11-28 as `49c60bb`, from `baba121`, by the founder's 
 - The default stays 4 workers. All containers together read 2,885 MiB at their highest in the build's gate, of the 7.7 GiB Docker is given, so two gates at once fit and three come near the limit.
 
 `CLAUDE.md` takes the two rows of "The rows proposed for `CLAUDE.md`" with this merge, and the spec takes the amended collection line, the note on G1-13 and G1-18.
+
+## G1-13, run: the bar is not met
+
+The founder's session ran the build's own script, `var/g1-build/g13.sh`, on 2026-11-29 at 00:45, in the piece's worktree at `baba121`, from a clean state, with no other gate running. `docker ps` gave the same names before and after: this project's three containers and the three idle ones of the main checkout. Spec drafts were being read on the laptop at the time, which uses no container.
+
+- `make check`: exit 0 in 1,115 seconds; `server tests: 2085 collected, 2057 passed side by side, 28 passed one after another`; the tree clean after it.
+- The copies and their check: 1 second. `scripts/test_server.sh`: 762 seconds, of which 710 side by side and 42 one after another.
+- **The server's time is 763 seconds, against the bar of 606.** The criterion is not met.
+- Memory: all containers together read 2,818 MiB at their highest.
+
+What is so: the gate takes 19 to 21 minutes where it took 36 to 59, and the server's tests take about 12 to 14 minutes where they took 30 to 33 one after another. That is a gain of somewhat more than two, not the three the bar was set for. On `main` the suite has since grown to 2,223 tests, and a gate with nothing else running read 819 seconds for them.
+
+What is left to try, by a piece of its own: the 25 slowest tests, as the spec asks; and 6 workers on this laptop of 8 fast cores, which fits Docker's memory for one gate and not for two at once.
