@@ -1384,14 +1384,14 @@ test("the balance sheet says what its total is, has one verdict, and takes one f
   expect(alone.previousElementSibling?.className).toBe("table-card");
   expect(rowTexts("Balance sheet", "tbody")).toEqual([
     ["Assets"],
-    ["Reserve cash", "–"],
+    ["Reserve cash", "\u2013"],
     ["Due from (to) operating fund", "12,000.00"],
     ["Total assets", "12,000.00"],
     ["Liabilities"],
     ["Accounts payable, reserve", "14,500.00"],
     ["Total liabilities", "14,500.00"],
     ["Fund balance"],
-    ["Replacement fund balance", "–"],
+    ["Replacement fund balance", "\u2013"],
     ["Results of earlier years", "1,000.00"],
     ["Net income, year to date", "(3,500.00)"],
     ["Fund balance, end of month", "(2,500.00)"],
@@ -1430,16 +1430,16 @@ test("the balance sheet says what its total is, has one verdict, and takes one f
   const row = (name: string) => three.find((cells) => cells[0] === name);
   expect(row("Roads cash")).toEqual([
     "Roads cash",
-    "–",
-    "–",
+    "\u2013",
+    "\u2013",
     "2,500.00",
     "2,500.00",
   ]);
   expect(row("Operating cash")).toEqual([
     "Operating cash",
     "138,500.00",
-    "–",
-    "–",
+    "\u2013",
+    "\u2013",
     "138,500.00",
   ]);
   expect(row("Total assets")).toEqual([
@@ -1453,7 +1453,7 @@ test("the balance sheet says what its total is, has one verdict, and takes one f
     "Total liabilities",
     "17,200.00",
     "14,500.00",
-    "–",
+    "\u2013",
     "31,700.00",
   ]);
   expect(row("Net income, year to date")).toEqual([
@@ -1667,15 +1667,25 @@ test("the three other statements keep their shape", async () => {
 // fails_when=on one of the four statements a figure's cell holds a hyphen, a minus sign or a dollar sign, a zero is left as an empty cell, a cell holds anything but a figure or a dash, or, with no budget, a budget or a difference cell holds a figure or an actual is left empty;
 // no_claim=requests are stubbed; the answers of the tests above, which hold a negative and a zero in each statement but the vendors'; that the page names no other way of writing money is read from its source by money.test.ts.
 test("no figure of the Statements page has a minus sign or a dollar sign, and none is left empty", async () => {
-  const FIGURE = /^(–|\(?\d{1,3}(,\d{3})*\.\d{2}\)?)$/;
+  const FIGURE = /^(\u2013|\(?\d{1,3}(,\d{3})*\.\d{2}\)?)$/;
   /** Every figure's cell of the page: how many, after each was read. */
   const figures = (allowEmpty: (cell: Element) => boolean) => {
     const cells = Array.from(document.querySelectorAll("td.number"));
     for (const cell of cells) {
       const text = cell.textContent ?? "";
-      expect(text).not.toMatch(/[-−$]/);
+      expect(text).not.toMatch(/[-\u2212$]/);
       if (!(text === "" && allowEmpty(cell))) {
         expect(text).toMatch(FIGURE);
+      }
+      // A figure in parentheses holds its closing parenthesis in an
+      // element of its own, the last of the cell, which the style sheet
+      // hangs to the right of the column's edge; no other cell holds one.
+      const hung = Array.from(cell.querySelectorAll("span.hang"));
+      if (text.endsWith(")")) {
+        expect(hung.map((part) => part.textContent)).toEqual([")"]);
+        expect(cell.lastChild).toBe(hung[0]);
+      } else {
+        expect(hung).toEqual([]);
       }
     }
     // Every cell of a table's body and foot but the first of its row is a

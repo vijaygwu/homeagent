@@ -547,7 +547,7 @@ function sharedCents(text: string): number {
 /** The cents of a figure as the page's table writes it: a dash is
  * nothing, and a negative stands in parentheses. */
 function pageCents(text: string): number {
-  if (text === "–") {
+  if (text === "\u2013") {
     return 0;
   }
   expect(text).toMatch(/^\(?\d{1,3}(,\d{3})*\.\d{2}\)?$/);
@@ -634,7 +634,7 @@ test.each([
       expected.forEach((cents, at) => {
         if (cents === null) {
           // An account of another fund: a dash, and nothing else.
-          expect(cells[at], `${name}, fund ${at + 1}`).toBe("–");
+          expect(cells[at], `${name}, fund ${at + 1}`).toBe("\u2013");
           dashes += 1;
         } else {
           // The fund's own figure, as its own table holds it.

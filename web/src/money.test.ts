@@ -150,6 +150,15 @@ test("addCents adds whole cents and refuses what cannot be held exactly", () => 
   expect(() => addCents(LARGEST, LARGEST, -LARGEST)).toThrow(RangeError);
   // In another order the same three never pass above it.
   expect(addCents(LARGEST, -1, 1)).toBe(LARGEST);
+  // A term is held by itself, whatever the sum then comes to. A part of a
+  // cent added to the largest exact number is lost in the sum, which is
+  // again that number; and a term above the largest exact number can
+  // bring a sum to a number that fits. Neither is added.
+  expect(LARGEST + 0.4).toBe(LARGEST);
+  expect(() => addCents(LARGEST, 0.4)).toThrow(RangeError);
+  expect(Number.isSafeInteger(-5 + (LARGEST + 3))).toBe(true);
+  expect(() => addCents(-5, LARGEST + 3)).toThrow(RangeError);
+  expect(() => addCents(LARGEST + 3, -5)).toThrow(RangeError);
 });
 
 // protects=U6-14: the two money pages write money in one way: neither page, nor a file made for them, names the other pages' function, so that no amount of them is written with a minus sign or left empty for a zero;

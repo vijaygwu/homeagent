@@ -69,6 +69,22 @@ type Fund = {
   total_liabilities_and_fund_balance_cents: number;
 };
 
+type IncomeFigures = {
+  month_actual_cents: number;
+  month_budget_cents: number;
+  ytd_actual_cents: number;
+  ytd_budget_cents: number;
+  annual_budget_cents: number;
+};
+type IncomeFund = {
+  name: string;
+  revenue_accounts: (IncomeFigures & { name: string })[];
+  expense_accounts: (IncomeFigures & { name: string })[];
+  revenue: IncomeFigures;
+  expenses: IncomeFigures;
+  net: IncomeFigures;
+};
+
 /**
  * What the bank says of one account of the association for the month, from
  * the world's own events: the statement's two balances and its count of
@@ -505,8 +521,8 @@ test("the reconciliation of both accounts is a sum of the world's figures, with 
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// protects=U6-22: after `make check` the balance sheet of the first association for February 2025 is one table with the funds side by side: every account on a row of its name with the endpoint's amount in its own fund's column and a dash in the other's, the six other rows with each fund's figure, and the total column the two added; its rules are drawn over the figures alone; the tabs are links, so that a statement has an address and Back returns; and in a column a figure in parentheses ends where one without does;
-// fails_when=an account's amount stands in the other fund's column or in both, a figure differs from the endpoint's, a total across is not the two added, a rule is missing, too narrow, drawn across a row's label or under a row that is no final total, a press on a tab leads to another address or Back does not return, the address opened afresh does not mark its tab, the income statement's net income has no double rule, or the last digits of a column do not stand in one place;
+// protects=U6-22: after `make check` the balance sheet of the first association for February 2025 is one table with the funds side by side: every account on a row of its name with the endpoint's amount in its own fund's column and a dash in the other's, the six other rows with each fund's figure, and the total column the two added; its rules are drawn over the figures alone; the tabs are links, so that a statement has an address and Back returns; every row of the income statement holds the endpoint's figures, with each difference the actual less the budget; and in a column a figure in parentheses ends where one without does;
+// fails_when=an account's amount stands in the other fund's column or in both, a figure differs from the endpoint's, a total across is not the two added, a rule is missing, too narrow, drawn across a row's label or under a row that is no final total, a press on a tab leads to another address or Back does not return, the address opened afresh does not mark its tab, the income statement's net income has no double rule, a figure of the income statement differs from the endpoint's or a difference is not the actual less the budget, or the last digits of a column do not stand in one place;
 // no_claim=Chromium only; the admin; one association and one month; each fund's own figures are the endpoint's answer, which `verify_statements` holds to the second oracle; how the table looks is judged from the photographs.
 test("the balance sheet holds the funds side by side with a total, and a tab has an address", async ({
   page,
@@ -656,6 +672,69 @@ test("the balance sheet holds the funds side by side with a total, and a tab has
       `the income statement, ${fund.name}`,
     );
   }
+
+  // The income statement's figures: each row holds what the endpoint sends
+  // for the month and for the year so far, and each difference is the
+  // actual less the budget, worked out here a second time.
+  const answered = await ask<{ funds: IncomeFund[] }>(
+    page,
+    `/api${under}/income-statement?period=${PERIOD}`,
+  );
+  expect(answered.funds.map((fund) => fund.name)).toEqual(
+    funds.map((fund) => fund.name),
+  );
+  const expenses = new Map<string, string[]>();
+  for (const fund of answered.funds) {
+    const shown = new Map(
+      (
+        await cellsOf(page.getByRole("table", { name: fund.name, exact: true }))
+      ).map((row): [string, string[]] => [
+        row[0]?.text ?? "",
+        row.slice(1).map((cell) => cell.text),
+      ]),
+    );
+    const expected: [string, IncomeFigures][] = [
+      ...fund.revenue_accounts.map((account): [string, IncomeFigures] => [
+        account.name,
+        account,
+      ]),
+      ["Total revenue", fund.revenue],
+      ...fund.expense_accounts.map((account): [string, IncomeFigures] => [
+        account.name,
+        account,
+      ]),
+      ["Total expenses", fund.expenses],
+      ["Net income", fund.net],
+    ];
+    expect([...shown.keys()], fund.name).toEqual(
+      expected.map(([name]) => name),
+    );
+    for (const [name, figures] of expected) {
+      expect(shown.get(name), `${fund.name}: ${name}`).toEqual([
+        tableText(figures.month_actual_cents),
+        tableText(figures.month_budget_cents),
+        tableText(figures.month_actual_cents - figures.month_budget_cents),
+        tableText(figures.ytd_actual_cents),
+        tableText(figures.ytd_budget_cents),
+        tableText(figures.ytd_actual_cents - figures.ytd_budget_cents),
+        tableText(figures.annual_budget_cents),
+      ]);
+    }
+    expenses.set(fund.name, shown.get("Total expenses")?.slice(0, 3) ?? []);
+  }
+  // The month's expenses against their budget, as the spec gives them: the
+  // operating fund 0.20 under, in parentheses, and the reserve fund, which
+  // spent nothing, a dash against its budget.
+  expect(expenses.get("Operating fund")).toEqual([
+    "61,610.36",
+    "61,610.56",
+    "(0.20)",
+  ]);
+  expect(expenses.get("Reserve fund")).toEqual([
+    DASH,
+    "11,797.98",
+    "(11,797.98)",
+  ]);
 
   // In the operating fund's column of the month's differences, a figure
   // in parentheses and one without end at the same place: the closing

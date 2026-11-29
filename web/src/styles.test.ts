@@ -1173,6 +1173,14 @@ test("a sheet's totals have a single rule above and a double rule under, in the 
       [...subtotal.keys()].filter((name) => name.startsWith("border")),
     ).toEqual([]);
   }
+  // The closing parenthesis of a negative figure takes no room, on both
+  // pages, so that the last digit of a figure stands where its cell's text
+  // ends, whether or not the figure is in parentheses.
+  for (const page of ["bank-page", "statements-page"]) {
+    const hang = ruleOf(`.${page} .sheet .hang`);
+    expect(hang.get("display"), page).toBe("inline-block");
+    expect(hang.get("width"), page).toBe("0");
+  }
   // The wider border wins where two meet: every cell's own is 1px.
   expect(ruleOf("td").get("border-bottom")).toBe("1px solid var(--line-soft)");
   expect(ruleOf("tfoot td").get("border-top")).toBe("1px solid var(--line)");

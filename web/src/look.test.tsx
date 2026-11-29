@@ -1239,7 +1239,7 @@ test("the statements page says what the money pages give it, on each of its four
     "Next month",
     "Closed",
   ];
-  const DASH = "–";
+  const DASH = "\u2013";
 
   // The balance sheet.
   expect(await screen.findByText("In balance")).toBeTruthy();

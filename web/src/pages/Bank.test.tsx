@@ -1510,6 +1510,19 @@ test("no figure of the Bank page has a minus sign or a dollar sign, and none is 
   for (const cell of cells) {
     expect(cell.textContent).not.toMatch(/[-\u2212$]/);
   }
+  // A figure in parentheses holds its closing parenthesis in an element of
+  // its own, the last of the cell, which the style sheet hangs to the
+  // right of the column's edge; no other cell holds such an element.
+  for (const cell of cells) {
+    const hung = Array.from(cell.querySelectorAll("span.hang"));
+    if (cell.textContent?.endsWith(")")) {
+      expect(hung.map((part) => part.textContent)).toEqual([")"]);
+      expect(cell.lastChild).toBe(hung[0]);
+    } else {
+      expect(hung).toEqual([]);
+    }
+  }
+  expect(document.querySelectorAll("td.number span.hang")).toHaveLength(1);
   // The sum: every figure written out, the difference in parentheses.
   expect(summary().map((row) => row[1])).toEqual([
     "1,160.00",
