@@ -8,6 +8,7 @@ Not a test module. Nothing here sends anything.
 
 import json
 import threading
+from collections.abc import Callable
 
 import httpx2
 
@@ -26,12 +27,14 @@ PROJECT_ID = "0f6d2c1a-7b3e-4c5d-9a8b-1e2f3a4b5c6d"
 
 class StandInTracer:
     """Keeps the calls it is handed, counts the calls that could not be
-    noted and counts its closings. It sends nothing."""
+    noted and counts its closings. It sends nothing. `at_close`, when a
+    test hands one in, is called each time it is closed."""
 
-    def __init__(self) -> None:
+    def __init__(self, at_close: Callable[[], None] | None = None) -> None:
         self.calls: list[Call] = []
         self.missed_calls = 0
         self.closings = 0
+        self.at_close = at_close
 
     def record(self, call: Call) -> None:
         self.calls.append(call)
@@ -41,6 +44,8 @@ class StandInTracer:
 
     def close(self) -> None:
         self.closings += 1
+        if self.at_close is not None:
+            self.at_close()
 
 
 class RefusingTracer(StandInTracer):

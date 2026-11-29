@@ -699,8 +699,22 @@ class AnthropicStructuredModel:
             )
         started = time.time()
         began = time.monotonic()
-        parsed: Parsed | None = None
-        raised: BaseException | None = None
+
+        def note(parsed: Parsed | None, raised: BaseException | None) -> None:
+            self._note(
+                tracer,
+                traced,
+                purpose=purpose,
+                max_tokens=max_tokens,
+                system=system,
+                user=user,
+                effort=effort,
+                started=started,
+                seconds=time.monotonic() - began,
+                parsed=parsed,
+                raised=raised,
+            )
+
         try:
             parsed = self._call(
                 purpose=purpose,
@@ -710,48 +724,69 @@ class AnthropicStructuredModel:
                 effort=effort,
                 output_format=output_format,
             )
-            return parsed
         except BaseException as exc:
-            raised = exc
+            note(None, exc)
             raise
-        finally:
-            seconds = time.monotonic() - began
-            exchange = self._hooks.exchange
-            if exchange is not None:
-                # Noting never raises into a call: whatever building what is
-                # kept, or handing it over, raises is swallowed here, and
-                # the tracer counts one call that could not be noted.
-                noted = False
-                with contextlib.suppress(Exception):
-                    agent = traced()
-                    tracer.record(
-                        Call(
-                            attempt=exchange.attempt,
-                            agent=agent.name,
-                            prompt_version=agent.prompt_version,
-                            fixed_text_sha256=agent.fixed_text_sha256,
-                            model=self.model_id,
-                            max_tokens=max_tokens,
-                            effort=effort,
-                            purpose=dict(purpose),
-                            system=tuple(block["text"] for block in system),
-                            user=user,
-                            output=_output_json(parsed),
-                            no_output=None if parsed is None else parsed.no_output,
-                            error=None if raised is None else _error_text(raised),
-                            stop_reason=exchange.stop_reason,
-                            input_tokens=exchange.input_tokens,
-                            output_tokens=exchange.output_tokens,
-                            cache_read_tokens=exchange.cache_read_tokens,
-                            cache_write_tokens=exchange.cache_write_tokens,
-                            started=started,
-                            seconds=seconds,
-                        )
-                    )
-                    noted = True
-                if not noted:
-                    with contextlib.suppress(Exception):
-                        tracer.missed()
+        note(parsed, None)
+        return parsed
+
+    def _note(
+        self,
+        tracer: Tracer,
+        traced: Callable[[], TracedAgent],
+        *,
+        purpose: Mapping[str, str],
+        max_tokens: int,
+        system: list[TextBlockParam],
+        user: str,
+        effort: Effort,
+        started: float,
+        seconds: float,
+        parsed: Parsed | None,
+        raised: BaseException | None,
+    ) -> None:
+        """Hand the tracer the call that has just ended, if it was reserved:
+        what the event needs of it, as plain values copied now.
+
+        Noting never raises into a call. Building what is kept and handing
+        it over are inside one guard: whatever they raise is swallowed, and
+        the tracer counts one call that could not be noted."""
+        exchange = self._hooks.exchange
+        if exchange is None:
+            # Nothing was reserved: the guard refused the call, or its
+            # request was too large to send.
+            return
+        noted = False
+        with contextlib.suppress(Exception):
+            agent = traced()
+            tracer.record(
+                Call(
+                    attempt=exchange.attempt,
+                    agent=agent.name,
+                    prompt_version=agent.prompt_version,
+                    fixed_text_sha256=agent.fixed_text_sha256,
+                    model=self.model_id,
+                    max_tokens=max_tokens,
+                    effort=effort,
+                    purpose=dict(purpose),
+                    system=tuple(block["text"] for block in system),
+                    user=user,
+                    output=_output_json(parsed),
+                    no_output=None if parsed is None else parsed.no_output,
+                    error=None if raised is None else _error_text(raised),
+                    stop_reason=exchange.stop_reason,
+                    input_tokens=exchange.input_tokens,
+                    output_tokens=exchange.output_tokens,
+                    cache_read_tokens=exchange.cache_read_tokens,
+                    cache_write_tokens=exchange.cache_write_tokens,
+                    started=started,
+                    seconds=seconds,
+                )
+            )
+            noted = True
+        if not noted:
+            with contextlib.suppress(Exception):
+                tracer.missed()
 
     def _call(
         self,

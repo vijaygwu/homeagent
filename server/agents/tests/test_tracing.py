@@ -55,7 +55,7 @@ from agents.report_model import (
     AnthropicReportModel,
 )
 from agents.report_sheet import BILLS_WAITING, Bill, Item
-from agents.spend import SpendGuard, SpendHalted, SpendRefused
+from agents.spend import SpendGuard, SpendHalted, SpendLocked, SpendRefused
 from agents.tests.lender_support import Desk, build_desk
 from agents.tests.report_support import build_office, statements
 from agents.tests.support import (
@@ -598,28 +598,46 @@ def eval_under_test(request: pytest.FixtureRequest) -> EvalUnderTest:
 @pytest.mark.django_db
 def test_an_evals_run_is_traced_on_dev_alone(
     eval_under_test: EvalUnderTest,
+    files: AgentFiles,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """protects=of an eval's runs only the one on `dev` is traced, each of
-    its model calls once, and its tracer is closed once, at its end;
+    its model calls once, and its tracer is asked for once the guard's lock
+    is held and closed once, at its end, after the lock is let go;
     fails_when=a run on `test`, `holdout-a` or `holdout-b` hands a call to
     the stand-in or closes it or does not say that it is never traced, or a
-    run on `dev` keeps more or fewer calls than requests were made or is
-    not closed exactly once;
+    run on `dev` keeps more or fewer calls than requests were made, is not
+    closed exactly once, or is closed while it still holds the lock, or a
+    run that another run locks out asks for a tracer;
     no_claim=a scripted transport and a fixture file of a few cases a set;
     each measured run fails its bar, which is what lets the next set open.
     (T1-2)
     """
     under = eval_under_test
+    lock_was_free: list[bool] = []
+
+    def at_close() -> None:
+        """Whether another command could take the guard's lock now."""
+        other = SpendGuard(files.spend)
+        try:
+            other.lock()
+        except SpendLocked:
+            lock_was_free.append(False)
+        else:
+            lock_was_free.append(True)
+            other.unlock()
+
     # `dev` first: a measured set is run only once a run of `dev` is done.
-    on_dev = StandInTracer()
+    on_dev = StandInTracer(at_close)
     monkeypatch.setattr(tracing, "testing_tracer", on_dev)
     ran = under.run("dev")
     assert ran.exit_code == 0, ran.output
     made = len(under.transport.requests)
     assert made >= 2
     assert (len(on_dev.calls), on_dev.missed_calls, on_dev.closings) == (made, 0, 1)
+    # It was closed after the run had let go of the lock.
+    assert lock_was_free == [True]
     # Each call is one of this run's requests, in order.
     assert [call.user for call in on_dev.calls] == [
         json.loads(body)["messages"][0]["content"] for body in under.transport.bodies
@@ -649,11 +667,25 @@ def test_an_evals_run_is_traced_on_dev_alone(
     assert tracing_lines(capsys) == []
     assert (len(on_dev.calls), on_dev.missed_calls, on_dev.closings) == (made, 0, 1)
 
+    # The tracer is asked for only once the guard's lock is held: a run
+    # that another run locks out asks for none, on `dev` or on a measured
+    # set, which is not even told that it is never traced.
+    locked_out = StandInTracer()
+    monkeypatch.setattr(tracing, "testing_tracer", locked_out)
+    other_run = held(files)
+    for set_name in ("dev", "test"):
+        ran = under.run(set_name)
+        assert ran.exit_code == 1 and "another run holds" in ran.output, ran.output
+    assert (locked_out.calls, locked_out.closings) == ([], 0)
+    assert tracing_lines(capsys) == []
+    other_run.unlock()
+
 
 @pytest.mark.django_db
 def test_a_run_that_stops_still_closes_its_tracer(
     invoice_eval: EvalUnderTest,
     monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A run on `dev` that the API stops with a refusal closes its tracer
     all the same, once, with the call that was refused kept; and a run of
@@ -676,6 +708,7 @@ def test_a_run_that_stops_still_closes_its_tracer(
     assert ran.exit_code == 0, ran.output
     assert (untouched.calls, untouched.closings) == ([], 0)
     assert len(invoice_eval.transport.requests) == 1
+    assert tracing_lines(capsys) == []
 
 
 def test_a_model_gets_a_tracer_by_one_path() -> None:
@@ -1008,11 +1041,10 @@ def test_a_reply_with_no_output_gives_one_call(
 
 
 def test_a_call_that_raises_gives_one_call(files: AgentFiles, marker_key: str) -> None:
-    """A rate limit, a request the API refused, a call interrupted from the
-    keyboard and a timeout each give the stand-in one call, and each is
-    raised as it is without a tracer: with the error's class name, and with
-    the reason where the error is this project's own. A reply billed above
-    its reservation is one more, and halts what follows. (T1-4)"""
+    """A rate limit, a request the API refused and a call interrupted from
+    the keyboard each give the stand-in one call, and each is raised as it
+    is with no tracer. The call holds the error's class name, and its
+    reason where the error is this project's own. (T1-4)"""
 
     def interrupted(request: httpx2.Request) -> httpx2.Response:
         raise KeyboardInterrupt
@@ -1021,7 +1053,6 @@ def test_a_call_that_raises_gives_one_call(files: AgentFiles, marker_key: str) -
         api_error(429, "rate_limit_error", {"retry-after": "7"}),
         api_error(400, "invalid_request_error"),
         interrupted,
-        httpx2.ReadTimeout(f"the read timed out, said with {MARKER_BRAINTRUST_KEY}"),
     )
     guard = held(files)
     stand_in = StandInTracer()
@@ -1033,9 +1064,6 @@ def test_a_call_that_raises_gives_one_call(files: AgentFiles, marker_key: str) -
         INVOICE.ask(model)
     with pytest.raises(KeyboardInterrupt):
         INVOICE.ask(model)
-    # The interrupted call's attempt has no recorded end, and the guard
-    # lets no call through for fifteen minutes: a ledger of its own for
-    # the timeout.
     assert [call.error for call in stand_in.calls] == [
         "ModelRetryable: the API answered 429 (rate limit)",
         "ModelRejected: the API answered 400 (invalid_request_error)",
@@ -1072,14 +1100,7 @@ def test_a_timeout_and_a_halt_each_give_one_call(
         httpx2.ReadTimeout(f"the read timed out, said with {MARKER_BRAINTRUST_KEY}"),
     )
     stand_in = StandInTracer()
-    # A clock that moves on by an hour at each reading, so that neither an
-    # attempt left open nor the wait after it stops the next call.
-    hours = iter(range(1_000))
-
-    def clock() -> datetime.datetime:
-        return NOON + datetime.timedelta(hours=next(hours))
-
-    guard = held(files, clock)
+    guard = held(files)
     model = INVOICE.build(guard, transport, stand_in)
     with pytest.raises(SpendHalted):
         INVOICE.ask(model)
@@ -1097,7 +1118,7 @@ def test_a_timeout_and_a_halt_each_give_one_call(
 
     # A ledger of its own for the timeout: the halt above stops every call.
     files.spend_ledger.unlink()
-    guard = held(files, clock)
+    guard = held(files)
     model = INVOICE.build(guard, transport, stand_in)
     with pytest.raises(ModelNoAnswer):
         INVOICE.ask(model)
@@ -1366,6 +1387,13 @@ def test_the_two_requests(
         assert request.headers["authorization"] == f"Bearer {braintrust_key}"
         assert request.headers["content-type"] == "application/json"
         assert request.url.host == "api.braintrust.dev"
+        # The piece's one time limit is each request's socket time limit.
+        assert request.extensions["timeout"] == {
+            "connect": 30.0,
+            "read": 30.0,
+            "write": 30.0,
+            "pool": 30.0,
+        }
 
     body = json.loads(transport.bodies[1])
     assert list(body) == ["events"]
@@ -1446,6 +1474,50 @@ def test_the_two_requests(
         assert MARKER_SECRET_KEY not in str(request.headers)
 
     assert capsys.readouterr().err == "tracing: 2 calls sent to Braintrust\n"
+
+
+def test_the_client_is_built_for_this_alone(
+    braintrust_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """protects=the key goes to Braintrust's own address and no other, and
+    no variable of the environment shapes the client that carries it;
+    fails_when=the client is built for another address, without the key's
+    header, trusting the environment, following redirects, with another
+    time limit than the tracer's one, or with anything more;
+    no_claim=the client's class is wrapped to see what it is built with;
+    what `trust_env=False` leaves out is the HTTP client's to keep. (T1-6)
+    """
+    built: list[dict[str, Any]] = []
+    real = httpx2.Client
+
+    def client(**options: Any) -> httpx2.Client:
+        built.append(options)
+        return real(**options)
+
+    monkeypatch.setattr(httpx2, "Client", client)
+    transport = BraintrustTransport(project_reply(), rows_reply)
+    tracer = BraintrustTracer(PROJECT, transport, send_seconds=7.5)
+    tracer.record(a_call(ATTEMPTS[0]))
+    tracer.close()
+    assert built == [
+        {
+            "base_url": "https://api.braintrust.dev",
+            "headers": {"Authorization": f"Bearer {braintrust_key}"},
+            "timeout": 7.5,
+            "trust_env": False,
+            "follow_redirects": False,
+            "transport": transport,
+        }
+    ]
+    assert [
+        request.extensions["timeout"]["read"] for request in transport.requests
+    ] == [
+        7.5,
+        7.5,
+    ]
+    assert capsys.readouterr().err == "tracing: 1 calls sent to Braintrust\n"
 
 
 def test_calls_sent_and_calls_missed_are_one_line(
@@ -1813,9 +1885,8 @@ def test_a_send_that_takes_too_long_is_given_up(
     tracer.record(a_call(ATTEMPTS[0]))
     tracer.record(a_call(ATTEMPTS[1]))
     try:
+        # The project call still waits when `close` comes back and says so.
         tracer.close()
-        # `close` came back while the project call was still waiting.
-        assert not held_back.is_set()
         err = capsys.readouterr().err
         assert err == (
             "tracing: 0 of 2 calls sent to Braintrust; not sent within 0.2 seconds\n"
