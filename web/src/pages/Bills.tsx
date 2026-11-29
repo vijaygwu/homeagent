@@ -1,4 +1,8 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
@@ -7,6 +11,7 @@ import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
+import { WAITING_KEY } from "../shell/waiting";
 import { BILL, pillClass, standingState, UNPAID } from "../states";
 import { today } from "../today";
 import { amountText } from "./packetText";
@@ -1084,6 +1089,7 @@ export function Bills() {
 function BillsOf({ associationId }: { associationId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const session = useSession();
+  const queryClient = useQueryClient();
   const user = session.data ?? null;
   const filter = filterOf(searchParams.get("status"));
   // The ticked bills, and the filter they were ticked under: changing the
@@ -1162,9 +1168,14 @@ function BillsOf({ associationId }: { associationId: string }) {
     }
   }, [notice]);
 
-  /** Fetch every loaded page again; resolves to the bills then shown. */
+  /** Fetch every loaded page again; resolves to the bills then shown. A
+   * confirmation asks for this after a run of its commands and at no other
+   * time, so what waits has changed too: once the list was asked again,
+   * the count beside the side links is asked again, once for the run
+   * (docs/specs/u5-rows-that-name-the-thing.md). */
   async function refresh(): Promise<Bill[] | null> {
     const result = await bills.refetch();
+    void queryClient.invalidateQueries({ queryKey: WAITING_KEY });
     return result.isError || result.data === undefined
       ? null
       : result.data.pages.flatMap((page) => page?.items ?? []);
