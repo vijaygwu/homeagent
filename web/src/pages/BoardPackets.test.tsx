@@ -1755,7 +1755,7 @@ test("the list of what boards commonly review stands last, with its words, its l
 });
 
 // protects=B1-16: the list is for a closed month, the one the address names or else the latest: `period` of the address chooses it, the field puts the month in the address as a new step of the history and leaves every other parameter as it is, and a packet the page holds is not asked for again;
-// fails_when=`?period=2025-01` does not show January and its packet, an open month or a value that is no month shows anything but the latest closed month, a change of the field does not change the address, replaces the step of the history, takes `make` out or closes the form, the month's packet is not the one the line names, a month with no packet does not read "has no packet yet.", shows a third column or asks for a packet, or a packet that was read is read again when its month is chosen again;
+// fails_when=`?period=2025-01` does not show January and its packet, an open month or a value that is no month shows anything but the latest closed month, a change of the field does not change the address, replaces the step of the history, takes `make` out or closes the form, the month's packet is not the one the line names, a month with no packet does not read "has no packet yet.", shows a third column or asks for a packet, or a packet that was read is read again when its month is chosen again, or a packet its own page has read is asked for again by the list a person comes to from it, as it is where the list keeps a packet under a key of its own;
 // no_claim=requests are stubbed, and the history is the router's in memory.
 test("the list's month is the address's, and its field puts the month in the address", async () => {
   // January has a packet of its own; March is closed too, and has none.
@@ -1874,7 +1874,11 @@ test("the list's month is the address's, and its field puts the month in the add
   // With `make` in the address the form is open, and a change of the
   // field keeps `make` and leaves the form as it was.
   fetched = stubFetch(readRoutes(ITEMS, periods));
-  renderFrom("/work", `${PAGE}?make=2025-01`, staff("manager"));
+  const withForm = renderFrom(
+    "/work",
+    `${PAGE}?make=2025-01`,
+    staff("manager"),
+  );
   const month = (await screen.findByLabelText("Month")) as HTMLSelectElement;
   expect(month.value).toBe("2025-01");
   await listTable();
@@ -1892,6 +1896,31 @@ test("the list's month is the address's, and its field puts the month in the add
   await vi.waitFor(() => expect(place()).toBe(`${PAGE}?period=2025-02`));
   expect(listFor().value).toBe("2025-02");
   expect(fetched.seen().filter((call) => call.startsWith("POST"))).toEqual([]);
+  withForm.unmount();
+  queryClient.clear();
+
+  // A packet its own page has read is held under the key the list reads
+  // it by: a person who comes from that packet to the list of its month
+  // sees what it holds, and the packet is not asked for again.
+  fetched = stubFetch(readRoutes(ITEMS, periods));
+  renderPage(staff("manager"), `${PAGE}/${THIRD}`);
+  await screen.findByText(/^Version 2 of/);
+  expect(fetched.seen()).toEqual([`GET /api/board-packets/${THIRD}`]);
+  await userEvent.click(screen.getByRole("link", { name: "Board packets" }));
+  await listTable();
+  await userEvent.selectOptions(listFor(), "February 2025");
+  await vi.waitFor(() =>
+    expect(packetLine()).toBe("Latest packet: February 2025, version 2"),
+  );
+  expect(listColumns()).toHaveLength(3);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(fetched.seen().slice(1).sort()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+  ]);
 });
 
 // protects=B1-16 and packet rule 2: the list never says of a packet what was not read in it: of a packet whose content version it has no rule for it says so and shows no answer, and it says where a fund has no bank account behind its cash;
@@ -2128,7 +2157,7 @@ test("the list says when it loads and when a read failed, and the page above it 
 });
 
 // protects=B1-16: the list is drawn where the association has a closed month, to every role, and nowhere else: not while the page loads, when the page's own read failed, for no such association, with no ledger and with no closed month;
-// fails_when=the section is drawn, or one of its two reads is asked, while the page loads, after a read of the page failed, where the list of packets answers 404, for an association with no ledger or with no closed month; or a read-only person, a manager, an accountant or an admin is not shown it;
+// fails_when=the section is drawn, or one of its two reads is asked, while the page loads, with neither of its two reads back or with one of them back and the other on its way, after a read of the page failed, where the list of packets answers 404, for an association with no ledger or with no closed month; or a read-only person, a manager, an accountant or an admin is not shown it;
 // no_claim=requests are stubbed: a request with no route fails the test, so that a read of the list where it is not drawn would be seen.
 test("the list is drawn where a month is closed, to every role, and nowhere else", async () => {
   const noList = (state: string) => {
@@ -2147,6 +2176,18 @@ test("the list is drawn where a month is closed, to every role, and nowhere else
     [
       "loading",
       () => new Promise<Response>(() => {}),
+      () => new Promise<Response>(() => {}),
+      "Loading packets…",
+    ],
+    [
+      "loading, with the months known and the packets on their way",
+      () => new Promise<Response>(() => {}),
+      () => json(200, { items: PERIODS }),
+      "Loading packets…",
+    ],
+    [
+      "loading, with the packets known and the months on their way",
+      () => json(200, list()),
       () => new Promise<Response>(() => {}),
       "Loading packets…",
     ],
