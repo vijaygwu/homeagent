@@ -1041,6 +1041,12 @@ type Opened = {
 
 export function Bills() {
   const { associationId = "" } = useParams();
+  // What the page holds is one association's: its ticks, its confirmation
+  // and what it last said. Another association starts afresh.
+  return <BillsOf key={associationId} associationId={associationId} />;
+}
+
+function BillsOf({ associationId }: { associationId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const session = useSession();
   const user = session.data ?? null;

@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
@@ -279,6 +279,19 @@ async function confirm(name: string) {
   await press(confirmation(), name);
 }
 
+/**
+ * Press Escape with the keyboard on the confirmation's heading, where it
+ * is put when a confirmation opens. A key pressed while the keyboard is on
+ * a field that has since been disabled reaches no listener and shows
+ * nothing.
+ */
+async function pressEscape() {
+  const heading = within(confirmation()).getByRole("heading", { level: 2 });
+  heading.focus();
+  expect(document.activeElement).toBe(heading);
+  await userEvent.keyboard("{Escape}");
+}
+
 /** The cards of the cash accounts are shown: the balance was read. */
 async function balanceShown() {
   await within(confirmation()).findAllByText(/^Balance in the books on /);
@@ -378,19 +391,27 @@ async function billOf(request: Request): Promise<string> {
 // fails_when=a button or a tick box shows to the wrong role or on the wrong status, a role is not told what it may not do, or a refusal shows no message;
 // no_claim=requests are stubbed.
 test("test_bills_page_actions", async () => {
-  // Per role: the buttons on an open, an approved and a paid bill, whether
-  // each of the three rows has a tick box, and the line above the list.
+  // Per role: the buttons on an open bill, on a bill the manager of these
+  // tests approved, on one the system approved and on a paid one, whether
+  // each of the four rows has a tick box, and the line above the list.
+  const bySystem = bill(4, "approved", {
+    approval: {
+      approved_on: "2025-02-01",
+      by: { type: "system", id: null, email: null },
+    },
+  });
+  const listed = [OPEN, APPROVED, bySystem, PAID];
   const offered: Record<Role, string[][]> = {
-    admin: [["Approve"], ["Pay"], []],
-    manager: [["Approve"], [], []],
-    accountant: [["Approve"], ["Pay"], []],
-    read_only: [[], [], []],
+    admin: [["Approve"], ["Pay"], ["Pay"], []],
+    manager: [["Approve"], [], [], []],
+    accountant: [["Approve"], ["Pay"], ["Pay"], []],
+    read_only: [[], [], [], []],
   };
   const ticks: Record<Role, boolean[]> = {
-    admin: [true, true, false],
-    manager: [true, false, false],
-    accountant: [true, true, false],
-    read_only: [false, false, false],
+    admin: [true, true, true, false],
+    manager: [true, false, false, false],
+    accountant: [true, true, true, false],
+    read_only: [false, false, false, false],
   };
   const lines: Record<Role, string | null> = {
     admin: null,
@@ -400,13 +421,29 @@ test("test_bills_page_actions", async () => {
   };
   for (const role of ROLES) {
     stubFetch({
-      [LIST]: () => json(200, page([OPEN, APPROVED, PAID])),
-      [SUMMARY]: () => json(200, summaryOf([OPEN, APPROVED, PAID])),
+      [LIST]: () => json(200, page(listed)),
+      [SUMMARY]: () => json(200, summaryOf(listed)),
     });
     const view = renderPage(staff(role));
-    const rows = [await rowOf(OPEN), await rowOf(APPROVED), await rowOf(PAID)];
+    const rows = [
+      await rowOf(OPEN),
+      await rowOf(APPROVED),
+      await rowOf(bySystem),
+      await rowOf(PAID),
+    ];
     expect(rows.map(buttonsIn), role).toEqual(offered[role]);
-    expect(rows.map(statusOf)).toEqual(["Open", "Approved", "Paid"]);
+    // The last cell holds its button and no other word. A manager is told
+    // by the line above the list, also on a bill they approved themselves.
+    expect(
+      rows.map((row) => row.lastElementChild?.textContent ?? ""),
+      role,
+    ).toEqual(offered[role].map((names) => names.join("")));
+    expect(rows.map(statusOf)).toEqual([
+      "Open",
+      "Approved",
+      "Approved",
+      "Paid",
+    ]);
     expect(
       rows.map((row) => within(row).queryAllByRole("checkbox").length === 1),
       role,
@@ -416,7 +453,7 @@ test("test_bills_page_actions", async () => {
       screen.queryAllByRole("checkbox", { name: "Choose all" }),
     ).toHaveLength(role === "read_only" ? 0 : 1);
     expect(rows.map((row) => row.children.length)).toEqual(
-      role === "read_only" ? [9, 9, 9] : [10, 10, 10],
+      role === "read_only" ? [9, 9, 9, 9] : [10, 10, 10, 10],
     );
     const line = view.container.querySelector("p.bills-note");
     expect(line?.textContent ?? null, role).toBe(lines[role]);
@@ -1278,7 +1315,7 @@ test("after a lost answer the row waits for the list to be fetched again", async
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
-  await userEvent.keyboard("{Escape}");
+  await pressEscape();
   await settled();
   expect(isOpen()).toBe(true);
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(1);
@@ -1689,6 +1726,11 @@ test("approving asks first, for one bill and for several, and Cancel and Escape 
   ]);
   expect(sent.some((body) => "approved_on" in body.payload)).toBe(false);
   expect(sent[0]?.idempotency_key).not.toBe(sent[1]?.idempotency_key);
+  // Both were carried out: the confirmation closes, and the line says so
+  // in the words for an approval.
+  await vi.waitFor(() => expect(isOpen()).toBe(false));
+  const line = await screen.findByText("2 bills approved.");
+  expect(line.getAttribute("role")).toBe("status");
 });
 
 // --- U2-14: the confirmation to pay ----------------------------------------------------
@@ -2132,7 +2174,7 @@ test("several bills are sent one at a time, in the table's order", async () => {
   // second submit sends nothing, and Escape leaves the confirmation open.
   expect(within(confirmation()).getByText("Sending 1 of 3…")).toBeTruthy();
   fireEvent.submit(form);
-  await userEvent.keyboard("{Escape}");
+  await pressEscape();
   await settled();
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(1);
   expect(isOpen()).toBe(true);
@@ -2356,6 +2398,86 @@ test("a run that stops part of the way keeps what is left, each with its number"
   expect(sent[2]?.payload).toEqual(sent[1]?.payload);
   expect(sent[2]?.idempotency_key).toBe(sent[1]?.idempotency_key);
   expect(new Set(sent.map((body) => body.idempotency_key)).size).toBe(4);
+});
+
+// protects=U2-16 for approvals: a run of approvals stops at the first bill that is not carried out, says what was done and what was not in the words for an approval, and a second press sends the bill that stopped it under the key it had;
+// fails_when=a third approval is sent after the second was refused, the sentences are a payment's or miscount, a bill that was approved is sent again, an unchanged bill goes out under a new key, the balance of a cash account is asked for, or the line at the end miscounts;
+// no_claim=answers are stubbed; three open bills and a manager.
+test("a run of approvals that stops part of the way says so and is taken up again", async () => {
+  const state = { bills: [OPEN, bill(5, "open"), bill(6, "open")] };
+  let made = 0;
+  const { calls, seen } = stubFetch({
+    ...reads(() => state.bills),
+    [APPROVE]: async (request) => {
+      made += 1;
+      if (made === 2) {
+        return refusal(409, "approved_before_invoice");
+      }
+      const id = await billOf(request);
+      state.bills = state.bills.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "approved" as const,
+              approval: {
+                approved_on: "2025-02-01",
+                by: { ...BY_MANAGER, email: "manager2@alder.example.com" },
+              },
+            }
+          : item,
+      );
+      return executed(APPROVED_RESULT);
+    },
+  });
+  renderPage(staff("manager"));
+  await rowOf(OPEN);
+  await userEvent.click(screen.getByRole("checkbox", { name: "Choose all" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Approve 3 bills" }),
+  );
+  const before = seen().length;
+
+  await confirm("Record 3 approvals");
+
+  // Two commands were sent and no third.
+  const alert = await within(confirmation()).findByRole("alert");
+  expect(alert.textContent).toBe(
+    "1 of 3 bills was approved. LS-2025-005: A bill cannot be approved before its invoice date. 1 bill was not sent.",
+  );
+  await settled();
+  // A bill of the run was carried out: the list and the figures are asked
+  // again, and no balance, which an approval does not need.
+  expect(seen().slice(before)).toEqual([
+    `POST ${APPROVE_PATH}`,
+    `POST ${APPROVE_PATH}`,
+    WAITING,
+    SUMMARY,
+  ]);
+  // The confirmation holds the two that are still open.
+  expect(confirmedRows().map((row) => row[1])).toEqual([
+    "LS-2025-005",
+    "LS-2025-006",
+    "",
+  ]);
+  expect(
+    within(confirmation()).getByRole("heading", { level: 2 }).textContent,
+  ).toBe("Approve 2 bills");
+  expect(buttonsIn(confirmation())).toEqual(["Record 2 approvals", "Cancel"]);
+
+  // A second press sends the second bill under the key it had, and then
+  // the third.
+  await confirm("Record 2 approvals");
+  expect(await screen.findByText("3 bills approved.")).toBeTruthy();
+  expect(isOpen()).toBe(false);
+  const sent = await sentTo(calls, APPROVE_PATH);
+  expect(sent.map((body) => body.payload)).toEqual([
+    { bill_id: OPEN.id },
+    { bill_id: bill(5, "open").id },
+    { bill_id: bill(5, "open").id },
+    { bill_id: bill(6, "open").id },
+  ]);
+  expect(sent[2]?.idempotency_key).toBe(sent[1]?.idempotency_key);
+  expect(new Set(sent.map((body) => body.idempotency_key)).size).toBe(3);
 });
 
 // protects=U2-16: a bill that stopped a run and is sent again with another day is another submission, with a key of its own; and when the person changes the first check number, the bills left are numbered from it by their place;
@@ -2604,7 +2726,7 @@ test("after no answer and a list that cannot be asked again, several bills wait 
   }) as HTMLButtonElement;
   expect(submit.disabled).toBe(true);
   fireEvent.submit(submit.closest("form") as HTMLFormElement);
-  await userEvent.keyboard("{Escape}");
+  await pressEscape();
   await settled();
   expect(isOpen()).toBe(true);
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(1);
@@ -2627,4 +2749,57 @@ test("after no answer and a list that cannot be asked again, several bills wait 
   const sent = await sentTo(calls, PAY_PATH);
   expect(sent[1]?.payload).toEqual(sent[0]?.payload);
   expect(sent[1]?.idempotency_key).toBe(sent[0]?.idempotency_key);
+});
+
+// protects=what the page holds is one association's: a confirmation opened for the bills of one association, and the ticks made there, are not carried to another association shown at the same route;
+// fails_when=a confirmation is still open, or a tick still counted, once the route shows another association's bills;
+// no_claim=answers are stubbed; the page is taken from one association to the other by a link the test puts beside it, as the browser's history can take it.
+test("another association starts afresh, with no confirmation and no tick carried over", async () => {
+  const otherId = "01960000-0000-7000-8000-0000000000a2";
+  const otherList = `GET /api/associations/${otherId}/bills`;
+  const theirs = bill(7, "approved");
+  stubFetch({
+    ...reads(() => [OPEN, APPROVED]),
+    [otherList]: () => json(200, page([theirs])),
+    [`${otherList}/summary`]: () => json(200, summaryOf([theirs])),
+  });
+  queryClient.setQueryData(SESSION_KEY, staff("accountant"));
+  renderAt(
+    PAGE,
+    <Routes>
+      <Route
+        path="/associations/:associationId/bills"
+        element={
+          <>
+            <Link to={`/associations/${otherId}/bills`}>
+              Another association
+            </Link>
+            <Bills />
+          </>
+        }
+      />
+    </Routes>,
+  );
+  await rowOf(OPEN);
+  await userEvent.click(screen.getByRole("checkbox", { name: "Choose all" }));
+  await userEvent.click(screen.getByRole("button", { name: "Pay 1 bill" }));
+  expect(isOpen()).toBe(true);
+
+  await userEvent.click(
+    screen.getByRole("link", { name: "Another association" }),
+  );
+
+  // The other association's list, with nothing open and nothing ticked.
+  await rowOf(theirs);
+  expect(isOpen()).toBe(false);
+  expect(
+    (screen.getAllByRole("checkbox") as HTMLInputElement[]).map(
+      (box) => box.checked,
+    ),
+  ).toEqual([false, false]);
+  expect(
+    buttonsIn(
+      screen.getByLabelText("Status").closest(".filters") as HTMLElement,
+    ),
+  ).toEqual([]);
 });

@@ -105,10 +105,11 @@ function AccountEntries({ associationId, period, account }: EntriesProps) {
       <button
         type="button"
         onClick={() =>
-          // With pages already shown, the page that failed is asked again.
-          entries.data === undefined
-            ? entries.refetch()
-            : entries.fetchNextPage()
+          // A further page that failed is asked for again; anything else
+          // that failed asks the entries again.
+          entries.isFetchNextPageError
+            ? entries.fetchNextPage()
+            : entries.refetch()
         }
       >
         Try again

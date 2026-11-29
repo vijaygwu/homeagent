@@ -1070,3 +1070,59 @@ test("the entries say when they load, are none or failed, and another month clos
     ),
   );
 });
+
+// protects=U2-19: when a further page of an account's entries could not be read, the entries already shown stay, the page says so in the place of Load more, and Try again asks for that page again;
+// fails_when=the entries shown are lost, Load more stands beside the failure, or Try again asks for the first page or for nothing;
+// no_claim=answers are stubbed; one account of one month, whose second page fails once.
+test("a further page of entries that failed is asked for again with its cursor", async () => {
+  let furtherAsked = 0;
+  const { seen } = stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: () => json(200, firstMonth("2025-02", true)),
+    [entriesRoute("1000")]: (request) => {
+      if (new URL(request.url).searchParams.get("cursor") !== "after-one") {
+        return json(200, {
+          items: [entry(1, { debit_cents: 100 })],
+          next_cursor: "after-one",
+        });
+      }
+      furtherAsked += 1;
+      return furtherAsked === 1
+        ? json(500, { detail: "figure too large" })
+        : json(200, {
+            items: [entry(2, { credit_cents: 200 })],
+            next_cursor: null,
+          });
+    },
+  });
+  renderPage();
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  await userEvent.click(nameButton("Operating cash"));
+  const entries = await screen.findByRole("table", {
+    name: "Entries of 1000 Operating cash",
+  });
+  const card = entries.closest("td") as HTMLElement;
+  await userEvent.click(
+    within(card).getByRole("button", { name: "Load more" }),
+  );
+
+  // The entries shown stay, and the failure stands where Load more stood.
+  const alert = await within(card).findByRole("alert");
+  expect(alert.textContent).toBe("Could not load the entries. Try again");
+  expect(entryRows("Entries of 1000 Operating cash")).toHaveLength(1);
+  expect(within(card).queryByRole("button", { name: "Load more" })).toBeNull();
+
+  // Try again asks for the page that failed, and for no other.
+  const before = seen().length;
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Try again" }),
+  );
+  await vi.waitFor(() =>
+    expect(entryRows("Entries of 1000 Operating cash")).toHaveLength(2),
+  );
+  expect(seen().slice(before)).toEqual([
+    `${entriesRoute("1000")}?period=2025-02&limit=50&cursor=after-one`,
+  ]);
+  expect(within(card).queryByRole("alert")).toBeNull();
+  expect(within(card).queryByRole("button", { name: "Load more" })).toBeNull();
+});
