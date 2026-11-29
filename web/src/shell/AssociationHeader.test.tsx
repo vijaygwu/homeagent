@@ -7,8 +7,11 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { queryClient } from "../api/client";
 import type { components } from "../api/schema";
+import listSource from "../pages/Associations.tsx?raw";
 import { json, renderAt, stubFetch } from "../test/helpers";
 import { AssociationHeader, associationHeaderKey } from "./AssociationHeader";
+import headerSource from "./AssociationHeader.tsx?raw";
+import marksSource from "./marks.tsx?raw";
 
 type AssociationInView = components["schemas"]["AssociationInViewOut"];
 
@@ -342,3 +345,28 @@ test("invalidating the header's key asks again", async () => {
   );
   expect(seen()).toHaveLength(2);
 });
+
+// protects=the look rules and rule 5 of the spec, for the header and the list: neither writes a colour or a style of its own, names another origin, or sets what the server sends as HTML, and the arrow of a sorted column is drawn in the code with no text in it;
+// fails_when=a source holds an inline style, a colour, an address of another host, an element that loads something, or sets HTML;
+// no_claim=the sources are read as text; the style sheet's own rules are held by its tests, and that a name with markup is shown as text by the tests of the header and of the list.
+test.each([
+  ["AssociationHeader.tsx", headerSource],
+  ["Associations.tsx", listSource],
+  ["marks.tsx", marksSource],
+])(
+  "%s writes no colour, names no other origin and sets no HTML",
+  (_, source) => {
+    expect(source.length).toBeGreaterThan(1000);
+    expect(source.match(/\bstyle\s*=/g)).toBeNull();
+    expect(source.match(/#[0-9a-f]{3,8}\b/gi)).toBeNull();
+    expect(source.match(/\b(rgba?|hsla?)\s*\(/gi)).toBeNull();
+    expect(source.match(/\b(fill|stroke|color)\s*=/g)).toBeNull();
+    expect(source.match(/https?:|\/\/[a-z0-9.-]+\.[a-z]{2,}/gi)).toBeNull();
+    expect(
+      source.match(/dangerouslySetInnerHTML|innerHTML|outerHTML/g),
+    ).toBeNull();
+    expect(
+      source.match(/<img\b|<link\b|<script\b|<iframe\b|@import|url\(/g),
+    ).toBeNull();
+  },
+);
