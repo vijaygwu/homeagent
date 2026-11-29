@@ -13,6 +13,7 @@ The build called no model and sent nothing to Braintrust. The worktree's `.env` 
 - 2026-11-28: The noting moved into a method of its own, `_note`, so that `_parse` keeps no reference to an error after a call. Three things the spec says and no break of its list tried were given a test: the tracer is closed after the lock is let go, a run locked out by another asks for no tracer, and the client is built with `trust_env=False`, no redirects and the tracer's one time limit. Commit `6031f14`.
 - 2026-11-28: The deliberate breaks, 27 of them. See "Deliberate breaks".
 - 2026-11-28: The gate from a clean state and `make check-prod`. See "The gates".
+- 2026-11-28: The founder's session asked for a join with `main` at `6961723`, which holds the round of repairs and the gate that runs the server's tests side by side. The merge was refused by the permission check of the session this build runs in, and was not made. The tracing tests were made safe for that gate meanwhile. Commit `379571e`. See "The join with `main`: asked for, and not made".
 
 ## Edits to existing tests
 
@@ -75,6 +76,37 @@ What `make check` counted: ruff and the formatter's check clean over 435 files, 
 T1-10's command, `git diff --stat 2a9592b`, names 16 paths, each one of the spec's table: `.env.example`, `docker-compose.yml`, `docs/decision-logs/0054-t1-choices.md`, `docs/progress/t1-traces.md`, `server/agents/evalrun.py`, `lender_eval.py`, `model.py`, `questionnaire_model.py`, `report_eval.py`, `report_model.py`, `tracing.py`, `server/agents/tests/conftest.py`, `test_tracing.py`, `tracing_support.py`, `server/homeagent/settings.py` and `server/homeagent/tests/test_settings.py`. No dependency changed: `server/pyproject.toml`, `server/uv.lock` and the Dockerfiles are not among them.
 
 The laptop was busy with other builds throughout: its load average was about 8 during the suite's first run and about 9 to 10 after the gates. No check failed for want of time, so none was run a second time.
+
+## The join with `main`: asked for, and not made
+
+The founder's session asked for `git merge main` into this branch, with `main` at `6961723`, and then for `make types` and both gates on the joined tree. The build's first rules said not to merge, and the permission check of the session the build runs in refused the command. The build did not try another way to the same end. **The branch is not joined, and nothing below was run on a joined tree.**
+
+What was read, from git's objects and not from another checkout: the rows `make test` and `make check` of `CLAUDE.md` on `main`, `server/homeagent/tests/test_gate.py` and what `main` changed in `server/conftest.py`. `git diff --name-only HEAD...main` names 55 files, and none of them is one this piece changes, so the merge should meet no conflict.
+
+The tracing tests against the gate's four rules, as read:
+
+- **The one-second check.** No tracing test asserts that a thread is still blocked after a time, and none uses the constant or a helper the gate looks for. None needs the marker `serial`.
+- **One kind of test in a file.** `test_tracing.py` holds tests that are rolled back and tests that reach no database, and none that commits: none takes `django_db_blocker` or a real transaction.
+- **No test is skipped.**
+- **Safe beside other workers.** Four tests were changed for it, in commit `379571e`, and one was added. No code changed.
+
+The tests that start the tracer's daemon thread, and why each is safe when other workers starve it:
+
+| Test | Why it is safe |
+|---|---|
+| `test_the_two_requests`, `test_calls_sent_and_calls_missed_are_one_line`, `test_nothing_is_sent_before_the_close_and_it_is_sent_on_a_daemon_thread`, `test_calls_that_do_not_fit_one_request_go_out_in_several`, `test_the_text_of_a_refusal_is_cut_after_the_key_is_taken_out`, and the 16 cases of `test_a_failure_is_said_once_and_stays_there` | The thread answers from canned replies and `close` waits thirty seconds for it. A thread that missed thirty seconds would fail the test loudly, with the line `not sent within 30 seconds`, and could not pass it. It is the limit `test_gate.py` itself gives a thread. |
+| `test_the_client_is_built_for_this_alone` | The same, with a limit of 45 seconds handed in. It was 7.5. |
+| `test_a_send_that_takes_too_long_is_given_up` | It no longer needs the thread to have started its request within 0.2 seconds. The send cannot end within the limit, since its first request waits on an event the test holds, so `close` always gives up; and the test then takes a thread that had started the project call and one that had not: at most one request, and never the insert. |
+| `test_a_thread_too_slow_to_start_its_first_request_starts_none` (new) | The other order, made by the test and not by the machine: the thread is held where it builds its client until `close` has come back, and must then start no request. |
+| `test_a_thread_that_cannot_be_started_is_a_failure_said_once` | It starts no thread. Its stand-in is now put in `agents/tracing.py` alone; before, it replaced `threading.Thread.start` for the whole process, where a worker's own thread could have met it. |
+
+Two waits with a limit remain, and each fails loudly if it is missed and cannot pass wrongly: the thirty seconds the two give-up tests allow the thread to end once they have let it go, and the twenty seconds of the transport's own wait in the first of them, which the spec asks for. A test thread starved for twenty seconds between `close` coming back and the event being set changes nothing: the thread then finds that `close` has given up.
+
+`test_nothing_is_sent_before_the_close_and_it_is_sent_on_a_daemon_thread` also counted the process's threads before and after three calls were kept. A worker of the side-by-side run has threads of its own, so it now looks for the tracer's thread by its name.
+
+Checked after these changes, on this branch, one after another: ruff, the formatter and mypy clean, and the 70 tests of `test_tracing.py` and `test_settings.py` passed. Breaks 9, 10, 11 and 20 were tried again and were caught by the changed tests; break 11 is now caught by both give-up tests. **Not run: the gate side by side, `make types` on a joined tree, `make check` and `make check-prod` after `379571e`.** The gates recorded above are those of `409feaa`, before these test changes and before any join.
+
+To finish the join, someone with the founder's word runs `git merge main` in this worktree. The steps after it are the ones asked for: `make types`, then the gate from a clean state, and the line `server tests: N collected, …`, which should count 57 more than `main`'s 2,085: the 56 of `test_tracing.py` and the one of `test_settings.py`.
 
 ## Deliberate breaks
 
