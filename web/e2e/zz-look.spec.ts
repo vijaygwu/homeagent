@@ -1633,6 +1633,9 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   await expect(
     main.locator(".table-card").nth(2).locator("tbody tr td:nth-child(2)"),
   ).toHaveText(["37,864.86", "9,120.50"]);
+  // Each photograph of this test waits for the three counts of the side
+  // links, which come by a reading of their own, so that it shows them.
+  await expect(side.locator(".place-count")).toHaveCount(3);
   await photographWhole(page, "56-work-things");
   await page.unrouteAll({ behavior: "wait" });
 
@@ -1642,6 +1645,7 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   await expect(heading("Invoice inbox")).toBeVisible();
   await expect(main.locator("table.emails tbody tr")).toHaveCount(3);
   await expect(main.locator("table.emails p.row-reason")).toHaveCount(2);
+  await expect(side.locator(".place-count")).toHaveCount(3);
   await photograph(page, "57-inbox-rows");
 
   // The agents' runs of the world, each with its detail.
@@ -1649,6 +1653,7 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   await expect(heading("Agents")).toBeVisible();
   await expect(main.locator("table.runs tbody tr")).toHaveCount(5);
   await expect(main.locator("table.runs thead th").nth(3)).toHaveText("Detail");
+  await expect(side.locator(".place-count")).toHaveCount(3);
   await photograph(page, "58-agents-detail");
 
   // The Board packets page of `assoc-001`, with its two readings answered
@@ -1714,6 +1719,7 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
     main.getByRole("table", { name: "Board packets" }).locator("tbody tr"),
   ).toHaveCount(4);
   await expect(main.locator("td.no-packet")).toHaveText("No packet yet");
+  await expect(side.locator(".place-count")).toHaveCount(3);
   await photograph(page, "59-packets-months");
   await page.unrouteAll({ behavior: "wait" });
 
@@ -1728,6 +1734,7 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
     .selectOption({ label: "Match a bank statement by rule" });
   await expect(main.locator("table.audit tbody tr")).toHaveCount(8);
   await expect(main.locator("table.audit tbody a.row-link")).toHaveCount(8);
+  await expect(side.locator(".place-count")).toHaveCount(3);
   await photograph(page, "60-audit-log-what");
 
   // Work of the world on a telephone, with the row of links and its
