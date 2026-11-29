@@ -68,12 +68,19 @@ Each item is a place where the spec is silent, leaves the choice to the builder,
 36. **CD-10 writes its own small world.** The fixtures that share one are in `server/world/tests/`, and the spec places CD-10 in `server/agents/tests/`.
 37. **Two listing tests were renamed for their new counts**, as the board report's piece renamed them: `test_control_commands_are_the_nine_named` and `test_registry_holds_exactly_the_seven_agent_commands`.
 
+### After the deliberate breaks and the photographs
+
+38. **`preparation_state` makes three comparisons for the spec's four causes of "out of date"**: the month, the hash and the pending steps. A sheet that is not `ready` gives no step, and a card that is looked at here has at least one step pending, so the comparison of the steps already makes it `changed`. A comparison of the readiness by itself was written first; taking it out changed no answer, so no test could hold it, and it was removed. `test_each_cause_of_out_of_date_alone` hands the rule each cause alone, a sheet that is not ready among them.
+39. **A screen test holds where the desk's browser file stands**: `web/src/closeDeskFiles.test.ts` reads that no file under `web/e2e/` names the close desk's address, that `web/e2e-close/` holds the one file, that `web/playwright.close.config.ts` changes `testDir` and nothing else, and that `make check` runs the first script, the desk's file and the second script in that order after the first run of the browser files. CD-14 asks that the first run reads nothing of the desk; the gate shows it once, and this test fails when someone moves the file.
+40. **Three things the photographs showed.** A step's number is a cell of its own class, `.close-step-number`, as wide as its number and aligned left. A condition's words wrap, so that its pill is in view at 390px. And the desk's browser file scrolls to the page's top before it photographs the whole page, since the press is at the page's foot and the shell's navigation stays where the window is.
+
 ## Alternatives considered
 
 - **One helper for the bank commands' key, used by `reconcile_month` and `import_statements`** (item 20). One place for the key, and one line of `reconcile_month` changed; the spec allows this piece "the function of `import_statements`" and says `reconcile_month` issues what it issues today. The test holds what a helper would.
 - **A field on `CompanyData` and a paragraph in the fixture's docstring** (item 14), as the board report's piece added. The brief names the one row and nothing else.
 - **The card itself scrolling sideways** (item 31). The buttons and the rejection's form would then scroll with a wide table.
 - **A second company for the reference month of CD-8** (item 35). The loader stops when the world's staff emails are in use.
+- **Keeping the fourth comparison in `preparation_state`** (item 38), as the spec words the rule. A line that no test can hold is a line a later change gets wrong unseen; the docstring says why three are enough.
 
 ## Reasoning
 
