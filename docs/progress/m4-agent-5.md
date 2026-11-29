@@ -314,6 +314,8 @@ On the word of the founder's session, which approves no merge into `main`. `main
 
 Not verified in the join: `make check-years SCALE=full`, which the founder's session runs; the waiting desk on the production stack, which was looked at before the join and not again; the hosted demo; and `make check JOBS=1`, which was not run.
 
+**6. `main` merged once more, after the gates.** While the gates of `8504f5f` ran, `main` moved to `6f999e6`, which adds the tracing piece (`t1`): 17 files, `CLAUDE.md` among them, none of which this branch changes. It was merged into the branch as `cdcde1c`, with no conflict: what the merge changed here is exactly those 17 files, each as `main` has it. No gate was run on the result by this build, on the word of the founder's session: the clean gate, the production check and the full `make check-years` on that tree are the founder's session's. The gates recorded above are those of `8504f5f`, before this merge. The places the text proposed for `CLAUDE.md` names were looked for again in `CLAUDE.md` as `6f999e6` has it, and each still stands there word for word.
+
 ## One read of the desk's endpoint at full scale
 
 `GET /api/associations/<assoc-003>/close-desk` over HTTP, as `accountant1@example.com`, against the development server with the full world loaded and January 2025 of `assoc-003` waiting (624 entries by the month's end, 60 statement lines, one preparation of seven pending steps). Five reads, one after another, in seconds: 0.182, 0.202, 0.175, 0.178, 0.167. The machine was busy with other builds at the time. Nothing holds the read to a time.
