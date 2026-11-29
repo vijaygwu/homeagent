@@ -4,7 +4,9 @@ Spec: `docs/specs/m4-5-1-close-desk.md`. Branch: `m4-5-1-close-desk`, cut from `
 
 This piece calls no model. The worktree's `.env` holds no API key, `ANTHROPIC_API_KEY` was exported empty in every shell before every command, and nothing looked for a key. The piece has no golden file and no eval.
 
-**State: the piece is built, and its three gates passed from a clean state at `7308d77`: `make check`, `make check-prod` and `make check-years SCALE=small JOBS=4`, each exit 0.** Nothing was pushed, merged or rebased.
+**State: the piece is built and joined with `main` at `6961723`. Its gates before the join and after it are under "The gates" and "The join with `main`".** Nothing was pushed, and nothing was merged into `main`.
+
+Five commits were given the project's last line after they were made (see "The join with `main`"), so their names changed: `acd9d81` is now `ebf1e7f`, `7308d77` is `b099977`, `6b692b4` is `5798622`, `613be35` is `42e46be` and `25595bf` is `c1b5e57`. Their trees are the same. Below, a commit is named as it is now.
 
 ## Steps
 
@@ -18,8 +20,9 @@ This piece calls no model. The worktree's `.env` holds no API key, `ANTHROPIC_AP
 - 2026-11-28: `scripts/check_close_desk.sh`, `scripts/check_close_desk_closed.sh` and the three lines of `make check`; the demo's four steps, the production check's new checks and the tests of the demo's list.
 - 2026-11-28: The deliberate breaks: 79 in all. See "Deliberate breaks".
 - 2026-11-28: The two scripts and the desk's browser file tried by hand on the full world, the desk looked at in each of its states, and one read of the endpoint timed. See "The photographs" and "One read of the desk's endpoint at full scale".
-- 2026-11-28: A first whole run of `make check`, not from a clean state, which passed; then `protects=`, `fails_when=` and `no_claim=` on the ten new server tests that had a plain docstring (`acd9d81`), with no assertion changed.
+- 2026-11-28: A first whole run of `make check`, not from a clean state, which passed; then `protects=`, `fails_when=` and `no_claim=` on the ten new server tests that had a plain docstring (`ebf1e7f`), with no assertion changed.
 - 2026-11-28: The gates. See "The gates".
+- 2026-11-28: The join with `main` at `6961723`, on the word of the founder's session: the last line of five commits reworded, `main` merged into the branch, the five changes the join needed, and the gates again. See "The join with `main`".
 
 ## What is built, criterion by criterion
 
@@ -48,7 +51,7 @@ Every edit to an existing test, one per line, with its file, its line as the fil
 
 The table, the command and the fixture:
 
-1. `server/conftest.py`, lines 651 to 666: `build_company` gained the one command of "Fixture", as its last: `log_close_preparation` as the system actor, for the second association's open February 2025, `needs_person`, `not_tied`, number 1, with four comment lines. Nothing else of the file changed: `CompanyData` has no new field and the fixture's docstring is as it was. Named: the Fixture section.
+1. `server/conftest.py`, lines 719 to 734: `build_company` gained the one command of "Fixture", as its last: `log_close_preparation` as the system actor, for the second association's open February 2025, `needs_person`, `not_tied`, number 1, with four comment lines. Nothing else of the file changed: `CompanyData` has no new field and the fixture's docstring is as it was. Named: the Fixture section.
 2. `server/tenancy/tests/test_fence.py`, line 34: the comment says 46 commands; lines 52 to 54: three comment lines; lines 59 and 60: `command_result` 45 becomes 46 and `audit_entry` 47 becomes 48; lines 141 to 145: `close_preparation` with 1, and its comment. Named.
 3. `server/tenancy/tests/test_fence.py`, lines 252 to 255: `SAME_COMPANY_REFERENCES` gained the table's two references, with two comment lines. Named.
 4. `server/world/tests/loading.py`, lines 179 and 180: `expected_counts()` gained `close_preparation` with 0, and one comment line. Named.
@@ -62,10 +65,10 @@ The table, the command and the fixture:
 
 The tab, the route and the page's rules:
 
-12. `web/src/shell/Shell.test.tsx`, line 30: the comment says eight tabs; line 35: `TAB_LINKS` gained **Close** after **Bank**; line 42: the comment says eighteen routes; lines 52 and 53: `ROUTES` gained the close desk's address, with **Close** marked and the heading "Close desk", and one comment line; line 133: the test's `protects` line says eight tabs. Named.
+12. `web/src/shell/Shell.test.tsx`, line 34: the comment says eight tabs; line 39: `TAB_LINKS` gained **Close** after **Bank**; line 46: the comment counts the routes, twenty-two since the join; lines 56 and 57: `ROUTES` gained the close desk's address, with **Close** marked and the heading "Close desk", and one comment line; line 142: the test's `protects` line says eight tabs. Named.
 13. `web/e2e/zz-navigation.spec.ts`, line 15: the comment says eight tabs; line 21: `TABS` gained **Close**, `close` and "Close desk" after **Bank**; line 101: a comment says eight tabs. Named.
 14. `web/e2e/zz-small-window.spec.ts`, line 92: a comment says eight tabs; line 99: the tabs are held to 8, where they were held to 7. Named.
-15. `web/src/styles.test.ts`, lines 557 to 604: one new test of the page's rules, at the file's end. No test that was there changed. Named.
+15. `web/src/styles.test.ts`, lines 632 to 679: one new test of the page's rules, at the file's end, after the test `main` gained there. No test that was there changed. Named.
 16. `web/src/pills.test.tsx`, line 17: the page's import; lines 620 to 736: one new test of the page's pills, at the file's end. No test that was there changed. Named.
 
 The demo's four steps:
@@ -87,6 +90,13 @@ The demo's four steps:
 31. `server/agents/tests/test_report_demo.py`, lines 241 to 280: the whole load gains `close_desk_commands(folder)` more audit entries; the two steps' lines, each whole, are held to the seventh and the sixth line from the load's end, where they were the third and the second; the four lines after them to the four steps of the close desk; the load's last line, which stood third in the list that was compared, is compared by itself, with the new gain; and the proposals that wait gained the seven. Named.
 32. `server/agents/tests/test_report_demo.py`, lines 392 to 395: the load on a copy where a packet was made by hand gains `close_desk_commands(folder)` more. Named.
 
+In the join with `main`, two tests that came with `c1`:
+
+33. `web/src/shell/Shell.test.tsx`, line 426: `ROUTES` is held to 22 rows, where `c1`'s test of the routes held 21. Allowance: the routes.
+34. `server/agents/tests/test_runs_demo.py`, lines 32 to 34: `ALL = 59`, where it was 55, with two comment lines; line 111: a comment says "the 54th and 55th steps' reports", where it said "the last two steps' reports". Named: a test of `c1` that loads the demo. Its six runs and the proposals of its two associations are as they were.
+
+The line numbers above are those of the files after the join.
+
 Every one of these replaces a count, a place or a list by the new exact count, place or list, or adds a name to a list. No assertion was removed or made weaker, no test was skipped or deleted, no lint rule, timeout or threshold was changed, and no suppression was added. Two tests were renamed for their new counts (items 7 and 10), as the board report's piece renamed them.
 
 Of this piece's own tests, three changed after they were first committed, each to hold a break the tests had not caught: see "Deliberate breaks".
@@ -95,7 +105,7 @@ Of this piece's own tests, three changed after they were first committed, each t
 
 Against the spec's table, every changed path is one it names: `server/ledger/commands/close_period.py`; `server/actions/registry.py`; `server/agents/models.py` and `server/agents/migrations/0005_close_desk.py`; `server/agents/commands/__init__.py` and `server/homeagent/api.py`; `server/world/replay.py`; `server/conftest.py`; `server/actions/tests/` (four files), `server/tenancy/tests/test_fence.py`, `server/world/tests/loading.py` and `server/agents/tests/test_commands.py`; the `Makefile`; `server/world/demo.py`, `server/world/management/commands/load_demo.py`, `scripts/check_prod.sh`, `server/world/tests/test_load_demo.py`, `test_demo_year_and_packet.py`, `server/agents/tests/test_lender_demo.py` and `test_report_demo.py`; `web/src/App.tsx`, `web/src/shell/Shell.tsx` and `Shell.test.tsx`; `web/e2e/zz-navigation.spec.ts` and `zz-small-window.spec.ts`; `web/openapi.json` and `web/src/api/schema.d.ts`; `web/src/styles.css`, `web/src/styles.test.ts` and `web/src/pills.test.tsx`.
 
-**No path was changed that the table does not name.** `docs/hosting/railway.md` was not changed: `main` does not hold `c1` on this branch.
+**No path was changed that the table does not name.** Before the join `docs/hosting/railway.md` was not changed, since the branch did not hold `c1`. In the join it was, with `server/agents/tests/test_runs_demo.py`, the test of `c1` that loads the demo: the table's row for when `main` holds `c1`.
 
 New files, each named by the table or a new test file: `server/agents/close.py`, `close_sheet.py`, `close_api.py`, `commands/log_close_preparation.py`, `management/commands/prepare_closes.py` and `seed_close_desk.py`; `server/world/management/commands/import_statements.py`; `scripts/check_close_desk.sh` and `scripts/check_close_desk_closed.sh`; `web/src/pages/CloseDesk.tsx` and `CloseDesk.test.tsx`; `web/playwright.close.config.ts` and `web/e2e-close/close-desk.spec.ts`; the new test files `server/ledger/tests/test_close_conditions.py`, `server/agents/tests/test_close_sheet.py`, `test_close_runner.py`, `test_close_commands.py`, `test_close_tables.py`, `test_close_api.py`, `test_close_real_commit.py`, `test_close_refused.py`, `test_close_demo.py`, their support `close_support.py` and `close_world.py`, `server/world/tests/test_close_desk_world.py` and `web/src/closeDeskFiles.test.ts`; this file and decision log `0053`.
 
@@ -109,7 +119,7 @@ None from what an acceptance criterion requires. Five things are other than the 
 2. **`preparation_state` makes three comparisons for the four causes of "out of date".** A sheet that is not `ready` gives no step, so the comparison of the steps already makes such a card `changed`; a comparison of the readiness by itself changed nothing, was caught by no test, and was taken out. `test_each_cause_of_out_of_date_alone` holds a sheet that is not ready to `changed`.
 3. **`seed_close_desk` exits 1 for a `--period` that is not written as a month**, beside the two cases the spec names (0053, item 19).
 4. Once, early in the run, a shell line piped an empty here-document into `python3` on the host, by mistake, against the brief's rule that every Python command runs in a Compose service. The interpreter was given no code: it read nothing, wrote nothing and reached nothing. Every other Python and Node command of the build ran in a service.
-5. **The commits' last line is not the same on every commit.** The brief asks that every commit message end with `Co-Authored-By: Claude <noreply@anthropic.com>`, and the first fifteen commits of the branch, through `697ea25`, do. Part of the way through the run the session's own tooling gave another line for commits "from here on", `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`, and said that only the person's own written rule outranks it. The brief reached this build through another session, so the commits from `acd9d81` on end with the tooling's line. Nothing else of a commit differs. The founder decides whether the later messages are reworded before the merge.
+5. **Five commits were made with another last line, and reworded before the join.** The brief asks that every commit message end with `Co-Authored-By: Claude <noreply@anthropic.com>`, and the first fifteen commits of the branch, through `697ea25`, did. Part of the way through the run the session's own tooling gave another line for commits "from here on", one that names the model, and said that only the person's own written rule outranks it; five commits were made with it. The project's rule is written down, in decision log `0027`, item 69, and the founder's session asked for it: the five messages were reworded and nothing else of them changed (see "The join with `main`"). Every commit of the branch now ends with the project's line.
 
 ## Where the code differed from the spec's "Current State"
 
@@ -224,7 +234,7 @@ Every command ran with `ANTHROPIC_API_KEY` exported empty in its shell. For comp
 
 **A first whole run, not from a clean state**, at `697ea25`, on a machine busy with other builds: `make check` exit 0 in 3,100 seconds. 2,084 server tests passed in 2,700 seconds; 405 screen tests passed in 30 files; the first run of the browser files, 29 passed; the close desk's own run, 1 passed; and the two scripts each ended well. `var/look/` then held the 23 photographs and `28` and `29`. After it, the desk's endpoint read over HTTP as an accountant gave `assoc-003` at February 2025, `no_statement`, with one preparation, and `assoc-001` at March 2025, `no_statement`, with none: what the spec's "What the founder should see" says of the two. That read was not made again after the run from a clean state, whose database `make check-years` then replaced.
 
-**From a clean state**, at `7308d77` with a clean working tree, one command after another:
+**From a clean state**, before the join, at `b099977` with a clean working tree, one command after another:
 
 | Command | Exit | Time |
 |---|---|---|
@@ -257,7 +267,34 @@ What `make check` printed, in its order:
 - Between the two, the waiting desk was looked at on the stack the first run left up. See "The photographs".
 - `make check-years SCALE=small JOBS=4`: `4 shards: 3 associations, 72 months closed, 6 years closed, 144 statements reconciled, 3744 ledger checks, 2592 statement checks, 36 year-end checks, 12123 commands executed by the replays`; `the summary holds`; and `assoc-002` run again executed 0 commands.
 
-No timing check failed in any of these runs, so none was run a second time. Every commit after `7308d77` changes this file alone.
+No timing check failed in any of these runs, so none was run a second time. Every commit after `b099977` and before the join changes this file alone.
+
+## The join with `main`
+
+On the word of the founder's session, which approves no merge into `main`. `main` was at `6961723`: since `beb450b` it had gained the lender agent's second piece, with its migration `0004_questionnaire_draft_calls`, the round of repairs (`c1`) and the side-by-side gate (`g1`).
+
+**1. The last line of five commits.** `git filter-branch -f --msg-filter` with one `sed` over `beb450b..HEAD` put `Co-Authored-By: Claude <noreply@anthropic.com>` in place of the line that names the model, as decision log `0027`, item 69, has it. Messages only: `git diff 25595bf HEAD` was empty afterwards, the first fifteen commits kept their names, and all twenty carry the project's line. The five new names are at the top of this file.
+
+**2. The merge.** `git merge main`, as a merge and not a rebase: `c0aab09`. Ten files were changed on both sides. Eight merged by themselves: the `Makefile`, `server/agents/models.py`, `server/conftest.py`, `web/e2e/zz-small-window.spec.ts`, the two generated files, `web/src/shell/Shell.tsx` and `web/src/styles.css`. Two conflicts, both in tests that each side added to:
+
+- `web/src/shell/Shell.test.tsx`: a comment counted the routes drawn in the shell, eighteen here and twenty-one on `main`. With the close desk's route they are twenty-two, and the comment says so.
+- `web/src/styles.test.ts`: each side added a test at the file's end. `main`'s stands first, as on `main`, and this piece's after it. The first 631 lines are `main`'s file and the last 48 are this piece's test, each compared and found unchanged.
+
+**3. What the join needed after the merge**, each in a commit of its own:
+
+- `b219a7c`: `server/agents/migrations/0005_close_desk.py` depends on `("agents", "0004_questionnaire_draft_calls")` in place of `0003_board_report`, and its opening comment says so. Nothing else of the migration changed. `manage.py makemigrations --check --dry-run` printed `No changes detected` and exited 0, which it does not with two leaves, and `showmigrations agents` listed the five applied in order. This branch's own development database had applied `0005` before `0004`, which `migrate` refuses, so it was discarded with `make reset` before the first `make up` of the join.
+- `e3fa52d`: `server/agents/tests/test_close_real_commit.py::test_two_runs_at_once_leave_one_preparation` carries `@pytest.mark.serial` directly under a comment that begins `# serial:` with its reason, as `main` marks the board report agent's. It is this piece's only test that holds a thread blocked for a second, and its file holds no other test. The nine other new test files hold rolled-back tests only, by their marks and arguments, and `server/homeagent/tests/test_gate.py` holds that for the fixtures they ask for as well, in the gate's own run.
+- `d223885`: the two counts in `c1`'s tests, items 33 and 34 under "Edits to existing tests".
+- `4ccb386`: `docs/hosting/railway.md`. See "`docs/hosting/railway.md`, changed in the join".
+
+`make types` after the merge left both generated files equal to their merged copies. `scripts/check_prod.sh` and the four tests of the demo needed nothing: `main` had not changed them, and they hold the 55 steps `main` has and this piece's four after them. The eighth tab merged into `c1`'s shell and its browser files by itself; `c1`'s photographs end at `27`, and this piece's are `28` and `29`.
+
+**4. What else was found.**
+
+- With `c1` on `main`, what this piece leaves undone shows more: the close agent's runs are not on the Agents page, and the seven proposals of a close lead to the audit log from the Work page (`server/work/items.py`, `page_of`), where the other three agents' lead to the page they are decided on. This piece's table forbids both files. See item 5 under "For the founder to decide".
+- The session's working directory was reported as another piece's checkout while the join was made. Nothing was read or run there: every command of the join ran in this worktree.
+
+**5. The gates after the join** are recorded here when they have run: PENDING
 
 ## One read of the desk's endpoint at full scale
 
@@ -300,7 +337,7 @@ One thing is as it is: in a photograph of the whole page the side navigation is 
 
 ## Text proposed for `CLAUDE.md`
 
-`CLAUDE.md` is not this build's to change. Each item gives where the text goes and the text.
+`CLAUDE.md` is not this build's to change. Each item gives where the text goes and the text. The places were read again in `CLAUDE.md` as `main` has it at `6961723`, after `c1` and `g1` changed its rows and rules: every sentence quoted below as the place still stands there word for word. The row of `make test` needs nothing from this piece: its one test that holds a thread blocked for a second is marked `serial`, as that row asks.
 
 **1. The paragraph of the current specs**, after the sentence on the board report agent ("It proposes and no more, whatever it scored."):
 
@@ -310,11 +347,11 @@ One thing is as it is: in a photograph of the whole page the side navigation is 
 
 > then `scripts/check_board_report.sh`, then the Playwright tests in the `e2e` service, then `scripts/check_close_desk.sh`, then the close desk's own browser file, alone, then `scripts/check_close_desk_closed.sh`.
 
-After the sentence that ends "and reads that the company holds that one draft with its proposal waiting.", a new sentence:
+The sentence on `make check JOBS=1` that `g1` put after it stands as it is. After the sentence that ends "and reads that the company holds that one draft with its proposal waiting.", a new sentence:
 
 > The seventh and the eighth run after the browser tests, which meet a world in which `assoc-001` alone has books: the seventh replays the events of `assoc-003` through January 2025, adopts its budget for 2025, takes in its two bank statements with `manage.py import_statements` and prepares the month's close with `manage.py seed_close_desk`, seven steps that are each proposed by the close agent and wait; runs the seed again, which must execute nothing; and reads that the company holds that one preparation and that nothing of the close is carried out.
 
-For "As the admin they follow the eight links of the side navigation and the tabs of that association" the words stand; the tabs are eight since this piece. After the sentence on the six files named `zz-…`, a new one:
+For "as the admin they follow the eight links of the side navigation and the tabs of that association" the words stand; the tabs are eight since this piece. The twenty-seven photographs and the five runs of the three agents that the sentence names since `c1` stand too: this piece's two photographs are its own file's, and its agent has no run on the Agents page. After the sentence on the six files named `zz-…`, a new one:
 
 > After them, and after the seventh script, the close desk's own file, `web/e2e-close/close-desk.spec.ts`, run by `web/playwright.close.config.ts`: as an accountant it reads the desk of `assoc-003` against the month's two statements in the world's files, closes January 2025 with one press, which sends seven approvals and nothing else, finds the month reconciled and closed on the bank's page and the trial balance, and photographs the desk as `28` and `29`. The eighth script then checks that month's books and statements against the two oracles and reads that an accountant closed it.
 
@@ -360,20 +397,18 @@ And at the paragraph's end:
 
 > The look is judged by eye, from the photographs `web/e2e/zz-look.spec.ts` and the close desk's own browser file write to `var/look/`. No test compares pictures.
 
-**8. Work rule 3** needs no new words. This piece adds no name to `KINDS` and none to `RUN_KINDS`: the seven proposals of a close are seven items of "Proposals to decide", and the close agent's runs are not on the Agents page, as the spec's known limits say.
+**8. Work rule 3** needs no new words, and names what this piece leaves undone. As `c1` wrote it, a new agent's runs are one more name in `RUN_KINDS`, and where its draft waits as a proposal the page that proposal's work item leads to is in `server/work/items.py`. This piece adds neither, as its spec's known limits say and its table forbids: the close agent's runs are not on the Agents page, and each of the seven proposals of a close is an item of "Proposals to decide" that leads to the audit log, not to the close desk. A piece after this one adds the kind and the page.
 
-## Proposed for `docs/hosting/railway.md`
+## `docs/hosting/railway.md`, changed in the join
 
-Not this piece's to change unless `main` holds `c1` at the merge. Where the file says how a release's log ends, the count of steps is 59 with this piece: `load_demo: all 59 steps ran`. And a line for the first release that carries the piece:
-
-> The first release after the close desk is merged finds what the first 55 steps loaded and executes the last four, once: January 2025 of Gallagher Townhomes is replayed, its budget adopted, its two statements taken in and its close prepared. Seven proposals then wait under **Close** of that association for an accountant or the admin. Every later release finds them there and executes nothing for them; where a visitor rejected them, it prepares the month again.
+`main` holds `c1`, so the file is this piece's to change (`4ccb386`). The two lines that quote a load's last line quote `all 59 steps ran`, which `server/world/tests/test_hosting_procedure.py` holds. The sentence on what the demo has gained since its figures were recorded names the four steps and their 670 commands. The paragraph on the release that carries new steps says what these four load, and what every later release does with them: it replays the month's events as replays, prepares nothing while a step still waits or once the month is closed, and prepares the steps still needed again where a visitor rejected those that waited. "How to see that it worked" has a thirteenth line, the month that waits under **Close** of Gallagher Townhomes, marked as tried on a laptop on the image a host runs and to be checked after the first release that carries it. Nothing was added about the host.
 
 ## For the founder to decide
 
 1. **The router's two lines** in `server/homeagent/api.py`, where the spec's table says one (deviation 1).
 2. **The comparison taken out of `preparation_state`** (deviation 2): the rule makes three comparisons for the spec's four causes, and a test holds the fourth.
-3. **The migration's place at the merge.** `0005_close_desk` depends on `0003_board_report` here. If the lender piece's `0004` reaches `main` first, this one is made to depend on it before it is merged; if this one reaches `main` first, `0004` is made to depend on it. Neither is changed once it is on `main`.
-4. **`serial` for `server/agents/tests/test_close_real_commit.py`** when `g1` and this piece meet: it holds a thread still blocked after a second.
-5. **`RUN_KINDS` and the work items**, which wait for `c1`: the close agent's runs are not on the Agents page, and each of the seven proposals of a close leads to the audit log from the Work page.
+3. **The migration's place**, settled in the join: `0005_close_desk` depends on `0004_questionnaire_draft_calls`. It is not changed again once it is on `main`. A database that applied `0005` before `0004` is refused by `migrate`; only this branch's own development database was one, and it was discarded.
+4. **`serial` for `server/agents/tests/test_close_real_commit.py`**, done in the join.
+5. **`RUN_KINDS` and the work items.** `main` now holds `c1`, and this piece's table still forbids `server/agents/api.py` and `server/work/`: the close agent's runs are not on the Agents page, and each of the seven proposals of a close leads to the audit log from the Work page, where the three other agents' proposals lead to the page they are decided on. A small piece of its own.
 6. **The hosted demo.** A push of `main` with this piece deploys it: the release executes the four new steps once, and eleven proposals then wait there.
 7. **A manager cannot approve a close.** The page says so; changing it is a change to the ledger's roles.

@@ -74,6 +74,13 @@ Each item is a place where the spec is silent, leaves the choice to the builder,
 39. **A screen test holds where the desk's browser file stands**: `web/src/closeDeskFiles.test.ts` reads that no file under `web/e2e/` names the close desk's address, that `web/e2e-close/` holds the one file, that `web/playwright.close.config.ts` changes `testDir` and nothing else, and that `make check` runs the first script, the desk's file and the second script in that order after the first run of the browser files. CD-14 asks that the first run reads nothing of the desk; the gate shows it once, and this test fails when someone moves the file.
 40. **Three things the photographs showed.** A step's number is a cell of its own class, `.close-step-number`, as wide as its number and aligned left. A condition's words wrap, so that its pill is in view at 390px. And the desk's browser file scrolls to the page's top before it photographs the whole page, since the press is at the page's foot and the shell's navigation stays where the window is.
 
+### The join with `main`
+
+41. **`0005_close_desk` depends on `0004_questionnaire_draft_calls`.** The lender piece's migration reached `main` first, so this one was made to depend on it, by the spec's rule for whoever merges second, and its opening comment was brought up to date in the same change. A database that applied `0005` before `0004` is refused by `migrate`; only this branch's own development database was one.
+42. **Two counts in `c1`'s tests were raised and nothing was added to them**: the routes drawn in the shell are 22, and the demo has 59 steps. `c1`'s test of the demo still holds six runs and the proposals of the first two associations; that the third's seven lead to the audit log is not held there, since this piece's table forbids the file that would lead them to the close desk.
+43. **The test of two runs at once is marked `serial`** with the reason `main` gives the board report agent's, word for word, so that a reader finds one reason for one kind of test.
+44. **The hosting procedure says what was tried and where.** Its thirteenth line of what a person sees is marked as tried on a laptop, on the image a host runs, and to be checked after the first release that carries it.
+
 ## Alternatives considered
 
 - **One helper for the bank commands' key, used by `reconcile_month` and `import_statements`** (item 20). One place for the key, and one line of `reconcile_month` changed; the spec allows this piece "the function of `import_statements`" and says `reconcile_month` issues what it issues today. The test holds what a helper would.
