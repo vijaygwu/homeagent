@@ -6,7 +6,9 @@ This file is kept up to date as the work goes, so that the work can be picked up
 
 ## Where it stands
 
-**The piece is built, and its two gates from a clean state are being run.** This paragraph is replaced when they end.
+**The piece is built, with one stop, and both gates pass from a clean state.** On `301d82c`, `make check` ended with exit 0 in 1,450 seconds and `make check-prod` with exit 0 in 259: `server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`, 567 screen tests in 36 files, 48 browser tests and the close desk's one, and 41 photographs. Every criterion from U3-1 to U3-26 is shown by the test it names, U3-16 with the exception of "The stop". The 66 deliberate breaks were each made and each caught when first made. Nothing is merged into `main` and nothing is pushed: that is the founder's. The working tree is clean and the stack is down.
+
+**The one stop** is a line of the sibling's Bank page that cuts a stored time, which U3-16 forbids in every page and this piece may not change. The test leaves the sibling's two files out, as U3-9 does, and whoever owns the spec decides. See "The stop".
 
 ## The stop: U3-16 cannot hold for one line of the sibling's Bank page
 
@@ -31,7 +33,8 @@ It cuts the day of a reconciliation from a time. `Bank.tsx` is the sibling piece
 - 2026-11-29: The tests of the tables and of the words: `states.test.ts` (`d005e9d`), `styles.test.ts` (`617d679`), `words.test.tsx` (`d11a16a`), and each choice of **Status** on three pages (`85aa645`).
 - 2026-11-29: The browser files: the edits to twelve (`ef4e9f3`), `zz-work.spec.ts` (`51f4fa2`), the photographs (`8b8e34c`) and the new file `zz-words.spec.ts` (`4409b84`). The hosting procedure's three lines (`24079ca`).
 - 2026-11-29: A first run of `make check`, not from a clean state, to meet the browser files in the world. While it ran, the deliberate breaks were made in a copy of the tree: see "Deliberate breaks".
-- 2026-11-29: The first run of `make check` ended with exit 0. The photographs were looked at, four comments and one title of tests were brought to the new words (`b7d7cac`), and this file and decision log `0059` were written.
+- 2026-11-29: The first run of `make check` ended with exit 0. The photographs were looked at, four comments and one title of tests were brought to the new words (`b7d7cac`), and this file and decision log `0059` were written (`301d82c`).
+- 2026-11-29: The two gates from a clean state on `301d82c`: `make check` exit 0, `make check-prod` exit 0. Then the two breaks of the types, in the worktree; two of the new photographs were looked at again; this file was brought up to date, and the stack was left down.
 
 ### What was read
 
@@ -206,11 +209,13 @@ The other words of part 7 of the spec are held by the pages' own tests and by `w
 
 ## Deliberate breaks
 
-After the tests passed, the piece's own code was broken on purpose in 64 places, one at a time, and each was put back. Each break is one exact replacement in one file, made by a script in the `web` service that stops unless its text stands in the file exactly once; after it `tsc --noEmit` and every Vitest test of the screens were run, all 567, and the file was put back as it was. **Every break was caught: none had to have a test strengthened.**
+After the tests passed, the piece's own code was broken on purpose in 66 places, one at a time, and each was put back. Each break is one exact replacement in one file, made by a script in the `web` service that stops unless its text stands in the file exactly once; after it `tsc --noEmit` and every Vitest test of the screens were run, all 567, and the file was put back as it was. **Every break was caught when it was first made: none had to have a test strengthened.**
 
-**Where they were made.** In a copy of the tree, `var/scratch/copy`, which git ignores: `web/` without its `node_modules`, which the copy reached by a link, and `server/`, the `Makefile` and `docker-compose.yml` beside it, since three tests read those. The copy was made from `24079ca`, with a clean working tree, while the first run of `make check` read the worktree itself, so that the gate met no broken file. The checks passed in the copy before the first break: `tsc` with no finding and 567 tests in 36 files. The copy, the script and its two lists were never committed, and the copy was removed afterwards. The one break made outside `web/`, number 4, changed the copy's `server/accounts/bootstrap.py` and no file the server runs. The commit after `24079ca` that touches code, `b7d7cac`, changes four comments and one title of tests and nothing a break replaces.
+**Where they were made.** The first 64 in a copy of the tree, `var/scratch/copy`, which git ignores: `web/` without its `node_modules`, which the copy reached by a link, and `server/`, the `Makefile` and `docker-compose.yml` beside it, since three tests read those. The copy was made from `24079ca`, with a clean working tree, while the first run of `make check` read the worktree itself, so that the gate met no broken file. The checks passed in the copy before the first break: `tsc` with no finding and 567 tests in 36 files. The copy, the script and its two lists were never committed, and the copy was removed afterwards. The one break made outside `web/`, number 4, changed the copy's `server/accounts/bootstrap.py` and no file the server runs. The commit after `24079ca` that touches code, `b7d7cac`, changes four comments and one title of tests and nothing a break replaces.
 
 One break of the first list, 52, did not apply: the formatter had put its line on one. It was written again and made with four more.
+
+The last two, 63 and 64, were made in the worktree itself, on `301d82c`, after the two gates had ended and the stack was down. They are breaks of the types, so `tsc` was run after each and, of the tests, `commands.test.ts` alone; the tree was as committed after them.
 
 Rows 1 to 33 are the breaks the spec's Testing Plan lists, in its order; 23b and 28b are second forms of 23 and 28. The rest are the build's own. Each row names the test files that failed, with how many of their tests, and the first test that failed; where a row begins with `tsc`, the type check failed as well.
 
@@ -280,6 +285,8 @@ Rows 1 to 33 are the breaks the spec's Testing Plan lists, in its order; 23b and
 | 60 | An outcome of the log printed as stored | `pills.test.tsx` (1), `AuditLog.test.tsx` (4): "the kind of an association, an outcome and a replaced mark are quiet pills" |
 | 61 | The Work page taking a reconciliation's words from the Bank page again | `states.test.ts` (1): "no page writes a pill's class or a state's words, and the pages export no table of states" |
 | 62 | A square's month through a calendar object in the reader's zone | `times.test.tsx` (1), `words.test.tsx` (1), `Today.test.tsx` (2): "one file builds a calendar object, and no page cuts a time" |
+| 63 | The table of phrases typed by any name, and no longer by the commands' names | `tsc` alone: `phrases.typecheck.ts(14)`, "Unused '@ts-expect-error' directive", and three places that read the table |
+| 64 | The record of tasks typed by any name, and no longer by the schema's tasks | `tsc` alone: `phrases.typecheck.ts(38)`, "Unused '@ts-expect-error' directive", and two places of `AgentRuns.tsx` that read the record |
 
 How each of the spec's 33 was caught by the criterion that must catch it: 1 and 2 by U3-1 in `commands.test.ts` and by U3-2, since `tsc` refuses the table; 3 and 4 by U3-1; 5 by U3-3; 6 by U3-4 in `Work.test.tsx` and U3-7 in `words.test.tsx`; 7, 8 and 9 by U3-5 in `AuditLog.test.tsx`; 10 by U3-6 in `AgentRuns.test.tsx` and U3-7; 11 and 12 by U3-8 in `states.test.ts` and U3-10 in `pills.test.tsx`; 13 by U3-9; 14 by U3-10 in `BoardReports.test.tsx`; 15 by U3-11 in `Bills.test.tsx`; 16 by U3-12; 17 by U3-14; 18 by U3-13; 19 by U3-14, in the test that nothing after the first block writes a colour; 20 by U3-15 and U3-17; 21 and 22 by U3-15; 23 by U3-15; 24 and 25 by U3-17; 26 by U3-16 and U3-19; 27 by U3-18 and U3-19; 28 by U3-18; 29 and 30 by U3-20; 31 and 32 by U3-21; 33 by U3-22.
 
@@ -287,11 +294,35 @@ How each of the spec's 33 was caught by the criterion that must catch it: 1 and 
 
 ## The gates
 
-The two gates from a clean state are being run. This paragraph is replaced when they end.
+Both were run once, on `301d82c`, from a clean state, with `ANTHROPIC_API_KEY` exported empty and 4 workers, in this worktree's own Compose projects, `homeagent-u3` and `homeagent-u3-prod`. The working tree was clean before each step and after the last. The founder's session said the sibling's gates would run in their own project at the same time. This session saw the names and the memory of that project's three containers once, in a listing of every container's memory, and looked at nothing else of it. No container of this project was killed, and no Docker setting was changed: the `tools` container that ran the server's tests read 1.0 GiB of the 7.75 GiB when it was looked at. The commits after `301d82c` change this file alone.
+
+| Step | Result |
+|---|---|
+| `make down` | exit 0, in 4 seconds |
+| `git clean -Xdf -- server web` | exit 0, in under a second |
+| `docker compose --profile tools build --no-cache` | exit 0, in 40 seconds |
+| `make up` | exit 0, in 23 seconds |
+| `make check` | **exit 0**, in 1,450 seconds, which is 24 minutes 10 seconds |
+| `make check-prod` | **exit 0**, in 259 seconds |
+| `make down` | exit 0, in 3 seconds |
+
+What `make check` ran and counted:
+
+- `make types`: neither `web/openapi.json` nor `web/src/api/schema.d.ts` differed from its committed copy, so U3-26's first half holds: the piece changes neither.
+- ruff: `All checks passed!`, 465 files already formatted. mypy: `Success: no issues found in 465 source files`. The server's files are those of `main`.
+- The server's tests: `2194 passed in 899.30s (0:14:59)` side by side, then `29 passed, 2194 deselected in 42.88s` one after another, and the count's line: **`server tests: 2223 collected, 2194 passed side by side, 29 passed one after another`**. None failed and none was skipped, so there is no finding and nothing was run again.
+- Biome: `Checked 116 files in 118ms. No fixes applied.`, with no warning; 107 files on `main`. `tsc --noEmit`: no finding. Vitest: **567 passed in 36 files**; 514 in 32 on `main`.
+- The six scripts held: all 12 checks after each load of the world, with 22,304 audit entries; all 55 and all 37 checks for each month of `assoc-001`, and 55 and 36 in the last pass; each pinned file is the pinned one.
+- Playwright: **`48 passed (51.4s)`**: the 43 of `main`, the four of `zz-words.spec.ts` and this piece's test of photographs. Then the close desk's script, its own browser file, **`1 passed (3.0s)`**, and its last script: all 52 and all 36 checks of January 2025 of `assoc-003` held.
+- **41 photographs** in `var/look/`: `01` to `27` and `30` to `41` by `zz-look.spec.ts`, `28` and `29` by the close desk's file, each written in this run.
+
+`make check-prod`, under `homeagent-u3-prod`: all 59 steps of the demo ran in each of three loads, which gained 25,790, 28 and 0 audit entries; the checks of the two months of `assoc-001`, of December 2025 and the year end of `assoc-002` held; the probe's six lines said `probe: ok`; and the smoke test, which looks for the Audit log's column by its new name, **Action**, signed in against the production image's built screens: `1 passed (1.3s)`. No container of that project was left. After the last `make down` no container of either project ran.
+
+**The first run of the gate**, before these, was on `24079ca`, not from a clean state: `make up` exit 0 in 22 seconds and `make check` exit 0 in 1,423 seconds, with the same counts: 2,223 server tests, 2,194 side by side and 29 one after another, 567 Vitest in 36 files, 48 browser tests and 1 for the close desk, 41 photographs. So the browser files, the new one among them, passed the first time they were run in the world, and passed again from a clean state.
 
 ## The photographs
 
-The forty-one are in `var/look/`, which git ignores, written by the gate's own run of `web/e2e/zz-look.spec.ts` and of the close desk's file, in the zone of Los Angeles. The browser that takes them has one weight of its font, so nothing in them is bold. Looked at after the first run of the gate, on `24079ca`: the four this piece adds, and every one of a page whose words changed, twenty-four in all.
+The forty-one are in `var/look/`, which git ignores, written by the gate's own run of `web/e2e/zz-look.spec.ts` and of the close desk's file, in the zone of Los Angeles. The browser that takes them has one weight of its font, so nothing in them is bold. Looked at after the first run of the gate, on `24079ca`: the four this piece adds, and every one of a page whose words changed, twenty-four in all. After the gates from a clean state, on `301d82c`, `38` and `41` were looked at again as that run wrote them: `38` is as described below, and `41` shows that run's own times, "Nov 29, 2026, 3:17:09 AM PST". The other twenty-two were not looked at a second time: between the two runs no file of the screens changed but four comments and one title of tests.
 
 The four new ones:
 
@@ -356,6 +387,8 @@ From the brief:
 - **The first run of the gate was not from a clean state.** It was run to meet the browser files in the world before the breaks and this file were done; it ended with exit 0. The gates this file reports are the two from a clean state, after it.
 - **The trailer of the commits** is the project's, `Co-Authored-By: Claude <noreply@anthropic.com>`. The harness the agent ran in proposed a trailer that names a model; the project's rule was followed.
 - **The session's own directory.** The harness named another checkout as the session's working directory throughout. Nothing was read, changed or run there: but for the one command above, every command begins by changing into this worktree.
+- **One listing named other projects' containers.** To see what the gate's containers held of Docker's memory, every running container's name and memory was listed once, and that listing showed the three containers of the sibling's project and three of another. Nothing was read from them and no command was run against them. The second listing was held to this project's own.
+- **The merge gate was run twice, and no test was run again to get a pass.** Once on `24079ca`, not from a clean state, and once from a clean state on `301d82c`, with `make check-prod` after it. All three runs ended with exit 0.
 
 ## Not verified
 
