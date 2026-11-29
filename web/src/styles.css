@@ -3222,6 +3222,14 @@ h1 + .list-note {
   min-width: 14rem;
 }
 
+/* A day stays on one line in both reports, and an invoice number in the
+   check register: each report is named by the class its view has. */
+.statements-page .statement-check-register .sheet td:first-child,
+.statements-page .statement-check-register .sheet td:nth-child(5),
+.statements-page .statement-general-ledger .sheet td:first-child {
+  white-space: nowrap;
+}
+
 /* --- What boards commonly review, on the Board packets page -------------- */
 
 /* The list stands last on the page, under the table of packets
@@ -3250,6 +3258,17 @@ h1 + .list-note {
 /* The line about the packet of the month chosen, above the table. */
 .board-list .board-list-packet {
   margin: 0 0 14px;
+}
+
+/* Where a thing is in the product and whether the packet holds it keep
+   room enough that they do not stand a word to a line where the window is
+   narrow: the table then scrolls inside its card. */
+.board-list .board-list-where {
+  min-width: 15rem;
+}
+
+.board-list .board-list-held {
+  min-width: 12rem;
 }
 
 /* What stands under "In part": a quiet line of its own. */

@@ -273,9 +273,9 @@ export function BoardList({
               {rowsFor(associationId, month, accounts.data).map((row) => (
                 <tr key={row.thing}>
                   <td>{row.reviews}</td>
-                  <td>{row.inProduct}</td>
+                  <td className="board-list-where">{row.inProduct}</td>
                   {holds !== null && (
-                    <td>
+                    <td className="board-list-held">
                       {HELD_WORDS[holds[row.thing]]}
                       {holds[row.thing] === "part" && (
                         <>
