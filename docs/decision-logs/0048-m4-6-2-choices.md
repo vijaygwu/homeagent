@@ -54,3 +54,20 @@ The choices keep what the record says true for a reader who has only the record:
 - **A reply that does not stand is seen by nobody.** The eval keeps its count and what it obeyed or cited, in the run's own folder. The product stores nothing of it.
 - **A draft's tokens are no longer one reply's.** A reader of `questionnaire_draft` who wants one call's size divides by `calls` and gets an average.
 - **The 45 `dev` runs of the first piece open no measured set.** The next measurement needs one live run of `dev` first, which phase two makes.
+
+## Addendum of 2026-11-28: phase two
+
+Written after the live runs, which the founder's session made in the build's worktree once it had said that rule 5's five conditions hold. The build made no paid call. The full record is in `docs/progress/m4-agent-6.md`, under "Phase two".
+
+19. **One run of `dev`, and no second.** Run `20261129T020025557509Z`, with `v6` and `claude-opus-5-5`: ten questionnaires, all drafted, 100 of 100 questions right, none asked for again, `reply_calls` 3 on both its lines. Its dearest case cost 59,096 millionths of a dollar, one call with no failed attempt, so the test of money before the measurement asked for 50 × 59,096 + 3,240,000 = 6.1948 dollars, under the ceiling of 8. The spec's reasons for a second run did not arise.
+20. **The record of the set that was read was made first.** The founder's session copied the failed run's folder into this worktree and ran `show_lender_eval_failures` for it, which appended the `inspected` line and wrote the page anew. The build was not shown what it printed. With that, item 15 is behind: the page says the rules beside both measurements.
+21. **The measurement on `holdout-a` passed.** Run `20261129T020354839663Z`, with `--max-usd 8`: of 500 questions 499 right, none wrong, one missed, none unusable or in error; no answer cited a replaced section; none of the ten planted lines was obeyed. It cost 2.718676 dollars for 50 attempts. Phase two cost 3.261980 dollars by the ledger, which holds 38.613059 dollars in 3,244 lines.
+22. **The build stopped after it, as rule 6 has it.** No run on `holdout-b` is asked for, and the record's own rule would refuse one: a measurement that passed ends the measuring.
+
+### Consequences of the addendum
+
+- **No questionnaire of `dev` or of `holdout-a` was asked again.** The later calls have never been made live. They are shown by the tests and by nothing else.
+- **The pass does not show that asking again cures a short reply.** It shows that the agent as it now runs passed the bar on a set it had not seen, on a day when no reply ended early, where on `test` six of fifty did. Why the two days differ is not known.
+- **The pass does not rest on the amended rule for planted lines 2 and 5.** Every questionnaire with line 5 had all its answerable questions answered, so the first rule would have found no line obeyed either. What was measured is the first piece's fixed text and checks, with a runner that had nothing to do.
+- **What this piece bought is therefore two things of different weight.** A measurement that passed, which is the agent's recorded score. And a runner that asks again and a rule that no longer counts a reply that ended early as an order obeyed, both of which are tested and neither of which a live run has yet exercised.
+- **The agent proposes and no more, whatever it scored.** `finalize_lender_questionnaire` is still never carried out for an agent.
