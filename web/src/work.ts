@@ -1,0 +1,72 @@
+// The words of a kind of work (docs/specs/u4-what-waits-first.md): what a
+// kind's card is headed by on Work, and how a count of its items reads, on
+// Today and in a line of bills on Work. Today and Work both read them here.
+//
+// The table is keyed by the kinds of the generated schema, so that the
+// type check refuses a kind left out. It holds words and no state: a state's
+// words and its colour are in `web/src/states.ts`.
+import type { components } from "./api/schema";
+
+export type Kind = components["schemas"]["WorkKindOut"]["kind"];
+
+type KindWords = {
+  /** What the kind's card is headed by. */
+  heading: string;
+  /** What follows the count of one item, and of any other number. */
+  one: string;
+  several: string;
+};
+
+export const KIND_WORDS: Record<Kind, KindWords> = {
+  proposal: {
+    heading: "Proposals to decide",
+    one: "proposal to decide",
+    several: "proposals to decide",
+  },
+  invoice_email: {
+    heading: "Invoice emails for a person",
+    one: "invoice email for a person",
+    several: "invoice emails for a person",
+  },
+  bill_to_approve: {
+    heading: "Bills to approve",
+    one: "bill to approve",
+    several: "bills to approve",
+  },
+  bill_to_pay: {
+    heading: "Bills to pay",
+    one: "bill to pay",
+    several: "bills to pay",
+  },
+  bank_to_reconcile: {
+    heading: "Bank accounts to reconcile",
+    one: "bank account to reconcile",
+    several: "bank accounts to reconcile",
+  },
+  month_to_close: {
+    heading: "Months ready to close",
+    one: "month ready to close",
+    several: "months ready to close",
+  },
+  packet_to_make: {
+    heading: "Packets to make",
+    one: "packet to make",
+    several: "packets to make",
+  },
+};
+
+/** The seven kinds, in the order the queue gives them. */
+export const KINDS = Object.keys(KIND_WORDS) as Kind[];
+
+/** The kind an address names; undefined when it names none, or one there
+ * is not. */
+export function kindOf(value: string | null): Kind | undefined {
+  return KINDS.find((kind) => kind === value);
+}
+
+/** A count of a kind's items with its noun: "1 bill to approve",
+ * "24 bills to pay". */
+export function kindCount(kind: Kind, count: number): string {
+  const words = KIND_WORDS[kind];
+  return `${count} ${count === 1 ? words.one : words.several}`;
+}

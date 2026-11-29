@@ -88,10 +88,18 @@ def test_the_work_items_and_the_bills_endpoint_agree_on_every_bill(
     the bills the rule as a function names;
     fails_when=for a bill in any state the work items and the bills
     endpoint disagree, or `BILL_STATUS_SQL` and `bill_status` do;
-    no_claim=four bills, one in each state; a payment with no approval is
-    written by raw SQL.
+    no_claim=six bills, one in each state and two approved ones more; a
+    payment with no approval is written by raw SQL.
     """
     books, bills = _bills_in_every_state(world)
+    # Two approved bills more, so that no two states hold the same number
+    # of bills: one open, three approved and two paid. A bill counted under
+    # the wrong state then changes a count.
+    for amount_cents in (1_500, 1_600):
+        more = new_bill(
+            world.admin, books, new_vendor(world.admin), amount_cents, "2025-03-07"
+        )
+        approve(world.actors["manager"], more, "2025-03-08")
     association_id = books.association_id
     numbers = dict(VendorBill.objects.values_list("id", "invoice_number"))
     client = world.client("read_only")
@@ -104,10 +112,14 @@ def test_the_work_items_and_the_bills_endpoint_agree_on_every_bill(
         "paid, not approved": "paid",
     }
     body = queue(client, association_id=association_id)
+    # Each kind is one line, whose count is the number of bills the bills
+    # endpoint gives that status.
+    shown = list(listed.values())
+    assert [shown.count(status) for status in BILL_STATUSES] == [1, 3, 2]
     for kind, status in (("bill_to_approve", "open"), ("bill_to_pay", "approved")):
-        assert {entry["invoice_number"] for entry in items_of(body, kind)} == {
-            number for number, shown in listed.items() if shown == status
-        }, kind
+        assert [entry["count"] for entry in items_of(body, kind)] == [
+            shown.count(status)
+        ], kind
 
     # The function and the query, on the rows themselves: each bill is
     # selected by the condition of exactly the status the function gives
@@ -130,7 +142,7 @@ def test_the_work_items_and_the_bills_endpoint_agree_on_every_bill(
         "FROM vendor_bill b WHERE b.association_id = %s",
         [association_id],
     )
-    assert len(rows) == 4
+    assert len(rows) == 6
     assert {(approved, paid) for _, approved, paid in rows} == {
         (False, False),
         (True, False),
@@ -363,3 +375,71 @@ def test_the_existing_endpoints_call_the_lifted_functions(
     )
     entries = client.get("/api/audit", {"limit": 5}).json()["items"]
     assert {entry["actor_label"] for entry in entries} == {"somebody"}
+
+
+@pytest.mark.django_db
+def test_the_inbox_as_it_opens_holds_the_emails_work_holds(inbox: Inbox) -> None:
+    """protects=U4-8: the emails the inbox opens on are exactly those Work
+    holds, as an email or as the proposal of its coding, so a person who
+    comes from Work finds the row of what they opened;
+    fails_when=an email under `status=waiting` is the target of no item of
+    the queue under `all`, or an item's target names an email that is not
+    under `waiting`: as when `waiting` leaves a new email out or lets an
+    approved one through, or an email whose coding waits is counted twice;
+    no_claim=six emails, one in each of the five states and the fixture's;
+    the stand-in model codes them.
+    """
+    emails = emails_in_every_state(inbox)
+    client = inbox.world.client("read_only")
+    response = client.get("/api/invoice-emails", {"status": "waiting"})
+    assert response.status_code == 200
+    waiting = [item["id"] for item in response.json()["items"]]
+    assert len(waiting) == len(set(waiting)) == 4
+
+    body = queue(client, scope="all")
+    as_emails = [
+        entry["target"]["email_id"] for entry in items_of(body, "invoice_email")
+    ]
+    as_proposals = [
+        entry["target"]["email_id"]
+        for entry in items_of(body, "proposal")
+        if entry["target"]["page"] == "invoices"
+    ]
+    # Each once: three as an email, and one as the proposal of its coding.
+    assert sorted([*as_emails, *as_proposals]) == sorted(waiting)
+    assert as_proposals == [str(emails["proposed"])]
+    assert str(emails["new"]) in as_emails and str(emails["needs_person"]) in as_emails
+    assert None not in as_emails
+    for finished in ("approved", "rejected"):
+        assert str(emails[finished]) not in waiting
+
+
+@pytest.mark.django_db
+def test_waiting_is_made_of_the_statuses_rule(
+    inbox: Inbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=U4-8 and work rule 2: which emails are not finished is made
+    of the conditions of the one rule of an email's status, and of no
+    condition of its own, so that a change to the rule reaches the list
+    the inbox opens on;
+    fails_when=the list under `status=waiting` does not follow
+    `agents.api.emails_with_status` when that function is replaced: as when
+    the condition of `waiting` is written out again;
+    no_claim=the function is replaced by one that gives the condition of
+    `approved` whatever it is asked; what the real one gives is held by the
+    test above and by the inbox's own tests.
+    """
+    emails = emails_in_every_state(inbox)
+    client = inbox.world.client("admin")
+    before = client.get("/api/invoice-emails", {"status": "waiting"}).json()["items"]
+    assert str(emails["approved"]) not in [item["id"] for item in before]
+    assert len(before) == 4
+
+    monkeypatch.setattr(
+        agents_api, "emails_with_status", lambda status: emails_with_status("approved")
+    )
+    after = client.get("/api/invoice-emails", {"status": "waiting"}).json()["items"]
+    # The approved email alone, with its own status and not `waiting`.
+    assert [(item["id"], item["status"]) for item in after] == [
+        (str(emails["approved"]), "approved")
+    ]

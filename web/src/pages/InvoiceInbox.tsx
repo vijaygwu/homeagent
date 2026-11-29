@@ -1,17 +1,21 @@
+// The invoice inbox: the emails that were taken in, and beside them the one
+// the address names, with what the agent made of it. The list opens on the
+// emails that are not finished, and stands alone, at the full width, until
+// the address names an email (docs/specs/u4-what-waits-first.md).
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
-import { EMAIL, pillClass } from "../states";
+import { EMAIL, NOT_FINISHED, pillClass } from "../states";
 
 type Email = components["schemas"]["InvoiceEmailOut"];
 type EmailPage = components["schemas"]["InvoiceEmailPage"];
@@ -28,6 +32,31 @@ const PAGE_SIZE = 50;
 // the Agents page has (docs/specs/u3-one-set-of-words.md). The choices of
 // Status stand in the table's order, and each sends the stored value.
 const STATUSES = Object.keys(EMAIL) as Status[];
+
+// What the list is filtered by. With no `?status=` the page shows the
+// emails that are not finished: those that are new, to decide or in need of
+// a person. `all` shows every email.
+type Filter = "waiting" | Status | "all";
+// The choices of the Status field, in order. A choice's value is what the
+// address holds for it: none for the emails that are not finished.
+const FILTERS: readonly Filter[] = ["waiting", ...STATUSES, "all"];
+
+function filterText(filter: Filter): string {
+  if (filter === "waiting") {
+    return NOT_FINISHED;
+  }
+  return filter === "all" ? "All" : EMAIL[filter].text;
+}
+
+/** The choice an address holds. Any value that is no choice is ignored:
+ * `waiting` is what the page shows with no status, and is no value of the
+ * address. */
+function filterOf(value: string | null): Filter {
+  if (value === "all") {
+    return "all";
+  }
+  return STATUSES.find((status) => status === value) ?? "waiting";
+}
 
 // The roles the server lets record an invoice, and so decide a proposal to
 // record one. The server decides; this only chooses whether the buttons
@@ -297,15 +326,19 @@ type DetailProps = {
 function EmailView({ emailId, user, onChanged }: DetailProps) {
   const email = useQuery({
     queryKey: ["invoice-email", emailId],
-    queryFn: async (): Promise<EmailDetail> => {
+    queryFn: async (): Promise<EmailDetail | null> => {
       const { data, response } = await api.GET(
         "/api/invoice-emails/{email_id}",
         { params: { path: { email_id: emailId } } },
       );
-      if (!data) {
-        throw new Error(`GET invoice email answered ${response.status}`);
+      if (data) {
+        return data;
       }
-      return data;
+      if (response.status === 404) {
+        // Not a failed read: the id names no email of the company.
+        return null;
+      }
+      throw new Error(`GET invoice email answered ${response.status}`);
     },
   });
 
@@ -329,6 +362,9 @@ function EmailView({ emailId, user, onChanged }: DetailProps) {
         </button>
       </p>
     );
+  }
+  if (email.data === null) {
+    return <p className="status">No such email.</p>;
   }
   const shown = email.data;
   const coding = shown.coding;
@@ -376,19 +412,20 @@ function EmailView({ emailId, user, onChanged }: DetailProps) {
   );
 }
 
-function statusOf(value: string | null): Status | undefined {
-  return STATUSES.find((status) => status === value);
-}
-
 export function InvoiceInbox() {
+  // The open email is the one the address names: the page keeps none in
+  // its memory, and opens none unasked.
+  const { emailId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selected, setSelected] = useState<string | null>(null);
   const session = useSession();
   const queryClient = useQueryClient();
-  const status = statusOf(searchParams.get("status"));
+  const filter = filterOf(searchParams.get("status"));
+  // What the list is asked with: `waiting` for the emails that are not
+  // finished, a state's stored value, and no status for every email.
+  const status = filter === "all" ? undefined : filter;
 
   const emails = useInfiniteQuery({
-    queryKey: ["invoice-emails", status ?? "all"],
+    queryKey: ["invoice-emails", filter],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }): Promise<EmailPage> => {
       const { data, response } = await api.GET("/api/invoice-emails", {
@@ -402,27 +439,34 @@ export function InvoiceInbox() {
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
 
+  /** The address of the list, or of one email beside it, with the filter
+   * of the address kept unless another is given. */
+  function pathOf(
+    id: string | undefined,
+    search: string = searchParams.toString(),
+  ): string {
+    const path = id === undefined ? "/invoices" : `/invoices/${id}`;
+    return `${path}${search === "" ? "" : `?${search}`}`;
+  }
+
   return (
     <section>
       <h1>Invoice inbox</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-      </p>
       <div className="filters">
         <label>
           Status
           <select
-            value={status ?? ""}
+            value={filter === "waiting" ? "" : filter}
             onChange={(event) =>
+              // The address changes and the open email stays.
               setSearchParams(
                 event.target.value === "" ? {} : { status: event.target.value },
               )
             }
           >
-            <option value="">All</option>
-            {STATUSES.map((option) => (
-              <option key={option} value={option}>
-                {EMAIL[option].text}
+            {FILTERS.map((option) => (
+              <option key={option} value={option === "waiting" ? "" : option}>
+                {filterText(option)}
               </option>
             ))}
           </select>
@@ -430,20 +474,30 @@ export function InvoiceInbox() {
       </div>
       <div className="inbox">
         <div className="inbox-list">{list()}</div>
-        <div className="inbox-detail">
-          {selected === null ? (
-            <p className="status">Choose an email to see it here.</p>
-          ) : (
+        {/* The pane stands only while the address names an email. In the
+            page it follows the list; where the two stand one under the
+            other, the style sheet puts it before the list. */}
+        {emailId !== undefined && (
+          <div className="inbox-detail">
+            {/* The pane begins with the way back to the list. Its
+                paragraph stands in a head of its own, so that it is none
+                of the pane's own paragraphs, which say what became of the
+                thing. */}
+            <div className="pane-head">
+              <p className="pane-close">
+                <Link to={pathOf(undefined)}>Close</Link>
+              </p>
+            </div>
             <EmailView
-              key={selected}
-              emailId={selected}
+              key={emailId}
+              emailId={emailId}
               user={session.data ?? null}
               onChanged={() =>
                 queryClient.invalidateQueries({ queryKey: ["invoice-emails"] })
               }
             />
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -464,7 +518,17 @@ export function InvoiceInbox() {
     }
     const rows = emails.data.pages.flatMap((page) => page.items);
     if (rows.length === 0) {
-      return <p className="status">No emails to show.</p>;
+      if (filter !== "waiting") {
+        return <p className="status">No emails to show.</p>;
+      }
+      // Nothing waits: the finished emails are behind the choice. The link
+      // leads to the same address with every email asked for.
+      return (
+        <p className="status">
+          No email waits.{" "}
+          <Link to={pathOf(emailId, "status=all")}>Show all emails</Link>
+        </p>
+      );
     }
     return (
       <>
@@ -481,18 +545,20 @@ export function InvoiceInbox() {
             {rows.map((email) => (
               <tr
                 key={email.id}
-                className={email.id === selected ? "chosen" : undefined}
+                className={email.id === emailId ? "chosen" : undefined}
               >
                 <td>{dayInWords(email.received_date)}</td>
                 <td>{email.from_address}</td>
                 <td>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => setSelected(email.id)}
+                  {/* Opening an email is a step of the browser's history:
+                      its address, with the list's filter kept. */}
+                  <Link
+                    className="row-link"
+                    to={pathOf(email.id)}
+                    aria-current={email.id === emailId ? "page" : undefined}
                   >
                     {email.subject === "" ? "(no subject)" : email.subject}
-                  </button>
+                  </Link>
                 </td>
                 <td>
                   <span className={pillClass(EMAIL[email.status])}>

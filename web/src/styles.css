@@ -514,6 +514,13 @@ main {
   margin-bottom: 18px;
 }
 
+/* A page with no line of links under its title, as the audit log, the
+   invoice inbox and the lender questionnaires are since the side navigation
+   has the link they had: the row of the filter stands off from the title. */
+h1 + .filters {
+  margin-top: 18px;
+}
+
 .load-more {
   margin: 0 0 18px;
 }
@@ -1021,12 +1028,6 @@ p.vendor-status {
   height: 38px;
 }
 
-.vendor-record .form-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 /* Under a table the button and the form stand off from it by a line;
    under the card's one line the button stands close to it. */
 .vendor-record table + .record-actions,
@@ -1392,11 +1393,28 @@ p.vendor-status + .vendor-figures {
 
 /* --- The invoice inbox: the list in one card, the email in a second ------ */
 
-.inbox {
+/* The list stands alone, at the full width, until an email is open at its
+   own address: the pane then stands beside it, in the two columns. The
+   lender questionnaires do the same. */
+.inbox,
+.questionnaire-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+}
+
+.inbox:has(> .inbox-detail),
+.questionnaire-columns:has(> .questionnaire-detail) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+/* "Close": the link a pane begins with, which leads back to the list. */
+.pane-close {
+  margin: 0;
+  padding: 10px 22px 0;
+  font-size: 13px;
+  text-align: right;
 }
 
 .inbox-list > .status,
@@ -1742,14 +1760,22 @@ p.vendor-status + .vendor-figures {
 
 /* --- The board packets of an association, a packet ----------------------- */
 
+/* The button that opens the form that makes a packet stands above the
+   table, and the form opens in its place. */
+.packet-open {
+  margin: 0 0 18px;
+}
+
+/* The form's heading stands inside its card. */
 .packet-form-heading {
-  margin: 4px 0 12px;
+  font-size: 15px;
 }
 
 .packet-form {
   display: grid;
   gap: 12px;
   max-width: 36rem;
+  margin-bottom: 22px;
   padding: 20px 22px;
 }
 
@@ -1765,6 +1791,14 @@ p.vendor-status + .vendor-figures {
   margin: -6px 0 0;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* Which version the form would make, where the month has a packet. */
+.packet-version {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .board-packet > .page-links {
@@ -2287,26 +2321,12 @@ p.vendor-status + .vendor-figures {
   white-space: pre-wrap;
 }
 
-/* --- The lender questionnaires: the list and the form that takes one in,
-   and beside them the questionnaire that is open ------------------------- */
+/* --- The lender questionnaires: the list, beside it the questionnaire that
+   is open, and above both the form that takes one in, while it is open --- */
 
-/* The list with the form under it, and the open questionnaire beside
-   both. In the page the questionnaire comes before the form, so that in a
-   narrow window, where the three stand one above the other, it is under
-   the row that opened it. */
-.questionnaire-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    "list open"
-    "form open";
-  gap: 20px;
-  align-items: start;
-}
-
+/* The columns are the inbox's: the list alone until a questionnaire is
+   open at its address. */
 .questionnaire-list {
-  grid-area: list;
   min-width: 0;
 }
 
@@ -2332,12 +2352,21 @@ p.vendor-status + .vendor-figures {
   color: var(--muted);
 }
 
-/* The form that takes a questionnaire in. */
+/* The form that takes a questionnaire in: a card of its own under the row
+   of the filter and above the list, while it is open. */
 .questionnaire-form {
-  grid-area: form;
   display: grid;
   gap: 12px;
+  max-width: 44rem;
+  margin-bottom: 20px;
   padding: 18px 22px 20px;
+}
+
+/* A form's own button and "Cancel" beside it. */
+.form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .questionnaire-form h2 {
@@ -2359,7 +2388,6 @@ p.vendor-status + .vendor-figures {
 
 /* The questionnaire that is open. */
 .questionnaire-detail {
-  grid-area: open;
   overflow: hidden;
 }
 
@@ -2595,12 +2623,51 @@ p.vendor-status + .vendor-figures {
   text-underline-offset: 3px;
 }
 
-/* How many associations are in each state, in the colours of the squares. */
-.board-counts {
+/* What waits by kind: a row of links, each a count with its noun, which
+   lead to that kind on Work. A link is no pill: it stands on the surface
+   with a border, as a button does, and has no tint. */
+.board-kinds {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.board-kinds a {
+  display: inline-block;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.board-kinds a:hover {
+  border-color: var(--primary);
+  text-decoration: none;
+}
+
+/* The associations of one state: the pill that counts them, in the colour
+   of their squares, and under it the squares. */
+.board-group {
+  margin: 0 0 22px;
+}
+
+.board-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+/* "Show them": the button that opens the associations with no books. */
+.board-counts button {
+  padding: 4px 11px;
+  font-size: 13px;
 }
 
 /* The board: one square for each association, as many in a row as fit. */
@@ -2626,7 +2693,9 @@ p.vendor-status + .vendor-figures {
   color: var(--muted);
 }
 
-.square:hover {
+/* Only a square that is a link answers the pointer: one with nothing
+   waiting and one with no books lead nowhere. */
+a.square:hover {
   box-shadow: var(--shadow);
   text-decoration: none;
 }
@@ -3136,18 +3205,22 @@ h1 + .list-note {
 /* Below 1100px a list and what is open beside it stand one above the
    other: beside the navigation there is no room for both. */
 @media (max-width: 1100px) {
+  /* Named with the pane as well, so that the rule that gives a list and
+     its pane two columns does not outrank this one. */
   .inbox,
+  .inbox:has(> .inbox-detail),
   .documents-layout,
-  .questionnaire-columns {
+  .questionnaire-columns,
+  .questionnaire-columns:has(> .questionnaire-detail) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .questionnaire-columns {
-    grid-template-rows: none;
-    grid-template-areas:
-      "list"
-      "open"
-      "form";
+  /* The open email or questionnaire stands before its list, so that one
+     press on Work lands on the thing itself and not on the top of a list
+     with the thing under it. The page's source keeps the list first. */
+  .inbox-detail,
+  .questionnaire-detail {
+    order: -1;
   }
 }
 
@@ -3454,13 +3527,14 @@ h1 + .list-note {
   }
 
   /* Of the lender questionnaires the answer sheet is printed and nothing
-     around it: not the page's links, the filter, the list, the form or the
+     around it: not the row of the filter with the button that opens the
+     form, the list, an open form, the link "Close" of the pane or the
      Print button. The sheet stands at the edge of the paper, and a
      question is not cut from its answer. */
-  .questionnaires > .page-links,
   .questionnaires > .filters,
   .questionnaires .questionnaire-list,
   .questionnaires .questionnaire-form,
+  .questionnaires .pane-close,
   .questionnaires .print-button {
     display: none;
   }

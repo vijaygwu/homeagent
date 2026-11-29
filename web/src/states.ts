@@ -41,6 +41,14 @@ export const BILL: Record<Schemas["BillOut"]["status"], State> = {
  */
 export const UNPAID = "Unpaid";
 
+/**
+ * The emails and the questionnaires that are not finished: those that are
+ * new, to decide or in need of a person. It is the first choice of Status
+ * in the invoice inbox and on the lender questionnaires, which open on it.
+ * Like "Unpaid" it is no state of one thing and has no pill.
+ */
+export const NOT_FINISHED = "Not finished";
+
 /** An invoice email, in the inbox and on the Agents page. */
 export const EMAIL: Record<Schemas["InvoiceEmailOut"]["status"], State> = {
   new: { text: "New", colour: "blue" },

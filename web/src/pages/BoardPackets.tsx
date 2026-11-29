@@ -1,6 +1,10 @@
+// The board packets of an association: the list of them, and the form that
+// makes one, which waits behind a button and says which version it would
+// make (docs/specs/u4-what-waits-first.md). With `?make=YYYY-MM` in the
+// address the form opens on that month.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
@@ -15,7 +19,7 @@ type Payload = components["schemas"]["MakeBoardPacketPayload"];
 type Role = StaffUser["role"];
 
 // The roles the server lets make a packet. The server decides; this only
-// chooses who is shown the form.
+// chooses who is shown the button that opens the form.
 const MAY_MAKE: readonly Role[] = ["admin", "accountant", "manager"];
 
 /** The most characters a note may hold. */
@@ -151,19 +155,53 @@ function PacketTable({
   );
 }
 
-/** The form that makes a packet for one of the closed months. */
+/** Which version a packet of a month would be: the month in words, the
+ * highest version of it in the list the page holds, and the next number.
+ * Null for a month with no packet in that list. The command numbers the
+ * version, as it does; this says which, and asks nothing. */
+function versionText(month: string, items: PacketItem[]): string | null {
+  const versions = items
+    .filter((item) => item.period.label === month)
+    .map((item) => item.version);
+  if (versions.length === 0) {
+    return null;
+  }
+  const highest = Math.max(...versions);
+  return `${monthInWords(month)} already has version ${highest}. This makes version ${highest + 1}.`;
+}
+
+/** The form that makes a packet for one of the closed months. It is drawn
+ * only while it is open, and keeps nothing once it is closed. */
 function PacketForm({
   associationId,
   closed,
+  items,
+  startOn,
+  onMade,
+  onCancel,
 }: {
   associationId: string;
   /** The association's closed months, the latest first. */
   closed: Period[];
+  /** The packets the page holds, for the sentence of the version. */
+  items: PacketItem[];
+  /** The month the form opens on; null for the latest closed month. */
+  startOn: string | null;
+  /** Called with the packet that was made, to go to it. */
+  onMade: (packetId: string) => void;
+  /** Closes the form. Nothing is sent, and what was typed is gone. */
+  onCancel: () => void;
 }) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  // The month chosen; until one is, the latest closed month.
-  const [month, setMonth] = useState<string | null>(null);
+  // The form's first field: the keyboard's place is put there when the
+  // form opens.
+  const first = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+  // The month chosen; until one is, the month the form opened on, or the
+  // latest closed month.
+  const [month, setMonth] = useState<string | null>(startOn);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -187,7 +225,7 @@ function PacketForm({
       // and each packet, so that both are read afresh: every earlier
       // version of that month now names a newer one.
       queryClient.removeQueries({ queryKey: packetsKey(associationId) });
-      navigate(packetPath(associationId, answer.packetId));
+      onMade(answer.packetId);
       return;
     }
     if (answer.kind === "unknown") {
@@ -226,11 +264,15 @@ function PacketForm({
     return send(unanswered);
   }
 
+  const version = versionText(chosen, items);
+
   return (
     <form className="packet-form" onSubmit={submit}>
+      <h2 className="packet-form-heading">Make a packet</h2>
       <label>
         Month
         <select
+          ref={first}
           value={chosen}
           disabled={locked}
           onChange={(event) => setMonth(event.target.value)}
@@ -255,20 +297,33 @@ function PacketForm({
         />
       </label>
       <p className="characters-left">{charactersLeft(note.length)}</p>
-      {unanswered !== null ? (
+      {version !== null && <p className="packet-version">{version}</p>}
+      <div className="form-buttons">
+        {unanswered !== null ? (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={tryAgain}
+          >
+            Try again
+          </button>
+        ) : (
+          <button type="submit" disabled={busy}>
+            Make packet
+          </button>
+        )}
+        {/* Not while a call is on its way, nor while its result is not
+            known. */}
         <button
           type="button"
-          className="primary"
-          disabled={busy}
-          onClick={tryAgain}
+          className="quiet"
+          disabled={locked}
+          onClick={onCancel}
         >
-          Try again
+          Cancel
         </button>
-      ) : (
-        <button type="submit" disabled={busy}>
-          Make packet
-        </button>
-      )}
+      </div>
       {unanswered !== null && (
         <p className="error" role="alert">
           {NOT_KNOWN}
@@ -285,7 +340,22 @@ function PacketForm({
 
 export function BoardPackets() {
   const { associationId = "" } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const session = useSession();
+  // The form that makes a packet: null while it is closed, and otherwise
+  // the month it opened on, null for the latest closed month. It opens by
+  // its button, which is not drawn while it is open, or by `make` of the
+  // address. When it closes, the keyboard's place is put on that button.
+  const [form, setForm] = useState<{ month: string | null } | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && form === null) {
+      opener.current?.focus();
+    }
+    wasOpen.current = form !== null;
+  }, [form]);
 
   const packets = useQuery({
     queryKey: packetsKey(associationId),
@@ -322,6 +392,71 @@ export function BoardPackets() {
       throw new Error(`GET periods answered ${response.status}`);
     },
   });
+
+  const role = session.data?.role;
+  const mayMake = role !== undefined && MAY_MAKE.includes(role);
+  const closed = (periods.data ?? [])
+    .filter((period) => period.status === "closed")
+    .sort((left, right) => (left.label < right.label ? 1 : -1));
+
+  // `make` of the address is read once, when the packets and the months
+  // have first come back: for a person who may make a packet and a month
+  // that is closed, the form opens on that month. Any other value is
+  // ignored: it stays in the address and does nothing more.
+  const loaded =
+    packets.data !== undefined &&
+    packets.data !== null &&
+    periods.data !== undefined;
+  const makeRead = useRef(false);
+  useEffect(() => {
+    if (!loaded || makeRead.current) {
+      return;
+    }
+    makeRead.current = true;
+    const asked = searchParams.get("make");
+    if (
+      asked !== null &&
+      mayMake &&
+      closed.some((period) => period.label === asked)
+    ) {
+      setForm({ month: asked });
+    }
+  });
+
+  /** The address without `make`, and the rest of it as it is; null when
+   * the address holds no `make`. */
+  function withoutMake(): string | null {
+    if (!searchParams.has("make")) {
+      return null;
+    }
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("make");
+    return rest.toString();
+  }
+
+  /** A form that closes takes `make` out of the address and adds no step
+   * of history: the browser's Back then leads to the page before. */
+  function takeMakeOut() {
+    const rest = withoutMake();
+    if (rest !== null) {
+      setSearchParams(rest, { replace: true });
+    }
+  }
+
+  function closeForm() {
+    setForm(null);
+    takeMakeOut();
+  }
+
+  /** On success the page goes to the new packet, and the form goes with
+   * the page: nothing of this page is drawn again in between, so the list
+   * that was just removed is not asked for here. `make` is taken out of
+   * the address first, so that Back from the packet leads to the list and
+   * not to the form again. */
+  function made(packetId: string) {
+    takeMakeOut();
+    navigate(packetPath(associationId, packetId));
+  }
 
   return (
     <section>
@@ -362,34 +497,46 @@ export function BoardPackets() {
     if (packets.data === undefined || periods.data === undefined) {
       return <p className="status">Loading packets…</p>;
     }
-    const role = session.data?.role;
-    const mayMake = role !== undefined && MAY_MAKE.includes(role);
-    const closed = (periods.data ?? [])
-      .filter((period) => period.status === "closed")
-      .sort((left, right) => (left.label < right.label ? 1 : -1));
+    if (periods.data === null) {
+      return <p className="status">This association has no ledger yet.</p>;
+    }
     return (
       <>
-        {periods.data === null ? (
-          <p className="status">This association has no ledger yet.</p>
-        ) : (
-          <>
-            <PacketTable
-              associationId={associationId}
-              items={packets.data.items}
-            />
-            {mayMake && (
-              <>
-                <h2 className="packet-form-heading">Make a packet</h2>
-                {closed.length === 0 ? (
-                  <p className="status">No month is closed yet.</p>
-                ) : (
-                  <PacketForm associationId={associationId} closed={closed} />
-                )}
-              </>
-            )}
-          </>
-        )}
+        {/* Under the line of links and above the table: the button, and in
+            its place the form while it is open. */}
+        {mayMake && making()}
+        <PacketTable associationId={associationId} items={packets.data.items} />
       </>
+    );
+  }
+
+  /** What a person who may make a packet has above the table. */
+  function making() {
+    if (closed.length === 0) {
+      return <p className="status">No month is closed yet.</p>;
+    }
+    if (form === null) {
+      return (
+        <p className="packet-open">
+          <button
+            type="button"
+            ref={opener}
+            onClick={() => setForm({ month: null })}
+          >
+            Make a packet
+          </button>
+        </p>
+      );
+    }
+    return (
+      <PacketForm
+        associationId={associationId}
+        closed={closed}
+        items={packets.data?.items ?? []}
+        startOn={form.month}
+        onMade={made}
+        onCancel={closeForm}
+      />
     );
   }
 }

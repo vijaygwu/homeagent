@@ -17,6 +17,11 @@ There are seven kinds:
     packet_to_make     an association's latest closed month, when no packet
                        exists for it
 
+An item is one thing, but for the bills: the bills of one state of one
+association are one line, which says how many they are
+(docs/specs/u4-what-waits-first.md). An item's target holds what the
+address of its page needs: ids, a month and a status, and nothing else.
+
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
@@ -48,6 +53,7 @@ from actions.models import Agent, Proposal
 from agents.api import emails_with_status
 from agents.models import (
     BoardReportDraft,
+    ClosePreparation,
     InboundEmail,
     InvoiceCoding,
     QuestionnaireDraft,
@@ -77,6 +83,10 @@ QUEUE_LIMIT = 20
 
 # The status of a bill that each of the two kinds of bill is.
 _BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
+# The kinds whose items are lines: one for each association that has a bill
+# of the kind's state, with how many. The queue's endpoint puts the lines of
+# these in the order of their associations' names.
+LINE_KINDS = tuple(_BILL_KINDS)
 # The email statuses that wait for a person. An email whose coding has a
 # pending proposal is `proposed`: it is the item of that proposal and not
 # an item of its own.
@@ -101,8 +111,9 @@ class Item:
 
     kind: str
     # The item's place in its kind: oldest date first, then by this id,
-    # which is the id of the row the item is.
-    date: datetime.date
+    # which is the id of the row the item is. A line of bills has no date,
+    # and its id is its association's: the lines stand by name.
+    date: datetime.date | None
     row_id: UUID
     # None for an item of no association.
     association_id: UUID | None
@@ -112,15 +123,22 @@ class Item:
     page: str
     agent: str | None = None
     reason: str | None = None
-    invoice_number: str | None = None
-    amount_cents: int | None = None
     # Written YYYY-MM.
     period: str | None = None
     reconciliation: str | None = None
+    # How many things the item stands for: 1, but for a line of bills.
+    count: int = 1
+    # The month the target's address needs, written YYYY-MM. It is the
+    # item's own month, but for a drafted report's proposal, whose own
+    # month stays unsaid.
+    target_period: str | None = None
     bank_account_id: UUID | None = None
     status: str | None = None
     # The questionnaire a proposal's draft is of, for the page `questionnaire`.
     questionnaire_id: UUID | None = None
+    # The email an item is, or the email a proposal's coding is of, for the
+    # page `invoices`.
+    email_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +158,9 @@ class Tally:
     by_association: dict[UUID, Counter[str]]
     # How many items belong to no association.
     unplaced: int
+    # The same items, by kind: the proposals of no association and the
+    # emails that wait. Its figures add up to `unplaced`.
+    unplaced_by_kind: Counter[str]
     # For each association that has a month: its latest closed month,
     # written YYYY-MM, or None when none is closed. An association that is
     # not here has no books.
@@ -196,15 +217,17 @@ def _first_proposals(scope: Scope) -> list[Item]:
             pk__in={proposal.proposed_by_agent_id for proposal in proposals}
         ).values_list("id", "name")
     )
-    # Where each is decided, by the row of an agent that names it. A
-    # proposal that came of an invoice email is decided in the inbox, the
-    # proposal of a questionnaire's draft on that questionnaire's page, and
-    # the proposal of a drafted report on the drafted reports of its
-    # association. One that no such row names leads to the audit log.
+    # Where each is decided, by the row of an agent that names it, looked
+    # for in this order. A proposal that came of an invoice email is decided
+    # in the inbox, on that email; the proposal of a questionnaire's draft
+    # on that questionnaire's page; the proposal of a drafted report on the
+    # drafted reports of its association, at the draft's month; and a step
+    # of a prepared close at the close desk of its association. One that no
+    # such row names is decided on no page, and its target is the audit log.
     ids = [proposal.id for proposal in proposals]
-    of_codings = set(
+    emails = dict(
         InvoiceCoding.objects.filter(proposal_id__in=ids).values_list(
-            "proposal_id", flat=True
+            "proposal_id", "email_id"
         )
     )
     questionnaires = dict(
@@ -212,19 +235,35 @@ def _first_proposals(scope: Scope) -> list[Item]:
             "proposal_id", "questionnaire_id"
         )
     )
-    of_reports = set(
+    report_months = dict(
         BoardReportDraft.objects.filter(proposal_id__in=ids).values_list(
-            "proposal_id", flat=True
+            "proposal_id", "period__first_day"
         )
     )
+    # The steps of the preparations of these proposals' associations, read
+    # with one statement, however many preparations there are. A step keeps
+    # its proposal's id as text.
+    steps_of_closes = {
+        step["proposal_id"]
+        for steps in ClosePreparation.objects.filter(
+            association_id__in={
+                proposal.association_id
+                for proposal in proposals
+                if proposal.association_id is not None
+            }
+        ).values_list("steps", flat=True)
+        for step in steps
+    }
 
     def page_of(proposal_id: UUID) -> str:
-        if proposal_id in of_codings:
+        if proposal_id in emails:
             return "invoices"
         if proposal_id in questionnaires:
             return "questionnaire"
-        if proposal_id in of_reports:
+        if proposal_id in report_months:
             return "board-reports"
+        if str(proposal_id) in steps_of_closes:
+            return "close"
         return "audit"
 
     return [
@@ -236,9 +275,13 @@ def _first_proposals(scope: Scope) -> list[Item]:
             title=proposal.command_name,
             page=page,
             agent=agents[proposal.proposed_by_agent_id],
+            target_period=month_label(report_months[proposal.id])
+            if page == "board-reports"
+            else None,
             questionnaire_id=questionnaires[proposal.id]
             if page == "questionnaire"
             else None,
+            email_id=emails[proposal.id] if page == "invoices" else None,
         )
         for proposal in proposals
         for page in [page_of(proposal.id)]
@@ -273,6 +316,7 @@ def _first_emails() -> list[Item]:
             title=email.subject or None,
             page="invoices",
             reason=reasons.get(email.id),
+            email_id=email.id,
         )
         for email in emails
     ]
@@ -291,69 +335,48 @@ WHERE TRUE{status}{scope}
 GROUP BY b.association_id
 """
 
-# The first bills of one status: oldest invoice date first, then by id.
-_BILL_ITEMS_SQL = """
-SELECT b.id, b.association_id, b.invoice_date, v.name, b.invoice_number,
-       b.amount_cents
-FROM vendor_bill b
-JOIN vendor v ON v.id = b.vendor_id
-{joins}
-WHERE TRUE{status}{scope}
-ORDER BY b.invoice_date, b.id
-LIMIT %s
-"""
 _BILL_SCOPE_SQL = " AND b.association_id = ANY(%s::uuid[])"
 
 
-def _bill_rows(sql: str, status: str, scope: Scope, *more: Any) -> list[Any]:
-    """Run one of the two statements above for the bills of a status."""
+def _bill_counts(kind: str, scope: Scope) -> Counter[UUID]:
+    """How many bills of a kind wait, by association: the one statement
+    above, for the bills of the kind's status."""
     params: list[Any] = []
     kept = ""
     if scope.association_ids is not None:
         kept = _BILL_SCOPE_SQL
         params.append(sorted(scope.association_ids))
-    statement = sql.format(
-        joins=BILL_STATUS_JOINS, status=BILL_STATUS_SQL[status], scope=kept
+    statement = _BILL_COUNTS_SQL.format(
+        joins=BILL_STATUS_JOINS, status=BILL_STATUS_SQL[_BILL_KINDS[kind]], scope=kept
     )
     with connection.cursor() as cursor:
-        cursor.execute(statement, [*params, *more])
-        return list(cursor.fetchall())
+        cursor.execute(statement, params)
+        return Counter(
+            {
+                association_id: int(waiting)
+                for association_id, waiting in cursor.fetchall()
+            }
+        )
 
 
-def _bill_counts(kind: str, scope: Scope) -> Counter[UUID]:
-    """How many bills of a kind wait, by association."""
-    return Counter(
-        {
-            association_id: int(waiting)
-            for association_id, waiting in _bill_rows(
-                _BILL_COUNTS_SQL, _BILL_KINDS[kind], scope
-            )
-        }
-    )
-
-
-def _first_bills(kind: str, scope: Scope) -> list[Item]:
-    status = _BILL_KINDS[kind]
+def _bill_lines(kind: str, counts: Counter[UUID]) -> list[Item]:
+    """The bills of a kind as lines: one for each association that has any,
+    with how many, as the one statement counted them. A line names no bill:
+    it has no title and no date, and its target is the association's bills
+    of that status. The lines come in no order of their own; the endpoint
+    puts them by their associations' names, which it reads."""
     return [
         Item(
             kind=kind,
-            date=invoice_date,
-            row_id=bill_id,
+            date=None,
+            row_id=association_id,
             association_id=association_id,
-            title=vendor_name,
+            title=None,
             page="bills",
-            invoice_number=invoice_number,
-            amount_cents=amount_cents,
-            status=status,
+            count=waiting,
+            status=_BILL_KINDS[kind],
         )
-        for (
-            bill_id,
-            association_id,
-            invoice_date,
-            vendor_name,
-            invoice_number,
-            amount_cents,
-        ) in _bill_rows(_BILL_ITEMS_SQL, status, scope, QUEUE_LIMIT)
+        for association_id, waiting in counts.items()
     ]
 
 
@@ -508,6 +531,7 @@ def _bank_items(books: _Books) -> list[Item]:
             page="bank",
             period=month_label(statement.period.first_day),
             reconciliation=state,
+            target_period=month_label(statement.period.first_day),
             bank_account_id=statement.bank_account_id,
         )
         for statement, state in books.statements
@@ -534,6 +558,7 @@ def _month_items(books: _Books) -> list[Item]:
             title=None,
             page="trial-balance",
             period=month_label(month.first_day),
+            target_period=month_label(month.first_day),
         )
         for month in books.earliest_open.values()
         if (accounts := books.bank_accounts.get(month.association_id))
@@ -552,6 +577,8 @@ def _packet_items(books: _Books) -> list[Item]:
             title=None,
             page="board-packets",
             period=month_label(month.first_day),
+            # The month the form that makes a packet opens on.
+            target_period=month_label(month.first_day),
         )
         for month in books.latest_closed.values()
         if month.id not in books.with_packet
@@ -559,8 +586,9 @@ def _packet_items(books: _Books) -> list[Item]:
 
 
 def _in_order(items: Iterable[Item]) -> list[Item]:
-    """Oldest date first, then by id."""
-    return sorted(items, key=lambda item: (item.date, item.row_id))
+    """Oldest date first, then by id. Each of these items has a date: they
+    are the items that rest on the books, and none is a line of bills."""
+    return sorted(items, key=lambda item: (item.date or datetime.date.min, item.row_id))
 
 
 # --- What the two endpoints ask ------------------------------------------------
@@ -568,7 +596,10 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 def queue(scope: Scope) -> list[KindItems]:
     """The seven kinds in order, each with its exact count and its first
-    QUEUE_LIMIT items, oldest date first and then by id."""
+    QUEUE_LIMIT items, oldest date first and then by id. The two kinds of
+    bill hold lines and not bills: one for each association that has a bill
+    of that state, every one of them, in the order the one statement
+    counted them, which is no order to show them in."""
     books = _books(scope)
     of_books = {
         "bank_to_reconcile": _in_order(_bank_items(books)),
@@ -584,8 +615,11 @@ def queue(scope: Scope) -> list[KindItems]:
             count = _waiting_emails().count() if scope.unplaced else 0
             items = _first_emails() if scope.unplaced else []
         elif kind in _BILL_KINDS:
-            count = sum(_bill_counts(kind, scope).values())
-            items = _first_bills(kind, scope)
+            # The kind's count is the number of bills, and its items are the
+            # lines, which are not cut at QUEUE_LIMIT.
+            counted = _bill_counts(kind, scope)
+            count = sum(counted.values())
+            items = _bill_lines(kind, counted)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -602,14 +636,16 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
     def add(kind: str, association_id: UUID, waiting: int = 1) -> None:
         by_association.setdefault(association_id, Counter())[kind] += waiting
 
-    unplaced = 0
+    # The items of no association, by kind: a proposal that names none, and
+    # an email, which has none.
+    unplaced: Counter[str] = Counter()
     for association_id, waiting in _proposal_counts(scope).items():
         if association_id is None:
-            unplaced += waiting
+            unplaced["proposal"] += waiting
         else:
             add("proposal", association_id, waiting)
     if scope.unplaced:
-        unplaced += _waiting_emails().count()
+        unplaced["invoice_email"] += _waiting_emails().count()
     for kind in _BILL_KINDS:
         for association_id, waiting in _bill_counts(kind, scope).items():
             add(kind, association_id, waiting)
@@ -622,4 +658,4 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
     }
     for association_id, month in books.latest_closed.items():
         closed_through[association_id] = month_label(month.first_day)
-    return Tally(by_association, unplaced, closed_through)
+    return Tally(by_association, sum(unplaced.values()), unplaced, closed_through)

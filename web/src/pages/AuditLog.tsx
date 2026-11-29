@@ -6,7 +6,6 @@
 // `web/src/times.tsx` (docs/specs/u3-one-set-of-words.md).
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { COMMAND_NAMES, commandPhrase, entryPhrase } from "../commands";
@@ -64,9 +63,6 @@ export function AuditLog() {
   return (
     <section>
       <h1>Audit log</h1>
-      <p className="page-links">
-        <Link to="/associations">Associations</Link>
-      </p>
       <div className="filters">
         <label>
           Outcome

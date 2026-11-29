@@ -121,6 +121,10 @@ export function App() {
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/invoices" element={signedInPage(<InvoiceInbox />)} />
       <Route
+        path="/invoices/:emailId"
+        element={signedInPage(<InvoiceInbox />)}
+      />
+      <Route
         path="/questionnaires"
         element={signedInPage(<Questionnaires />)}
       />

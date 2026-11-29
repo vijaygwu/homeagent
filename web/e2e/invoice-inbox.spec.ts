@@ -87,7 +87,10 @@ test("a manager approves the agent's coding and finds the bill", async ({
   const proposed = rows.filter({
     has: page.getByRole("cell", { name: "To decide", exact: true }),
   });
-  await proposed.getByRole("button").click();
+  // By its subject, which is the row's link: the email has an address of
+  // its own.
+  await proposed.getByRole("link").click();
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
   const detail = page.locator(".inbox-detail");
   const body = detail.locator(".email-body");
   await expect(body).toContainText(`Bill to: ${association}`);
@@ -102,22 +105,36 @@ test("a manager approves the agent's coding and finds the bill", async ({
   await expect(field("Proposed by")).toHaveText("Invoice agent");
   await expect(field("Status")).toHaveText("To decide");
 
-  // Approve it: its status is Approved, beside the list and in it, and
-  // nothing more is offered.
+  // Approve it: its status is Approved in the pane, and nothing more is
+  // offered. The list holds what is not finished, so the approved email
+  // has left it: the two that need a person are left.
   await detail.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(field("Status")).toHaveText("Approved");
   await expect(detail.getByRole("alert")).toHaveCount(0);
   await expect(
     detail.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
+  await expect(statuses.filter({ hasText: /^Needs a person$/ })).toHaveCount(2);
+  await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
+  // Under "All" it is a row of the list again, and reads Approved.
+  await page.getByLabel("Status").selectOption({ label: "All" });
+  await expect(rows).toHaveCount(3);
   await expect(statuses.filter({ hasText: /^Approved$/ })).toHaveCount(1);
   await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
   expect(posted).toEqual(["approve_proposal"]);
 
   // The bills page of `assoc-001` lists that invoice as Open.
+  // The inbox has no link to the associations of its own: the side
+  // navigation has it.
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("link", { name: "Associations", exact: true }),
+  ).toHaveCount(0);
   await page
-    .getByRole("main")
-    .getByRole("link", { name: "Associations" })
+    .getByRole("navigation", { name: "Main", exact: true })
+    .getByRole("link", { name: "Associations", exact: true })
     .click();
   await expect(page).toHaveURL(/\/associations$/);
   const row = page.locator("tbody tr").filter({

@@ -133,10 +133,9 @@ test("no page prints a command's name as stored, but the Audit log under its phr
               title: name,
               agent: AGENT.name,
               reason: null,
-              invoice_number: null,
-              amount_cents: null,
               period: null,
               reconciliation: null,
+              count: 1,
               target: {
                 page: "audit" as const,
                 association_id: null,
@@ -144,6 +143,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
                 bank_account_id: null,
                 status: null,
                 questionnaire_id: null,
+                email_id: null,
               },
             }))
           : [],
@@ -294,6 +294,7 @@ const target = (
   bank_account_id: null,
   status: null,
   questionnaire_id: null,
+  email_id: null,
   ...fields,
 });
 
@@ -306,10 +307,9 @@ const item = (
   title: null,
   agent: null,
   reason: null,
-  invoice_number: null,
-  amount_cents: null,
   period: null,
   reconciliation: null,
+  count: 1,
   ...fields,
 });
 
@@ -326,24 +326,21 @@ const WORK: Record<Schemas["WorkKindOut"]["kind"], Schemas["WorkItemOut"][]> = {
       date: "2025-04-01",
       title: "An invoice",
       reason: "no association is named",
-      target: target("invoices"),
+      target: target("invoices", { email_id: id(71) }),
     }),
   ],
+  // The bills of a state are one line, which has a count and no day.
   bill_to_approve: [
     item({
-      date: "2025-05-01",
-      title: "Greenway Lawn Care",
-      invoice_number: "LS-A",
-      amount_cents: 125000,
+      date: null,
+      count: 2,
       target: target("bills", { association_id: A, status: "open" }),
     }),
   ],
   bill_to_pay: [
     item({
-      date: "2025-06-01",
-      title: "Hart Plumbing",
-      invoice_number: "HP-B",
-      amount_cents: 148200,
+      date: null,
+      count: 3,
       target: target("bills", { association_id: A, status: "approved" }),
     }),
   ],
@@ -371,7 +368,10 @@ const WORK: Record<Schemas["WorkKindOut"]["kind"], Schemas["WorkItemOut"][]> = {
     item({
       date: "2025-09-01",
       period: "2025-09",
-      target: target("board-packets", { association_id: A }),
+      target: target("board-packets", {
+        association_id: A,
+        period: "2025-09",
+      }),
     }),
   ],
 };
@@ -960,6 +960,7 @@ const PAGES: Page[] = [
             closed_through: "2025-02",
           },
         ],
+        totals: { bill_to_pay: 3 },
       } satisfies Schemas["BoardOut"],
     },
     ready: "Abbott Townhomes",
@@ -975,17 +976,18 @@ const PAGES: Page[] = [
         association: null,
         kinds: Object.entries(WORK).map(([kind, items]) => ({
           kind: kind as Schemas["WorkKindOut"]["kind"],
-          count: items.length,
+          // The sum of what the items stand for: a line of bills is
+          // several.
+          count: items.reduce((sum, one) => sum + one.count, 0),
           items,
         })),
       } satisfies Schemas["QueueOut"],
     },
-    ready: "Greenway Lawn Care",
+    ready: "Operating account",
+    // A line of bills has no day: the page writes none for it.
     words: [
       "Mar 1, 2025",
       "Apr 1, 2025",
-      "May 1, 2025",
-      "Jun 1, 2025",
       "July 2025",
       "Jul 1, 2025",
       "August 2025",
@@ -1087,7 +1089,7 @@ const PAGES: Page[] = [
   },
   {
     name: "the inbox with an email open",
-    path: "/invoices",
+    path: `/invoices/${id(71)}`,
     answers: {
       "GET /api/invoice-emails": {
         items: [
@@ -1130,8 +1132,8 @@ const PAGES: Page[] = [
       } satisfies Schemas["InvoiceEmailDetailOut"],
     },
     ready: "An invoice",
+    // The email is open at its own address: nothing is pressed.
     open: async (main) => {
-      await press(main, "An invoice");
       await within(main).findByText("Please pay what is owed.");
     },
     words: ["Mar 1, 2025", "Feb 1, 2025"],

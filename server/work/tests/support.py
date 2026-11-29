@@ -41,11 +41,11 @@ MISSING = UUID("01960000-0000-7000-8000-00000000dead")
 
 
 def board(client: ApiClient, **query: Any) -> dict[str, Any]:
-    """The board, which must answer 200 with its three keys."""
+    """The board, which must answer 200 with its four keys."""
     response = client.get(BOARD, query)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
-    assert set(body) == {"scope", "items", "unplaced"}
+    assert set(body) == {"scope", "items", "unplaced", "totals"}
     return body
 
 
@@ -91,14 +91,16 @@ def target(page: str, **fields: Any) -> dict[str, Any]:
         "bank_account_id": None,
         "status": None,
         "questionnaire_id": None,
+        "email_id": None,
         **{name: _text(value) for name, value in fields.items()},
     }
 
 
 def item(
-    association: tuple[UUID, str] | None, date: str, **fields: Any
+    association: tuple[UUID, str] | None, date: str | None, **fields: Any
 ) -> dict[str, Any]:
-    """An item as the queue writes one: null for what it has not."""
+    """An item as the queue writes one: null for what it has not, and a
+    count of 1. A line of bills has no date, and its own count."""
     return {
         "association": None
         if association is None
@@ -107,10 +109,9 @@ def item(
         "title": None,
         "agent": None,
         "reason": None,
-        "invoice_number": None,
-        "amount_cents": None,
         "period": None,
         "reconciliation": None,
+        "count": 1,
         **fields,
     }
 

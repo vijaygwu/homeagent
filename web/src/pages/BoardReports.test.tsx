@@ -1274,11 +1274,9 @@ test("the packets page links to the drafted reports in every state, and its othe
       "no packet yet",
       () => json(200, { association: ASSOCIATION, items: [] }),
       () => json(200, { items: periods }),
-      [
-        "No packet yet.",
-        "Make a packet",
-        "MonthJanuary 2025Manager's note (optional)5,000 characters leftMake packet",
-      ],
+      // The button that opens the form, above the line: the form waits
+      // behind it, and is not drawn.
+      ["Make a packet", "No packet yet."],
     ],
   ];
   for (const [name, packets, months, words] of states) {
@@ -1367,4 +1365,171 @@ test("the app shows the drafted reports at their route, and the packets page lea
       name: "Board packets",
     }),
   ).toBeTruthy();
+});
+
+// --- What waits first (docs/specs/u4-what-waits-first.md) ----------------
+
+/** The page at an address of its own, as a signed-in manager sees it. */
+function renderAtAddress(search: string) {
+  queryClient.setQueryData(SESSION_KEY, staff("manager"));
+  return renderAt(
+    `${PAGE}${search}`,
+    <Routes>
+      <Route
+        path="/associations/:associationId/board-packets/reports"
+        element={<BoardReports />}
+      />
+    </Routes>,
+  );
+}
+
+// protects=U4-28: a drafted report has an address of its own: with a month in the address the page shows that month's draft alone, and a link leads to all of them; a month with no draft is said, and without a month the page is as it was;
+// fails_when=with `?period=` the page draws another month's card beside the month's, asks another reading or asks twice, lacks the link "All drafted reports" in a line of links under its title or leads it elsewhere than to the page without the month, the link is missing while the page loads, after a read that failed or for no such association, a month with no draft or a value that is no month shows every draft or the words of a page with none, or without `period` the page gains a line of links or another word;
+// no_claim=the readings are stubbed: a draft of January 2025 that waits and one of December 2024 that needs a person.
+test("with a month in the address the page shows that month's draft alone", async () => {
+  const drafts = [draft(), needsPerson()];
+  const { seen } = stubFetch({
+    [LIST_ROUTE]: () => json(200, list(drafts)),
+  });
+  const all = (container: HTMLElement) => {
+    const line = container.querySelector("p.page-links");
+    return line === null
+      ? null
+      : Array.from(line.querySelectorAll("a")).map((link) => [
+          link.textContent,
+          link.getAttribute("href"),
+        ]);
+  };
+
+  // January's card alone, under the title and the one link.
+  let view = renderAtAddress("?period=2025-01");
+  await card();
+  expect(
+    screen.getAllByRole("region").map((region) => region.className),
+  ).toEqual(["report-draft"]);
+  expect(
+    screen.getAllByRole("heading", { level: 3 }).map((h3) => h3.textContent),
+  ).toEqual(["January 2025"]);
+  expect(screen.queryByRole("region", { name: "December 2024" })).toBeNull();
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(heading.textContent).toBe("Drafted reports");
+  expect(heading.nextElementSibling?.className).toBe("page-links");
+  expect(heading.nextElementSibling?.textContent).toBe("All drafted reports");
+  expect(all(view.container)).toEqual([["All drafted reports", PAGE]]);
+  // The page asks its one reading, once, with no month.
+  expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-report-drafts`,
+  ]);
+  view.unmount();
+  queryClient.clear();
+
+  // December's, which needs a person.
+  view = renderAtAddress("?period=2024-12");
+  await card("December 2024");
+  expect(screen.getAllByRole("region")).toHaveLength(1);
+  expect(all(view.container)).toEqual([["All drafted reports", PAGE]]);
+  view.unmount();
+  queryClient.clear();
+
+  // A month with no draft, and a value that is no month: the page says
+  // so, under the same link, and draws no card.
+  for (const search of ["?period=2025-02", "?period=soon", "?period="]) {
+    view = renderAtAddress(search);
+    const said = await screen.findByText(
+      "No report was drafted for that month.",
+    );
+    expect(said.previousElementSibling?.className, search).toBe("page-links");
+    expect(all(view.container), search).toEqual([
+      ["All drafted reports", PAGE],
+    ]);
+    expect(screen.queryByRole("region"), search).toBeNull();
+    expect(screen.queryByText("No report was drafted yet."), search).toBeNull();
+    expect(view.container.textContent, search).toBe(
+      [
+        "Drafted reports",
+        "All drafted reports",
+        "No report was drafted for that month.",
+      ].join(""),
+    );
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // The link stands in every state of the page while the address names a
+  // month: while it loads, after a read that failed, and for no such
+  // association.
+  const states: [string, () => Response | Promise<Response>, string][] = [
+    [
+      "loading",
+      () => new Promise<Response>(() => {}),
+      "Loading drafted reports…",
+    ],
+    [
+      "a failed read",
+      () => json(500, { detail: "Server error" }),
+      "Could not load the drafted reports.",
+    ],
+    [
+      "no such association",
+      () => json(404, { detail: "not found" }),
+      "No such association.",
+    ],
+  ];
+  for (const [name, answer, words] of states) {
+    stubFetch({ [LIST_ROUTE]: answer });
+    view = renderAtAddress("?period=2025-01");
+    await screen.findByText(words, { exact: false });
+    expect(all(view.container), name).toEqual([["All drafted reports", PAGE]]);
+    expect(
+      screen.getByRole("heading", { level: 1 }).nextElementSibling?.className,
+      name,
+    ).toBe("page-links");
+    view.unmount();
+    queryClient.clear();
+    // And without a month, the same state has no line of links.
+    stubFetch({ [LIST_ROUTE]: answer });
+    view = renderAtAddress("");
+    await screen.findByText(words, { exact: false });
+    expect(all(view.container), name).toBeNull();
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // Without a month the page is as it was: every draft, the newest month
+  // first, and no line of links under its title.
+  stubFetch({ [LIST_ROUTE]: () => json(200, list(drafts)) });
+  view = renderAtAddress("");
+  await card();
+  expect(
+    screen.getAllByRole("heading", { level: 3 }).map((h3) => h3.textContent),
+  ).toEqual(["January 2025", "December 2024"]);
+  expect(all(view.container)).toBeNull();
+  expect(
+    screen.getByRole("heading", { level: 1 }).nextElementSibling?.className,
+  ).toBe("report-draft");
+  expect(screen.queryByText("All drafted reports")).toBeNull();
+  view.unmount();
+  queryClient.clear();
+  // And with no draft at all it says what it said.
+  stubFetch({ [LIST_ROUTE]: () => json(200, list([])) });
+  view = renderAtAddress("");
+  expect(await screen.findByText("No report was drafted yet.")).toBeTruthy();
+  expect(view.container.textContent).toBe(
+    ["Drafted reports", "No report was drafted yet."].join(""),
+  );
+
+  // Following the link from a month's address shows every draft.
+  view.unmount();
+  queryClient.clear();
+  stubFetch({ [LIST_ROUTE]: () => json(200, list(drafts)) });
+  renderAtAddress("?period=2025-01");
+  await card();
+  await userEvent.click(
+    screen.getByRole("link", { name: "All drafted reports" }),
+  );
+  await card("December 2024");
+  expect(screen.getAllByRole("region")).toHaveLength(2);
+  expect(
+    screen.queryByRole("link", { name: "All drafted reports" }),
+  ).toBeNull();
 });

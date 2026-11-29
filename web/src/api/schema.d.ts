@@ -1555,7 +1555,9 @@ export interface paths {
         };
         /**
          * List Invoice Emails
-         * @description The company's invoice emails, newest first, one page at a time.
+         * @description The company's invoice emails, newest first, one page at a time: all
+         *     of them, those of one status, or with `waiting` those that are not
+         *     finished.
          */
         get: operations["agents_api_list_invoice_emails"];
         put?: never;
@@ -1597,7 +1599,9 @@ export interface paths {
         /**
          * List Lender Questionnaires
          * @description The company's lender questionnaires, newest first, one page at a
-         *     time.
+         *     time: all of them, those of one status, or with `waiting` those that
+         *     are not finished. Each item's status is worked out, whatever was asked
+         *     for.
          */
         get: operations["agents_api_list_lender_questionnaires"];
         put?: never;
@@ -1982,8 +1986,9 @@ export interface paths {
         /**
          * Work Queue
          * @description What waits for a person, by kind: each kind's count and its first
-         *     20 items. An id that is not an association of the company answers
-         *     404.
+         *     20 items, and for the two kinds of bill a line for each association
+         *     that has such bills. An id that is not an association of the company
+         *     answers 404.
          */
         get: operations["work_api_work_queue"];
         put?: never;
@@ -2723,6 +2728,10 @@ export interface components {
              * @enum {string}
              */
             scope: "mine" | "all";
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
             /** Unplaced */
             unplaced: number;
         };
@@ -4648,7 +4657,7 @@ export interface components {
              */
             limit: number;
             /** Status */
-            status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected") | null;
+            status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected" | "waiting") | null;
         };
         /** InvoiceEmailOut */
         InvoiceEmailOut: {
@@ -5612,7 +5621,7 @@ export interface components {
              */
             limit: number;
             /** Status */
-            status?: ("new" | "drafted" | "needs_person" | "finalized") | null;
+            status?: ("new" | "drafted" | "needs_person" | "finalized" | "waiting") | null;
         };
         /**
          * QuestionnaireMonthOut
@@ -6612,11 +6621,13 @@ export interface components {
             association_id: string | null;
             /** Bank Account Id */
             bank_account_id: string | null;
+            /** Email Id */
+            email_id: string | null;
             /**
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close";
             /** Period */
             period: string | null;
             /** Questionnaire Id */
@@ -7109,22 +7120,17 @@ export interface components {
         };
         /**
          * WorkItemOut
-         * @description One thing that waits for a person: names and values, and no
-         *     sentence.
+         * @description One thing that waits for a person, or the bills of one state of one
+         *     association as one line: names and values, and no sentence.
          */
         WorkItemOut: {
             /** Agent */
             agent: string | null;
-            /** Amount Cents */
-            amount_cents: number | null;
             association: components["schemas"]["WorkAssociationOut"] | null;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Invoice Number */
-            invoice_number: string | null;
+            /** Count */
+            count: number;
+            /** Date */
+            date: string | null;
             /** Period */
             period: string | null;
             /** Reason */
@@ -11362,7 +11368,7 @@ export interface operations {
     agents_api_list_invoice_emails: {
         parameters: {
             query?: {
-                status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected") | null;
+                status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected" | "waiting") | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -11417,7 +11423,7 @@ export interface operations {
     agents_api_list_lender_questionnaires: {
         parameters: {
             query?: {
-                status?: ("new" | "drafted" | "needs_person" | "finalized") | null;
+                status?: ("new" | "drafted" | "needs_person" | "finalized" | "waiting") | null;
                 cursor?: string | null;
                 limit?: number;
             };

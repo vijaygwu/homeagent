@@ -10,6 +10,7 @@ import {
   ASSOCIATION_KIND,
   BOARD_COUNT,
   type Colour,
+  NOT_FINISHED,
   pillClass,
   pillOf,
   runState,
@@ -283,6 +284,9 @@ test("the table of states is the spec's, and its colours say who must act", () =
   // What is no state of one thing: the bills that are open or approved,
   // and the dollars of them, have a word and no pill.
   expect(UNPAID).toBe("Unpaid");
+  // Nor is this one: the emails and the questionnaires that are new, to
+  // decide or in need of a person (docs/specs/u4-what-waits-first.md).
+  expect(NOT_FINISHED).toBe("Not finished");
   // A count of Today and the kind of an association have a colour here,
   // and words that are not the table's: a count, and the kind as it came.
   expect(BOARD_COUNT).toEqual({
@@ -373,7 +377,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.

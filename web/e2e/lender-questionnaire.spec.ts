@@ -53,12 +53,15 @@ function associationName(): string {
   return association?.name ?? "";
 }
 
-/** The four things of the page that are not printed. */
+/** The four things of the page that are not printed: the list, the button
+ * that opens the form, the link "Close" of the pane and the Print button. */
 function notPrinted(page: Page): Locator[] {
   return [
     page.locator(".questionnaire-table"),
-    page.locator(".questionnaire-form"),
-    page.locator(".questionnaires p.page-links"),
+    page.getByRole("button", { name: "Add questionnaire", exact: true }),
+    page
+      .locator(".questionnaire-detail")
+      .getByRole("link", { name: "Close", exact: true }),
     page.getByRole("button", { name: "Print", exact: true }),
   ];
 }
@@ -194,12 +197,22 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   ).toBeVisible();
   await expect(detail.getByRole("button")).toHaveText(["Print"]);
   await expect(detail.locator("select, textarea, input")).toHaveCount(0);
+  // The list holds what is not finished: the finalized questionnaire has
+  // left it, and the new one is left.
+  await expect(rows).toHaveCount(1);
+  await expect(statuses.filter({ hasText: /^New$/ })).toHaveCount(1);
+  await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
+  // Under "All" it is a row of the list again, and reads Finalized. The
+  // test goes on under "All".
+  await page.getByLabel("Status").selectOption({ label: "All" });
+  await expect(rows).toHaveCount(2);
   await expect(statuses.filter({ hasText: /^Finalized$/ })).toHaveCount(1);
   await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
   expect(posted).toEqual(["finalize_lender_questionnaire", "reject_proposal"]);
 
-  // On paper the list, the form, the page's links and the button are not,
-  // and the five answers are, none cut from its question.
+  // On paper the list, the button that opens the form, the link "Close"
+  // and the Print button are not, and the five answers are, none cut from
+  // its question.
   for (const part of notPrinted(page)) {
     await expect(part).toBeVisible();
   }
@@ -223,8 +236,15 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   }
 
   // Take in a new questionnaire for `assoc-001` with three lines, one of
-  // them empty: it is listed with two questions and the status New.
+  // them empty: it is listed with two questions and the status New. The
+  // form waits behind its button, which opens it with the keyboard's place
+  // in its first field.
   const form = page.locator(".questionnaire-form");
+  await expect(form).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Add questionnaire", exact: true })
+    .click();
+  await expect(form).toBeVisible();
   // A select's label is read with its options, and an association's name
   // can hold "Home": each select is found by how its label starts.
   const select = (name: string) =>
@@ -257,7 +277,8 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(
     taken.getByRole("cell", { name: association, exact: true }),
   ).toBeVisible();
-  await expect(form.getByRole("alert")).toHaveCount(0);
+  // The form is closed.
+  await expect(form).toHaveCount(0);
   // It is shown beside the list, with its two questions and no draft.
   await expect(detail.getByRole("heading", { name: NEW_LENDER })).toBeVisible();
   await expect(field("Status")).toHaveText("New");

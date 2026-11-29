@@ -132,9 +132,15 @@ test("from the associations the side navigation leads to the audit log at /audit
   expect(screen.getByText(ADMIN.email)).toBeTruthy();
   expect(seen()).toContain("GET /api/audit?limit=50");
 
-  // And the audit log links back.
+  // The audit log has no line of links under its title and no link to
+  // the associations of its own: the side navigation has it, and leads
+  // back.
+  const log = screen.getByRole("main");
+  expect(log.querySelector("p.page-links")).toBeNull();
+  expect(within(log).queryByRole("link", { name: "Associations" })).toBeNull();
+  expect(within(log).queryAllByRole("link")).toEqual([]);
   await userEvent.click(
-    within(screen.getByRole("main")).getByRole("link", {
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
       name: "Associations",
     }),
   );
