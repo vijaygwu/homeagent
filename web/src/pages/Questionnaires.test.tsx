@@ -1990,3 +1990,46 @@ test("from the associations the side navigation leads to the questionnaires at t
     queryClient.clear();
   }
 });
+
+// protects=U3-11: each choice of the questionnaires' Status reads as its state reads in the list and asks the server with the stored value, so that "To decide" finds the questionnaires whose draft waits;
+// fails_when=a choice reads as stored or as it read before, "To decide" asks with its words or with another state's value, or the choices stand in another order than the states;
+// no_claim=the answers are stubbed; that the server gives each state its questionnaires is the server's tests'.
+test("each choice of Status reads its state's words and asks with the stored value", async () => {
+  const { seen } = stubFetch({
+    [LIST]: (request) =>
+      json(
+        200,
+        page(
+          new URL(request.url).searchParams.get("status") === "drafted"
+            ? [DRAFTED]
+            : [NEW, DRAFTED, HANDED, FINALIZED],
+        ),
+      ),
+  });
+  renderPage(staff("read_only"));
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(4),
+  );
+
+  const select = screen.getByLabelText("Status") as HTMLSelectElement;
+  expect(
+    Array.from(select.options).map((option) => [option.text, option.value]),
+  ).toEqual([
+    ["All", ""],
+    ["New", "new"],
+    ["To decide", "drafted"],
+    ["Needs a person", "needs_person"],
+    ["Finalized", "finalized"],
+  ]);
+  await userEvent.selectOptions(
+    select,
+    within(select).getByRole("option", { name: "To decide" }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1),
+  );
+  expect(seen()).toEqual([
+    "GET /api/lender-questionnaires?limit=50",
+    "GET /api/lender-questionnaires?status=drafted&limit=50",
+  ]);
+});
