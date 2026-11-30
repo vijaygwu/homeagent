@@ -8,12 +8,21 @@
 // and the amount the agent found, or under the subject the reason it
 // stopped. Each is what the server sent, and a value it does not hold is
 // an empty cell.
+//
+// Where the agent stops, the page gives a next step
+// (docs/specs/i2-a-next-step-in-the-inbox.md): a person records the bill
+// of an email that waits by hand, on a form that stands beside the email
+// in the place of the list, or sets the email aside; two emails of one
+// sender and one invoice number are marked as a possible duplicate; and a
+// finished email says what a person did. The parts of that are drawn by
+// `InvoiceInboxNextStep.tsx`. The open form is kept in the page and not in
+// the address.
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
@@ -23,10 +32,29 @@ import { formatCents } from "../money";
 import { useSession } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
 import { EMAIL, NOT_FINISHED, pillClass } from "../states";
+import {
+  type Answer,
+  accountLine,
+  type Closed,
+  type EmailDetail,
+  Handled,
+  NOT_ALLOWED,
+  NOT_SAVED,
+  OpenMarks,
+  RecordForm,
+  RowMarks,
+  UNKNOWN,
+  UNKNOWN_NOT_FETCHED,
+  Unnamed,
+  Waiting,
+} from "./InvoiceInboxNextStep";
+
+// An account as it is shown is written in one place, which the Agents
+// page reads from here.
+export { accountLine };
 
 type Email = components["schemas"]["InvoiceEmailOut"];
 type EmailPage = components["schemas"]["InvoiceEmailPage"];
-type EmailDetail = components["schemas"]["InvoiceEmailDetailOut"];
 type Proposal = components["schemas"]["InvoiceProposalOut"];
 type ApprovePayload = components["schemas"]["ApproveProposalPayload"];
 type RejectPayload = components["schemas"]["RejectProposalPayload"];
@@ -70,27 +98,14 @@ function filterOf(value: string | null): Filter {
 // are shown.
 const MAY_DECIDE: readonly Role[] = ["admin", "manager", "accountant"];
 
-const UNKNOWN = "The result is not known. The email has been fetched again.";
-const UNKNOWN_NOT_FETCHED =
-  "The result is not known. The email could not be fetched again.";
-const NOT_ALLOWED = "Your role cannot do this.";
-const NOT_SAVED = "Could not save. Try again.";
-
-// What a 409 says, by the command's error code.
+// What a 409 of an approval or a rejection says, by the command's error
+// code. The form that records a bill by hand has a table of its own.
 const REFUSALS: Record<string, string> = {
   duplicate: "This vendor already has an invoice with that number.",
   no_period: "The books have no month for that date.",
   period_closed: "That month is closed.",
   vendor_inactive: "That vendor is inactive.",
 };
-
-/** How a command request ended. */
-type Answer =
-  | { kind: "executed" }
-  | { kind: "refused"; status: number; errorCode: string | undefined }
-  // No answer came: the connection failed or timed out, so the command may
-  // or may not have been carried out.
-  | { kind: "unknown" };
 
 function refusalText(status: number, errorCode: string | undefined): string {
   if (status === 403) {
@@ -147,12 +162,17 @@ async function postRejection(
 type DecisionProps = {
   proposal: Proposal;
   user: StaffUser;
+  /** Whether Approve is offered beside Reject: only on an email that is to
+   * decide and from which no bill was recorded by hand. */
+  approve: boolean;
   /** Fetches the email again; resolves to whether that worked. */
   onRefresh: () => Promise<boolean>;
 };
 
-/** Approve and Reject, for a pending proposal and a person who may decide. */
-function Decision({ proposal, user, onRefresh }: DecisionProps) {
+/** Approve and Reject, for a pending proposal and a person who may decide;
+ * Reject alone where a person has finished the email, or recorded its bill
+ * by hand, while the agent's proposal still waits. */
+function Decision({ proposal, user, approve, onRefresh }: DecisionProps) {
   const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -215,7 +235,7 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
     setBusy(false);
   }
 
-  function approve() {
+  function approveProposal() {
     const payload: ApprovePayload = { proposal_id: proposal.id };
     return send("approve_proposal", payload, (key) =>
       postApproval(key, payload),
@@ -265,14 +285,16 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
         </form>
       ) : (
         <>
-          <button
-            type="button"
-            className="primary"
-            disabled={blocked}
-            onClick={approve}
-          >
-            Approve
-          </button>
+          {approve && (
+            <button
+              type="button"
+              className="primary"
+              disabled={blocked}
+              onClick={approveProposal}
+            >
+              Approve
+            </button>
+          )}
           <button
             type="button"
             className="quiet"
@@ -298,14 +320,6 @@ function Decision({ proposal, user, onRefresh }: DecisionProps) {
       )}
     </div>
   );
-}
-
-/** An account as it is shown: its code, its name and its fund's name. */
-export function accountLine(
-  account: { code: string; name: string },
-  fundName: string,
-): string {
-  return `${account.code} ${account.name} (${fundName})`;
 }
 
 function ProposalFields({ proposal }: { proposal: Proposal }) {
@@ -334,11 +348,81 @@ function ProposalFields({ proposal }: { proposal: Proposal }) {
 type DetailProps = {
   emailId: string;
   user: StaffUser | null;
+  /** Whether the form that records the email's bill by hand is open, in
+   * the place of the list. */
+  recording: boolean;
+  onRecording: (open: boolean) => void;
+  /** The address of the list, or of one email beside it, with the list's
+   * filter kept. */
+  pathOf: (id: string | undefined) => string;
   /** Called when a decision may have changed the email's status. */
   onChanged: () => Promise<unknown>;
 };
 
-function EmailView({ emailId, user, onChanged }: DetailProps) {
+// Where the keyboard's place goes once the page is drawn again: the
+// email's heading, or one of the three buttons of the next step.
+type Place = "heading" | "record" | "set-aside" | "finish";
+
+/**
+ * The open email: its pane, and beside it, while a person records its bill
+ * by hand, the form in a card of its own.
+ *
+ * What the pane offers follows the email's status and the person's role
+ * (docs/specs/i2-a-next-step-in-the-inbox.md, part 1):
+ *
+ * 1. new, or needing a person, with no bill recorded from it by hand:
+ *    "Record the bill by hand" and "Set aside";
+ * 2. to decide, with no bill recorded from it by hand: Approve and Reject;
+ * 3. of any status, with a bill recorded from it by hand that it does not
+ *    name yet: "Finish this email", and Reject where its proposal waits;
+ * 4. finished by a person while the agent's proposal still waits: Reject;
+ * 5. every other email: nothing.
+ *
+ * The server decides: this only chooses what is drawn.
+ */
+function EmailView({
+  emailId,
+  user,
+  recording,
+  onRecording,
+  pathOf,
+  onChanged,
+}: DetailProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const recordButton = useRef<HTMLButtonElement>(null);
+  const setAsideButton = useRef<HTMLButtonElement>(null);
+  const finishButton = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  // What the pane says after a form closed: that a bill is recorded and
+  // not yet named, or that a result is not known.
+  const [notice, setNotice] = useState<string | null>(null);
+  // The pane's card stays as it is when the address names another email,
+  // and what was said of the email before it goes: each part of the next
+  // step below is keyed by the email, and keeps no other email's state.
+  const [shownFor, setShownFor] = useState(emailId);
+  if (shownFor !== emailId) {
+    setShownFor(emailId);
+    setPlace(null);
+    setNotice(null);
+  }
+
+  // The keyboard's place moves once the page is drawn with what it then
+  // holds. A button that is not there gives its place to the heading,
+  // which takes it without being a stop of the Tab key.
+  useEffect(() => {
+    if (place === null) {
+      return;
+    }
+    const wanted = {
+      heading,
+      record: recordButton,
+      "set-aside": setAsideButton,
+      finish: finishButton,
+    }[place].current;
+    (wanted ?? heading.current)?.focus();
+    setPlace(null);
+  }, [place]);
+
   const email = useQuery({
     queryKey: ["invoice-email", emailId],
     queryFn: async (): Promise<EmailDetail | null> => {
@@ -357,74 +441,223 @@ function EmailView({ emailId, user, onChanged }: DetailProps) {
     },
   });
 
-  /** Fetch the email again, and the list; resolves to whether the email
-   * was fetched. */
-  async function refresh(): Promise<boolean> {
+  /** Fetch the email again, and the list; resolves to the email as it then
+   * is, null for an id that names none, or undefined when the reading
+   * failed. */
+  async function refresh(): Promise<EmailDetail | null | undefined> {
     const result = await email.refetch();
     await onChanged();
-    return !result.isError;
+    return result.isError ? undefined : result.data;
   }
 
-  if (email.isPending) {
-    return <p className="status">Loading the email…</p>;
+  /** The same, for a decision: resolves to whether the email was fetched. */
+  async function refreshed(): Promise<boolean> {
+    return (await refresh()) !== undefined;
   }
-  if (email.data === undefined) {
-    return (
-      <p className="error" role="alert">
-        Could not load the email.{" "}
-        <button type="button" onClick={() => email.refetch()}>
-          Try again
-        </button>
-      </p>
+
+  /** The form that records the bill has closed. */
+  function closed(how: Closed, text?: string) {
+    onRecording(false);
+    setNotice(text ?? null);
+    // Cancel brings "Record the bill by hand" back, and the keyboard's
+    // place with it. Once the bill is recorded that button is gone: the
+    // place goes to the email's heading, or to "Finish this email" where
+    // that then stands.
+    setPlace(
+      how === "cancelled"
+        ? "record"
+        : how === "recorded"
+          ? "heading"
+          : "finish",
     );
   }
-  if (email.data === null) {
-    return <p className="status">No such email.</p>;
+
+  /** A command of the next step has ended, and the email was asked again. */
+  function done() {
+    setNotice(null);
+    setPlace("heading");
   }
+
   const shown = email.data;
-  const coding = shown.coding;
-  const proposal = coding?.proposal ?? null;
-  const mayDecide =
-    user !== null &&
-    proposal !== null &&
-    proposal.status === "pending" &&
-    MAY_DECIDE.includes(user.role);
+  // The person who may act on the email, or null for a reader who may not.
+  const may = user !== null && MAY_DECIDE.includes(user.role) ? user : null;
 
   return (
     <>
-      <h2>{shown.subject === "" ? "(no subject)" : shown.subject}</h2>
-      <dl className="email-head">
-        <dt>From</dt>
-        <dd>{shown.from_address}</dd>
-        <dt>Received</dt>
-        <dd>{dayInWords(shown.received_date)}</dd>
-        <dt>Status</dt>
-        <dd className={pillClass(EMAIL[shown.status])}>
-          {EMAIL[shown.status].text}
-        </dd>
-      </dl>
-      {/* The body is text and is shown as text: React escapes it, and
-          nothing here ever sets HTML. */}
-      <pre className="email-body">{shown.body}</pre>
-      <h3>Coding</h3>
-      {coding === null && <p className="status">Not coded yet.</p>}
-      {coding !== null && proposal === null && (
-        <p className="needs-person">
-          {EMAIL.needs_person.text}: {coding.reason ?? "no reason was recorded"}
-        </p>
-      )}
-      {proposal !== null && <ProposalFields proposal={proposal} />}
-      {mayDecide && user !== null && proposal !== null && (
-        // A proposal keeps its own state: another email's is not carried over.
-        <Decision
-          key={proposal.id}
-          proposal={proposal}
-          user={user}
-          onRefresh={refresh}
-        />
+      <div className="inbox-detail">
+        {/* The pane begins with the way back to the list. Its paragraph
+            stands in a head of its own, so that it is none of the pane's
+            own paragraphs, which say what became of the thing. */}
+        <div className="pane-head">
+          <p className="pane-close">
+            <Link to={pathOf(undefined)}>Close</Link>
+          </p>
+        </div>
+        {pane()}
+      </div>
+      {/* The form takes the list's place, in a second card beside the
+          email, so that each field is checked by looking across. */}
+      {recording && shown !== undefined && shown !== null && may !== null && (
+        <div className="inbox-record">
+          <RecordForm
+            key={shown.id}
+            email={shown}
+            user={may}
+            pathOf={pathOf}
+            onRefresh={refresh}
+            onClose={closed}
+          />
+        </div>
       )}
     </>
   );
+
+  function pane() {
+    if (email.isPending) {
+      return <p className="status">Loading the email…</p>;
+    }
+    if (shown === undefined) {
+      return (
+        <p className="error" role="alert">
+          Could not load the email.{" "}
+          <button type="button" onClick={() => email.refetch()}>
+            Try again
+          </button>
+        </p>
+      );
+    }
+    if (shown === null) {
+      return <p className="status">No such email.</p>;
+    }
+    const coding = shown.coding;
+    const proposal = coding?.proposal ?? null;
+    const handled = shown.handling;
+    // A bill a person recorded from this email, which the email does not
+    // name yet: it comes before everything under it, whatever the status.
+    const unnamed = handled === null ? shown.unlinked_bill : null;
+    const pending = proposal !== null && proposal.status === "pending";
+    // The email waits for a person, and no bill was recorded from it.
+    const waits =
+      handled === null &&
+      unnamed === null &&
+      (shown.status === "new" || shown.status === "needs_person");
+
+    return (
+      <>
+        <h2 ref={heading} tabIndex={-1}>
+          {shown.subject === "" ? "(no subject)" : shown.subject}
+        </h2>
+        <dl className="email-head">
+          <dt>From</dt>
+          <dd>{shown.from_address}</dd>
+          <dt>Received</dt>
+          <dd>{dayInWords(shown.received_date)}</dd>
+          <dt>Status</dt>
+          <dd className={pillClass(EMAIL[shown.status])}>
+            {EMAIL[shown.status].text}
+          </dd>
+        </dl>
+        <OpenMarks
+          key={`marks:${shown.id}`}
+          email={shown}
+          user={may}
+          pathOf={pathOf}
+          onRefresh={refresh}
+          onDone={done}
+        />
+        {/* The body is text and is shown as text: React escapes it, and
+            nothing here ever sets HTML. */}
+        <pre className="email-body">{shown.body}</pre>
+        {handled !== null && (
+          <Handled handling={handled} unlinked={shown.unlinked_bill} />
+        )}
+        <h3>Coding</h3>
+        {coding === null && (
+          <p className="status">
+            {handled === null
+              ? "Not coded yet."
+              : "The agent did not code this email."}
+          </p>
+        )}
+        {coding !== null &&
+          proposal === null &&
+          (handled === null ? (
+            <p className="needs-person">
+              {EMAIL.needs_person.text}:{" "}
+              {coding.reason ?? "no reason was recorded"}
+            </p>
+          ) : (
+            // A person finished the email: the agent's reason is told
+            // quietly, and no longer as something that waits.
+            <p className="status">
+              The agent could not code this email:{" "}
+              {coding.reason ?? "no reason was recorded"}
+            </p>
+          ))}
+        {proposal !== null && <ProposalFields proposal={proposal} />}
+        {may !== null && proposal !== null && pending && (
+          <>
+            {handled !== null && (
+              <p className="status">
+                A person finished this email. The agent's proposal can be
+                rejected.
+              </p>
+            )}
+            {unnamed !== null && (
+              <p className="status">
+                A bill was already recorded from this email by hand. The agent's
+                proposal can be rejected.
+              </p>
+            )}
+            {/* A proposal keeps its own state: another email's is not
+                carried over. Approve is offered only on an email that is
+                to decide and from which no bill was recorded by hand. */}
+            <Decision
+              key={proposal.id}
+              proposal={proposal}
+              user={may}
+              approve={
+                shown.status === "proposed" && shown.unlinked_bill === null
+              }
+              onRefresh={refreshed}
+            />
+          </>
+        )}
+        {unnamed !== null && (
+          <Unnamed
+            key={`unnamed:${shown.id}`}
+            email={shown}
+            bill={unnamed}
+            user={may}
+            button={finishButton}
+            onRefresh={refresh}
+            onDone={done}
+          />
+        )}
+        {waits && may !== null && !recording && (
+          <Waiting
+            key={`waiting:${shown.id}`}
+            email={shown}
+            user={may}
+            recordButton={recordButton}
+            setAsideButton={setAsideButton}
+            onRecord={() => {
+              setNotice(null);
+              onRecording(true);
+            }}
+            onRefresh={refresh}
+            onDone={done}
+            onCancelled={() => setPlace("set-aside")}
+          />
+        )}
+        {notice !== null && (
+          <p className="error" role="alert">
+            {notice}
+          </p>
+        )}
+      </>
+    );
+  }
 }
 
 export function InvoiceInbox() {
@@ -434,6 +667,15 @@ export function InvoiceInbox() {
   const [searchParams, setSearchParams] = useSearchParams();
   const session = useSession();
   const queryClient = useQueryClient();
+  // The email whose bill a person is recording by hand, or none. The open
+  // form is the page's and not the address's: a page that is loaded again
+  // shows the email with no form, and once the address names another
+  // email, or none, the form is closed.
+  const [recordingFor, setRecordingFor] = useState<string | null>(null);
+  if (recordingFor !== null && recordingFor !== emailId) {
+    setRecordingFor(null);
+  }
+  const recording = recordingFor !== null && recordingFor === emailId;
   const filter = filterOf(searchParams.get("status"));
   // What the list is asked with: `waiting` for the emails that are not
   // finished, a state's stored value, and no status for every email.
@@ -488,30 +730,23 @@ export function InvoiceInbox() {
         </label>
       </div>
       <div className="inbox">
-        <div className="inbox-list">{list()}</div>
+        {/* While a person records a bill by hand the list gives way: the
+            form stands in its place, beside the email. */}
+        {!recording && <div className="inbox-list">{list()}</div>}
         {/* The pane stands only while the address names an email. In the
             page it follows the list; where the two stand one under the
             other, the style sheet puts it before the list. */}
         {emailId !== undefined && (
-          <div className="inbox-detail">
-            {/* The pane begins with the way back to the list. Its
-                paragraph stands in a head of its own, so that it is none
-                of the pane's own paragraphs, which say what became of the
-                thing. */}
-            <div className="pane-head">
-              <p className="pane-close">
-                <Link to={pathOf(undefined)}>Close</Link>
-              </p>
-            </div>
-            <EmailView
-              key={emailId}
-              emailId={emailId}
-              user={session.data ?? null}
-              onChanged={() =>
-                queryClient.invalidateQueries({ queryKey: ["invoice-emails"] })
-              }
-            />
-          </div>
+          <EmailView
+            emailId={emailId}
+            user={session.data ?? null}
+            recording={recording}
+            onRecording={(open) => setRecordingFor(open ? emailId : null)}
+            pathOf={pathOf}
+            onChanged={() =>
+              queryClient.invalidateQueries({ queryKey: ["invoice-emails"] })
+            }
+          />
         )}
       </div>
     </section>
@@ -586,6 +821,10 @@ export function InvoiceInbox() {
                   {email.reason !== null && (
                     <p className="row-reason">{email.reason}</p>
                   )}
+                  {/* Each possible duplicate, in a block of its own under
+                      the subject and the reason: the list is no wider for
+                      it. */}
+                  <RowMarks email={email} pathOf={pathOf} />
                 </td>
                 {/* What the agent found. A value the server does not hold
                     is an empty cell: nothing is made up for it. */}
