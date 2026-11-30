@@ -613,6 +613,8 @@ test("the kind of an association, an outcome and a replaced mark are quiet pills
       }),
     // The commands the log holds, for the page's filter.
     "GET /api/audit/commands": () => json(200, { items: ["create_unit"] }),
+    // The actors the log holds, for the filter Actor: here none is sent.
+    "GET /api/audit/actors": () => json(200, { items: [] }),
   });
   const audit = renderAt("/audit", <AuditLog />);
   // The command's name is in the page's select as well: the row is found
@@ -1175,4 +1177,232 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
     ["License expired", "pill amber"],
     ["Paid", "pill green"],
   ]);
+});
+
+// --- Names and records (docs/specs/n1-names-and-records.md, N1-38) ----------
+
+type StaffMember = components["schemas"]["StaffMemberOut"];
+type AgentRecord = components["schemas"]["AgentRecordOut"];
+type RunItem = components["schemas"]["AgentRunOut"];
+
+// protects=N1-38 and look rule 5: on the Staff page a name, a role and the words that stand where a person has no name are plain words in their cells, and the button a row offers is a button and no pill; on the Agents page no element of an agent's card is a pill: a count is a label and a whole number with no class of their own, a count the record cannot establish has no row, and the status of a run under the cards is still the pill it was;
+// fails_when=a role, a name or "No name set" stands in a pill or in an element that carries a colour's class, the row's button is given a pill's classes, an element of a card carries the class `pill` or a colour's class, a count's label or its number carries a class or holds an element, a label is not one of the table's seven, or the status of a run of the list is no pill any more;
+// no_claim=requests are stubbed: the Staff page asks `GET /api/staff`, and the list of the runs `GET /api/agent-runs` and then `GET /api/agent-records`, and nothing else. The Staff page's form is not opened here. That a count's label is muted and its number in the ink, on no ground, is the style sheet's, which styles.test.ts reads.
+test("a role, the words for no name and a count of an agent's card are plain words, and no pills", async () => {
+  const { Staff } = await import("./pages/Staff");
+  const { AgentRuns } = await import("./pages/AgentRuns");
+  const { AGENT_RECORD, NO_NAME, STAFF_ROLE } = await import("./states");
+  const pills = (scope: ParentNode) =>
+    Array.from(scope.querySelectorAll(".pill"), (pill) => [
+      pill.textContent,
+      pill.className,
+    ]);
+  // The class of a pill, and the five a pill's colour is named by.
+  const OF_A_PILL = /\b(pill|blue|green|amber|grey|red)\b/;
+  const classOf = (element: Element) => element.getAttribute("class") ?? "";
+
+  // The Staff page: four people, one of each role, one with no name.
+  const member = (
+    number: number,
+    role: StaffMember["role"],
+    name: string | null,
+  ): StaffMember => {
+    const email = `${role}${number}@alder.example.com`;
+    return {
+      id: `01960000-0000-7000-8000-0000000007${String(number).padStart(2, "0")}`,
+      email,
+      name,
+      label: name ?? email,
+      role,
+    };
+  };
+  const asked = stubFetch({
+    "GET /api/staff": () =>
+      json(200, {
+        items: [
+          member(1, "manager", "Dana Whitcombe"),
+          member(2, "admin", "Morgan Ellery"),
+          member(3, "accountant", "Rafael Ibarrola"),
+          member(4, "read_only", null),
+        ],
+      }),
+  });
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  const staff = renderAt(
+    "/staff",
+    <Routes>
+      <Route path="/staff" element={<Staff />} />
+    </Routes>,
+  );
+  await screen.findByText("Dana Whitcombe");
+  expect(asked.seen()).toEqual(["GET /api/staff"]);
+  expect(pills(staff.container)).toEqual([]);
+  // A name, an email and a role are the whole text of their cells, with no
+  // element in them; the words for no name are one element, and the last
+  // cell holds the row's button.
+  const rows = Array.from(
+    staff.container.querySelectorAll("table.staff tbody tr"),
+  );
+  expect(
+    rows.map((row) =>
+      Array.from(row.querySelectorAll("td"), (cell) => [
+        cell.textContent,
+        cell.children.length,
+      ]),
+    ),
+  ).toEqual([
+    [
+      ["Dana Whitcombe", 0],
+      ["manager1@alder.example.com", 0],
+      [STAFF_ROLE.manager, 0],
+      ["Change the name", 1],
+    ],
+    [
+      ["Morgan Ellery", 0],
+      ["admin2@alder.example.com", 0],
+      [STAFF_ROLE.admin, 0],
+      ["Change the name", 1],
+    ],
+    [
+      ["Rafael Ibarrola", 0],
+      ["accountant3@alder.example.com", 0],
+      [STAFF_ROLE.accountant, 0],
+      ["Change the name", 1],
+    ],
+    [
+      [NO_NAME, 1],
+      ["read_only4@alder.example.com", 0],
+      [STAFF_ROLE.read_only, 0],
+      ["Set a name", 1],
+    ],
+  ]);
+  // The four roles and the words for no name, written out.
+  expect(rows.map((row) => row.querySelectorAll("td")[2]?.textContent)).toEqual(
+    ["Manager", "Admin", "Accountant", "Read only"],
+  );
+  const none = within(staff.container).getByText("No name set");
+  expect(none.tagName).toBe("SPAN");
+  expect(classOf(none)).toBe("staff-no-name");
+  // Nothing of the table carries a pill's class or a colour's, and the
+  // row's button is the button every row offers, in its cell.
+  const table = staff.container.querySelector("table.staff");
+  for (const element of table?.querySelectorAll("*") ?? []) {
+    expect(classOf(element), element.outerHTML).not.toMatch(OF_A_PILL);
+  }
+  for (const row of rows) {
+    const button = row.querySelector("td.staff-change > button");
+    expect(button?.getAttribute("type")).toBe("button");
+    expect(classOf(button as Element)).toBe("primary");
+  }
+  staff.unmount();
+  queryClient.clear();
+
+  // The Agents page: four cards above one run.
+  const count = (
+    kind: AgentRecord["kind"],
+    name: string,
+    more: Partial<AgentRecord>,
+  ): AgentRecord => ({
+    kind,
+    name,
+    waiting: 0,
+    as_proposed: 0,
+    changed: null,
+    rejected: 0,
+    needs_person: 0,
+    then_by_hand: null,
+    then_set_aside: null,
+    ...more,
+  });
+  const run: RunItem = {
+    id: "invoice-coding:01960000-0000-7000-8000-0000000000f1",
+    kind: "invoice_coding",
+    agent: {
+      id: "01960000-0000-7000-8000-0000000000e1",
+      name: "Invoice agent",
+    },
+    subject: "Invoice DEMO-0001",
+    outcome: "approved",
+    started_at: "2026-12-01T17:03:11.482913Z",
+    detail: null,
+  };
+  const read = stubFetch({
+    "GET /api/agent-runs": () => json(200, { items: [run], next_cursor: null }),
+    "GET /api/agent-records": () =>
+      json(200, {
+        items: [
+          count("invoice_coding", "Invoice agent", {
+            as_proposed: 1,
+            needs_person: 2,
+            then_by_hand: 1,
+            then_set_aside: 1,
+          }),
+          count("questionnaire_draft", "Lender questionnaire agent", {
+            waiting: 1,
+            changed: 1,
+          }),
+          count("board_report_draft", "Board report agent", { rejected: 1 }),
+          count("close_preparation", "Close agent", { as_proposed: 7 }),
+        ],
+      }),
+  });
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  const agents = renderAt(
+    "/agents",
+    <Routes>
+      <Route path="/agents" element={<AgentRuns />} />
+    </Routes>,
+  );
+  await screen.findByText("Invoice DEMO-0001");
+  await screen.findByRole("heading", {
+    level: 2,
+    name: "What became of each agent's proposals",
+  });
+  expect(read.seen().map((request) => request.split("?")[0])).toEqual([
+    "GET /api/agent-runs",
+    "GET /api/agent-records",
+  ]);
+  const cards = Array.from(
+    agents.container.querySelectorAll("section.agent-card"),
+  );
+  expect(cards.map((card) => card.querySelector("h3")?.textContent)).toEqual([
+    "Invoice agent",
+    "Lender questionnaire agent",
+    "Board report agent",
+    "Close agent",
+  ]);
+  // A count the record cannot establish has no row.
+  expect(cards.map((card) => card.querySelectorAll("dl > div").length)).toEqual(
+    [6, 5, 4, 4],
+  );
+  const labels = Object.values(AGENT_RECORD);
+  for (const card of cards) {
+    // No element of a card is a pill, or carries a colour's class.
+    expect(pills(card)).toEqual([]);
+    for (const element of [card, ...card.querySelectorAll("*")]) {
+      expect(classOf(element), element.outerHTML).not.toMatch(OF_A_PILL);
+    }
+    // A count: a label of the table and a whole number, each plain text
+    // with no class of its own.
+    for (const row of card.querySelectorAll("dl > div")) {
+      const label = row.querySelector("dt");
+      const number = row.querySelector("dd");
+      expect(row.children).toHaveLength(2);
+      expect(label?.getAttribute("class")).toBeNull();
+      expect(number?.getAttribute("class")).toBeNull();
+      expect(label?.children).toHaveLength(0);
+      expect(number?.children).toHaveLength(0);
+      expect(labels).toContain(label?.textContent);
+      expect(number?.textContent).toMatch(/^[0-9]+$/);
+    }
+  }
+  // "Rejected" and "To decide" are states' words elsewhere: on a card each
+  // is a count's label, and the page's one pill is the status of the run.
+  expect(within(cards[2] as HTMLElement).getByText("Rejected").tagName).toBe(
+    "DT",
+  );
+  expect(within(cards[1] as HTMLElement).getByText("To decide").tagName).toBe(
+    "DT",
+  );
+  expect(pills(agents.container)).toEqual([["Approved", "pill green"]]);
 });
