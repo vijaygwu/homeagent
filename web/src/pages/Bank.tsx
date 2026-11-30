@@ -13,23 +13,54 @@
 // Every sum the page works out is made by `addCents`, before anything is
 // drawn: where it refuses, the page says that the reconciliation could not
 // be loaded.
-import { useQuery } from "@tanstack/react-query";
+//
+// Under the sum the page says who reconciled the account and who reviewed
+// that (docs/specs/r1-who-checked-and-what-was-sent.md): the one who
+// reconciled beside the day, and under the verdict "Not reviewed", or the
+// reviewer, the day of the review and how many payments of the association
+// dated in the month the reviewer made. A person who did not reconcile may
+// record their own review, through a confirmation, since a review cannot
+// be taken back. It is the one command the page sends. Who is signed in is
+// read from the session the app holds and is never asked for. A review is
+// no kind of work and closes no month: nothing that waits is asked again
+// after it, and neither is the header.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { api } from "../api/client";
+import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
-import { dayInFull, dayInWords, daysBetween } from "../dates";
+import { dayInFull, dayInWords, daysBetween, monthInWords } from "../dates";
+import { keyFor } from "../idempotency";
 import { addCents, figureCents, tableCents } from "../money";
-import { MONTH, pillClass, RECONCILIATION } from "../states";
+import { SESSION_KEY } from "../session";
+import { MONTH, pillClass, RECONCILIATION, SIGNOFF_WORDS } from "../states";
 import { MonthControl } from "./MonthControl";
-import { utcDay } from "./packetText";
+import { makerText, utcDay } from "./packetText";
 import { CURRENCY_LINE, FigureCell, SheetHead } from "./statementSheets";
 import { choosePeriod } from "./TrialBalance";
 
 type BankAccount = components["schemas"]["BankAccountOut"];
 type Reconciliation = components["schemas"]["ReconciliationOut"];
+type Review = components["schemas"]["ReconciliationReviewOut"];
 type Statement = components["schemas"]["BankStatementOut"];
 type Unaccounted = components["schemas"]["UnaccountedOut"];
 type Line = components["schemas"]["BankLineOut"];
+type Role = StaffUser["role"];
+
+// The roles the server lets review a reconciliation. The server decides;
+// this only chooses who is offered the button.
+const MAY_REVIEW: readonly Role[] = ["admin", "manager", "accountant"];
+
+const REVIEW_COMMAND = "review_bank_reconciliation";
+const YOU_RECONCILED =
+  "You reconciled this account. Another person records the review.";
+const NOT_ALLOWED = "Your role cannot do this.";
+const ALREADY_REVIEWED = "This reconciliation is already reviewed.";
+const MOVED =
+  "The account was reconciled again, or the books have moved. The page has been read again.";
+const NOT_RECORDED = "Could not record the review. Try again.";
+const NOT_KNOWN = "The result is not known. The page has been read again.";
+const RECORDED = "Review recorded.";
 
 const KIND_TEXT: Record<Line["kind"], string> = {
   deposit: "Deposit",
@@ -135,7 +166,8 @@ function ReconciliationState({ data }: { data: Reconciliation }) {
   }
   // The UTC day of the time it was reconciled at, by the one cut of the
   // screens: the page shows no time of day, so the day is the same for
-  // every reader, whatever the zone.
+  // every reader, whatever the zone. After it, who reconciled: a staff
+  // member's label as the server sent it, "The system" or "An agent".
   return (
     <p className="reconciliation-state">
       <span className={pillClass(RECONCILIATION.current)}>
@@ -144,7 +176,251 @@ function ReconciliationState({ data }: { data: Reconciliation }) {
       <span className="reconciled-on">
         on {dayInWords(utcDay(reconciliation.reconciled_at))}
       </span>
+      {data.review && (
+        <>
+          {" "}
+          <span className="reconciled-by">
+            by {makerText(data.review.reconciled_by)}
+          </span>
+        </>
+      )}
     </p>
+  );
+}
+
+// --- The review -----------------------------------------------------------------
+
+/** How the one command of the page ended. */
+type Sent =
+  | { kind: "done" }
+  // The command answered and was not carried out: the answer's status, and
+  // the command's error code where the answer's body carries one.
+  | { kind: "refused"; status: number; code: string | undefined }
+  // No answer came, or one that says nothing of the command: the review
+  // may or may not have been recorded.
+  | { kind: "unknown" };
+
+/** The command's error code in an answer's body, if the body carries one. */
+function errorCode(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null || !("error_code" in body)) {
+    return undefined;
+  }
+  const code = body.error_code;
+  return typeof code === "string" && code !== "" ? code : undefined;
+}
+
+async function postReview(
+  key: string,
+  reconciliationId: string,
+): Promise<Sent> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/review_bank_reconciliation",
+      {
+        body: {
+          idempotency_key: key,
+          payload: { reconciliation_id: reconciliationId },
+        },
+      },
+    );
+    if (data) {
+      return { kind: "done" };
+    }
+    const code = errorCode(error);
+    // An answer of 500 or more with no code, such as a gateway's, says
+    // nothing of the command.
+    if (code === undefined && response.status >= 500) {
+      return { kind: "unknown" };
+    }
+    return { kind: "refused", status: response.status, code };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+/** The words for a review that was not recorded. */
+function refusalWords(status: number, code: string | undefined): string {
+  if (status === 403) {
+    return NOT_ALLOWED;
+  }
+  if (code === "same_person") {
+    return YOU_RECONCILED;
+  }
+  if (code === "already_reviewed") {
+    return ALREADY_REVIEWED;
+  }
+  if (code === "superseded" || code === "not_current") {
+    return MOVED;
+  }
+  return NOT_RECORDED;
+}
+
+/** How many payments of the association dated in the month the reviewer
+ * made, as a sentence. A count and no amount. */
+function paymentsSentence(count: number, month: string): string {
+  const made =
+    count === 0
+      ? "no payment"
+      : count === 1
+        ? "1 payment"
+        : `${count} payments`;
+  return `The reviewer made ${made} of this association dated in ${monthInWords(month)}.`;
+}
+
+/**
+ * Who reviewed a reconciliation that counts, under the verdict: "Not
+ * reviewed", in plain words, or the reviewer and the UTC day of the review
+ * with the reviewer's payments of the month; and last what speaks to the
+ * person who is signed in. The person who reconciled is told that another
+ * person records the review. A person of a role that may review, who did
+ * not reconcile, is offered a button, which opens a confirmation in its
+ * place: nothing is recorded by one press, since a review cannot be taken
+ * back. The server decides; the page only chooses who is offered the
+ * button.
+ */
+function ReviewOf({
+  review,
+  month,
+  user,
+  onRead,
+}: {
+  review: Review;
+  /** The month of the page, written YYYY-MM. */
+  month: string;
+  /** Who is signed in; null when the page does not know. */
+  user: StaffUser | null;
+  /** Reads the reconciliation again. */
+  onRead: () => Promise<unknown>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The line that follows an answer: an alert where the review was not
+  // recorded or the result is not known.
+  const [said, setSaid] = useState<{
+    text: string;
+    tone: "status" | "alert";
+  } | null>(null);
+  // The keyboard's place (look rule 14): on "Record review" when the
+  // confirmation opens, and back on the button that opened it when it
+  // closes.
+  const opener = useRef<HTMLButtonElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (confirming && !wasConfirming.current) {
+      confirm.current?.focus();
+    } else if (!confirming && wasConfirming.current) {
+      opener.current?.focus();
+    }
+    wasConfirming.current = confirming;
+  }, [confirming]);
+
+  const reviewed = review.reviewed_by !== null && review.reviewed_at !== null;
+  const mayReview = user !== null && MAY_REVIEW.includes(user.role);
+  const reconciled =
+    user !== null &&
+    review.reconciled_by.type === "staff" &&
+    review.reconciled_by.id === user.id;
+
+  async function record() {
+    if (busy || user === null) {
+      return;
+    }
+    setBusy(true);
+    setSaid(null);
+    const reconciliationId = review.reconciliation_id;
+    const key = keyFor(
+      { userId: user.id, command: REVIEW_COMMAND, rowId: reconciliationId },
+      { reconciliation_id: reconciliationId },
+    );
+    const sent = await postReview(key, reconciliationId);
+    // After every answer but a 403 the reconciliation is read again: the
+    // server decided, and the page shows what the books now hold.
+    if (!(sent.kind === "refused" && sent.status === 403)) {
+      await onRead();
+    }
+    setConfirming(false);
+    if (sent.kind === "done") {
+      setSaid({ text: RECORDED, tone: "status" });
+    } else if (sent.kind === "refused") {
+      setSaid({ text: refusalWords(sent.status, sent.code), tone: "alert" });
+    } else {
+      setSaid({ text: NOT_KNOWN, tone: "alert" });
+    }
+    setBusy(false);
+  }
+
+  // What speaks to the person who is signed in: nothing for a person who
+  // may not review and for nobody signed in, and beside a review only the
+  // line that follows an answer.
+  const offered = !reviewed && mayReview;
+  const action = offered || said !== null;
+
+  return (
+    <div className="review">
+      {review.reviewed_by !== null && review.reviewed_at !== null ? (
+        <p className="review-line">
+          Reviewed by {makerText(review.reviewed_by)} on{" "}
+          {dayInWords(utcDay(review.reviewed_at))}
+        </p>
+      ) : (
+        <p className="review-line">{SIGNOFF_WORDS.not_reviewed}</p>
+      )}
+      {reviewed && review.reviewer_payments !== null && (
+        <p className="review-payments">
+          {paymentsSentence(review.reviewer_payments, month)}
+        </p>
+      )}
+      {action && (
+        <div className="review-action">
+          {offered && reconciled && <p>{YOU_RECONCILED}</p>}
+          {offered && !reconciled && !confirming && (
+            <button
+              type="button"
+              ref={opener}
+              onClick={() => {
+                setSaid(null);
+                setConfirming(true);
+              }}
+            >
+              Record my review
+            </button>
+          )}
+          {offered && !reconciled && confirming && (
+            <div className="review-confirm">
+              <p>
+                Record that you reviewed this reconciliation? A review cannot be
+                changed or taken back.
+              </p>
+              <button
+                type="button"
+                className="primary"
+                ref={confirm}
+                disabled={busy}
+                onClick={record}
+              >
+                Record review
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirming(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+          {said !== null && (
+            <p
+              className={said.tone === "alert" ? "error" : undefined}
+              role={said.tone}
+            >
+              {said.text}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -165,16 +441,25 @@ function Balance({ differenceCents }: { differenceCents: number }) {
  * seen yet, what that comes to, what the books say, and the difference.
  * The two deductions are written as the amounts they are, with the word
  * "Less". The difference is the server's, with its sign: below zero, in
- * parentheses, where the bank stands below the books.
+ * parentheses, where the bank stands below the books. Under the verdict,
+ * for a month that is reconciled, stands who reviewed the reconciliation:
+ * one whose figures are no longer the books' does not count, and shows
+ * nothing of a review.
  */
 function Sum({
   data,
   statement,
   adjustedCents,
+  user,
+  onRead,
 }: {
   data: Reconciliation;
   statement: Statement;
   adjustedCents: number;
+  /** Who is signed in; null when the page does not know. */
+  user: StaffUser | null;
+  /** Reads the reconciliation again. */
+  onRead: () => Promise<unknown>;
 }) {
   return (
     <div className="table-card sum-card">
@@ -220,6 +505,17 @@ function Sum({
         <ReconciliationState data={data} />
         <Balance differenceCents={data.difference_cents ?? 0} />
       </div>
+      {data.reconciliation?.current && data.review && (
+        // One for each account and month: what was said of one month does
+        // not stand under another.
+        <ReviewOf
+          key={`${data.bank_account.id}:${data.period.label}`}
+          review={data.review}
+          month={data.period.label}
+          user={user}
+          onRead={onRead}
+        />
+      )}
     </div>
   );
 }
@@ -478,6 +774,11 @@ function StatementCard({
 export function Bank() {
   const { associationId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Who is signed in, as the app's one session holds it. It is read and
+  // never asked for: the app fills it before any page is drawn, and a page
+  // drawn without it offers no button.
+  const user =
+    useQueryClient().getQueryData<StaffUser | null>(SESSION_KEY) ?? null;
 
   // The bank accounts and the periods first: they say what can be shown.
   const accounts = useQuery({
@@ -624,6 +925,8 @@ export function Bank() {
               data={data}
               statement={statement}
               adjustedCents={sums.adjustedCents}
+              user={user}
+              onRead={() => reconciliation.refetch()}
             />
             <UnaccountedList
               heading="Deposits in transit"

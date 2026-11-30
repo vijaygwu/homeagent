@@ -12,6 +12,7 @@
 // and the 3 commands of the inbox's next step
 // and record_vendor_bill_due_day of the due days
 // and set_staff_name of names and records
+// and the 4 commands of who checked and what was sent
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -1256,6 +1257,20 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // review_bank_reconciliation, of who checked and what was sent: the
+  // reconciliation and nothing else.
+  const reviewed = await api.POST("/api/commands/review_bank_reconciliation", {
+    body: { idempotency_key: key, payload: { reconciliation_id: id } },
+  });
+  const reviewId: string | undefined = reviewed.data?.result.review_id;
+  await api.POST("/api/commands/review_bank_reconciliation", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error a review names a reconciliation, not a statement
+      payload: { statement_id: id },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1298,5 +1313,6 @@ export async function commandBodiesTypeCheck() {
     differentId,
     dueDayId,
     nameSet,
+    reviewId,
   };
 }

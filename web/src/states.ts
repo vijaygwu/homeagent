@@ -272,6 +272,26 @@ export const VENDOR_RECORD_WORDS: Record<
 };
 
 /**
+ * The words of who checked and what was sent
+ * (docs/specs/r1-who-checked-and-what-was-sent.md) that are no state of
+ * the table: plain words with no pill. None is a kind of work and none
+ * says that a person must act: a reconciliation with no review blocks
+ * nothing, and "Not given", "Not ratified" and "Not sent" say only that
+ * nobody recorded it here. "Earlier record" stands at the head of a quiet
+ * line, for a row that a later one has put right.
+ */
+export const SIGNOFF_WORDS: Record<
+  "not_reviewed" | "not_given" | "not_ratified" | "not_sent" | "earlier",
+  string
+> = {
+  not_reviewed: "Not reviewed",
+  not_given: "Not given",
+  not_ratified: "Not ratified",
+  not_sent: "Not sent",
+  earlier: "Earlier record",
+};
+
+/**
  * How a call ended, in the Audit log and in a run's trail. It is not the
  * state of a thing: an entry says what came of a call on the day it was
  * made, and not whether a proposal still waits. So an entry is never

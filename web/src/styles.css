@@ -3452,6 +3452,65 @@ h1 + .list-note {
   padding: 16px 22px;
 }
 
+/* Who reconciled, after the day in the paragraph of the state
+   (docs/specs/r1-who-checked-and-what-was-sent.md): quiet, as the day is.
+   The paragraph lays its parts out in one row, so a label that is a long
+   address breaks where it must, and the sum's card does not scroll in a
+   small window. */
+.bank-page .reconciled-by {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Under the verdict, inside the sum's card: who reviewed the
+   reconciliation, in plain words and no pill. It stands in line with the
+   verdict above it, and its lines wrap. */
+.bank-page .review {
+  padding: 0 22px 16px;
+}
+
+.bank-page .review-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* How many payments of the month the reviewer made: a quiet line under the
+   reviewer. */
+.bank-page .review-payments {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* What speaks to the person who is signed in, one under the other: the
+   sentence for the person who reconciled, or the button, or the
+   confirmation in the button's place, and the line that follows an
+   answer. Nothing in it is stretched to the card's width. */
+.bank-page .review-action {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bank-page .review-action p {
+  margin: 0;
+}
+
+/* The confirmation: its question on a line of its own, and its two buttons
+   side by side under it, which wrap where the window is narrow. */
+.bank-page .review-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bank-page .review-confirm p {
+  flex-basis: 100%;
+}
+
 /* How many items a list holds, under its heading. */
 .bank-page .list-count {
   margin: 0;
@@ -4226,6 +4285,15 @@ h1 + .list-note {
     padding-right: 0;
     padding-left: 0;
     border-bottom: 0;
+  }
+
+  /* What speaks to the person who is signed in is not printed: the
+     sentence for the person who reconciled, the button "Record my review",
+     the confirmation and the line that follows an answer. Who reconciled,
+     the review and the reviewer's payments are
+     (docs/specs/r1-who-checked-and-what-was-sent.md). */
+  .bank-page .review-action {
+    display: none;
   }
 
   /* The card of the form that records a bill by hand is no card on paper,

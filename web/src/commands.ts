@@ -185,6 +185,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Reverse a journal entry",
     done: "Reversed a journal entry",
   },
+  review_bank_reconciliation: {
+    proposed: "Review a bank reconciliation",
+    done: "Reviewed a bank reconciliation",
+  },
   set_autonomy_level: {
     proposed: "Change what an agent may do",
     done: "Changed what an agent may do",
