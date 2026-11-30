@@ -1966,7 +1966,7 @@ const STUB_BY_HAND_DETAIL = {
 };
 
 // protects=I2-35: the founder can look at the inbox's next step as it is drawn: the form that records a bill by hand beside the email it is typed from, every field empty, with the sentence that names the other email's bill; the form that sets an email aside; an email a person recorded by hand, with its bill, among emails of all seven states; and the form on a telephone, under its email, with the mark of a vendor that has no tax form beside the vendor chosen;
-// fails_when=a page does not show its heading or what it is photographed for; a field of the form holds a choice or a text when it opens; the form's mark does not name the bill the other email led to; the mark beside the vendor does not read "No tax form on file"; at 390 by 844 the document is wider than the window, or the email does not stand above the form; a photograph cannot be written; or the page sends anything but the sign-in;
+// fails_when=a page does not show its heading or what it is photographed for; a field of the form holds a choice or a text when it opens; the form's mark does not name the bill the other email led to; the mark beside the vendor does not read "No tax form on file"; at 390 by 844 the document is wider than the window, or the email does not stand above the form; the three counts beside the side links are not there when a photograph is taken; a photograph cannot be written; or the page sends anything but the sign-in;
 // no_claim=how a screen looks is judged by eye, not here; Chromium only. `68`, `69` and `71` are the world's own emails, as `make check` leaves them when this file runs: one approved and two that need a person. `70` is drawn from answers written in this file, since no email of that world is finished yet. No form is sent: nothing is pressed that sends a command.
 test("photographs a next step in the inbox", async ({ page }) => {
   const made = watchRequests(page);
@@ -1975,6 +1975,11 @@ test("photographs a next step in the inbox", async ({ page }) => {
   const main = page.getByRole("main");
   const pane = main.locator(".inbox-detail");
   const form = main.locator(".inbox-record");
+  // The three counts beside the side links arrive after the page: each
+  // photograph waits for them, so that a run's pictures are a run's.
+  const counts = page
+    .getByRole("navigation", { name: "Main", exact: true })
+    .locator(".place-count");
   /** A field of the form, by its name: a list of choices or a text. A
    * label's own text holds the choices of its list as well, so a field is
    * found by its role and its name, which is the label's words alone. */
@@ -2028,6 +2033,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
   expect((email?.x ?? 0) + (email?.width ?? 0)).toBeLessThanOrEqual(
     card?.x ?? 0,
   );
+  await expect(counts).toHaveCount(3);
   await photograph(page, "68-inbox-record-form");
 
   // The world's third email, which has no mark, with the form that sets
@@ -2043,6 +2049,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
   await expect(pane.locator(".possible-duplicates")).toHaveCount(0);
   await pane.getByRole("button", { name: "Set aside", exact: true }).click();
   await expect(pane.getByLabel("Reason")).toBeVisible();
+  await expect(counts).toHaveCount(3);
   await photograph(page, "69-inbox-set-aside");
 
   // A finished email, with the inbox's two readings answered here: one
@@ -2065,6 +2072,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
     "Mar 16, 2025, 11:20 AM PDT",
   );
   await expect(main.locator("table.emails tbody .pill")).toHaveCount(7);
+  await expect(counts).toHaveCount(3);
   await photograph(page, "70-inbox-finished");
   await page.unrouteAll({ behavior: "wait" });
 
@@ -2094,6 +2102,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
   // The form is brought to the top of the window, so that the mark shows.
   await form.evaluate((element) => element.scrollIntoView({ block: "start" }));
   await expect(form.locator("p.vendor-mark")).toBeInViewport();
+  await expect(counts).toHaveCount(3);
   await photograph(page, "71-inbox-record-small");
 
   // Nothing was sent that could change anything: the one request that is
