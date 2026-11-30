@@ -15,10 +15,18 @@ from actions.models import Proposal
 from actions.tests.world import World
 from agents import api as agents_api
 from agents.api import email_status, emails_with_status
+from agents.invoice import code_emails
+from agents.model import StandInInvoiceModel
 from agents.models import EmailHandling, InboundEmail, InvoiceCoding
 from agents.tests.support import Inbox
+from agents.tests.test_inbox_by_hand import (
+    bill_payload,
+    record_by_hand,
+    record_under_key,
+    set_email_aside,
+)
 from audit import api as audit_api
-from conftest import ApiClient
+from conftest import ApiClient, executed
 from ledger import api as ledger_api
 from ledger.bank import figures
 from ledger.models import BankReconciliation, VendorBill
@@ -35,6 +43,8 @@ from ledger.tests.payments import approve, new_bill, pay_bill, raw_vendor_paymen
 from work.tests.support import (
     OPENING,
     banked_books,
+    board,
+    counts_of,
     emails_a_person_finished,
     emails_in_every_state,
     items_of,
@@ -458,3 +468,190 @@ def test_waiting_is_made_of_the_statuses_rule(
     assert [(item["id"], item["status"]) for item in after] == [
         (str(emails["approved"]), "approved")
     ]
+
+
+# --- docs/specs/i2-a-next-step-in-the-inbox.md -----------------------------------
+
+
+def _email_states(client: ApiClient) -> dict[str, str]:
+    """Every email of the list, by its id, with the status the list gives
+    it."""
+    response = client.get("/api/invoice-emails", {"limit": 200})
+    assert response.status_code == 200
+    return {item["id"]: item["status"] for item in response.json()["items"]}
+
+
+@pytest.mark.django_db
+def test_what_a_person_did_comes_first_in_an_emails_status(inbox: Inbox) -> None:
+    """protects=I2-11 and work rule 2: an email a person finished reads as
+    what the person did, whatever its coding and its proposal say, in the
+    list, in the reading of the one email, by the function and by the
+    condition;
+    fails_when=an email a person set aside whose coding needs a person
+    still reads `needs_person`, or one whose bill a person recorded while
+    its proposal waits still reads `proposed`; the list, the reading of
+    one email and `email_status` disagree on one of them; one of them is
+    selected by the condition of another status than its own, or by two,
+    as when `needs_person` still selects a finished email; or the list
+    filtered by `recorded_by_hand` or by `set_aside` holds other emails
+    than those of that status, as the approved ones;
+    no_claim=an email in each of the seven states and the fixture's two,
+    with two more a person finished after the stand-in coded them: one
+    that needed a person and was set aside, and one whose proposal still
+    waits and whose bill was recorded by hand.
+    """
+    world = inbox.world
+    manager = world.actors["manager"]
+    emails = {**emails_in_every_state(inbox), **emails_a_person_finished(inbox)}
+    # Finished after the agent stopped, and after the agent proposed.
+    handed = inbox.take_in(number="GW-HS", bill_to="Property Manager")
+    decided = inbox.take_in(number="GW-PB")
+    code_emails(inbox.company_id, [handed, decided], StandInInvoiceModel())
+    assert (
+        InvoiceCoding.objects.get(email_id=handed).outcome,
+        InvoiceCoding.objects.get(email_id=decided).outcome,
+    ) == ("needs_person", "proposed")
+    set_email_aside(handed, manager, "duplicate")
+    record_by_hand(inbox, decided, manager, "GW-PB-HAND")
+    assert (
+        Proposal.objects.values_list("status", flat=True).get(
+            invoicecoding__email_id=decided
+        )
+        == "pending"
+    )
+    expected = {
+        **{str(email_id): state for state, email_id in emails.items()},
+        str(handed): "set_aside",
+        str(decided): "recorded_by_hand",
+        str(world.company.email_id): "needs_person",
+        str(world.company.set_aside_email_id): "set_aside",
+    }
+    client = world.client("read_only")
+
+    # The list, the reading of one email, the function and the condition.
+    assert _email_states(client) == expected
+    handlings = dict(EmailHandling.objects.values_list("email_id", "kind"))
+    codings = {
+        email_id: (outcome, proposal)
+        for email_id, outcome, proposal in InvoiceCoding.objects.values_list(
+            "email_id", "outcome", "proposal__status"
+        )
+    }
+    for email_id, state in expected.items():
+        one = client.get(f"/api/invoice-emails/{email_id}").json()
+        assert one["status"] == state, email_id
+        outcome, proposal = codings.get(UUID(email_id), (None, None))
+        assert email_status(handlings.get(UUID(email_id)), outcome, proposal) == state
+        assert [
+            status
+            for status in EMAIL_STATUSES
+            if InboundEmail.objects.filter(emails_with_status(status), pk=email_id)
+        ] == [state], email_id
+    # What a person did comes first, whatever the two other values are.
+    for outcome, proposal in (
+        (None, None),
+        ("needs_person", None),
+        ("proposed", "pending"),
+        ("proposed", "approved"),
+        ("proposed", "rejected"),
+    ):
+        for kind in ("recorded_by_hand", "set_aside"):
+            assert email_status(kind, outcome, proposal) == kind
+    # The list filtered by each of the two new values.
+    for status in ("recorded_by_hand", "set_aside"):
+        response = client.get("/api/invoice-emails", {"status": status})
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert {item["id"] for item in items} == {
+            email_id for email_id, state in expected.items() if state == status
+        }, status
+        assert {item["status"] for item in items} == {status}
+    assert len([state for state in expected.values() if state == "set_aside"]) == 3
+
+
+@pytest.mark.django_db
+def test_work_and_the_shell_count_an_email_until_a_person_finished_it(
+    inbox: Inbox,
+) -> None:
+    """protects=I2-18, work rule 2 and look rule 4: Work, the board and the
+    count beside Invoice inbox follow the one rule with no line of their
+    own changed: an email a person finished is counted by none of them,
+    and one whose bill is recorded and not yet named by all three;
+    fails_when=the queue's invoice emails are not those the inbox calls
+    New or Needs a person; the queue's count, the board's `unplaced` or
+    `invoice_emails` of `GET /api/work/waiting` does not fall by one when
+    an email is set aside, or by one more when another's bill is recorded
+    and named; one of the three falls while the bill stands under the
+    email's key and the email does not name it; or `work` does not fall
+    with each email and rise by one for the bill that then waits to be
+    approved;
+    no_claim=a read-only person, who has no association assigned and so
+    reads everybody's work; an email in each of the seven states and the
+    fixture's two.
+    """
+    world = inbox.world
+    manager = world.actors["manager"]
+    emails = {**emails_in_every_state(inbox), **emails_a_person_finished(inbox)}
+    client = world.client("read_only")
+
+    def counted() -> dict[str, int]:
+        body = queue(client, scope="all")
+        waiting = client.get("/api/work/waiting").json()
+        # The queue's invoice emails are those the inbox calls New or
+        # Needs a person, each once.
+        assert sorted(
+            entry["target"]["email_id"] for entry in items_of(body, "invoice_email")
+        ) == sorted(
+            email_id
+            for email_id, state in _email_states(client).items()
+            if state in ("new", "needs_person")
+        )
+        return {
+            "queue": counts_of(body).get("invoice_email", 0),
+            "unplaced": board(client, scope="all")["unplaced"],
+            "invoice_emails": waiting["invoice_emails"],
+            "work": waiting["work"],
+            "bills": counts_of(body).get("bill_to_approve", 0),
+        }
+
+    before = counted()
+    # The new one, the one that needs a person and the fixture's first.
+    assert before["queue"] == 3
+    # Those three, and the one that is to decide.
+    assert before["invoice_emails"] == 4
+
+    # One of them is set aside.
+    set_email_aside(emails["needs_person"], manager, "not_invoice")
+    after_aside = counted()
+    assert after_aside == {
+        **before,
+        "queue": before["queue"] - 1,
+        "unplaced": before["unplaced"] - 1,
+        "invoice_emails": before["invoice_emails"] - 1,
+        "work": before["work"] - 1,
+    }
+
+    # The other's bill is recorded, and the email does not name it yet:
+    # the email is still counted by all three, and the bill waits too.
+    recorded = record_under_key(
+        emails["new"], bill_payload(inbox, "GW-N-HAND"), manager
+    )
+    assert recorded.outcome == "executed"
+    unnamed = counted()
+    assert unnamed == {
+        **after_aside,
+        "work": after_aside["work"] + 1,
+        "bills": after_aside["bills"] + 1,
+    }
+
+    # The email names its bill: it is counted no more, and the bill is.
+    executed("mark_email_recorded", {"email_id": str(emails["new"])}, manager)
+    named = counted()
+    assert named == {
+        **unnamed,
+        "queue": unnamed["queue"] - 1,
+        "unplaced": unnamed["unplaced"] - 1,
+        "invoice_emails": unnamed["invoice_emails"] - 1,
+        "work": unnamed["work"] - 1,
+    }
+    assert named["work"] == before["work"] - 2 + 1

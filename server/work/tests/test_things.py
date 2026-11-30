@@ -1796,3 +1796,138 @@ def test_the_log_asks_as_often_for_a_page_of_fifty_as_for_a_page_of_two(
     # The stored results and the vendors are each read once.
     for table in ('"command_result"', '"vendor"'):
         assert len([sql for sql in of_fifty if table in sql]) == 1, table
+
+
+# --- I2-40 of docs/specs/i2-a-next-step-in-the-inbox.md ---------------------------
+
+
+@pytest.mark.django_db
+def test_an_entry_of_the_inboxs_three_commands_names_its_email(
+    world: World, two_companies: TwoCompanies
+) -> None:
+    """protects=I2-40 and work rule 10: an entry of each of the three
+    commands of the inbox's next step names the email of its payload's
+    `email_id`, read inside the fence, and leads to that email;
+    fails_when=such an entry does not hold the kind `email`, the email's
+    subject and the target `invoices` with that email's id; an entry of
+    `mark_emails_different` names the other email, and not the one that
+    was open; an email with no subject has a name, or loses its target; a
+    payload whose `email_id` is no id, or names an email of another
+    company, names anything, or that id stands anywhere in the answer but
+    in the payload as stored; a rule is missing for one of the three, or
+    `NO_THING` holds one; or a page of the log that holds entries of the
+    three reads the emails with more than one statement;
+    no_claim=two companies; one entry is written by the test itself, as a
+    command that was carried out with no key leaves one, since no command
+    accepts such a payload.
+    """
+    a, b = two_companies.a, two_companies.b
+    admin = world.admin
+    client = world.client("read_only")
+    set_company(a.id)
+    assert set(things.NO_THING) == {"test_spend"}
+    for name in (
+        "mark_email_recorded",
+        "mark_email_set_aside",
+        "mark_emails_different",
+    ):
+        assert things.RULES[name] is things.RULES["log_invoice_coding"], name
+
+    def taken(key: str, subject: str, number: str) -> str:
+        outcome = _call(
+            "receive_invoice_email",
+            {
+                "source_key": key,
+                "received_date": "2025-03-03",
+                "from_address": "Named Plumbing <billing@example.com>",
+                "subject": subject,
+                "body": f"Invoice number: {number}\nFor work done.",
+            },
+            admin,
+        )
+        assert outcome.result is not None
+        email: str = outcome.result["email_id"]
+        return email
+
+    named = taken("named:1", "Invoice NM-1", "NM-1")
+    # An email with no subject.
+    bare = taken("named:2", "", "NM-1")
+    by_hand = taken("named:3", "", "NM-3")
+    books = books_of(a.association_ids[0])
+    _call(
+        "record_vendor_invoice",
+        {
+            "association_id": str(books.association_id),
+            "vendor_id": str(a.vendor_id),
+            "invoice_number": "NM-3",
+            "invoice_date": "2025-03-10",
+            "amount_cents": 2_100,
+            "expense_account_id": books.account_id("expense_plumbing"),
+            "description": "Named plumbing",
+        },
+        admin,
+        bill_key(UUID(by_hand)),
+    )
+    # The one that was open has no subject, and the other has one.
+    different = _call(
+        "mark_emails_different", {"email_id": bare, "other_email_id": named}, admin
+    )
+    aside = _call(
+        "mark_email_set_aside",
+        {"email_id": named, "reason": "other", "note": "A reminder"},
+        admin,
+    )
+    recorded = _call("mark_email_recorded", {"email_id": by_hand}, admin)
+
+    # Another company's email, and a text that is no id: refused, and
+    # nothing named.
+    crossed = [
+        run_command(
+            "mark_email_set_aside",
+            {"email_id": str(b.email_id), "reason": "duplicate", "note": None},
+            admin,
+        ),
+        run_command("mark_email_recorded", {"email_id": str(b.email_id)}, admin),
+        run_command(
+            "mark_emails_different",
+            {"email_id": str(b.email_id), "other_email_id": named},
+            admin,
+        ),
+    ]
+    for outcome in crossed:
+        assert (outcome.outcome, outcome.error_code) == (
+            "rejected_invalid",
+            "not_found",
+        )
+    no_id = run_command("mark_email_recorded", {"email_id": "not an id"}, admin)
+    assert (no_id.outcome, no_id.error_code) == ("rejected_invalid", "validation_error")
+    # An entry the test writes itself: a number where the id belongs, and
+    # the other email's id beside it, which is not what the entry names.
+    a_number = _insert(
+        a.id, "mark_emails_different", {"email_id": 7, "other_email_id": named}
+    )
+    # And one of company B's email, written as carried out.
+    theirs = _insert(a.id, "mark_email_set_aside", {"email_id": str(b.email_id)})
+
+    statements = _statements(client, AUDIT, limit=200)
+    entries = _entries(client)
+
+    assert entries[str(different.audit_id)]["thing"] == thing(
+        "email", target=thing_target("invoices", email_id=bare)
+    )
+    assert entries[str(aside.audit_id)]["thing"] == thing(
+        "email", name="Invoice NM-1", target=thing_target("invoices", email_id=named)
+    )
+    assert entries[str(recorded.audit_id)]["thing"] == thing(
+        "email", target=thing_target("invoices", email_id=by_hand)
+    )
+    for outcome in (*crossed, no_id):
+        entry = entries[str(outcome.audit_id)]
+        assert entry["thing"] is None, entry["command_name"]
+        assert str(b.email_id) not in _outside_the_payload(entry)
+    assert entries[a_number]["thing"] is None
+    assert named not in _outside_the_payload(entries[a_number])
+    assert entries[theirs]["thing"] is None
+    assert str(b.email_id) not in _outside_the_payload(entries[theirs])
+    # The emails of the page are read with one statement.
+    assert len([sql for sql in statements if 'FROM "inbound_email"' in sql]) == 1

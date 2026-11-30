@@ -8,10 +8,13 @@ from uuid import UUID
 import pytest
 
 from actions.models import Proposal
+from actions.tests.world import table_counts, table_rows
 from agents.files import AgentFiles
 from agents.models import InboundEmail, InvoiceCoding
 from agents.tests.support import Inbox, manage
+from agents.tests.test_inbox_by_hand import record_by_hand, set_email_aside
 from conftest import executed
+from tenancy.context import set_company
 from world.generator import dump_line
 
 NO_ASSOCIATION = "no association has the name on the Bill to line"
@@ -234,3 +237,47 @@ def test_seed_invoice_inbox_exits_1_when_the_three_come_to_anything_else(
     ran = manage("seed_invoice_inbox", "--dir", str(tmp_path / "no-world"))
     assert ran.exit_code == 1
     assert "does not exist; run generate_world first" in ran.output
+
+
+@pytest.mark.django_db
+def test_seed_invoice_inbox_ends_well_after_a_person_finished_two_of_its_emails(
+    inbox: Inbox, files: AgentFiles, tmp_path: Path
+) -> None:
+    """protects=I2-20 and hosting rule 4: the inbox's step of the demo ends
+    well on a copy where a visitor has recorded a bill by hand from one of
+    its emails and set another aside;
+    fails_when=after a manager recorded a bill from `demo:3` and set
+    `demo:2` aside, `seed_invoice_inbox` exits anything but 0, prints
+    anything but the three as already coded, or adds or changes a row of
+    any table;
+    no_claim=the world this file writes, with the stand-in; the bill is
+    1,250.00 of landscaping for the inbox's association.
+    """
+    folder = demo_world(tmp_path / "world", inbox, inbox.vendor_email)
+    ran = manage("seed_invoice_inbox", "--dir", str(folder))
+    assert ran.exit_code == 0, ran.output
+    set_company(inbox.company_id)
+    first, second, third = (
+        InboundEmail.objects.get(source_key=f"demo:{number}") for number in (1, 2, 3)
+    )
+    manager = inbox.world.actors["manager"]
+    record_by_hand(inbox, third.id, manager, "DEMO-0003")
+    set_email_aside(second.id, manager, "duplicate")
+    codings = list(InvoiceCoding.objects.order_by("id").values())
+    counts = table_counts()
+    rows = table_rows()
+
+    again = manage("seed_invoice_inbox", "--dir", str(folder))
+
+    assert again.exit_code == 0, again.output
+    assert again.output.splitlines() == [
+        f"{email.id}: already coded" for email in (first, second, third)
+    ]
+    set_company(inbox.company_id)
+    assert table_counts() == counts
+    assert table_rows() == rows
+    # The three codings are as they were: one proposal and two that need
+    # a person, whatever a person did with the emails since.
+    assert list(InvoiceCoding.objects.order_by("id").values()) == codings
+    assert proposal_of(first.id).status == "pending"
+    assert nothing_was_spent(files)
