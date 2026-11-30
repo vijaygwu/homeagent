@@ -1095,7 +1095,10 @@ def test_the_number_of_statements_does_not_grow(
     for none, as when a label, an address or an association's name is
     read once for each entry; that number is not one more than the list
     sends with `actor_emails` put aside, or the one more does not name
-    `staff_user`; the runs' list sends another number with names than
+    `staff_user`; a page whose things name twenty staff members sends
+    another number than one whose things name two, as when the reader of
+    the staff in `audit/things.py` asks once for each row; the runs' list
+    sends another number with names than
     without; `GET /api/staff` reads `staff_user` with more than one
     statement of its own; a statement of the staff's reading or of the
     log's actors holds an `ORDER BY`; or either answer keeps its order
@@ -1104,7 +1107,9 @@ def test_the_number_of_statements_does_not_grow(
     no_claim=one company with thirty associations and twenty staff
     members; the entries are written by raw SQL, all of one command,
     which adds a home and reads no table for its thing, so that the
-    pages compared hold the same kinds of rows; every count is made
+    pages compared hold the same kinds of rows, but for the twenty
+    entries of `set_staff_name` the test's own calls leave, whose things
+    name a staff member each; every count is made
     inside this test and compared with another made here. The runs are
     the fixture's. The packets' list is held in the packets' own test.
     """
@@ -1240,6 +1245,25 @@ def test_the_number_of_statements_does_not_grow(
         assert len(_naming(statements, "staff_user")) == len(
             _naming(with_names["fifty"], "staff_user")
         )
+
+    # A page whose things name staff members: the twenty entries that set
+    # the names, each of which names its staff member by the address. The
+    # reader of the staff in `audit/things.py` asks once for a page, for
+    # two staff members as for twenty.
+    naming = {"command_name": "set_staff_name"}
+    naming_two = _statements(client, AUDIT, limit=2, **naming)
+    naming_twenty = _statements(client, AUDIT, limit=50, **naming)
+    of_names = _page(client, limit=50, **naming)["items"]
+    assert len(of_names) == 20
+    assert len({item["thing"]["name"] for item in of_names}) == 20
+    assert all("@" in item["thing"]["name"] for item in of_names)
+    assert {item["thing"]["name_set"] for item in of_names} == {
+        label for label, _ in named
+    }
+    assert len(naming_twenty) == len(naming_two)
+    assert len(_naming(naming_twenty, "staff_user")) == len(
+        _naming(naming_two, "staff_user")
+    )
 
     # One more than the list sent before this piece, and the one more
     # names `staff_user`: the same page with `actor_emails` put aside.
