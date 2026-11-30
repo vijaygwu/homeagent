@@ -66,7 +66,9 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
         "packet_to_make": 22,
     }
     # The 25 bills are one line, of the one association that has them: its
-    # count is 25, as the kind's is, and it has no date.
+    # count is 25, as the kind's is, and it has no date and a first due
+    # day: thirty days after the earliest of the five invoice days,
+    # 2025-03-01.
     name = Association.objects.values_list("name", flat=True).get(
         pk=books.association_id
     )
@@ -79,6 +81,7 @@ def test_a_kind_gives_its_exact_count_and_its_first_twenty_oldest_first(
                 "bills", association_id=books.association_id, status="approved"
             ),
             total_cents=25_300,
+            due="2025-03-31",
         )
     ]
     # The packets all have the same date: by id, which is the order the

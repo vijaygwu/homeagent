@@ -177,6 +177,13 @@ def test_the_rule_holds_every_command() -> None:
         "record_vendor_insurance",
         "record_vendor_license",
     } <= set(things.RULES)
+    # The command that gives a bill a due day has a rule of its own, which
+    # names the day beside the bill: it is not the rule of an approval.
+    assert "record_vendor_bill_due_day" in things.RULES
+    assert (
+        things.RULES["record_vendor_bill_due_day"]
+        is not things.RULES["approve_vendor_bill"]
+    )
 
 
 # --- U5-2 --------------------------------------------------------------------------
@@ -1101,6 +1108,14 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             "check_number": 7001,
         },
     )
+    # The bill is given a due day, and then a second one: the two calls
+    # are of one bill and read apart by their days.
+    did("record_vendor_bill_due_day", {"bill_id": bill_id, "due_date": "2025-02-04"})
+    second_due_day = _call(
+        "record_vendor_bill_due_day",
+        {"bill_id": bill_id, "due_date": "2025-02-19"},
+        admin,
+    )
     # The vendor's name as it is today, and the bill's number and amount.
     for name in ("record_vendor_invoice", "approve_vendor_bill", "pay_vendor_bill"):
         expected[name] = thing(
@@ -1109,6 +1124,15 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             invoice_number="TH-0001",
             amount_cents=12_345,
         )
+    # The same three values, read from the bill, and the day the call gave
+    # it. A bill has no page of its own, so the thing has no target.
+    expected["record_vendor_bill_due_day"] = thing(
+        "bill",
+        name="Thing Plumbing and Heating",
+        invoice_number="TH-0001",
+        amount_cents=12_345,
+        day="2025-02-04",
+    )
     did(
         "adopt_budget",
         {
@@ -1314,6 +1338,24 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             "questions": ["How many units are in the project?"],
         },
     )["questionnaire_id"]
+    # A second questionnaire of that lender and that home, taken in with a
+    # return-by day and a contact: its entry names what the first one's
+    # names, and neither the day nor anything of the contact.
+    with_the_four = _call(
+        "receive_lender_questionnaire",
+        {
+            "association_id": desk_id,
+            "unit_id": home_id,
+            "lender_name": "Thornfield Lending",
+            "received_date": "2025-02-10",
+            "questions": ["How many units are in the project?"],
+            "return_by": "2025-02-24",
+            "contact_name": "Marlow Quince",
+            "contact_email": "marlow.quince@example.com",
+            "contact_phone": "555-0147",
+        },
+        admin,
+    )
     did(
         "log_questionnaire_draft",
         {
@@ -1537,6 +1579,34 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     )
     # And the call that was held names nothing: its command has no rule.
     assert entries[str(over_cap.audit_id)]["thing"] is None
+    # Two due days of one bill read apart, by their days and by nothing
+    # else, and neither has a target.
+    first_due = entries[ids["record_vendor_bill_due_day"]]["thing"]
+    second_due = entries[str(second_due_day.audit_id)]["thing"]
+    assert second_due == {**first_due, "day": "2025-02-19"}
+    assert first_due != second_due
+    assert first_due["target"] is None and second_due["target"] is None
+    # A questionnaire taken in with a return-by day and a contact names
+    # what one taken in without them names: the lender, the home and the
+    # questionnaire the call made, and no day.
+    assert with_the_four.result is not None
+    of_the_four = entries[str(with_the_four.audit_id)]["thing"]
+    assert of_the_four == thing(
+        "questionnaire",
+        name="Thornfield Lending",
+        home="D-9",
+        target=thing_target(
+            "questionnaire",
+            questionnaire_id=with_the_four.result["questionnaire_id"],
+        ),
+    )
+    assert with_the_four.result["questionnaire_id"] != questionnaire_id
+    assert of_the_four == {
+        **expected["receive_lender_questionnaire"],
+        "target": of_the_four["target"],
+    }
+    for text in ("2025-02-24", "Marlow", "marlow.quince", "555-0147"):
+        assert text not in json.dumps(of_the_four), text
     # An entry that proposed holds what its proposal's item holds on Work.
     of_bill = thing(
         "bill",

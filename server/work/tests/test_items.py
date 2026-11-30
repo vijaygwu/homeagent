@@ -254,6 +254,8 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
             count=1,
             target=target("bills", association_id=association_id, status="open"),
             total_cents=4_100,
+            # Thirty days after its bill's invoice day, 2025-03-12.
+            due="2025-04-11",
         )
     ]
     assert items_of(body, "bill_to_pay") == [
@@ -263,6 +265,8 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
             count=1,
             target=target("bills", association_id=association_id, status="approved"),
             total_cents=12_500,
+            # Thirty days after its bill's invoice day, 2025-03-10.
+            due="2025-04-09",
         )
     ]
     assert counts_of(body) == {**FIXTURE_COUNTS, "bill_to_approve": 1, "bill_to_pay": 1}
@@ -281,6 +285,8 @@ def test_an_open_bill_is_to_approve_and_an_approved_one_to_pay(world: World) -> 
             target=target("bills", association_id=association_id, status="approved"),
             # Both, once both are approved.
             total_cents=16_600,
+            # The earlier of the two bills' due days.
+            due="2025-04-09",
         )
     ]
 

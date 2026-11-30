@@ -4,14 +4,16 @@ half of U4-10 of docs/specs/u4-what-waits-first.md).
 The board says what waits by kind, over the associations of the scope and
 the items of no association together. The queue gives the bills of a state
 as one line for each association, with how many and what they come to, and
-every item holds eleven names, `count`, `thing` and `total_cents` among
-them (U5-4 of docs/specs/u5-rows-that-name-the-thing.md). Both are read
+every item holds twelve names, `count`, `thing`, `total_cents` and `due`
+among them (U5-4 of docs/specs/u5-rows-that-name-the-thing.md, and the
+day an item is due by of docs/specs/w1-when-it-is-due.md). Both are read
 over HTTP, as a page reads them.
 
 Nothing is imported from another test file but `support.py`: the bills in
 every state are recorded here.
 """
 
+import datetime
 from typing import Any
 from uuid import UUID
 
@@ -53,7 +55,7 @@ from work.tests.support import (
     target,
 )
 
-# The eleven names of an item, written out here.
+# The twelve names of an item, written out here.
 ITEM_NAMES = {
     "association",
     "date",
@@ -66,6 +68,7 @@ ITEM_NAMES = {
     "target",
     "thing",
     "total_cents",
+    "due",
 }
 BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 
@@ -117,11 +120,12 @@ def _assign(world: World, role: str, association_id: UUID) -> None:
 
 
 def _line(
-    books: Books, name: str, kind: str, count: int, total_cents: int
+    books: Books, name: str, kind: str, count: int, total_cents: int, due: str
 ) -> dict[str, Any]:
     """A line of bills as the queue writes one: its association, how many
-    bills it stands for and what they come to, no title, no date and no
-    thing, and the association's bills of that status as its target."""
+    bills it stands for, what they come to and the day the first of them
+    is due, no title, no date and no thing, and the association's bills of
+    that status as its target."""
     return {
         "association": {"id": str(books.association_id), "name": name},
         "date": None,
@@ -136,6 +140,7 @@ def _line(
         ),
         "thing": None,
         "total_cents": total_cents,
+        "due": due,
     }
 
 
@@ -357,23 +362,58 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
 
     # By the association's name, which is not the order they were made in.
     # Each line with what its bills come to: 1,100 for the one open bill,
-    # and for Birchwood Commons 1,100, 2,000 and 2,001.
+    # and for Birchwood Commons 1,100, 2,000 and 2,001. And with the day
+    # its first bill is due: `_bills_in_every_state` dates the first open
+    # bill 2025-03-01, which is due thirty days after, and every later
+    # open bill 2025-03-07. The three days are one, so the names decide.
     assert items_of(body, "bill_to_approve") == [
-        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_approve", 1, 1_100),
         _line(
-            made["Birchwood Commons"], "Birchwood Commons", "bill_to_approve", 3, 5_101
+            made["Acacia Terrace"],
+            "Acacia Terrace",
+            "bill_to_approve",
+            1,
+            1_100,
+            "2025-03-31",
         ),
-        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100),
+        _line(
+            made["Birchwood Commons"],
+            "Birchwood Commons",
+            "bill_to_approve",
+            3,
+            5_101,
+            "2025-03-31",
+        ),
+        _line(
+            made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100, "2025-03-31"
+        ),
     ]
     # Quince Row has an approved bill and no open one: a line here, and
     # none above. The approved bills: 1,200 for each of the three, with
     # 3,000, 3,001 and 3,002 for Acacia Terrace and 3,000 for Maple Court,
-    # and Quince Row's 5,000.
+    # and Quince Row's 5,000. `_bills_in_every_state` dates the first
+    # approved bill 2025-03-02 and every later one 2025-03-08, and
+    # `_three_with_bills` dates Quince Row's one bill 2025-03-10: the
+    # first three lines are due on one day and Quince Row's after them,
+    # so the days run as the names do.
     assert items_of(body, "bill_to_pay") == [
-        _line(made["Acacia Terrace"], "Acacia Terrace", "bill_to_pay", 4, 10_203),
-        _line(made["Birchwood Commons"], "Birchwood Commons", "bill_to_pay", 1, 1_200),
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200),
-        _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1, 5_000),
+        _line(
+            made["Acacia Terrace"],
+            "Acacia Terrace",
+            "bill_to_pay",
+            4,
+            10_203,
+            "2025-04-01",
+        ),
+        _line(
+            made["Birchwood Commons"],
+            "Birchwood Commons",
+            "bill_to_pay",
+            1,
+            1_200,
+            "2025-04-01",
+        ),
+        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200, "2025-04-01"),
+        _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1, 5_000, "2025-04-09"),
     ]
     # The kind's count is the number of bills: the sum of its lines. The
     # six paid bills, approved or not, and the fixture's paid one are in
@@ -396,10 +436,12 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
     # With one association asked for, each kind holds one line or none.
     one = queue(client, association_id=made["Maple Court"].association_id)
     assert items_of(one, "bill_to_approve") == [
-        _line(made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100)
+        _line(
+            made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100, "2025-03-31"
+        )
     ]
     assert items_of(one, "bill_to_pay") == [
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200)
+        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200, "2025-04-01")
     ]
     quince = queue(client, association_id=made["Quince Row"].association_id)
     assert items_of(quince, "bill_to_approve") == []
@@ -519,13 +561,13 @@ def test_a_line_counts_what_the_bills_endpoint_lists(
 
 
 @pytest.mark.django_db
-def test_an_item_holds_eleven_names_a_count_and_a_date_but_for_a_line(
+def test_an_item_holds_twelve_names_a_count_and_a_date_but_for_a_line(
     inbox: Inbox,
 ) -> None:
-    """protects=U4-5: a page can word every row from the same eleven names,
-    `thing` and `total_cents` among them, and can say "and N more" from the
-    counts of the rows it shows;
-    fails_when=an item of any kind holds another name than the eleven, as
+    """protects=U4-5: a page can word every row from the same twelve names,
+    `thing`, `total_cents` and `due` among them, and can say "and N more"
+    from the counts of the rows it shows;
+    fails_when=an item of any kind holds another name than the twelve, as
     `invoice_number` or `amount_cents` sent as null; `count` is not 1 for a
     proposal, an email, a bank account, a month or a packet; a line of
     bills has a date or another item has none; or for a kind that shows all
@@ -922,7 +964,7 @@ def test_a_total_is_a_lines_alone_and_holds_no_other_companys_bill(
     of bills and of nothing else, and a line sums the bills of its own
     company alone;
     fails_when=an item that is no line of bills holds a total, a line
-    holds none, an item of any kind holds another name than the eleven, a
+    holds none, an item of any kind holds another name than the twelve, a
     line's total is not what the bills' summary says for that association,
     or a line of one company sums a bill of the other;
     no_claim=company A with an item of every kind, and company B with two
@@ -996,9 +1038,13 @@ def test_a_total_a_browser_cannot_read_exactly_is_not_sent(
     rows = work_items.bill_rows
 
     def with_a_total(total_cents: int) -> Any:
-        def replaced(kind: str, scope: Any) -> list[tuple[UUID, int, int]]:
+        # A row holds four values: the association, how many bills, what
+        # they come to and the day the first of them is due, a fixed day.
+        def replaced(
+            kind: str, scope: Any
+        ) -> list[tuple[UUID, int, int, datetime.date]]:
             if kind == "bill_to_pay":
-                return [(association_id, 1, total_cents)]
+                return [(association_id, 1, total_cents, datetime.date(2025, 4, 9))]
             return rows(kind, scope)
 
         monkeypatch.setattr(work_items, "bill_rows", replaced)
