@@ -2011,3 +2011,209 @@ test("the row of the button is no page's own and is not printed, and the list's 
   );
   expect(NAMES_THE_MONTHLY_LIST.test(".statement-fund h3")).toBe(false);
 });
+
+// --- A next step in the inbox (docs/specs/i2-a-next-step-in-the-inbox.md,
+// I2-32) ---------------------------------------------------------------------
+
+// The classes that piece adds to the screens, each of which a rule of the
+// style sheet names: the card of the form that records a bill by hand, the
+// column of its fields, the mark beside the chosen vendor, the mark of a
+// possible duplicate in a row and in an opened email with the block that
+// holds it, the question before two emails are called different, the next
+// step of an email that waits, the part of a finished email, and the list
+// of a bill a person recorded.
+const INBOX_STEP_CLASSES = [
+  "inbox-record",
+  "bill-fields",
+  "vendor-mark",
+  "row-duplicate",
+  "duplicate-note",
+  "possible-duplicates",
+  "confirm-different",
+  "next-step",
+  "handled",
+  "recorded-bill",
+];
+const NAMES_AN_INBOX_STEP_CLASS = new RegExp(
+  `\\.(${INBOX_STEP_CLASSES.join("|")})(?![\\w-])`,
+);
+
+// protects=I2-32 and look rules 1, 2, 5, 6, 7 and 15: the form that records a bill by hand stands in a card of its own, which is no card on paper and does not scroll; the mark of a possible duplicate stands on the amber pair while its email is not finished, with its link in a link's colour, and is quiet once it is, with no ground, so that in the row of the open email it stands on that row's tint; a bill a person recorded is a list of names and values with no tick; the mark beside the vendor has no colour and no ground of its own; and the rules the piece adds write no colour, add no value, and reach no other piece's class;
+// fails_when=`.inbox-record` loses its border, its corners, its ground or its shadow on a screen, keeps one of them on paper, or is made to scroll; `.row-duplicate` or `.duplicate-note` declares another pair than `var(--amber-tint)` and `var(--amber-ink)`, or its link another colour than `var(--primary)`; either with `.quiet` declares another colour than `var(--muted)` or a ground; a rule draws a tick before a name of `dl.recorded-bill` or gives a value of it a ground; `.vendor-mark` declares a colour or a ground; a rule of the piece writes a colour, names a value the first block lacks, defines a value, makes an element scroll, stands in a block for a small window, names a class a digest holds or one of the lists of the money pages, the vendors' records, what waits first or rows that name the thing, or begins with a money page's class; a class of the piece has no rule; one of the five pairs the piece stands on is missing from the pairs of the test of contrast; or the first block holds another value than it held;
+// no_claim=the style sheet is read as text: how the form, the marks and a finished email look is judged from the photographs `68` to `71`; that no rule that existed was changed is held for the rules a board packet and the close desk are drawn by, by the four digests above, and for every other rule by the read of the style sheet's diff; the list of the five selectors that scroll sideways is held by its own test above, which is unchanged.
+test("the form's card, the marks of a possible duplicate and a recorded bill are drawn on pairs the look holds", () => {
+  // The form's card: a card on a screen, by a rule of its own, and no
+  // card on paper. It does not scroll.
+  const card = ruleOf(".inbox-record");
+  expect(card.get("border")).toBe("1px solid var(--line)");
+  expect(card.get("border-radius")).toBe("var(--radius)");
+  expect(card.get("background")).toBe("var(--surface)");
+  expect(card.get("box-shadow")).toBe("var(--shadow)");
+  expect(
+    [...card.keys()].filter((property) => property.startsWith("overflow")),
+  ).toEqual([]);
+  const paper = ruleOf(".inbox-record", printRules());
+  expect(paper.get("overflow")).toBe("visible");
+  expect(paper.get("box-shadow")).toBe("none");
+  expect(paper.get("background")).toBe("none");
+  expect(paper.get("border")).toBe("0");
+  expect(paper.get("border-radius")).toBe("0");
+  // The rule that makes the other cards cards does not name it: its own
+  // rule does, so that no rule that existed was changed for it.
+  expect(
+    selectorsOf(screenRules()).filter(
+      ([selector]) => selector === ".inbox-record",
+    ),
+  ).toHaveLength(1);
+  expect(ruleOf(".inbox-detail").get("box-shadow")).toBe("var(--shadow)");
+
+  // The mark of a possible duplicate, in a row and in an opened email:
+  // on the amber pair, with its link in a link's colour.
+  const groundsOf = (rule: Map<string, string>) =>
+    [...rule.keys()].filter((property) => property.startsWith("background"));
+  for (const mark of [".row-duplicate", ".duplicate-note"]) {
+    const rule = ruleOf(mark);
+    expect(rule.get("background"), mark).toBe("var(--amber-tint)");
+    expect(rule.get("color"), mark).toBe("var(--amber-ink)");
+    expect(ruleOf(`${mark} a`).get("color"), mark).toBe("var(--primary)");
+    // It is no pill: it may break over lines, and is not fully round.
+    expect(rule.has("white-space"), mark).toBe(false);
+    expect(rule.get("border-radius"), mark).not.toBe("999px");
+    expect(rule.get("overflow-wrap"), mark).toBe("anywhere");
+    // On a finished email it is quiet: the muted value, and no ground.
+    const quiet = ruleOf(`${mark}.quiet`);
+    expect(quiet.get("color"), mark).toBe("var(--muted)");
+    expect(groundsOf(quiet), mark).toEqual(["background"]);
+    expect(quiet.get("background"), mark).toBe("none");
+    // No rule gives the link of a quiet mark a colour of its own: it
+    // keeps a link's.
+    expect(ruleOf(`${mark}.quiet a`).size, mark).toBe(0);
+  }
+  expect(ruleOf("a").get("color")).toBe("var(--primary)");
+  // In the row of the open email a quiet mark stands on that row's tint,
+  // as a reason does.
+  expect(ruleOf(".emails tbody tr.chosen td").get("background")).toBe(
+    "var(--primary-tint)",
+  );
+  expect(ruleOf(".row-reason").get("color")).toBe("var(--muted)");
+
+  // A bill a person recorded: names and values, drawn as an email's head
+  // is. No rule draws a tick before a name, as the agent's coding has,
+  // and no value stands on a ground.
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  expect(ruleOf(".coding dt::before").get("content")).toBe('""');
+  expect(ruleOf(".coding dd").get("background")).toBe("var(--green-tint)");
+  const bill = everywhere.filter(({ selector }) =>
+    /\.recorded-bill(?![\w-])/.test(selector),
+  );
+  expect(bill.map(({ selector }) => selector).sort()).toEqual([
+    ".recorded-bill",
+    ".recorded-bill dd",
+    ".recorded-bill dt",
+  ]);
+  for (const { selector, body } of bill) {
+    expect(selector).not.toMatch(/::?(before|after)/);
+    expect(body, selector).not.toMatch(/content\s*:|background/);
+  }
+  expect(ruleOf(".recorded-bill").get("grid-template-columns")).toBe(
+    ruleOf(".email-head").get("grid-template-columns"),
+  );
+  expect(ruleOf(".recorded-bill dt").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".recorded-bill dd").get("overflow-wrap")).toBe("anywhere");
+
+  // The mark beside the chosen vendor: a line of its own, with no colour
+  // and no ground. The pill inside it has both.
+  const beside = ruleOf(".vendor-mark");
+  expect(beside.size).toBeGreaterThan(0);
+  expect(
+    [...beside.keys()].filter(
+      (property) => property === "color" || property.startsWith("background"),
+    ),
+  ).toEqual([]);
+  // It takes no room beside the field, and sets no width or height.
+  expect(
+    [...beside.keys()].filter((property) =>
+      /^(width|height|min-|max-|float|position)/.test(property),
+    ),
+  ).toEqual([]);
+
+  // The five pairs the piece stands on are held by the test of contrast.
+  const pairs = PAIRS.map(([text, ground]) => `${text} on ${ground}`);
+  for (const pair of [
+    "amber-ink on amber-tint",
+    "primary on amber-tint",
+    "muted on surface",
+    "muted on primary-tint",
+    "primary on surface",
+  ]) {
+    expect(pairs, pair).toContain(pair);
+  }
+
+  // The rules of the piece, in every block.
+  const ofThePiece = everywhere.filter(({ selector }) =>
+    NAMES_AN_INBOX_STEP_CLASS.test(selector),
+  );
+  expect(ofThePiece.length).toBeGreaterThanOrEqual(20);
+  for (const name of INBOX_STEP_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  const values = named();
+  for (const { query, selector, body } of ofThePiece) {
+    const where = `${query} ${selector}`;
+    // No colour is written, and every value named is one of the first
+    // block's. The property `white-space` is no colour.
+    expect(body, where).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(body, where).not.toMatch(/\b(rgba?|hsla?)\s*\(/i);
+    expect(body, where).not.toMatch(/:\s*(white|black|gr[ae]y)\b/i);
+    for (const [, name] of body.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      expect(values.has(name ?? ""), `${where} names --${name}`).toBe(true);
+    }
+    // None defines a value.
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    // None names a class a digest holds, none begins with a money page's
+    // class, and none names a class of an earlier piece's list.
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${where} names ${group}`).toBe(false);
+    }
+    expect(MONEY_PAGES.test(selector), where).toBe(false);
+    for (const names of [
+      NAMES_A_MONEY_CLASS,
+      NAMES_A_RECORD_CLASS,
+      NAMES_A_WAITS_FIRST_CLASS,
+      NAMES_A_ROWS_CLASS,
+    ]) {
+      expect(names.test(selector), `${where} names ${names.source}`).toBe(
+        false,
+      );
+    }
+    // On a screen of any width none makes an element scroll, and none
+    // stands in a block for a small window; the one rule for paper is the
+    // card's.
+    if (query === "") {
+      expect(body, where).not.toMatch(/overflow(-[xy])?\s*:/);
+    } else {
+      expect(`${query} ${selector}`).toBe("print .inbox-record");
+    }
+  }
+  // The first block names the values it named before the piece.
+  expect([...values.keys()].sort()).toEqual(
+    Object.keys({ ...VALUES, ...ADDED }).sort(),
+  );
+  // The checks see what they look for.
+  expect(NAMES_AN_INBOX_STEP_CLASS.test(".row-duplicate.quiet")).toBe(true);
+  expect(NAMES_AN_INBOX_STEP_CLASS.test(".inbox-record h2")).toBe(true);
+  expect(NAMES_AN_INBOX_STEP_CLASS.test(".inbox-detail h2")).toBe(false);
+  expect(NAMES_A_WAITS_FIRST_CLASS.test(".next-step .form-buttons")).toBe(true);
+  expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
+});
