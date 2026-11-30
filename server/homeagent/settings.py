@@ -22,6 +22,11 @@ SECRET_KEY = os.environ["HA_SECRET_KEY"]
 # DEBUG is False everywhere in M0. TESTING is read from child 2 onwards.
 DEBUG = False
 TESTING = os.environ.get("HA_TESTING") == "1"
+# Whether a staff member may add and withdraw an inspection photograph
+# (inspections/commands). On only where HA_PHOTOGRAPH_UPLOADS is 1, which
+# the laptop's stack sets; unset, empty and anything else are off. A hosted
+# copy never has it on: HA_HTTPS=1 refuses it, below.
+PHOTOGRAPH_UPLOADS = os.environ.get("HA_PHOTOGRAPH_UPLOADS") == "1"
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "server", "web"]
 CSRF_TRUSTED_ORIGINS = [
@@ -70,7 +75,8 @@ def _https() -> bool:
 def _refuse_on_a_host() -> None:
     """What a copy on the internet must not run on: a secret that is in git,
     a key that can spend, a key that sends an eval's calls to be read
-    elsewhere, and the switch that is for tests alone."""
+    elsewhere, the switch that is for tests alone, and the switch that
+    lets a person add a photograph."""
     for name in _secrets:
         if os.environ.get(name, "").startswith(_development_secret):
             raise ImproperlyConfigured(
@@ -92,6 +98,11 @@ def _refuse_on_a_host() -> None:
             "HA_TESTING is 1; HA_HTTPS=1 refuses it, since it opens a "
             "command and a way to the model that are for tests alone"
         )
+    if PHOTOGRAPH_UPLOADS:
+        raise ImproperlyConfigured(
+            "HA_PHOTOGRAPH_UPLOADS is 1; HA_HTTPS=1 refuses it, since a "
+            "hosted copy takes in no photograph from a person"
+        )
 
 
 def _screens_dir() -> Path | None:
@@ -106,7 +117,8 @@ def _screens_dir() -> Path | None:
 
 # HA_HTTPS=1 is a copy behind a host's edge, which serves HTTPS: the cookies
 # are marked Secure, the local names are left out, and the development
-# secrets, a model key, a Braintrust key and the testing switch are refused.
+# secrets, a model key, a Braintrust key, the testing switch and the switch
+# for photographs are refused.
 # Nothing here redirects to HTTPS or trusts a header of a proxy: the server
 # itself sees plain HTTP, and a redirect would turn the host's health check
 # away.
@@ -155,6 +167,7 @@ INSTALLED_APPS = [
     "documents",
     "vendors",
     "signoffs",
+    "inspections",
     "work",
     "world",
 ]
