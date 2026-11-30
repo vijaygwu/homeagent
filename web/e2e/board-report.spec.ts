@@ -223,6 +223,11 @@ test("a manager changes a drafted report and makes the packet with it", async ({
     /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/,
     labelOf(MANAGER_EMAIL),
     "With a note",
+    // Nothing is recorded of the packet yet: each of the two cells says
+    // so, with the words of the button it offers this manager
+    // (docs/specs/r1-who-checked-and-what-was-sent.md).
+    /^Not given\s*Record given$/,
+    /^Not ratified\s*Record ratified$/,
   ]);
 
   // Read again from the server, the draft is still "Not used".
