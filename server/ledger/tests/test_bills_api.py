@@ -70,6 +70,7 @@ def _listed(world: World) -> Listed:
         bill_id: UUID,
         vendor_id: UUID,
         invoice_date: str,
+        due_date: str,
         amount_cents: int,
         fund: str,
         status: str,
@@ -84,6 +85,11 @@ def _listed(world: World) -> Listed:
             },
             "invoice_number": number,
             "invoice_date": invoice_date,
+            # No due day is stored for any of the four: each is due thirty
+            # days after its invoice day, written out where `item` is
+            # called.
+            "due_date": due_date,
+            "due_stored": False,
             "description": description,
             "amount_cents": amount_cents,
             # The expense account the bill is coded to: plumbing for an
@@ -133,13 +139,25 @@ def _listed(world: World) -> Listed:
         }
 
     expected = [
-        item(still_open, plumber, "2025-03-12", 4_100, "operating", "open"),
+        item(
+            still_open, plumber, "2025-03-12", "2025-04-11", 4_100, "operating", "open"
+        ),
         {
-            **item(approved, plumber, "2025-03-10", 12_500, "operating", "approved"),
+            **item(
+                approved,
+                plumber,
+                "2025-03-10",
+                "2025-04-09",
+                12_500,
+                "operating",
+                "approved",
+            ),
             "approval": {"approved_on": "2025-03-11", "by": staff("manager")},
         },
         {
-            **item(by_check, roofer, "2025-02-20", 900_000, "reserve", "paid"),
+            **item(
+                by_check, roofer, "2025-02-20", "2025-03-22", 900_000, "reserve", "paid"
+            ),
             "approval": {
                 "approved_on": "2025-02-21",
                 "by": {"type": "system", "id": None, "email": None},
@@ -153,7 +171,9 @@ def _listed(world: World) -> Listed:
             },
         },
         {
-            **item(by_transfer, plumber, "2025-01-15", 700, "operating", "paid"),
+            **item(
+                by_transfer, plumber, "2025-01-15", "2025-02-14", 700, "operating", "paid"
+            ),
             "approval": {"approved_on": "2025-01-16", "by": staff("admin")},
             "payment": {
                 "paid_date": "2025-01-20",
@@ -253,7 +273,9 @@ def test_bills_are_filtered_by_status(world: World) -> None:
     set_company(world.company.id)
     approve(world.actors["manager"], UUID(still_open), "2025-03-12")
     assert ids(status="open") == []
-    assert ids(status="approved") == [still_open, approved]
+    # Under a status that waits the bill due first stands first: the
+    # approved bill, dated 2025-03-10, is due two days before the other.
+    assert ids(status="approved") == [approved, still_open]
     # A payment written around the commands, for a bill with no approval:
     # the bill is listed as paid, and not as open.
     set_company(world.company.id)
@@ -332,13 +354,16 @@ def test_bills_are_paged_with_a_cursor(world: World) -> None:
         assert seen == expected, limit
         # A full last page has no cursor: no empty page follows it.
         assert pages == -(-7 // limit), limit
-    # With a status, the cursor pages through the filtered list.
+    # With a status, the cursor pages through the filtered list. Under a
+    # status that waits the bill due first stands first, and two of one
+    # due day by id, the smallest first: with no due day stored that is
+    # the reverse of `expected`.
     first = _bills(client, association_id, status="open", limit=4)
     rest = _bills(
         client, association_id, status="open", limit=4, cursor=first["next_cursor"]
     )
     assert [item["id"] for item in first["items"] + rest["items"]] == [
-        bill_id for bill_id in expected if bill_id != str(recorded[1])
+        bill_id for bill_id in reversed(expected) if bill_id != str(recorded[1])
     ]
     assert rest["next_cursor"] is None
     # The default is 50.

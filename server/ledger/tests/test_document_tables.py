@@ -273,15 +273,21 @@ def test_owner_role_cannot_truncate_the_documents() -> None:
         # A bill together with the two tables of child 6, which reference
         # it, and with what a person did with an email of the invoice
         # inbox, `email_handling`, which names the bill that was recorded
-        # by hand (docs/specs/i2-a-next-step-in-the-inbox.md).
-        "TRUNCATE vendor_bill, vendor_bill_approval, vendor_payment, email_handling",
+        # by hand (docs/specs/i2-a-next-step-in-the-inbox.md), and with the
+        # due days a person gave a bill, `vendor_bill_due_day`, which
+        # reference the bill too (docs/specs/w1-when-it-is-due.md).
+        (
+            "TRUNCATE vendor_bill, vendor_bill_approval, vendor_payment, "
+            "email_handling, vendor_bill_due_day"
+        ),
         "TRUNCATE owner_charge, owner_application",
         "TRUNCATE owner_payment, owner_application",
         # The same, with the three other document tables: the inbox's
-        # handling references the bill here too.
+        # handling and a bill's due days reference the bill here too.
         (
             "TRUNCATE owner_charge, owner_payment, owner_application, vendor_bill, "
-            "vendor_bill_approval, vendor_payment, email_handling"
+            "vendor_bill_approval, vendor_payment, email_handling, "
+            "vendor_bill_due_day"
         ),
         "TRUNCATE owner_charge CASCADE",
         "TRUNCATE owner_payment CASCADE",
