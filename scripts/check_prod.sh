@@ -31,8 +31,9 @@
 # `verify_vendor_records`, which must find the last load a replay; the
 # demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
-# its open March, the eleven proposals that wait, the two lender
-# questionnaires, the two drafted board reports, the open January 2025
+# its open March, the eleven proposals that wait, the three lender
+# questionnaires, one of them with a return-by day and a lender's contact,
+# the two drafted board reports, the open January 2025
 # of assoc-003 with its one preparation at the close desk, and as many rows
 # of the three tables of the vendors' records as the file beside the world
 # has lines of each kind; the probe asks the
@@ -49,7 +50,8 @@
 # questionnaire drafted and one new, two board reports drafted, each
 # with its packet proposed, and one month whose close is prepared and
 # waits at the close desk with nothing of it carried out, and every
-# vendor's records, once, serves the
+# vendor's records, once, and one lender questionnaire more, new, with
+# the return-by day and the contact it was taken in with, serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
@@ -57,7 +59,9 @@
 # fails_when=any line of H1-8 or H1-9 fails, or of H2-1 to H2-3, or the
 # lender questionnaires, the drafted board reports or the month at the
 # close desk are not what the demo's 53rd to 59th steps leave, or the
-# vendors' records are not what its 60th and 61st leave, once;
+# vendors' records are not what its 60th and 61st leave, once, or the
+# questionnaire with a return-by day and a contact is not what its 62nd
+# leaves, or a questionnaire of its 53rd holds one of the four;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -72,7 +76,10 @@
 # first 55, and of one where a visitor approved or rejected the steps of
 # the close, is server/agents/tests/test_close_demo.py's; that of one that
 # holds the first 59, and of one where a visitor recorded something for a
-# vendor, is server/world/tests/test_vendor_records_demo.py's;
+# vendor, is server/world/tests/test_vendor_records_demo.py's; that of one
+# that holds the first 61, and of one where a visitor drafted or finalized
+# the questionnaire of the 62nd, is
+# server/agents/tests/test_return_by_demo.py's;
 # the eleven proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -179,7 +186,14 @@ $C up -d --wait prod-app
 # in by the system, for the first home of assoc-001 and of assoc-002: the
 # first has one draft, by the stand-in, as of February 2025, whose proposal
 # to finalize it waits; the second has no draft, although its association
-# has closed months; and there is no answer sheet. And the two drafts of
+# has closed months; and there is no answer sheet. Neither holds a
+# return-by day or a contact. And the one of the demo's sixty-second step
+# (docs/specs/w1-when-it-is-due.md): from the world's second lender,
+# received on 2025-03-12, to be returned by 2025-03-26, with its made-up
+# contact, a name, an address at example.com and a phone number, with
+# five questions, taken in by the system, for the second home of
+# assoc-002 in key order, with no draft: it is new, so the proposals that
+# wait stay eleven. And the two drafts of
 # the demo's fifty-fourth and fifty-fifth steps and no other: January 2025
 # of assoc-001 and December 2025 of assoc-002, each drafted by the
 # stand-in, each with a pending proposal of make_board_packet. And what
@@ -271,7 +285,7 @@ association = ids['associations']['assoc-001']
 second = ids['associations']['assoc-002']
 third = ids['associations']['assoc-003']
 seven = ['match_bank_statement', 'record_bank_item', 'reconcile_bank_account', 'match_bank_statement', 'record_bank_item', 'reconcile_bank_account', 'close_period']
-homes = [ids['units'][min(unit['key'] for unit in world['units'] if unit['association'] == key)] for key in ('assoc-001', 'assoc-002')]
+homes = [ids['units'][min(unit['key'] for unit in world['units'] if unit['association'] == key)] for key in ('assoc-001', 'assoc-002')] + [ids['units'][sorted(unit['key'] for unit in world['units'] if unit['association'] == 'assoc-002')[1]]]
 assigned = [row['staff'] for row in world['staff_assignments'] if row['association'] == 'assoc-001']
 with transaction.atomic():
     set_company(UUID(ids['company']))
@@ -282,7 +296,7 @@ with transaction.atomic():
     march = list(Period.objects.filter(association_id=association, first_day='2025-03-01').values_list('status', flat=True))
     pending = Proposal.objects.filter(status='pending').count()
     questionnaires = [
-        (str(one.association_id), str(one.unit_id), one.lender_name, str(one.received_date), len(one.questions), one.received_by_type)
+        (str(one.association_id), str(one.unit_id), one.lender_name, str(one.received_date), len(one.questions), one.received_by_type, str(one.return_by) if one.return_by else None, one.contact_name, one.contact_email, one.contact_phone)
         for one in LenderQuestionnaire.objects.order_by('created_at', 'id')
     ]
     drafts = [
@@ -324,8 +338,9 @@ wanted = {
     'march of assoc-001': ['open'],
     'pending proposals': 11,
     'lender questionnaires': [
-        (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system'),
-        (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system'),
+        (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
+        (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
+        (second, homes[2], 'Tessway Mortgage', '2025-03-12', 5, 'system', '2025-03-26', 'Marlow Quince', 'marlow.quince@example.com', '555-0147'),
     ],
     'their drafts': [(association, 'proposed', '2025-02-01', 'stand-in', 'finalize_lender_questionnaire', 'pending')],
     'answer sheets': 0,
