@@ -106,25 +106,25 @@ test("a manager sets one email aside and records another's bill by hand", async 
   const value = (list: Locator, term: string) =>
     list.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("+ dd");
 
+  /** A field of the form, by its name: a list of choices or a text. A
+   * label's own text holds the choices of its list as well, so a field is
+   * found by its role and its name, which is the label's words alone. */
+  const field = (label: string) =>
+    form
+      .getByRole("combobox", { name: label, exact: true })
+      .or(form.getByRole("textbox", { name: label, exact: true }));
+
   /** Fills the form's eight fields, as a person types them from the
    * email beside it. */
   async function fill(number: string, description: string) {
-    await form.getByLabel("Association", { exact: true }).selectOption({
-      label: association,
-    });
-    await form.getByLabel("Vendor", { exact: true }).selectOption({
-      label: vendor,
-    });
-    await form.getByLabel("Invoice number", { exact: true }).fill(number);
-    await form.getByLabel("Invoice date", { exact: true }).fill(DAY);
-    await form.getByLabel("Amount", { exact: true }).fill(AMOUNT);
-    await form.getByLabel("Fund", { exact: true }).selectOption({
-      label: "Operating fund",
-    });
-    await form.getByLabel("Account", { exact: true }).selectOption({
-      label: "6100 Landscaping",
-    });
-    await form.getByLabel("Description", { exact: true }).fill(description);
+    await field("Association").selectOption({ label: association });
+    await field("Vendor").selectOption({ label: vendor });
+    await field("Invoice number").fill(number);
+    await field("Invoice date").fill(DAY);
+    await field("Amount").fill(AMOUNT);
+    await field("Fund").selectOption({ label: "Operating fund" });
+    await field("Account").selectOption({ label: "6100 Landscaping" });
+    await field("Description").fill(description);
   }
 
   // As the manager.
@@ -204,7 +204,7 @@ test("a manager sets one email aside and records another's bill by hand", async 
     .getByRole("button", { name: "Record the bill by hand", exact: true })
     .click();
   await expect(heading("Record the bill by hand", 2)).toBeVisible();
-  await form.getByLabel("Association", { exact: true }).waitFor();
+  await field("Association").waitFor();
   await expect(main.locator(".inbox-list")).toHaveCount(0);
   await expect(pane.locator("pre.email-body")).toHaveText(body);
   const [email, card] = [await pane.boundingBox(), await form.boundingBox()];
@@ -215,11 +215,11 @@ test("a manager sets one email aside and records another's bill by hand", async 
     form.locator(".possible-duplicates p.duplicate-note"),
   ).toHaveText([marked]);
   for (const label of FIELDS) {
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
+    await expect(field(label)).toHaveValue("");
   }
   // The vendor that has no tax form: the mark stands beside the field, on
   // the amber pill, and the form's button can still be pressed.
-  await form.getByLabel("Vendor", { exact: true }).selectOption({
+  await field("Vendor").selectOption({
     label: noTaxForm?.name ?? "",
   });
   await expect(form.locator("p.vendor-mark")).toHaveText("No tax form on file");
@@ -278,9 +278,9 @@ test("a manager sets one email aside and records another's bill by hand", async 
   await pane
     .getByRole("button", { name: "Record the bill by hand", exact: true })
     .click();
-  await form.getByLabel("Association", { exact: true }).waitFor();
+  await field("Association").waitFor();
   for (const label of FIELDS) {
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
+    await expect(field(label)).toHaveValue("");
   }
   await fill("DEMO-0003", thirdDescription);
   await form.getByRole("button", { name: "Record bill", exact: true }).click();

@@ -1975,6 +1975,13 @@ test("photographs a next step in the inbox", async ({ page }) => {
   const main = page.getByRole("main");
   const pane = main.locator(".inbox-detail");
   const form = main.locator(".inbox-record");
+  /** A field of the form, by its name: a list of choices or a text. A
+   * label's own text holds the choices of its list as well, so a field is
+   * found by its role and its name, which is the label's words alone. */
+  const field = (label: string) =>
+    form
+      .getByRole("combobox", { name: label, exact: true })
+      .or(form.getByRole("textbox", { name: label, exact: true }));
   await signInAsAdmin(page);
 
   /** Opens the email of the world that needs a person and names
@@ -1990,7 +1997,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
     await row.locator("a.row-link").click();
     await expect(pane.locator(".needs-person")).toBeVisible();
     await pane.getByRole("button", { name: "Record the bill by hand" }).click();
-    await form.getByLabel("Association").waitFor();
+    await field("Association").waitFor();
   }
 
   // The form beside the email it is typed from: every field empty, and
@@ -2014,7 +2021,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
     "Account",
     "Description",
   ]) {
-    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
+    await expect(field(label)).toHaveValue("");
   }
   // Side by side: the email to the left of the form.
   const [email, card] = [await pane.boundingBox(), await form.boundingBox()];
@@ -2070,9 +2077,7 @@ test("photographs a next step in the inbox", async ({ page }) => {
   expect(noTaxForm, "a vendor of the file has no tax form").toBeTruthy();
   await page.setViewportSize({ width: 390, height: 844 });
   await openTheForm();
-  await form
-    .getByLabel("Vendor", { exact: true })
-    .selectOption({ label: noTaxForm?.name ?? "" });
+  await field("Vendor").selectOption({ label: noTaxForm?.name ?? "" });
   await expect(form.locator("p.vendor-mark")).toHaveText("No tax form on file");
   await expect(form.locator("p.vendor-mark .pill.amber")).toHaveCount(1);
   const widths = await page.evaluate(() => ({
