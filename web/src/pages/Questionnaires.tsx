@@ -3,6 +3,11 @@
 // questionnaires that are not finished, and stands alone, at the full
 // width, until the address names one. The form that takes a questionnaire
 // in waits behind a button (docs/specs/u4-what-waits-first.md).
+//
+// A finalized answer sheet ends in a block that names who prepared it, and
+// under the sheet stands the record that it was sent to the lender
+// (docs/specs/r1-who-checked-and-what-was-sent.md). The product sends
+// nothing: a person sends the sheet, and records here that they did.
 import {
   useInfiniteQuery,
   useQuery,
@@ -23,9 +28,12 @@ import {
   NOT_FINISHED,
   pillClass,
   QUESTIONNAIRE,
+  SENT_HOW,
+  SIGNOFF_WORDS,
 } from "../states";
+import { BETWEEN } from "../things";
 import { today } from "../today";
-import { utcDay } from "./packetText";
+import { makerText, utcDay } from "./packetText";
 
 type Item = components["schemas"]["QuestionnaireItemOut"];
 type ItemPage = components["schemas"]["QuestionnairePage"];
@@ -42,6 +50,10 @@ type FinalizePayload =
 type AnswerPayload = components["schemas"]["FinalizeAnswerPayload"];
 type ApprovePayload = components["schemas"]["ApproveProposalPayload"];
 type RejectPayload = components["schemas"]["RejectProposalPayload"];
+type Sheet = components["schemas"]["QuestionnaireSheetOut"];
+type Delivery = components["schemas"]["AnswerSheetDeliveryOut"];
+type SentPayload = components["schemas"]["RecordAnswerSheetSentPayload"];
+type SentMethod = Delivery["method"];
 type Status = Item["status"];
 type Label = DraftAnswer["label"];
 type Role = StaffUser["role"];
@@ -89,6 +101,8 @@ function filterText(filter: Filter): string {
 // server decides; these only choose what a person is shown.
 const MAY_RECEIVE: readonly Role[] = ["admin", "manager", "accountant"];
 const MAY_FINALIZE: readonly Role[] = ["admin", "manager"];
+// And record that an answer sheet was sent: the roles that may finalize.
+const MAY_RECORD_SENT: readonly Role[] = ["admin", "manager"];
 
 // The sentence a draft holds where an answer was set aside. No finalized
 // sheet may hold it.
@@ -126,6 +140,21 @@ const NO_DAY_GIVEN = "No day given";
 const NO_QUESTIONS = "Give at least one question.";
 const TOO_MANY_QUESTIONS = "A questionnaire holds at most 20 questions.";
 const QUESTION_TOO_LONG = "A question holds at most 1,000 characters.";
+
+// The record that an answer sheet was sent to the lender
+// (docs/specs/r1-who-checked-and-what-was-sent.md). A record is a person's
+// word: the sentence says so wherever the record stands, for every reader.
+// It is a sentence of this page and no state: plain words, no pill and no
+// alert.
+const SENT_NOTE =
+  "What stands here is what the person named recorded. The product sent nothing to the lender.";
+const SENT_BEFORE_FINALIZED = "That day is before the sheet was finalized.";
+const RECORDED = "Recorded.";
+// The server's limit of the text that says whom a sheet was sent to.
+const MAX_SENT_TO_LENGTH = 200;
+// The four ways a sheet is sent, in the order of the one table of their
+// words (`web/src/states.ts`): each choice sends the stored value.
+const SENT_METHODS = Object.keys(SENT_HOW) as SentMethod[];
 
 // What a 409 says, by the command's error code.
 const REFUSALS: Record<string, string> = {
@@ -253,6 +282,39 @@ async function postRejection(
   } catch {
     return { kind: "unknown" };
   }
+}
+
+async function postSent(key: string, payload: SentPayload): Promise<Answer> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/record_answer_sheet_sent",
+      { body: { idempotency_key: key, payload } },
+    );
+    return data
+      ? { kind: "executed" }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+/** What a refusal of the record that a sheet was sent says: the page's
+ * own words for a role that may not, the one sentence of a day before the
+ * sheet was finalized, and the page's words for any other refusal. */
+function sentRefusalText(
+  status: number,
+  errorCode: string | undefined,
+): string {
+  if (status === 403) {
+    return NOT_ALLOWED;
+  }
+  return errorCode === "sent_before_finalized"
+    ? SENT_BEFORE_FINALIZED
+    : NOT_SAVED;
 }
 
 /**
@@ -810,6 +872,303 @@ function Editor({
   );
 }
 
+// --- The record that an answer sheet was sent ----------------------------------
+
+/** How a sheet was sent and to whom: "By email, to Larkmoor Home Loans".
+ * To whom is a text a person typed, and is shown as text. */
+function howAndToWhom(delivery: Delivery): string {
+  return `${SENT_HOW[delivery.method]}, to ${delivery.sent_to}`;
+}
+
+/** Who recorded an entry, by the label the answer sends, and the UTC day
+ * of the time its row was stored, in words, taken as the page takes the
+ * day a sheet was finalized. A record typed months after the day it names
+ * does not read like one typed that day. */
+function recordedBy(delivery: Delivery): string {
+  return `Recorded by ${makerText(delivery.recorded_by)} on ${dayInWords(
+    utcDay(delivery.recorded_at),
+  )}`;
+}
+
+/** What **Sent to** starts as: the parts of the lender's contact that are
+ * set, joined by a comma and a space and cut to what the command takes,
+ * and nothing for a questionnaire that came with no contact. The cut is
+ * made between two characters and never inside one, and leaves no more
+ * than the field itself takes, which counts by UTF-16 unit: for a text of
+ * the usual letters that is its first 200 characters. */
+function startingSentTo(contactLines: string[]): string {
+  let text = "";
+  for (const character of contactLines.join(", ")) {
+    if (text.length + character.length > MAX_SENT_TO_LENGTH) {
+      break;
+    }
+    text += character;
+  }
+  return text;
+}
+
+type SentFormProps = {
+  sheetId: string;
+  user: StaffUser;
+  /** What **Sent to** holds when the form opens. */
+  startsAs: string;
+  /** Fetches the questionnaire again, and not the list: the record leaves
+   * the questionnaire's status as it was. Resolves to whether it was
+   * fetched. */
+  onRefresh: () => Promise<boolean>;
+  /** Closes the form once the record was carried out. */
+  onRecorded: () => void;
+  /** Closes the form. Nothing is sent, and what was typed is gone. */
+  onCancel: () => void;
+};
+
+/** The form that records that a sheet was sent. It is drawn only while it
+ * is open, and keeps nothing once it is closed. */
+function SentForm({
+  sheetId,
+  user,
+  startsAs,
+  onRefresh,
+  onRecorded,
+  onCancel,
+}: SentFormProps) {
+  // The form's first field: the keyboard's place is put there when the
+  // form opens.
+  const first = useRef<HTMLInputElement>(null);
+  const toWhom = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+  // The day starts empty. The reader's own day is not put there: the day
+  // a sheet was finalized is a UTC day, and the reader's day can be the
+  // day before it.
+  const [sentOn, setSentOn] = useState("");
+  const [method, setMethod] = useState<SentMethod>("email");
+  const [sentTo, setSentTo] = useState(startsAs);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // A request ended with no answer and the questionnaire has not been
+  // fetched again since. Until it has, nothing more is sent.
+  const [stale, setStale] = useState(false);
+  const blocked = busy || stale;
+
+  /** Stays blocked until the questionnaire has really been fetched again. */
+  async function refreshAfterNoAnswer() {
+    const refreshed = await onRefresh();
+    setMessage(refreshed ? UNKNOWN : UNKNOWN_NOT_FETCHED);
+    setStale(!refreshed);
+  }
+
+  async function refreshAgain() {
+    setBusy(true);
+    await refreshAfterNoAnswer();
+    setBusy(false);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (blocked) {
+      return;
+    }
+    // A required field left empty sends nothing: the keyboard's place is
+    // put in it.
+    const to = clean(sentTo);
+    if (sentOn === "") {
+      first.current?.focus();
+      return;
+    }
+    if (to === "") {
+      toWhom.current?.focus();
+      return;
+    }
+    const payload: SentPayload = {
+      answer_sheet_id: sheetId,
+      sent_on: sentOn,
+      method,
+      sent_to: to,
+    };
+    setBusy(true);
+    setMessage(null);
+    // The scope of a key is the user, the command and the sheet, so an
+    // unchanged form sent again goes out under the key it had, and a
+    // changed one under a new key.
+    const key = keyFor(
+      { userId: user.id, command: "record_answer_sheet_sent", rowId: sheetId },
+      payload,
+    );
+    const answer = await postSent(key, payload);
+    if (answer.kind === "executed") {
+      // The questionnaire alone is read again, and the form closes and
+      // keeps nothing. Nothing that waits has changed.
+      await onRefresh();
+      onRecorded();
+      return;
+    }
+    if (answer.kind === "unknown") {
+      await refreshAfterNoAnswer();
+    } else {
+      // The form stays as it was typed.
+      setMessage(sentRefusalText(answer.status, answer.errorCode));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form className="signoff-form" onSubmit={submit}>
+      <label>
+        Sent on
+        <input
+          ref={first}
+          type="date"
+          required
+          value={sentOn}
+          onChange={(event) => setSentOn(event.target.value)}
+        />
+      </label>
+      <label>
+        How
+        <select
+          value={method}
+          onChange={(event) => setMethod(event.target.value as SentMethod)}
+        >
+          {SENT_METHODS.map((way) => (
+            <option key={way} value={way}>
+              {SENT_HOW[way]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Sent to
+        <input
+          ref={toWhom}
+          type="text"
+          required
+          maxLength={MAX_SENT_TO_LENGTH}
+          value={sentTo}
+          onChange={(event) => setSentTo(event.target.value)}
+        />
+      </label>
+      <div className="form-buttons">
+        <button type="submit" disabled={blocked}>
+          Record
+        </button>
+        {/* Not while the form sends, nor while a result is not known. */}
+        <button
+          type="button"
+          className="quiet"
+          disabled={blocked}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+      {message !== null && (
+        <p className="error" role="alert">
+          {message}
+          {stale && (
+            <button type="button" disabled={busy} onClick={refreshAgain}>
+              Fetch the questionnaire again
+            </button>
+          )}
+        </p>
+      )}
+    </form>
+  );
+}
+
+type SheetSentProps = {
+  sheet: Sheet;
+  /** The parts of the lender's contact that are set, in their order. */
+  contactLines: string[];
+  user: StaffUser | null;
+  onRefresh: () => Promise<boolean>;
+};
+
+/**
+ * What was recorded of a finalized sheet as sent to the lender: the
+ * record that stands, which is the row recorded last and the first the
+ * server sends, and each earlier row in a quiet line. It stands after the
+ * button "Print", outside the sheet, and nothing of it is printed: the
+ * sheet is printed to be sent.
+ *
+ * Every state here is plain words, and none is a pill: the product does
+ * not know that a person must act, and "Not sent" says only that nobody
+ * recorded it here.
+ */
+function SheetSent({ sheet, contactLines, user, onRefresh }: SheetSentProps) {
+  // Whether the form is open. It opens by its button, in the button's
+  // place, and when it closes the keyboard's place is put on that button.
+  const [open, setOpen] = useState(false);
+  // Whether a record was just carried out from this page.
+  const [recorded, setRecorded] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      opener.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+  const [stands, ...earlier] = sheet.deliveries;
+
+  return (
+    <div className="sheet-sent">
+      <h3>Sent to the lender</h3>
+      <p className="signoff-note">{SENT_NOTE}</p>
+      {stands === undefined ? (
+        <p className="signoff-none">{SIGNOFF_WORDS.not_sent}</p>
+      ) : (
+        <div className="signoff-record">
+          <p className="signoff-day">{dayInWords(stands.sent_on)}</p>
+          <p className="signoff-how">{howAndToWhom(stands)}</p>
+          <p className="signoff-by">{recordedBy(stands)}</p>
+        </div>
+      )}
+      {earlier.map((delivery) => (
+        <p key={delivery.id} className="signoff-earlier">
+          {[
+            `${SIGNOFF_WORDS.earlier}: ${dayInWords(delivery.sent_on)}`,
+            howAndToWhom(delivery),
+            recordedBy(delivery),
+          ].join(BETWEEN)}
+        </p>
+      ))}
+      {recorded && (
+        <p className="signoff-done" role="status">
+          {RECORDED}
+        </p>
+      )}
+      {user !== null &&
+        MAY_RECORD_SENT.includes(user.role) &&
+        (open ? (
+          <SentForm
+            sheetId={sheet.id}
+            user={user}
+            startsAs={startingSentTo(contactLines)}
+            onRefresh={onRefresh}
+            onRecorded={() => {
+              setRecorded(true);
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            ref={opener}
+            onClick={() => {
+              setRecorded(false);
+              setOpen(true);
+            }}
+          >
+            Record that it was sent
+          </button>
+        ))}
+    </div>
+  );
+}
+
 type ViewProps = {
   questionnaireId: string;
   user: StaffUser | null;
@@ -1075,6 +1434,18 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
             answers={sheet.answers}
             unusable={[]}
           />
+          {/* The sheet ends in the block that names who prepared it: the
+              label of the person who finalized, the management company's
+              name and the UTC day the sheet was finalized, each as the
+              reading sent it. It holds no title, no phone number, no
+              address and no statement of any kind, and is printed with
+              the sheet. */}
+          <div className="preparer">
+            <h3>Prepared by</h3>
+            <p>{makerText(sheet.finalized_by)}</p>
+            <p>{sheet.company_name}</p>
+            <p>Completed on {dayInWords(utcDay(sheet.finalized_at))}</p>
+          </div>
         </div>
         <button
           type="button"
@@ -1084,6 +1455,17 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
           Print
         </button>
         {notice}
+        {/* After the button and outside the sheet: what was recorded of
+            the sheet as sent. Recording it reads the questionnaire again
+            and not the list, since the status stays as it was, so the
+            count of what waits is not asked again either. */}
+        <SheetSent
+          key={sheet.id}
+          sheet={sheet}
+          contactLines={contact.map(({ line }) => line)}
+          user={user}
+          onRefresh={refresh}
+        />
       </>
     );
   }

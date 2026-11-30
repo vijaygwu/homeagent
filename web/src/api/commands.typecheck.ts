@@ -1315,6 +1315,33 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // record_answer_sheet_sent: the sheet, the day, one of four ways and to
+  // whom.
+  const sent = await api.POST("/api/commands/record_answer_sheet_sent", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        answer_sheet_id: id,
+        sent_on: "2025-03-10",
+        method: "lender_portal",
+        sent_to: "Larkmoor Home Loans",
+      },
+    },
+  });
+  const sheetDeliveryId: string | undefined = sent.data?.result.delivery_id;
+  await api.POST("/api/commands/record_answer_sheet_sent", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        answer_sheet_id: id,
+        sent_on: "2025-03-10",
+        // @ts-expect-error method is email, lender_portal, fax or mail
+        method: "meeting",
+        sent_to: "Larkmoor Home Loans",
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1360,5 +1387,6 @@ export async function commandBodiesTypeCheck() {
     reviewId,
     packetDeliveryId,
     ratificationId,
+    sheetDeliveryId,
   };
 }

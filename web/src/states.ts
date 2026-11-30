@@ -300,6 +300,17 @@ export const GIVEN_HOW: Record<Schemas["PacketDeliveryOut"]["method"], string> =
     paper: "On paper",
   };
 
+/** How an answer sheet was sent to the lender, as a record of it reads. */
+export const SENT_HOW: Record<
+  Schemas["AnswerSheetDeliveryOut"]["method"],
+  string
+> = {
+  email: "By email",
+  lender_portal: "Through the lender's portal",
+  fax: "By fax",
+  mail: "By mail",
+};
+
 /**
  * How a call ended, in the Audit log and in a run's trail. It is not the
  * state of a thing: an entry says what came of a call on the day it was

@@ -148,6 +148,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Reconcile a bank account",
     done: "Reconciled a bank account",
   },
+  record_answer_sheet_sent: {
+    proposed: "Record an answer sheet sent",
+    done: "Recorded an answer sheet sent",
+  },
   record_bank_item: {
     proposed: "Record a bank fee or interest",
     done: "Recorded a bank fee or interest",

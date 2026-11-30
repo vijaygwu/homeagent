@@ -4030,6 +4030,112 @@ h1 + .list-note {
   color: var(--muted);
 }
 
+/* --- An answer sheet: who prepared it, and that it was sent
+   (docs/specs/r1-who-checked-and-what-was-sent.md) ------------------------ */
+
+/* These name a paragraph, a label and a button more closely than the
+   rules of the pages before them do, so they stand after them. A record's
+   own lines are drawn by the rules of `signoff-record` and its kin, which
+   stand with the Board packets page's and name no page: only what an
+   answer sheet's place needs beyond them stands here. */
+
+/* The sheet ends in the block that names who prepared it: a heading and
+   three lines, the label of the person who finalized, the management
+   company's name and the day the sheet was completed. It stands under the
+   last answer, off from it by the line every answer has above it. A label
+   and a company's name are text, shown as they came, and wrap anywhere. */
+.answer-sheet .preparer {
+  display: grid;
+  gap: 2px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+.answer-sheet .preparer h3 {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.answer-sheet .preparer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What was recorded of the sheet as sent to the lender: a heading, the
+   sentence that says a record is a person's word, the record that stands
+   or "Not sent", each earlier record in a quiet line, and for two roles
+   the button that opens the form in its place. It stands in the pane as
+   the head and the answers do, under the button "Print" and off from it
+   by a line. */
+.questionnaire-detail .sheet-sent {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px 22px 20px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+.questionnaire-detail .sheet-sent h3 {
+  font-size: 14px;
+}
+
+/* A text a person typed, the lender's name among it, wraps anywhere, so
+   that a text of 200 characters with no space widens nothing. */
+.questionnaire-detail .sheet-sent p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The line that says a record was just made: quiet words, and no alert. */
+.questionnaire-detail .sheet-sent .signoff-done {
+  color: var(--muted);
+}
+
+/* The button that opens the form, and the form in its place, stand off
+   from the record by a little. */
+.questionnaire-detail .sheet-sent > button,
+.questionnaire-detail .sheet-sent .signoff-form {
+  margin-top: 6px;
+}
+
+/* The form of the record, in the pane: its three fields in one row that
+   wraps, the day and the way as wide as their words and the text taking
+   what is left, the two buttons under them, and a line that says why
+   nothing was recorded under those. The pane is half the page beside the
+   list and the whole window at 390 by 844: there each field stands on a
+   line of its own, and the document is no wider than the window, since a
+   field is never wider than the form (`max-width: 100%` of every field). */
+.questionnaire-detail .sheet-sent .signoff-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 14px;
+  width: 100%;
+}
+
+.questionnaire-detail .sheet-sent .signoff-form label {
+  min-width: 0;
+}
+
+/* **Sent to**, the last of the three labels: the text takes the row's
+   rest, and a line of its own where the row has no room for it. */
+.questionnaire-detail .sheet-sent .signoff-form label:last-of-type {
+  flex: 1 1 16rem;
+}
+
+.questionnaire-detail .sheet-sent .signoff-form label:last-of-type input {
+  width: 100%;
+}
+
+/* What is no field of the form, its two buttons and the line after an
+   answer, takes a row of its own. The rule names neither: the row of a
+   form's buttons keeps its one rule. */
+.questionnaire-detail .sheet-sent .signoff-form > :not(label) {
+  flex-basis: 100%;
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -4382,6 +4488,16 @@ h1 + .list-note {
     display: none;
   }
 
+  /* The record that the sheet was sent stands outside the sheet and is on
+     no paper (docs/specs/r1-who-checked-and-what-was-sent.md): not its
+     heading, its sentence, the record, an earlier record, the button, an
+     open form or the line after an answer. The sheet is printed to be
+     sent. Named as closely as the rule that lays it out on a screen, and
+     after it, so that this one is not outranked (look rule 7). */
+  .questionnaire-detail .sheet-sent {
+    display: none;
+  }
+
   .questionnaires .questionnaire-columns {
     display: block;
   }
@@ -4395,6 +4511,15 @@ h1 + .list-note {
   }
 
   .answer-sheet .answer {
+    break-inside: avoid;
+  }
+
+  /* The preparer's block is printed with the sheet, at the edge of the
+     paper as the sheet's other parts are, and is kept whole where it
+     fits: its heading is not cut from its three lines. */
+  .answer-sheet .preparer {
+    padding-right: 0;
+    padding-left: 0;
     break-inside: avoid;
   }
 

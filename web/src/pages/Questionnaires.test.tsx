@@ -9,7 +9,14 @@ import { keyFor } from "../idempotency";
 import { SESSION_KEY } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
 import { DUE, pillClass } from "../states";
-import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import {
+  ADMIN,
+  json,
+  noContent,
+  renderAt,
+  stubFetch,
+  zoneForThisTest,
+} from "../test/helpers";
 import { Questionnaires } from "./Questionnaires";
 
 // A fixed day stands in the place of today: the reader's day, which
@@ -49,6 +56,11 @@ const RECORDED_SINCE =
   "A document was recorded after this draft was made. Check the answers against it.";
 const ROLES: Role[] = ["admin", "manager", "accountant", "read_only"];
 const LENDER = "Larkmoor Home Loans";
+// The management company's name, as a sheet's reading sends it: made up.
+const COMPANY_NAME = "Alder Management";
+// The one button a finalized questionnaire gained for an admin and a
+// manager (docs/specs/r1-who-checked-and-what-was-sent.md).
+const RECORD_SENT = "Record that it was sent";
 
 const ASSOCIATION = {
   id: "01960000-0000-7000-8000-0000000000a1",
@@ -227,6 +239,8 @@ function sheetOf(
     finalized_by: by,
     as_of: FEBRUARY,
     answers: answers.map(sheetAnswer),
+    company_name: COMPANY_NAME,
+    deliveries: [],
   };
 }
 
@@ -493,14 +507,16 @@ test("test_questionnaires_page", async () => {
     [DRAFTED, [...changes, "Finalize as drafted"]],
     [HANDED, ["Finalize"]],
     [SET_ASIDE, [...changes, "Finalize"]],
-    [FINALIZED, ["Print"]],
+    [FINALIZED, ["Print", RECORD_SENT]],
   ];
   for (const role of ROLES) {
     const finalizes = role === "admin" || role === "manager";
     for (const [of, buttons] of forEditors) {
       stub({ [detailOf(of)]: () => json(200, DETAILS[of.id]?.()) });
       view = await open(staff(role), of);
-      const expected = finalizes || of === FINALIZED ? buttons : [];
+      // A finalized questionnaire prints for every role, and an admin and
+      // a manager may record that its sheet was sent.
+      const expected = finalizes ? buttons : of === FINALIZED ? ["Print"] : [];
       await waitFor(() =>
         expect(detailButtons(), `${role} ${of.id}`).toEqual(expected),
       );
@@ -594,7 +610,7 @@ test("test_questionnaires_page", async () => {
     "None known to management.",
     "no",
   ]);
-  expect(detailButtons()).toEqual(["Print"]);
+  expect(detailButtons()).toEqual(["Print", RECORD_SENT]);
   expect(screen.queryByRole("alert")).toBeNull();
   await waitFor(() =>
     expect(
@@ -1291,7 +1307,7 @@ test("a draft that is not changed is finalized by approving its proposal", async
   expect(seen().filter((one) => one.startsWith("POST"))).toEqual([
     `POST ${APPROVE_PATH}`,
   ]);
-  expect(detailButtons()).toEqual(["Print"]);
+  expect(detailButtons()).toEqual(["Print", RECORD_SENT]);
 });
 
 // What a changed answer is sent with: one changed to "Not found" loses its
@@ -1524,7 +1540,7 @@ test("approving a left-over proposal shows the questionnaire is finalized", asyn
   expect((await screen.findByRole("alert")).textContent).toBe(
     "This questionnaire is already finalized.",
   );
-  await waitFor(() => expect(detailButtons()).toEqual(["Print"]));
+  await waitFor(() => expect(detailButtons()).toEqual(["Print", RECORD_SENT]));
   expect(
     within(shown()).getByText(
       `Finalized Nov 27, 2026 by ${staff("manager").email}`,
@@ -1777,9 +1793,14 @@ test("a finalized questionnaire takes no change and prints", async () => {
     expect(texts(2, ".answer-sources li")).toEqual([
       "Rules of Abbott Townhomes, 7.2 Pets: Number",
     ]);
-    // Nothing can be changed, by any role: the one button is "Print", and
-    // it is outside the sheet.
-    expect(detailButtons(), role).toEqual(["Print"]);
+    // Nothing can be changed, by any role: the buttons are "Print" and,
+    // for an admin and a manager, the one that records that the sheet was
+    // sent, and both are outside the sheet.
+    expect(detailButtons(), role).toEqual(
+      role === "admin" || role === "manager"
+        ? ["Print", RECORD_SENT]
+        : ["Print"],
+    );
     expect(sheet.querySelector("button")).toBeNull();
     expect(shown().querySelectorAll("select, textarea, input")).toHaveLength(0);
     expect(within(shown()).queryByText(RECORDED_SINCE)).toBeNull();
@@ -2019,7 +2040,7 @@ test("from the associations the side navigation leads to the questionnaires at t
   );
   await screen.findByRole("heading", { name: LENDER, level: 2 });
   expect(marked()).toEqual(["Lender questionnaires"]);
-  expect(detailButtons()).toEqual(["Print"]);
+  expect(detailButtons()).toEqual(["Print", RECORD_SENT]);
   // The page reached by the side navigation opens on the questionnaires
   // that are not finished.
   expect(seen()).toContain(
@@ -3114,7 +3135,10 @@ test("a finalized questionnaire shows its return-by day and its contact above it
       pills.filter((pill) => !sheet.contains(pill)),
       role,
     ).toEqual([]);
-    expect(detailButtons(), role).toEqual(["Print"]);
+    // The manager may also record that the sheet was sent.
+    expect(detailButtons(), role).toEqual(
+      role === "manager" ? ["Print", RECORD_SENT] : ["Print"],
+    );
     view.unmount();
     queryClient.clear();
   }
@@ -3353,5 +3377,836 @@ test("the form takes a return-by day and a lender's contact, and sends only what
   // Once for each questionnaire that was taken in, and at no other time.
   await screen.findByRole("heading", { name: LENDER, level: 2 });
   await waitFor(() => expect(times()).toBe(3));
+  said.mockRestore();
+});
+
+// --- Who checked and what was sent ------------------------------------------
+// (docs/specs/r1-who-checked-and-what-was-sent.md, R1-29, R1-30 and the
+// page's parts of R1-31 and R1-39)
+
+type Delivery = components["schemas"]["AnswerSheetDeliveryOut"];
+
+const SENT_PATH = "/api/commands/record_answer_sheet_sent";
+const SENT = `POST ${SENT_PATH}`;
+// The sentence that says a record is a person's word, to the letter.
+const SENT_NOTE =
+  "What stands here is what the person named recorded. The product sent nothing to the lender.";
+const UNKNOWN_FETCHED =
+  "The result is not known. The questionnaire has been fetched again.";
+const UNKNOWN_NOT_FETCHED =
+  "The result is not known. The questionnaire could not be fetched again.";
+
+/** A record that a sheet was sent, as the reading sends one: sent on a
+ * day, and recorded on another, late in the UTC day, by a person with a
+ * name. */
+function delivery(number: number, parts: Partial<Delivery> = {}): Delivery {
+  return {
+    id: `01960000-0000-7000-8000-0000000005e${number}`,
+    sent_on: "2026-11-28",
+    method: "email",
+    sent_to: `${LENDER}, lending@example.com`,
+    recorded_by: {
+      type: "staff",
+      id: staff("manager").id,
+      label: "Dana Whitcombe",
+    },
+    recorded_at: "2026-12-02T23:30:00.000000Z",
+    ...parts,
+  };
+}
+
+/** The finalized questionnaire with these records of its sheet, the row
+ * recorded last first, as the server sends them. */
+function finalizedWith(
+  deliveries: Delivery[],
+  parts: Partial<Detail> = {},
+  sheetParts: Partial<Sheet> = {},
+): Detail {
+  return detail(
+    FINALIZED,
+    draftOf(draftAnswers()),
+    { ...sheetOf(draftAnswers()), deliveries, ...sheetParts },
+    parts,
+  );
+}
+
+/** The element that holds what was recorded of the sheet as sent. */
+function sheetSent(): HTMLElement {
+  const element = shown().querySelector<HTMLElement>("div.sheet-sent");
+  if (!element) {
+    throw new Error("the record that the sheet was sent is not shown");
+  }
+  return element;
+}
+
+/** The form of the record, or null while it is closed. */
+function sentForm(): HTMLFormElement | null {
+  return sheetSent().querySelector<HTMLFormElement>("form.signoff-form");
+}
+
+/** The button that opens the form, or null where it is not drawn. */
+function sentOpener(): HTMLButtonElement | null {
+  return within(sheetSent()).queryByRole("button", {
+    name: RECORD_SENT,
+  }) as HTMLButtonElement | null;
+}
+
+/** The three fields of the open form. */
+function sentFields(): {
+  day: HTMLInputElement;
+  how: HTMLSelectElement;
+  to: HTMLInputElement;
+  record: HTMLButtonElement;
+  cancel: HTMLButtonElement;
+} {
+  const form = within(sentForm() as HTMLElement);
+  return {
+    day: form.getByLabelText("Sent on") as HTMLInputElement,
+    how: form.getByLabelText("How") as HTMLSelectElement,
+    to: form.getByLabelText("Sent to") as HTMLInputElement,
+    record: form.getByRole("button", { name: "Record" }) as HTMLButtonElement,
+    cancel: form.getByRole("button", { name: "Cancel" }) as HTMLButtonElement,
+  };
+}
+
+/** Opens the form and fills it with a day, a way and a text. */
+async function fillSent(day: string, how: string, to: string) {
+  if (sentForm() === null) {
+    await userEvent.click(sentOpener() as HTMLElement);
+  }
+  const fields = sentFields();
+  fireEvent.change(fields.day, { target: { value: day } });
+  await userEvent.selectOptions(fields.how, how);
+  fireEvent.change(fields.to, { target: { value: to } });
+  return fields;
+}
+
+// protects=R1-29: a finalized sheet ends in the preparer's block, inside `div.answer-sheet` and directly after the answers: a heading of level 3, "Prepared by", and three lines, the label of the one who finalized as the reading sent it, the management company's name as the reading sent it, and "Completed on" with the UTC day the sheet was finalized in words; its whole text is those four lines, for every reader; a sheet the system finalized reads "The system"; the line "Finalized" stays where it was;
+// fails_when=the block stands outside the sheet, before the answers or is not the sheet's last child, a line more is drawn in it, as a title, a phone number, an address or a statement, the company's name is taken from the session of the person who is signed in and not from the reading, a label or the company's name is set as HTML, the day is left as stored or is the reader's own day, a sheet the system finalized reads anything but "The system", or a reader with no role to finalize sees no block;
+// no_claim=the answers are stubbed: that the server sends the company's name and the label of the day the sheet is read is `server/agents/tests/test_sheet_signoffs_api.py`'s. That the block is printed with the sheet and kept whole is the style sheet's test and the browser file's: jsdom draws no style sheet.
+test("an answer sheet ends in the block that names who prepared it", async () => {
+  // Not the company of the person who is signed in: the name is the
+  // reading's own. It holds markup, which is shown as those characters.
+  const company = "Brindle <b>Rowe</b> Management";
+  expect(company).not.toBe(ADMIN.company.name);
+  const named: Sheet["finalized_by"] = {
+    type: "staff",
+    id: staff("manager").id,
+    label: "Dana Whitcombe",
+  };
+  const cases: [Sheet["finalized_by"], Role | null, string][] = [
+    [named, "admin", "Dana Whitcombe"],
+    [named, "manager", "Dana Whitcombe"],
+    [named, "accountant", "Dana Whitcombe"],
+    [named, "read_only", "Dana Whitcombe"],
+    [named, null, "Dana Whitcombe"],
+    [{ ...named, label: "<b>Dana</b> W" }, "read_only", "<b>Dana</b> W"],
+    [{ type: "system", id: null, label: null }, "read_only", "The system"],
+    [{ type: "agent", id: named.id, label: null }, "read_only", "An agent"],
+  ];
+  for (const [by, role, first] of cases) {
+    const who = `${role ?? "nobody"} ${first}`;
+    stub({
+      [detailOf(FINALIZED)]: () =>
+        json(
+          200,
+          finalizedWith(
+            [],
+            {},
+            {
+              finalized_by: by,
+              // Late in the UTC day: the next day east of UTC.
+              finalized_at: "2026-11-27T23:59:59.999999Z",
+              company_name: company,
+            },
+          ),
+        ),
+    });
+    const view = await open(role === null ? null : staff(role), FINALIZED);
+    const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+    const block = sheet.querySelector<HTMLElement>("div.preparer");
+    // Inside the sheet, its last child, directly after the answers.
+    expect(block, who).not.toBeNull();
+    expect(shown().querySelectorAll(".preparer"), who).toHaveLength(1);
+    expect(sheet.lastElementChild, who).toBe(block);
+    const answers = block?.previousElementSibling;
+    expect(answers?.className, who).toBe("answers");
+    expect(answers?.lastElementChild, who).toBe(answerItem(4));
+    // A heading of level 3 and three lines, and nothing else.
+    expect(
+      within(block as HTMLElement).getByRole("heading", {
+        name: "Prepared by",
+        level: 3,
+      }),
+      who,
+    ).toBe(block?.firstElementChild);
+    expect(
+      Array.from(block?.children ?? []).map((part) => [
+        part.tagName,
+        part.textContent,
+      ]),
+      who,
+    ).toEqual([
+      ["H3", "Prepared by"],
+      ["P", first],
+      ["P", company],
+      ["P", "Completed on Nov 27, 2026"],
+    ]);
+    expect(block?.textContent, who).toBe(
+      `Prepared by${first}${company}Completed on Nov 27, 2026`,
+    );
+    // Text, and nothing a person could press or fill.
+    expect(
+      block?.querySelector("b, a, button, input, select, dl, .pill"),
+      who,
+    ).toBeNull();
+    // The line that says who finalized stays where it was, with its own
+    // words, directly under the head.
+    const line = sheet.querySelector(".finalized-line");
+    expect(line?.previousElementSibling?.className, who).toBe(
+      "questionnaire-head",
+    );
+    expect(line?.textContent, who).toBe(
+      `Finalized Nov 27, 2026 by ${
+        by.label ?? (by.type === "system" ? "the system" : "an agent")
+      }`,
+    );
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+// protects=R1-30 and R1-39, what the page shows of a sheet as sent: `div.sheet-sent` stands directly after the button "Print", outside the sheet, with `dl.questionnaire-return` before the sheet; it holds a heading of level 3, "Sent to the lender", then, for each of the four roles and for nobody, with a record and with none, one `p` with the sentence that a record is the word of the person named and that the product sent nothing to the lender, which is no pill and no alert and holds no "month"; then "Not sent" as plain words, or the record that stands, the first the reading sends, in three lines, the day in words, the way in the words of `SENT_HOW` with to whom, and "Recorded by", the label, "on" and the UTC day of `recorded_at` in words; then each earlier row in one quiet line that begins "Earlier record:" with the same facts; a text that holds `<b>` is shown as text; the button stands for an admin and a manager and for no one else;
+// fails_when=the element stands inside the sheet or before the button, the sentence is missing for a role, with a record or with none, or is drawn as an alert or a pill, "Not sent" is a pill, the page sorts the rows by their days so that another row stands, an earlier row is left out or is drawn as the record that stands, the day a row was recorded is taken from the day the person gave, is left as stored or is the reader's own day, a way is written as stored, a label is worked out or an address stands beside it, `sent_to` is set as HTML, or an accountant or a read-only member is offered the button;
+// no_claim=the answers are stubbed: that the row recorded last is the first the server sends is `server/signoffs/tests/test_standing.py`'s and `server/agents/tests/test_sheet_signoffs_api.py`'s. That `div.sheet-sent` is not displayed on paper is the style sheet's test and the browser file's: jsdom draws no style sheet.
+test("what was recorded of a sheet as sent stands after the button Print, the record that stands first", async () => {
+  // With no record, for every reader.
+  for (const role of [...ROLES, null]) {
+    const who = role ?? "nobody";
+    stub({
+      [detailOf(FINALIZED)]: () =>
+        json(
+          200,
+          finalizedWith([], { return_by: "2025-03-26", contact: CONTACT }),
+        ),
+    });
+    const view = await open(role === null ? null : staff(role), FINALIZED);
+    const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+    const sent = sheetSent();
+    // Directly after the button "Print" and outside the sheet, with the
+    // return-by day and the contact before the sheet.
+    expect(button("Print").nextElementSibling, who).toBe(sent);
+    expect(sheet.nextElementSibling, who).toBe(button("Print"));
+    expect(sheet.contains(sent), who).toBe(false);
+    expect(sent.parentElement, who).toBe(sheet.parentElement);
+    expect(
+      sheet.previousElementSibling?.matches("dl.questionnaire-return"),
+      who,
+    ).toBe(true);
+    // The heading, of level 3 under the pane's of level 2; the sentence;
+    // "Not sent"; and for two roles the button.
+    expect(
+      within(sent).getByRole("heading", {
+        name: "Sent to the lender",
+        level: 3,
+      }),
+      who,
+    ).toBe(sent.firstElementChild);
+    const mayRecord = role === "admin" || role === "manager";
+    expect(partsOf(sent), who).toEqual([
+      ["", "Sent to the lender"],
+      ["signoff-note", SENT_NOTE],
+      ["signoff-none", "Not sent"],
+      ...(mayRecord ? [["", RECORD_SENT]] : []),
+    ]);
+    expect(Array.from(sent.children).map((part) => part.tagName)).toEqual([
+      "H3",
+      "P",
+      "P",
+      ...(mayRecord ? ["BUTTON"] : []),
+    ]);
+    // Plain words: no pill, no alert, and no form until it is opened.
+    expect(sent.querySelector(".pill, [role]"), who).toBeNull();
+    expect(screen.queryByRole("alert"), who).toBeNull();
+    expect(sent.querySelector("form, input, select"), who).toBeNull();
+    expect(sent.textContent?.toLowerCase(), who).not.toContain("month");
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // With four records, in the order the reading sends them: the row
+  // recorded last first. The one that stands is dated before the next,
+  // so a page that sorted by the day given would show another. Each was
+  // recorded on another day than the day it gives, at a time late in the
+  // UTC day, which is the next day east of UTC, or early in it, which is
+  // the day before in the zone these tests run in.
+  const records = [
+    delivery(4, {
+      sent_on: "2026-11-30",
+      method: "fax",
+      sent_to: "<b>Lending desk</b>, 555-0147",
+      recorded_at: "2026-12-02T23:30:00.000000Z",
+    }),
+    delivery(3, {
+      sent_on: "2026-12-05",
+      method: "lender_portal",
+      sent_to: "Marlow Quince",
+      recorded_by: { type: "staff", id: ADMIN.id, label: "Morgan Ellery" },
+      recorded_at: "2026-12-01T23:59:59.999999Z",
+    }),
+    delivery(2, {
+      sent_on: "2026-11-28",
+      method: "mail",
+      sent_to: LENDER,
+      recorded_at: "2026-11-30T00:10:00.000000Z",
+    }),
+    delivery(1, {
+      sent_on: "2026-11-27",
+      method: "email",
+      // A staff member whose row is gone has no label.
+      recorded_by: { type: "staff", id: staff("manager").id, label: null },
+      recorded_at: "2026-11-29T22:00:00.000000Z",
+    }),
+  ];
+  const stands = [
+    ["signoff-day", "Nov 30, 2026"],
+    ["signoff-how", "By fax, to <b>Lending desk</b>, 555-0147"],
+    ["signoff-by", "Recorded by Dana Whitcombe on Dec 2, 2026"],
+  ];
+  const earlier = [
+    "Earlier record: Dec 5, 2026 · Through the lender's portal, to Marlow Quince · Recorded by Morgan Ellery on Dec 1, 2026",
+    "Earlier record: Nov 28, 2026 · By mail, to Larkmoor Home Loans · Recorded by Dana Whitcombe on Nov 30, 2026",
+    "Earlier record: Nov 27, 2026 · By email, to Larkmoor Home Loans, lending@example.com · Recorded by A staff member on Nov 29, 2026",
+  ];
+  for (const zone of ["America/Los_Angeles", "Asia/Kolkata"]) {
+    zoneForThisTest(zone);
+    for (const role of [...ROLES, null]) {
+      const who = `${role ?? "nobody"} ${zone}`;
+      stub({
+        [detailOf(FINALIZED)]: () => json(200, finalizedWith(records)),
+      });
+      const view = await open(role === null ? null : staff(role), FINALIZED);
+      const sent = sheetSent();
+      expect(button("Print").nextElementSibling, who).toBe(sent);
+      const mayRecord = role === "admin" || role === "manager";
+      expect(partsOf(sent), who).toEqual([
+        ["", "Sent to the lender"],
+        ["signoff-note", SENT_NOTE],
+        ["signoff-record", stands.map(([, text]) => text).join("")],
+        ...earlier.map((text) => ["signoff-earlier", text]),
+        ...(mayRecord ? [["", RECORD_SENT]] : []),
+      ]);
+      // The record that stands: three lines, each a block of its own.
+      const record = sent.querySelector("div.signoff-record");
+      expect(partsOf(record), who).toEqual(stands);
+      expect(
+        Array.from(record?.children ?? []).map((part) => part.tagName),
+        who,
+      ).toEqual(["P", "P", "P"]);
+      expect(
+        Array.from(sent.querySelectorAll(".signoff-earlier")).map(
+          (line) => line.tagName,
+        ),
+        who,
+      ).toEqual(["P", "P", "P"]);
+      // Text as it came, no day left as stored, no way as stored, and
+      // nothing that says "Not sent" beside a record.
+      expect(sent.querySelector("b"), who).toBeNull();
+      expect(sent.textContent, who).not.toMatch(/[0-9]{4}-[0-9]{2}-[0-9]{2}/);
+      expect(sent.textContent, who).not.toContain("lender_portal");
+      expect(sent.textContent, who).not.toContain("Not sent");
+      expect(sent.querySelector(".signoff-none"), who).toBeNull();
+      // The sentence stands with a record as it stands with none, and
+      // nothing here is a pill or an alert.
+      const note = sent.querySelector(".signoff-note");
+      expect([note?.tagName, note?.textContent], who).toEqual(["P", SENT_NOTE]);
+      expect(sent.querySelector(".pill, [role]"), who).toBeNull();
+      expect(screen.queryByRole("alert"), who).toBeNull();
+      expect(sent.textContent?.toLowerCase(), who).not.toContain("month");
+      // The sheet holds nothing of the record.
+      const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+      for (const text of ["Recorded by", "Earlier record", "By fax"]) {
+        expect(sheet.textContent, `${who} ${text}`).not.toContain(text);
+      }
+      view.unmount();
+      queryClient.clear();
+    }
+  }
+});
+
+// protects=R1-30 and look rule 14, the form of the record: for an admin and a manager the button "Record that it was sent" opens `form.signoff-form` in its place, the last child of `div.sheet-sent`, with the keyboard's place in its first field; it holds **Sent on**, a day that is required and starts empty, **How**, the four ways in the words and the order of `SENT_HOW`, and **Sent to**, required, of at most 200 characters, which starts as the parts of the lender's contact that are set, joined by a comma and a space and cut to 200 characters, and empty with no contact; Cancel sends nothing, closes the form and puts the keyboard's place back on the button; a required field left empty sends nothing; "Record" sends `record_answer_sheet_sent` with the sheet, the day, the way and the text, a NUL character and the white space around the text taken out, under the key of the user, the command and the sheet; while it sends both buttons are disabled; when it is carried out the questionnaire alone is read again, the form closes, the line "Recorded." stands and the keyboard's place is on the button;
+// fails_when=a form is open when the page opens, the button stays beside the open form, the keyboard's place is elsewhere, a field is missing, out of order or starts filled with a day, a way is written as stored or in another order, **Sent to** starts with a part that is not set, without one that is, or longer than 200 characters, Cancel sends a command or leaves the form, an empty day or an empty text is sent, the payload holds another name or the text as typed, the key is another's, a button can be pressed while the command is on its way, the list is read after the record, the form stays open after it, or nothing says that it was recorded;
+// no_claim=requests are stubbed: what the command stores and refuses is `server/signoffs/tests/test_sheet_sent.py`'s. jsdom draws no style sheet, so that the fields stand in one row with one height is the browser file's and the photographs'. A text of white space alone passes the browser's own check of a required field: the page then sends nothing and puts the keyboard's place in the field, and says nothing.
+test("the form that records that a sheet was sent waits behind its button and sends the one command", async () => {
+  // What **Sent to** starts as, for a contact of three parts, of one, of
+  // two, of none, and for one longer than the field takes.
+  const long = "N".repeat(195);
+  const starts: [Detail["contact"], string][] = [
+    [CONTACT, "Marlow Quince, marlow.quince@example.com, 555-0147"],
+    [{ ...NO_CONTACT, email: CONTACT.email }, "marlow.quince@example.com"],
+    [{ ...NO_CONTACT, name: CONTACT.name }, "Marlow Quince"],
+    [{ ...CONTACT, email: null }, "Marlow Quince, 555-0147"],
+    [NO_CONTACT, ""],
+    [{ ...CONTACT, name: long }, `${long}, mar`],
+  ];
+  for (const [contact, start] of starts) {
+    stub({
+      [detailOf(FINALIZED)]: () => json(200, finalizedWith([], { contact })),
+    });
+    const view = await open(staff("admin"), FINALIZED);
+    // No form is open when the page opens.
+    expect(sentForm(), start).toBeNull();
+    await userEvent.click(sentOpener() as HTMLElement);
+    const { day, to } = sentFields();
+    expect(to.value, start).toBe(start);
+    expect([...to.value].length, start).toBeLessThanOrEqual(200);
+    // The day starts empty, whatever the contact.
+    expect(day.value, start).toBe("");
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // An accountant and a read-only member are offered no button, and
+  // nobody signed in neither.
+  for (const role of ["accountant", "read_only", null] as const) {
+    stub({ [detailOf(FINALIZED)]: () => json(200, finalizedWith([])) });
+    const view = await open(role === null ? null : staff(role), FINALIZED);
+    expect(sentOpener(), role ?? "nobody").toBeNull();
+    expect(sentForm(), role ?? "nobody").toBeNull();
+    view.unmount();
+    queryClient.clear();
+  }
+
+  const manager = staff("manager");
+  let current = finalizedWith([]);
+  let answer: () => Response | Promise<Response> = noAnswer;
+  const { calls, seen } = stub({
+    [detailOf(FINALIZED)]: () => json(200, current),
+    [SENT]: () => answer(),
+  });
+  await open(manager, FINALIZED);
+  const sheetId = current.answer_sheet?.id ?? "";
+  const labels = ["Sent on", "How", "Sent to"];
+  expect(sentForm()).toBeNull();
+  for (const label of labels) {
+    expect(screen.queryByLabelText(label), label).toBeNull();
+  }
+  expect(sentOpener()?.getAttribute("type")).toBe("button");
+  let before = seen().length;
+
+  // Pressed: the form stands in the button's place, the last child of
+  // `div.sheet-sent`, the button is not drawn, nothing was asked or
+  // sent, and the keyboard's place is in the first field.
+  await userEvent.click(sentOpener() as HTMLElement);
+  const form = sentForm() as HTMLFormElement;
+  expect(form.tagName).toBe("FORM");
+  expect(sheetSent().lastElementChild).toBe(form);
+  expect(sentOpener()).toBeNull();
+  expect(seen().slice(before)).toEqual([]);
+  let fields = sentFields();
+  expect(document.activeElement).toBe(fields.day);
+  // The three fields, in their order, and the form's two buttons.
+  expect(
+    Array.from(form.querySelectorAll("label")).map(
+      (label) => label.firstChild?.textContent,
+    ),
+  ).toEqual(labels);
+  expect(
+    Array.from(form.querySelectorAll("input, select")).map((one) =>
+      one.closest("label"),
+    ),
+  ).toEqual(Array.from(form.querySelectorAll("label")));
+  expect([fields.day.type, fields.day.required, fields.day.value]).toEqual([
+    "date",
+    true,
+    "",
+  ]);
+  expect(
+    Array.from(fields.how.options).map((option) => [
+      option.value,
+      option.textContent,
+    ]),
+  ).toEqual([
+    ["email", "By email"],
+    ["lender_portal", "Through the lender's portal"],
+    ["fax", "By fax"],
+    ["mail", "By mail"],
+  ]);
+  expect(fields.how.value).toBe("email");
+  expect([
+    fields.to.type,
+    fields.to.required,
+    fields.to.maxLength,
+    fields.to.value,
+  ]).toEqual(["text", true, 200, ""]);
+  expect(detailButtons()).toEqual(["Print", "Record", "Cancel"]);
+  expect(fields.record.getAttribute("type")).toBe("submit");
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // Cancel: nothing is sent, the form is gone with what was typed, and
+  // the keyboard's place is on the button again.
+  fields = await fillSent("2026-11-28", "By fax", "Somebody");
+  await userEvent.click(fields.cancel);
+  expect(sentForm()).toBeNull();
+  expect(document.activeElement).toBe(sentOpener());
+  expect(seen().slice(before)).toEqual([]);
+  expect(screen.queryByText("Recorded.")).toBeNull();
+  await userEvent.click(sentOpener() as HTMLElement);
+  fields = sentFields();
+  expect([fields.day.value, fields.how.value, fields.to.value]).toEqual([
+    "",
+    "email",
+    "",
+  ]);
+
+  // A required field left empty sends nothing, by the button and by the
+  // form's own event alike: the day, then the text, then a text of white
+  // space alone, which leaves the keyboard's place in its field.
+  await userEvent.click(fields.record);
+  fireEvent.submit(sentForm() as HTMLElement);
+  expect(document.activeElement).toBe(fields.day);
+  fireEvent.change(fields.day, { target: { value: "2026-11-28" } });
+  await userEvent.click(fields.record);
+  fireEvent.submit(sentForm() as HTMLElement);
+  expect(document.activeElement).toBe(fields.to);
+  fields.day.focus();
+  fireEvent.change(fields.to, { target: { value: "   " } });
+  fireEvent.submit(sentForm() as HTMLElement);
+  expect(document.activeElement).toBe(fields.to);
+  fireEvent.change(fields.day, { target: { value: "" } });
+  fireEvent.change(fields.to, { target: { value: "Somebody" } });
+  fireEvent.submit(sentForm() as HTMLElement);
+  expect(document.activeElement).toBe(fields.day);
+  expect(seen().slice(before)).toEqual([]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(sentForm()).not.toBeNull();
+
+  // Sent: while the command is on its way both buttons are disabled.
+  let release: (response: Response) => void = () => {};
+  answer = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  fields = await fillSent(
+    "2026-11-28",
+    "By fax",
+    "  Larkmoor Home\u0000 Loans, lending@example.com ",
+  );
+  before = seen().length;
+  await userEvent.click(fields.record);
+  await waitFor(() => expect(fields.record.disabled).toBe(true));
+  expect(fields.cancel.disabled).toBe(true);
+  expect(seen().slice(before)).toEqual([`POST ${SENT_PATH}`]);
+  // Carried out: the questionnaire alone is read again, which now holds
+  // the record; the form closes, the line stands, and the keyboard's
+  // place is on the button.
+  const payload = {
+    answer_sheet_id: sheetId,
+    sent_on: "2026-11-28",
+    method: "fax",
+    sent_to: "Larkmoor Home Loans, lending@example.com",
+  };
+  const stored = delivery(1, {
+    sent_on: payload.sent_on,
+    method: "fax",
+    sent_to: payload.sent_to,
+    recorded_by: { type: "staff", id: manager.id, label: manager.label },
+  });
+  current = finalizedWith([stored]);
+  release(executed({ delivery_id: stored.id }));
+  const done = await within(sheetSent()).findByText("Recorded.");
+  expect([done.tagName, done.className, done.getAttribute("role")]).toEqual([
+    "P",
+    "signoff-done",
+    "status",
+  ]);
+  expect(seen().slice(before)).toEqual([
+    `POST ${SENT_PATH}`,
+    `GET ${LIST_PATH}/${FINALIZED.id}`,
+  ]);
+  expect(sentForm()).toBeNull();
+  expect(document.activeElement).toBe(sentOpener());
+  expect(detailButtons()).toEqual(["Print", RECORD_SENT]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(partsOf(sheetSent().querySelector(".signoff-record"))).toEqual([
+    ["signoff-day", "Nov 28, 2026"],
+    ["signoff-how", "By fax, to Larkmoor Home Loans, lending@example.com"],
+    ["signoff-by", `Recorded by ${manager.label} on Dec 2, 2026`],
+  ]);
+  expect(sheetSent().querySelector(".signoff-none")).toBeNull();
+  // The one command, with the payload and nothing else, under the key of
+  // the user, the command and the sheet: the page made it for exactly
+  // that payload, so asking for it again gives the same one.
+  const sent = await sentTo(calls, SENT_PATH);
+  expect(sent.map((one) => one.payload)).toEqual([payload]);
+  expect(sent[0]?.idempotency_key).toBe(
+    keyFor(
+      {
+        userId: manager.id,
+        command: "record_answer_sheet_sent",
+        rowId: sheetId,
+      },
+      payload,
+    ),
+  );
+  expect(
+    calls
+      .filter((request) => request.method === "POST")
+      .map((request) => new URL(request.url).pathname),
+  ).toEqual([SENT_PATH]);
+
+  // Opened again, the line is gone and the form starts empty: a later
+  // record is another row.
+  await userEvent.click(sentOpener() as HTMLElement);
+  expect(screen.queryByText("Recorded.")).toBeNull();
+  fields = sentFields();
+  expect([fields.day.value, fields.how.value, fields.to.value]).toEqual([
+    "",
+    "email",
+    "",
+  ]);
+});
+
+// protects=R1-30, the words of each answer that carries nothing out, with the words this page has: "Your role cannot do this." for a 403, "That day is before the sheet was finalized." for `sent_before_finalized`, "Could not save. Try again." for any other refusal, and with no answer the questionnaire is fetched again and the line says so, or says that it could not be fetched where that reading fails too; the form stays as it was typed each time; after a refusal nothing is read, after no answer the questionnaire alone; while it could not be fetched nothing more is sent, and once it is fetched an unchanged form goes out under the key it had and a changed one under a new key;
+// fails_when=a refusal shows another's words, as those of a month that is not closed for another code of this page's table, the form closes or loses what was typed, a refusal is followed by a reading or no answer by none or by the list, the page says that the questionnaire was fetched again when it was not, a command can be sent while the questionnaire could not be fetched, the sheet is no longer shown after that reading failed, an unchanged form is sent again under another key, or a changed one under the same;
+// no_claim=requests are stubbed: which answer the server gives is `server/signoffs/tests/test_sheet_sent.py`'s and `test_days.py`'s. That a 409 holds the code is the action layer's test.
+test("each answer that records nothing says why, and the form stays", async () => {
+  const manager = staff("manager");
+  let reads: () => Response = () => json(200, finalizedWith([]));
+  let answer: () => Response = noAnswer;
+  const { calls, seen } = stub({
+    [detailOf(FINALIZED)]: () => reads(),
+    [SENT]: () => answer(),
+  });
+  await open(manager, FINALIZED);
+  const read = `GET ${LIST_PATH}/${FINALIZED.id}`;
+  const typed = ["2026-11-20", "lender_portal", "Marlow Quince"];
+  let fields = await fillSent(
+    "2026-11-20",
+    "Through the lender's portal",
+    "Marlow Quince",
+  );
+  const stays = (why: string) => {
+    expect(sentForm(), why).not.toBeNull();
+    expect([fields.day.value, fields.how.value, fields.to.value], why).toEqual(
+      typed,
+    );
+    expect(sentOpener(), why).toBeNull();
+    expect(within(sheetSent()).queryByText("Recorded."), why).toBeNull();
+    // The sheet is still shown, and the record still says "Not sent".
+    expect(
+      shown().querySelector(".answer-sheet .preparer"),
+      why,
+    ).not.toBeNull();
+    expect(sheetSent().querySelector(".signoff-none")?.textContent, why).toBe(
+      "Not sent",
+    );
+  };
+
+  // The refusals: one line, as an alert, inside the form, and no reading.
+  const refusals: [number, string, string][] = [
+    [403, "forbidden", "Your role cannot do this."],
+    [
+      409,
+      "sent_before_finalized",
+      "That day is before the sheet was finalized.",
+    ],
+    [409, "some_other_code", NOT_SAVED],
+    // A code the page words for another command: not this one's.
+    [409, "period_open", NOT_SAVED],
+    [422, "validation_error", NOT_SAVED],
+    [404, "not_found", NOT_SAVED],
+    [500, "internal_error", NOT_SAVED],
+  ];
+  for (const [status, code, words] of refusals) {
+    answer = () => refusal(status, code);
+    const before = seen().length;
+    await userEvent.click(fields.record);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("alert").map((one) => one.textContent),
+        code,
+      ).toEqual([words]),
+    );
+    await waitFor(() => expect(fields.record.disabled, code).toBe(false));
+    expect(sentForm()?.contains(screen.getByRole("alert")), code).toBe(true);
+    expect(seen().slice(before), code).toEqual([`POST ${SENT_PATH}`]);
+    expect(fields.cancel.disabled, code).toBe(false);
+    stays(code);
+  }
+  // The same form, sent seven times: one key.
+  let keys = (await sentTo(calls, SENT_PATH)).map((one) => one.idempotency_key);
+  expect(keys).toHaveLength(refusals.length);
+  expect(new Set(keys).size).toBe(1);
+
+  // No answer: the questionnaire is fetched again, once, and not the
+  // list, and the line says so.
+  answer = noAnswer;
+  let before = seen().length;
+  await userEvent.click(fields.record);
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((one) => one.textContent)).toEqual([
+      UNKNOWN_FETCHED,
+    ]),
+  );
+  expect(seen().slice(before)).toEqual([`POST ${SENT_PATH}`, read]);
+  await waitFor(() => expect(fields.record.disabled).toBe(false));
+  stays("no answer");
+
+  // No answer, and that reading fails too: the page does not say that the
+  // questionnaire was fetched, still shows the sheet it holds, and sends
+  // nothing more until it has been fetched.
+  reads = () => json(500, { detail: "down" });
+  before = seen().length;
+  await userEvent.click(fields.record);
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((one) => one.textContent)).toEqual([
+      `${UNKNOWN_NOT_FETCHED}Fetch the questionnaire again`,
+    ]),
+  );
+  expect(seen().slice(before)).toEqual([`POST ${SENT_PATH}`, read]);
+  expect(screen.queryByText(UNKNOWN_FETCHED)).toBeNull();
+  await waitFor(() =>
+    expect(button("Fetch the questionnaire again").disabled).toBe(false),
+  );
+  expect(fields.record.disabled).toBe(true);
+  expect(fields.cancel.disabled).toBe(true);
+  stays("not fetched");
+  before = seen().length;
+  await userEvent.click(fields.record);
+  fireEvent.submit(sentForm() as HTMLElement);
+  expect(seen().slice(before)).toEqual([]);
+
+  // Fetched again by its button: the line says so, and the form can be
+  // sent. Unchanged, it goes out under the key it had.
+  reads = () => json(200, finalizedWith([]));
+  await userEvent.click(button("Fetch the questionnaire again"));
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((one) => one.textContent)).toEqual([
+      UNKNOWN_FETCHED,
+    ]),
+  );
+  expect(seen().slice(before)).toEqual([read]);
+  await waitFor(() => expect(fields.record.disabled).toBe(false));
+  stays("fetched again");
+  answer = () => refusal(409, "sent_before_finalized");
+  await userEvent.click(fields.record);
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((one) => one.textContent)).toEqual([
+      "That day is before the sheet was finalized.",
+    ]),
+  );
+  await waitFor(() => expect(fields.record.disabled).toBe(false));
+  keys = (await sentTo(calls, SENT_PATH)).map((one) => one.idempotency_key);
+  expect(keys).toHaveLength(refusals.length + 3);
+  expect(new Set(keys).size).toBe(1);
+
+  // A changed form is another submission, under a new key, and when it
+  // is carried out the form closes.
+  const stored = delivery(1, {
+    sent_on: "2026-11-27",
+    method: "lender_portal",
+    sent_to: "Marlow Quince",
+  });
+  answer = () => {
+    reads = () => json(200, finalizedWith([stored]));
+    return executed({ delivery_id: stored.id });
+  };
+  fields = await fillSent(
+    "2026-11-27",
+    "Through the lender's portal",
+    "Marlow Quince",
+  );
+  await userEvent.click(fields.record);
+  await within(sheetSent()).findByText("Recorded.");
+  expect(sentForm()).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  const all = await sentTo(calls, SENT_PATH);
+  expect(all.at(-1)?.idempotency_key).not.toBe(keys[0]);
+  expect(all.at(-1)?.payload).toEqual({
+    answer_sheet_id: finalizedWith([]).answer_sheet?.id,
+    sent_on: "2026-11-27",
+    method: "lender_portal",
+    sent_to: "Marlow Quince",
+  });
+});
+
+// protects=R1-31, the sheet's part: recording that a sheet was sent changes nothing that waits. With the shell's count held by the test, the page does not say that what waits has changed, and asks neither the count, the list nor an association's header after the command: the questionnaire alone is read again, since its status is what it was. Drawn inside the whole app, the shell's one reading of the count stays one;
+// fails_when=the key of the shell's count is invalidated after the record, the page asks the count itself, the list is read again, the status having stayed "Finalized", or a reading of an association's header is asked;
+// no_claim=requests are stubbed. That a finalizing does say that what waits has changed is the test of U5-21 above. The Lender questionnaires page is no page of an association, so no header is drawn on it: that none is asked is held here, and that a header would be asked again by its key is not.
+test("recording that a sheet was sent changes nothing that waits", async () => {
+  const said = vi.spyOn(queryClient, "invalidateQueries");
+  const times = () =>
+    said.mock.calls.filter(
+      ([filters]) =>
+        JSON.stringify(filters?.queryKey) === JSON.stringify(WAITING_KEY),
+    ).length;
+  const stored = delivery(1);
+
+  // The page alone, with an answer under the key of the shell's count.
+  let current = finalizedWith([]);
+  const alone = stub({
+    [LIST]: () => json(200, page([FINALIZED])),
+    [detailOf(FINALIZED)]: () => json(200, current),
+    [SENT]: () => {
+      current = finalizedWith([stored]);
+      return executed({ delivery_id: stored.id });
+    },
+  });
+  let view = await open(staff("manager"), FINALIZED);
+  holdWaiting();
+  expect(waitingIsStale()).toBe(false);
+  let before = alone.seenAll().length;
+  let fields = await fillSent("2026-11-28", "By email", LENDER);
+  await userEvent.click(fields.record);
+  await within(sheetSent()).findByText("Recorded.");
+  expect(alone.seenAll().slice(before)).toEqual([
+    `POST ${SENT_PATH}`,
+    `GET ${LIST_PATH}/${FINALIZED.id}`,
+  ]);
+  expect(waitingIsStale()).toBe(false);
+  expect(times()).toBe(0);
+  expect(
+    alone.seenAll().filter((request) => request.includes("/api/work/")),
+  ).toEqual([]);
+  view.unmount();
+  queryClient.clear();
+  said.mockClear();
+
+  // Inside the whole app: the shell asks its count once, when it is
+  // drawn, and not again after the record; no header is asked.
+  current = finalizedWith([]);
+  const whole = stub({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    [LIST]: () => json(200, page([FINALIZED])),
+    [detailOf(FINALIZED)]: () => json(200, current),
+    [SENT]: () => {
+      current = finalizedWith([stored]);
+      return executed({ delivery_id: stored.id });
+    },
+  });
+  view = renderAt(`/questionnaires/${FINALIZED.id}?status=all`, <App />);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  const counts = () =>
+    whole.seenAll().filter((request) => request === "GET /api/work/waiting");
+  await waitFor(() => expect(counts()).toHaveLength(1));
+  before = whole.seenAll().length;
+  fields = await fillSent("2026-11-28", "By email", LENDER);
+  await userEvent.click(fields.record);
+  await within(sheetSent()).findByText("Recorded.");
+  expect(whole.seenAll().slice(before)).toEqual([
+    `POST ${SENT_PATH}`,
+    `GET ${LIST_PATH}/${FINALIZED.id}`,
+  ]);
+  expect(counts()).toHaveLength(1);
+  expect(times()).toBe(0);
+  expect(
+    whole
+      .seenAll()
+      .filter((request) => request.includes("/api/work/associations")),
+  ).toEqual([]);
+  view.unmount();
+  queryClient.clear();
   said.mockRestore();
 });
