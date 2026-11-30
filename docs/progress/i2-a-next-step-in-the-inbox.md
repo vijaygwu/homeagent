@@ -4,7 +4,7 @@ Spec: `docs/specs/i2-a-next-step-in-the-inbox.md`. Branch: `i2-a-next-step-in-th
 
 ## Where it stands
 
-Built. Every acceptance criterion has its test, the eighty-three deliberate breaks were made and seen caught, and the two gates are run from a clean state on the commit that holds this file. Their results are under "The gates".
+Built, on 2026-11-29. Every acceptance criterion I2-1 to I2-44 is shown by the test it names, the eighty-three deliberate breaks were made and seen caught, and from a clean state `make check` and `make check-prod` exit 0 on `38deaa5`; the commits after it change this file alone. Nothing is pushed and nothing is merged. One stop, which the founder's session decided, is said first below.
 
 ## Stops, first
 
@@ -35,7 +35,9 @@ Each is a commit of the branch, oldest first.
 | `ba5e0a2` | `test_the_ledgers_command_is_as_it_was` |
 | `db7cddf` | the page test strengthened after break 47 |
 | `ef54db3` | the server's tests strengthened after breaks 8 and 5 |
-| the commits after it | this file and the decision log |
+| `f63b5b3` | this file and the decision log |
+| `6b1d686` | the new test of the photographs waits for the side links' counts |
+| `38deaa5` and after | this file |
 
 ## The acceptance criteria
 
@@ -140,7 +142,7 @@ Lines are the files' as they stand on this branch. The reasons are rule 4's lett
 | `web/e2e/invoice-inbox.spec.ts` | `:91-94` (`a.row-link`) | f |
 | `web/e2e/zz-rows.spec.ts` | `:242-243`, `:245` | f |
 | `web/e2e/zz-waits-first.spec.ts` | `:213-216` | f |
-| `web/e2e/zz-look.spec.ts` | `:15-17`, `:31`, `:33-38` (the head comment), `:122-125` (four names), `:268-270` (`a.row-link`), `:910`, `:912-916`, `:931-961`, `:1041`, `:1046-1047`, `:1056-1057`, `:1059-1064` (the emails of `40`: seven states, `possible_duplicates`, seven pills and two marks), and the new test at `:1913-2098` | f, a, b |
+| `web/e2e/zz-look.spec.ts` | `:15-17`, `:31`, `:33-38` (the head comment), `:122-125` (four names), `:268-270` (`a.row-link`), `:910`, `:912-916`, `:931-961`, `:1041`, `:1046-1047`, `:1056-1057`, `:1059-1064` (the emails of `40`: seven states, `possible_duplicates`, seven pills and two marks), and the new test at `:1913-2112` | f, a, b |
 
 ### Lines outside rule 4's places
 
@@ -348,7 +350,29 @@ The tests are named by their file and their name; `by_hand` is `agents/tests/tes
 
 ## The gates
 
-GATES-FINAL
+### The gates, on `38deaa5`
+
+From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed (`git status --short` printed nothing), on 2026-11-29, by `var/i2_gates.sh`, which runs the seven lines in order and stops at the first that fails. The commits after `38deaa5` change this file alone.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | under 1 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 48 |
+| `make up` | 0 | 22 |
+| `make check` | 0 | 1,469 |
+| `make check-prod` | 0 | 216 |
+| `make down` | 0 | 4 |
+
+- `server tests: 2374 collected, 2343 passed side by side, 31 passed one after another`, with 4 workers. `main` has 2,326: this piece adds 48. No test failed side by side, and none was run again.
+- Vitest: 799 passed in 48 files. `main` has 775 in 45: this piece adds 24 tests and three files.
+- Playwright: 77 passed in `web/e2e/` (`main`: 76), 1 in `web/e2e-close/`, 1 in `web/e2e-inbox/`.
+- Seventy-one photographs in `var/look/`: sixty-nine by `zz-look.spec.ts` (`main`: sixty-five) and the close desk's two.
+- `make check-prod`: the reading of the database printed the inbox as wanted, `[('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')]`, the one pair `[('demo:1', 'demo:2')]`, and 0 and 0 for the two tables; "Unapplying agents.0006_inbox_next_step... OK"; the three tables read as 3 rows of 8 columns, 3 of 15 and 11 of 11; "Applying agents.0006_inbox_next_step... OK"; the same again; "check_prod: the emails, the codings and the proposals read the same before and after the migration"; then the probe, and the browser's sign-in, 1 passed.
+- Ruff did not fail on its cache after `git clean`, and no container was killed.
+- After the last line the stack is down: `docker ps -a` lists no container of `homeagent-i2` or `homeagent-i2-prod`. The tree is clean.
+
+In these gates' photographs `70` holds the three counts beside the side links, as `68`, `69` and `71` do.
 
 ### The first gates, on `f63b5b3`
 
@@ -372,7 +396,7 @@ From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committ
 
 ## The photographs
 
-Seventy-one files in `var/look/`: sixty-nine by `web/e2e/zz-look.spec.ts`, `01` to `27` and `30` to `71`, thirteen of them on a telephone, and `28` and `29` by the close desk's file. I looked at `68` to `71` and at the five whose first sight changed, `13`, `40`, `52`, `55` and `57`. What follows is what I saw in the photographs of the run before the gates.
+Seventy-one files in `var/look/`: sixty-nine by `web/e2e/zz-look.spec.ts`, `01` to `27` and `30` to `71`, thirteen of them on a telephone, and `28` and `29` by the close desk's file. I looked at `68` to `71` and at the five whose first sight changed, `13`, `40`, `52`, `55` and `57`. What follows is what I saw in the photographs of the run before the gates; I looked at `68` and `70` again after the first gates and at `69` and `70` after the last, and they show the same, but for the side counts of `70`, which "The gates" tells.
 
 - **`68-inbox-record-form`.** The email stands left in its card, the form right in a card of its own, the list gone. The pane holds the amber mark, "Possible duplicate. Same sender and same invoice number as Invoice DEMO-0001, received Mar 10, 2025, Approved. It led to a bill: Gonzalez, King and Dodson · DEMO-0001 · 1,250.00, Taylor Homeowners Association.", and the button "These are different invoices"; the form holds the same mark under its heading. All eight fields are empty, the keyboard's ring is on **Association**, and **Record bill** and **Cancel** stand at the foot, the first cut by the window's lower edge at 960px.
 - **`69-inbox-set-aside`.** The third email, with no mark. Under "Needs a person: the sender is not a vendor on file" the form of a setting aside stands where the two buttons stood: **Reason** with "Not an invoice" chosen and the ring on it, then **Set this email aside** and **Cancel**. The list beside it holds the mark of the other email, on amber, in the subject's column; the list's card is as wide as it was.
