@@ -112,8 +112,9 @@ Counted = dict[str, dict[str, int | None]]
 MADE: Counted = {
     # One coding waits; one was approved, and one more was approved before
     # a person finished its email; one was rejected; four stopped, and of
-    # those a person recorded one by hand and set one aside. The email
-    # with no coding that a person set aside is in no count.
+    # those a person recorded one by hand and set two aside, so that the
+    # two counts differ and one read in the other's place is seen. The
+    # email with no coding that a person set aside is in no count.
     "invoice_coding": {
         "waiting": 1,
         "as_proposed": 2,
@@ -121,7 +122,7 @@ MADE: Counted = {
         "rejected": 1,
         "needs_person": 4,
         "then_by_hand": 1,
-        "then_set_aside": 1,
+        "then_set_aside": 2,
     },
     # Two proposals wait, one of them beside a sheet; one was approved, and
     # one rejected draft was finalized with its own answers; one rejected
@@ -370,7 +371,7 @@ def _invoice_rows(inbox: Inbox, tag: str) -> None:
     is approved, one is rejected, one is approved and its email then
     finished by a person who recorded a bill under its key, as **Finish
     this email** leaves one, and four need a person, of which a person
-    records the bill of one by hand and sets one aside. The ninth has no
+    records the bill of one by hand and sets two aside. The ninth has no
     coding, and a person sets it aside."""
     world = inbox.world
     emails = {
@@ -394,6 +395,7 @@ def _invoice_rows(inbox: Inbox, tag: str) -> None:
     _record_by_hand(inbox, emails["finished"], f"{tag}-F-HAND")
     _record_by_hand(inbox, stopped[0], f"{tag}-H1-HAND")
     _set_aside(inbox, stopped[1])
+    _set_aside(inbox, stopped[2])
     _set_aside(inbox, inbox.take_in(number=f"{tag}-N"))
 
 
@@ -556,7 +558,9 @@ def test_the_counts_are_the_rows(inbox: Inbox, desk: Desk) -> None:
     answers as changed or rejected; a pending proposal beside a sheet is
     counted as carried out; an email with no coding that a person set
     aside is counted under `then_set_aside`; an approved coding whose
-    email a person then finished is counted under `then_by_hand`; a step
+    email a person then finished is counted under `then_by_hand`; an email
+    that was set aside is counted as recorded by hand, or one recorded by
+    hand as set aside; a step
     of a close is counted as a month, or a month as a step; or the
     fixture's own rows are left out;
     no_claim=the stand-ins and scripted models make the rows; nothing is
