@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelOf, labelPattern } from "./zz-names-file";
 
 // The synthetic company at full scale for seed 1, after
 // scripts/check_month_close.sh has replayed January and February 2025 for
@@ -234,7 +235,11 @@ test("a manager makes three packets of a closed month, reads one and prints it",
     cover.getByText("Version 1 of 1", { exact: true }),
   ).toBeVisible();
   await expect(
-    cover.getByText(/^Prepared on \d{4}-\d{2}-\d{2} by manager1@example\.com$/),
+    cover.getByText(
+      new RegExp(
+        `^Prepared on \\d{4}-\\d{2}-\\d{2} by ${labelPattern(MANAGER_EMAIL)}$`,
+      ),
+    ),
   ).toBeVisible();
   await expect(
     cover.getByText(world.company.name, { exact: true }),
@@ -389,9 +394,9 @@ test("a manager makes three packets of a closed month, reads one and prints it",
       .slice(0, 3)
       .map((cells) => [cells[0], cells[1], cells[3], cells[4]]),
   ).toEqual([
-    ["February 2025", "3", "manager1@example.com", ""],
-    ["February 2025", "2", "manager1@example.com", "With a note"],
-    ["February 2025", "1", "manager1@example.com", "With a note"],
+    ["February 2025", "3", labelOf(MANAGER_EMAIL), ""],
+    ["February 2025", "2", labelOf(MANAGER_EMAIL), "With a note"],
+    ["February 2025", "1", labelOf(MANAGER_EMAIL), "With a note"],
   ]);
   expect(listedRows[3]).toEqual(["January 2025", "No packet yet"]);
   await listed.nth(2).getByRole("link", { name: "February 2025" }).click();
