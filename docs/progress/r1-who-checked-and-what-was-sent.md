@@ -4,7 +4,11 @@ Spec: `docs/specs/r1-who-checked-and-what-was-sent.md`. Branch: `r1-who-checked-
 
 ## Where it stands
 
-Built, on 2026-11-30, and committed. The two gates had not been run when this file was first committed: they run on that commit, from a clean state, and the commit after it says here what they showed.
+Built, on 2026-11-30. From a clean state `make check` and `make check-prod` exit 0 on `8102937`, the commit that first holds this file; the one commit after it adds what the gates showed to this file and changes nothing else. Nothing is pushed, and nothing is merged into `main` or from it. The tree is clean and the stack is down.
+
+Every acceptance criterion R1-1 to R1-39 is shown by the test it names, but for the three clauses that are no test (in R1-28, R1-36 and R1-37), which are the founder's session's to read from the branch's diff: what the diff shows of each is in the table of the criteria. The sixty-eight deliberate breaks were each made, one at a time, and seen caught; two were not caught at first, 44 and the browser's half of 48, and each got a stronger test and was made again; four could not be made as worded, and the nearest was made and caught.
+
+One part stopped, on one test in a file outside both of the spec's lists, and the founder's session answered it: it is told next. The commits were made after the three parts stood, on the founder's session's word, in the spec's order: "Steps" says how, and which commits are no whole tree.
 
 ## Stops, first
 
@@ -156,10 +160,9 @@ From `6d89423` on the tree is whole but for the browser files. No commit between
 | `6d89423` | `scripts/check_prod.sh`, `docs/hosting/railway.md` |
 | `e5f59e5` | `web/e2e/who-checked.spec.ts`, four tests, and its helper `web/e2e/who-checked-file.ts`; rule 4's edits to `web/e2e/lender-questionnaire.spec.ts` (the buttons beside a finalized sheet) and `web/e2e/board-report.spec.ts` (the cells of January's row of the packets) |
 | `b34c1a9` | `web/e2e/zz-look.spec.ts`: seven names more, the head comment's counts, the test of the photographs `86` to `92`, `review: null` in the made-up month of `43`, and two empty lists in a made-up packet of `59` |
+| `8102937` | this file and `docs/decision-logs/0068-r1-choices.md`. The gates ran on this commit, from a clean state |
 
-The browser files were committed once part E2's runs had passed, so from `b34c1a9` the tree is whole.
-
-This file and `docs/decision-logs/0068-r1-choices.md` were committed next, in one commit, and the gates were run on that commit, from a clean state. The one commit after it adds what the gates showed to this file and changes nothing else.
+The browser files were committed once part E2's runs had passed, so from `b34c1a9` the tree is whole. The one commit after `8102937` adds what the gates showed to this file and changes nothing else.
 
 ## The acceptance criteria
 
@@ -171,7 +174,7 @@ This file and `docs/decision-logs/0068-r1-choices.md` were committed next, in on
 | R1-2 | pass | `…::test_the_one_who_reconciled_is_refused_and_no_one_else` |
 | R1-3 | pass | `…::test_a_review_belongs_to_one_reconciliation` |
 | R1-4 | pass | `ledger/tests/test_bank_review_api.py::test_the_reviewers_payments_are_counted_from_the_books` |
-| R1-5 | pass, but for one clause | `signoffs/tests/test_does_not_block.py`: `test_a_month_closes_with_no_review`, `test_no_command_of_the_ledger_and_no_module_of_the_close_reads_a_record`, `test_a_review_is_no_kind_of_work`. That the existing tests of the close, of the close desk and of the work pass unchanged: `work/tests/` passed in SD's run with lines changed in two files alone, at rule 4's places; the tests of the close and of the close desk were run by no part, and are the gate's |
+| R1-5 | pass; its clause on the existing tests in the gate | `signoffs/tests/test_does_not_block.py`: `test_a_month_closes_with_no_review`, `test_no_command_of_the_ledger_and_no_module_of_the_close_reads_a_record`, `test_a_review_is_no_kind_of_work`. That the existing tests of the close, of the close desk and of the work pass unchanged: `work/tests/` passed in SD's run with lines changed in two files alone, at rule 4's places; the tests of the close and of the close desk were run by no part. The gate ran them all: every one of the 2,516 server tests passed, with no line of a test of the close or of the close desk changed, and the close desk's own browser file passed after it |
 | R1-6 | pass | `signoffs/tests/test_packet_signoffs.py`: `test_each_of_the_three_roles_records_a_packet_given_and_ratified`, `test_payload_rules_of_a_packets_two_records`, `test_an_earlier_version_is_recorded_as_the_latest_is` |
 | R1-7 | pass | `signoffs/tests/test_sheet_sent.py`: `test_an_admin_and_a_manager_record_a_sheet_sent`, `test_payload_rules_of_a_sheets_record`, `test_an_id_that_is_no_sheets_is_not_found` |
 | R1-8 | pass | `signoffs/tests/test_days.py`: `test_a_day_before_the_thing_existed_is_refused_and_no_later_day_is`, `test_no_module_of_the_app_names_a_clock`, `test_no_handler_asks_the_database_for_the_day` |
@@ -189,7 +192,7 @@ This file and `docs/decision-logs/0068-r1-choices.md` were committed next, in on
 | R1-20 | pass | `tenancy/tests/test_fence.py`; `world/tests/loading.py`, through `world/tests/test_loader.py` and the three tests of the world's loads; `ledger/tests/test_registry.py`; `accounts/tests/test_bootstrap.py`, with no line changed. All in SD's run of the list, 185 passed |
 | R1-21 | pass | `signoffs/tests/test_demo.py`: `test_the_two_steps_are_the_demos_last`, `test_the_demo_gains_the_three_records_once`; `world/tests/test_load_demo.py`; `world/tests/test_hosting_procedure.py`, with no line changed |
 | R1-22 | pass | `signoffs/tests/test_demo.py::test_the_seeds_leave_a_visitors_records`; and one more than the criterion names, `::test_a_step_fails_where_there_is_nothing_to_record_for` |
-| R1-23 | not yet run when this file was first committed: see "The gates" | `make check-prod` |
+| R1-23 | pass | `make check-prod`, exit 0 in 207 seconds on `8102937`, the commit of R1-37, with the two steps and its four new readings. The three loads gained 26,498, 28 and 0 audit entries; they are under "The entries each load of `make check-prod` gains" |
 | R1-24 | pass | `web/src/pages/Bank.test.tsx`: "who reconciled stands in a span of its own after the day, and only for a month that is reconciled"; "under the verdict the page says Not reviewed in plain words, or who reviewed, on which UTC day, with the reviewer's payments"; "the page asks its three readings and never who is signed in, and with no session it offers no button" |
 | R1-25 | pass | `Bank.test.tsx`: "the button is offered to the three roles that did not reconcile, the sentence to the person who did, and nothing to anyone else"; "a press opens a confirmation, Cancel sends nothing, and Record review sends the one command and reads the page again"; "each answer that is not a review says why, as an alert, and all but a 403 read the page again"; "where the reading after no answer fails too, the page shows its own failure and nothing of the review" |
 | R1-26 | pass | `web/src/pages/BoardPackets.test.tsx`: "the table says what was given and ratified of each packet, for every role, in the page's order"; "nothing the records add is named with the word the packet form's field is found by"; and the existing tests rule 4 edits |
@@ -200,10 +203,10 @@ This file and `docs/decision-logs/0068-r1-choices.md` were committed next, in on
 | R1-31 | pass | `Bank.test.tsx`: "a review that was recorded asks neither the shell's count nor the header again"; `BoardPackets.test.tsx`: "recording a packet as given and as ratified changes nothing that waits"; `Questionnaires.test.tsx`: "recording that a sheet was sent changes nothing that waits" |
 | R1-32 | pass | `web/src/states.test.ts`: "the words of who checked and what was sent are this file's, plain words and no states", and the scan of "no page writes a pill's class or a state's words, and the pages export no table of states"; `web/src/commands.test.ts`: both of its tests; `web/src/pages/AuditLog.test.tsx`: "renders the loaded rows and the five filters" and the test of the choices of **Action**; `web/src/words.test.tsx`: "no page prints a command's name as stored, but the Audit log under its phrase", and "%s leaves no day as stored and moves none with the reader's zone" for the three pages |
 | R1-33 | pass | `web/src/look.test.tsx`: "the bank reconciliation page says what the money pages give it"; `web/src/pills.test.tsx`: "the words of who checked and what was sent are plain words, and the pill Reconciled stands alone"; `web/src/styles.test.ts`: "the review's six classes are the Bank page's own, and what speaks to the person signed in is not printed", "the rules of who checked and what was sent write no colour, widen nothing and leave a packet's rules as they were", and "every rule of the money pages begins with its page's class, and names no class of a packet", by the list rule 4 widened |
-| R1-34 | pass in E2's runs; the gate runs it again | `web/e2e/who-checked.spec.ts`, four tests: "an accountant records a review of January's reconciliation of the operating account, after a confirmation"; "the manager records that the latest packet was given to the board, twice, and ratified, and the table stays inside its card"; "the manager reads who prepared the finalized answer sheet and records that it was sent"; "at 390 by 844 the three pages fit the window, also with the confirmation or a form of a record open, and nothing is sent". 4 passed on a database the file had not run on, after the eight scripts and the eleven browser files before it (runs 3, 5 and 6 under "The browser's runs"). Each test holds what it sent. The file passes once for each database, as the files before it do |
-| R1-35 | pass in E2's runs, but for two files it did not run; the gate runs all again | `web/e2e/zz-look.spec.ts`: "photographs who checked and what was sent: a review and its confirmation, a packet's records and their form, and the answer sheet's block", after `n1`'s test and before "leaves every photograph of the list in var/look", which holds the ninety; it presses "Record my review" on February's page and cancels. `lender-questionnaire.spec.ts` and `board-report.spec.ts`, with rule 4's edits, passed among the eleven files before the new one (11 passed). The sixteen files named `zz-…` passed in one run in the order of their names (80 passed), with no line of them changed but `zz-look.spec.ts`'s at rule 4's places. Not run by E2: `web/e2e-close/close-desk.spec.ts` and `web/e2e-inbox/inbox-by-hand.spec.ts` |
+| R1-34 | pass, in E2's runs and again in the gate | `web/e2e/who-checked.spec.ts`, four tests: "an accountant records a review of January's reconciliation of the operating account, after a confirmation"; "the manager records that the latest packet was given to the board, twice, and ratified, and the table stays inside its card"; "the manager reads who prepared the finalized answer sheet and records that it was sent"; "at 390 by 844 the three pages fit the window, also with the confirmation or a form of a record open, and nothing is sent". 4 passed on a database the file had not run on, after the eight scripts and the eleven browser files before it (runs 3, 5 and 6 under "The browser's runs"). Each test holds what it sent. The file passes once for each database, as the files before it do |
+| R1-35 | pass, in E2's runs but for two files it did not run, and whole in the gate (95 passed, then the close desk's 1 and the inbox's 1) | `web/e2e/zz-look.spec.ts`: "photographs who checked and what was sent: a review and its confirmation, a packet's records and their form, and the answer sheet's block", after `n1`'s test and before "leaves every photograph of the list in var/look", which holds the ninety; it presses "Record my review" on February's page and cancels. `lender-questionnaire.spec.ts` and `board-report.spec.ts`, with rule 4's edits, passed among the eleven files before the new one (11 passed). The sixteen files named `zz-…` passed in one run in the order of their names (80 passed), with no line of them changed but `zz-look.spec.ts`'s at rule 4's places. Not run by E2: `web/e2e-close/close-desk.spec.ts` and `web/e2e-inbox/inbox-by-hand.spec.ts` |
 | R1-36 | pass, with one clause the founder's to read | `signoffs/tests/test_sends_nothing.py::test_no_module_of_the_app_sends_anything`. The branch's diff against `e8156e8` names none of `web/src/csv.ts`, `web/src/download.ts`, `web/src/pages/reportCsv.ts`, `web/package.json`, `web/package-lock.json`, `server/pyproject.toml` and `server/uv.lock` |
-| R1-37 | not yet run when this file was first committed: see "The gates" | `make check`. What the diff shows of its last clause, at `6d89423`: under `server/ledger/commands/`, `server/actions/` and `server/accounts/` nothing is changed; under `server/packets/` the files changed are `api.py`, `tests/test_api.py`, `tests/test_tables.py`, `tests/test_commands.py` and the new `tests/test_signoffs_api.py`; under `server/tenancy/` the one test, `tests/test_fence.py` |
+| R1-37 | pass, but for its last clause, which is no test | `make check`, exit 0 in 1,603 seconds on `8102937`, from a clean state, with the two generated files the generated ones: the gate's own `make types` left both as committed. What the diff shows of its last clause, at `6d89423`: under `server/ledger/commands/`, `server/actions/` and `server/accounts/` nothing is changed; under `server/packets/` the files changed are `api.py`, `tests/test_api.py`, `tests/test_tables.py`, `tests/test_commands.py` and the new `tests/test_signoffs_api.py`; under `server/tenancy/` the one test, `tests/test_fence.py` |
 | R1-38 | pass | `signoffs/tests/test_review.py::test_an_agents_id_is_no_persons`; `signoffs/tests/test_tables.py::test_the_trigger_compares_the_type` |
 | R1-39 | pass; the browser's half in E2's runs | `BoardPackets.test.tsx`: "the page says that a record is a person's word, and each entry says who recorded it and on which day"; `Questionnaires.test.tsx`: "what was recorded of a sheet as sent stands after the button Print, the record that stands first". Both sentences read in the browser: the second test of `web/e2e/who-checked.spec.ts` reads the line under the table of the packets, and the third the line under "Sent to the lender"; both passed in E2's runs |
 
@@ -444,6 +447,8 @@ What happened that is no deviation and is said for the record:
 
 15. **The `server` container of the development stack exited once**, with code 3, when its reloader met `"signoffs"` in the settings before the package stood: "ModuleNotFoundError: No module named 'signoffs'". `OOMKilled` was false. No container was killed for memory.
 16. **Two of the builder's own new test files needed the formatter's line breaks** after the parts stood, and `GIVEN_HOW` in `web/src/states.ts` needed Biome's. Each was repaired with the Edit tool.
+17. **The commit the branch was cut from was checked out in the worktree once**, for the length of one `make test`, to time it, and the branch was checked out again after it. Nothing was merged, and the two documents, which were not tracked then, stayed where they were.
+18. **Databases made by hand inside this project's own `db`**, each for the length of its use: the spare test copy `homeagent_test_gw7` was dropped and built again from a changed migration for each of the migration's six breaks, and part E2 kept a copy of the development database, `homeagent_e2_keep`, to go back to between tries of its file, and dropped it. `scripts/test_db.sh` and the gate build every database again from nothing.
 
 ## Statements of the readings
 
@@ -651,7 +656,30 @@ So the Audit log gains five entries that were carried out and one that was refus
 
 ## The gates
 
-Not yet run when this file was first committed. They run on that commit, from a clean state, and the commit after it writes here each exit and its seconds, the line of the server's tests, the Vitest and Playwright counts and the photographs written.
+Run once, by the builder's own session, on `8102937`, with the tree committed and clean, `ANTHROPIC_API_KEY` exported empty, the default of 4 workers, and no part of the build running. The founder's own stack stood idle beside it. Each step's exit and seconds, as a script of the shell wrote them (`var/r1/gates.sh`, which is not tracked, and stops at the first step that does not exit 0):
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 35 |
+| `make up` | 0 | 19 |
+| `make check` | 0 | 1,603 |
+| `make check-prod` | 0 | 207 |
+| `make down` | 0 | 3 |
+
+What `make check` printed:
+
+- `server tests: 2516 collected, 2485 passed side by side, 31 passed one after another`. The side-by-side phase took 944.50 seconds and the other 45.09. `main` has 2,457: 59 more. No test failed side by side and none was run again.
+- ruff, the formatter's check and mypy said nothing of 581 files; ruff did not fail on its cache after the clean, and no step was run a second time.
+- Biome said nothing of 162 files, `tsc --noEmit` said nothing, and Vitest passed 938 tests in 51 files. `main` has 901 in 51: 37 more, and no file more, since every new test of the screens stands in a file that was there.
+- The first Playwright run passed 95 tests: `main`'s 90, the four of `web/e2e/who-checked.spec.ts` and the one more of `zz-look.spec.ts`. The close desk's own file passed its 1, and the inbox's own file its 1.
+- `var/look/` holds 92 photographs: the ninety `zz-look.spec.ts` writes, `01` to `27` and `30` to `92`, and the close desk's `28` and `29`. The seven of this piece, `86` to `92`, are among them. `main` has 85.
+- The two generated files were as committed after the gate's `make types`.
+
+What `make check-prod` printed: three loads that each said "all 66 steps ran"; the database held what the script wants, its four new readings among it, which read one delivery of the demo's packet, version 1 of February 2025, on the day that stack made the packet, by `email`, to "The board of directors", one ratification of it on that day, and one review of one reconciliation, each by the one staff member who made the packet, and no answer sheet; the probe and the sign-in through Chromium passed, 1 test. Its `-prod` stack was removed at its end.
+
+No container was killed. After the last step no container of this project runs, and `git status` says nothing.
 
 ## How long `make test` took on the branch's first commit and on its last
 
@@ -669,7 +697,15 @@ So `make test` took 40 seconds more, and the side-by-side phase 55 seconds more,
 
 ## The entries each load of `make check-prod` gains
 
-On the full world, in the gate: not yet run when this file was first committed; the commit after it writes it here.
+On the full world, in the gate, on `8102937`, on the production stack the script makes and removes:
+
+| Load | Audit entries the company gained | Before this piece, on `main` (`docs/progress/n1-names-and-records.md`) |
+|---|---|---|
+| the first, in the release job | 26,498 | 26,495 |
+| the second, in a new container | 28 | 28 |
+| the third | 0 | 0 |
+
+The first load gains three more than it did: the three commands of the two steps, `record_packet_given`, `record_packet_ratified` and `review_bank_reconciliation`. The second still adds the 28 of the matchings of the fourteen reconciled months and nothing of this piece, and the third nothing: the two steps send nothing on a copy that holds their rows.
 
 What part SE saw on the small world, seed 1, in one process:
 
@@ -751,9 +787,9 @@ Every other line of the page's text is as it was: the test passes with these fou
 - **The parts did not run the whole of the server's tests or of the screens' checks.** Each part ran its own files, one after another, on its own copy, and WX's whole run of the screens had one failure and one error of the formatter, each repaired after it. The builder then ran `make test` whole on `b34c1a9`, before the gates: it exited 0, with 2,516 server tests collected, 2,485 passed side by side and 31 one after another, and 938 Vitest tests in 51 files (see "How long `make test` took…"). The gates ran it again from a clean state.
 - **The migration's grants and its forced fence after it was applied a second time** were not read on the development database: what was read there is under "The migration, applied, taken back and applied again". `signoffs/tests/test_tables.py` reads them on a database built from the migration.
 - **No commit between `35d694d` and `6d89423` was run as a tree of its own** (see "Steps").
-- **`scripts/check_prod.sh` was not run.** Its Python was run on the small demo in SE's copy. Not shown by that: the shell's quoting in a real run, the full world, the production image, and the first load's number of entries on the full world.
+- **`scripts/check_prod.sh` was run once, in the gate**, and by no part before it: part SE ran its Python on the small demo in its own copy. So the script's four new readings were seen to pass, on the full world and the production image, and were not seen to fail: no break was made against them. What they hold is what the script wants written out, and a load that recorded another day, another way or another person would differ from it.
 - **"Before" in the tables of statements** is worked out, not counted on `main`.
-- **The existing tests of the close and of the close desk** (a clause of R1-5), and the existing test of an owner's session against the staff endpoints, were run by no part.
+- **The existing tests of the close and of the close desk** (a clause of R1-5), and the existing test of an owner's session against the staff endpoints, were run by no part. The builder's `make test` on `b34c1a9` and the gate then ran them with every other test, and all passed; no test of this piece opens one of the three widened readings with an owner's session, since the spec names none for it.
 - **The later assertions of `test_a_month_closes_with_no_review`** were not seen to fail alone: both forms of break 13 fail at an earlier line. Break 6's second form was seen with two assertions put aside in the copy's test. Break 35 was made in one form; the form with a statement for each id inside the reader was reasoned.
 - **That the company's name is read when a sheet is opened**, and not once: no command renames a company.
 - **The order of two rows recorded in the same thousandth of a second by two requests**: every row of the tests is recorded on one connection, one after another.
@@ -809,7 +845,7 @@ The three were held against part E2's runs as they were made, and stand as writt
 - The second: `zz-look.spec.ts` wrote ninety photographs in each of E2's two runs of the files named `zz-…`, `01` to `27` and `30` to `92`. The files named `zz-…` are still sixteen: the new file is not so named.
 - The third: by what the four tests sent and were answered, and by what the pages then read, the development database holds after the runs one review, of January's reconciliation of the operating account; two deliveries and one ratification of version 3 of February's packet; and one delivery of the answer sheet. The pages read February's two reconciliations and January's of the reserve account as not reviewed. E2 read no table for it.
 
-That the gate leaves the same is the gate's to show.
+The gate then ran the same files in the same order on a database built from nothing, and all 95 tests of its first Playwright run passed, the four of the new file among them, each of which holds what it sent. The builder read no table after the gate either: its last step is `make down`.
 
 **In the row `make check-prod`**, after "version 1, with no note, made by the manager the world assigns it," add: "that this packet holds one delivery and one ratification, each recorded by that manager, that the operating account's reconciliation of February 2025 of `assoc-001` holds one review, by that manager, and that no answer sheet's delivery is recorded,".
 
