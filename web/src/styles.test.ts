@@ -2217,3 +2217,338 @@ test("the form's card, the marks of a possible duplicate and a recorded bill are
   expect(NAMES_A_WAITS_FIRST_CLASS.test(".next-step .form-buttons")).toBe(true);
   expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
 });
+
+// --- Names and records (docs/specs/n1-names-and-records.md, N1-38) ---------
+
+// The classes that piece adds to the screens, each of which a rule of the
+// style sheet names: the Staff page with its form; the cards of the Agents
+// page with what stands around them; and what the Audit log gained, the
+// one height of its five fields, its two lines, the address under an
+// actor's label and the line beside the button of its file.
+const NAMES_AND_RECORDS_CLASSES = [
+  "staff-page",
+  "staff-note",
+  "staff-card",
+  "staff",
+  "staff-no-name",
+  "staff-change",
+  "staff-form",
+  "staff-message",
+  "records-heading",
+  "records-error",
+  "agent-cards",
+  "agent-card",
+  "agent-name",
+  "agent-card-line",
+  "agent-card-note",
+  "agent-counts",
+  "agent-count",
+  "records-note",
+  "runs-heading",
+  "log-field",
+  "log-note",
+  "actor-email",
+  "file-note",
+];
+const NAMES_A_NAMES_AND_RECORDS_CLASS = new RegExp(
+  `\\.(${NAMES_AND_RECORDS_CLASSES.join("|")})(?![\\w-])`,
+);
+
+// protects=N1-38 and look rules 1, 5, 6, 7 and 15: an agent's card is a card of the look on a screen, with the ground, the border, the corners and the shadow every card has, and no card on paper, where it is named as closely as on a screen since it does not scroll; a count of a card is a label in the muted value and a number in the ink, with no ground, and no pill; the Staff page's buttons and its form are not displayed on paper; an actor's address under the label in the Audit log declares exactly what a command's name as stored declares; the Audit log's five fields have the one height the vendors' fields have; the row of the filters still stands off from the title; and the rules the piece adds write no colour, add no value, make nothing scroll, stand in no block for a small window and reach no other piece's class, the row of the button "Download CSV" and the row of the filters among them;
+// fails_when=`.agent-card` loses its border, its corners, its ground or its shadow on a screen, keeps one of them on paper, is made to scroll, or is named on paper otherwise than on a screen; a rule of the piece gives a count a ground, a tint or the round ends of a pill, or names `.pill`; the block for paper no longer hides the staff's buttons or the form, or hides anything else of the piece; `.actor-email` declares a property `.command-name` does not, lacks one it does, or declares another value; `.log-field` is not as tall as `.vendor-field`; `h1 + .filters` loses its `margin-top`; a rule of the piece names `.table-tools` or `.filters`, so that the row of the button has a third rule or the filters are laid out otherwise; one of the four digests, the list of the five selectors that scroll sideways or one of the two rules of `.table-tools` is not what it was; a rule of the piece writes a colour, names a value the first block lacks, defines a value, declares `overflow`, stands in a block for windows under 1100px, 900px or 480px, names a class a digest holds or a class of an earlier piece's list, or begins with a money page's class; a rule is added that names a class of the piece, or one is taken out; a class of the piece has no rule; or the first block holds another value than it held;
+// no_claim=the style sheet is read as text: that four cards stand side by side in a wide window and one under another at 390 wide, that five filters wrap there, that the fields are one height in a browser and how the address looks under a name are held by the browser file and judged from the photographs `80` to `85`; the rules every page shares are not held here; a rule that named no class of the piece would not be seen by the list, and the read of the style sheet's diff holds that.
+test("an agent's card is a card on a screen and none on paper, the staff's form is not printed, and an actor's address stands as a command's name does", () => {
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  const ofThePiece = everywhere.filter(({ selector }) =>
+    NAMES_A_NAMES_AND_RECORDS_CLASS.test(selector),
+  );
+
+  // Every rule of the piece, in the style sheet's order: twenty-nine
+  // selectors on a screen of any width, three in the block for paper, and
+  // none in a block for a small window.
+  expect(ofThePiece.map(({ query, selector }) => [query, selector])).toEqual([
+    // The Staff page.
+    ["", ".staff-page .staff-note"],
+    ["", ".staff .staff-no-name"],
+    ["", ".staff .staff-change"],
+    ["", ".staff-card .staff-form"],
+    ["", ".staff-card .staff-form h2"],
+    ["", ".staff-card .staff-form label"],
+    ["", ".staff-card .staff-form input"],
+    ["", ".staff-card > .staff-message:not(.error)"],
+    ["", ".staff-card > .staff-message.error"],
+    // Each agent's record.
+    ["", ".records-heading"],
+    ["", ".records-error"],
+    ["", ".agent-cards"],
+    ["", ".agent-card"],
+    ["", ".agent-card .agent-name"],
+    ["", ".agent-card .agent-card-line"],
+    ["", ".agent-card .agent-card-note"],
+    ["", ".agent-card .agent-card-note"],
+    ["", ".agent-card .agent-counts"],
+    ["", ".agent-card .agent-count"],
+    ["", ".agent-card .agent-count dt"],
+    ["", ".agent-card .agent-count dd"],
+    ["", ".agent-card .agent-count.part"],
+    ["", ".records-note"],
+    ["", ".runs-heading + .runs-card"],
+    // The Audit log.
+    ["", ".log-field"],
+    ["", ".log-note"],
+    ["", ".log-note + .log-note"],
+    ["", ".actor-email"],
+    ["", ".file-note"],
+    // On paper.
+    ["print", ".staff .staff-change button"],
+    ["print", ".staff-card .staff-form"],
+    ["print", ".agent-card"],
+  ]);
+  for (const name of NAMES_AND_RECORDS_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+
+  // An agent's card: a card on a screen, by a rule of its own, which does
+  // not scroll.
+  const card = ruleOf(".agent-card");
+  expect(card.get("border")).toBe("1px solid var(--line)");
+  expect(card.get("border-radius")).toBe("var(--radius)");
+  expect(card.get("background")).toBe("var(--surface)");
+  expect(card.get("box-shadow")).toBe("var(--shadow)");
+  expect(
+    [...card.keys()].filter((property) => property.startsWith("overflow")),
+  ).toEqual([]);
+  // The rule that makes the other cards cards has what this one has.
+  for (const property of [
+    "border",
+    "border-radius",
+    "background",
+    "box-shadow",
+  ]) {
+    expect(ruleOf(".table-card").get(property), property).toBe(
+      card.get(property),
+    );
+  }
+  // On paper it is no card: none of the four is left, and it is still
+  // drawn. It is named there as on a screen, so that nothing outranks it.
+  const paperCard = ruleOf(".agent-card", printRules());
+  expect(paperCard.get("border")).toBe("0");
+  expect(paperCard.get("border-radius")).toBe("0");
+  expect(paperCard.get("background")).toBe("none");
+  expect(paperCard.get("box-shadow")).toBe("none");
+  expect(paperCard.has("display")).toBe(false);
+  // The cards stand side by side where there is room and one under another
+  // where there is not, by the grid alone: a column is never wider than the
+  // row, so that no block for a small window is needed.
+  expect(ruleOf(".agent-cards").get("display")).toBe("grid");
+  expect(ruleOf(".agent-cards").get("grid-template-columns")).toBe(
+    "repeat(auto-fit, minmax(min(15rem, 100%), 1fr))",
+  );
+  expect(ruleOf(".agent-card").get("min-width")).toBe("0");
+
+  // A count: a label in the muted value and a number in the ink, with no
+  // ground. It is no pill: no rule of the piece names one, stands on a
+  // tint or is fully round, and the only grounds the piece declares are
+  // the card's own, on a screen and on paper.
+  expect([...ruleOf(".agent-card .agent-count dt")]).toEqual([
+    ["color", "var(--muted)"],
+  ]);
+  const number = ruleOf(".agent-card .agent-count dd");
+  expect(number.get("color")).toBe("var(--ink)");
+  expect(number.get("font-variant-numeric")).toBe("tabular-nums");
+  expect(
+    ofThePiece
+      .filter(({ body }) => /background/.test(body))
+      .map(({ query, selector }) => [query, selector]),
+  ).toEqual([
+    ["", ".agent-card"],
+    ["print", ".agent-card"],
+  ]);
+  for (const { query, selector, body } of ofThePiece) {
+    const where = `${query} ${selector}`;
+    expect(selector, where).not.toMatch(/\.pill\b/);
+    expect(body, where).not.toMatch(/-tint\)/);
+    expect(body, where).not.toMatch(/border-radius\s*:\s*999px/);
+  }
+  // The two rows that count a part of the row above them are set in.
+  expect([...ruleOf(".agent-card .agent-count.part")]).toEqual([
+    ["padding-left", "16px"],
+  ]);
+
+  // The Staff page on paper: the buttons that open the form and a form
+  // that is open are not displayed, and nothing else of the piece is
+  // hidden. The form is named there as the rule that lays it out on a
+  // screen names it.
+  const paper = printRules();
+  expect([...ruleOf(".staff .staff-change button", paper)]).toEqual([
+    ["display", "none"],
+  ]);
+  expect([...ruleOf(".staff-card .staff-form", paper)]).toEqual([
+    ["display", "none"],
+  ]);
+  expect(ruleOf(".staff-card .staff-form").get("display")).toBe("grid");
+  expect(
+    ofThePiece
+      .filter(({ body }) => /display\s*:\s*none/.test(body))
+      .map(({ query, selector }) => [query, selector]),
+  ).toEqual([
+    ["print", ".staff .staff-change button"],
+    ["print", ".staff-card .staff-form"],
+  ]);
+  // The table stands in the card every table stands in, which the block
+  // for paper already makes no card: the piece gives that card no rule of
+  // its own that could outrank it, and the row's button none either, so
+  // that it is the button every row offers.
+  expect(ofThePiece.map(({ selector }) => selector)).not.toContain(
+    ".staff-card",
+  );
+  expect(
+    ofThePiece
+      .filter(({ query }) => query === "")
+      .filter(({ selector }) => /button/.test(selector)),
+  ).toEqual([]);
+  expect(ruleOf("td button.primary").get("background")).toBe("var(--surface)");
+  expect(ruleOf("td button.primary").get("color")).toBe("var(--primary)");
+  // "No name set" is quiet words, and no more.
+  expect([...ruleOf(".staff .staff-no-name")]).toEqual([
+    ["color", "var(--muted)"],
+  ]);
+
+  // An actor's address under the label: what a command's name as stored
+  // declares under its phrase, and no more.
+  expect([...ruleOf(".command-name")]).toEqual([
+    ["display", "block"],
+    ["font-size", "12px"],
+    ["color", "var(--muted)"],
+    ["white-space", "nowrap"],
+  ]);
+  expect([...ruleOf(".actor-email")]).toEqual([...ruleOf(".command-name")]);
+  // The five fields of the row of the filters have the one height the
+  // fields of the vendors' pages have, and nothing else is said of them.
+  expect([...ruleOf(".log-field")]).toEqual([["height", "38px"]]);
+  expect(ruleOf(".vendor-field").get("height")).toBe("38px");
+  // The two lines under the filters and the line beside the button are
+  // quiet words; the second line stands off from what follows it.
+  expect(ruleOf(".log-note").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".log-note").get("margin")).toBe("0 0 4px");
+  expect([...ruleOf(".log-note + .log-note")]).toEqual([
+    ["margin-bottom", "18px"],
+  ]);
+  expect(ruleOf(".file-note").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".file-note").get("margin")).toBe("0");
+
+  // The row of the filters still stands off from the title, and wraps as
+  // it did: no rule of the piece names it, nor the row of the button,
+  // which has the two rules it had and no other.
+  expect([...ruleOf("h1 + .filters")]).toEqual([["margin-top", "18px"]]);
+  expect(ruleOf(".filters").get("display")).toBe("flex");
+  expect(ruleOf(".filters").get("flex-wrap")).toBe("wrap");
+  for (const { query, selector } of ofThePiece) {
+    expect(selector, `${query} ${selector}`).not.toMatch(
+      /\.(filters|table-tools)(?![\w-])/,
+    );
+  }
+  expect(
+    everywhere
+      .filter(({ selector }) => /\.table-tools(?![\w-])/.test(selector))
+      .map(({ query, selector, body }) => [query, selector, body]),
+  ).toEqual([
+    [
+      "",
+      ".table-tools",
+      "display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px;",
+    ],
+    ["print", ".table-tools", "display: none;"],
+  ]);
+
+  // The four digests are what they were, and so is the list of the
+  // selectors that scroll sideways on a screen: the piece adds none.
+  for (const [group, names, count, digest] of HELD) {
+    const held = heldRules(names);
+    expect(held.length, group).toBe(count);
+    expect(digestOf(held.join("\n")), group).toBe(digest);
+  }
+  expect(
+    [
+      ...new Set(
+        selectorsOf(screenRules())
+          .filter(([, body]) => /overflow(-x)?\s*:\s*(auto|scroll)/.test(body))
+          .map(([selector]) => selector),
+      ),
+    ].sort(),
+  ).toEqual([
+    ".inbox-list",
+    ".packet-section",
+    ".statement-fund",
+    ".table-card",
+    ".tabs",
+  ]);
+
+  // The pairs the piece stands on are held by the test of contrast.
+  const pairs = PAIRS.map(([text, ground]) => `${text} on ${ground}`);
+  for (const pair of ["muted on surface", "ink on surface", "muted on page"]) {
+    expect(pairs, pair).toContain(pair);
+  }
+
+  // The rules of the piece, one by one.
+  const values = named();
+  for (const { query, selector, body } of ofThePiece) {
+    const where = `${query} ${selector}`;
+    // No colour is written, and every value named is one of the first
+    // block's. The property `white-space` is no colour.
+    expect(body, where).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(body, where).not.toMatch(/\b(rgba?|hsla?)\s*\(/i);
+    expect(body, where).not.toMatch(/:\s*(white|black|gr[ae]y)\b/i);
+    for (const [, name] of body.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      expect(values.has(name ?? ""), `${where} names --${name}`).toBe(true);
+    }
+    // None defines a value.
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    // None names a class a digest holds, none begins with a money page's
+    // class, and none names a class of an earlier piece's list.
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${where} names ${group}`).toBe(false);
+    }
+    expect(MONEY_PAGES.test(selector), where).toBe(false);
+    for (const names of [
+      NAMES_A_MONEY_CLASS,
+      NAMES_A_RECORD_CLASS,
+      NAMES_A_WAITS_FIRST_CLASS,
+      NAMES_A_ROWS_CLASS,
+      NAMES_THE_MONTHLY_LIST,
+      NAMES_AN_INBOX_STEP_CLASS,
+    ]) {
+      expect(names.test(selector), `${where} names ${names.source}`).toBe(
+        false,
+      );
+    }
+    // None makes an element scroll, and none stands in a block for a
+    // small window.
+    expect(body, where).not.toMatch(/overflow(-[xy])?\s*:/);
+    expect(["", "print"], where).toContain(query);
+  }
+  // The first block names the values it named before the piece.
+  expect([...values.keys()].sort()).toEqual(
+    Object.keys({ ...VALUES, ...ADDED }).sort(),
+  );
+  // The checks see what they look for.
+  expect(NAMES_A_NAMES_AND_RECORDS_CLASS.test(".staff td")).toBe(true);
+  expect(NAMES_A_NAMES_AND_RECORDS_CLASS.test(".agent-card")).toBe(true);
+  expect(NAMES_A_NAMES_AND_RECORDS_CLASS.test(".staff-only")).toBe(false);
+  expect(NAMES_A_NAMES_AND_RECORDS_CLASS.test(".agent-cardboard")).toBe(false);
+  expect(NAMES_A_NAMES_AND_RECORDS_CLASS.test(".table-tools .file-note")).toBe(
+    true,
+  );
+  expect("background: var(--amber-tint)").toMatch(/-tint\)/);
+});

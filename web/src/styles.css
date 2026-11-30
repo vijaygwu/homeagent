@@ -3660,6 +3660,51 @@ h1 + .list-note {
   margin-top: 10px;
 }
 
+/* --- The Audit log by actor and by day, and as a file
+   (docs/specs/n1-names-and-records.md) ------------------------------------ */
+
+/* The five fields of the row of the filters, three lists and two days, are
+   fields of one height, so that their labels stand in one line. The row
+   wraps where the window is narrow, by the rule every row of filters has. */
+.log-field {
+  height: 38px;
+}
+
+/* The two lines under the filters: that an entry is never changed or
+   deleted, and what a day and a time mean. Quiet words at a measure that
+   reads. The second stands off from what follows it, the row of the button,
+   the table or the line that says what the list has come to. */
+.log-note {
+  max-width: 46rem;
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.log-note + .log-note {
+  margin-bottom: 18px;
+}
+
+/* A staff member's email address, small and quiet on a line of its own
+   under the name in the Audit log's column Actor: the one place a screen
+   shows an address beside a label. It declares what a command's name as
+   stored declares under its phrase, and no more. */
+.actor-email {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* What the row of the button says while a file of the log is made: a
+   quiet line beside the button, with no room of its own above or below, so
+   that the row is as tall with it as without. */
+.file-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
