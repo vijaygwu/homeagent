@@ -3563,6 +3563,103 @@ h1 + .list-note {
   max-width: calc(100% - 44px);
 }
 
+/* --- Each agent's record: a card of counts for each agent, above the runs
+   (docs/specs/n1-names-and-records.md) ------------------------------------ */
+
+/* The heading above the cards stands off from the page's title. */
+.records-heading {
+  margin: 18px 0 12px;
+}
+
+/* When the records could not be read, the line that says so stands where
+   the cards would, off from the page's title. */
+.records-error {
+  margin-top: 18px;
+}
+
+/* The four cards stand side by side where there is room and one under
+   another where there is not: a column is as wide as a card's words need,
+   and never wider than the page. */
+.agent-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 16px;
+}
+
+/* A card of counts: the ground, the border, the corners and the shadow
+   every card has. It does not scroll: its words wrap. */
+.agent-card {
+  min-width: 0;
+  padding: 16px 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The agent's name is the card's head. */
+.agent-card .agent-name {
+  overflow-wrap: anywhere;
+}
+
+/* One line on what the agent does, and for two agents a line under the
+   counts on what a count of theirs holds: quiet words. */
+.agent-card .agent-card-line,
+.agent-card .agent-card-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.agent-card .agent-card-note {
+  margin-top: 12px;
+}
+
+/* The counts: each a label and a whole number in one row, the label in
+   quiet words and the number at the row's end. A count is no pill and has
+   no colour of its own. */
+.agent-card .agent-counts {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.agent-card .agent-count {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-card .agent-count dt {
+  color: var(--muted);
+}
+
+.agent-card .agent-count dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* The two rows that count a part of what the row above them counts are
+   set in from it. */
+.agent-card .agent-count.part {
+  padding-left: 16px;
+}
+
+/* The line under the cards, on what a count says and what it does not,
+   and the heading of the runs under it. */
+.records-note {
+  margin: 12px 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.runs-heading + .runs-card {
+  margin-top: 10px;
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -3979,5 +4076,17 @@ h1 + .list-note {
   .staff .staff-change button,
   .staff-card .staff-form {
     display: none;
+  }
+
+  /* An agent's card does not scroll, so it is named here: on paper it is
+     no card, as no card is, and its words stand at the edge of the paper
+     (docs/specs/n1-names-and-records.md). */
+  .agent-card {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 }

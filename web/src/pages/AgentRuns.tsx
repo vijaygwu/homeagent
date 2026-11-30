@@ -15,8 +15,21 @@
 // coloured by `web/src/states.ts`, a command by `web/src/commands.ts`, a
 // day and a month by `web/src/dates.ts` and a time by `web/src/times.tsx`
 // (docs/specs/u3-one-set-of-words.md).
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+//
+// Above the runs, on the list and not on a run's page, a card for each of
+// the four agents says what became of its proposals in this company
+// (docs/specs/n1-names-and-records.md): counts of what people decided, as
+// `GET /api/agent-records` sends them, under the words `web/src/states.ts`
+// has for them. A card holds no rate, no percentage and no score, and says
+// nothing of what a model did. A count the record cannot establish is
+// null, and has no row.
+import {
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
+import { type ReactNode, useId } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
@@ -24,6 +37,7 @@ import { entryPhrase } from "../commands";
 import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
 import {
+  AGENT_RECORD,
   ANSWER_LABEL,
   EMAIL,
   OUTCOME,
@@ -44,6 +58,10 @@ type TrailEntry = components["schemas"]["RunTrailEntryOut"];
 type Kind = Run["kind"];
 type Trigger = Run["trigger"];
 type Task = Step["task"];
+type RunsQuery = UseInfiniteQueryResult<InfiniteData<RunPage>, Error>;
+type AgentRecord = components["schemas"]["AgentRecordOut"];
+type RecordKind = AgentRecord["kind"];
+type CountName = keyof typeof AGENT_RECORD;
 
 const PAGE_SIZE = 50;
 
@@ -165,12 +183,13 @@ function resultText(step: Step): string {
         return RUN_STEP.waiting.text;
       }
       const decided = step.state === "done" ? "Approved" : "Rejected";
-      // The staff member who decided, and the day: the UTC day the server
-      // sends, written as it is sent.
-      const [email, day] = values;
-      return email === undefined
+      // The label of the staff member who decided, the name where one is
+      // set, written as it came, and the day: the UTC day the server sends,
+      // written as it is sent.
+      const [label, day] = values;
+      return label === undefined
         ? decided
-        : `${decided} by ${email} on ${dayInWords(String(day))}`;
+        : `${decided} by ${label} on ${dayInWords(String(day))}`;
     }
     case "record_by_hand":
     case "set_email_aside": {
@@ -201,7 +220,7 @@ function resultText(step: Step): string {
       return standing.join(" · ");
     }
     case "finalize_answers": {
-      // Who finalized, and the day: a staff member's email, or the kind
+      // Who finalized, and the day: a staff member's label, or the kind
       // of actor where no staff member did, as the questionnaire's page
       // says them.
       const [by, day] = values;
@@ -389,6 +408,95 @@ function RunView({ runId }: { runId: string }) {
   );
 }
 
+/** The counts of a card, in the order a card shows them. */
+const COUNTS: readonly CountName[] = [
+  "waiting",
+  "as_proposed",
+  "changed",
+  "rejected",
+  "needs_person",
+  "then_by_hand",
+  "then_set_aside",
+];
+
+/** The two counts that count a part of what the fifth counts, the times
+ * the agent stopped: they stand under it, set in from it. */
+const PART_OF_STOPPED: readonly CountName[] = [
+  "then_by_hand",
+  "then_set_aside",
+];
+
+/**
+ * What each agent's card says under its name: one line on what the agent
+ * does and that a person decides, and for two of them one line more, under
+ * the counts, on what a count of theirs holds. The record is keyed by the
+ * schema's kinds, so that a kind with nothing said of it does not compile.
+ * A count's own word is taken from the table, so that it is written once.
+ */
+export const RECORD_WORDS: Record<RecordKind, { line: string; note?: string }> =
+  {
+    invoice_coding: {
+      line: "Reads a vendor's invoice that came by email and proposes the bill. A person approves or rejects it.",
+    },
+    questionnaire_draft: {
+      line: "Drafts answers to a lender's questionnaire and proposes them. A person finalizes them, as drafted or with changes.",
+    },
+    board_report_draft: {
+      line: "Drafts the manager's report of a closed month and proposes the month's board packet with it. A manager makes the packet or rejects the draft.",
+      note: `A draft that a manager changed before making the packet is counted under ${AGENT_RECORD.rejected}. The record does not tie a packet to a draft.`,
+    },
+    close_preparation: {
+      line: "Works out the steps that close a month and proposes each one. It is code and calls no model. An accountant or an admin approves the steps.",
+      note: "The first three rows count steps, and the close of one month is several steps. The last row counts months.",
+    },
+  };
+
+/**
+ * One agent's card: its name, its line, and its counts, each a label and a
+ * whole number. A count that is null has no row: the record cannot tell it
+ * from another. A count is no pill, and the card holds no rate and no
+ * score. A kind this page does not know is drawn with its name and its
+ * counts and no line. The card is named by its agent.
+ */
+function AgentCard({ record }: { record: AgentRecord }) {
+  const heading = useId();
+  const words = (
+    RECORD_WORDS as Record<string, { line: string; note?: string } | undefined>
+  )[record.kind];
+  return (
+    <section className="agent-card" aria-labelledby={heading}>
+      <h3 id={heading} className="agent-name">
+        {record.name}
+      </h3>
+      {words !== undefined && <p className="agent-card-line">{words.line}</p>}
+      <dl className="agent-counts">
+        {COUNTS.map((name) => {
+          const count = record[name];
+          if (count === null || count === undefined) {
+            return null;
+          }
+          return (
+            <div
+              key={name}
+              className={
+                PART_OF_STOPPED.includes(name)
+                  ? "agent-count part"
+                  : "agent-count"
+              }
+            >
+              <dt>{AGENT_RECORD[name]}</dt>
+              <dd>{count}</dd>
+            </div>
+          );
+        })}
+      </dl>
+      {words?.note !== undefined && (
+        <p className="agent-card-note">{words.note}</p>
+      )}
+    </section>
+  );
+}
+
 function RunList() {
   const runs = useInfiniteQuery({
     queryKey: ["agent-runs"],
@@ -404,7 +512,58 @@ function RunList() {
     },
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
+  // Each agent's record, asked once, after the runs: this query stands
+  // under the runs' in the one component that draws the list, and in no
+  // component drawn above it, so that the runs' request goes out first.
+  const records = useQuery({
+    queryKey: ["agent-records"],
+    queryFn: async (): Promise<AgentRecord[]> => {
+      const { data, response } = await api.GET("/api/agent-records");
+      if (!data) {
+        throw new Error(`GET /api/agent-records answered ${response.status}`);
+      }
+      return data.items;
+    },
+  });
+  // While the records are on their way nothing stands in their place, and
+  // with no item the page reads as it read before it had cards.
+  const cards = records.data ?? [];
 
+  return (
+    <>
+      {records.isError && (
+        <p className="error records-error" role="alert">
+          Could not load the agents' records.{" "}
+          <button type="button" onClick={() => records.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+      {cards.length > 0 && (
+        <>
+          <h2 className="records-heading">
+            What became of each agent's proposals
+          </h2>
+          <div className="agent-cards">
+            {cards.map((record) => (
+              // A kind is in the answer once.
+              <AgentCard key={record.kind} record={record} />
+            ))}
+          </div>
+          <p className="records-note">
+            Counted from what this company's records hold today. A count says
+            what people decided. It does not say how well an agent works.
+          </p>
+          <h2 className="runs-heading">Runs</h2>
+        </>
+      )}
+      <Runs runs={runs} />
+    </>
+  );
+}
+
+/** The table of the runs, as it is: what the list's own reading holds. */
+function Runs({ runs }: { runs: RunsQuery }) {
   if (runs.isPending) {
     return <p className="status">Loading the runs…</p>;
   }

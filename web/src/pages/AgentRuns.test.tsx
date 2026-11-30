@@ -34,6 +34,11 @@ const SESSION = {
   "GET /api/auth/csrf": () => noContent(),
   "GET /api/me": () => json(200, ADMIN),
 };
+// The reading of each agent's record, which the list asks after its runs
+// (docs/specs/n1-names-and-records.md). Answered with no item, the page
+// draws no card and reads as it read before it had cards.
+const RECORDS_ROUTE = "GET /api/agent-records";
+const noRecords = () => json(200, { items: [] });
 
 function listed(fields: Partial<RunItem> & Pick<RunItem, "id">): RunItem {
   return {
@@ -168,6 +173,7 @@ test("the list shows each run with its agent, subject, outcome and time", async 
             ],
             next_cursor: "after-handed",
           }),
+    [RECORDS_ROUTE]: noRecords,
   });
   renderAt("/agents", <App />);
   const main = await screen.findByRole("main");
@@ -177,6 +183,7 @@ test("the list shows each run with its agent, subject, outcome and time", async 
     "GET /api/auth/csrf",
     "GET /api/me",
     "GET /api/agent-runs?limit=50",
+    "GET /api/agent-records",
   ]);
   expect(within(main).getByRole("heading", { level: 1 }).textContent).toBe(
     "Agents",
@@ -231,7 +238,7 @@ test("the list shows each run with its agent, subject, outcome and time", async 
     within(main).getByRole("button", { name: "Load more" }),
   );
   expect(await within(main).findByText("Invoice OLD-1")).toBeTruthy();
-  expect(fetched.seen()[3]).toBe(
+  expect(fetched.seen()[4]).toBe(
     "GET /api/agent-runs?limit=50&cursor=after-handed",
   );
   expect(rowsOf(table).map((row) => row[1])).toEqual([
@@ -255,6 +262,7 @@ test("with no run the list says so, and a list that could not be loaded says so"
       failing
         ? json(500, { detail: "Server error" })
         : json(200, { items: [], next_cursor: null }),
+    [RECORDS_ROUTE]: noRecords,
   });
   renderAt("/agents", <App />);
   const main = await screen.findByRole("main");
@@ -580,6 +588,7 @@ test.each(["/agents", `/agents/${APPROVED_ID}`])(
     stubFetch({
       ...SESSION,
       "GET /api/agent-runs": () => json(200, { items: [], next_cursor: null }),
+      [RECORDS_ROUTE]: noRecords,
       [`GET ${runPath(APPROVED_ID)}`]: () => json(200, run()),
     });
     renderAt(path, <App />);
@@ -612,6 +621,7 @@ test("a row of the list opens its run, and Agents leads back", async () => {
     ...SESSION,
     "GET /api/agent-runs": () =>
       json(200, { items: [listed({ id: APPROVED_ID })], next_cursor: null }),
+    [RECORDS_ROUTE]: noRecords,
     [`GET ${runPath(APPROVED_ID)}`]: () => json(200, run()),
   });
   renderAt("/agents", <App />);
@@ -620,7 +630,7 @@ test("a row of the list opens its run, and Agents leads back", async () => {
     await within(main).findByRole("link", { name: "Invoice DEMO-0001" }),
   );
   expect(await within(main).findByText("Propose the bill")).toBeTruthy();
-  expect(fetched.seen()[3]).toBe(`GET ${runPath(APPROVED_ID)}`);
+  expect(fetched.seen()[4]).toBe(`GET ${runPath(APPROVED_ID)}`);
   expect(main.querySelector("table.runs")).toBeNull();
 
   await userEvent.click(
@@ -720,6 +730,7 @@ test("the list shows the runs of every kind with their agents' own words and pil
   stubFetch({
     ...SESSION,
     "GET /api/agent-runs": () => json(200, { items, next_cursor: null }),
+    [RECORDS_ROUTE]: noRecords,
   });
   renderAt("/agents", <App />);
   const main = await screen.findByRole("main");
@@ -1662,6 +1673,7 @@ test("a trail's times have their seconds and the list's the minute, each with it
   stubFetch({
     ...SESSION,
     "GET /api/agent-runs": () => json(200, { items, next_cursor: null }),
+    [RECORDS_ROUTE]: noRecords,
   });
   const inUtc = renderAt("/agents", <App />);
   await screen.findAllByText("Invoice DEMO-0001");
@@ -1730,6 +1742,7 @@ test("a report's month is in words, and a lender named 2025-02 is shown as it ca
         ],
         next_cursor: null,
       }),
+    [RECORDS_ROUTE]: noRecords,
   });
   renderAt("/agents", <App />);
   const main = await screen.findByRole("main");
@@ -1988,6 +2001,7 @@ test("the list's Detail holds what the run's own page writes for that step", asy
         items: DETAILS.map(({ item }) => item),
         next_cursor: null,
       }),
+    [RECORDS_ROUTE]: noRecords,
   });
   renderAt("/agents", <App />);
   const main = await screen.findByRole("main");
@@ -2152,6 +2166,7 @@ test("a finished email's run ends with what a person did, in the table's words",
         ),
         next_cursor: null,
       }),
+    [RECORDS_ROUTE]: noRecords,
   });
   renderAt("/agents", <App />);
   const main = await screen.findByRole("main");
@@ -2205,4 +2220,609 @@ test("a finished email's run ends with what a person did, in the table's words",
   expect(code).not.toContain("Recorded by hand");
   expect(code).not.toContain("Set aside");
   expect(code).toContain("Record the bill by hand");
+});
+
+// --- Each agent's record, above the runs
+// (docs/specs/n1-names-and-records.md, N1-37 and N1-42) ---------------------
+
+type AgentRecord = components["schemas"]["AgentRecordOut"];
+
+const RECORDS_HEADING = "What became of each agent's proposals";
+const RECORDS_NOTE =
+  "Counted from what this company's records hold today. A count says what people decided. It does not say how well an agent works.";
+
+// The four records, in the reading's order, with counts of every kind: a
+// zero, a number of two digits, and null where the record cannot tell.
+const RECORDS: AgentRecord[] = [
+  {
+    kind: "invoice_coding",
+    name: "Invoice agent",
+    waiting: 0,
+    as_proposed: 1,
+    changed: null,
+    rejected: 0,
+    needs_person: 2,
+    then_by_hand: 1,
+    then_set_aside: 0,
+  },
+  {
+    kind: "questionnaire_draft",
+    name: "Lender questionnaire agent",
+    waiting: 3,
+    as_proposed: 12,
+    changed: 1,
+    rejected: 0,
+    needs_person: 4,
+    then_by_hand: null,
+    then_set_aside: null,
+  },
+  {
+    kind: "board_report_draft",
+    name: "Board report agent",
+    waiting: 0,
+    as_proposed: 0,
+    changed: null,
+    rejected: 1,
+    needs_person: 0,
+    then_by_hand: null,
+    then_set_aside: null,
+  },
+  {
+    kind: "close_preparation",
+    name: "Close agent",
+    waiting: 7,
+    as_proposed: 14,
+    changed: null,
+    rejected: 1,
+    needs_person: 2,
+    then_by_hand: null,
+    then_set_aside: null,
+  },
+];
+
+/** What a card holds, read from the page: its name, its paragraphs with
+ * their classes, and each row of its counts as its class, its label and
+ * its number. */
+function cardOf(card: Element) {
+  return {
+    name: card.querySelector("h3")?.textContent,
+    lines: Array.from(card.querySelectorAll("p")).map((line) => [
+      line.className,
+      line.textContent,
+    ]),
+    rows: Array.from(card.querySelectorAll("dl > div")).map((row) => [
+      row.className,
+      row.querySelector("dt")?.textContent,
+      row.querySelector("dd")?.textContent,
+    ]),
+  };
+}
+
+/** The elements directly under the page's section, as their tag and their
+ * class: what the page holds from its top, in order. */
+function partsOf(main: HTMLElement): string[] {
+  return Array.from(main.querySelector("section")?.children ?? []).map(
+    (part) =>
+      part.className === ""
+        ? part.tagName
+        : `${part.tagName}.${part.className}`,
+  );
+}
+
+// protects=N1-37: above the runs the Agents page says what became of each agent's proposals: a heading, a card for each of the four agents in the reading's order, each named by its agent, with its line word for word and its counts in one order under the words of the one table, a count the record cannot establish with no row, a zero written 0, the two counts of what a person did after the invoice agent stopped set in under the fifth, the board report agent's and the close agent's line on what a count holds, one line under the cards, and the heading "Runs" above the table of the runs, which is as it was;
+// fails_when=a card is missing or out of the reading's order, a line or a label reads otherwise, a null count is drawn as a row with a dash or a zero, a zero is left empty, the invoice agent's last two rows are not set in, a card holds a pill, a rate, a percentage or any text beside its name, its lines and its counts, the line under the cards or one of the two headings is missing or misplaced, or the runs' table has other columns;
+// no_claim=the answers are stubbed: that the counts are the stored rows is the server tests'. Nothing is laid out: that the cards stand side by side or one under another is the style sheet's and the browser's.
+test("above the runs a card for each agent says what became of its proposals", async () => {
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, { items: [listed({ id: APPROVED_ID })], next_cursor: null }),
+    [RECORDS_ROUTE]: () => json(200, { items: RECORDS }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Invoice DEMO-0001");
+  await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
+
+  // From its top: the title, the heading, the cards, the line under them,
+  // the heading of the runs and the runs' card.
+  expect(partsOf(main)).toEqual([
+    "H1",
+    "H2.records-heading",
+    "DIV.agent-cards",
+    "P.records-note",
+    "H2.runs-heading",
+    "DIV.table-card runs-card",
+  ]);
+  expect(
+    within(main)
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent),
+  ).toEqual([RECORDS_HEADING, "Runs"]);
+  expect(main.querySelector(".records-note")?.textContent).toBe(RECORDS_NOTE);
+
+  // Four cards, each a section named by its agent, in the reading's order.
+  const cards = Array.from(main.querySelectorAll(".agent-cards > *"));
+  expect(cards.map((card) => `${card.tagName}.${card.className}`)).toEqual([
+    "SECTION.agent-card",
+    "SECTION.agent-card",
+    "SECTION.agent-card",
+    "SECTION.agent-card",
+  ]);
+  expect(
+    within(main)
+      .getAllByRole("region")
+      .map((region) => region.getAttribute("aria-labelledby"))
+      .map((id) => document.getElementById(id ?? "")?.textContent),
+  ).toEqual([
+    "Invoice agent",
+    "Lender questionnaire agent",
+    "Board report agent",
+    "Close agent",
+  ]);
+  expect(
+    within(main)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual([
+    "Invoice agent",
+    "Lender questionnaire agent",
+    "Board report agent",
+    "Close agent",
+  ]);
+
+  // Each card, whole: six, five, four and four rows.
+  expect(cards.map(cardOf)).toEqual([
+    {
+      name: "Invoice agent",
+      lines: [
+        [
+          "agent-card-line",
+          "Reads a vendor's invoice that came by email and proposes the bill. A person approves or rejects it.",
+        ],
+      ],
+      rows: [
+        ["agent-count", "To decide", "0"],
+        ["agent-count", "Carried out as proposed", "1"],
+        ["agent-count", "Rejected", "0"],
+        ["agent-count", "Stopped: a person was needed", "2"],
+        ["agent-count part", "Then recorded by hand", "1"],
+        ["agent-count part", "Then set aside", "0"],
+      ],
+    },
+    {
+      name: "Lender questionnaire agent",
+      lines: [
+        [
+          "agent-card-line",
+          "Drafts answers to a lender's questionnaire and proposes them. A person finalizes them, as drafted or with changes.",
+        ],
+      ],
+      rows: [
+        ["agent-count", "To decide", "3"],
+        ["agent-count", "Carried out as proposed", "12"],
+        ["agent-count", "Carried out after a change", "1"],
+        ["agent-count", "Rejected", "0"],
+        ["agent-count", "Stopped: a person was needed", "4"],
+      ],
+    },
+    {
+      name: "Board report agent",
+      lines: [
+        [
+          "agent-card-line",
+          "Drafts the manager's report of a closed month and proposes the month's board packet with it. A manager makes the packet or rejects the draft.",
+        ],
+        [
+          "agent-card-note",
+          "A draft that a manager changed before making the packet is counted under Rejected. The record does not tie a packet to a draft.",
+        ],
+      ],
+      rows: [
+        ["agent-count", "To decide", "0"],
+        ["agent-count", "Carried out as proposed", "0"],
+        ["agent-count", "Rejected", "1"],
+        ["agent-count", "Stopped: a person was needed", "0"],
+      ],
+    },
+    {
+      name: "Close agent",
+      lines: [
+        [
+          "agent-card-line",
+          "Works out the steps that close a month and proposes each one. It is code and calls no model. An accountant or an admin approves the steps.",
+        ],
+        [
+          "agent-card-note",
+          "The first three rows count steps, and the close of one month is several steps. The last row counts months.",
+        ],
+      ],
+      rows: [
+        ["agent-count", "To decide", "7"],
+        ["agent-count", "Carried out as proposed", "14"],
+        ["agent-count", "Rejected", "1"],
+        ["agent-count", "Stopped: a person was needed", "2"],
+      ],
+    },
+  ]);
+  for (const card of cards) {
+    const { name, lines, rows } = cardOf(card);
+    // The card's parts in order: the name, the line, the counts, and the
+    // second line where the card has one.
+    expect(
+      Array.from(card.children).map((part) => part.tagName),
+      name ?? "",
+    ).toEqual(lines.length === 2 ? ["H3", "P", "DL", "P"] : ["H3", "P", "DL"]);
+    // A card holds its name, its lines and its counts, and nothing else:
+    // no rate, no percentage, no score.
+    const [line, note] = lines.map(([, text]) => text);
+    expect(card.textContent, name ?? "").toBe(
+      [
+        name,
+        line,
+        ...rows.map(([, label, number]) => `${label}${number}`),
+        note ?? "",
+      ].join(""),
+    );
+    expect(card.textContent, name ?? "").not.toMatch(/%|rate|score|accuracy/i);
+    // A count is no pill, and a number is digits alone.
+    expect(card.querySelector(".pill"), name ?? "").toBeNull();
+    for (const [, , number] of rows) {
+      expect(number, name ?? "").toMatch(/^[0-9]+$/);
+    }
+  }
+
+  // The runs under their heading, as they were: five columns.
+  const table = main.querySelector("table.runs");
+  expect(main.querySelector(".runs-heading")?.nextElementSibling).toBe(
+    table?.parentElement,
+  );
+  expect(headingsOf(table)).toEqual([
+    "Agent",
+    "Subject",
+    "Status",
+    "Detail",
+    "When",
+  ]);
+  expect(rowsOf(table)).toEqual([
+    [
+      "Invoice agent",
+      "Invoice DEMO-0001",
+      "Approved",
+      "",
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+  ]);
+});
+
+// protects=N1-37: a kind of record the page does not know is drawn with its name and its counts and no line, and an agent's name is shown as text whatever it holds;
+// fails_when=a card of an unknown kind is left out, breaks the page or is given another kind's line, a count of it is lost, or a name that holds markup is set as HTML;
+// no_claim=the answers are stubbed, and the unknown kind is one the generated schema does not hold: the server sends four kinds today.
+test("a kind the page does not know has a card with no line, and a name is text", async () => {
+  const unknown = {
+    kind: "later_agent",
+    name: "<b>Later</b> agent",
+    waiting: 2,
+    as_proposed: 0,
+    changed: 5,
+    rejected: 0,
+    needs_person: 1,
+    then_by_hand: null,
+    then_set_aside: null,
+  };
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () => json(200, { items: [], next_cursor: null }),
+    [RECORDS_ROUTE]: () => json(200, { items: [RECORDS[0], unknown] }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
+  const cards = Array.from(main.querySelectorAll("section.agent-card"));
+  expect(cards).toHaveLength(2);
+  const last = cards[1] as Element;
+  expect(cardOf(last)).toEqual({
+    name: "<b>Later</b> agent",
+    lines: [],
+    rows: [
+      ["agent-count", "To decide", "2"],
+      ["agent-count", "Carried out as proposed", "0"],
+      ["agent-count", "Carried out after a change", "5"],
+      ["agent-count", "Rejected", "0"],
+      ["agent-count", "Stopped: a person was needed", "1"],
+    ],
+  });
+  expect(main.querySelector(".agent-card b")).toBeNull();
+  // With no run the cards stand above the words that say so.
+  expect(partsOf(main)).toEqual([
+    "H1",
+    "H2.records-heading",
+    "DIV.agent-cards",
+    "P.records-note",
+    "H2.runs-heading",
+    "P.status",
+  ]);
+  expect(main.querySelector("p.status")?.textContent).toBe(
+    "No agent has run yet.",
+  );
+});
+
+// protects=N1-37: the records are asked once, after the runs: their request stands after the runs' in what the page sent, also where the runs are answered late, and it is not sent again when more runs are loaded; the cards are drawn as soon as the records arrive, whatever the runs do;
+// fails_when=the records are asked before the runs, as when their query stands in a component drawn above the list; they are asked only once the runs have answered, as when their query stands in a component drawn under the list's table; or they are asked again when Load more fetches the next page;
+// no_claim=the answers are stubbed, and the order held is the order the requests were sent in, by the stub's own record of them.
+test("the records are asked once, after the runs, also where the runs answer late", async () => {
+  let answerRuns: (answer: Response) => void = () => {};
+  const fetched = stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": (request) =>
+      new URL(request.url).searchParams.get("cursor") === "after-first"
+        ? json(200, {
+            items: [listed({ id: OLDER_ID, subject: "Invoice OLD-1" })],
+            next_cursor: null,
+          })
+        : new Promise<Response>((resolve) => {
+            answerRuns = resolve;
+          }),
+    [RECORDS_ROUTE]: () => json(200, { items: RECORDS }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+
+  // The runs are still out: the cards are drawn, and both requests have
+  // been sent, the runs' first.
+  await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
+  expect(main.querySelectorAll("section.agent-card")).toHaveLength(4);
+  expect(within(main).getByText("Loading the runs…")).toBeTruthy();
+  expect(main.querySelector("table.runs")).toBeNull();
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/agent-runs?limit=50",
+    "GET /api/agent-records",
+  ]);
+
+  // The runs arrive, and more are loaded: the records are not asked again.
+  answerRuns(
+    json(200, {
+      items: [listed({ id: APPROVED_ID })],
+      next_cursor: "after-first",
+    }),
+  );
+  await within(main).findByText("Invoice DEMO-0001");
+  await userEvent.click(
+    within(main).getByRole("button", { name: "Load more" }),
+  );
+  await within(main).findByText("Invoice OLD-1");
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/agent-runs?limit=50",
+    "GET /api/agent-records",
+    "GET /api/agent-runs?limit=50&cursor=after-first",
+  ]);
+  expect(main.querySelectorAll("section.agent-card")).toHaveLength(4);
+});
+
+// protects=N1-37: when the records cannot be read the page says so in their place and can be asked again, and the runs are drawn as they are, under no heading of their own; when the answer holds no record the page has neither heading, no card and no line, and reads as it read before it had cards; and a run's own page has no card and does not ask for the records;
+// fails_when=a failed reading leaves the place empty, breaks the runs or draws a heading over nothing, Try again does not ask again, an empty answer draws a heading, a card or the line under the cards, or a run's page asks for the records or draws a card;
+// no_claim=the answers are stubbed; one failure, a 500.
+test("records that could not be loaded say so, and with none the page reads as it read", async () => {
+  let failing = true;
+  const fetched = stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, { items: [listed({ id: APPROVED_ID })], next_cursor: null }),
+    [RECORDS_ROUTE]: () =>
+      failing
+        ? json(500, { detail: "Server error" })
+        : json(200, { items: RECORDS }),
+    [`GET ${runPath(APPROVED_ID)}`]: () => json(200, run()),
+  });
+  const failed = renderAt("/agents", <App />);
+  let main = await screen.findByRole("main");
+  await within(main).findByText("Invoice DEMO-0001");
+  const alert = await within(main).findByRole("alert");
+  expect(alert.textContent).toBe(
+    "Could not load the agents' records. Try again",
+  );
+  // The line stands in the cards' place, and the runs are as they are.
+  expect(partsOf(main)).toEqual([
+    "H1",
+    "P.error records-error",
+    "DIV.table-card runs-card",
+  ]);
+  expect(within(main).queryAllByRole("heading", { level: 2 })).toEqual([]);
+  expect(main.querySelector(".agent-card")).toBeNull();
+  expect(rowsOf(main.querySelector("table.runs")).map((row) => row[1])).toEqual(
+    ["Invoice DEMO-0001"],
+  );
+
+  // Try again asks again, and the cards stand where the line stood.
+  failing = false;
+  await userEvent.click(
+    within(alert).getByRole("button", { name: "Try again" }),
+  );
+  await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
+  expect(within(main).queryByRole("alert")).toBeNull();
+  expect(main.querySelectorAll("section.agent-card")).toHaveLength(4);
+  expect(
+    fetched.seen().filter((request) => request === "GET /api/agent-records"),
+  ).toHaveLength(2);
+  failed.unmount();
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // With no item: neither heading, no card and no line.
+  const empty = stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, { items: [listed({ id: APPROVED_ID })], next_cursor: null }),
+    [RECORDS_ROUTE]: noRecords,
+  });
+  const bare = renderAt("/agents", <App />);
+  main = await screen.findByRole("main");
+  await within(main).findByText("Invoice DEMO-0001");
+  expect(empty.seen()).toContain("GET /api/agent-records");
+  expect(partsOf(main)).toEqual(["H1", "DIV.table-card runs-card"]);
+  expect(within(main).queryAllByRole("heading", { level: 2 })).toEqual([]);
+  expect(main.querySelector(".agent-card, .records-note")).toBeNull();
+  expect(within(main).queryByRole("alert")).toBeNull();
+  bare.unmount();
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // A run's own page: no card, and the records are not asked, though the
+  // stub would answer them.
+  const one = stubFetch({
+    ...SESSION,
+    [RECORDS_ROUTE]: () => json(200, { items: RECORDS }),
+    [`GET ${runPath(APPROVED_ID)}`]: () => json(200, run()),
+  });
+  renderAt(`/agents/${APPROVED_ID}`, <App />);
+  main = await screen.findByRole("main");
+  await within(main).findByText("Worked out from what the agent recorded.");
+  expect(one.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    `GET ${runPath(APPROVED_ID)}`,
+  ]);
+  expect(main.querySelector(".agent-card, .records-note")).toBeNull();
+  expect(
+    within(main).queryByRole("heading", { name: RECORDS_HEADING }),
+  ).toBeNull();
+  expect(within(main).queryByRole("heading", { name: "Runs" })).toBeNull();
+});
+
+// protects=N1-42, a run and the list: where the answers hold a person's name, a run's step that proposes, its step that finalizes, the step of what a person did with an email, its trail's column Who and the list's Detail show that name, as it came, and the system and an agent still read "the system" and "an agent";
+// fails_when=the page writes anything but the first value of such a step as it came, as when it looks the value up as an address or cuts it at a space, the trail's Who shows another value than `actor_label`, the list's Detail words the step otherwise than the run's page, or a name that holds markup is set as HTML;
+// no_claim=the answers are stubbed: that the server sends the label and not the email is the server tests' (N1-11). The page changed in the name of one value alone.
+test("a run's steps, its trail and the list's Detail show a person by the name the answer holds", async () => {
+  const proposed: Step = {
+    task: "propose_bill",
+    result: ["Dana Whitcombe", "2026-12-02"],
+    state: "done",
+  };
+  const rejected: Step = {
+    task: "propose_answers",
+    result: ["Mei-Ling Zhao", "2026-12-02"],
+    state: "flagged",
+  };
+  const finalized: Step = {
+    task: "finalize_answers",
+    result: ["<b>Tomas</b> Villaseca", "2026-12-03"],
+    state: "done",
+  };
+  const byHand: Step = {
+    task: "record_by_hand",
+    result: ["Priya Venkat", "2026-12-04"],
+    state: "done",
+  };
+  const approved = run({
+    steps: [...FOUND, proposed],
+    trail: [
+      {
+        occurred_at: "2026-12-01T17:03:11.100000Z",
+        actor_label: "Invoice agent",
+        command_name: "record_vendor_invoice",
+        outcome: "proposed",
+      },
+      {
+        occurred_at: "2026-12-01T17:03:11.200000Z",
+        actor_label: "system",
+        command_name: "log_invoice_coding",
+        outcome: "executed",
+      },
+      {
+        occurred_at: "2026-12-02T09:15:00.000000Z",
+        actor_label: "Dana Whitcombe",
+        command_name: "approve_proposal",
+        outcome: "executed",
+      },
+    ],
+  });
+  const answers = answersRun({ steps: [rejected, finalized] });
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, {
+        items: [
+          listed({ id: APPROVED_ID, detail: proposed }),
+          listed({
+            id: ANSWERS_ID,
+            kind: "questionnaire_draft",
+            agent: LENDER_AGENT,
+            subject: ["Larkmoor Home Loans", "Taylor Homeowners Association"],
+            outcome: "finalized",
+            detail: finalized,
+          }),
+          listed({
+            id: HANDED_ID,
+            outcome: "recorded_by_hand",
+            subject: "Invoice DEMO-0003",
+            detail: byHand,
+          }),
+          listed({
+            id: OLDER_ID,
+            kind: "questionnaire_draft",
+            agent: LENDER_AGENT,
+            subject: ["Larkmoor Home Loans", "Taylor Homeowners Association"],
+            outcome: "finalized",
+            detail: {
+              task: "finalize_answers",
+              result: ["system", "2026-12-03"],
+              state: "done",
+            },
+          }),
+        ],
+        next_cursor: null,
+      }),
+    [RECORDS_ROUTE]: noRecords,
+    [`GET ${runPath(APPROVED_ID)}`]: () => json(200, approved),
+    [`GET ${runPath(ANSWERS_ID)}`]: () => json(200, answers),
+  });
+
+  // The list: under Detail, each step in the words of the run's page.
+  const list = renderAt("/agents", <App />);
+  let main = await screen.findByRole("main");
+  await within(main).findByText("Invoice DEMO-0001");
+  expect(rowsOf(main.querySelector("table.runs")).map((row) => row[3])).toEqual(
+    [
+      "Approved by Dana Whitcombe on Dec 2, 2026",
+      "Finalized by <b>Tomas</b> Villaseca on Dec 3, 2026",
+      "Recorded by hand by Priya Venkat on Dec 4, 2026",
+      "Finalized by the system on Dec 3, 2026",
+    ],
+  );
+  expect(main.querySelector("table.runs b")).toBeNull();
+  list.unmount();
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // A run of the invoice agent: the step that proposes, and the trail.
+  const first = renderAt(`/agents/${APPROVED_ID}`, <App />);
+  main = await screen.findByRole("main");
+  await within(main).findByText("Propose the bill");
+  expect(rowsOf(main.querySelector("table.run-steps")).at(-1)).toEqual([
+    "Done Propose the bill",
+    "Approved by Dana Whitcombe on Dec 2, 2026",
+  ]);
+  expect(
+    rowsOf(main.querySelector("table.audit")).map((row) => row[1]),
+  ).toEqual(["Invoice agent", "system", "Dana Whitcombe"]);
+  first.unmount();
+  cleanup();
+  (await import("../api/client")).queryClient.clear();
+
+  // A run of the lender questionnaire agent: who rejected the draft, and
+  // who finalized.
+  renderAt(`/agents/${ANSWERS_ID}`, <App />);
+  main = await screen.findByRole("main");
+  await within(main).findByText("Finalize the answers");
+  expect(
+    rowsOf(main.querySelector("table.run-steps")).map((row) => row[1]),
+  ).toEqual([
+    "Rejected by Mei-Ling Zhao on Dec 2, 2026",
+    "Finalized by <b>Tomas</b> Villaseca on Dec 3, 2026",
+  ]);
+  expect(main.querySelector("table.run-steps b")).toBeNull();
 });
