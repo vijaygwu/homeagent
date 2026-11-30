@@ -8,7 +8,10 @@
 import type { components } from "../api/schema";
 import { formatCents } from "../money";
 
-type Maker = components["schemas"]["BillActorOut"];
+type Maker = components["schemas"]["ActorOut"];
+// What a packet's content saved of a person: the shape of a bill's actor,
+// with the email the person had when the packet was made.
+type SavedActor = components["schemas"]["BillActorOut"];
 type Method = components["schemas"]["PacketPaymentOut"]["method"];
 
 const MONTH_NAMES = [
@@ -55,8 +58,10 @@ export function amountText(cents: number): string {
 }
 
 /**
- * Who made a packet or reconciled a bank account: a staff member's email,
- * "An agent" for an agent and "The system" for the system actor.
+ * Who made a packet: a staff member's label, the name where one is set and
+ * the email where none is, as the server sent it
+ * (docs/specs/n1-names-and-records.md); "An agent" for an agent and "The
+ * system" for the system actor. The page works no label out.
  */
 export function makerText(maker: Maker): string {
   if (maker.type === "agent") {
@@ -65,8 +70,25 @@ export function makerText(maker: Maker): string {
   if (maker.type === "system") {
     return "The system";
   }
+  // A staff member whose row the server could not find has no label to show.
+  return maker.label ?? "A staff member";
+}
+
+/**
+ * Who reconciled a bank account, as a packet's content saved it: a staff
+ * member's email, "An agent" for an agent and "The system" for the system
+ * actor. A packet shows what it saved, so this line reads as it read when
+ * the packet was made, whatever the person is called today.
+ */
+export function savedActorText(actor: SavedActor): string {
+  if (actor.type === "agent") {
+    return "An agent";
+  }
+  if (actor.type === "system") {
+    return "The system";
+  }
   // A staff member whose email the server could not find has none to show.
-  return maker.email ?? "A staff member";
+  return actor.email ?? "A staff member";
 }
 
 const METHOD_TEXT: Record<Method, string> = {

@@ -13,6 +13,7 @@ import {
   makerText,
   methodText,
   monthInWords,
+  savedActorText,
   utcDay,
 } from "./packetText";
 import packetTextSource from "./packetText.ts?raw";
@@ -577,7 +578,7 @@ test("the cover names the month, the day, the maker, the company and the version
   other.made_by = {
     type: "agent",
     id: "01960000-0000-7000-8000-000000000003",
-    email: null,
+    label: null,
   };
   other.made_at = "2026-01-01T00:00:00.000000Z";
   other.period = {
@@ -609,7 +610,7 @@ test("the cover names the month, the day, the maker, the company and the version
 
   // Made by the system actor.
   const system = sample();
-  system.made_by = { type: "system", id: null, email: null };
+  system.made_by = { type: "system", id: null, label: null };
   renderPacket(system);
   await loaded();
   expect(whole(cover())[3]).toBe("Prepared on 2025-03-05 by The system");
@@ -1136,23 +1137,169 @@ test("packetText writes months, days, amounts, makers and methods, and names no 
   expect(amountText(6281782)).toBe("62,817.82");
 
   expect(
-    makerText({ type: "staff", id: ADMIN.id, email: "manager1@example.com" }),
+    makerText({ type: "staff", id: ADMIN.id, label: "manager1@example.com" }),
   ).toBe("manager1@example.com");
-  expect(makerText({ type: "agent", id: ADMIN.id, email: null })).toBe(
+  expect(makerText({ type: "agent", id: ADMIN.id, label: null })).toBe(
     "An agent",
   );
-  expect(makerText({ type: "system", id: null, email: null })).toBe(
+  expect(makerText({ type: "system", id: null, label: null })).toBe(
     "The system",
   );
-  expect(makerText({ type: "staff", id: ADMIN.id, email: null })).toBe(
+  expect(makerText({ type: "staff", id: ADMIN.id, label: null })).toBe(
     "A staff member",
   );
   // An agent and the system are named by their kind, whatever else the
   // answer holds.
   expect(
-    makerText({ type: "agent", id: ADMIN.id, email: "x@example.com" }),
+    makerText({ type: "agent", id: ADMIN.id, label: "x@example.com" }),
+  ).toBe("An agent");
+
+  // The same five for what a packet's content saved of a person, which
+  // holds an email (docs/specs/n1-names-and-records.md): the function is
+  // the maker's as it was, to the letter.
+  expect(
+    savedActorText({
+      type: "staff",
+      id: ADMIN.id,
+      email: "manager1@example.com",
+    }),
+  ).toBe("manager1@example.com");
+  expect(savedActorText({ type: "agent", id: ADMIN.id, email: null })).toBe(
+    "An agent",
+  );
+  expect(savedActorText({ type: "system", id: null, email: null })).toBe(
+    "The system",
+  );
+  expect(savedActorText({ type: "staff", id: ADMIN.id, email: null })).toBe(
+    "A staff member",
+  );
+  expect(
+    savedActorText({ type: "agent", id: ADMIN.id, email: "x@example.com" }),
   ).toBe("An agent");
 
   expect(methodText("check")).toBe("Check");
   expect(methodText("ach")).toBe("Bank transfer");
+});
+
+// --- Names and records (docs/specs/n1-names-and-records.md) -----------------
+
+/**
+ * The digest of a text, by Node's own hash, reached as
+ * `web/src/styles.test.ts` reaches it: the screens have no types of Node
+ * and take no dependency for it.
+ */
+function digestOf(text: string): string {
+  type Hash = { update(data: string): Hash; digest(encoding: "hex"): string };
+  type Crypto = { createHash(name: "sha256"): Hash };
+  const node = globalThis as unknown as {
+    process: { getBuiltinModule(name: "node:crypto"): Crypto };
+  };
+  return node.process
+    .getBuiltinModule("node:crypto")
+    .createHash("sha256")
+    .update(text)
+    .digest("hex");
+}
+
+/** The lines of the section of the bank reconciliations that say who
+ * reconciled an account. */
+function reconcilerLines(): string[] {
+  return whole(region("Bank reconciliations")).filter(
+    (line): line is string =>
+      typeof line === "string" && line.startsWith("Reconciled on"),
+  );
+}
+
+// protects=N1-42 and N1-13, a packet: its cover shows the maker's label as the answer sends it, the name where the person has one, "A staff member" where a staff member has no label, and the line of each bank account shows who reconciled it as the packet's content saved it, an email address, whatever that person is called on the day the packet is opened;
+// fails_when=the cover reads the maker's `email` and so shows nothing of a name, a staff member with no label reads as nothing or as an agent, the reconciler's line is drawn by the maker's function and so reads "A staff member" for a content that holds an email, the reconciler's line shows the label of today where the content saved an address, or a name is set as HTML;
+// no_claim=requests are stubbed: that the server sends the label of the day the packet is opened, and leaves the content as it was saved, is the server tests'; nothing is laid out.
+test("the cover shows the maker's label, and a reconciler reads as the content saved", async () => {
+  // The maker has a name. The first bank account of the sample was
+  // reconciled by the staff member whose id the maker has here: the cover
+  // reads the name the answer sends, and the reconciler's line the address
+  // the content saved.
+  const named = sample();
+  const [operating, reserve] = named.content.bank_accounts;
+  if (!operating || !reserve) {
+    throw new Error("the sample has two bank accounts");
+  }
+  expect(operating.reconciliation.by).toEqual({
+    type: "staff",
+    id: ADMIN.id,
+    email: "admin@alder.example.com",
+  });
+  named.made_by = { type: "staff", id: ADMIN.id, label: "Morgan Ellery" };
+  const first = renderPacket(named);
+  await loaded();
+  expect(whole(cover())[3]).toBe("Prepared on 2025-03-05 by Morgan Ellery");
+  expect(reconcilerLines()).toEqual([
+    "Reconciled on 2025-03-04 by admin@alder.example.com",
+    "Reconciled on 2025-03-04 by The system",
+  ]);
+  // The address stands on that one line of the page and nowhere else: the
+  // cover shows the label alone.
+  expect(cover().textContent).not.toContain("@");
+  first.unmount();
+  queryClient.clear();
+
+  // A staff member whose row the server did not find has no label, and a
+  // content that saved an agent or a staff member with no email reads so.
+  const bare = sample();
+  bare.made_by = { type: "staff", id: ADMIN.id, label: null };
+  const [first_account, second_account] = bare.content.bank_accounts;
+  if (!first_account || !second_account) {
+    throw new Error("the sample has two bank accounts");
+  }
+  first_account.reconciliation.by = {
+    type: "agent",
+    id: "01960000-0000-7000-8000-000000000003",
+    email: null,
+  };
+  second_account.reconciliation.by = {
+    type: "staff",
+    id: ADMIN.id,
+    email: null,
+  };
+  const second = renderPacket(bare);
+  await loaded();
+  expect(whole(cover())[3]).toBe("Prepared on 2025-03-05 by A staff member");
+  expect(reconcilerLines()).toEqual([
+    "Reconciled on 2025-03-04 by An agent",
+    "Reconciled on 2025-03-04 by A staff member",
+  ]);
+  second.unmount();
+  queryClient.clear();
+
+  // A name is text, whatever it holds.
+  const marked = sample();
+  marked.made_by = { type: "staff", id: ADMIN.id, label: "<b>Dana</b> W" };
+  renderPacket(marked);
+  await loaded();
+  expect(whole(cover())[3]).toBe("Prepared on 2025-03-05 by <b>Dana</b> W");
+  expect(cover().querySelector("b")).toBeNull();
+});
+
+// protects=N1-13, the sample: the tracked sample of a packet of content version 1 holds its maker by `label`, as a packet is now answered, and its `content` is to the character what it is on `main`: the digest below is the SHA-256 of `JSON.stringify` of the `content` of the file as `main` holds it, worked out before the maker's key was changed;
+// fails_when=one character of the sample's `content` changes, a key of what the content saved of a reconciler among them, or the sample's maker still holds `email` or holds another name beside `type`, `id` and `label`;
+// no_claim=the digest is of the content written out again by `JSON.stringify`, so white space of the file outside a text is not held; that the server answers a stored packet with this content is `server/packets/tests/test_api.py`'s.
+test("the sample's content is what it was, and its maker is held by label", () => {
+  const packet = sample();
+  expect(digestOf(JSON.stringify(packet.content))).toBe(
+    "3ef58011405e6162e917a2fb505577fb98ddf8519291c11377e4742f69633038",
+  );
+  expect(packet.made_by).toEqual({
+    type: "staff",
+    id: "01960000-0000-7000-8000-000000000002",
+    label: "manager@alder.example.com",
+  });
+  // What the content saved of a person keeps its shape: an email, and no
+  // label.
+  expect(
+    packet.content.bank_accounts.map((account) =>
+      Object.keys(account.reconciliation.by),
+    ),
+  ).toEqual([
+    ["type", "id", "email"],
+    ["type", "id", "email"],
+  ]);
 });

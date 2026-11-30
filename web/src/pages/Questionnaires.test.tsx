@@ -208,7 +208,7 @@ function sheetOf(
   by: Sheet["finalized_by"] = {
     type: "staff",
     id: staff("manager").id,
-    email: staff("manager").email,
+    label: staff("manager").email,
   },
 ): Sheet {
   return {
@@ -1226,7 +1226,7 @@ test("a draft that is not changed is finalized by approving its proposal", async
         sheetOf(draftAnswers(), {
           type: "staff",
           id: ADMIN.id,
-          email: ADMIN.email,
+          label: ADMIN.email,
         }),
       );
       return executed({ proposal_id: PROPOSAL_ID });
@@ -1780,7 +1780,7 @@ test("a finalized questionnaire takes no change and prints", async () => {
         detail(
           FINALIZED,
           null,
-          sheetOf(answers, { type: "system", id: null, email: null }),
+          sheetOf(answers, { type: "system", id: null, label: null }),
         ),
       ),
   });
@@ -2721,4 +2721,46 @@ test("a questionnaire that is finalized or added says that what waits has change
   expect(
     added.seenAll().filter((request) => request.includes("/api/work/waiting")),
   ).toEqual([]);
+});
+
+// --- Names and records (docs/specs/n1-names-and-records.md) -----------------
+
+// protects=N1-42, an answer sheet: the line that says who finalized shows the label the answer sends, the name where the person has one, and "the system" or "an agent" where the answer holds no label, as before; the line holds no email address beside a name;
+// fails_when=the line reads the finalizer's `email`, which the answer no longer holds, so that a named person reads as "an agent"; a name is set as HTML; or the page writes an address beside the label;
+// no_claim=requests are stubbed: that the server sends the label of the day the sheet is read is the server tests'. A staff member whose row is gone has no label and reads "an agent", as such a person read before this piece: the spec leaves the line's two words as they were.
+test("an answer sheet says who finalized it by the label the answer sends", async () => {
+  const line = () => shown().querySelector(".finalized-line")?.textContent;
+  const cases: [Sheet["finalized_by"], string][] = [
+    [
+      { type: "staff", id: staff("manager").id, label: "Dana Whitcombe" },
+      "Finalized Nov 27, 2026 by Dana Whitcombe",
+    ],
+    [
+      { type: "staff", id: staff("manager").id, label: "<b>Dana</b> W" },
+      "Finalized Nov 27, 2026 by <b>Dana</b> W",
+    ],
+    [
+      { type: "system", id: null, label: null },
+      "Finalized Nov 27, 2026 by the system",
+    ],
+    [
+      { type: "agent", id: staff("manager").id, label: null },
+      "Finalized Nov 27, 2026 by an agent",
+    ],
+  ];
+  for (const [by, words] of cases) {
+    stub({
+      [detailOf(FINALIZED)]: () =>
+        json(200, detail(FINALIZED, null, sheetOf(draftAnswers(), by))),
+    });
+    const view = await open(staff("read_only"), FINALIZED);
+    expect(line(), words).toBe(words);
+    const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+    expect(sheet.querySelector(".finalized-line b"), words).toBeNull();
+    expect(sheet.querySelector(".finalized-line")?.textContent).not.toContain(
+      "@",
+    );
+    view.unmount();
+    queryClient.clear();
+  }
 });
