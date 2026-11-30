@@ -54,10 +54,11 @@ from world.tests.loading import Ran, read_id_map, read_world, run
 
 # The steps a hosted copy had run before this piece, and the list's length
 # today: the two steps of the vendors' records
-# (docs/specs/v2-vendor-records.md) come after this piece's four. Written
-# out here, not taken from the code.
+# (docs/specs/v2-vendor-records.md) come after this piece's four, and the
+# two of the staff's names (docs/specs/n1-names-and-records.md) after
+# those. Written out here, not taken from the code.
 BEFORE = 55
-ALL = 61
+ALL = 63
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -169,24 +170,30 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
 
     # 2. The next release: the whole list on that database. The 55 are
     # found there, but for the matchings; this piece's four steps execute,
-    # and the two of the vendors' records after them.
+    # the two of the vendors' records after them, and the two of the
+    # staff's names last, one command for each line of the file the first
+    # of them wrote.
     ran = load_demo(folder)
     executed = close_desk_commands(folder)
     records = vendor_record_commands(folder)
-    assert gained(ran) == MATCHINGS + executed + records
+    names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
+    assert names > 0
+    assert gained(ran) == MATCHINGS + executed + records + names
     lines = ran.output.splitlines()
-    assert lines[-7:-3] == [
+    assert lines[-9:-5] == [
         f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
         f"{' '.join(arguments)}"
         for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
     ]
-    assert lines[-3:-1] == [
+    assert lines[-5:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step 62 (build_staff_names) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_staff_names) of {ALL}: --dir {folder}",
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + executed + records} audit entries"
+        f"{MATCHINGS + executed + records + names} audit entries"
     )
     # The month waits: one preparation, its seven steps proposed in order
     # by the close agent, and nothing of the close carried out.

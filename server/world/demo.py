@@ -2,8 +2,8 @@
 `make check` leave it, then the fiscal year 2025 of a second association
 and one board packet, then two lender questionnaires, then two drafted
 board reports, then a month of a third association that waits at the close
-desk, then what is on file for every vendor, and how a load on a new disk
-finds its company again.
+desk, then what is on file for every vendor, then the names of its staff,
+and how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -32,6 +32,12 @@ And after them the two commands of scripts/check_vendor_records.sh
 the world, a tax form, insurance certificates and licenses, which fails
 unless the file is the pinned one, and each line is recorded as the system
 actor. They post nothing into any books.
+And after them the two commands of scripts/check_staff_names.sh
+(docs/specs/n1-names-and-records.md): the staff's names are written beside
+the world, a made-up name for each staff member but the read-only one,
+which fails unless the file is the pinned one, and each name is set with
+`set_staff_name` as the system actor. The staff are still made with no
+name, by the loader's step, as they were.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -42,8 +48,9 @@ closed month.
 that holds the demo they load nothing: every command of the loader, the
 replays, the adoptions of the budgets, the opening and the closing of the
 year, the making of the packet, the recording of the documents and of the
-vendors' records and the taking in of the questionnaires is a replay,
-whatever a visitor has recorded for a vendor since, and a questionnaire that has
+vendors' records, the setting of the staff's names and the taking in of
+the questionnaires is a replay, whatever a visitor has recorded for a
+vendor or called a staff member since, and a questionnaire that has
 a draft or an answer sheet is not drafted again, whatever a visitor has
 done with it; and a month that has a draft of its report is left as it is,
 as is one a visitor has made a packet of; and a month whose prepared steps
@@ -90,6 +97,7 @@ from world.loader import (
     write_json,
 )
 from world.replay import REPLAY_REPORT_FILE
+from world.staff_names import REPORT_FILE as STAFF_NAMES_REPORT_FILE
 from world.vendor_records import REPORT_FILE as VENDOR_RECORDS_REPORT_FILE
 
 # Where the release job writes the world: inside the image, on a disk that
@@ -240,6 +248,12 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # Five vendors are not in good standing on 2026-12-15.
     DemoStep("build_vendor_records"),
     DemoStep("load_vendor_records", report=VENDOR_RECORDS_REPORT_FILE),
+    # What the staff are called: a made-up name for each staff member of
+    # the world but the read-only one, written beside the world, which
+    # fails unless the file is the pinned one, and set name by name as the
+    # system actor. A name a visitor has changed since is left as it is.
+    DemoStep("build_staff_names"),
+    DemoStep("load_staff_names", report=STAFF_NAMES_REPORT_FILE),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

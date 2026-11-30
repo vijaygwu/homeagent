@@ -54,11 +54,12 @@ FINALIZE = "finalize_lender_questionnaire"
 # piece's step, and the list's length today: the two steps of the drafted
 # board reports (docs/specs/m4-4-board-report-agent.md) come after it,
 # after those the four of the close desk
-# (docs/specs/m4-5-1-close-desk.md), and after those the two of the
-# vendors' records (docs/specs/v2-vendor-records.md).
+# (docs/specs/m4-5-1-close-desk.md), after those the two of the vendors'
+# records (docs/specs/v2-vendor-records.md), and after those the two of
+# the staff's names (docs/specs/n1-names-and-records.md).
 BEFORE = 52
 PLACE = 53
-ALL = 61
+ALL = 63
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -285,18 +286,23 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # 2. The next release: the whole list on that database. The 52 are
     # found there, but for the matchings; this piece's step executes, the
     # two steps of the drafted board reports after it, the four of the
-    # close desk after those, and the two of the vendors' records last.
+    # close desk after those, the two of the vendors' records after those,
+    # and the two of the staff's names last, one command for each line of
+    # the file the first of them wrote.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
-    assert gained(ran) == MATCHINGS + SEEDED + REPORTS + close_desk + records
+    names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
+    assert names > 0
+    assert gained(ran) == (MATCHINGS + SEEDED + REPORTS + close_desk + records + names)
     # The step is the 53rd, the two after it are the board reports', the
     # four after those the close desk's, the two after those the vendors'
-    # records', and the load says so.
-    assert ran.output.splitlines()[-10] == (
+    # records', the two after those the staff's names', and the load says
+    # so.
+    assert ran.output.splitlines()[-12] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-9:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-11:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
@@ -304,11 +310,13 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 5} (import_statements)",
         f"load_demo: step {PLACE + 6} (seed_close_desk)",
         f"load_demo: step {PLACE + 7} (build_vendor_records)",
-        f"load_demo: step {ALL} (load_vendor_records)",
+        f"load_demo: step {PLACE + 8} (load_vendor_records)",
+        f"load_demo: step {PLACE + 9} (build_staff_names)",
+        f"load_demo: step {ALL} (load_staff_names)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + SEEDED + REPORTS + close_desk + records} audit entries"
+        f"{MATCHINGS + SEEDED + REPORTS + close_desk + records + names} audit entries"
     )
     first, second = assert_seeded(folder)
     assert sorted(

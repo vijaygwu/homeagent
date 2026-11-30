@@ -36,9 +36,11 @@ from world.tests.test_load_demo import expected_steps
 from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 
 # The steps a hosted copy had run before this piece, and the list's length
-# with it. Written out here, not taken from the code.
+# today: the two steps of the staff's names
+# (docs/specs/n1-names-and-records.md) come after this piece's two.
+# Written out here, not taken from the code.
 BEFORE = 59
-ALL = 61
+ALL = 63
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -89,8 +91,8 @@ def test_the_two_steps_are_the_demos_last() -> None:
     """protects=a copy that holds what the first 59 steps loaded gains the
     vendors' records at its next load, since the two steps come after;
     fails_when=the two steps are missing, stand before the close desk's
-    four or anywhere but last, one of the 59 before them is changed, moved
-    or renumbered, or the second writes no report;
+    four or anywhere but directly after them, one of the 59 before them is
+    changed, moved or renumbered, or the second writes no report;
     no_claim=the list alone: the test below runs it.
     """
     folder = Path("/repo/var/world/seed-1-full")
@@ -99,9 +101,12 @@ def test_the_two_steps_are_the_demos_last() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
+    # The two steps of the staff's names stand after this piece's two.
     assert lines[BEFORE:] == [
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
+        ("build_staff_names", ["--dir", str(folder)], None),
+        ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
     ]
     assert REPORT_FILE == "vendor-records-report.json"
     # The 59 before them are as they were, the close desk's four the 56th
@@ -156,18 +161,23 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
 
     # 2. The next release: the whole list on that database. The 59 are
     # found there, but for the matchings; the two steps execute one
-    # command for each line of the file the first of them wrote.
+    # command for each line of the file the first of them wrote, and the
+    # two of the staff's names after them one for each line of theirs.
     ran = load_demo(folder)
     lines: list[Json] = [
         json.loads(line)
         for line in (folder / VENDOR_RECORDS_FILE).read_bytes().splitlines()
     ]
     assert len(lines) > 90
-    assert gained(ran) == MATCHINGS + len(lines)
+    names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
+    assert names > 0
+    assert gained(ran) == MATCHINGS + len(lines) + names
     said = ran.output.splitlines()
-    assert said[-3:-1] == [
+    assert said[-5:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step 62 (build_staff_names) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_staff_names) of {ALL}: --dir {folder}",
     ]
     report = read_json(folder / REPORT_FILE)
     assert (report["commands_issued"], report["commands_executed"]) == (

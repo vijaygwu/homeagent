@@ -1,0 +1,233 @@
+"""The demo's two steps of the staff's names, with real commands, on the
+world of seed 1 at the small scale (N1-19 of
+docs/specs/n1-names-and-records.md; hosting rule 4 of CLAUDE.md).
+
+A hosted copy holds what the first 61 steps loaded. Its next release runs
+the whole list on that database: the 61 are found there, and the two steps
+of the staff's names execute: the file is written beside the world and
+each of its names is set as the system actor. Every release after that
+runs the two again, on a database where visitors have changed names, and
+they must then end well: a release that fails is a deploy that fails.
+
+Nothing is stubbed. Two things differ from a host. The scale: `DEMO_STEPS`
+of the command's module is put in place with `--scale small` in its first
+step, as server/world/tests/test_vendor_records_demo.py does. And the
+small scale's staff: its two members both have a name in the table, so the
+full scale's read-only member, whom the table leaves with none, is added
+to the scale for the length of the test, and step 1 then writes a world of
+three staff members. scripts/check_prod.sh runs the full world in the
+image a host runs.
+"""
+
+import dataclasses
+import json
+import re
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+
+from accounts.models import StaffUser
+from conftest import PASSWORD, executed, staff_actor
+from tenancy.context import set_company
+from world import demo, params
+from world.management.commands import load_demo as command
+from world.staff_names import REPORT_FILE, STAFF_NAMES_FILE
+from world.tests.loading import Json, Ran, read_id_map, read_json, read_world, run
+from world.tests.test_load_demo import expected_steps
+
+# The steps a hosted copy had run before this piece, and the list's length
+# with it. Written out here, not taken from the code.
+BEFORE = 61
+ALL = 63
+# What a whole load executes after the first, apart from the steps: the two
+# matchings of each of the fourteen reconciled months, once more.
+MATCHINGS = 28
+# The full scale's read-only member, as world/params.py writes them.
+READ_ONLY = ("staff-readonly", "readonly@example.com", "read_only")
+COMMAND = "set_staff_name"
+
+GAINED = re.compile(r"; the company gained (\d+) audit entries$")
+
+
+@pytest.fixture
+def small_demo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The demo's own steps, with the small scale in the first: step 1 then
+    generates the world of seed 1 at the small scale, to whose staff the
+    read-only member is added here. The staff password is set as the
+    loader reads it."""
+    monkeypatch.setenv("HA_STAFF_PASSWORD", PASSWORD)
+    small = params.SCALES["small"]
+    assert READ_ONLY in params.SCALES["full"].staff
+    assert READ_ONLY not in small.staff
+    monkeypatch.setitem(
+        params.SCALES,
+        "small",
+        dataclasses.replace(small, staff=(*small.staff, READ_ONLY)),
+    )
+    first = demo.DEMO_STEPS[0]
+    assert first.command == "generate_world"
+    assert first.arguments == ("--seed", "1", "--scale", "full", "--out", demo.FOLDER)
+    as_small = dataclasses.replace(
+        first, arguments=("--seed", "1", "--scale", "small", "--out", demo.FOLDER)
+    )
+    monkeypatch.setattr(command, "DEMO_STEPS", (as_small, *demo.DEMO_STEPS[1:]))
+
+
+def load_demo(folder: Path, *flags: str) -> Ran:
+    """Run `load_demo` on `folder`, as `manage.py` does."""
+    return run("load_demo", folder, *flags)
+
+
+def gained(ran: Ran) -> int:
+    """How many audit entries a load that ended well said its company
+    gained."""
+    assert ran.exit_code == 0, ran.output
+    found = GAINED.search(ran.output.splitlines()[-1])
+    assert found is not None, ran.output
+    return int(found.group(1))
+
+
+def names(company_id: UUID, ids: Json) -> dict[str, str | None]:
+    """What each staff member of the world is called in the database, by
+    staff key."""
+    set_company(company_id)
+    stored = {
+        str(staff_id): name
+        for staff_id, name in StaffUser.objects.values_list("id", "name")
+    }
+    return {key: stored[staff_id] for key, staff_id in ids["staff"].items()}
+
+
+def test_the_two_steps_are_the_demos_last() -> None:
+    """protects=a copy that holds what the first 61 steps loaded gains the
+    staff's names at its next load, since the two steps come after;
+    fails_when=the two steps are missing, stand before the vendors'
+    records' two or anywhere but last, one of the 61 before them is
+    changed, moved or renumbered, or the second writes no report;
+    no_claim=the list alone: the test below runs it.
+    """
+    folder = Path("/repo/var/world/seed-1-full")
+    assert len(demo.DEMO_STEPS) == ALL
+    lines = [
+        (step.command, step.command_line(folder, expect_replay=False), step.report)
+        for step in demo.DEMO_STEPS
+    ]
+    assert lines[BEFORE:] == [
+        ("build_staff_names", ["--dir", str(folder)], None),
+        ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
+    ]
+    assert REPORT_FILE == "staff-names-report.json"
+    # The 61 before them are as they were, the vendors' records' two the
+    # 60th and the 61st.
+    assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
+        expected_steps(folder)[:BEFORE]
+    )
+    assert [name for name, _, _ in lines[BEFORE - 2 : BEFORE]] == [
+        "build_vendor_records",
+        "load_vendor_records",
+    ]
+    assert not any(step.takes_expect_replay for step in demo.DEMO_STEPS[BEFORE:])
+    # Neither step is given an association, a month or a day.
+    for step in demo.DEMO_STEPS[BEFORE:]:
+        assert step.arguments == ("--dir", demo.FOLDER)
+
+
+@pytest.mark.django_db
+def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
+    tmp_path: Path, small_demo: None
+) -> None:
+    """protects=a hosted copy that holds what the first 61 steps loaded
+    gains the staff's names at its next load, once; and no release after
+    that fails at the two steps, or sets a name, because of what a visitor
+    called a staff member;
+    fails_when=the two steps fail on the 61's database, execute another
+    number of commands than the file has lines, execute anything at a
+    later load, or a whole load exits other than 0 or sets a name where a
+    visitor has changed one name, removed one and named the member who had
+    none, or one of the visitor's three is gone;
+    no_claim=seed 1 at the small scale with the read-only member added to
+    its staff, in one process; the full world, a new process and a new
+    disk for each load are scripts/check_prod.sh's; the visitor is the
+    world's admin, and the command is called as the page calls it, not
+    through a browser.
+    """
+    folder = tmp_path / "world"
+
+    # 1. What a hosted copy holds today: the first 61 steps and nothing
+    # more. No file of the names, and nobody has one.
+    ran = load_demo(folder, "--steps", str(BEFORE))
+    assert ran.exit_code == 0, ran.output
+    assert ran.output.splitlines()[-1].startswith(
+        f"load_demo: the first {BEFORE} of {ALL} steps ran; "
+    )
+    world, ids = read_world(folder), read_id_map(folder)
+    assert (world["seed"], world["scale"]) == (1, "small")
+    assert [member["key"] for member in world["staff"]] == [
+        "staff-admin",
+        "staff-manager-1",
+        "staff-readonly",
+    ]
+    company_id = UUID(ids["company"])
+    assert not (folder / STAFF_NAMES_FILE).exists()
+    nobody = {"staff-admin": None, "staff-manager-1": None, "staff-readonly": None}
+    assert names(company_id, ids) == nobody
+
+    # 2. The next release: the whole list on that database. The 61 are
+    # found there, but for the matchings; the two steps execute one
+    # command for each line of the file the first of them wrote.
+    ran = load_demo(folder)
+    lines: list[Json] = [
+        json.loads(line)
+        for line in (folder / STAFF_NAMES_FILE).read_bytes().splitlines()
+    ]
+    assert lines == [
+        {"key": "staff-admin", "name": "Morgan Ellery"},
+        {"key": "staff-manager-1", "name": "Dana Whitcombe"},
+    ]
+    assert gained(ran) == MATCHINGS + len(lines)
+    said = ran.output.splitlines()
+    assert said[-3:-1] == [
+        f"load_demo: step 62 (build_staff_names) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_staff_names) of {ALL}: --dir {folder}",
+    ]
+    report = read_json(folder / REPORT_FILE)
+    assert (report["commands_issued"], report["commands_executed"]) == (
+        len(lines),
+        len(lines),
+    )
+    loaded = {
+        "staff-admin": "Morgan Ellery",
+        "staff-manager-1": "Dana Whitcombe",
+        "staff-readonly": None,
+    }
+    assert names(company_id, ids) == loaded
+    assert run("verify_staff_names", folder).exit_code == 0
+
+    # 3. The release after that executes nothing at all.
+    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    assert names(company_id, ids) == loaded
+    assert run("verify_staff_names", folder, "--expect-replay").exit_code == 0
+
+    # 4. What a visitor may have done before a release: changed one name,
+    # removed one, and named the member who had none.
+    set_company(company_id)
+    admin = staff_actor(UUID(ids["staff"]["staff-admin"]))
+    visited = {
+        "staff-admin": "Jordan Ellery",
+        "staff-manager-1": None,
+        "staff-readonly": "Avery Quillfeather",
+    }
+    for key, name in visited.items():
+        executed(COMMAND, {"staff_user_id": ids["staff"][key], "name": name}, admin)
+    assert names(company_id, ids) == visited
+
+    # A whole load ends well and executes none, and the visitor's three
+    # are there.
+    assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
+    assert names(company_id, ids) == visited
+    # The check of the world's own names fails then, by design: it is no
+    # step of the demo.
+    ran = run("verify_staff_names", folder)
+    assert ran.exit_code == 1
+    assert "3 problems" in ran.output
