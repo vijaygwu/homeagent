@@ -28,5 +28,9 @@ def utc_day(moment: datetime.datetime) -> datetime.date:
 
 
 # Imported after the two helpers, which the command modules take from here.
-for _module in ("review_bank_reconciliation",):
+for _module in (
+    "record_packet_given",
+    "record_packet_ratified",
+    "review_bank_reconciliation",
+):
     import_module(f"{__name__}.{_module}")
