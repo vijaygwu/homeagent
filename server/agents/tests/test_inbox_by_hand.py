@@ -12,6 +12,7 @@ the other tests of the inbox's next step build their emails with.
 """
 
 import ast
+import hashlib
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -50,6 +51,7 @@ from agents.models import (
 from agents.tests.support import DESCRIPTION, Inbox, manage
 from conftest import PASSWORD, executed, run_command, staff_actor
 from ledger import checks
+from ledger.commands.record_vendor_invoice import RecordVendorInvoicePayload
 from ledger.models import JournalEntry, JournalLine, VendorBill
 from ledger.tests.books import run_sql
 from tenancy.context import set_company
@@ -1375,3 +1377,38 @@ def test_no_other_code_of_the_piece_reads_a_stored_result() -> None:
     assert (SERVER / "agents" / "handling.py").read_text().count(
         "CommandResult.objects"
     ) == 1
+
+
+# --- The ledger's command, as it was ------------------------------------------------
+
+# The SHA-256 of `server/ledger/commands/record_vendor_invoice.py` on the
+# commit this piece was cut from, `fe54147`.
+LEDGERS_COMMAND_SHA256 = (
+    "c28ce523bb60b0270482375ed19d443bfe4d49c8f0beb2d3f121320332f6a5b4"
+)
+
+
+def test_the_ledgers_command_is_as_it_was() -> None:
+    """protects=I2-38 and the money path: the inbox's next step records a
+    bill with the ledger's own command and changed nothing of it;
+    fails_when=one character of
+    `server/ledger/commands/record_vendor_invoice.py` differs from the file
+    this piece met, as a field for the email, a check of the email's
+    status or a look at a vendor's record would; or its payload holds
+    another field than the seven it held;
+    no_claim=the file alone, by its digest: what it calls is held by the
+    tests of the ledger, and by the branch's diff in the progress file. A
+    later piece that changes the command by its own spec brings the digest
+    to the change and says so.
+    """
+    command = SERVER / "ledger" / "commands" / "record_vendor_invoice.py"
+    assert hashlib.sha256(command.read_bytes()).hexdigest() == LEDGERS_COMMAND_SHA256
+    assert list(RecordVendorInvoicePayload.model_fields) == [
+        "association_id",
+        "vendor_id",
+        "invoice_number",
+        "invoice_date",
+        "amount_cents",
+        "expense_account_id",
+        "description",
+    ]
