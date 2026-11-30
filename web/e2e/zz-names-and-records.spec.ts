@@ -740,6 +740,9 @@ test("a press on Download CSV saves the manager's entries of the log, made in th
     expect(row.datetime, `row ${place}`).toBe(entry.occurred_at);
     // The time is the title of the row's time element.
     expect(row.title, `row ${place}`).toBe(utcToTheSecond(entry.occurred_at));
+    // The address of the file's own column is the text under the label,
+    // or the label itself for a person with no name.
+    expect(row.address ?? row.actor, `row ${place}`).toBe(entry.actor_email);
     const thing = entry.thing;
     wanted.push([
       utcToTheSecond(entry.occurred_at),
