@@ -162,6 +162,7 @@ test("the generated schema holds the shapes this piece sends", () => {
     "association",
     "count",
     "date",
+    "due",
     "period",
     "reason",
     "reconciliation",

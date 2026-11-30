@@ -1,7 +1,13 @@
 // A day and a month in words (docs/specs/u2-bills-and-trial-balance.md,
 // U2-10).
 import { expect, test } from "vitest";
-import { dayInFull, dayInWords, daysBetween, monthInWords } from "./dates";
+import {
+  dayInFull,
+  dayInWords,
+  daysBetween,
+  monthInWords,
+  termsInWords,
+} from "./dates";
 import datesSource from "./dates.ts?raw";
 import { monthInWords as packetMonthInWords } from "./pages/packetText";
 
@@ -150,4 +156,76 @@ test("the days between two days are counted from their texts", () => {
     expect(daysBetween(text, "2025-02-28"), text).toBeNull();
     expect(daysBetween("2025-02-28", text), text).toBeNull();
   }
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-28) ------------------
+
+// protects=W1-28: a bill's terms are written from the days from its invoice day to its due day and from whether that day is stored: "Net 15" and "Due on receipt" for a stored day, the same words with ", the default" for a day nobody gave, and nothing where the days are below zero or not known; the days are those `daysBetween` counts from the two texts;
+// fails_when=", the default" is left off an assumed day or written on a stored one, every bill reads "Net 30, the default" whatever its days, a stored day of no days reads "Net 0", a number below zero or a null is given words, or the file comes to build a calendar object;
+// no_claim=which bills hold a stored day is the server's; where the words stand on a page is each page's own test; a number that is no whole number is not handed in by any page.
+test("a bill's terms are written from its days and from whether its day is stored", () => {
+  // A stored day: the number of days, and for none "Due on receipt".
+  expect(termsInWords(30, true)).toBe("Net 30");
+  expect(termsInWords(15, true)).toBe("Net 15");
+  expect(termsInWords(1, true)).toBe("Net 1");
+  expect(termsInWords(0, true)).toBe("Due on receipt");
+
+  // A day that is assumed says so: the words a stored day of that many
+  // days has, a comma and "the default".
+  expect(termsInWords(30, false)).toBe("Net 30, the default");
+  expect(termsInWords(45, false)).toBe("Net 45, the default");
+  expect(termsInWords(0, false)).toBe("Due on receipt, the default");
+
+  // A stored day never says "the default", whatever its days, and an
+  // assumed one always does.
+  for (const days of [0, 1, 15, 29, 30, 31, 45, 365]) {
+    expect(termsInWords(days, true), String(days)).not.toContain("default");
+    expect(termsInWords(days, false), String(days)).toBe(
+      `${termsInWords(days, true)}, the default`,
+    );
+  }
+  // The number written is the number handed in, and no other.
+  expect(termsInWords(29, false)).toBe("Net 29, the default");
+  expect(termsInWords(31, true)).toBe("Net 31");
+
+  // Below zero, and null, which is what `daysBetween` gives a text that
+  // is no day: no words at all, stored or assumed.
+  for (const stored of [true, false]) {
+    expect(termsInWords(-1, stored)).toBeNull();
+    expect(termsInWords(-30, stored)).toBeNull();
+    expect(termsInWords(null, stored)).toBeNull();
+    expect(termsInWords(daysBetween("2025-02-31x", "2025-03-01"), stored)).toBe(
+      null,
+    );
+    expect(termsInWords(daysBetween("2025-03-01", ""), stored)).toBeNull();
+  }
+
+  // The days a page hands in are those `daysBetween` counts from a bill's
+  // two days: across a month's end, and across a leap day.
+  expect(termsInWords(daysBetween("2025-01-20", "2025-02-19"), false)).toBe(
+    "Net 30, the default",
+  );
+  expect(termsInWords(daysBetween("2025-01-20", "2025-02-04"), true)).toBe(
+    "Net 15",
+  );
+  // February 2024 has 29 days: thirty days from Feb 15 end on Mar 16.
+  expect(termsInWords(daysBetween("2024-02-15", "2024-03-16"), false)).toBe(
+    "Net 30, the default",
+  );
+  // And 2025 has none: thirty days from Feb 15 end on Mar 17.
+  expect(termsInWords(daysBetween("2025-02-15", "2025-03-17"), true)).toBe(
+    "Net 30",
+  );
+  expect(termsInWords(daysBetween("2025-03-10", "2025-03-10"), true)).toBe(
+    "Due on receipt",
+  );
+  // A due day before the invoice day has no terms.
+  expect(termsInWords(daysBetween("2025-03-10", "2025-03-09"), true)).toBe(
+    null,
+  );
+
+  // The file still reads text alone.
+  expect(datesSource).toContain("termsInWords");
+  expect(datesSource).not.toMatch(/\bDate\b/);
+  expect(datesSource).not.toMatch(/Intl|toLocale/);
 });
