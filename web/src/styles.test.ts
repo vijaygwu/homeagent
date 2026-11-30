@@ -2269,7 +2269,7 @@ test("an agent's card is a card on a screen and none on paper, the staff's form 
     NAMES_A_NAMES_AND_RECORDS_CLASS.test(selector),
   );
 
-  // Every rule of the piece, in the style sheet's order: twenty-nine
+  // Every rule of the piece, in the style sheet's order: thirty
   // selectors on a screen of any width, three in the block for paper, and
   // none in a block for a small window.
   expect(ofThePiece.map(({ query, selector }) => [query, selector])).toEqual([
@@ -2277,6 +2277,7 @@ test("an agent's card is a card on a screen and none on paper, the staff's form 
     ["", ".staff-page .staff-note"],
     ["", ".staff .staff-no-name"],
     ["", ".staff .staff-change"],
+    ["", ".staff th:last-child"],
     ["", ".staff-card .staff-form"],
     ["", ".staff-card .staff-form h2"],
     ["", ".staff-card .staff-form label"],
@@ -2423,6 +2424,12 @@ test("an agent's card is a card on a screen and none on paper, the staff's form 
   // "No name set" is quiet words, and no more.
   expect([...ruleOf(".staff .staff-no-name")]).toEqual([
     ["color", "var(--muted)"],
+  ]);
+  // The heading that is hidden from sight is held by its own cell, so
+  // that it moves with the table inside the card and the page does not go
+  // sideways after it: a browser file holds that at 390 wide.
+  expect([...ruleOf(".staff th:last-child")]).toEqual([
+    ["position", "relative"],
   ]);
 
   // An actor's address under the label: what a command's name as stored

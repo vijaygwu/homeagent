@@ -3527,6 +3527,16 @@ h1 + .list-note {
   white-space: nowrap;
 }
 
+/* The last column's heading is hidden from sight, and words that are
+   hidden so stand apart from the page's flow. Their own cell holds them,
+   so that they move with the table inside its card: held by nothing, they
+   stood where the heading stands in the whole table, and where the table
+   is wider than a small window the page itself went sideways after
+   them. */
+.staff th:last-child {
+  position: relative;
+}
+
 /* The form that names a person stands in the card, under the table and
    off from it by a line. */
 .staff-card .staff-form {
