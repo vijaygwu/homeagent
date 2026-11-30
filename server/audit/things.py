@@ -624,7 +624,10 @@ def _receive_invoice_email(call: Call, rows: _Rows) -> Thing:
     )
 
 
-def _log_invoice_coding(call: Call, rows: _Rows) -> Thing:
+def _an_email(call: Call, rows: _Rows) -> Thing:
+    """The email the payload names as `email_id`, read: its subject. For
+    two emails a person called different it is the one that was open; the
+    other's id stays in the payload."""
     email_id = _id(call.payload, "email_id")
     email = rows.row("email", email_id)
     if email is None:
@@ -767,7 +770,10 @@ RULES: dict[str, Rule] = {
     "finalize_lender_questionnaire": _a_questionnaire,
     "log_questionnaire_draft": _a_questionnaire,
     "receive_invoice_email": _receive_invoice_email,
-    "log_invoice_coding": _log_invoice_coding,
+    "log_invoice_coding": _an_email,
+    "mark_email_recorded": _an_email,
+    "mark_email_set_aside": _an_email,
+    "mark_emails_different": _an_email,
     "create_vendor": _create_vendor,
     "update_vendor": _a_vendor,
     "record_vendor_tax_form": _a_vendor,

@@ -3,9 +3,15 @@ one email with what the agent made of it; and for the runs of an agent: the
 list of them, and one run with its steps and its trail. Nothing here
 changes a row.
 
-An email's status is worked out, not stored: `new` with no coding,
-`needs_person`, or the status of its proposal, `proposed` while that is
-pending, then `approved` or `rejected`.
+An email's status is worked out, not stored: what a person did with the
+email, `recorded_by_hand` or `set_aside`, where a person finished it; and
+otherwise `new` with no coding, `needs_person`, or the status of its
+proposal, `proposed` while that is pending, then `approved` or `rejected`.
+
+And one read endpoint for the form that records an email's bill by hand:
+the associations that have a ledger, with their funds and expense
+accounts, and the active vendors, each with its standing on the day the
+request hands in (docs/specs/i2-a-next-step-in-the-inbox.md).
 
 And read endpoints for the lender questionnaires: the questionnaires that
 were taken in, one questionnaire with its draft and its answer sheet, and
@@ -22,7 +28,8 @@ now, and whether the month's figures have changed since the draft.
 
 import datetime
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -33,10 +40,13 @@ from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
 from actions.api import ProposedByOut
 from actions.models import Agent, Proposal
-from agents import papers
+from actions.registry import IsoDate
+from agents import duplicates, handling, papers
 from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
 from agents.models import (
+    HANDLING_KINDS,
     BoardReportDraft,
+    EmailHandling,
     InboundEmail,
     InvoiceCoding,
     LenderQuestionnaire,
@@ -55,22 +65,40 @@ from audit.api import (
 )
 from audit.models import AuditEntry
 from documents.models import Document
-from ledger.api import AssociationRef, DetailOut
-from ledger.models import Account, Fund, Period
+from ledger.api import AssociationRef, DetailOut, VendorStandingOut, standing_out
+from ledger.models import Account, Fund, Period, VendorBill
 from packets.content import PacketContentError
 from packets.models import BoardPacket
 from tenancy.models import Association, Unit, Vendor
+from vendors import standing
 
 router = Router()
 
 _NOT_FOUND = {"detail": "not found"}
 
-EmailStatus = Literal["new", "proposed", "needs_person", "approved", "rejected"]
+# The last two are what a person did with an email, the kinds of a row of
+# `email_handling` (docs/specs/i2-a-next-step-in-the-inbox.md).
+EmailStatus = Literal[
+    "new",
+    "proposed",
+    "needs_person",
+    "approved",
+    "rejected",
+    "recorded_by_hand",
+    "set_aside",
+]
 # What the list of the emails may be asked for: a status, or `waiting`, the
 # emails that are not finished. `waiting` is no status of an email: no
 # answer holds it (docs/specs/u4-what-waits-first.md).
 EmailListStatus = Literal[
-    "new", "proposed", "needs_person", "approved", "rejected", "waiting"
+    "new",
+    "proposed",
+    "needs_person",
+    "approved",
+    "rejected",
+    "recorded_by_hand",
+    "set_aside",
+    "waiting",
 ]
 # The statuses of an email that is not finished. An approved or a rejected
 # one is finished. Nothing codes a new email by itself, so a new one waits
@@ -98,6 +126,18 @@ class InvoiceNamedOut(Schema):
     name: str
 
 
+class PossibleDuplicateOut(Schema):
+    """Another email of the company that the one rule of
+    `agents/duplicates.py` gives as a pair of this one: the same sender's
+    address and the same invoice number. The rule finds that two things
+    are equal, and does not say that the two are one invoice."""
+
+    id: UUID
+    received_date: datetime.date
+    subject: str
+    status: EmailStatus
+
+
 class InvoiceEmailOut(Schema):
     id: UUID
     received_date: datetime.date
@@ -106,13 +146,19 @@ class InvoiceEmailOut(Schema):
     status: EmailStatus
     # What the agent found, read from the proposal the email's coding
     # names, whatever became of that proposal: the association it placed
-    # the email in, the vendor it matched and the amount it read. Null for
-    # an email whose coding names no proposal, and for one with no coding.
+    # the email in, the vendor it matched and the amount it read. For an
+    # email a person recorded by hand, those of the bill its handling
+    # names. Null for an email whose coding names no proposal and for one
+    # with no coding, where no handling names a bill.
     association: InvoiceNamedOut | None
     vendor: InvoiceNamedOut | None
     amount_cents: int | None
-    # Why the email needs a person: the coding's own reason, or null.
+    # Why the email needs a person: the coding's own reason, or null. Null
+    # for an email a person finished: its row says what a person did.
     reason: str | None
+    # The other emails the rule of a possible duplicate gives, oldest
+    # first by the time each was taken in, and then by id.
+    possible_duplicates: list[PossibleDuplicateOut]
 
 
 class InvoiceEmailPage(Schema):
@@ -150,6 +196,46 @@ class InvoiceCodingOut(Schema):
     proposal: InvoiceProposalOut | None
 
 
+class InvoiceBillOut(Schema):
+    """A bill an email led to, as the ledger holds it, with its rows
+    turned into names. It carries no state and no standing: a bill's state
+    has one rule in the ledger, and the inbox shows none."""
+
+    id: UUID
+    association: InvoiceNamedOut
+    vendor: InvoiceNamedOut
+    account: InvoiceCodedOut
+    fund: InvoiceCodedOut
+    invoice_number: str
+    invoice_date: datetime.date
+    amount_cents: int
+    description: str
+
+
+class InvoiceHandlingOut(Schema):
+    """What a person did with an email: its row of `email_handling`."""
+
+    kind: Literal["recorded_by_hand", "set_aside"]
+    # Set exactly when the kind is `set_aside`.
+    reason: Literal["not_invoice", "duplicate", "wrong_company", "other"] | None
+    # Set exactly when the reason is `other`.
+    note: str | None
+    # The email address of the staff member who did it.
+    by: str
+    # ISO 8601 in UTC with six microsecond digits.
+    at: str
+    # The bill the row names: set exactly when the kind is
+    # `recorded_by_hand`.
+    bill: InvoiceBillOut | None
+
+
+class DuplicateDetailOut(Schema):
+    """A possible duplicate of an opened email, and the bill it led to."""
+
+    email: PossibleDuplicateOut
+    bill: InvoiceBillOut | None
+
+
 class InvoiceEmailDetailOut(Schema):
     id: UUID
     received_date: datetime.date
@@ -158,15 +244,34 @@ class InvoiceEmailDetailOut(Schema):
     body: str
     status: EmailStatus
     coding: InvoiceCodingOut | None
+    # The key under which the page sends the ledger's own command for a
+    # bill a person records from this email by hand. It is made here, from
+    # the email's id, and the page sends what it was given.
+    bill_key: str
+    handling: InvoiceHandlingOut | None
+    # The bill that stands under the email's key where no handling names
+    # it: a person recorded it, and the email does not name it yet.
+    unlinked_bill: InvoiceBillOut | None
+    # For each of the emails a row of the list gives as
+    # `possible_duplicates`, in that order, the email and the bill it led
+    # to.
+    duplicate_details: list[DuplicateDetailOut]
 
 
-def email_status(coding_outcome: str | None, proposal_status: str | None) -> str:
-    """An email's status, from the outcome of its coding, or None when it
-    has none, and the status of that coding's proposal, or None when it has
-    none: `new` with no coding, `needs_person`, or the status of its
-    proposal. The inbox, the runs of the invoice agent and the work items
-    of docs/specs/m2-2-work-in-view.md all read an email's status from
+def email_status(
+    handling: str | None, coding_outcome: str | None, proposal_status: str | None
+) -> str:
+    """An email's status, from the kind of its row of `email_handling`, or
+    None when no person has finished it, the outcome of its coding, or
+    None when it has none, and the status of that coding's proposal, or
+    None when it has none. What a person did comes first:
+    `recorded_by_hand` or `set_aside`. Otherwise `new` with no coding,
+    `needs_person`, or the status of its proposal. The inbox, the runs of
+    the invoice agent and the work items of
+    docs/specs/m2-2-work-in-view.md all read an email's status from
     here."""
+    if handling is not None:
+        return handling
     if coding_outcome is None:
         return "new"
     if coding_outcome == "needs_person" or proposal_status is None:
@@ -176,19 +281,26 @@ def email_status(coding_outcome: str | None, proposal_status: str | None) -> str
 
 def emails_with_status(status: str) -> Q:
     """The same rule as a condition on an email, for where a page of
-    emails is filtered by a status or the emails of one are counted.
-    `work/tests/test_one_rule.py` holds it to `email_status` for emails in
-    every state."""
+    emails is filtered by a status or the emails of one are counted. The
+    two statuses of what a person did select by the kind of the email's
+    handling, and each of the five others also asks that the email has
+    none. `work/tests/test_one_rule.py` holds it to `email_status` for
+    emails in every state."""
+    handlings = EmailHandling.objects.filter(email_id=OuterRef("pk"))
+    if status in HANDLING_KINDS:
+        return Q(Exists(handlings.filter(kind=status)))
+    # No person has finished the email.
+    unfinished = ~Q(Exists(handlings))
     codings = InvoiceCoding.objects.filter(email_id=OuterRef("pk"))
     if status == "new":
         # No coding at all.
-        return ~Q(Exists(codings))
+        return unfinished & ~Q(Exists(codings))
     if status == "needs_person":
-        return Q(Exists(codings.filter(outcome="needs_person")))
+        return unfinished & Q(Exists(codings.filter(outcome="needs_person")))
     of_proposal = next(
         key for key, value in _PROPOSAL_STATUS.items() if value == status
     )
-    return Q(Exists(codings.filter(proposal__status=of_proposal)))
+    return unfinished & Q(Exists(codings.filter(proposal__status=of_proposal)))
 
 
 def emails_not_finished() -> Q:
@@ -208,9 +320,12 @@ def list_invoice_emails(
 ) -> dict[str, Any]:
     """The company's invoice emails, newest first, one page at a time: all
     of them, those of one status, or with `waiting` those that are not
-    finished. A row holds what the agent found, or why it stopped: both
-    are read from the rows, a coding's reason and the payload of the
-    proposal a coding names, and never decided by a status."""
+    finished. A row holds what the agent found, or why it stopped, and for
+    an email a person recorded by hand what the bill holds: each is read
+    from the rows, a coding's reason, the payload of the proposal a coding
+    names, a handling and the bill it names, and never decided by a
+    status. A row also names the email's possible duplicates, by the one
+    rule of `agents/duplicates.py`."""
     emails = InboundEmail.objects.all()
     if params.status == "waiting":
         emails = emails.filter(emails_not_finished())
@@ -219,16 +334,165 @@ def list_invoice_emails(
     page, next_cursor = page_newest_first(
         emails, "created_at", params.cursor, params.limit
     )
-    # The status of each email of the page, from its coding and that
-    # coding's proposal, each read by id. A page that was filtered by a
-    # status holds emails of that status. A page of the emails that are not
-    # finished holds emails of three: each carries its own, worked out by
-    # the one function, and none reads `waiting`.
+    # The possible duplicates of each email of the page: at most two
+    # statements, the candidates and the pairs a person called different.
+    pairs = duplicates.possible_duplicates(page)
+    # The status of each email of the page and of each possible duplicate,
+    # from its handling, its coding and that coding's proposal, each table
+    # read once. A page that was filtered by a status holds emails of that
+    # status. A page of the emails that are not finished holds emails of
+    # three: each carries its own, worked out by the one function, and none
+    # reads `waiting`.
     of_one_status = None if params.status == "waiting" else params.status
-    codings = {
+    rows = _email_rows(
+        [email.id for email in page]
+        + [other.id for others in pairs.values() for other in others]
+    )
+    # The proposals the codings of the page's own emails name, and the
+    # bills their handlings name: one statement, sent where one names a
+    # bill.
+    payloads = {
+        email.id: payload
+        for email in page
+        if (payload := rows.payload(email.id)) is not None
+    }
+    named_bills = [
+        bill_id
+        for bill_id in (rows.bill_id(email.id) for email in page)
+        if bill_id is not None
+    ]
+    bills = {
+        bill_id: (association_id, vendor_id, amount_cents)
+        for bill_id, association_id, vendor_id, amount_cents in VendorBill.objects.filter(
+            pk__in=named_bills
+        ).values_list("id", "association_id", "vendor_id", "amount_cents")
+    }
+    # The associations and the vendors the proposals' payloads and those
+    # bills name, each table read with one statement, however long the
+    # page is.
+    association_names = dict(
+        Association.objects.filter(
+            pk__in={payload["association_id"] for payload in payloads.values()}
+            | {str(association_id) for association_id, _, _ in bills.values()}
+        ).values_list("id", "name")
+    )
+    vendor_names = dict(
+        Vendor.objects.filter(
+            pk__in={payload["vendor_id"] for payload in payloads.values()}
+            | {str(vendor_id) for _, vendor_id, _ in bills.values()}
+        ).values_list("id", "name")
+    )
+
+    def named(names: dict[UUID, str], row_id: str) -> dict[str, Any] | None:
+        """A row a payload or a bill names, by id and name; None for one
+        not read."""
+        name = names.get(UUID(row_id))
+        return None if name is None else {"id": row_id, "name": name}
+
+    items = []
+    for email in page:
+        payload = payloads.get(email.id)
+        bill_id = rows.bill_id(email.id)
+        bill = None if bill_id is None else bills.get(bill_id)
+        if bill is not None:
+            # A person recorded this email's bill by hand: the row holds
+            # what the bill holds.
+            association = named(association_names, str(bill[0]))
+            vendor = named(vendor_names, str(bill[1]))
+            amount_cents = bill[2]
+        elif payload is not None:
+            # What the reading of one email gives under `coding`: the
+            # three from the payload of the proposal the coding names.
+            association = named(association_names, payload["association_id"])
+            vendor = named(vendor_names, payload["vendor_id"])
+            amount_cents = payload["amount_cents"]
+        else:
+            association, vendor, amount_cents = None, None, None
+        items.append(
+            {
+                "id": email.id,
+                "received_date": email.received_date,
+                "from_address": email.from_address,
+                "subject": email.subject,
+                "status": of_one_status or rows.status(email.id),
+                "association": association,
+                "vendor": vendor,
+                "amount_cents": amount_cents,
+                # The coding's own reason, and none for an email a person
+                # finished: read from the handling's row, not from a
+                # status.
+                "reason": None if rows.finished(email.id) else rows.reason(email.id),
+                "possible_duplicates": [
+                    _possible_duplicate(other, rows.status(other.id))
+                    for other in pairs[email.id]
+                ],
+            }
+        )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@dataclass(frozen=True)
+class _EmailRows:
+    """What a set of emails' statuses are worked out from, each table read
+    once for the set: an email's handling as its kind and the bill it
+    names, its coding as its outcome, its proposal's id and its reason,
+    and a proposal as its status and its payload."""
+
+    handlings: dict[UUID, tuple[str, UUID | None]]
+    codings: dict[UUID, tuple[str, UUID | None, str | None]]
+    proposals: dict[UUID, tuple[str, Any]]
+
+    def _proposal(self, email_id: UUID) -> tuple[str, Any] | None:
+        coding = self.codings.get(email_id)
+        if coding is None or coding[1] is None:
+            return None
+        return self.proposals.get(coding[1])
+
+    def status(self, email_id: UUID) -> str:
+        """The email's status, by the one function."""
+        handled = self.handlings.get(email_id)
+        coding = self.codings.get(email_id)
+        proposal = self._proposal(email_id)
+        return email_status(
+            None if handled is None else handled[0],
+            None if coding is None else coding[0],
+            None if proposal is None else proposal[0],
+        )
+
+    def finished(self, email_id: UUID) -> bool:
+        """Whether a person finished the email: it has a handling."""
+        return email_id in self.handlings
+
+    def bill_id(self, email_id: UUID) -> UUID | None:
+        """The bill the email's handling names, or None."""
+        handled = self.handlings.get(email_id)
+        return None if handled is None else handled[1]
+
+    def reason(self, email_id: UUID) -> str | None:
+        """The reason of the email's coding, or None."""
+        coding = self.codings.get(email_id)
+        return None if coding is None else coding[2]
+
+    def payload(self, email_id: UUID) -> Any:
+        """The payload of the proposal the email's coding names, or None."""
+        proposal = self._proposal(email_id)
+        return None if proposal is None else proposal[1]
+
+
+def _email_rows(email_ids: Iterable[UUID]) -> _EmailRows:
+    """The handlings and the codings of these emails and the proposals
+    those codings name: three statements, whatever the number of emails."""
+    ids = list(dict.fromkeys(email_ids))
+    handlings: dict[UUID, tuple[str, UUID | None]] = {
+        email_id: (kind, bill_id)
+        for email_id, kind, bill_id in EmailHandling.objects.filter(
+            email_id__in=ids
+        ).values_list("email_id", "kind", "bill_id")
+    }
+    codings: dict[UUID, tuple[str, UUID | None, str | None]] = {
         email_id: (outcome, proposal_id, reason)
         for email_id, outcome, proposal_id, reason in InvoiceCoding.objects.filter(
-            email_id__in=[email.id for email in page]
+            email_id__in=ids
         ).values_list("email_id", "outcome", "proposal_id", "reason")
     }
     proposals = {
@@ -239,51 +503,17 @@ def list_invoice_emails(
             ]
         ).values_list("id", "status", "payload")
     }
-    # The associations and the vendors the proposals' payloads name, each
-    # read with one statement, however long the page is.
-    association_names = dict(
-        Association.objects.filter(
-            pk__in={payload["association_id"] for _, payload in proposals.values()}
-        ).values_list("id", "name")
-    )
-    vendor_names = dict(
-        Vendor.objects.filter(
-            pk__in={payload["vendor_id"] for _, payload in proposals.values()}
-        ).values_list("id", "name")
-    )
+    return _EmailRows(handlings=handlings, codings=codings, proposals=proposals)
 
-    def named(names: dict[UUID, str], row_id: str) -> dict[str, Any] | None:
-        """A row a payload names, by id and name; None for one not read."""
-        name = names.get(UUID(row_id))
-        return None if name is None else {"id": row_id, "name": name}
 
-    items = []
-    for email in page:
-        outcome, proposal_id, reason = codings.get(email.id, (None, None, None))
-        proposal = None if proposal_id is None else proposals.get(proposal_id)
-        proposal_status = None if proposal is None else proposal[0]
-        payload = None if proposal is None else proposal[1]
-        items.append(
-            {
-                "id": email.id,
-                "received_date": email.received_date,
-                "from_address": email.from_address,
-                "subject": email.subject,
-                "status": of_one_status or email_status(outcome, proposal_status),
-                # What the reading of one email gives under `coding`: the
-                # three from the payload of the proposal the coding names,
-                # and the coding's own reason.
-                "association": None
-                if payload is None
-                else named(association_names, payload["association_id"]),
-                "vendor": None
-                if payload is None
-                else named(vendor_names, payload["vendor_id"]),
-                "amount_cents": None if payload is None else payload["amount_cents"],
-                "reason": reason,
-            }
-        )
-    return {"items": items, "next_cursor": next_cursor}
+def _possible_duplicate(email: InboundEmail, status: str) -> dict[str, Any]:
+    """Another email as a possible duplicate: what a mark names it by."""
+    return {
+        "id": email.id,
+        "received_date": email.received_date,
+        "subject": email.subject,
+        "status": status,
+    }
 
 
 def _proposal_out(proposal: Proposal) -> dict[str, Any]:
@@ -320,8 +550,11 @@ def _proposal_out(proposal: Proposal) -> dict[str, Any]:
     response={200: InvoiceEmailDetailOut, 404: DetailOut},
 )
 def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str, Any]]:
-    """One email and its coding. An email of another company and an id that
-    is no email's both answer 404."""
+    """One email with its coding, what a person did with it, the bill that
+    stands under its key where the email does not name it yet, and its
+    possible duplicates, each with the bill it led to. An email of another
+    company and an id that is no email's both answer 404. It asks the
+    database once more for each possible duplicate, to find that bill."""
     email = InboundEmail.objects.filter(pk=email_id).first()
     if email is None:
         return Status(404, _NOT_FOUND)
@@ -331,6 +564,20 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
         if coding is None or coding.proposal_id is None
         else Proposal.objects.get(pk=coding.proposal_id)
     )
+    handled = (
+        EmailHandling.objects.filter(email_id=email.id)
+        .select_related("staff_user")
+        .first()
+    )
+    # The bill a staff member recorded under the email's key, by the one
+    # reading of it. It is sent apart only where no handling names it.
+    under_key = handling.bills_under_keys([email.id]).get(email.id)
+    if handled is not None and handled.bill_id == under_key:
+        under_key = None
+    # The possible duplicates, in the order a row of the list gives them,
+    # each with its status and the bill it led to.
+    others = duplicates.possible_duplicates([email])[email.id]
+    rows = _email_rows(other.id for other in others)
     return Status(
         200,
         {
@@ -340,6 +587,7 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
             "subject": email.subject,
             "body": email.body,
             "status": email_status(
+                None if handled is None else handled.kind,
                 None if coding is None else coding.outcome,
                 None if proposal is None else proposal.status,
             ),
@@ -352,8 +600,152 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
                 "coded_at": iso_utc(coding.created_at),
                 "proposal": None if proposal is None else _proposal_out(proposal),
             },
+            "bill_key": handling.bill_key(email.id),
+            "handling": None
+            if handled is None
+            else {
+                "kind": handled.kind,
+                "reason": handled.reason,
+                "note": handled.note,
+                "by": handled.staff_user.email,
+                "at": iso_utc(handled.created_at),
+                "bill": _bill_out(handled.bill_id),
+            },
+            "unlinked_bill": _bill_out(under_key),
+            "duplicate_details": [
+                {
+                    "email": _possible_duplicate(other, rows.status(other.id)),
+                    "bill": _bill_out(handling.bill_of_email(other.id)),
+                }
+                for other in others
+            ],
         },
     )
+
+
+def _bill_out(bill_id: UUID | None) -> dict[str, Any] | None:
+    """A bill with its rows turned into names, read by its id inside the
+    fence with one statement; None for no id and for an id that is no
+    bill's of the company."""
+    if bill_id is None:
+        return None
+    bill = (
+        VendorBill.objects.filter(pk=bill_id)
+        .select_related("association", "vendor", "expense_account__fund")
+        .first()
+    )
+    if bill is None:
+        return None
+    account = bill.expense_account
+    return {
+        "id": bill.id,
+        "association": {"id": bill.association_id, "name": bill.association.name},
+        "vendor": {"id": bill.vendor_id, "name": bill.vendor.name},
+        "account": {"code": account.code, "name": account.name},
+        "fund": {"code": account.fund.code, "name": account.fund.name},
+        "invoice_number": bill.invoice_number,
+        "invoice_date": bill.invoice_date,
+        "amount_cents": bill.amount_cents,
+        "description": bill.description,
+    }
+
+
+# --- The form that records a bill by hand ---------------------------------------
+
+
+class BillOptionsParams(Schema):
+    # The day each vendor's standing is asked for, written YYYY-MM-DD, as
+    # the bills' list takes it (docs/specs/v2-vendor-records.md). Absent
+    # means no standing.
+    on: IsoDate | None = None
+
+
+class BillOptionAccountOut(Schema):
+    id: UUID
+    code: str
+    name: str
+
+
+class BillOptionFundOut(Schema):
+    code: str
+    name: str
+    # The fund's expense accounts, in the order of their codes.
+    accounts: list[BillOptionAccountOut]
+
+
+class BillOptionAssociationOut(Schema):
+    id: UUID
+    name: str
+    # The funds that have an expense account, in the order of their codes.
+    funds: list[BillOptionFundOut]
+
+
+class BillOptionVendorOut(Schema):
+    id: UUID
+    name: str
+    # Null when the request names no day.
+    standing: VendorStandingOut | None
+
+
+class BillOptionsOut(Schema):
+    associations: list[BillOptionAssociationOut]
+    vendors: list[BillOptionVendorOut]
+
+
+@router.get("/bill-options", auth=StaffSessionAuth(), response=BillOptionsOut)
+def get_bill_options(
+    request: StaffRequest, params: Query[BillOptionsParams]
+) -> dict[str, Any]:
+    """What the form that records an email's bill by hand offers: the
+    associations that have an expense account, by name and then id, each
+    with its funds in the order of their codes and each fund's expense
+    accounts in the order of their codes; and the active vendors, by name
+    and then id. An association with no ledger is not among them: the
+    ledger's command would refuse it. It is not paged.
+
+    With `on`, each vendor carries its standing on that day, by the one
+    rule of `vendors/standing.py`: it warns and blocks nothing. The
+    reading reads no date of today, writes nothing, and asks the database
+    two times, or three with a day, whatever the number of associations
+    and vendors."""
+    associations: dict[UUID, dict[str, Any]] = {}
+    funds: dict[UUID, dict[str, Any]] = {}
+    # One statement: every expense account with its fund and its
+    # association, in the order the answer holds them.
+    for account in (
+        Account.objects.filter(type="expense")
+        .select_related("association", "fund")
+        .order_by("association__name", "association_id", "fund__code", "code", "id")
+    ):
+        if account.association_id not in associations:
+            associations[account.association_id] = {
+                "id": account.association_id,
+                "name": account.association.name,
+                "funds": [],
+            }
+        if account.fund_id not in funds:
+            funds[account.fund_id] = {
+                "code": account.fund.code,
+                "name": account.fund.name,
+                "accounts": [],
+            }
+            associations[account.association_id]["funds"].append(funds[account.fund_id])
+        funds[account.fund_id]["accounts"].append(
+            {"id": account.id, "code": account.code, "name": account.name}
+        )
+    vendors: list[dict[str, Any]] = [
+        {"id": vendor_id, "name": name, "standing": None}
+        for vendor_id, name in Vendor.objects.filter(is_active=True)
+        .order_by("name", "id")
+        .values_list("id", "name")
+    ]
+    if params.on is not None:
+        # The facts of the answer's vendors, by one statement more
+        # whatever their number, worded for the day handed in.
+        facts = standing.standing_facts(vendor["id"] for vendor in vendors)
+        for vendor in vendors:
+            vendor["standing"] = standing_out(facts[vendor["id"]], params.on)
+    return {"associations": list(associations.values()), "vendors": vendors}
 
 
 # --- Lender questionnaires -------------------------------------------------------
@@ -905,9 +1297,10 @@ RUN_KINDS = ("invoice_coding", "questionnaire_draft", "board_report_draft")
 
 RunKind = Literal["invoice_coding", "questionnaire_draft", "board_report_draft"]
 # What a run came to, in the words its agent's own endpoint has for that
-# state. A coding: the status of a coded email, every status but `new`. A
-# questionnaire's draft: the status of its questionnaire, every status but
-# `new`. A drafted report: `needs_person`, or the status of its proposal.
+# state. A coding: the status of a coded email, every status but `new`,
+# what a person did with the email among them. A questionnaire's draft:
+# the status of its questionnaire, every status but `new`. A drafted
+# report: `needs_person`, or the status of its proposal.
 RunOutcome = Literal[
     "proposed",
     "needs_person",
@@ -916,6 +1309,8 @@ RunOutcome = Literal[
     "drafted",
     "finalized",
     "pending",
+    "recorded_by_hand",
+    "set_aside",
 ]
 RunTask = Literal[
     # Of an invoice coding.
@@ -926,6 +1321,9 @@ RunTask = Literal[
     "read_invoice",
     "propose_bill",
     "code_invoice",
+    # What a person did with a coding's email, as the run's last step.
+    "record_by_hand",
+    "set_email_aside",
     # Of a questionnaire's draft.
     "read_questions",
     "read_figures",
@@ -1184,8 +1582,19 @@ def list_agent_runs(
         ).only("questionnaire_id", "finalized_by_type", "finalized_by_id", "created_at")
     }
     finalized = set(sheets)
-    # The emails of the staff members who decided a proposal of the page
-    # or finalized a questionnaire of it, read with one statement.
+    # What a person did with the emails of the page's codings, read with
+    # one statement, whatever the number of runs.
+    handlings = {
+        handled.email_id: handled
+        for handled in EmailHandling.objects.filter(
+            email_id__in=[
+                row.email_id for row in page if isinstance(row, InvoiceCoding)
+            ]
+        )
+    }
+    # The emails of the staff members who decided a proposal of the page,
+    # finalized a questionnaire of it or finished an email of it, read with
+    # one statement.
     staff_emails: dict[UUID, str] = dict(
         StaffUser.objects.filter(
             pk__in={
@@ -1198,16 +1607,23 @@ def list_agent_runs(
                 for sheet in sheets.values()
                 if sheet.finalized_by_type == "staff" and sheet.finalized_by_id
             }
+            | {handled.staff_user_id for handled in handlings.values()}
         ).values_list("id", "email")
     )
 
     items = []
     for row in page:
         subject: str | list[str] | None
+        handled = None
         if isinstance(row, InvoiceCoding):
             kind = "invoice_coding"
             subject = row.email.subject or None
-            outcome = email_status(row.outcome, status_of(row))
+            handled = handlings.get(row.email_id)
+            outcome = email_status(
+                None if handled is None else handled.kind,
+                row.outcome,
+                status_of(row),
+            )
         elif isinstance(row, QuestionnaireDraft):
             kind = "questionnaire_draft"
             subject = [
@@ -1236,6 +1652,7 @@ def list_agent_runs(
                     if isinstance(row, QuestionnaireDraft)
                     else None,
                     staff_emails,
+                    handled,
                 ),
             }
         )
@@ -1284,15 +1701,37 @@ def _read_email_step(email: InboundEmail) -> dict[str, Any]:
     return {"task": "read_email", "result": email.subject or None, "state": "done"}
 
 
+def _handling_step(
+    handled: EmailHandling, emails: dict[UUID, str] | None = None
+) -> dict[str, Any]:
+    """The last step of a coding whose email a person finished: who did
+    it and on which day, in UTC, as two values, by the email's row of
+    `email_handling`. It says what the record shows, and nothing of why
+    the person did it."""
+    day = handled.created_at.astimezone(datetime.UTC).date()
+    return {
+        "task": "record_by_hand"
+        if handled.kind == "recorded_by_hand"
+        else "set_email_aside",
+        "result": [
+            _staff_email(handled.staff_user_id, emails) or "staff",
+            day.isoformat(),
+        ],
+        "state": "done",
+    }
+
+
 def _coding_steps_from_the_invoice(
     coding: InvoiceCoding,
     proposal: Proposal | None,
     emails: dict[UUID, str] | None = None,
+    handled: EmailHandling | None = None,
 ) -> list[dict[str, Any]]:
     """The steps of a coding from `read_invoice` on, which need no row but
-    the coding and its proposal: what the invoice said, as the proposal's
-    payload holds it, the proposal's own step, and the reason of a coding
-    that needs a person."""
+    the coding, its proposal and its email's handling: what the invoice
+    said, as the proposal's payload holds it, the proposal's own step, the
+    reason of a coding that needs a person, and last, where a person
+    finished the email, who did and when."""
     steps: list[dict[str, Any]] = []
     if proposal is not None:
         payload = proposal.payload
@@ -1312,11 +1751,16 @@ def _coding_steps_from_the_invoice(
         steps.append(
             {"task": "code_invoice", "result": coding.reason, "state": "flagged"}
         )
+    if handled is not None:
+        steps.append(_handling_step(handled, emails))
     return steps
 
 
 def _invoice_coding_steps(
-    coding: InvoiceCoding, email: InboundEmail, proposal: Proposal | None
+    coding: InvoiceCoding,
+    email: InboundEmail,
+    proposal: Proposal | None,
+    handled: EmailHandling | None = None,
 ) -> list[dict[str, Any]]:
     """The steps of one coding, in their fixed order: what the record shows
     was established, and nothing about how the model got there."""
@@ -1345,7 +1789,7 @@ def _invoice_coding_steps(
                 "state": "done",
             },
         ]
-    return steps + _coding_steps_from_the_invoice(coding, proposal)
+    return steps + _coding_steps_from_the_invoice(coding, proposal, None, handled)
 
 
 def _finalized_by(
@@ -1459,12 +1903,14 @@ def run_detail(
     proposal: Proposal | None,
     sheet: QuestionnaireAnswerSheet | None,
     emails: dict[UUID, str],
+    handled: EmailHandling | None = None,
 ) -> dict[str, Any] | None:
     """The detail of a run in the list: the last of its steps that holds
     a result, as the run's own reading sends that step, or None for a run
     none of whose steps holds one. It is worked out from rows the list has
     read, and reads none: the steps are those the functions above give,
-    handed the proposal, the answer sheet and the staff members' emails.
+    handed the proposal, the answer sheet, the staff members' emails and,
+    for a coding, what a person did with its email.
 
     Of a coding the three steps between the email and the invoice are left
     out: they hold names the list does not read, and each stands before
@@ -1473,7 +1919,7 @@ def run_detail(
     if isinstance(row, InvoiceCoding):
         steps = [
             _read_email_step(row.email),
-            *_coding_steps_from_the_invoice(row, proposal, emails),
+            *_coding_steps_from_the_invoice(row, proposal, emails, handled),
         ]
     elif isinstance(row, QuestionnaireDraft):
         steps = _questionnaire_draft_steps(row, proposal, sheet, emails)
@@ -1513,12 +1959,16 @@ def _coding_run(coding: InvoiceCoding) -> dict[str, Any]:
     `agents/invoice.py`."""
     email = InboundEmail.objects.get(pk=coding.email_id)
     proposal = _proposal_of(coding)
+    # What a person did with the email, where a person finished it.
+    handled = EmailHandling.objects.filter(email_id=coding.email_id).first()
     return {
         "id": _run_id("invoice_coding", coding.id),
         "kind": "invoice_coding",
         "agent": Agent.objects.values("id", "name").get(pk=coding.agent_id),
         "outcome": email_status(
-            coding.outcome, None if proposal is None else proposal.status
+            None if handled is None else handled.kind,
+            coding.outcome,
+            None if proposal is None else proposal.status,
         ),
         "trigger": {
             "kind": "invoice_email",
@@ -1529,7 +1979,7 @@ def _coding_run(coding: InvoiceCoding) -> dict[str, Any]:
         "model": coding.model,
         "prompt_version": coding.prompt_version,
         "started_at": iso_utc(coding.created_at),
-        "steps": _invoice_coding_steps(coding, email, proposal),
+        "steps": _invoice_coding_steps(coding, email, proposal, handled),
         "trail": _trail(
             [
                 f"invoice-agent:log:{coding.email_id}",
