@@ -30,8 +30,10 @@ the questionnaires, the emails, the packets and the documents. A
 statement's month and a bank line's statement are read in the statement
 that reads the row, by a join.
 
-This module reads. It imports models and nothing of an API, and it writes
-no row and no entry of the log.
+This module reads. At its head it imports models and nothing of an API;
+its reader of the staff imports `audit.api` inside the function, since that
+module imports this one, and reaches the one rule of a person's label
+there at the time it is asked. It writes no row and no entry of the log.
 """
 
 import dataclasses
@@ -109,9 +111,13 @@ class ThingOut(Schema):
     # command it is about.
     command_name: str | None
     # A stored name: a vendor's, a lender's, a bank account's, a person's,
-    # an agent's, an association's, the company's; a staff member's email;
-    # an email's subject; a document's title; a journal entry's memo.
+    # an agent's, an association's, the company's; a staff member's label,
+    # and the email address of a login that was made or named; an email's
+    # subject; a document's title; a journal entry's memo.
     name: str | None
+    # The name a call gave a staff member, for `set_staff_name` alone, and
+    # null for every other thing and for a call that removed the name.
+    name_set: str | None = None
     # A unit's label.
     home: str | None
     invoice_number: str | None
@@ -148,6 +154,7 @@ class Thing:
     kind: str
     command_name: str | None = None
     name: str | None = None
+    name_set: str | None = None
     home: str | None = None
     invoice_number: str | None = None
     amount_cents: int | None = None
@@ -320,9 +327,17 @@ def _read_people(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
 
 
 def _read_staff(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # A row holds the id, the email and the label. The label is the one
+    # rule's, `staff_label` of audit/api.py, which imports this module at
+    # its head: so that module is imported here, inside the function, and
+    # the rule is reached through it each time the staff are read.
+    from audit import api as audit_api
+
     return {
-        row[0]: row
-        for row in StaffUser.objects.filter(pk__in=ids).values_list("id", "email")
+        staff_id: (staff_id, email, audit_api.staff_label(name, email))
+        for staff_id, email, name in StaffUser.objects.filter(pk__in=ids).values_list(
+            "id", "email", "name"
+        )
     }
 
 
@@ -704,12 +719,29 @@ def _a_name(call: Call, rows: _Rows) -> Thing:
 
 
 def _assign_staff(call: Call, rows: _Rows) -> Thing:
+    """The staff member the payload names, read: their label of today."""
     staff = rows.row("staff", _id(call.payload, "staff_user_id"))
-    return Thing("named", name=None if staff is None else staff[1])
+    return Thing("named", name=None if staff is None else staff[2])
 
 
 def _create_staff(call: Call, rows: _Rows) -> Thing:
+    # The login that was made, by the email of the payload.
     return Thing("named", name=_text(call.payload, "email"))
+
+
+def _set_staff_name(call: Call, rows: _Rows) -> Thing:
+    """The staff member the payload names, read, by the email address: it
+    is what a login is known by and no command changes it, so an entry
+    names the person the same way on any day. And the name that call set,
+    from its payload, so that the log shows every name a person has had; a
+    call that removed the name has none. A staff member is one row among
+    many on the Staff page, and has no target."""
+    staff = rows.row("staff", _id(call.payload, "staff_user_id"))
+    return Thing(
+        "named",
+        name=None if staff is None else staff[1],
+        name_set=_text(call.payload, "name"),
+    )
 
 
 def _a_journal_entry(call: Call, rows: _Rows) -> Thing:
@@ -796,6 +828,7 @@ RULES: dict[str, Rule] = {
     "create_agent": _a_name,
     "assign_staff": _assign_staff,
     "create_staff": _create_staff,
+    "set_staff_name": _set_staff_name,
     "post_journal_entry": _a_journal_entry,
     "reverse_journal_entry": _a_journal_entry,
     "transfer_between_funds": _transfer_between_funds,

@@ -144,6 +144,7 @@ def thing(kind: str, **fields: Any) -> dict[str, Any]:
         "kind": kind,
         "command_name": None,
         "name": None,
+        "name_set": None,
         "home": None,
         "invoice_number": None,
         "amount_cents": None,

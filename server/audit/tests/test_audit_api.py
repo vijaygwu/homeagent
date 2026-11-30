@@ -172,6 +172,7 @@ def test_audit_list_is_scoped_to_the_company_and_newest_first(
             "kind": "named",
             "command_name": None,
             "name": "Valid Agent 3",
+            "name_set": None,
             "home": None,
             "invoice_number": None,
             "amount_cents": None,

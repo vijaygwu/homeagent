@@ -409,6 +409,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
         "kind": "questionnaire",
         "command_name": None,
         "name": "Larkmoor Home Loans",
+        "name_set": None,
         "home": "101",
         "invoice_number": None,
         "amount_cents": None,
@@ -431,6 +432,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
         "kind": "bank_line",
         "command_name": None,
         "name": "Operating account",
+        "name_set": None,
         "home": None,
         "invoice_number": None,
         "amount_cents": 1_500,
@@ -868,6 +870,15 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         {"association_id": court, "staff_user_id": str(staff_id), "assigned": True},
     )
     expected["assign_staff"] = thing("named", name=staff_email)
+    # The world's manager is given a name: the entry names the person by
+    # the email address, and holds the name that call set.
+    did(
+        "set_staff_name",
+        {"staff_user_id": str(world.staff_ids["manager"]), "name": "Dana Whitcombe"},
+    )
+    expected["set_staff_name"] = thing(
+        "named", name=world.emails["manager"], name_set="Dana Whitcombe"
+    )
     did(
         "set_autonomy_level",
         {"association_id": court, "command_name": "create_person", "level": "off"},

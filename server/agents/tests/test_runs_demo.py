@@ -315,6 +315,7 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
             "kind": kind,
             "command_name": None,
             "name": None,
+            "name_set": None,
             "home": None,
             "invoice_number": None,
             "amount_cents": None,

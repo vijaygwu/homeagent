@@ -156,9 +156,69 @@ class HasActor(Protocol):
     def actor_id(self) -> UUID | None: ...
 
 
+class ActorOut(Schema):
+    """Who did a thing, as a reading sends a person
+    (docs/specs/n1-names-and-records.md): the actor's type, its id, and for
+    a staff member the label."""
+
+    type: Literal["staff", "agent", "system"]
+    # Null for the system.
+    id: UUID | None
+    # A staff member's label, by `staff_label`. Null for an agent, for the
+    # system and for a staff member whose row is gone.
+    label: str | None
+
+
+def staff_label(name: str | None, email: str) -> str:
+    """What a staff member is called: the name where one is set, and the
+    email where none is. It is the rule: every reading that sends a staff
+    member to a page sends this, reached through this module at the time
+    the reading is asked, and no page works a label out."""
+    return email if name is None else name
+
+
+def staff_labels(staff_ids: Iterable[UUID]) -> dict[UUID, str]:
+    """The label of each of these staff members, by id, with one statement
+    for any number of them and none for no id. An id that names no staff
+    member of the company has no label."""
+    ids = set(staff_ids)
+    if not ids:
+        return {}
+    return {
+        staff_id: staff_label(name, email)
+        for staff_id, email, name in StaffUser.objects.filter(pk__in=ids).values_list(
+            "id", "email", "name"
+        )
+    }
+
+
+def actor_emails(entries: Iterable[HasActor]) -> dict[UUID, str]:
+    """The email address of each entry's actor, by the entry's id, for the
+    entries whose actor is a staff member whose row is found, and for no
+    other: an agent's entry, the system's and one of a staff member whose
+    row is gone have none. An id is looked up as a staff member's only
+    where the entry's type says it is one. One statement for any number of
+    entries, and none for entries of no staff member. The Audit log's list
+    reads it, so that the log never rests on a name."""
+    entries = list(entries)
+    staff_ids = {e.actor_id for e in entries if e.actor_type == "staff" and e.actor_id}
+    if not staff_ids:
+        return {}
+    emails: dict[UUID, str] = dict(
+        StaffUser.objects.filter(pk__in=staff_ids).values_list("id", "email")
+    )
+    return {
+        entry.id: emails[entry.actor_id]
+        for entry in entries
+        if entry.actor_type == "staff"
+        and entry.actor_id is not None
+        and entry.actor_id in emails
+    }
+
+
 def actor_labels(entries: Iterable[HasActor]) -> dict[UUID, str]:
     """What each of these entries calls its actor, by the entry's id: a
-    staff member's email, an agent's name, and `system` for the system
+    staff member's label, an agent's name, and `system` for the system
     actor. The audit log and the trail of an agent's run both name an actor
     by this, and by nothing else.
 
@@ -169,11 +229,9 @@ def actor_labels(entries: Iterable[HasActor]) -> dict[UUID, str]:
     entries = list(entries)
     staff_ids = {e.actor_id for e in entries if e.actor_type == "staff" and e.actor_id}
     agent_ids = {e.actor_id for e in entries if e.actor_type == "agent" and e.actor_id}
-    names: dict[UUID, str] = {}
-    if staff_ids:
-        names.update(
-            StaffUser.objects.filter(pk__in=staff_ids).values_list("id", "email")
-        )
+    # The staff are read through `staff_labels`: one statement, and none
+    # for no staff member.
+    names: dict[UUID, str] = dict(staff_labels(staff_ids))
     if agent_ids:
         names.update(Agent.objects.filter(pk__in=agent_ids).values_list("id", "name"))
     return {
