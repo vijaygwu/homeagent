@@ -14,6 +14,7 @@ import { Associations } from "./pages/Associations";
 import { AuditLog } from "./pages/AuditLog";
 import { Bank } from "./pages/Bank";
 import { Bills } from "./pages/Bills";
+import { BoardPackets } from "./pages/BoardPackets";
 import { CloseDesk } from "./pages/CloseDesk";
 import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
@@ -431,6 +432,19 @@ function reconciliation(state: "reconciled" | "stale" | "none") {
             reconciled_at: "2026-12-01T17:03:11.482913Z",
             by: { type: "system", id: null, email: null },
             current: state === "reconciled",
+          },
+    // Who checked (docs/specs/r1-who-checked-and-what-was-sent.md): the
+    // system made the reconciliation, and nobody has reviewed it. Null
+    // where the statement has no reconciliation.
+    review:
+      state === "none"
+        ? null
+        : {
+            reconciliation_id: "01960000-0000-7000-8000-0000000000d2",
+            reconciled_by: { type: "system", id: null, label: null },
+            reviewed_at: null,
+            reviewed_by: null,
+            reviewer_payments: null,
           },
   };
 }
@@ -1771,4 +1785,408 @@ test("the mark of what is overdue is an amber pill on a bill, a questionnaire an
   for (const words of ["First due", "Return by", "Mar 4, 2025"]) {
     plain(work.container, words);
   }
+});
+
+// --- Who checked and what was sent
+// (docs/specs/r1-who-checked-and-what-was-sent.md, R1-33) --------------------
+
+type PacketList = components["schemas"]["BoardPacketList"];
+type Actor = components["schemas"]["ActorOut"];
+
+// protects=R1-33 and the look's table of pills: no state of who checked and what was sent is a pill, since none says that a person must act: "Not reviewed" and the sentence of a review on the Bank page, "Not given" and "Not ratified" on the Board packets page, "Not sent" on an answer sheet, and "Earlier record" at the head of a quiet line on both; the pill "Reconciled" stands alone in its paragraph, with the day and who reconciled beside it as plain words; and a button a packet's row offers is a button and no pill;
+// fails_when=one of the five is drawn in an element with a pill's class, as when "Not reviewed" is an amber pill, or shares an element with a pill; the paragraph of a reconciled month holds a second pill, or the day or who reconciled is drawn inside the pill; a review, the reviewer's payments, a record's day, its way, who recorded it, the line on what a record is or the preparer's block is a pill; a row's button of the packets has a pill's class or stands on a pill; or one of the three pages gains a pill beside those it had;
+// no_claim=requests are stubbed; the colours are the style sheet's, and that no page writes the five words or the class of a pill of a colour is `states.test.ts`'s. A questionnaire's own state stays the green pill it was, and is held here only by the list of the page's pills.
+test("the words of who checked and what was sent are plain words, and the pill Reconciled stands alone", async () => {
+  /** Each pill of a scope: its words and its class. */
+  const pills = (scope: ParentNode | null | undefined) =>
+    Array.from(scope?.querySelectorAll(".pill") ?? [], (pill) => [
+      pill.textContent,
+      pill.className,
+    ]);
+  /** Whether those words stand in the scope, and in no pill. */
+  const plain = (scope: HTMLElement, words: string) => {
+    const found = within(scope).getAllByText(words, { exact: false });
+    expect(found.length, words).toBeGreaterThan(0);
+    for (const element of found) {
+      expect(element.closest(".pill"), words).toBeNull();
+      expect(element.querySelector(".pill"), words).toBeNull();
+    }
+  };
+  const MANAGER: Actor = {
+    type: "staff",
+    id: "01960000-0000-7000-8000-000000000002",
+    label: "manager@alder.example.com",
+  };
+
+  // The Bank page, for a month the system reconciled: first with no
+  // review, as the admin sees it, and then with one.
+  const bankRoutes = (reviewed: boolean) => ({
+    [`GET ${UNDER}/bank-accounts`]: () =>
+      json(200, {
+        items: [
+          {
+            id: "01960000-0000-7000-8000-0000000000d1",
+            name: "Operating account",
+            account: { code: "1000", name: "Operating cash" },
+            fund: { code: "operating", name: "Operating fund" },
+            opened_on: "2025-01-01",
+          },
+        ],
+      }),
+    [`GET ${UNDER}/periods`]: () =>
+      json(200, { items: [period("2025-02", true)] }),
+    "GET /api/bank-accounts/01960000-0000-7000-8000-0000000000d1/reconciliation":
+      () => {
+        const answer = reconciliation("reconciled");
+        return json(200, {
+          ...answer,
+          review: reviewed
+            ? {
+                ...answer.review,
+                reviewed_at: "2026-12-02T23:30:00.000000Z",
+                reviewed_by: MANAGER,
+                reviewer_payments: 21,
+              }
+            : answer.review,
+        });
+      },
+  });
+  stubFetch(bankRoutes(false));
+  const bank = renderPage("bank", <Bank />);
+  await screen.findByText("Not reviewed");
+  // The pill is alone in its paragraph: the day and who reconciled stand
+  // beside it, each in a span of its own with no pill's class.
+  const state = bank.container.querySelector("p.reconciliation-state");
+  expect(
+    Array.from(state?.children ?? [], (part) => [
+      part.tagName,
+      part.className,
+      part.textContent,
+    ]),
+  ).toEqual([
+    ["SPAN", "pill green", "Reconciled"],
+    ["SPAN", "reconciled-on", "on Dec 1, 2026"],
+    ["SPAN", "reconciled-by", "by The system"],
+  ]);
+  expect(pills(state)).toEqual([["Reconciled", "pill green"]]);
+  // "Not reviewed" is plain words in a paragraph of its own, and nothing
+  // of the review is a pill: not the line, and not the button.
+  const review = bank.container.querySelector("div.review") as HTMLElement;
+  const line = review.querySelector("p.review-line");
+  expect([line?.className, line?.textContent, line?.children.length]).toEqual([
+    "review-line",
+    "Not reviewed",
+    0,
+  ]);
+  expect(pills(review)).toEqual([]);
+  expect(
+    within(review).getByRole("button", { name: "Record my review" }).className,
+  ).not.toMatch(/\bpill\b/);
+  // The page's pills are the two it had: the month's state and the
+  // reconciliation's.
+  expect(pills(bank.container)).toEqual([
+    ["Closed", "period-status pill green"],
+    ["Reconciled", "pill green"],
+  ]);
+  bank.unmount();
+  queryClient.clear();
+
+  stubFetch(bankRoutes(true));
+  const reviewed = renderPage("bank", <Bank />);
+  await screen.findByText(/^Reviewed by/);
+  const said = reviewed.container.querySelector("div.review") as HTMLElement;
+  // A review is a sentence with the person and the day, and the
+  // reviewer's payments a second one: neither is a pill.
+  expect(
+    Array.from(said.children, (part) => [
+      part.tagName,
+      part.className,
+      part.textContent,
+    ]),
+  ).toEqual([
+    [
+      "P",
+      "review-line",
+      "Reviewed by manager@alder.example.com on Dec 2, 2026",
+    ],
+    [
+      "P",
+      "review-payments",
+      "The reviewer made 21 payments of this association dated in February 2025.",
+    ],
+  ]);
+  expect(pills(said)).toEqual([]);
+  expect(pills(reviewed.container)).toEqual([
+    ["Closed", "period-status pill green"],
+    ["Reconciled", "pill green"],
+  ]);
+  reviewed.unmount();
+  queryClient.clear();
+
+  // The Board packets page: February's packet with nothing recorded, and
+  // January's given twice and ratified once.
+  const packet = (
+    number: number,
+    label: string,
+    records: Pick<PacketList["items"][number], "deliveries" | "ratifications">,
+  ): PacketList["items"][number] => ({
+    id: `01960000-0000-7000-8000-0000000000f${number}`,
+    period: {
+      label,
+      first_day: `${label}-01`,
+      last_day: `${label}-28`,
+    },
+    version: 1,
+    has_note: false,
+    made_at: "2026-11-27T22:30:00.000000Z",
+    made_by: MANAGER,
+    ...records,
+  });
+  const packets: PacketList = {
+    association: ASSOCIATION,
+    items: [
+      packet(1, "2025-02", { deliveries: [], ratifications: [] }),
+      packet(2, "2025-01", {
+        deliveries: [
+          {
+            id: "01960000-0000-7000-8000-0000000000f3",
+            given_on: "2026-11-30",
+            method: "meeting",
+            given_to: "The five directors",
+            recorded_by: MANAGER,
+            recorded_at: "2026-12-01T02:30:00.000000Z",
+          },
+          {
+            id: "01960000-0000-7000-8000-0000000000f4",
+            given_on: "2026-11-28",
+            method: "email",
+            given_to: "The board",
+            recorded_by: MANAGER,
+            recorded_at: "2026-11-27T22:30:00.000000Z",
+          },
+        ],
+        ratifications: [
+          {
+            id: "01960000-0000-7000-8000-0000000000f5",
+            ratified_on: "2026-12-10",
+            recorded_by: MANAGER,
+            recorded_at: "2026-12-01T02:30:00.000000Z",
+          },
+        ],
+      }),
+    ],
+    drafts_to_decide: [],
+  };
+  // No month of the association is closed any more, so that the list of
+  // what boards commonly review, which reads two things more, is not
+  // drawn: a packet's row and its buttons are.
+  stubFetch({
+    [`GET ${UNDER}/board-packets`]: () => json(200, packets),
+    [`GET ${UNDER}/periods`]: () =>
+      json(200, { items: [period("2025-03", false)] }),
+  });
+  const board = renderPage("board-packets", <BoardPackets />);
+  await screen.findByText("Not given");
+  const table = board.container.querySelector("table.packets") as HTMLElement;
+  // The page holds no pill at all: not in a row, and not in the line
+  // under the table.
+  expect(pills(board.container)).toEqual([]);
+  // "Not given" and "Not ratified" are plain words in a paragraph of
+  // their own, and so are a record's lines and an earlier record's.
+  expect(
+    Array.from(
+      table.querySelectorAll("td.signoff-cell > p, td.signoff-cell > div > p"),
+      (line) => [line.className, line.textContent],
+    ),
+  ).toEqual([
+    ["signoff-none", "Not given"],
+    ["signoff-none", "Not ratified"],
+    ["signoff-day", "Nov 30, 2026"],
+    ["signoff-how", "At a meeting, to The five directors"],
+    ["signoff-by", "Recorded by manager@alder.example.com on Dec 1, 2026"],
+    [
+      "signoff-earlier",
+      "Earlier record: Nov 28, 2026 · By email, to The board · Recorded by manager@alder.example.com on Nov 27, 2026",
+    ],
+    ["signoff-day", "Dec 10, 2026"],
+    ["signoff-by", "Recorded by manager@alder.example.com on Dec 1, 2026"],
+  ]);
+  for (const words of [
+    "Not given",
+    "Not ratified",
+    "Earlier record",
+    "The product sent nothing to the board.",
+  ]) {
+    plain(board.container, words);
+  }
+  // A row's button is the button a row of a table offers, and no pill:
+  // two for each packet, each in a cell of what was recorded.
+  const buttons = within(table).getAllByRole("button");
+  expect(
+    buttons.map((button) => [
+      button.textContent,
+      button.className,
+      button.parentElement?.className,
+      button.closest(".pill"),
+    ]),
+  ).toEqual([
+    ["Record given", "primary", "signoff-cell", null],
+    ["Record ratified", "primary", "signoff-cell", null],
+    ["Record given", "primary", "signoff-cell", null],
+    ["Record ratified", "primary", "signoff-cell", null],
+  ]);
+  board.unmount();
+  queryClient.clear();
+
+  // An answer sheet: one that nobody recorded as sent, and one recorded
+  // twice.
+  const SENT_ID = "01960000-0000-7000-8000-0000000000e4";
+  const NOT_SENT_ID = "01960000-0000-7000-8000-0000000000e5";
+  const finalized = (
+    id: string,
+    deliveries: NonNullable<QuestionnaireDetail["answer_sheet"]>["deliveries"],
+  ): QuestionnaireDetail => ({
+    id,
+    received_date: "2025-03-12",
+    return_by: null,
+    contact: { name: null, email: null, phone: null },
+    lender_name: "Larkmoor Home Loans",
+    association: ASSOCIATION,
+    unit: { id: "01960000-0000-7000-8000-0000000000d1", label: "Unit 2" },
+    questions: ["How many pets may a home keep?"],
+    status: "finalized",
+    draft: null,
+    answer_sheet: {
+      id: `${id.slice(0, -2)}a${id.slice(-1)}`,
+      finalized_at: "2026-11-27T22:30:00.000000Z",
+      finalized_by: MANAGER,
+      as_of: { label: "2025-01", last_day: "2025-01-31" },
+      answers: [
+        {
+          question: 1,
+          label: "not_found",
+          answer: "Nothing on file answers this question.",
+          value: null,
+          sources: [],
+        },
+      ],
+      company_name: "Alder Management",
+      deliveries,
+    },
+  });
+  const listed = (id: string): Questionnaire => ({
+    id,
+    received_date: "2025-03-12",
+    return_by: null,
+    lender_name: "Larkmoor Home Loans",
+    association: ASSOCIATION,
+    unit: { id: "01960000-0000-7000-8000-0000000000d1", label: "Unit 2" },
+    question_count: 1,
+    status: "finalized",
+  });
+  stubFetch({
+    "GET /api/lender-questionnaires": () =>
+      json(200, {
+        items: [listed(SENT_ID), listed(NOT_SENT_ID)],
+        next_cursor: null,
+      }),
+    [`GET /api/lender-questionnaires/${NOT_SENT_ID}`]: () =>
+      json(200, finalized(NOT_SENT_ID, [])),
+    [`GET /api/lender-questionnaires/${SENT_ID}`]: () =>
+      json(
+        200,
+        finalized(SENT_ID, [
+          {
+            id: "01960000-0000-7000-8000-0000000000e6",
+            sent_on: "2026-11-30",
+            method: "email",
+            sent_to: "Larkmoor Home Loans",
+            recorded_by: MANAGER,
+            recorded_at: "2026-12-01T02:30:00.000000Z",
+          },
+          {
+            id: "01960000-0000-7000-8000-0000000000e7",
+            sent_on: "2026-11-28",
+            method: "mail",
+            sent_to: "The lender's office",
+            recorded_by: MANAGER,
+            recorded_at: "2026-11-27T22:30:00.000000Z",
+          },
+        ]),
+      ),
+    [`GET ${UNDER}/questionnaire-options`]: () =>
+      json(200, { association: ASSOCIATION, units: [], closed_months: [] }),
+  });
+  const drawQuestionnaire = (id: string) => {
+    queryClient.setQueryData(SESSION_KEY, ADMIN);
+    return renderAt(
+      `/questionnaires/${id}?status=all`,
+      <Routes>
+        <Route
+          path="/questionnaires/:questionnaireId"
+          element={<Questionnaires />}
+        />
+      </Routes>,
+    );
+  };
+  const notSent = drawQuestionnaire(NOT_SENT_ID);
+  await screen.findByText("Not sent");
+  const record = notSent.container.querySelector(
+    "div.sheet-sent",
+  ) as HTMLElement;
+  // "Not sent" is plain words in a paragraph of its own, and nothing of
+  // the record or of the preparer's block is a pill.
+  const none = record.querySelector("p.signoff-none");
+  expect([none?.className, none?.textContent, none?.children.length]).toEqual([
+    "signoff-none",
+    "Not sent",
+    0,
+  ]);
+  expect(pills(record)).toEqual([]);
+  expect(pills(notSent.container.querySelector("div.preparer"))).toEqual([]);
+  plain(notSent.container, "The product sent nothing to the lender.");
+  plain(notSent.container, "Prepared by");
+  // The page's pills are the ones it had: the state of each of the two
+  // questionnaires in the list and of the open one in its head, and the
+  // label of the sheet's one answer.
+  expect(pills(notSent.container).map(([words]) => words)).toEqual([
+    "Finalized",
+    "Finalized",
+    "Finalized",
+    "Not found",
+  ]);
+  notSent.unmount();
+  queryClient.clear();
+
+  const sent = drawQuestionnaire(SENT_ID);
+  await screen.findByText(/^Earlier record/);
+  const sentRecord = sent.container.querySelector(
+    "div.sheet-sent",
+  ) as HTMLElement;
+  expect(
+    Array.from(
+      sentRecord.querySelectorAll(":scope > p, :scope > div > p"),
+      (line) => [line.className, line.textContent],
+    ),
+  ).toEqual([
+    [
+      "signoff-note",
+      "What stands here is what the person named recorded. The product sent nothing to the lender.",
+    ],
+    ["signoff-day", "Nov 30, 2026"],
+    ["signoff-how", "By email, to Larkmoor Home Loans"],
+    ["signoff-by", "Recorded by manager@alder.example.com on Dec 1, 2026"],
+    [
+      "signoff-earlier",
+      "Earlier record: Nov 28, 2026 · By mail, to The lender's office · Recorded by manager@alder.example.com on Nov 27, 2026",
+    ],
+  ]);
+  expect(pills(sentRecord)).toEqual([]);
+  plain(sent.container, "Earlier record");
+  expect(pills(sent.container).map(([words]) => words)).toEqual([
+    "Finalized",
+    "Finalized",
+    "Finalized",
+    "Not found",
+  ]);
 });

@@ -386,7 +386,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing|Overdue|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing|Overdue|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set|Not reviewed|Not given|Not ratified|Not sent|Earlier record)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
@@ -723,4 +723,81 @@ test("what is overdue is one state of the table, and a thing due on the day is n
     expect(code(`src/pages/${page}`), page).toMatch(/\bdueState\b/);
     expect(code(`src/pages/${page}`), page).toMatch(/\bpillClass\b/);
   }
+});
+
+// --- Who checked and what was sent (docs/specs/r1-who-checked-and-what-was-sent.md, R1-32) ---
+
+// protects=R1-32: the words of who checked and what was sent stand in this file and nowhere else: "Not reviewed", "Not given", "Not ratified", "Not sent" and "Earlier record", the four ways a packet is given and the four ways a sheet is sent, each by the value the server stores; none of them is a state of one thing, so none has a colour and the table of states holds what it held;
+// fails_when=one of the thirteen words differs from the spec's by a letter, a way is missing or one more is there, a way stands under another stored value, one of the three constants is put into `STATES` and so gets a pill, a word is given a colour, or one of the three pages writes "Not reviewed", "Not given", "Not ratified", "Not sent" or "Earlier record" as a text of its own, in quotation marks or between two tags;
+// no_claim=the words are held to the spec's as written out here, and the pages' sources are read as text without their comments: a word put together another way would not be seen. That each page shows what these hold, as plain words with no pill, is the pages' own tests' and `pills.test.tsx`'s.
+test("the words of who checked and what was sent are this file's, plain words and no states", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { GIVEN_HOW, SENT_HOW, SIGNOFF_WORDS } = await import("./states");
+
+  expect(SIGNOFF_WORDS).toEqual({
+    not_reviewed: "Not reviewed",
+    not_given: "Not given",
+    not_ratified: "Not ratified",
+    not_sent: "Not sent",
+    earlier: "Earlier record",
+  });
+  // The ways, by the value the server stores, in the order a form lists
+  // them.
+  expect(Object.entries(GIVEN_HOW)).toEqual([
+    ["email", "By email"],
+    ["meeting", "At a meeting"],
+    ["portal", "Through the portal"],
+    ["paper", "On paper"],
+  ]);
+  expect(Object.entries(SENT_HOW)).toEqual([
+    ["email", "By email"],
+    ["lender_portal", "Through the lender's portal"],
+    ["fax", "By fax"],
+    ["mail", "By mail"],
+  ]);
+  // Each is words and nothing else: no colour, so no pill.
+  for (const words of [SIGNOFF_WORDS, GIVEN_HOW, SENT_HOW]) {
+    for (const [stored, text] of Object.entries(words)) {
+      expect(typeof text, stored).toBe("string");
+      expect(text, stored).toMatch(/^[A-Z]/);
+    }
+  }
+
+  // The table of states is as it was: none of the three is a table of
+  // it, and none of the thirteen words is a state's.
+  expect(Object.keys(STATES)).not.toContain("signoff");
+  expect(Object.values(STATES)).not.toContain(SIGNOFF_WORDS);
+  expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
+  expect(Object.values(STATES)).not.toContain(SENT_HOW);
+  const ofTheTable = everyState().map(({ state }) => state.text);
+  expect(ofTheTable).toHaveLength(62);
+  for (const text of [
+    ...Object.values(SIGNOFF_WORDS),
+    ...Object.values(GIVEN_HOW),
+    ...Object.values(SENT_HOW),
+  ]) {
+    expect(ofTheTable, text).not.toContain(text);
+  }
+
+  // No page writes one of the five as a text of its own, in quotation
+  // marks or between two tags: each asks this file.
+  const sources = pagesAndShell();
+  const pages = ["Bank.tsx", "BoardPackets.tsx", "Questionnaires.tsx"];
+  for (const page of pages) {
+    expect(sources).toContain(`src/pages/${page}`);
+  }
+  const written = /Not reviewed|Not given|Not ratified|Not sent|Earlier record/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  // The scan sees what it looks for.
+  expect(written.test('<p className="review-line">Not reviewed</p>')).toBe(
+    true,
+  );
+  expect(written.test('const NONE = "Not given";')).toBe(true);
+  expect(written.test("<p>Earlier record: {facts}</p>")).toBe(true);
+  // The three pages do ask this file for the words.
+  for (const page of pages) {
+    expect(code(`src/pages/${page}`), page).toMatch(/\bSIGNOFF_WORDS\b/);
+  }
+  expect(code("src/pages/BoardPackets.tsx")).toMatch(/\bGIVEN_HOW\b/);
+  expect(code("src/pages/Questionnaires.tsx")).toMatch(/\bSENT_HOW\b/);
 });

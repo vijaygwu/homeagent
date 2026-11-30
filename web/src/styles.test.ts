@@ -1154,6 +1154,12 @@ const MONEY_CLASSES = [
   "list-count",
   "line-counts",
   "proof",
+  "reconciled-by",
+  "review",
+  "review-line",
+  "review-payments",
+  "review-action",
+  "review-confirm",
 ];
 const NAMES_A_MONEY_CLASS = new RegExp(
   `\\.(${MONEY_CLASSES.join("|")})(?![\\w-])`,
@@ -1928,6 +1934,12 @@ test("the row of the button is no page's own and is not printed, and the list's 
     "list-count",
     "line-counts",
     "proof",
+    "reconciled-by",
+    "review",
+    "review-line",
+    "review-payments",
+    "review-action",
+    "review-confirm",
   ]);
 
   // The rules for the two reports: each begins with the Statements page's
@@ -2768,4 +2780,577 @@ test("the return-by day and the contact are on no paper, and the rules of the du
   expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
   expect("overflow-x: auto").toMatch(/overflow(-[xy])?\s*:/);
   expect("overflow-wrap: anywhere").not.toMatch(/overflow(-[xy])?\s*:/);
+});
+
+// --- Who checked and what was sent
+// (docs/specs/r1-who-checked-and-what-was-sent.md, R1-29, R1-30, R1-33) ------
+
+// The classes that piece adds to the screens, each of which a rule of the
+// style sheet names. The six of the Bank page, who reconciled and the
+// review, are in the list of the money pages' classes above. The seven a
+// record is drawn by on both of its pages; the six of the Board packets
+// page alone; and the three of an answer sheet: the preparer's block, the
+// record that the sheet was sent and the line that says a record was made.
+// `signoff-day`, the day of a record, is drawn by both pages and has no
+// rule: a day reads as the text of its place.
+const REVIEW_CLASSES = [
+  "reconciled-by",
+  "review",
+  "review-line",
+  "review-payments",
+  "review-action",
+  "review-confirm",
+];
+const SIGNOFF_SHARED_CLASSES = [
+  "signoff-record",
+  "signoff-how",
+  "signoff-by",
+  "signoff-none",
+  "signoff-earlier",
+  "signoff-note",
+  "signoff-form",
+];
+const SIGNOFF_PACKETS_CLASSES = [
+  "signoff-cell",
+  "signoff-form-heading",
+  "signoff-form-of",
+  "signoff-fields",
+  "signoff-to",
+  "signoff-message",
+];
+const SIGNOFF_SHEET_CLASSES = ["preparer", "sheet-sent", "signoff-done"];
+const SIGNOFF_CLASSES = [
+  ...REVIEW_CLASSES,
+  ...SIGNOFF_SHARED_CLASSES,
+  ...SIGNOFF_PACKETS_CLASSES,
+  ...SIGNOFF_SHEET_CLASSES,
+];
+const NAMES_A_SIGNOFF_CLASS = new RegExp(
+  `\\.(${SIGNOFF_CLASSES.join("|")})(?![\\w-])`,
+);
+// The two rules of the piece that name no class of its own: the cells of
+// the table of the packets start at the row's top, and a month stays on
+// one line.
+const SIGNOFF_TABLE_RULES = [
+  ".table-card .packets td",
+  ".packets td:first-child",
+];
+
+/** How many classes a selector names: how closely it names its element. */
+function classesOf(selector: string): number {
+  return (selector.match(/\./g) ?? []).length;
+}
+
+/** Every rule of the whole style sheet, with the query of its block. */
+function everyRule(): { query: string; selector: string; body: string }[] {
+  return everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+}
+
+// protects=R1-33, money page rule 8 and look rule 7: who reconciled and the review of a reconciliation are drawn by six classes of the Bank page's own, each with a rule that begins with the page's class and stands outside the blocks for a small window; the lines wrap, so that the sum's card does not scroll in a small window; nothing of the review is a pill or a card; and on paper what speaks to the person who is signed in, the sentence for the person who reconciled, the button "Record my review", the confirmation and the line that follows an answer, is not displayed, while who reconciled, the review and the reviewer's payments are;
+// fails_when=one of the six classes is missing from the list of the money pages' classes or has no rule; a rule that names one of them does not begin with `.bank-page`, as when a rule is written for `.review-line` alone, or stands in a block for windows under 1100px, 900px or 480px; the block for paper holds no rule that hides `.bank-page .review-action`, that rule declares anything else, or names the element less closely than the rule that lays it out on a screen; the block for paper hides the sum's card, the verdict, the review, its line, the reviewer's payments or who reconciled; a rule of the six declares a ground, a border or round corners; or the line of the review, who reconciled or the confirmation is not let to wrap;
+// no_claim=the style sheet is read as text: that a browser does not print the element, that the sum's card does not scroll at 390 by 844 with the confirmation open and how the review looks are the browser file's and the photographs `86`, `87` and `92`. That the list holds the six in its second place too is the test of the row of the button, above, whose list is written out.
+test("the review's six classes are the Bank page's own, and what speaks to the person signed in is not printed", () => {
+  // The six are in the list of the money pages' classes, after the
+  // fifteen it held.
+  expect(MONEY_CLASSES).toHaveLength(21);
+  expect(MONEY_CLASSES.slice(15)).toEqual(REVIEW_CLASSES);
+
+  // Each has a rule, every rule that names one begins with the Bank
+  // page's class, and none stands in a block for a small window.
+  const rules = everyRule();
+  for (const name of REVIEW_CLASSES) {
+    const naming = rules.filter(({ selector }) =>
+      new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+    );
+    expect(
+      naming.some(({ query }) => query === ""),
+      `.${name} has a rule on a screen`,
+    ).toBe(true);
+    for (const { query, selector } of naming) {
+      expect(selector.startsWith(".bank-page "), selector).toBe(true);
+      expect(["", "print"], `${query} ${selector}`).toContain(query);
+    }
+  }
+  const ofTheReview = rules.filter(({ selector }) =>
+    new RegExp(`\\.(${REVIEW_CLASSES.join("|")})(?![\\w-])`).test(selector),
+  );
+  expect(
+    ofTheReview.map(({ query, selector }) => `${query} ${selector}`.trim()),
+  ).toEqual([
+    ".bank-page .reconciled-by",
+    ".bank-page .review",
+    ".bank-page .review-line",
+    ".bank-page .review-payments",
+    ".bank-page .review-action",
+    ".bank-page .review-action p",
+    ".bank-page .review-confirm",
+    ".bank-page .review-confirm p",
+    "print .bank-page .review-action",
+  ]);
+
+  // On paper: what speaks to the person who is signed in is not
+  // displayed, by a rule that declares that and nothing else.
+  const paper = printRules();
+  const hidden = ".bank-page .review-action";
+  expect([...ruleOf(hidden, paper)]).toEqual([["display", "none"]]);
+  // On a screen the element is laid out by one rule, which names it no
+  // more closely, and the block for paper stands after it: the rule for
+  // paper is not outranked.
+  const onScreen = selectorsOf(screenRules()).filter(([selector]) =>
+    /\.review-action$/.test(selector),
+  );
+  expect(onScreen.map(([selector]) => selector)).toEqual([hidden]);
+  expect(ruleOf(hidden).get("display")).toBe("grid");
+  for (const [selector, body] of onScreen) {
+    expect(classesOf(selector), selector).toBeLessThanOrEqual(
+      classesOf(hidden),
+    );
+    expect(selector).not.toContain("#");
+    expect(body, selector).not.toContain("!important");
+  }
+  const blocks = mediaBlocks();
+  expect(blocks[blocks.length - 1]?.query).toBe("print");
+  expect(SHEET.indexOf(`${hidden} {`)).toBeGreaterThan(0);
+  expect(SHEET.indexOf(`${hidden} {`)).toBeLessThan(
+    SHEET.indexOf("@media print"),
+  );
+  // Who reconciled, the review and the reviewer's payments are printed,
+  // in the sum's card under the verdict: the block for paper hides none
+  // of them.
+  for (const selector of [
+    ".bank-page .sum-card",
+    ".bank-page .sum-verdict",
+    ".bank-page .reconciliation-state",
+    ".bank-page .reconciled-by",
+    ".bank-page .review",
+    ".bank-page .review-line",
+    ".bank-page .review-payments",
+  ]) {
+    expect(ruleOf(selector, paper).has("display"), selector).toBe(false);
+  }
+  for (const [selector, body] of selectorsOf(paper)) {
+    if (/display\s*:\s*none/.test(body)) {
+      expect(
+        /\.(sum-card|sum-verdict|reconciliation-state|reconciled-by|review|review-line|review-payments)(?![\w-])\s*$/.test(
+          selector,
+        ),
+        selector,
+      ).toBe(false);
+    }
+  }
+
+  // Nothing of the review is a pill or a card: no rule of the six
+  // declares a ground, a border or round corners, and none names a pill.
+  for (const { selector, body } of ofTheReview) {
+    expect(body, selector).not.toMatch(
+      /(^|;)\s*(background|border|border-radius|box-shadow)\s*:/,
+    );
+    expect(selector).not.toMatch(/\.pill\b/);
+  }
+  // The lines wrap, so that the sum's card does not scroll in a small
+  // window: a label that is a long address breaks where it must, and the
+  // confirmation's two buttons wrap under its question.
+  expect(ruleOf(".bank-page .reconciled-by").get("overflow-wrap")).toBe(
+    "anywhere",
+  );
+  expect(ruleOf(".bank-page .review-line").get("overflow-wrap")).toBe(
+    "anywhere",
+  );
+  expect(ruleOf(".bank-page .review-confirm").get("flex-wrap")).toBe("wrap");
+  expect(ruleOf(".bank-page .review-confirm p").get("flex-basis")).toBe("100%");
+  // Who reconciled and the reviewer's payments are quiet, as the day is.
+  expect(ruleOf(".bank-page .reconciled-by").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".bank-page .review-payments").get("color")).toBe(
+    "var(--muted)",
+  );
+
+  // The checks see what they look for.
+  expect(/\.review-action$/.test(".bank-page .review-action")).toBe(true);
+  expect(/\.review-action$/.test(".bank-page .review-action p")).toBe(false);
+  expect("display: none").toMatch(/display\s*:\s*none/);
+});
+
+// protects=R1-29, R1-30 and look rule 7: an answer sheet ends in the preparer's block, which is laid out inside the sheet on a screen and is printed with the sheet, at the edge of the paper and kept whole where it fits; and the record that the sheet was sent, which stands outside the sheet, with its heading, its sentence, its button and its form, is on no paper, by a rule that names it as closely as the rule that lays it out on a screen and stands after it;
+// fails_when=the block has no rule inside `.answer-sheet`, or a rule names it outside the sheet; on paper the block, the sheet, the pane or the page is not displayed, the block may be cut in two, or it keeps the padding of a screen; the block for paper holds no rule that hides `.questionnaire-detail .sheet-sent`, that rule declares anything else, or a rule for a screen that lays the element out names it more closely; a rule names the record inside the sheet; or a block for a small window names either;
+// no_claim=the style sheet is read as text: that a browser prints the block inside the sheet and not the record is `web/e2e/who-checked.spec.ts`'s, and how both look is judged from the photographs `90` and `91`.
+test("an answer sheet prints with its preparer's block kept whole, and without the record that it was sent", () => {
+  const rules = everyRule();
+  const paper = printRules();
+
+  // The block, on a screen: inside the sheet, under the last answer, off
+  // from it by the line every answer has above it.
+  const block = ".answer-sheet .preparer";
+  const laidOut = ruleOf(block);
+  expect(laidOut.get("display")).toBe("grid");
+  expect(laidOut.get("border-top")).toBe(ruleOf(".answer").get("border-top"));
+  expect(ruleOf(`${block} p`).get("overflow-wrap")).toBe("anywhere");
+  const namesTheBlock = rules.filter(({ selector }) =>
+    /\.preparer(?![\w-])/.test(selector),
+  );
+  expect(
+    namesTheBlock.map(({ query, selector }) => `${query} ${selector}`.trim()),
+  ).toEqual([block, `${block} h3`, `${block} p`, `print ${block}`]);
+  for (const { selector } of namesTheBlock) {
+    expect(selector.startsWith(".answer-sheet "), selector).toBe(true);
+  }
+
+  // On paper it is printed with the sheet: at the edge of the paper, as
+  // the sheet's other parts are, and kept whole where it fits.
+  expect([...ruleOf(block, paper)]).toEqual([
+    ["padding-right", "0"],
+    ["padding-left", "0"],
+    ["break-inside", "avoid"],
+  ]);
+  const sheetOnPaper = ruleOf(".answer-sheet .answer", paper);
+  expect(sheetOnPaper.get("padding-left")).toBe("0");
+  expect(sheetOnPaper.get("break-inside")).toBe("avoid");
+  // Nothing on paper hides the block or what it stands in: the sheet, the
+  // pane, the columns or the page.
+  for (const [selector, body] of selectorsOf(paper)) {
+    if (/display\s*:\s*none/.test(body)) {
+      expect(/\.preparer(?![\w-])/.test(selector), selector).toBe(false);
+      expect(
+        /\.(answer-sheet|questionnaire-detail|questionnaire-columns|questionnaires)(?![\w-])\s*$/.test(
+          selector,
+        ),
+        selector,
+      ).toBe(false);
+    }
+  }
+
+  // The record that the sheet was sent: on paper it is not displayed, by
+  // a rule that declares that and nothing else.
+  const hidden = ".questionnaire-detail .sheet-sent";
+  expect([...ruleOf(hidden, paper)]).toEqual([["display", "none"]]);
+  // On a screen the element itself is laid out by one rule, which names
+  // it no more closely, and the block for paper stands after it: the rule
+  // for paper is not outranked.
+  const onScreen = selectorsOf(screenRules()).filter(([selector]) =>
+    /\.sheet-sent$/.test(selector),
+  );
+  expect(onScreen.map(([selector]) => selector)).toEqual([hidden]);
+  expect(ruleOf(hidden).get("display")).toBe("grid");
+  for (const [selector, body] of onScreen) {
+    expect(classesOf(selector), selector).toBeLessThanOrEqual(
+      classesOf(hidden),
+    );
+    expect(selector).not.toContain("#");
+    expect(body, selector).not.toContain("!important");
+  }
+  const blocks = mediaBlocks();
+  expect(blocks[blocks.length - 1]?.query).toBe("print");
+  expect(SHEET.indexOf(`${hidden} {`)).toBeGreaterThan(0);
+  expect(SHEET.indexOf(`${hidden} {`)).toBeLessThan(
+    SHEET.indexOf("@media print"),
+  );
+  // The block for paper names the record once, no block for a small
+  // window names it or the block, and no rule puts the record inside the
+  // sheet: it stands after the button "Print".
+  expect(
+    rules
+      .filter(
+        ({ query, selector }) =>
+          query !== "" && /\.(sheet-sent|preparer)(?![\w-])/.test(selector),
+      )
+      .map(({ query, selector }) => `${query} ${selector}`),
+  ).toEqual([`print ${hidden}`, `print ${block}`]);
+  expect(
+    rules.filter(({ selector }) =>
+      /\.answer-sheet[^,]*\.sheet-sent/.test(selector),
+    ),
+  ).toEqual([]);
+  // A text a person typed wraps anywhere in the record, and the form's
+  // row of fields wraps, so that the document is no wider than a small
+  // window with the form open.
+  expect(ruleOf(`${hidden} p`).get("overflow-wrap")).toBe("anywhere");
+  expect(ruleOf(`${hidden} .signoff-form`).get("flex-wrap")).toBe("wrap");
+
+  // The checks see what they look for.
+  expect(/\.sheet-sent$/.test(".questionnaire-detail .sheet-sent")).toBe(true);
+  expect(/\.sheet-sent$/.test(".questionnaire-detail .sheet-sent p")).toBe(
+    false,
+  );
+  expect(
+    /\.(answer-sheet|questionnaire-detail)(?![\w-])\s*$/.test(
+      ".questionnaires .questionnaire-detail",
+    ),
+  ).toBe(true);
+});
+
+// protects=R1-33 and look rules 1, 5, 6, 7 and 15: the rules who checked and what was sent adds to the style sheet are the ones written out here and no other; a record is drawn by one set of rules on both of its pages, which names no page; the two cells of a packet's row wrap their words and hold nothing on one line; a form's fields have one height; and the rules write no colour, add no value to the first block, make nothing scroll sideways, stand in no block for a small window, name no class that begins `packet-`, no pill, no class a digest holds and no class of an earlier piece's list, so that a board packet, the close desk and every other page are drawn as they were;
+// fails_when=a rule that names a class of the piece is added, taken out or worded otherwise, or one of the two rules of the table of the packets is; a class of the piece has no rule, or the day of a record gains one; a rule of a class a record is drawn by on both pages begins with a page's class; a cell of what was recorded holds its words on one line or does not let a text with no space break; the fields of a form of a record are not as tall as the vendors'; a rule of the piece writes a colour, names a value the first block lacks, defines a value, declares `overflow`, stands in a block for windows under 1100px, 900px or 480px, names `.pill`, a class that begins `packet-`, a class a digest holds or a class of the vendors' records, of what waits first, of rows that name the thing, of the monthly list, of the inbox's next step, of names and records or of the due days; a rule of the piece that is not the Bank page's begins with a money page's class or names one of its classes; a class that begins `packet-` joins or leaves the style sheet; the first block holds another value than it held; a colour is written after it; the selectors that scroll sideways are other than the five; or one of the four digests differs;
+// no_claim=the style sheet is read as text: that the table of the packets is no wider than its card at 1440 by 960 with a text of 200 characters in a cell, that a form's box stands inside a window of 390px and how a record looks are `web/e2e/who-checked.spec.ts`'s and the photographs `86` to `92`. The Board packets list on paper is not designed, and no rule of the piece is written for it. The four digests, the five selectors that scroll sideways, the values of the first block and the rule against a colour outside it are each held by their own tests above, which are unchanged: they are read here once more for this piece.
+test("the rules of who checked and what was sent write no colour, widen nothing and leave a packet's rules as they were", () => {
+  const rules = everyRule();
+  const ofThePiece = rules.filter(
+    ({ selector }) =>
+      NAMES_A_SIGNOFF_CLASS.test(selector) ||
+      SIGNOFF_TABLE_RULES.includes(selector),
+  );
+
+  // The rules of the piece, each with the block it stands in: these and
+  // no other.
+  expect(
+    ofThePiece
+      .map(({ query, selector }) => `${query} ${selector}`.trim())
+      .sort(),
+  ).toEqual(
+    [
+      // A record, on both of its pages.
+      ".signoff-record > p",
+      ".signoff-none",
+      ".signoff-earlier",
+      ".signoff-note",
+      ".signoff-how",
+      ".signoff-by",
+      ".signoff-by",
+      ".signoff-none",
+      ".signoff-note",
+      ".signoff-earlier",
+      ".signoff-note",
+      ".signoff-form",
+      ".signoff-form input",
+      ".signoff-form select",
+      // The Board packets page.
+      ".table-card .packets td",
+      ".packets td:first-child",
+      ".signoff-cell",
+      ".signoff-cell button",
+      ".table-card > .signoff-note",
+      ".table-card > .signoff-form",
+      ".signoff-form-heading",
+      ".signoff-form-of",
+      ".signoff-fields",
+      ".signoff-to",
+      ".signoff-to input",
+      ".table-card > .signoff-message",
+      // An answer sheet's record that it was sent, and its block.
+      ".questionnaire-detail .sheet-sent",
+      ".questionnaire-detail .sheet-sent h3",
+      ".questionnaire-detail .sheet-sent p",
+      ".questionnaire-detail .sheet-sent .signoff-done",
+      ".questionnaire-detail .sheet-sent > button",
+      ".questionnaire-detail .sheet-sent .signoff-form",
+      ".questionnaire-detail .sheet-sent .signoff-form",
+      ".questionnaire-detail .sheet-sent .signoff-form label",
+      ".questionnaire-detail .sheet-sent .signoff-form label:last-of-type",
+      ".questionnaire-detail .sheet-sent .signoff-form label:last-of-type input",
+      ".questionnaire-detail .sheet-sent .signoff-form > :not(label)",
+      ".answer-sheet .preparer",
+      ".answer-sheet .preparer h3",
+      ".answer-sheet .preparer p",
+      // The Bank page.
+      ".bank-page .reconciled-by",
+      ".bank-page .review",
+      ".bank-page .review-line",
+      ".bank-page .review-payments",
+      ".bank-page .review-action",
+      ".bank-page .review-action p",
+      ".bank-page .review-confirm",
+      ".bank-page .review-confirm p",
+      // On paper.
+      "print .questionnaire-detail .sheet-sent",
+      "print .answer-sheet .preparer",
+      "print .bank-page .review-action",
+    ].sort(),
+  );
+  // Each class of the piece has a rule, and the day of a record has none.
+  for (const name of SIGNOFF_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  expect(
+    rules.filter(({ selector }) => /\.signoff-day/.test(selector)),
+  ).toEqual([]);
+
+  // A record is drawn by one set of rules on both pages: each of the
+  // seven classes has a rule that begins with the class itself, with no
+  // page's class in front.
+  for (const name of SIGNOFF_SHARED_CLASSES) {
+    expect(
+      ofThePiece.some(
+        ({ query, selector }) =>
+          query === "" && new RegExp(`^\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule that names no page`,
+    ).toBe(true);
+  }
+  // Plain words in the quiet ink, and no ground: "Not given" and its kin,
+  // who recorded a thing, an earlier record and the line on what a record
+  // is.
+  for (const name of [
+    "signoff-none",
+    "signoff-by",
+    "signoff-earlier",
+    "signoff-note",
+  ]) {
+    const rule = ruleOf(`.${name}`);
+    expect(rule.get("color"), name).toBe("var(--muted)");
+    expect(
+      [...rule.keys()].filter((property) => property.startsWith("background")),
+      name,
+    ).toEqual([]);
+    expect(rule.has("border-radius"), name).toBe(false);
+  }
+  // The two pairs the piece stands on are held by the test of contrast.
+  const pairs = PAIRS.map(([text, ground]) => `${text} on ${ground}`);
+  for (const pair of ["muted on surface", "ink on surface"]) {
+    expect(pairs, pair).toContain(pair);
+  }
+
+  // A column widens nothing (look rule 15): a cell of what was recorded
+  // lets its words wrap, a text with no space among them, and holds
+  // nothing on one line; the month and the day a packet was made are the
+  // cells that stay on one line.
+  const cell = ruleOf(".signoff-cell");
+  expect(cell.get("overflow-wrap")).toBe("anywhere");
+  expect(cell.has("white-space")).toBe(false);
+  for (const { selector, body } of ofThePiece) {
+    if (selector !== ".packets td:first-child") {
+      expect(body, selector).not.toMatch(/white-space\s*:\s*nowrap/);
+    }
+  }
+  expect(ruleOf(".table-card .packets td").get("vertical-align")).toBe("top");
+  // The fields of a form of a record that stand in one row have one
+  // height, the vendors' fields' own, and the row wraps.
+  for (const selector of [".signoff-form input", ".signoff-form select"]) {
+    expect(ruleOf(selector).get("height"), selector).toBe(
+      ruleOf(".vendor-field").get("height"),
+    );
+  }
+  expect(ruleOf(".signoff-fields").get("flex-wrap")).toBe("wrap");
+  // The line on what a record is and the form of a record stand in the
+  // table's card, under the table, each off from what is above it by a
+  // line.
+  for (const selector of [
+    ".table-card > .signoff-note",
+    ".table-card > .signoff-form",
+  ]) {
+    expect(ruleOf(selector).get("border-top"), selector).toBe(
+      "1px solid var(--line-soft)",
+    );
+  }
+
+  const values = named();
+  for (const { query, selector, body } of ofThePiece) {
+    const where = `${query} ${selector}`;
+    // No colour is written, and every value named is one of the first
+    // block's. The property `white-space` is no colour.
+    expect(body, where).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(body, where).not.toMatch(/\b(rgba?|hsla?)\s*\(/i);
+    expect(body, where).not.toMatch(/:\s*(white|black|gr[ae]y)\b/i);
+    for (const [, name] of body.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      expect(values.has(name ?? ""), `${where} names --${name}`).toBe(true);
+    }
+    // None defines a value, and none makes an element scroll or cuts it.
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    expect(body, where).not.toMatch(/overflow(-[xy])?\s*:/);
+    // None stands in a block for a small window.
+    expect(["", "print"], where).toContain(query);
+    // None names a pill, a class that begins `packet-` or a class a
+    // digest holds.
+    expect(selector, where).not.toMatch(/\.pill\b/);
+    expect(selector, where).not.toMatch(/\.packet-/);
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${where} names ${group}`).toBe(false);
+    }
+    // None names a class of an earlier piece's list.
+    for (const names of [
+      NAMES_A_RECORD_CLASS,
+      NAMES_A_WAITS_FIRST_CLASS,
+      NAMES_A_ROWS_CLASS,
+      NAMES_THE_MONTHLY_LIST,
+      NAMES_AN_INBOX_STEP_CLASS,
+      NAMES_A_NAMES_AND_RECORDS_CLASS,
+      NAMES_A_DUE_CLASS,
+    ]) {
+      expect(names.test(selector), `${where} names ${names.source}`).toBe(
+        false,
+      );
+    }
+    // The Bank page's rules begin with its class, and no other rule of
+    // the piece begins with a money page's class or names one of its
+    // classes.
+    const ofTheBank = new RegExp(
+      `\\.(${REVIEW_CLASSES.join("|")})(?![\\w-])`,
+    ).test(selector);
+    expect(selector.startsWith(".bank-page "), where).toBe(ofTheBank);
+    if (!ofTheBank) {
+      expect(MONEY_PAGES.test(selector), where).toBe(false);
+      expect(NAMES_A_MONEY_CLASS.test(selector), where).toBe(false);
+    }
+  }
+  // No block for a small window names a class of the piece.
+  for (const block of mediaBlocks().filter(
+    (block) => block.query !== "print",
+  )) {
+    expect(
+      selectorsOf(block.rules).filter(([selector]) =>
+        NAMES_A_SIGNOFF_CLASS.test(selector),
+      ),
+      block.query,
+    ).toEqual([]);
+  }
+
+  // The classes that begin `packet-` are the ten they were: the piece
+  // adds none, so that none meets the digest of a packet's own page.
+  expect([...new Set(SHEET.match(/\.packet-[a-z-]+/g) ?? [])].sort()).toEqual([
+    ".packet-cover",
+    ".packet-form",
+    ".packet-form-heading",
+    ".packet-note",
+    ".packet-note-section",
+    ".packet-open",
+    ".packet-section",
+    ".packet-summary",
+    ".packet-title",
+    ".packet-version",
+  ]);
+  // The first block names the values it named before the piece, and
+  // nothing after it writes a colour.
+  expect([...values.keys()].sort()).toEqual(
+    Object.keys({ ...VALUES, ...ADDED }).sort(),
+  );
+  expect(parts().rest.match(/#[0-9a-f]/gi)).toBeNull();
+  // The selectors that scroll sideways on a screen are the five they
+  // were: nothing of this piece scrolls.
+  const scrolling = selectorsOf(screenRules())
+    .filter(([, body]) => /overflow(-x)?\s*:\s*(auto|scroll)/.test(body))
+    .map(([selector]) => selector);
+  expect([...new Set(scrolling)].sort()).toEqual([
+    ".inbox-list",
+    ".packet-section",
+    ".statement-fund",
+    ".table-card",
+    ".tabs",
+  ]);
+  // The four digests are as they were: no rule a board packet or the
+  // close desk is drawn by was changed, added or taken out.
+  for (const [group, names, count, digest] of HELD) {
+    const held = heldRules(names);
+    expect(held.length, group).toBe(count);
+    expect(digestOf(held.join("\n")), group).toBe(digest);
+  }
+
+  // The checks see what they look for.
+  expect(NAMES_A_SIGNOFF_CLASS.test(".table-card > .signoff-note")).toBe(true);
+  expect(NAMES_A_SIGNOFF_CLASS.test(".bank-page .review-action p")).toBe(true);
+  expect(NAMES_A_SIGNOFF_CLASS.test(".answer-sheet .preparer h3")).toBe(true);
+  expect(NAMES_A_SIGNOFF_CLASS.test(".signoff-day")).toBe(false);
+  expect(NAMES_A_SIGNOFF_CLASS.test(".reviewer")).toBe(false);
+  expect(NAMES_A_SIGNOFF_CLASS.test(".packets td")).toBe(false);
+  expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
+  expect("overflow-x: auto").toMatch(/overflow(-[xy])?\s*:/);
+  expect("overflow-wrap: anywhere").not.toMatch(/overflow(-[xy])?\s*:/);
+  expect("white-space: nowrap").toMatch(/white-space\s*:\s*nowrap/);
 });
