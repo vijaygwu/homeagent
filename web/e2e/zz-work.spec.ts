@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelOf, labelPattern } from "./zz-names-file";
 import { associationName, signInAsAdmin, watchRequests } from "./zz-staff";
 
 // The work in view (docs/specs/m2-2-work-in-view.md, W-11 to W-13), in a
@@ -6,10 +7,11 @@ import { associationName, signInAsAdmin, watchRequests } from "./zz-staff";
 // file: `assoc-001` alone has books, closed through February 2025, with
 // three packets for that month, one open bill, the one recorded from the
 // inbox, and 24 approved bills that are not paid; the inbox holds three
-// emails, one whose proposal `manager1@example.com` approved and two that
-// need a person. Its name puts it after every file that changes the world,
-// and it issues no command: the one request it makes that is not a GET is
-// the sign-in.
+// emails, one whose proposal the first manager approved, whom the pages
+// show by the name the world's file gives `manager1@example.com`, and two
+// that need a person. Its name puts it after every file that changes the
+// world, and it issues no command: the one request it makes that is not a
+// GET is the sign-in.
 const SMALL = { width: 390, height: 844 };
 
 function side(page: Page): Locator {
@@ -247,7 +249,9 @@ test("the board, the work of an association and an agent's run show what the wor
   expect(found[1]?.[1]).toBe(name);
   expect(found[4]?.[1]).toBe("DEMO-0001 · Mar 10, 2025 · 1,250.00");
   expect(found[5]?.[1]).toMatch(
-    /^Approved by manager1@example\.com on [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+    new RegExp(
+      `^Approved by ${labelPattern("manager1@example.com")} on [A-Z][a-z]{2} \\d{1,2}, \\d{4}$`,
+    ),
   );
   await expect(
     main.getByText("Worked out from what the agent recorded.", { exact: true }),
@@ -259,8 +263,8 @@ test("the board, the work of an association and an agent's run show what the wor
   expect(trail.map((row) => row.slice(1))).toEqual([
     ["Invoice agent", "Record a bill", "Proposed"],
     ["system", "Recorded the coding of an invoice email", "Done"],
-    ["manager1@example.com", "Recorded a bill", "Done"],
-    ["manager1@example.com", "Approved a proposal", "Done"],
+    [labelOf("manager1@example.com"), "Recorded a bill", "Done"],
+    [labelOf("manager1@example.com"), "Approved a proposal", "Done"],
   ]);
   // The order is held by the moments the server sent: a time's text is
   // the reader's own, and does not sort.
@@ -299,10 +303,10 @@ function widths(page: Page): Promise<{ document: number; window: number }> {
   }));
 }
 
-// protects=W-11 and W-12: on a telephone the board, the work of an association, the agents' list and a run fit the window, and the eight links of the side navigation scroll sideways in the bar's own row while the page does not;
-// fails_when=at 390 by 844 the document is wider than the window on one of the four screens, the eight links wrap or push the page sideways, or the last of them cannot be brought into view;
+// protects=W-11 and W-12: on a telephone the board, the work of an association, the agents' list and a run fit the window, and the nine links of the side navigation scroll sideways in the bar's own row while the page does not;
+// fails_when=at 390 by 844 the document is wider than the window on one of the four screens, the nine links wrap or push the page sideways, or the last of them cannot be brought into view;
 // no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is its own test's to hold.
-test("at 390 by 844 the three pages and a run fit the window, and the eight links scroll in their own row", async ({
+test("at 390 by 844 the three pages and a run fit the window, and the nine links scroll in their own row", async ({
   page,
 }) => {
   await page.setViewportSize(SMALL);
@@ -322,9 +326,9 @@ test("at 390 by 844 the three pages and a run fit the window, and the eight link
   const square = main.locator(".board a.square").filter({ hasText: name });
   await expect(square).toBeVisible();
   await fits("the board");
-  // The eight links stand in one row of the bar, which scrolls sideways.
+  // The nine links stand in one row of the bar, which scrolls sideways.
   const nav = side(page);
-  await expect(nav.getByRole("link")).toHaveCount(8);
+  await expect(nav.getByRole("link")).toHaveCount(9);
   const row = await nav.evaluate((element) => ({
     scrolls: element.scrollWidth > element.clientWidth,
     overflow: getComputedStyle(element).overflowX,
@@ -335,7 +339,7 @@ test("at 390 by 844 the three pages and a run fit the window, and the eight link
   expect(row.overflow).toBe("auto");
   expect(row.scrolls).toBe(true);
   expect(new Set(row.tops).size).toBe(1);
-  const last = nav.getByRole("link", { name: "Audit log", exact: true });
+  const last = nav.getByRole("link", { name: "Staff", exact: true });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
   await fits("the board, its links scrolled");
@@ -370,7 +374,7 @@ test("at 390 by 844 the three pages and a run fit the window, and the eight link
 
 // protects=C1-20: after `make check` the founder finds the work of all three agents on the Agents page, and in the runs of the two newer agents what set each off, what the record shows of it and the commands that were part of it;
 // fails_when=the list does not hold the five runs with the agents' names in order, the board report agent's is not "Not used" for January 2025 or the lender questionnaire agent's not "Finalized", the questionnaire's run does not show its box, its five steps with the answers counted by label, who rejected the draft and who finalized, or its trail of the proposal, the logging and the rejection, the report's run does not show its box, its three steps with the statements from Cash to Bills waiting, or its trail of three, one of the three pages is wider than a window of 390 by 844, or anything but the sign-in is sent;
-// no_claim=Chromium only; the world of seed 1 at full scale as the gate's earlier files leave it: `manager1@example.com` finalized the questionnaire with a change and made January's packet with a changed report, so neither draft waits and neither run shows a proposal that waits; the admin signs in.
+// no_claim=Chromium only; the world of seed 1 at full scale as the gate's earlier files leave it: the first manager, `manager1@example.com`, whom the pages show by the name the world's file gives, finalized the questionnaire with a change and made January's packet with a changed report, so neither draft waits and neither run shows a proposal that waits; the admin signs in.
 test("the runs of the lender questionnaire agent and of the board report agent show what the world holds", async ({
   page,
 }) => {
@@ -453,10 +457,14 @@ test("the runs of the lender questionnaire agent and of the board report agent s
     "3 Supported · 1 Needs confirmation · 1 Not found",
   ]);
   expect(answered[3]?.[1]).toMatch(
-    new RegExp(`^Rejected by manager1@example\\.com on ${day}$`),
+    new RegExp(
+      `^Rejected by ${labelPattern("manager1@example.com")} on ${day}$`,
+    ),
   );
   expect(answered[4]?.[1]).toMatch(
-    new RegExp(`^Finalized by manager1@example\\.com on ${day}$`),
+    new RegExp(
+      `^Finalized by ${labelPattern("manager1@example.com")} on ${day}$`,
+    ),
   );
   await expect(
     main.getByText("Worked out from what the agent recorded.", { exact: true }),
@@ -470,7 +478,7 @@ test("the runs of the lender questionnaire agent and of the board report agent s
       "Proposed",
     ],
     ["system", "Recorded a drafted questionnaire", "Done"],
-    ["manager1@example.com", "Rejected a proposal", "Done"],
+    [labelOf("manager1@example.com"), "Rejected a proposal", "Done"],
   ]);
   const answersTimes = await moments(trail);
   expect(answersTimes).toHaveLength(answersTrail.length);
@@ -513,13 +521,15 @@ test("the runs of the lender questionnaire agent and of the board report agent s
     ]).toContain(kind);
   }
   expect(written[2]?.[1]).toMatch(
-    new RegExp(`^Rejected by manager1@example\\.com on ${day}$`),
+    new RegExp(
+      `^Rejected by ${labelPattern("manager1@example.com")} on ${day}$`,
+    ),
   );
   const reportTrail = await rows(trail);
   expect(reportTrail.map((row) => row.slice(1))).toEqual([
     ["Board report agent", "Make a board packet", "Proposed"],
     ["system", "Recorded a drafted board report", "Done"],
-    ["manager1@example.com", "Rejected a proposal", "Done"],
+    [labelOf("manager1@example.com"), "Rejected a proposal", "Done"],
   ]);
   const reportAddress = new URL(page.url()).pathname;
 

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelOf } from "./zz-names-file";
 import {
   associationName,
   associationPath,
@@ -28,7 +29,7 @@ import {
 const WORLD_DIR = "/repo/var/world/seed-1-full";
 const ASSOCIATION_KEY = "assoc-001";
 const RECORDED_FROM_THE_INBOX_CENTS = 125_000;
-const MANAGER = "manager1@example.com";
+const MANAGER = labelOf("manager1@example.com");
 const SMALL = { width: 390, height: 844 };
 // Why the stand-in for the model stopped at the two emails that need a
 // person, as it stores them.
@@ -516,7 +517,7 @@ test("the counts beside three side links are the numbers their pages show", asyn
   const shown = async (words: string) =>
     Number.parseInt((await count(words).textContent()) ?? "", 10);
 
-  // The eight links, by their names, and the three counts.
+  // The nine links, by their names, and the three counts.
   const places = [
     "Today",
     "Work",
@@ -526,6 +527,7 @@ test("the counts beside three side links are the numbers their pages show", asyn
     "Lender questionnaires",
     "Agents",
     "Audit log",
+    "Staff",
   ];
   await expect(side(page).locator(".place-count")).toHaveCount(3);
   for (const words of places) {
@@ -538,6 +540,7 @@ test("the counts beside three side links are the numbers their pages show", asyn
     "Vendors",
     "Agents",
     "Audit log",
+    "Staff",
   ]) {
     await expect(count(words)).toHaveCount(0);
   }
