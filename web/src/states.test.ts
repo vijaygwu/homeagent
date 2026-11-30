@@ -381,7 +381,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing|Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
@@ -547,4 +547,95 @@ test("a standing and a record's state are the table's, with the server's number 
   }
   expect(code("src/pages/Vendor.tsx")).toMatch(/\brecordState\b/);
   expect(code("src/pages/Vendor.tsx")).toMatch(/\bIN_GOOD_STANDING\b/);
+});
+
+// --- Names and records (docs/specs/n1-names-and-records.md, N1-38) ----------
+
+// protects=N1-38: the words of an agent's card, of a staff member's role and of a person with no name stand in this file and nowhere else: the seven labels of a count by the count's name, the first of them the table's own "To decide", the four roles by the role as stored, and "No name set"; none of them is a state of one thing, so the table of states holds what it held;
+// fails_when=a label of a count, a role's word or "No name set" differs from the spec's by a letter, a count or a role is missing or one more is there, "To decide" is written a second time and not taken from the table, one of the three is put into `STATES` and so gets a pill, or a page or the shell writes one of the new words as a text of its own, in quotation marks or between two tags;
+// no_claim=the sources are read as text, without their comments: a word put together from parts would not be seen. That the Agents page and the Staff page show these words is their own tests'.
+test("the words of a card's counts, of a role and of no name are this file's, and no states", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { AGENT_RECORD, NO_NAME, STAFF_ROLE } = await import("./states");
+
+  // The seven labels, in the order of a card, by the names of the counts.
+  expect(Object.entries(AGENT_RECORD)).toEqual([
+    ["waiting", "To decide"],
+    ["as_proposed", "Carried out as proposed"],
+    ["changed", "Carried out after a change"],
+    ["rejected", "Rejected"],
+    ["needs_person", "Stopped: a person was needed"],
+    ["then_by_hand", "Then recorded by hand"],
+    ["then_set_aside", "Then set aside"],
+  ]);
+  // The first is the text of "To decide" of the table itself: the words of
+  // an email and of a questionnaire that an agent proposed.
+  expect(AGENT_RECORD.waiting).toBe(STATES.email.proposed.text);
+  expect(AGENT_RECORD.waiting).toBe(STATES.questionnaire.drafted.text);
+  // "To decide" is written once in the file, in the table's own constant.
+  expect(code("src/states.ts").match(/"To decide"/g)).toHaveLength(1);
+
+  // The four roles, by the role as stored, and the words for no name.
+  expect(Object.entries(STAFF_ROLE)).toEqual([
+    ["admin", "Admin"],
+    ["manager", "Manager"],
+    ["accountant", "Accountant"],
+    ["read_only", "Read only"],
+  ]);
+  expect(NO_NAME).toBe("No name set");
+
+  // They are plain words: a text each, with no colour, and none of the
+  // three is a table of `STATES`, which holds the nineteen it held.
+  for (const words of [
+    ...Object.values(AGENT_RECORD),
+    ...Object.values(STAFF_ROLE),
+    NO_NAME,
+  ]) {
+    expect(typeof words).toBe("string");
+  }
+  expect(Object.keys(STATES)).toEqual([
+    "bill",
+    "email",
+    "questionnaire",
+    "answerLabel",
+    "answerSource",
+    "report",
+    "preparation",
+    "closeStep",
+    "closeCondition",
+    "runStep",
+    "month",
+    "reconciliation",
+    "books",
+    "ownerAccess",
+    "section",
+    "vendor",
+    "vendorStanding",
+    "vendorRecord",
+    "outcome",
+  ]);
+  const tables: unknown[] = Object.values(STATES);
+  for (const words of [AGENT_RECORD, STAFF_ROLE]) {
+    expect(tables).not.toContain(words);
+  }
+
+  // No page and nothing of the shell writes one of the new words as a
+  // text of its own, in quotation marks or between two tags: each asks
+  // this file. "To decide" and "Rejected" are states' words too, and the
+  // scan of the test above holds the first.
+  const sources = pagesAndShell();
+  for (const page of ["Staff.tsx", "AgentRuns.tsx"]) {
+    expect(sources).toContain(`src/pages/${page}`);
+  }
+  const written =
+    /Carried out as proposed|Carried out after a change|Stopped: a person was needed|Then recorded by hand|Then set aside|Read only|No name set/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  // The scan sees what it looks for.
+  expect(written.test("<td>Read only</td>")).toBe(true);
+  expect(written.test('const NONE = "No name set";')).toBe(true);
+  expect(written.test('label: "Then set aside",')).toBe(true);
+  // The Staff page does ask this file for a role's words and for the
+  // words of no name.
+  expect(code("src/pages/Staff.tsx")).toMatch(/\bSTAFF_ROLE\b/);
+  expect(code("src/pages/Staff.tsx")).toMatch(/\bNO_NAME\b/);
 });
