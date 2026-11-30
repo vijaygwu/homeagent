@@ -1271,6 +1271,50 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // record_packet_given: the packet, the day, one of four ways and to
+  // whom.
+  const given = await api.POST("/api/commands/record_packet_given", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        board_packet_id: id,
+        given_on: "2025-03-10",
+        method: "meeting",
+        given_to: "The five directors",
+      },
+    },
+  });
+  const packetDeliveryId: string | undefined = given.data?.result.delivery_id;
+  await api.POST("/api/commands/record_packet_given", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        board_packet_id: id,
+        given_on: "2025-03-10",
+        // @ts-expect-error method is email, meeting, portal or paper
+        method: "fax",
+        given_to: "The five directors",
+      },
+    },
+  });
+
+  // record_packet_ratified: the packet and the day of the meeting.
+  const ratified = await api.POST("/api/commands/record_packet_ratified", {
+    body: {
+      idempotency_key: key,
+      payload: { board_packet_id: id, ratified_on: "2025-03-20" },
+    },
+  });
+  const ratificationId: string | undefined =
+    ratified.data?.result.ratification_id;
+  await api.POST("/api/commands/record_packet_ratified", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error ratified_on is required
+      payload: { board_packet_id: id },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1314,5 +1358,7 @@ export async function commandBodiesTypeCheck() {
     dueDayId,
     nameSet,
     reviewId,
+    packetDeliveryId,
+    ratificationId,
   };
 }

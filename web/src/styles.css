@@ -2029,6 +2029,156 @@ p.vendor-status + .vendor-figures {
   color: var(--ink);
 }
 
+/* What a person recorded of a packet or of an answer sheet
+   (docs/specs/r1-who-checked-and-what-was-sent.md): that a packet was
+   given to the board and its review ratified, on the Board packets page,
+   and that a sheet was sent to the lender, on the Lender questionnaires
+   page. The rules of these eight classes are the same in both places and
+   name no page. The record that stands is lines that are each a block of
+   their own, the day first. No state here is a pill: a record is a fact
+   with its day, and "Not given" asks nothing of anyone. */
+.signoff-record > p,
+.signoff-none,
+.signoff-earlier,
+.signoff-note {
+  margin: 0;
+}
+
+/* How and to whom, and who recorded it on which day: smaller than the
+   day they stand under, the second of them quiet. */
+.signoff-how,
+.signoff-by {
+  font-size: 13px;
+}
+
+.signoff-by,
+.signoff-none,
+.signoff-note {
+  color: var(--muted);
+}
+
+/* An earlier record: one quiet line under the record that stands. */
+.signoff-earlier {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* That a record is a person's word: plain words in the quiet colour of
+   the note of the list of what boards commonly review. No pill and no
+   alert. */
+.signoff-note {
+  font-size: 13px;
+}
+
+/* The form of a record: its heading, the fields and the buttons one
+   under the other. */
+.signoff-form {
+  display: grid;
+  gap: 12px;
+}
+
+/* A day, a way and a text that stand in one row are fields of one
+   height, so that their labels stand in one line (look rule 15): the
+   height `.vendor-field` has. */
+.signoff-form input,
+.signoff-form select {
+  height: 38px;
+}
+
+/* The Board packets page alone, from here to the rule of the line
+   "Recorded.". A packet's row can now be several lines tall, so every
+   cell of the table starts at the row's top. The table is named in its
+   card, as closely as the rules of a cell that stand before this one. */
+.table-card .packets td {
+  vertical-align: top;
+}
+
+/* A month stays on one line, as the day a packet was made does, now that
+   the two new columns take room. (A rule of its own: the rule that keeps
+   a date on one line is not touched, since it names a packet's table of
+   payments, which a digest holds.) */
+.packets td:first-child {
+  white-space: nowrap;
+}
+
+/* The two cells of what was recorded (look rule 15: a column widens
+   nothing). Each asks for a fifth of the table and wraps its words, a
+   text with no space in it among them, so that at 1440px the table is no
+   wider than its card with a text of 200 characters in a cell. Nothing in
+   them is held on one line. Below the width where a fifth is too little
+   the table scrolls inside its card, as every table does. */
+.signoff-cell {
+  width: 21%;
+  min-width: 13rem;
+  overflow-wrap: anywhere;
+}
+
+/* A row's button stands under the cell's record. It is the button a row
+   of a table offers (`td button.primary`): on the surface, with a border
+   and words in the primary value, and no pill. */
+.signoff-cell button {
+  margin-top: 8px;
+}
+
+/* In the table's card, under the table: the line on what a record is,
+   and under it the form of a record while one is open. Each stands off
+   from what is above it by a line, and in line with the card's head. */
+.table-card > .signoff-note {
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.table-card > .signoff-form {
+  padding: 16px 22px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The form's heading stands inside the card, as the heading of the form
+   that makes a packet does. */
+.signoff-form-heading {
+  font-size: 15px;
+}
+
+/* Which packet the record is of, close under the heading. */
+.signoff-form-of {
+  margin: -6px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* The fields stand in one row while there is room and wrap where there
+   is none, so that the form's own box stays inside a window of 390px: a
+   field is never wider than the form (`input, select` have `max-width:
+   100%`). */
+.signoff-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+
+/* To whom takes the room that is left, up to a line a person can read. */
+.signoff-to {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 32rem;
+}
+
+.signoff-to input {
+  width: 100%;
+}
+
+/* That a record was made: a quiet line at the card's foot, as a vendor's
+   card has. */
+.table-card > .signoff-message {
+  margin: 0;
+  padding: 0 22px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .board-packet > .page-links {
   margin: 0 0 14px;
 }

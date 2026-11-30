@@ -8,12 +8,14 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
+import { associationHeaderKey } from "../shell/AssociationHeader";
 import { WAITING_KEY } from "../shell/waiting";
+import { GIVEN_HOW, SIGNOFF_WORDS } from "../states";
 import {
   ADMIN,
   associationRow,
@@ -21,6 +23,7 @@ import {
   noContent,
   renderAt,
   stubFetch,
+  zoneForThisTest,
 } from "../test/helpers";
 import { Associations } from "./Associations";
 import { BoardPacket } from "./BoardPacket";
@@ -126,6 +129,9 @@ function item(
     has_note: hasNote,
     made_at: madeAt,
     made_by: madeBy,
+    // Nothing is recorded of a packet until a test says so.
+    deliveries: [],
+    ratifications: [],
   };
 }
 
@@ -346,23 +352,51 @@ test("test_packets_list_page", async () => {
   expect(document.querySelector("h2.association-name")).toBeNull();
   expect(screen.queryByText("Abbott Townhomes")).toBeNull();
 
-  // The table: five columns; the month in words as a link to the packet;
-  // the version; the UTC day; the maker; and a note only where there is one.
+  // The table: seven columns; the month in words as a link to the packet;
+  // the version; the UTC day; the maker; a note only where there is one;
+  // and what was recorded of the packet as given and as ratified, which
+  // is nothing here, with the words of each cell's button for a manager.
   expect(
     Array.from(table.querySelectorAll("thead th")).map(
       (cell) => cell.textContent,
     ),
-  ).toEqual(["Month", "Version", "Made", "By", "Note"]);
+  ).toEqual([
+    "Month",
+    "Version",
+    "Made",
+    "By",
+    "Note",
+    "Given to the board",
+    "Ratified",
+  ]);
   expect(rowTexts()).toEqual([
-    ["February 2025", "2", "Mar 5, 2025", "An agent", ""],
+    [
+      "February 2025",
+      "2",
+      "Mar 5, 2025",
+      "An agent",
+      "",
+      "Not givenRecord given",
+      "Not ratifiedRecord ratified",
+    ],
     [
       "February 2025",
       "1",
       "Mar 5, 2025",
       "manager@alder.example.com",
       "With a note",
+      "Not givenRecord given",
+      "Not ratifiedRecord ratified",
     ],
-    ["January 2025", "1", "Feb 3, 2025", "The system", ""],
+    [
+      "January 2025",
+      "1",
+      "Feb 3, 2025",
+      "The system",
+      "",
+      "Not givenRecord given",
+      "Not ratifiedRecord ratified",
+    ],
   ]);
   expect(
     within(table)
@@ -1210,7 +1244,23 @@ test("the form that makes a packet waits behind its button", async () => {
     const open = openButton() as HTMLButtonElement;
     expect(open, role).not.toBeNull();
     expect(open.getAttribute("type")).toBe("button");
-    expect(screen.getAllByRole("button"), role).toEqual([open]);
+    // The page's buttons: the one that opens the form, and then the two
+    // each of the three packets' rows offers, which record what was given
+    // and ratified (docs/specs/r1-who-checked-and-what-was-sent.md).
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[0], role).toBe(open);
+    expect(
+      buttons.map((button) => button.textContent),
+      role,
+    ).toEqual([
+      "Make a packet",
+      "Record given",
+      "Record ratified",
+      "Record given",
+      "Record ratified",
+      "Record given",
+      "Record ratified",
+    ]);
     expect(level2(), role).toEqual([LIST_HEADING]);
     expect(document.querySelector("form"), role).toBeNull();
     expect(screen.queryByLabelText("Month"), role).toBeNull();
@@ -1229,13 +1279,25 @@ test("the form that makes a packet waits behind its button", async () => {
     queryClient.clear();
   }
 
-  // A ledger and no closed month: the line, no heading and no button. No
-  // ledger: its one line and no button. A read-only person: neither.
+  // A ledger and no closed month: the line, no heading and no button but
+  // the rows' six, which record what was given and ratified: "Make a
+  // packet" is not among them. No ledger: its one line and no button. A
+  // read-only person: neither.
   stubFetch(readRoutes(ITEMS, [period("2025-01", false)]));
   let view = renderPage(staff("manager"));
   expect(await screen.findByText("No month is closed yet.")).toBeTruthy();
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(
+    screen.getAllByRole("button").map((button) => button.textContent),
+  ).toEqual([
+    "Record given",
+    "Record ratified",
+    "Record given",
+    "Record ratified",
+    "Record given",
+    "Record ratified",
+  ]);
+  expect(openButton()).toBeNull();
   view.unmount();
   queryClient.clear();
   stubFetch({
@@ -1616,25 +1678,44 @@ test("the table lists every closed month, the latest first, and says where a mon
   let table = await screen.findByRole("table", { name: "Board packets" });
   expect(rowTexts()).toEqual([
     ["March 2025", "No packet yet"],
-    ["February 2025", "2", "Mar 5, 2025", "An agent", ""],
+    [
+      "February 2025",
+      "2",
+      "Mar 5, 2025",
+      "An agent",
+      "",
+      "Not givenRecord given",
+      "Not ratifiedRecord ratified",
+    ],
     [
       "February 2025",
       "1",
       "Mar 5, 2025",
       "manager@alder.example.com",
       "With a note",
+      "Not givenRecord given",
+      "Not ratifiedRecord ratified",
     ],
-    ["January 2025", "1", "Feb 3, 2025", "The system", ""],
+    [
+      "January 2025",
+      "1",
+      "Feb 3, 2025",
+      "The system",
+      "",
+      "Not givenRecord given",
+      "Not ratifiedRecord ratified",
+    ],
   ]);
   // March's row: the month as text and no link, and one cell across the
-  // other four.
+  // other six: the table gained the two columns of what was recorded of a
+  // packet.
   const march = table.querySelector("tbody tr") as HTMLTableRowElement;
   expect(march.querySelectorAll("a")).toHaveLength(0);
   expect(march.querySelectorAll("th")).toHaveLength(0);
   const cells = Array.from(march.querySelectorAll("td"));
   expect(cells.map((cell) => [cell.className, cell.colSpan])).toEqual([
     ["", 1],
-    ["no-packet", 4],
+    ["no-packet", 6],
   ]);
   // The packets' links are the three they were, in the rows they were.
   expect(
@@ -2437,11 +2518,22 @@ test("the list says when it loads and when a read failed, and the page above it 
       state,
     ).toBeNull();
     expect(listSection().querySelector(".board-list-packet"), state).toBeNull();
-    // The button is the list's own, and not a second "Try again".
+    // The button is the list's own, and not a second "Try again". Between
+    // it and "Make a packet" stand the two buttons of each of the three
+    // packets' rows.
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
       state,
-    ).toEqual(["Make a packet", "Read the list again"]);
+    ).toEqual([
+      "Make a packet",
+      "Record given",
+      "Record ratified",
+      "Record given",
+      "Record ratified",
+      "Record given",
+      "Record ratified",
+      "Read the list again",
+    ]);
     expect(
       screen.queryByRole("button", { name: "Try again" }),
       state,
@@ -2621,4 +2713,1391 @@ test("the column By shows a maker by the label the answer sends", async () => {
   // A name is text, and no address stands in the table.
   expect(table.querySelector("b")).toBeNull();
   expect(table.textContent).not.toContain("@");
+});
+
+// --- Who checked and what was sent (docs/specs/r1-who-checked-and-what-was-sent.md) ---
+
+type Delivery = components["schemas"]["PacketDeliveryOut"];
+type Ratification = components["schemas"]["PacketRatificationOut"];
+
+const GIVEN_ROUTE = "POST /api/commands/record_packet_given";
+const RATIFIED_ROUTE = "POST /api/commands/record_packet_ratified";
+const HEADER_ROUTE = `GET /api/work/associations/${ASSOCIATION_ID}`;
+const DELIVERY_A = "01960000-0000-7000-8000-0000000000d1";
+const DELIVERY_B = "01960000-0000-7000-8000-0000000000d2";
+const DELIVERY_C = "01960000-0000-7000-8000-0000000000d3";
+const RATIFICATION_A = "01960000-0000-7000-8000-0000000000d4";
+const RATIFICATION_B = "01960000-0000-7000-8000-0000000000d5";
+
+// The sentence that says what a record is, word for word.
+const A_PERSONS_WORD =
+  "What stands under Given to the board and under Ratified is what the person named recorded here. The product sent nothing to the board.";
+const NOT_ALLOWED = "Your role cannot do this.";
+const NOT_SAVED = "Could not save. Try again.";
+const BEFORE_MADE = "That day is before the packet was made.";
+const NOT_KNOWN_READ = "The result is not known. The list has been read again.";
+
+const FOUR_ROLES = ["admin", "manager", "accountant", "read_only"] as const;
+
+// Who recorded: a person with a name, and one with none, whose label is
+// the address the answer sends.
+const DANA: Maker = {
+  type: "staff",
+  id: "01960000-0000-7000-8000-000000000002",
+  label: "Dana Whitcombe",
+};
+const NO_NAME: Maker = {
+  type: "staff",
+  id: "01960000-0000-7000-8000-000000000006",
+  label: "accountant@alder.example.com",
+};
+
+function delivery(
+  id: string,
+  givenOn: string,
+  method: Delivery["method"],
+  givenTo: string,
+  recordedAt: string,
+  recordedBy: Maker = DANA,
+): Delivery {
+  return {
+    id,
+    given_on: givenOn,
+    method,
+    given_to: givenTo,
+    recorded_by: recordedBy,
+    recorded_at: recordedAt,
+  };
+}
+
+function ratification(
+  id: string,
+  ratifiedOn: string,
+  recordedAt: string,
+  recordedBy: Maker = DANA,
+): Ratification {
+  return {
+    id,
+    ratified_on: ratifiedOn,
+    recorded_by: recordedBy,
+    recorded_at: recordedAt,
+  };
+}
+
+// February's latest packet, version 2, was given twice and its review
+// ratified twice. In each list the row recorded last is first, as the
+// server lists them: it stands, whatever the days are. The record that
+// stands was recorded late in a UTC day and the earlier one at the start
+// of one, each on another day than the day it names, and the earlier
+// delivery's text holds markup. Version 1 has neither record, and
+// January's packet was given and not ratified: its one delivery, which
+// stands, holds markup too.
+const WITH_RECORDS: PacketItem[] = [
+  {
+    ...(ITEMS[0] as PacketItem),
+    deliveries: [
+      delivery(
+        DELIVERY_B,
+        "2025-03-12",
+        "meeting",
+        "The five directors",
+        "2025-03-14T23:59:59.999999Z",
+      ),
+      delivery(
+        DELIVERY_A,
+        "2025-03-20",
+        "email",
+        "<b>The board</b>",
+        "2025-03-13T00:00:00.000000Z",
+        NO_NAME,
+      ),
+    ],
+    ratifications: [
+      ratification(RATIFICATION_B, "2025-04-02", "2025-04-03T23:59:59.999999Z"),
+      ratification(
+        RATIFICATION_A,
+        "2025-04-09",
+        "2025-04-02T00:00:00.000000Z",
+        NO_NAME,
+      ),
+    ],
+  },
+  ITEMS[1] as PacketItem,
+  {
+    ...(ITEMS[2] as PacketItem),
+    deliveries: [
+      delivery(
+        DELIVERY_C,
+        "2025-02-04",
+        "paper",
+        "Board <i>members</i>",
+        "2025-02-05T12:00:00.000000Z",
+      ),
+    ],
+  },
+];
+
+// What the cells of version 2 hold, part by part.
+const GIVEN_STANDS = [
+  ["signoff-day", "Mar 12, 2025"],
+  ["signoff-how", "At a meeting, to The five directors"],
+  ["signoff-by", "Recorded by Dana Whitcombe on Mar 14, 2025"],
+];
+const GIVEN_EARLIER = [
+  "Earlier record: Mar 20, 2025 · By email, to <b>The board</b> · Recorded by accountant@alder.example.com on Mar 13, 2025",
+];
+const RATIFIED_STANDS = [
+  ["signoff-day", "Apr 2, 2025"],
+  ["signoff-by", "Recorded by Dana Whitcombe on Apr 3, 2025"],
+];
+const RATIFIED_EARLIER = [
+  "Earlier record: Apr 9, 2025 · Recorded by accountant@alder.example.com on Apr 2, 2025",
+];
+
+/** A command of a record that was carried out. */
+function recordedAs(resultKey: string, id: string): Response {
+  return json(200, {
+    outcome: "executed",
+    result: { [resultKey]: id },
+    audit_id: AUDIT_ID,
+  });
+}
+
+/** The table of the packets. */
+function packetsTable(): HTMLElement {
+  return screen.getByRole("table", { name: "Board packets" });
+}
+
+/** The card the table of the packets stands in. */
+function card(): HTMLElement {
+  return packetsTable().parentElement as HTMLElement;
+}
+
+/** An element as its tag and its class. */
+function tagAndClass(element: Element): string {
+  return element.className === ""
+    ? element.tagName
+    : `${element.tagName}.${element.className}`;
+}
+
+/** The cells of one row of the table's body, counted from 0. */
+function cellsOf(row: number): HTMLTableCellElement[] {
+  const rows = packetsTable().querySelectorAll("tbody tr");
+  return Array.from((rows[row] as HTMLElement).querySelectorAll("td"));
+}
+
+/** What a cell of a record holds, part by part: the plain words of no
+ * record, the lines of the record that stands with the class of each, the
+ * lines of the earlier records, and the cell's buttons with their names. */
+function recordIn(cell: HTMLElement | undefined) {
+  const held = cell as HTMLElement;
+  return {
+    none: Array.from(
+      held.querySelectorAll(":scope > p.signoff-none"),
+      (line) => line.textContent,
+    ),
+    stands: Array.from(
+      held.querySelectorAll(":scope > div.signoff-record > p"),
+      (line) => [line.className, line.textContent],
+    ),
+    earlier: Array.from(
+      held.querySelectorAll(":scope > p.signoff-earlier"),
+      (line) => line.textContent,
+    ),
+    buttons: Array.from(held.querySelectorAll("button"), (button) => [
+      button.textContent,
+      button.getAttribute("aria-label"),
+    ]),
+  };
+}
+
+/** The buttons the rows of the table offer, in order. */
+function rowButtons(): HTMLButtonElement[] {
+  return within(packetsTable()).queryAllByRole("button") as HTMLButtonElement[];
+}
+
+/** A row's button, by the name that says which packet it is for. */
+function rowButton(name: string): HTMLButtonElement {
+  return within(packetsTable()).getByRole("button", {
+    name,
+  }) as HTMLButtonElement;
+}
+
+/** The form of a record, or null while none is open. */
+function recordForm(): HTMLFormElement | null {
+  return document.querySelector("form.signoff-form");
+}
+
+/** The two buttons of the form of a record. */
+function recordButton(): HTMLButtonElement {
+  return within(recordForm() as HTMLFormElement).getByRole("button", {
+    name: "Record",
+  }) as HTMLButtonElement;
+}
+
+function recordCancel(): HTMLButtonElement {
+  return within(recordForm() as HTMLFormElement).getByRole("button", {
+    name: "Cancel",
+  }) as HTMLButtonElement;
+}
+
+function givenOn(): HTMLInputElement {
+  return screen.getByLabelText("Given on") as HTMLInputElement;
+}
+
+function how(): HTMLSelectElement {
+  return screen.getByLabelText("How") as HTMLSelectElement;
+}
+
+function givenTo(): HTMLInputElement {
+  return screen.getByLabelText("Given to") as HTMLInputElement;
+}
+
+function meetingDay(): HTMLInputElement {
+  return screen.getByLabelText("Day of the meeting") as HTMLInputElement;
+}
+
+/** The line that follows a record that was made, or null. */
+function recordedLine(): HTMLElement | null {
+  return card().querySelector("p.signoff-message");
+}
+
+/** Every name the page gives an element outside the list's section,
+ * gathered as `namesIn` gathers them. */
+function namesOutsideTheList(): string[] {
+  const page = screen.getByRole("heading", { level: 1 })
+    .parentElement as HTMLElement;
+  return Array.from(page.children)
+    .filter((child) => !child.classList.contains("board-list"))
+    .flatMap((child) => namesIn(child as HTMLElement));
+}
+
+/** The words of every button and of every heading of the page. */
+function buttonsAndHeadings(): string[] {
+  return [
+    ...screen.getAllByRole("button"),
+    ...screen.getAllByRole("heading"),
+  ].map((element) => element.textContent ?? "");
+}
+
+// What a test types into the form of a record, and reads back from it.
+const TYPED = {
+  given: ["2025-03-12", "paper", "The five directors"],
+  ratified: ["2025-04-02"],
+} as const;
+
+/** Opens the form of a record of February's latest packet and fills it. */
+async function fillRecord(kind: "given" | "ratified"): Promise<void> {
+  if (kind === "ratified") {
+    await userEvent.click(
+      rowButton("Record ratified, February 2025, version 2"),
+    );
+    fireEvent.change(meetingDay(), { target: { value: TYPED.ratified[0] } });
+    return;
+  }
+  await userEvent.click(rowButton("Record given, February 2025, version 2"));
+  fireEvent.change(givenOn(), { target: { value: TYPED.given[0] } });
+  await userEvent.selectOptions(how(), "On paper");
+  fireEvent.change(givenTo(), { target: { value: TYPED.given[2] } });
+}
+
+/** What the open form of a record holds in its fields. */
+function typedInRecord(kind: "given" | "ratified"): string[] {
+  return kind === "ratified"
+    ? [meetingDay().value]
+    : [givenOn().value, how().value, givenTo().value];
+}
+
+// protects=R1-26: the Board packets page says what was given and ratified of each packet, in the page's order: seven columns for every role, the record that stands in lines of its own, each earlier one in a quiet line, plain words where there is none, and a text a person typed shown as text;
+// fails_when=for one of the four roles a column is missing, misnamed or in another place; a packet with no record does not read "Not given" and "Not ratified"; the record shown is not the list's first; a line of the record is missing, out of order, or words the day, the way, to whom or who recorded otherwise; an earlier record is left out, does not begin "Earlier record:", or stands above the record that stands; a `given_to` that holds markup is set as HTML; a cell of either column holds a pill; a closed month with no packet has more than two cells or its second does not span six; a row holds another link than its packet's; a read-only person is offered a button; or the page's parts stand in another order than its title, its line of links, the lines of the drafts that wait, the button, the table's card and the list, last;
+// no_claim=requests are stubbed; which row stands is the server's order, held by the server's test. How the cells look, and that they widen nothing, is the browser file's and a photograph's.
+test("the table says what was given and ratified of each packet, for every role, in the page's order", async () => {
+  // March is closed too, and has no packet; January's drafted report waits.
+  const periods = [
+    period("2025-01", true),
+    period("2025-02", true),
+    period("2025-03", true),
+    period("2025-04", false),
+  ];
+  for (const role of FOUR_ROLES) {
+    stubFetch({
+      ...readRoutes(WITH_RECORDS, periods),
+      [LIST_ROUTE]: () =>
+        json(200, {
+          ...list(WITH_RECORDS),
+          drafts_to_decide: [waitingMonth("2025-01")],
+        }),
+    });
+    const view = renderPage(staff(role));
+    const table = await screen.findByRole("table", { name: "Board packets" });
+    await listTable();
+    const mayRecord = role !== "read_only";
+    const given = (words: string) =>
+      mayRecord ? [["Record given", `Record given, ${words}`]] : [];
+    const ratified = (words: string) =>
+      mayRecord ? [["Record ratified", `Record ratified, ${words}`]] : [];
+
+    // The seven columns, each a column's header.
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+      role,
+    ).toEqual([
+      "Month",
+      "Version",
+      "Made",
+      "By",
+      "Note",
+      "Given to the board",
+      "Ratified",
+    ]);
+
+    // March, closed and with no packet: two cells, the second across six.
+    expect(
+      cellsOf(0).map((cell) => [cell.textContent, cell.colSpan]),
+      role,
+    ).toEqual([
+      ["March 2025", 1],
+      ["No packet yet", 6],
+    ]);
+
+    // February, version 2: the record that stands, in lines of its own,
+    // and under it the earlier one in one line.
+    expect(cellsOf(1), role).toHaveLength(7);
+    expect(recordIn(cellsOf(1)[5]), role).toEqual({
+      none: [],
+      stands: GIVEN_STANDS,
+      earlier: GIVEN_EARLIER,
+      buttons: given("February 2025, version 2"),
+    });
+    expect(recordIn(cellsOf(1)[6]), role).toEqual({
+      none: [],
+      stands: RATIFIED_STANDS,
+      earlier: RATIFIED_EARLIER,
+      buttons: ratified("February 2025, version 2"),
+    });
+    // In a cell the record stands first, then the earlier ones, then the
+    // button: the cell's whole text, in order.
+    expect(cellsOf(1)[5]?.textContent, role).toBe(
+      [
+        ...GIVEN_STANDS.map(([, words]) => words),
+        ...GIVEN_EARLIER,
+        ...given("February 2025, version 2").map(([words]) => words),
+      ].join(""),
+    );
+    expect(cellsOf(1)[6]?.textContent, role).toBe(
+      [
+        ...RATIFIED_STANDS.map(([, words]) => words),
+        ...RATIFIED_EARLIER,
+        ...ratified("February 2025, version 2").map(([words]) => words),
+      ].join(""),
+    );
+
+    // February, version 1: nothing is recorded.
+    expect(recordIn(cellsOf(2)[5]), role).toEqual({
+      none: ["Not given"],
+      stands: [],
+      earlier: [],
+      buttons: given("February 2025, version 1"),
+    });
+    expect(recordIn(cellsOf(2)[6]), role).toEqual({
+      none: ["Not ratified"],
+      stands: [],
+      earlier: [],
+      buttons: ratified("February 2025, version 1"),
+    });
+
+    // January: given on paper, and not ratified.
+    expect(recordIn(cellsOf(3)[5]), role).toEqual({
+      none: [],
+      stands: [
+        ["signoff-day", "Feb 4, 2025"],
+        ["signoff-how", "On paper, to Board <i>members</i>"],
+        ["signoff-by", "Recorded by Dana Whitcombe on Feb 5, 2025"],
+      ],
+      earlier: [],
+      buttons: given("January 2025, version 1"),
+    });
+    expect(recordIn(cellsOf(3)[6]).none, role).toEqual(["Not ratified"]);
+
+    // A text a person typed is text, in the record that stands and in an
+    // earlier one: the markup is read, and is no element.
+    expect(table.querySelector("b"), role).toBeNull();
+    expect(table.querySelector("i"), role).toBeNull();
+    // No state of either column is a pill.
+    expect(table.querySelector(".pill"), role).toBeNull();
+    for (const row of [1, 2, 3]) {
+      for (const cell of cellsOf(row).slice(5)) {
+        expect(cell.className, role).toBe("signoff-cell");
+      }
+    }
+    // A row's one link is its packet.
+    expect(
+      within(table)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+      role,
+    ).toEqual([
+      ["February 2025", `${PAGE}/${THIRD}`],
+      ["February 2025", `${PAGE}/${SECOND}`],
+      ["January 2025", `${PAGE}/${FIRST}`],
+    ]);
+
+    // The page, from the top: its title, its line of links, the line of
+    // the draft that waits, the button for a person who may make a
+    // packet, the table's card, and the list, which is the last.
+    const page = screen.getByRole("heading", { level: 1 })
+      .parentElement as HTMLElement;
+    expect(Array.from(page.children).map(tagAndClass), role).toEqual([
+      "H1",
+      "P.page-links",
+      "P.waiting-note",
+      ...(mayRecord ? ["P.packet-open"] : []),
+      "DIV.table-card",
+      "SECTION.board-list",
+    ]);
+    expect(page.lastElementChild, role).toBe(listSection());
+    // In the card: the table, and under it the line on what a record is.
+    expect(Array.from(card().children).map(tagAndClass), role).toEqual([
+      "TABLE.packets",
+      "P.signoff-note",
+    ]);
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+// protects=R1-26 and monthly list rule 6: nothing this piece adds to the Board packets page is named with the word "month", in any case, so that the label "Month" still finds the packet form's field alone;
+// fails_when=one of the two new headers holds the word; a button's words or a heading of the page holds it, with the forms shut or with one of the three open; a name the page gives an element outside the list's section, a `label`'s text, an `aria-label` or the text an `aria-labelledby` points at, holds it with the forms shut or with a form of a record open, a row's button named "this month's packet" among them; or with the packet's form open more or fewer than one name holds it, that form's field;
+// no_claim=requests are stubbed. The browser file holds the label "Month" to what it finds in a browser.
+test("nothing the records add is named with the word the packet form's field is found by", async () => {
+  stubFetch(readRoutes(WITH_RECORDS));
+  renderPage(staff("manager"));
+  await listTable();
+  const withMonth = (names: string[]) =>
+    names.filter((name) => /month/i.test(name));
+
+  // The seven headers: the first holds the word, as it did, and neither
+  // new one does.
+  expect(
+    within(packetsTable())
+      .getAllByRole("columnheader")
+      .map((header) => [
+        header.textContent,
+        /month/i.test(header.textContent ?? ""),
+      ]),
+  ).toEqual([
+    ["Month", true],
+    ["Version", false],
+    ["Made", false],
+    ["By", false],
+    ["Note", false],
+    ["Given to the board", false],
+    ["Ratified", false],
+  ]);
+
+  // With the forms shut: no button, no heading and no name holds it. The
+  // names are the table's and the rows' six.
+  expect(withMonth(buttonsAndHeadings())).toEqual([]);
+  expect(withMonth(namesOutsideTheList())).toEqual([]);
+  expect(namesOutsideTheList()).toEqual([
+    "Board packets",
+    "Record given, February 2025, version 2",
+    "Record ratified, February 2025, version 2",
+    "Record given, February 2025, version 1",
+    "Record ratified, February 2025, version 1",
+    "Record given, January 2025, version 1",
+    "Record ratified, January 2025, version 1",
+  ]);
+  expect(screen.queryByLabelText("Month")).toBeNull();
+
+  // With the form "Given to the board" open.
+  await userEvent.click(rowButton("Record given, February 2025, version 2"));
+  expect(recordForm()).not.toBeNull();
+  expect(withMonth(buttonsAndHeadings())).toEqual([]);
+  expect(namesOutsideTheList().slice(7)).toEqual([
+    "Given on",
+    "HowBy emailAt a meetingThrough the portalOn paper",
+    "Given to",
+  ]);
+  expect(withMonth(namesOutsideTheList())).toEqual([]);
+  expect(screen.queryByLabelText("Month")).toBeNull();
+  expect(recordForm()?.textContent).not.toMatch(/month/i);
+  await userEvent.click(recordCancel());
+
+  // With the form "Ratified by the board" open.
+  await userEvent.click(rowButton("Record ratified, February 2025, version 2"));
+  expect(recordForm()).not.toBeNull();
+  expect(withMonth(buttonsAndHeadings())).toEqual([]);
+  expect(namesOutsideTheList().slice(7)).toEqual(["Day of the meeting"]);
+  expect(withMonth(namesOutsideTheList())).toEqual([]);
+  expect(screen.queryByLabelText("Month")).toBeNull();
+  expect(recordForm()?.textContent).not.toMatch(/month/i);
+  await userEvent.click(recordCancel());
+
+  // With the packet's form open: no button and no heading holds it, and
+  // one name does, that form's field.
+  await openForm();
+  expect(withMonth(buttonsAndHeadings())).toEqual([]);
+  expect(withMonth(namesOutsideTheList())).toEqual([
+    "MonthFebruary 2025January 2025",
+  ]);
+  expect(screen.getAllByLabelText("Month")).toEqual([monthSelect()]);
+  // The line on what a record is holds no such word either.
+  expect(card().querySelector("p.signoff-note")?.textContent).not.toMatch(
+    /month/i,
+  );
+});
+
+// protects=R1-39: the Board packets page says that a record is a person's word: one sentence, in the table's card and under the table, for each of the four roles, with records and with none, above an open form; and each entry that is shown, the one that stands and each earlier one, says who recorded it and on which UTC day, whatever the reader's zone;
+// fails_when=the sentence is missing for a role, with records or with none, differs by a word, does not say that the product sent nothing to the board, stands outside the table's card, above the table or under an open form, is drawn twice, has a pill's class or the role of an alert, or holds the word "month"; or an entry does not read "Recorded by", the label and "on" the UTC day of its `recorded_at`: it shows the day the person gave, the day of the reader's zone for a time late or early in the UTC day, or leaves the entry's own day out;
+// no_claim=requests are stubbed; that `recorded_at` is the time the row was stored is the server's test. Nothing proves a record: the page says whose word it is.
+test("the page says that a record is a person's word, and each entry says who recorded it and on which day", async () => {
+  // A reader west of UTC, for whom the start of a UTC day is the day
+  // before, and one east of it, for whom its end is the day after.
+  for (const zone of ["America/Los_Angeles", "Asia/Kolkata"]) {
+    zoneForThisTest(zone);
+    for (const role of FOUR_ROLES) {
+      for (const items of [WITH_RECORDS, ITEMS]) {
+        const state = `${zone}, ${role}, ${items === ITEMS ? "no record" : "records"}`;
+        stubFetch(readRoutes(items));
+        const view = renderPage(staff(role));
+        await screen.findByRole("table", { name: "Board packets" });
+        // One line, a `p`, in the table's card and under the table.
+        const notes = document.querySelectorAll(".signoff-note");
+        expect(notes, state).toHaveLength(1);
+        const note = notes[0] as HTMLElement;
+        expect(note.tagName, state).toBe("P");
+        expect(note.textContent, state).toBe(A_PERSONS_WORD);
+        expect(note.textContent, state).toContain(
+          "The product sent nothing to the board.",
+        );
+        expect(note.parentElement, state).toBe(card());
+        expect(note.previousElementSibling, state).toBe(packetsTable());
+        // Plain words: no pill's class, no alert, and no word the packet
+        // form's field is found by.
+        expect(note.className, state).toBe("signoff-note");
+        expect(note.getAttribute("role"), state).toBeNull();
+        expect(screen.queryByRole("alert"), state).toBeNull();
+        expect(note.textContent, state).not.toMatch(/month/i);
+        if (items === WITH_RECORDS) {
+          // Every entry that is shown: who recorded it, and the UTC day of
+          // the time its own row was stored, which is not the day it
+          // names.
+          const lines = Array.from(
+            packetsTable().querySelectorAll(".signoff-by, .signoff-earlier"),
+            (line) => line.textContent ?? "",
+          );
+          expect(
+            lines.map((line) => line.slice(line.indexOf("Recorded by"))),
+            state,
+          ).toEqual([
+            // Recorded 2025-03-14 at 23:59:59 UTC, given on Mar 12.
+            "Recorded by Dana Whitcombe on Mar 14, 2025",
+            // Recorded 2025-03-13 at 00:00:00 UTC, given on Mar 20.
+            "Recorded by accountant@alder.example.com on Mar 13, 2025",
+            // Recorded 2025-04-03 at 23:59:59 UTC, ratified on Apr 2.
+            "Recorded by Dana Whitcombe on Apr 3, 2025",
+            // Recorded 2025-04-02 at 00:00:00 UTC, ratified on Apr 9.
+            "Recorded by accountant@alder.example.com on Apr 2, 2025",
+            // Recorded 2025-02-05, given on Feb 4.
+            "Recorded by Dana Whitcombe on Feb 5, 2025",
+          ]);
+        }
+        view.unmount();
+        queryClient.clear();
+      }
+    }
+  }
+
+  // Above an open form: the form stands under the line.
+  stubFetch(readRoutes(WITH_RECORDS));
+  renderPage(staff("admin"));
+  await listTable();
+  await userEvent.click(rowButton("Record given, January 2025, version 1"));
+  const note = card().querySelector("p.signoff-note") as HTMLElement;
+  expect(note.textContent).toBe(A_PERSONS_WORD);
+  expect(note.previousElementSibling).toBe(packetsTable());
+  expect(note.nextElementSibling).toBe(recordForm());
+  expect(document.querySelectorAll(".signoff-note")).toHaveLength(1);
+});
+
+// protects=R1-27 and look rule 14: a row's two buttons open the form of a record in the table's card, one form of the page at a time: no form is open at first, each button is named for its packet, each form stands under the table and its line with a heading of level 2 and the keyboard's place in its first field, and when it closes the keyboard's place is on the row's button;
+// fails_when=a form is open when the page opens; one of the three roles is not offered a row's two buttons, or a read-only person is; two buttons of the table have one name, or a button's words are not the two it shows; a form opens above the table, above the line or outside the card, has no heading of level 2, another heading than its own, or does not name its packet; the keyboard's place is not in the first field once a form is open or not on the row's button once it is closed; a day does not start empty; while a form of a record is open "Make a packet" is not drawn, has moved or can be pressed, a row's button can be pressed, or the table's card has moved; "Cancel" sends something or keeps what was typed; or a row's button is drawn while the packet's form is open;
+// no_claim=requests are stubbed. The Escape key closes nothing. That the form's own box stands inside a small window is the browser file's.
+test("a row's two buttons open the form of a record in the table's card, one form at a time", async () => {
+  // No form at first, and the rows' buttons by role.
+  for (const role of FOUR_ROLES) {
+    stubFetch(readRoutes());
+    const view = renderPage(staff(role));
+    await screen.findByRole("table", { name: "Board packets" });
+    await listTable();
+    expect(document.querySelector("form"), role).toBeNull();
+    const offered = rowButtons().map((button) => [
+      button.textContent,
+      button.getAttribute("aria-label"),
+      button.getAttribute("type"),
+      button.disabled,
+    ]);
+    if (role === "read_only") {
+      expect(offered, role).toEqual([]);
+    } else {
+      expect(offered, role).toEqual(
+        [
+          ["Record given", "Record given, February 2025, version 2"],
+          ["Record ratified", "Record ratified, February 2025, version 2"],
+          ["Record given", "Record given, February 2025, version 1"],
+          ["Record ratified", "Record ratified, February 2025, version 1"],
+          ["Record given", "Record given, January 2025, version 1"],
+          ["Record ratified", "Record ratified, January 2025, version 1"],
+        ].map((button) => [...button, "button", false]),
+      );
+      // No two buttons of the table have one name.
+      expect(
+        new Set(rowButtons().map((button) => button.getAttribute("aria-label")))
+          .size,
+        role,
+      ).toBe(6);
+      // A row's button has no pill's class.
+      for (const button of rowButtons()) {
+        expect(button.className, role).toBe("primary");
+      }
+    }
+    view.unmount();
+    queryClient.clear();
+  }
+
+  const { calls } = stubFetch(readRoutes());
+  renderPage(staff("accountant"));
+  await listTable();
+  const open = openButton() as HTMLButtonElement;
+  const theCard = card();
+  const aboveTheCard = theCard.previousElementSibling as HTMLElement;
+  expect(aboveTheCard.className).toBe("packet-open");
+
+  // "Record given" of February's version 1: the form "Given to the
+  // board", in the table's card, under the table and its line.
+  const given = "Record given, February 2025, version 1";
+  await userEvent.click(rowButton(given));
+  const form = recordForm() as HTMLFormElement;
+  expect(Array.from(card().children).map(tagAndClass)).toEqual([
+    "TABLE.packets",
+    "P.signoff-note",
+    "FORM.signoff-form",
+  ]);
+  // The list of what boards commonly review is still the page's last.
+  expect(
+    screen.getByRole("heading", { level: 1 }).parentElement?.lastElementChild,
+  ).toBe(listSection());
+  // Its heading, of level 2 and its one heading, and under it the packet.
+  // The heading is found by its role and its level: the column's header
+  // has its words.
+  expect(
+    within(form)
+      .getAllByRole("heading")
+      .map((heading) => [heading.tagName, heading.textContent]),
+  ).toEqual([["H2", "Given to the board"]]);
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Given to the board" }),
+  ).toBe(form.querySelector("h2"));
+  expect(
+    within(packetsTable()).getByRole("columnheader", {
+      name: "Given to the board",
+    }).tagName,
+  ).toBe("TH");
+  expect(form.querySelector("h2")?.nextElementSibling?.tagName).toBe("P");
+  expect(form.querySelector("h2")?.nextElementSibling?.textContent).toBe(
+    "February 2025, version 1",
+  );
+  expect(level2()).toEqual(["Given to the board", LIST_HEADING]);
+  // The keyboard's place is in the first field, and the fields are the
+  // three: a day that starts empty, the four ways, and to whom.
+  expect(document.activeElement).toBe(givenOn());
+  expect(
+    Array.from(form.querySelectorAll("label"), (label) =>
+      Array.from(label.childNodes, (node) =>
+        node.nodeType === Node.TEXT_NODE ? node.textContent : "",
+      ).join(""),
+    ),
+  ).toEqual(["Given on", "How", "Given to"]);
+  expect([givenOn().type, givenOn().required, givenOn().value]).toEqual([
+    "date",
+    true,
+    "",
+  ]);
+  expect(
+    Array.from(how().options, (option) => [option.value, option.textContent]),
+  ).toEqual([
+    ["email", "By email"],
+    ["meeting", "At a meeting"],
+    ["portal", "Through the portal"],
+    ["paper", "On paper"],
+  ]);
+  expect(how().value).toBe("email");
+  expect([
+    givenTo().type,
+    givenTo().required,
+    givenTo().maxLength,
+    givenTo().value,
+  ]).toEqual(["text", true, 200, ""]);
+  expect(
+    Array.from(form.querySelectorAll("button"), (button) => [
+      button.textContent,
+      button.getAttribute("type"),
+      button.disabled,
+    ]),
+  ).toEqual([
+    ["Record", "submit", false],
+    ["Cancel", "button", false],
+  ]);
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // While it is open: "Make a packet" is where it was and cannot be
+  // pressed, no row's button can, and the table's card has not moved.
+  expect(openButton()).toBe(open);
+  expect(open.disabled).toBe(true);
+  expect(aboveTheCard.contains(open)).toBe(true);
+  expect(card()).toBe(theCard);
+  expect(theCard.previousElementSibling).toBe(aboveTheCard);
+  expect(rowButtons().map((button) => button.disabled)).toEqual(
+    Array(6).fill(true),
+  );
+  await userEvent.click(open);
+  await userEvent.click(rowButton("Record ratified, January 2025, version 1"));
+  expect(document.querySelectorAll("form")).toHaveLength(1);
+  expect(recordForm()).toBe(form);
+
+  // "Cancel": nothing is sent, the form is gone, and the keyboard's place
+  // is on the row's button that opened it.
+  fireEvent.change(givenOn(), { target: { value: "2025-03-12" } });
+  fireEvent.change(givenTo(), { target: { value: "Dropped." } });
+  await userEvent.click(recordCancel());
+  expect(recordForm()).toBeNull();
+  expect(document.querySelector("form")).toBeNull();
+  expect(await sent(calls)).toEqual([]);
+  expect(document.activeElement).toBe(rowButton(given));
+  expect(open.disabled).toBe(false);
+  expect(rowButtons().map((button) => button.disabled)).toEqual(
+    Array(6).fill(false),
+  );
+  expect(level2()).toEqual([LIST_HEADING]);
+  // Opened again it is empty.
+  await userEvent.click(rowButton(given));
+  expect([givenOn().value, how().value, givenTo().value]).toEqual([
+    "",
+    "email",
+    "",
+  ]);
+  await userEvent.click(recordCancel());
+
+  // "Record ratified" of January: the form "Ratified by the board", with
+  // its one field, a day that starts empty.
+  const ratified = "Record ratified, January 2025, version 1";
+  await userEvent.click(rowButton(ratified));
+  const second = recordForm() as HTMLFormElement;
+  expect(Array.from(card().children).map(tagAndClass)).toEqual([
+    "TABLE.packets",
+    "P.signoff-note",
+    "FORM.signoff-form",
+  ]);
+  expect(
+    within(second)
+      .getAllByRole("heading")
+      .map((heading) => [heading.tagName, heading.textContent]),
+  ).toEqual([["H2", "Ratified by the board"]]);
+  expect(second.querySelector("h2")?.nextElementSibling?.textContent).toBe(
+    "January 2025, version 1",
+  );
+  expect(level2()).toEqual(["Ratified by the board", LIST_HEADING]);
+  expect(document.activeElement).toBe(meetingDay());
+  expect(
+    Array.from(second.querySelectorAll("input, select, textarea"), (field) =>
+      field.getAttribute("type"),
+    ),
+  ).toEqual(["date"]);
+  expect([meetingDay().required, meetingDay().value]).toEqual([true, ""]);
+  expect(
+    Array.from(second.querySelectorAll("button"), (button) => [
+      button.textContent,
+      button.getAttribute("type"),
+    ]),
+  ).toEqual([
+    ["Record", "submit"],
+    ["Cancel", "button"],
+  ]);
+  expect(open.disabled).toBe(true);
+  await userEvent.click(recordCancel());
+  expect(recordForm()).toBeNull();
+  expect(document.activeElement).toBe(rowButton(ratified));
+  expect(await sent(calls)).toEqual([]);
+
+  // While the form that makes a packet is open no row's button is drawn,
+  // and the line on what a record is stays.
+  await openForm();
+  expect(rowButtons()).toEqual([]);
+  expect(
+    screen.getAllByRole("button").map((button) => button.textContent),
+  ).toEqual(["Make packet", "Cancel"]);
+  expect(Array.from(card().children).map(tagAndClass)).toEqual([
+    "TABLE.packets",
+    "P.signoff-note",
+  ]);
+  expect(rowTexts()[0]?.slice(5)).toEqual(["Not given", "Not ratified"]);
+  await userEvent.click(cancelButton());
+  expect(rowButtons()).toHaveLength(6);
+});
+
+// protects=R1-27: recording that a packet was given sends the one command with the packet, the day, the way and to whom, and nothing else, under a key of the user, the command and the packet, so that a second press of an unchanged form records nothing twice; when it is carried out the form closes, the list's reading alone is asked again and the page says so;
+// fails_when=a required field left empty sends something; the payload holds another name, the reader's day, an untrimmed text or a NUL character; both buttons are not disabled while the call is on its way, or a second press then sends a second call; a second press of an unchanged form goes out under another key, or a changed form under the same one; once the command is carried out the form stays, the page asks anything but the list's reading again, a packet among it, the line "Recorded." is not shown in the card, the cell does not show the record, or the keyboard's place is not on the row's button;
+// no_claim=requests are stubbed. The key's memory lives as long as the document, so not across a reload. That the server stores the row and refuses a day before the packet was made is the server's test.
+test("recording that a packet was given sends the one command under one key and reads the list alone again", async () => {
+  let current = ITEMS;
+  let answer: ((response: Response) => void) | undefined;
+  let asked = 0;
+  const { calls, seen } = stubFetch({
+    ...readRoutes(),
+    [LIST_ROUTE]: () => json(200, list(current)),
+    [GIVEN_ROUTE]: () => {
+      asked += 1;
+      if (asked === 1) {
+        // The first call is held, and then refused.
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      }
+      if (asked === 2) {
+        return refused(422, "validation_error");
+      }
+      // The third is carried out: the list then holds the record.
+      current = [
+        {
+          ...(ITEMS[0] as PacketItem),
+          deliveries: [
+            delivery(
+              DELIVERY_A,
+              "2025-03-12",
+              "meeting",
+              "The six directors",
+              "2025-03-14T23:59:59.999999Z",
+              BY_MANAGER,
+            ),
+          ],
+        },
+        ...ITEMS.slice(1),
+      ];
+      return recordedAs("delivery_id", DELIVERY_A);
+    },
+  });
+  renderPage(staff("manager"));
+  await listTable();
+  const name = "Record given, February 2025, version 2";
+  await userEvent.click(rowButton(name));
+  const form = recordForm() as HTMLFormElement;
+
+  // A required field left empty sends nothing: no field, the day alone,
+  // and a text of spaces and a NUL character alone.
+  await userEvent.click(recordButton());
+  fireEvent.submit(form);
+  fireEvent.change(givenOn(), { target: { value: "2025-03-12" } });
+  fireEvent.submit(form);
+  fireEvent.change(givenTo(), {
+    target: { value: `  ${String.fromCharCode(0)} ` },
+  });
+  fireEvent.submit(form);
+  expect(await sent(calls)).toEqual([]);
+  expect(asked).toBe(0);
+
+  // The three fields, the text with a space before and after it and a
+  // NUL character inside it.
+  await userEvent.selectOptions(how(), "At a meeting");
+  fireEvent.change(givenTo(), {
+    target: { value: `  The five${String.fromCharCode(0)} directors ` },
+  });
+  await userEvent.click(recordButton());
+  await vi.waitFor(() => expect(answer).toBeDefined());
+  // While it is on its way both buttons are disabled, and a second press
+  // sends nothing.
+  expect(recordButton().disabled).toBe(true);
+  expect(recordCancel().disabled).toBe(true);
+  await userEvent.click(recordButton());
+  fireEvent.submit(form);
+  await userEvent.click(recordCancel());
+  expect(recordForm()).toBe(form);
+  expect(await sent(calls)).toHaveLength(1);
+  answer?.(refused(409, "not_found"));
+  expect((await screen.findByRole("alert")).textContent).toBe(NOT_SAVED);
+  expect(recordButton().disabled).toBe(false);
+  expect(recordCancel().disabled).toBe(false);
+
+  // The same press again, of an unchanged form: the same call, under the
+  // same key.
+  await userEvent.click(recordButton());
+  await vi.waitFor(() => expect(asked).toBe(2));
+  await vi.waitFor(() => expect(recordButton().disabled).toBe(false));
+  let bodies = await sent(calls);
+  expect(bodies).toHaveLength(2);
+  const payload = {
+    board_packet_id: THIRD,
+    given_on: "2025-03-12",
+    method: "meeting",
+    given_to: "The five directors",
+  };
+  expect(bodies.map((body) => body.payload)).toEqual([payload, payload]);
+  expect(bodies[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(bodies[1]?.key).toBe(bodies[0]?.key);
+  // Nothing was read again for a refusal, and the form is as it was.
+  expect(seen().filter((request) => request.startsWith("GET"))).toHaveLength(4);
+  expect([givenOn().value, how().value, givenTo().value]).toEqual([
+    "2025-03-12",
+    "meeting",
+    `  The five${String.fromCharCode(0)} directors `,
+  ]);
+  expect(recordedLine()).toBeNull();
+
+  // A changed form is a new call under a new key. It is carried out: the
+  // form closes, the list alone is read again, and the page says so.
+  fireEvent.change(givenTo(), { target: { value: "The six directors" } });
+  await userEvent.click(recordButton());
+  await vi.waitFor(() => expect(recordedLine()).not.toBeNull());
+  expect(recordedLine()?.textContent).toBe("Recorded.");
+  expect(recordedLine()?.getAttribute("role")).toBe("status");
+  expect(recordForm()).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(Array.from(card().children).map(tagAndClass)).toEqual([
+    "TABLE.packets",
+    "P.signoff-note",
+    "P.signoff-message",
+  ]);
+  bodies = await sent(calls);
+  expect(bodies).toHaveLength(3);
+  expect(bodies[2]?.payload).toEqual({
+    ...payload,
+    given_to: "The six directors",
+  });
+  expect(bodies[2]?.key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(bodies[2]?.key).not.toBe(bodies[0]?.key);
+  // The cell shows the record the list now holds.
+  expect(recordIn(cellsOf(0)[5])).toEqual({
+    none: [],
+    stands: [
+      ["signoff-day", "Mar 12, 2025"],
+      ["signoff-how", "At a meeting, to The six directors"],
+      ["signoff-by", "Recorded by manager@alder.example.com on Mar 14, 2025"],
+    ],
+    earlier: [],
+    buttons: [["Record given", name]],
+  });
+  // The keyboard's place is on the row's button, which can be pressed.
+  expect(document.activeElement).toBe(rowButton(name));
+  expect(rowButtons().map((button) => button.disabled)).toEqual(
+    Array(6).fill(false),
+  );
+  expect(openButton()?.disabled).toBe(false);
+  // The page's two readings, the list's two reads, the three calls, and
+  // then the list's reading alone: no packet is read again.
+  expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
+    "POST /api/commands/record_packet_given",
+    "POST /api/commands/record_packet_given",
+    "POST /api/commands/record_packet_given",
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+  ]);
+  // The line goes when a form is opened again.
+  await userEvent.click(rowButton(name));
+  expect(recordedLine()).toBeNull();
+});
+
+// protects=R1-27: recording that a board's review of a packet was ratified sends the one command with the packet and the day of the meeting, and nothing else; when it is carried out the form closes, the list's reading alone is asked again and the page says so;
+// fails_when=an empty day sends something; the payload holds another name than the packet and the day, or another packet than the row's; once the command is carried out the form stays, anything but the list's reading is asked again, the line "Recorded." is not shown, or the cell does not show the record;
+// no_claim=requests are stubbed. A ratification's day is not held against the day the packet was given, by the spec's known limits.
+test("recording a board's ratification sends the one command and reads the list alone again", async () => {
+  let current = ITEMS;
+  const { calls, seen } = stubFetch({
+    ...readRoutes(),
+    [LIST_ROUTE]: () => json(200, list(current)),
+    [RATIFIED_ROUTE]: () => {
+      current = [
+        ...ITEMS.slice(0, 2),
+        {
+          ...(ITEMS[2] as PacketItem),
+          ratifications: [
+            ratification(
+              RATIFICATION_A,
+              "2025-02-20",
+              "2025-02-21T23:59:59.999999Z",
+              BY_MANAGER,
+            ),
+          ],
+        },
+      ];
+      return recordedAs("ratification_id", RATIFICATION_A);
+    },
+  });
+  renderPage(staff("admin"));
+  await listTable();
+  const name = "Record ratified, January 2025, version 1";
+  await userEvent.click(rowButton(name));
+  const form = recordForm() as HTMLFormElement;
+
+  // An empty day sends nothing.
+  await userEvent.click(recordButton());
+  fireEvent.submit(form);
+  expect(await sent(calls)).toEqual([]);
+
+  fireEvent.change(meetingDay(), { target: { value: "2025-02-20" } });
+  await userEvent.click(recordButton());
+  await vi.waitFor(() => expect(recordedLine()).not.toBeNull());
+  expect(recordedLine()?.textContent).toBe("Recorded.");
+  expect(recordForm()).toBeNull();
+  const bodies = await sent(calls);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.payload).toEqual({
+    board_packet_id: FIRST,
+    ratified_on: "2025-02-20",
+  });
+  expect(bodies[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(recordIn(cellsOf(2)[6])).toEqual({
+    none: [],
+    stands: [
+      ["signoff-day", "Feb 20, 2025"],
+      ["signoff-by", "Recorded by manager@alder.example.com on Feb 21, 2025"],
+    ],
+    earlier: [],
+    buttons: [["Record ratified", name]],
+  });
+  expect(document.activeElement).toBe(rowButton(name));
+  expect(seen()).toEqual([
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/board-packets/${THIRD}`,
+    "POST /api/commands/record_packet_ratified",
+    `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+  ]);
+});
+
+// protects=R1-27: a command of a record that is not carried out says why in the page's words, and the form stays as it was: a 403, a day before the packet was made, and any other refusal;
+// fails_when=a refusal is silent or said twice, a 403 or a day before the packet was made reads as any other refusal, the words differ from the spec's, the form closes or loses what was typed, a button stays disabled, the list is read again for a refusal, or the page says "Recorded.";
+// no_claim=requests are stubbed: which answer the server gives a call is the server's test.
+test.each([
+  ["a 403", "given", () => refused(403, "forbidden"), NOT_ALLOWED],
+  [
+    "a 403 with no body",
+    "ratified",
+    () => new Response(null, { status: 403 }),
+    NOT_ALLOWED,
+  ],
+  [
+    "a day before the packet was made",
+    "given",
+    () => refused(409, "given_before_made"),
+    BEFORE_MADE,
+  ],
+  [
+    "a day of a meeting before the packet was made",
+    "ratified",
+    () => refused(409, "ratified_before_made"),
+    BEFORE_MADE,
+  ],
+  ["another refusal", "given", () => refused(409, "not_found"), NOT_SAVED],
+  ["a 422", "ratified", () => refused(422, "validation_error"), NOT_SAVED],
+  [
+    "a 500 with internal_error",
+    "given",
+    () =>
+      json(500, {
+        outcome: "failed",
+        error_code: "internal_error",
+        detail: "internal error",
+        audit_id: AUDIT_ID,
+      }),
+    NOT_SAVED,
+  ],
+  [
+    "a 400 with no code",
+    "ratified",
+    () => json(400, { detail: "Bad request" }),
+    NOT_SAVED,
+  ],
+] as const)(
+  "a record that is refused by %s says why, and the form stays",
+  async (_name, kind, answer, words) => {
+    const { calls, seen } = stubFetch({
+      ...readRoutes(),
+      [kind === "given" ? GIVEN_ROUTE : RATIFIED_ROUTE]: answer,
+    });
+    renderPage(staff("manager"));
+    await listTable();
+    await fillRecord(kind);
+    await userEvent.click(recordButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(words);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    // The alert stands in the form, which is as it was and can be sent
+    // again.
+    expect(recordForm()?.contains(alert)).toBe(true);
+    await vi.waitFor(() => expect(recordButton().disabled).toBe(false));
+    expect(recordCancel().disabled).toBe(false);
+    expect(typedInRecord(kind)).toEqual(TYPED[kind]);
+    expect(recordedLine()).toBeNull();
+    expect(await sent(calls)).toHaveLength(1);
+    // The list was not read again.
+    expect(seen().filter((request) => request.startsWith("GET"))).toHaveLength(
+      4,
+    );
+  },
+);
+
+// protects=R1-27: with no answer the result of a record's command is not known: the list is read again, the page says so, and the form stays, so that the same press goes out as the same call;
+// fails_when=a call with no answer, or an answer of a gateway that says nothing of the command, is said to be saved or refused, the list is not read again, the words differ from the spec's, the form closes or loses what was typed, a button stays disabled, or the press that follows goes out under another key;
+// no_claim=requests are stubbed. What the server stored is not known to the page: the list that was read again shows it.
+test.each([
+  [
+    "a request that fails",
+    () => Promise.reject(new TypeError("Failed to fetch")),
+  ],
+  [
+    "a 502 with no code",
+    () => new Response("<html>Bad Gateway</html>", { status: 502 }),
+  ],
+])(
+  "after %s the list is read again, and the form stays",
+  async (_name, noAnswer) => {
+    let asked = 0;
+    const { calls, seen } = stubFetch({
+      ...readRoutes(),
+      [GIVEN_ROUTE]: () => {
+        asked += 1;
+        return asked === 1 ? noAnswer() : recordedAs("delivery_id", DELIVERY_A);
+      },
+    });
+    renderPage(staff("accountant"));
+    await listTable();
+    await fillRecord("given");
+    await userEvent.click(recordButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(NOT_KNOWN_READ);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(recordForm()?.contains(alert)).toBe(true);
+    await vi.waitFor(() => expect(recordButton().disabled).toBe(false));
+    expect(recordCancel().disabled).toBe(false);
+    expect(typedInRecord("given")).toEqual(TYPED.given);
+    expect(recordedLine()).toBeNull();
+    // The list was read again, and nothing else was.
+    expect(seen().slice(4)).toEqual([
+      "POST /api/commands/record_packet_given",
+      `GET /api/associations/${ASSOCIATION_ID}/board-packets`,
+    ]);
+    // The same press again is the same call, under the same key.
+    await userEvent.click(recordButton());
+    await vi.waitFor(() => expect(recordedLine()).not.toBeNull());
+    const bodies = await sent(calls);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.payload).toEqual(bodies[0]?.payload);
+    expect(bodies[1]?.key).toBe(bodies[0]?.key);
+  },
+);
+
+// protects=R1-27: where the reading after no answer fails too, the page shows its own failure in the place of its content, as it did for any reading in error, and nothing of a record: no form and no line;
+// fails_when=after a call with no answer and a list that cannot be read again the page still shows the table, the form or a line of a record, says that the list has been read again, shows another failure than "Could not load the packets." with "Read again", or the form is open again once the page was read again;
+// no_claim=requests are stubbed. How the page treats a reading in error is as it was: this test holds that the records do not change it.
+test("where the list cannot be read again after no answer, the page shows its own failure and no form", async () => {
+  let listFails = false;
+  const { calls } = stubFetch({
+    ...readRoutes(),
+    [LIST_ROUTE]: () =>
+      listFails ? json(500, { detail: "Server error" }) : json(200, list()),
+    [RATIFIED_ROUTE]: () => {
+      listFails = true;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    },
+  });
+  renderPage(staff("manager"));
+  await listTable();
+  await fillRecord("ratified");
+  await userEvent.click(recordButton());
+
+  // The page's own failure, in the place of its content.
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("Could not load the packets. Read again");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(document.querySelector("form")).toBeNull();
+  expect(document.querySelector(".signoff-note")).toBeNull();
+  expect(document.querySelector(".signoff-message")).toBeNull();
+  expect(document.body.textContent).not.toContain("The result is not known");
+  expect(
+    screen.getAllByRole("button").map((button) => button.textContent),
+  ).toEqual(["Read again"]);
+  expect(await sent(calls)).toHaveLength(1);
+
+  // Read again: the page is there, with no form and no line of a record.
+  listFails = false;
+  await userEvent.click(screen.getByRole("button", { name: "Read again" }));
+  await screen.findByRole("table", { name: "Board packets" });
+  await listTable();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.querySelector("form")).toBeNull();
+  expect(recordedLine()).toBeNull();
+  expect(rowButtons().map((button) => button.disabled)).toEqual(
+    Array(6).fill(false),
+  );
+  expect(openButton()?.disabled).toBe(false);
+});
+
+// protects=R1-31: nothing that waits changes when a packet is recorded as given or as ratified: neither is a kind of work, so the page does not say that what waits has changed, the shell does not ask its count again, and the header above the tabs does not ask its reading again;
+// fails_when=after a delivery or a ratification was carried out from the page the key of the shell's count is invalidated, the app asks `/api/work/waiting` a second time, the key of the association's header is invalidated, or the header's reading is asked a second time;
+// no_claim=requests are stubbed; the app is drawn whole, with its shell and the header, so that a count asked again would be seen. That making a packet does say that what waits has changed is held by the test of U5-21 above.
+test("recording a packet as given and as ratified changes nothing that waits", async () => {
+  let current = ITEMS;
+  const said = vi.spyOn(queryClient, "invalidateQueries");
+  onTestFinished(() => said.mockRestore());
+  const { seenAll } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, staff("manager")),
+    [HEADER_ROUTE]: () =>
+      json(200, {
+        id: ASSOCIATION_ID,
+        name: "Abbott Townhomes",
+        kind: "townhome",
+        unit_count: 84,
+        closed_through: "2025-02",
+        open_from: "2025-03",
+      }),
+    ...readRoutes(),
+    [LIST_ROUTE]: () => json(200, list(current)),
+    [GIVEN_ROUTE]: () => {
+      current = [
+        {
+          ...(ITEMS[0] as PacketItem),
+          deliveries: [
+            delivery(
+              DELIVERY_A,
+              TYPED.given[0],
+              TYPED.given[1],
+              TYPED.given[2],
+              "2025-03-14T23:59:59.999999Z",
+              BY_MANAGER,
+            ),
+          ],
+        },
+        ...ITEMS.slice(1),
+      ];
+      return recordedAs("delivery_id", DELIVERY_A);
+    },
+    [RATIFIED_ROUTE]: () => {
+      current = [
+        {
+          ...(current[0] as PacketItem),
+          ratifications: [
+            ratification(
+              RATIFICATION_A,
+              TYPED.ratified[0],
+              "2025-04-03T23:59:59.999999Z",
+              BY_MANAGER,
+            ),
+          ],
+        },
+        ...ITEMS.slice(1),
+      ];
+      return recordedAs("ratification_id", RATIFICATION_A);
+    },
+  });
+  renderAt(PAGE, <App />);
+  await listTable();
+  // The shell has asked its count once, and the header its reading once.
+  const waiting = () =>
+    seenAll().filter((request) => request.includes("/api/work/waiting"));
+  const header = () => seenAll().filter((request) => request === HEADER_ROUTE);
+  await vi.waitFor(() => expect(waiting()).toHaveLength(1));
+  await vi.waitFor(() => expect(header()).toHaveLength(1));
+  await vi.waitFor(() =>
+    expect(queryClient.getQueryState(WAITING_KEY)?.status).toBe("success"),
+  );
+
+  // A delivery, and then a ratification, each carried out.
+  await fillRecord("given");
+  await userEvent.click(recordButton());
+  await vi.waitFor(() => expect(recordedLine()).not.toBeNull());
+  expect(cellsOf(0)[5]?.textContent).toContain(
+    "On paper, to The five directors",
+  );
+  await fillRecord("ratified");
+  expect(recordedLine()).toBeNull();
+  await userEvent.click(recordButton());
+  await vi.waitFor(() => expect(recordedLine()).not.toBeNull());
+  expect(cellsOf(0)[6]?.textContent).toContain("Apr 2, 2025");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
+  // Both were sent, and nothing that waits was asked again.
+  expect(seenAll().filter((request) => request.startsWith("POST"))).toEqual([
+    "POST /api/commands/record_packet_given",
+    "POST /api/commands/record_packet_ratified",
+  ]);
+  expect(waiting()).toHaveLength(1);
+  expect(header()).toHaveLength(1);
+  expect(seenAll().indexOf(waiting()[0] as string)).toBeLessThan(
+    seenAll().indexOf("POST /api/commands/record_packet_given"),
+  );
+  expect(queryClient.getQueryState(WAITING_KEY)?.isInvalidated).toBe(false);
+  expect(
+    queryClient.getQueryState(associationHeaderKey(ASSOCIATION_ID))
+      ?.isInvalidated,
+  ).toBe(false);
+  // The page said nothing of either key.
+  const keys = said.mock.calls.map(([filters]) =>
+    JSON.stringify(filters?.queryKey),
+  );
+  expect(keys).not.toContain(JSON.stringify(WAITING_KEY));
+  expect(keys).not.toContain(
+    JSON.stringify(associationHeaderKey(ASSOCIATION_ID)),
+  );
+});
+
+// protects=R1-32, as far as this file shows it: the page reads the words of a record in the one table of `web/src/states.ts`, `SIGNOFF_WORDS` and `GIVEN_HOW`, and writes none of them itself;
+// fails_when=the page writes "Not given", "Not ratified", "Earlier record" or a way a packet was given as a text of its own, so that a word changed in the table does not change on the page;
+// no_claim=the table's own words are held by `states.test.ts`, with the scan of the pages' sources; this test changes the table for its own length and puts it back.
+test("the words of a record are the one table's, and the page writes none of them", async () => {
+  const words = { ...SIGNOFF_WORDS };
+  const ways = { ...GIVEN_HOW };
+  onTestFinished(() => {
+    Object.assign(SIGNOFF_WORDS, words);
+    Object.assign(GIVEN_HOW, ways);
+  });
+  SIGNOFF_WORDS.not_given = "Nobody recorded a delivery";
+  SIGNOFF_WORDS.not_ratified = "Nobody recorded a ratification";
+  SIGNOFF_WORDS.earlier = "Put right since";
+  GIVEN_HOW.meeting = "Across a table";
+  GIVEN_HOW.email = "By post";
+
+  stubFetch(readRoutes(WITH_RECORDS));
+  renderPage(staff("read_only"));
+  await screen.findByRole("table", { name: "Board packets" });
+  expect(recordIn(cellsOf(0)[5])).toEqual({
+    none: [],
+    stands: [
+      ["signoff-day", "Mar 12, 2025"],
+      ["signoff-how", "Across a table, to The five directors"],
+      ["signoff-by", "Recorded by Dana Whitcombe on Mar 14, 2025"],
+    ],
+    earlier: [
+      "Put right since: Mar 20, 2025 · By post, to <b>The board</b> · Recorded by accountant@alder.example.com on Mar 13, 2025",
+    ],
+    buttons: [],
+  });
+  expect(recordIn(cellsOf(1)[5]).none).toEqual(["Nobody recorded a delivery"]);
+  expect(recordIn(cellsOf(1)[6]).none).toEqual([
+    "Nobody recorded a ratification",
+  ]);
+  expect(packetsTable().textContent).not.toContain("Not given");
+  expect(packetsTable().textContent).not.toContain("Not ratified");
+  expect(packetsTable().textContent).not.toContain("Earlier record");
 });

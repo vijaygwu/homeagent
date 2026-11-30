@@ -10,15 +10,31 @@
 //
 // Last on the page, where a month is closed, stands what boards commonly
 // review, for a closed month (docs/specs/b1-the-boards-monthly-list.md).
+//
+// The table also says what people recorded of each version
+// (docs/specs/r1-who-checked-and-what-was-sent.md): that it was given to
+// the board, and that the board's review of it was ratified. Each is a
+// person's word, and the page says so in one line under the table. A
+// person who may make a packet records either through a form that opens
+// in the table's own card, under that line. The product sends nothing, a
+// packet's own page shows neither record, and neither is a kind of work.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
 import { dayInWords } from "../dates";
-import { randomKey } from "../idempotency";
+import { keyFor, randomKey } from "../idempotency";
 import { useSession } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
+import { GIVEN_HOW, SIGNOFF_WORDS } from "../states";
+import { BETWEEN } from "../things";
 import { BoardList } from "./BoardList";
 import { makerText, monthInWords, utcDay } from "./packetText";
 
@@ -26,6 +42,10 @@ type PacketList = components["schemas"]["BoardPacketList"];
 type PacketItem = components["schemas"]["BoardPacketItemOut"];
 type Period = components["schemas"]["PeriodOut"];
 type Payload = components["schemas"]["MakeBoardPacketPayload"];
+type Delivery = components["schemas"]["PacketDeliveryOut"];
+type Ratification = components["schemas"]["PacketRatificationOut"];
+type GivenPayload = components["schemas"]["RecordPacketGivenPayload"];
+type RatifiedPayload = components["schemas"]["RecordPacketRatifiedPayload"];
 type Role = StaffUser["role"];
 
 // What boards commonly review is drawn by `BoardList.tsx`, which reads
@@ -43,6 +63,126 @@ const NOT_CLOSED = "That month is not closed.";
 const NOT_ALLOWED = "Your role cannot do this.";
 const NOT_MADE = "The packet could not be made.";
 const NOT_KNOWN = "The result is not known.";
+
+// --- What was recorded of a packet ---------------------------------------------
+
+/** The two records a packet can have: that it was given to the board, and
+ * that the board's review of it was ratified. */
+type RecordKind = "given" | "ratified";
+
+/** The words of each record: its command, the button a row offers, and
+ * the heading of its form. None holds the word the packet form's field is
+ * found by (monthly list rule 6). */
+const RECORD = {
+  given: {
+    command: "record_packet_given",
+    button: "Record given",
+    heading: "Given to the board",
+  },
+  ratified: {
+    command: "record_packet_ratified",
+    button: "Record ratified",
+    heading: "Ratified by the board",
+  },
+} as const;
+
+/** The two columns the records stand in. */
+const GIVEN_COLUMN = "Given to the board";
+const RATIFIED_COLUMN = "Ratified";
+
+/** That a record is a person's word: one sentence, in the table's card,
+ * for every reader. It is a sentence of this page and no state. */
+const A_PERSONS_WORD =
+  "What stands under Given to the board and under Ratified is what the person named recorded here. The product sent nothing to the board.";
+
+const RECORDED = "Recorded.";
+const NOT_SAVED = "Could not save. Try again.";
+const BEFORE_MADE = "That day is before the packet was made.";
+const NOT_KNOWN_READ = "The result is not known. The list has been read again.";
+
+/** The most characters the text of whom a packet was given to may hold:
+ * the server's limit. */
+const MAX_TO_LENGTH = 200;
+/** The last day a day's field takes: a year of four digits. */
+const LAST_DAY = "9999-12-31";
+/** A character the server cannot record: none is sent. */
+const NUL = String.fromCharCode(0);
+
+/** The ways a packet is given, in the order the form offers them. */
+const WAYS = Object.keys(GIVEN_HOW) as Delivery["method"][];
+
+/** A packet as a form and a row's button name it: "February 2025,
+ * version 3". */
+function packetWords(item: PacketItem): string {
+  return `${monthInWords(item.period.label)}, version ${item.version}`;
+}
+
+/** How a packet was given and to whom: "By email, to The five directors".
+ * The way is in the words of the one table; one this page does not know
+ * is shown as it came. The text of to whom is shown as text. */
+function howAndToWhom(delivery: Delivery): string {
+  const how = Object.hasOwn(GIVEN_HOW, delivery.method)
+    ? GIVEN_HOW[delivery.method]
+    : delivery.method;
+  return `${how}, to ${delivery.given_to}`;
+}
+
+/** Who recorded an entry, and on which day: the label the answer sends,
+ * and the UTC day of the time the entry's own row was stored, in words. */
+function recordedBy(entry: Delivery | Ratification): string {
+  return `Recorded by ${makerText(entry.recorded_by)} on ${dayInWords(utcDay(entry.recorded_at))}`;
+}
+
+/** An earlier record in one quiet line: its head, and its facts joined as
+ * the values of a thing are. */
+function earlierWords(facts: string[]): string {
+  return `${SIGNOFF_WORDS.earlier}: ${facts.join(BETWEEN)}`;
+}
+
+/** One call of a record's command: which record, and what it sends. */
+type RecordCall =
+  | { kind: "given"; payload: GivenPayload }
+  | { kind: "ratified"; payload: RatifiedPayload };
+
+/** How a call of a record's command ended. */
+type Sent =
+  | { kind: "done" }
+  | { kind: "refused"; message: string }
+  // No answer came, or one that says nothing of the command.
+  | { kind: "unknown" };
+
+/** What an answer that carried nothing out says: a 403, a day before the
+ * packet was made, any other refusal, or nothing of the command. */
+function refusal(status: number, body: unknown): Sent {
+  if (status === 403) {
+    return { kind: "refused", message: NOT_ALLOWED };
+  }
+  const code = errorCode(body);
+  if (code === "given_before_made" || code === "ratified_before_made") {
+    return { kind: "refused", message: BEFORE_MADE };
+  }
+  if (code !== undefined || (status >= 400 && status < 500)) {
+    return { kind: "refused", message: NOT_SAVED };
+  }
+  // An answer of 500 or more with no code, such as a gateway's.
+  return { kind: "unknown" };
+}
+
+async function postRecord(call: RecordCall, key: string): Promise<Sent> {
+  try {
+    const { data, error, response } =
+      call.kind === "given"
+        ? await api.POST("/api/commands/record_packet_given", {
+            body: { idempotency_key: key, payload: call.payload },
+          })
+        : await api.POST("/api/commands/record_packet_ratified", {
+            body: { idempotency_key: key, payload: call.payload },
+          });
+    return data ? { kind: "done" } : refusal(response.status, error);
+  } catch {
+    return { kind: "unknown" };
+  }
+}
 
 /**
  * The key every cached answer about an association's packets starts with:
@@ -127,6 +267,119 @@ function draftPath(associationId: string, month: string): string {
   return `/associations/${associationId}/board-packets/reports?period=${month}`;
 }
 
+/** What a row's two buttons are drawn with. */
+type RowButtons = {
+  /** Whether a form of a record is open: every row's button is then
+   * disabled, so that one form of the page is open at a time. */
+  disabled: boolean;
+  /** Opens the form of a record of a packet. */
+  open: (kind: RecordKind, item: PacketItem) => void;
+  /** Keeps a row's button by its record and its packet, so that the
+   * keyboard's place can be put back on it when its form closes. */
+  keep: (
+    kind: RecordKind,
+    packetId: string,
+    button: HTMLButtonElement | null,
+  ) => void;
+};
+
+/** The button a packet's cell offers under its record: its two words, and
+ * a name that says which packet it is for, since every row's reads alike. */
+function RowButton({
+  kind,
+  item,
+  buttons,
+}: {
+  kind: RecordKind;
+  item: PacketItem;
+  buttons: RowButtons | null;
+}) {
+  if (buttons === null) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      className="primary"
+      aria-label={`${RECORD[kind].button}, ${packetWords(item)}`}
+      disabled={buttons.disabled}
+      ref={(button) => buttons.keep(kind, item.id, button)}
+      onClick={() => buttons.open(kind, item)}
+    >
+      {RECORD[kind].button}
+    </button>
+  );
+}
+
+/** Whether a packet was given to the board: the record that stands, which
+ * is the list's first, in three lines; under it each earlier record in one
+ * quiet line; and with none, plain words. No state here is a pill. */
+function GivenCell({
+  item,
+  buttons,
+}: {
+  item: PacketItem;
+  buttons: RowButtons | null;
+}) {
+  const [standing, ...earlier] = item.deliveries;
+  return (
+    <td className="signoff-cell">
+      {standing === undefined ? (
+        <p className="signoff-none">{SIGNOFF_WORDS.not_given}</p>
+      ) : (
+        <div className="signoff-record">
+          <p className="signoff-day">{dayInWords(standing.given_on)}</p>
+          <p className="signoff-how">{howAndToWhom(standing)}</p>
+          <p className="signoff-by">{recordedBy(standing)}</p>
+        </div>
+      )}
+      {earlier.map((delivery) => (
+        <p key={delivery.id} className="signoff-earlier">
+          {earlierWords([
+            dayInWords(delivery.given_on),
+            howAndToWhom(delivery),
+            recordedBy(delivery),
+          ])}
+        </p>
+      ))}
+      <RowButton kind="given" item={item} buttons={buttons} />
+    </td>
+  );
+}
+
+/** Whether the board's review of a packet was ratified: the record that
+ * stands in two lines, each earlier one in a quiet line, or plain words. */
+function RatifiedCell({
+  item,
+  buttons,
+}: {
+  item: PacketItem;
+  buttons: RowButtons | null;
+}) {
+  const [standing, ...earlier] = item.ratifications;
+  return (
+    <td className="signoff-cell">
+      {standing === undefined ? (
+        <p className="signoff-none">{SIGNOFF_WORDS.not_ratified}</p>
+      ) : (
+        <div className="signoff-record">
+          <p className="signoff-day">{dayInWords(standing.ratified_on)}</p>
+          <p className="signoff-by">{recordedBy(standing)}</p>
+        </div>
+      )}
+      {earlier.map((ratification) => (
+        <p key={ratification.id} className="signoff-earlier">
+          {earlierWords([
+            dayInWords(ratification.ratified_on),
+            recordedBy(ratification),
+          ])}
+        </p>
+      ))}
+      <RowButton kind="ratified" item={item} buttons={buttons} />
+    </td>
+  );
+}
+
 /**
  * The table of the packets, by month: every closed month of the
  * association, the latest first, and with them the month of any packet the
@@ -134,16 +387,29 @@ function draftPath(associationId: string, month: string): string {
  * holds their rows in the order the list gave them, the highest version
  * first, so its first row is its latest packet. A month with none holds one
  * row that says so. With no closed month and no packet there is no table.
+ *
+ * A packet's row says in its last two cells what was recorded of it, and
+ * offers there the buttons that record. What stands under the table, in
+ * the table's own card, is handed in: the line that says what a record is
+ * and, while one is open, the form of a record.
  */
 function PacketTable({
   associationId,
   items,
   closed,
+  buttons,
+  children,
 }: {
   associationId: string;
   items: PacketItem[];
   /** The association's closed months. */
   closed: Period[];
+  /** What a row's buttons are drawn with; null where none is drawn: for a
+   * person who may not record, and while the form that makes a packet is
+   * open. */
+  buttons: RowButtons | null;
+  /** What stands in the card under the table. */
+  children: ReactNode;
 }) {
   if (items.length === 0 && closed.length === 0) {
     return <p className="status">No packet yet.</p>;
@@ -168,6 +434,8 @@ function PacketTable({
             <th scope="col">Made</th>
             <th scope="col">By</th>
             <th scope="col">Note</th>
+            <th scope="col">{GIVEN_COLUMN}</th>
+            <th scope="col">{RATIFIED_COLUMN}</th>
           </tr>
         </thead>
         <tbody>
@@ -176,11 +444,11 @@ function PacketTable({
             if (ofMonth.length === 0) {
               // A closed month with no packet: the month as text, since
               // there is nothing to open, and one cell across the other
-              // four.
+              // six.
               return (
                 <tr key={month}>
                   <td>{monthInWords(month)}</td>
-                  <td className="no-packet" colSpan={4}>
+                  <td className="no-packet" colSpan={6}>
                     No packet yet
                   </td>
                 </tr>
@@ -201,12 +469,158 @@ function PacketTable({
                 <td>{dayInWords(utcDay(item.made_at))}</td>
                 <td>{makerText(item.made_by)}</td>
                 <td>{item.has_note ? "With a note" : ""}</td>
+                <GivenCell item={item} buttons={buttons} />
+                <RatifiedCell item={item} buttons={buttons} />
               </tr>
             ));
           })}
         </tbody>
       </table>
+      {children}
     </div>
+  );
+}
+
+/**
+ * The form of a record of one packet, in the table's card: that the packet
+ * was given to the board, or that the board's review of it was ratified.
+ * It is drawn only while it is open, and keeps nothing once it is closed.
+ * A day starts empty: a packet's day is a UTC day, and the reader's own
+ * day can be the day before it. The page sends what the form hands it.
+ */
+function RecordForm({
+  kind,
+  item,
+  busy,
+  alert,
+  onSend,
+  onCancel,
+}: {
+  kind: RecordKind;
+  /** The packet the record is of. */
+  item: PacketItem;
+  /** Whether a call is on its way: both buttons are then disabled. */
+  busy: boolean;
+  /** Why the last call was not carried out, or null. */
+  alert: string | null;
+  /** Sends the one command. */
+  onSend: (call: RecordCall) => void;
+  /** Closes the form. Nothing is sent, and what was typed is gone. */
+  onCancel: () => void;
+}) {
+  // The form's first field: the keyboard's place is put there when the
+  // form opens.
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+  }, []);
+  const [day, setDay] = useState("");
+  const [way, setWay] = useState<Delivery["method"]>("email");
+  const [toWhom, setToWhom] = useState("");
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    // A required field left empty sends nothing.
+    if (busy || day === "") {
+      return;
+    }
+    if (kind === "ratified") {
+      onSend({
+        kind,
+        payload: { board_packet_id: item.id, ratified_on: day },
+      });
+      return;
+    }
+    // A NUL character cannot be recorded by the server, so none is sent.
+    // What is left is trimmed, as the server trims it.
+    const text = toWhom.replaceAll(NUL, "").trim();
+    if (text === "") {
+      return;
+    }
+    onSend({
+      kind,
+      payload: {
+        board_packet_id: item.id,
+        given_on: day,
+        method: way,
+        given_to: text,
+      },
+    });
+  }
+
+  return (
+    <form className="signoff-form" onSubmit={submit}>
+      <h2 className="signoff-form-heading">{RECORD[kind].heading}</h2>
+      {/* Which packet the record is of. It is text and names no element. */}
+      <p className="signoff-form-of">{packetWords(item)}</p>
+      <div className="signoff-fields">
+        <label>
+          {kind === "given" ? "Given on" : "Day of the meeting"}
+          <input
+            ref={first}
+            type="date"
+            required
+            max={LAST_DAY}
+            value={day}
+            onChange={(event) => setDay(event.target.value)}
+          />
+        </label>
+        {kind === "given" && (
+          <>
+            <label>
+              How
+              <select
+                value={way}
+                onChange={(event) => {
+                  const chosen = WAYS.find(
+                    (stored) => stored === event.target.value,
+                  );
+                  if (chosen !== undefined) {
+                    setWay(chosen);
+                  }
+                }}
+              >
+                {WAYS.map((stored) => (
+                  <option key={stored} value={stored}>
+                    {GIVEN_HOW[stored]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="signoff-to">
+              Given to
+              <input
+                type="text"
+                required
+                maxLength={MAX_TO_LENGTH}
+                value={toWhom}
+                onChange={(event) =>
+                  setToWhom(event.target.value.slice(0, MAX_TO_LENGTH))
+                }
+              />
+            </label>
+          </>
+        )}
+      </div>
+      <div className="form-buttons">
+        <button type="submit" disabled={busy}>
+          Record
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+      {alert !== null && (
+        <p className="error" role="alert">
+          {alert}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -415,6 +829,32 @@ export function BoardPackets() {
     wasOpen.current = form !== null;
   }, [form]);
 
+  // The form of a record: null while none is open, and otherwise which
+  // record of which packet. One form of the page is open at a time: a
+  // row's buttons are not drawn while the form that makes a packet is
+  // open, and are disabled, with "Make a packet", while this one is.
+  const [record, setRecord] = useState<{
+    kind: RecordKind;
+    packetId: string;
+  } | null>(null);
+  const [recordBusy, setRecordBusy] = useState(false);
+  // Why the last call of a record's command was not carried out.
+  const [recordAlert, setRecordAlert] = useState<string | null>(null);
+  // Whether the line that says a record was made is shown.
+  const [recorded, setRecorded] = useState(false);
+  // The rows' buttons, each by its record and its packet. When a form of a
+  // record closes, the keyboard's place is put on the button that opened
+  // it.
+  const rowButtons = useRef(new Map<string, HTMLButtonElement>());
+  const lastRecord = useRef<string | null>(null);
+  useEffect(() => {
+    if (record === null && lastRecord.current !== null) {
+      rowButtons.current.get(lastRecord.current)?.focus();
+    }
+    lastRecord.current =
+      record === null ? null : `${record.kind}:${record.packetId}`;
+  }, [record]);
+
   const packets = useQuery({
     queryKey: packetsKey(associationId),
     queryFn: async (): Promise<PacketList | null> => {
@@ -516,6 +956,83 @@ export function BoardPackets() {
     navigate(packetPath(associationId, packetId));
   }
 
+  /** What a row's buttons are drawn with, for a person who may record:
+   * the roles are those that may make a packet. While the form that makes
+   * a packet is open no row's button is drawn. */
+  const buttons: RowButtons | null =
+    mayMake && form === null
+      ? {
+          disabled: record !== null,
+          open: (kind, item) => {
+            setRecorded(false);
+            setRecordAlert(null);
+            setRecord({ kind, packetId: item.id });
+          },
+          keep: (kind, packetId, button) => {
+            const key = `${kind}:${packetId}`;
+            if (button === null) {
+              rowButtons.current.delete(key);
+            } else {
+              rowButtons.current.set(key, button);
+            }
+          },
+        }
+      : null;
+
+  /** "Cancel" of a record's form: nothing is sent, and the form closes. */
+  function cancelRecord() {
+    if (recordBusy) {
+      return;
+    }
+    setRecord(null);
+    setRecordAlert(null);
+  }
+
+  /**
+   * Sends the one command of a record, under the key of the user, the
+   * command and the packet: a second press of an unchanged form sends the
+   * same key, so that nothing is recorded twice, and a changed form a new
+   * one. When it is carried out the form closes and the list alone is
+   * read again: no packet is, since a packet holds neither record. When it
+   * is not, the form stays and says why. With no answer the list is read
+   * again; where that reading fails too, the page shows its own failure,
+   * and the form is gone with the rest of its content.
+   *
+   * Neither record is a kind of work: what waits is as it was, and the
+   * count beside the side links is not asked again.
+   */
+  async function sendRecord(call: RecordCall) {
+    if (recordBusy) {
+      return;
+    }
+    setRecordBusy(true);
+    setRecordAlert(null);
+    const key = keyFor(
+      {
+        userId: session.data?.id ?? "",
+        command: RECORD[call.kind].command,
+        rowId: call.payload.board_packet_id,
+      },
+      call.payload,
+    );
+    const sent = await postRecord(call, key);
+    if (sent.kind === "done") {
+      setRecord(null);
+      await packets.refetch();
+      setRecorded(true);
+    } else if (sent.kind === "refused") {
+      setRecordAlert(sent.message);
+    } else {
+      const read = await packets.refetch();
+      if (read.isError) {
+        setRecord(null);
+      } else {
+        setRecordAlert(NOT_KNOWN_READ);
+      }
+    }
+    setRecordBusy(false);
+  }
+
   return (
     <section>
       <h1>Board packets</h1>
@@ -578,7 +1095,19 @@ export function BoardPackets() {
           associationId={associationId}
           items={packets.data.items}
           closed={closed}
-        />
+          buttons={buttons}
+        >
+          {/* In the table's card, under the table: what a record is, for
+              every reader; under it the form of a record while one is
+              open; and the line that follows a record that was made. */}
+          <p className="signoff-note">{A_PERSONS_WORD}</p>
+          {recordForm(packets.data.items)}
+          {recorded && (
+            <p className="signoff-message" role="status">
+              {RECORDED}
+            </p>
+          )}
+        </PacketTable>
         {/* Last, for an association with a closed month: what boards
             commonly review, for a closed month. Every role sees it. */}
         {closed.length > 0 && (
@@ -592,6 +1121,28 @@ export function BoardPackets() {
     );
   }
 
+  /** The form of a record while one is open, for the packet it is of. */
+  function recordForm(items: PacketItem[]) {
+    if (record === null) {
+      return null;
+    }
+    const item = items.find((one) => one.id === record.packetId);
+    if (item === undefined) {
+      return null;
+    }
+    return (
+      <RecordForm
+        key={`${record.kind}:${record.packetId}`}
+        kind={record.kind}
+        item={item}
+        busy={recordBusy}
+        alert={recordAlert}
+        onSend={sendRecord}
+        onCancel={cancelRecord}
+      />
+    );
+  }
+
   /** What a person who may make a packet has above the table. */
   function making() {
     if (closed.length === 0) {
@@ -600,9 +1151,13 @@ export function BoardPackets() {
     if (form === null) {
       return (
         <p className="packet-open">
+          {/* While a form of a record is open the button stays where it
+              is and cannot be pressed, so that the table does not move
+              under the person's hand. */}
           <button
             type="button"
             ref={opener}
+            disabled={record !== null}
             onClick={() => setForm({ month: null })}
           >
             Make a packet

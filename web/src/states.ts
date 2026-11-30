@@ -291,6 +291,15 @@ export const SIGNOFF_WORDS: Record<
   earlier: "Earlier record",
 };
 
+/** How a packet was given to the board, as a record of it reads. */
+export const GIVEN_HOW: Record<Schemas["PacketDeliveryOut"]["method"], string> =
+  {
+    email: "By email",
+    meeting: "At a meeting",
+    portal: "Through the portal",
+    paper: "On paper",
+  };
+
 /**
  * How a call ended, in the Audit log and in a run's trail. It is not the
  * state of a thing: an entry says what came of a call on the day it was

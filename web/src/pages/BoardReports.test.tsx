@@ -1288,7 +1288,7 @@ test("the packets page links to the drafted reports in every state, and its othe
       () => json(200, { items: periods }),
       // The button that opens the form, above the table: the form waits
       // behind it, and is not drawn. January is closed and has no packet,
-      // so the table stands with its five headings and January's row, and
+      // so the table stands with its seven headings and January's row, and
       // the sentence of a page with nothing to list is not shown. Last, the
       // list of what boards commonly review
       // (docs/specs/b1-the-boards-monthly-list.md), for the one closed
@@ -1302,8 +1302,11 @@ test("the packets page links to the drafted reports in every state, and its othe
           "Made",
           "By",
           "Note",
+          "Given to the board",
+          "Ratified",
           "January 2025",
           "No packet yet",
+          "What stands under Given to the board and under Ratified is what the person named recorded here. The product sent nothing to the board.",
         ].join(""),
         [
           "What boards commonly review",
