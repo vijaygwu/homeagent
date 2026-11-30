@@ -3187,6 +3187,15 @@ span.terms {
   margin-top: 4px;
 }
 
+/* In the confirmation a vendor's mark stands beside the vendor's name
+   while there is room, and under it where there is none: the vendor's
+   cell alone may break, and the mark stays whole. With the column Due,
+   seven columns and a field in each row, the table would otherwise be
+   wider than its card at 1440px. */
+.confirmation-bills td:first-child {
+  white-space: normal;
+}
+
 /* On Work the words before a day and the day each stay whole, and the
    line may break between the two: the day's cell keeps its width. */
 .work .day-line {

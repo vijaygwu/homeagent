@@ -267,8 +267,8 @@ test("the bills that wait stand by due day, and what is overdue is the world's o
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// protects=W1-38 and look rule 15: at 1440 by 960, on a day when every bill that waits is overdue and reads "Net 30, the default", the Bills table is no wider than its card and the button of its first and of its last row stands inside the card; and the confirmation to pay two bills by bank transfer, one of them of the vendor with no tax form, holds seven columns, a field in each row, that vendor's mark beside its name and each bill's day, terms and mark under Due, inside its card;
-// fails_when=the table is wider than its card, a row's button stands past the card's edge, a row that waits lacks the mark or its terms on that day, the confirmation's headings are not the seven with Due after Invoice number and Reference last, a row lacks its field, the mark of the vendor or its day, terms and mark, the confirmation's table is wider than its card, Cancel does not bring the list back, or the page sends anything but the sign-in;
+// protects=W1-38 and look rule 15: at 1440 by 960, on a day when every bill that waits is overdue and reads "Net 30, the default", the Bills table is no wider than its card and the button of its first and of its last row stands inside the card; and the confirmation to pay two bills by bank transfer, one of them of the vendor with no tax form, holds seven columns, a field in each row, that vendor's mark in the cell of its name and each bill's day, terms and mark under Due, inside its card;
+// fails_when=the table is wider than its card, a row's button stands past the card's edge, a row that waits lacks the mark or its terms on that day, the confirmation's headings are not the seven with Due after Invoice number and Reference last, a row lacks its field, the mark of the vendor or its day, terms and mark, the vendor's name or its mark is broken over two lines or the mark leaves its cell, the confirmation's table is wider than its card, Cancel does not bring the list back, or the page sends anything but the sign-in;
 // no_claim=Chromium only; one size of window; the admin, who is offered the ticks; nothing is paid: the confirmation is cancelled. The two widths are printed for the build's record and are held to each other, not to a number.
 test("at 1440 by 960 the table and the confirmation to pay stay inside their cards", async ({
   page,
@@ -373,11 +373,33 @@ test("at 1440 by 960 the table and the confirmation to pay stay inside their car
   await expect(paid.locator("td:nth-child(3) .day-line")).toHaveText(
     numbers.map(dueOf),
   );
-  // The vendor's mark beside its name, in that bill's row.
+  // The vendor's mark in the cell of its name, after the name, in that
+  // bill's row. At this, the table's widest, the cell has no room for the
+  // two on one line: the mark stands under the name, whole, and the name
+  // is not broken.
   const markedRow = paid.filter({ hasText: noTaxForm?.name ?? "" });
-  await expect(markedRow.locator("td").first().locator(".pill")).toHaveText(
-    "No tax form on file",
+  const vendorCell = markedRow.locator("td").first();
+  await expect(vendorCell).toHaveText(
+    `${noTaxForm?.name ?? ""} No tax form on file`,
   );
+  await expect(vendorCell.locator(".pill")).toHaveClass("pill amber");
+  const place = await vendorCell.evaluate((cell) => {
+    const mark = cell.querySelector(".pill")?.getBoundingClientRect();
+    const name = cell.firstChild;
+    const range = document.createRange();
+    if (name) {
+      range.selectNodeContents(name);
+    }
+    return {
+      nameLines: range.getClientRects().length,
+      markLines: cell.querySelector(".pill")?.getClientRects().length ?? 0,
+      markInside:
+        mark !== undefined &&
+        mark.left >= cell.getBoundingClientRect().left &&
+        mark.right <= cell.getBoundingClientRect().right,
+    };
+  });
+  expect(place).toEqual({ nameLines: 1, markLines: 1, markInside: true });
   // The table stays inside its card.
   const payingCard = paying
     .locator("div.table-card")
