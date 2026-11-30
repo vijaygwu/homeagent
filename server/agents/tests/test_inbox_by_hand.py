@@ -444,8 +444,10 @@ def test_every_refusal_of_the_ledgers_command_is_one_the_form_words(
     person can correct the form and send again;
     fails_when=a refusal comes with another status or code than the
     page's table holds, leaves a bill, an entry or the key behind, or
-    changes what the email reads; the corrected call under the same key is
-    not carried out; a second payload under a key that holds a bill is
+    changes what the email reads; `mark_email_recorded` is carried out for
+    the email after a refusal, so that the email reads as recorded with no
+    bill of its own; the corrected call under the same key is not carried
+    out; a second payload under a key that holds a bill is
     carried out or changes that bill; or a code comes that the table does
     not hold, or the table holds one that never came;
     no_claim=over HTTP, as four signed-in people; the words themselves are
@@ -557,6 +559,13 @@ def test_every_refusal_of_the_ledgers_command_is_one_the_form_words(
         assert not CommandResult.objects.filter(idempotency_key=key).exists(), label
         assert bills_under_keys([email_id]) == {}, label
         assert _detail(manager, email_id) == shown, label
+        # A refusal is no bill: the command that names an email's bill
+        # refuses, and the email is not marked as recorded.
+        marked = run_command(
+            RECORDED, {"email_id": str(email_id)}, world.actors["manager"]
+        )
+        assert refused(marked) == ("rejected_invalid", "no_bill"), label
+        assert not EmailHandling.objects.filter(email_id=email_id).exists(), label
 
         # The corrected call under the same key is carried out.
         corrected = post_command(manager, RECORD, plain, key)
@@ -604,7 +613,9 @@ def test_mark_email_recorded_names_the_bill_whatever_the_emails_status(
     command refuses an email that is new, needs a person, is to decide,
     rejected or approved while a bill stands under its key and no person
     finished it, or such an email does not then read `recorded_by_hand`
-    with that bill; or an email of another company or of nothing ends
+    with that bill; the command's payload holds a field beside the email's
+    id, or a call that carries a bill's id is carried out and not refused
+    as not valid; or an email of another company or of nothing ends
     anything but `not_found`;
     no_claim=five emails, coded by the stand-in and decided by two staff
     members; each bill is recorded under the email's key with a number of
@@ -614,6 +625,9 @@ def test_mark_email_recorded_names_the_bill_whatever_the_emails_status(
     accountant = world.actors["accountant"]
     emails = emails_in_every_state(inbox)
     client = world.client("read_only")
+    # The command takes the email's id and nothing else: no page names a
+    # bill.
+    assert list(get_command(RECORDED).Payload.model_fields) == ["email_id"]
 
     for state, email_id in emails.items():
         assert _status(email_id) == state
@@ -625,6 +639,13 @@ def test_mark_email_recorded_names_the_bill_whatever_the_emails_status(
         # The status is as it was: a bill under the key finishes nothing.
         assert _status(email_id) == state
         rows = handling_rows()
+        # A call that carries a bill's id is refused as not valid, and
+        # writes no row, whatever the email's status.
+        with_a_bill = run_command(
+            RECORDED, {"email_id": str(email_id), "bill_id": bill_id}, accountant
+        )
+        assert refused(with_a_bill) == ("rejected_invalid", "validation_error"), state
+        assert handling_rows() == rows
 
         marked = run_command(RECORDED, {"email_id": str(email_id)}, accountant)
 
