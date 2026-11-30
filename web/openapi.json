@@ -684,6 +684,51 @@
         "title": "AgentRunPage",
         "type": "object"
       },
+      "AnswerSheetDeliveryOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "email",
+              "lender_portal",
+              "fax",
+              "mail"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "sent_to": {
+            "title": "Sent To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sent_on",
+          "method",
+          "sent_to",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "AnswerSheetDeliveryOut",
+        "type": "object"
+      },
       "ApproveProposalPayload": {
         "additionalProperties": false,
         "properties": {
@@ -2478,6 +2523,13 @@
       },
       "BoardPacketItemOut": {
         "properties": {
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/PacketDeliveryOut"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
           "has_note": {
             "title": "Has Note",
             "type": "boolean"
@@ -2497,6 +2549,13 @@
           "period": {
             "$ref": "#/components/schemas/PacketMonthOut"
           },
+          "ratifications": {
+            "items": {
+              "$ref": "#/components/schemas/PacketRatificationOut"
+            },
+            "title": "Ratifications",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -2508,7 +2567,9 @@
           "version",
           "has_note",
           "made_at",
-          "made_by"
+          "made_by",
+          "deliveries",
+          "ratifications"
         ],
         "title": "BoardPacketItemOut",
         "type": "object"
@@ -5096,6 +5157,49 @@
         "title": "Command_reconcile_bank_account_Response",
         "type": "object"
       },
+      "Command_record_answer_sheet_sent_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordAnswerSheetSentPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_answer_sheet_sent_Body",
+        "type": "object"
+      },
+      "Command_record_answer_sheet_sent_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordAnswerSheetSentResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_answer_sheet_sent_Response",
+        "type": "object"
+      },
       "Command_record_bank_item_Body": {
         "properties": {
           "idempotency_key": {
@@ -5223,6 +5327,92 @@
           "result"
         ],
         "title": "Command_record_owner_payment_Response",
+        "type": "object"
+      },
+      "Command_record_packet_given_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordPacketGivenPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_packet_given_Body",
+        "type": "object"
+      },
+      "Command_record_packet_given_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordPacketGivenResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_packet_given_Response",
+        "type": "object"
+      },
+      "Command_record_packet_ratified_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordPacketRatifiedPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_packet_ratified_Body",
+        "type": "object"
+      },
+      "Command_record_packet_ratified_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordPacketRatifiedResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_packet_ratified_Response",
         "type": "object"
       },
       "Command_record_vendor_bill_due_day_Body": {
@@ -5524,6 +5714,49 @@
           "result"
         ],
         "title": "Command_reverse_journal_entry_Response",
+        "type": "object"
+      },
+      "Command_review_bank_reconciliation_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReviewBankReconciliationPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_review_bank_reconciliation_Body",
+        "type": "object"
+      },
+      "Command_review_bank_reconciliation_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReviewBankReconciliationResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_review_bank_reconciliation_Response",
         "type": "object"
       },
       "Command_set_autonomy_level_Body": {
@@ -9166,6 +9399,51 @@
         "title": "PacketContentOut",
         "type": "object"
       },
+      "PacketDeliveryOut": {
+        "properties": {
+          "given_on": {
+            "format": "date",
+            "title": "Given On",
+            "type": "string"
+          },
+          "given_to": {
+            "title": "Given To",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "email",
+              "meeting",
+              "portal",
+              "paper"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          }
+        },
+        "required": [
+          "id",
+          "given_on",
+          "method",
+          "given_to",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "PacketDeliveryOut",
+        "type": "object"
+      },
       "PacketMonthOut": {
         "properties": {
           "first_day": {
@@ -9291,6 +9569,35 @@
           "closed_at"
         ],
         "title": "PacketPeriodOut",
+        "type": "object"
+      },
+      "PacketRatificationOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ratified_on": {
+            "format": "date",
+            "title": "Ratified On",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          }
+        },
+        "required": [
+          "id",
+          "ratified_on",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "PacketRatificationOut",
         "type": "object"
       },
       "PacketStatementOut": {
@@ -10647,6 +10954,17 @@
           "as_of": {
             "$ref": "#/components/schemas/QuestionnaireMonthOut"
           },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSheetDeliveryOut"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
           "finalized_at": {
             "title": "Finalized At",
             "type": "string"
@@ -10665,7 +10983,9 @@
           "finalized_at",
           "finalized_by",
           "as_of",
-          "answers"
+          "answers",
+          "company_name",
+          "deliveries"
         ],
         "title": "QuestionnaireSheetOut",
         "type": "object"
@@ -11145,6 +11465,16 @@
               }
             ]
           },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReconciliationReviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "statement": {
             "anyOf": [
               {
@@ -11165,7 +11495,8 @@
           "deposits_in_transit",
           "outstanding_payments",
           "difference_cents",
-          "reconciliation"
+          "reconciliation",
+          "review"
         ],
         "title": "ReconciliationOut",
         "type": "object"
@@ -11182,6 +11513,60 @@
           "period"
         ],
         "title": "ReconciliationParams",
+        "type": "object"
+      },
+      "ReconciliationReviewOut": {
+        "description": "Who reconciled a statement, and who reviewed that.",
+        "properties": {
+          "reconciled_by": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "reconciliation_id": {
+            "format": "uuid",
+            "title": "Reconciliation Id",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewer_payments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Payments"
+          }
+        },
+        "required": [
+          "reconciliation_id",
+          "reconciled_by",
+          "reviewed_at",
+          "reviewed_by",
+          "reviewer_payments"
+        ],
+        "title": "ReconciliationReviewOut",
         "type": "object"
       },
       "ReconciliationStateOut": {
@@ -11204,6 +11589,59 @@
           "current"
         ],
         "title": "ReconciliationStateOut",
+        "type": "object"
+      },
+      "RecordAnswerSheetSentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_sheet_id": {
+            "format": "uuid",
+            "title": "Answer Sheet Id",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "email",
+              "lender_portal",
+              "fax",
+              "mail"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "sent_on": {
+            "format": "date",
+            "title": "Sent On",
+            "type": "string"
+          },
+          "sent_to": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Sent To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_sheet_id",
+          "sent_on",
+          "method",
+          "sent_to"
+        ],
+        "title": "RecordAnswerSheetSentPayload",
+        "type": "object"
+      },
+      "RecordAnswerSheetSentResult": {
+        "properties": {
+          "delivery_id": {
+            "format": "uuid",
+            "title": "Delivery Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id"
+        ],
+        "title": "RecordAnswerSheetSentResult",
         "type": "object"
       },
       "RecordBankItemPayload": {
@@ -11428,6 +11866,94 @@
           "prepaid_cents"
         ],
         "title": "RecordOwnerPaymentResult",
+        "type": "object"
+      },
+      "RecordPacketGivenPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "board_packet_id": {
+            "format": "uuid",
+            "title": "Board Packet Id",
+            "type": "string"
+          },
+          "given_on": {
+            "format": "date",
+            "title": "Given On",
+            "type": "string"
+          },
+          "given_to": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Given To",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "email",
+              "meeting",
+              "portal",
+              "paper"
+            ],
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board_packet_id",
+          "given_on",
+          "method",
+          "given_to"
+        ],
+        "title": "RecordPacketGivenPayload",
+        "type": "object"
+      },
+      "RecordPacketGivenResult": {
+        "properties": {
+          "delivery_id": {
+            "format": "uuid",
+            "title": "Delivery Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id"
+        ],
+        "title": "RecordPacketGivenResult",
+        "type": "object"
+      },
+      "RecordPacketRatifiedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "board_packet_id": {
+            "format": "uuid",
+            "title": "Board Packet Id",
+            "type": "string"
+          },
+          "ratified_on": {
+            "format": "date",
+            "title": "Ratified On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board_packet_id",
+          "ratified_on"
+        ],
+        "title": "RecordPacketRatifiedPayload",
+        "type": "object"
+      },
+      "RecordPacketRatifiedResult": {
+        "properties": {
+          "ratification_id": {
+            "format": "uuid",
+            "title": "Ratification Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ratification_id"
+        ],
+        "title": "RecordPacketRatifiedResult",
         "type": "object"
       },
       "RecordVendorBillDueDayPayload": {
@@ -12032,6 +12558,35 @@
           "entry_id"
         ],
         "title": "ReverseJournalEntryResult",
+        "type": "object"
+      },
+      "ReviewBankReconciliationPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "reconciliation_id": {
+            "format": "uuid",
+            "title": "Reconciliation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reconciliation_id"
+        ],
+        "title": "ReviewBankReconciliationPayload",
+        "type": "object"
+      },
+      "ReviewBankReconciliationResult": {
+        "properties": {
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "title": "ReviewBankReconciliationResult",
         "type": "object"
       },
       "RunAgentOut": {
@@ -19606,6 +20161,91 @@
         "summary": "Command Reconcile Bank Account"
       }
     },
+    "/api/commands/record_answer_sheet_sent": {
+      "post": {
+        "description": "Run the record_answer_sheet_sent command as the signed-in staff user.",
+        "operationId": "command_record_answer_sheet_sent",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_answer_sheet_sent_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_answer_sheet_sent_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Answer Sheet Sent"
+      }
+    },
     "/api/commands/record_bank_item": {
       "post": {
         "description": "Run the record_bank_item command as the signed-in staff user.",
@@ -19859,6 +20499,176 @@
           }
         ],
         "summary": "Command Record Owner Payment"
+      }
+    },
+    "/api/commands/record_packet_given": {
+      "post": {
+        "description": "Run the record_packet_given command as the signed-in staff user.",
+        "operationId": "command_record_packet_given",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_packet_given_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_packet_given_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Packet Given"
+      }
+    },
+    "/api/commands/record_packet_ratified": {
+      "post": {
+        "description": "Run the record_packet_ratified command as the signed-in staff user.",
+        "operationId": "command_record_packet_ratified",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_packet_ratified_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_packet_ratified_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Packet Ratified"
       }
     },
     "/api/commands/record_vendor_bill_due_day": {
@@ -20454,6 +21264,91 @@
           }
         ],
         "summary": "Command Reverse Journal Entry"
+      }
+    },
+    "/api/commands/review_bank_reconciliation": {
+      "post": {
+        "description": "Run the review_bank_reconciliation command as the signed-in staff user.",
+        "operationId": "command_review_bank_reconciliation",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_review_bank_reconciliation_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_review_bank_reconciliation_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Review Bank Reconciliation"
       }
     },
     "/api/commands/set_autonomy_level": {

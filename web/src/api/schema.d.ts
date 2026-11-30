@@ -1389,6 +1389,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_answer_sheet_sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Answer Sheet Sent
+         * @description Run the record_answer_sheet_sent command as the signed-in staff user.
+         */
+        post: operations["command_record_answer_sheet_sent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_bank_item": {
         parameters: {
             query?: never;
@@ -1443,6 +1463,46 @@ export interface paths {
          * @description Run the record_owner_payment command as the signed-in staff user.
          */
         post: operations["command_record_owner_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_packet_given": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Packet Given
+         * @description Run the record_packet_given command as the signed-in staff user.
+         */
+        post: operations["command_record_packet_given"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_packet_ratified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Packet Ratified
+         * @description Run the record_packet_ratified command as the signed-in staff user.
+         */
+        post: operations["command_record_packet_ratified"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1583,6 +1643,26 @@ export interface paths {
          * @description Run the reverse_journal_entry command as the signed-in staff user.
          */
         post: operations["command_reverse_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/review_bank_reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Review Bank Reconciliation
+         * @description Run the review_bank_reconciliation command as the signed-in staff user.
+         */
+        post: operations["command_review_bank_reconciliation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2570,6 +2650,29 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** AnswerSheetDeliveryOut */
+        AnswerSheetDeliveryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "lender_portal" | "fax" | "mail";
+            /** Recorded At */
+            recorded_at: string;
+            recorded_by: components["schemas"]["ActorOut"];
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /** Sent To */
+            sent_to: string;
+        };
         /** ApproveProposalPayload */
         ApproveProposalPayload: {
             /**
@@ -3223,6 +3326,8 @@ export interface components {
         };
         /** BoardPacketItemOut */
         BoardPacketItemOut: {
+            /** Deliveries */
+            deliveries: components["schemas"]["PacketDeliveryOut"][];
             /** Has Note */
             has_note: boolean;
             /**
@@ -3234,6 +3339,8 @@ export interface components {
             made_at: string;
             made_by: components["schemas"]["ActorOut"];
             period: components["schemas"]["PacketMonthOut"];
+            /** Ratifications */
+            ratifications: components["schemas"]["PacketRatificationOut"][];
             /** Version */
             version: number;
         };
@@ -4310,6 +4417,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["ReconcileBankAccountResult"];
         };
+        /** Command_record_answer_sheet_sent_Body */
+        Command_record_answer_sheet_sent_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordAnswerSheetSentPayload"];
+        };
+        /** Command_record_answer_sheet_sent_Response */
+        Command_record_answer_sheet_sent_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordAnswerSheetSentResult"];
+        };
         /** Command_record_bank_item_Body */
         Command_record_bank_item_Body: {
             /** Idempotency Key */
@@ -4369,6 +4496,46 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["RecordOwnerPaymentResult"];
+        };
+        /** Command_record_packet_given_Body */
+        Command_record_packet_given_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordPacketGivenPayload"];
+        };
+        /** Command_record_packet_given_Response */
+        Command_record_packet_given_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordPacketGivenResult"];
+        };
+        /** Command_record_packet_ratified_Body */
+        Command_record_packet_ratified_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordPacketRatifiedPayload"];
+        };
+        /** Command_record_packet_ratified_Response */
+        Command_record_packet_ratified_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordPacketRatifiedResult"];
         };
         /** Command_record_vendor_bill_due_day_Body */
         Command_record_vendor_bill_due_day_Body: {
@@ -4509,6 +4676,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ReverseJournalEntryResult"];
+        };
+        /** Command_review_bank_reconciliation_Body */
+        Command_review_bank_reconciliation_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["ReviewBankReconciliationPayload"];
+        };
+        /** Command_review_bank_reconciliation_Response */
+        Command_review_bank_reconciliation_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["ReviewBankReconciliationResult"];
         };
         /** Command_set_autonomy_level_Body */
         Command_set_autonomy_level_Body: {
@@ -5943,6 +6130,29 @@ export interface components {
             receivables_aging: components["schemas"]["ReceivablesAgingOut"];
             summary: components["schemas"]["PacketSummaryOut"];
         };
+        /** PacketDeliveryOut */
+        PacketDeliveryOut: {
+            /**
+             * Given On
+             * Format: date
+             */
+            given_on: string;
+            /** Given To */
+            given_to: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "meeting" | "portal" | "paper";
+            /** Recorded At */
+            recorded_at: string;
+            recorded_by: components["schemas"]["ActorOut"];
+        };
         /** PacketMonthOut */
         PacketMonthOut: {
             /**
@@ -5997,6 +6207,22 @@ export interface components {
              * Format: date
              */
             last_day: string;
+        };
+        /** PacketRatificationOut */
+        PacketRatificationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ratified On
+             * Format: date
+             */
+            ratified_on: string;
+            /** Recorded At */
+            recorded_at: string;
+            recorded_by: components["schemas"]["ActorOut"];
         };
         /** PacketStatementOut */
         PacketStatementOut: {
@@ -6540,6 +6766,10 @@ export interface components {
             /** Answers */
             answers: components["schemas"]["SheetAnswerOut"][];
             as_of: components["schemas"]["QuestionnaireMonthOut"];
+            /** Company Name */
+            company_name: string;
+            /** Deliveries */
+            deliveries: components["schemas"]["AnswerSheetDeliveryOut"][];
             /** Finalized At */
             finalized_at: string;
             finalized_by: components["schemas"]["ActorOut"];
@@ -6725,12 +6955,30 @@ export interface components {
             outstanding_payments: components["schemas"]["UnaccountedOut"];
             period: components["schemas"]["PeriodOut"];
             reconciliation: components["schemas"]["ReconciliationStateOut"] | null;
+            review: components["schemas"]["ReconciliationReviewOut"] | null;
             statement: components["schemas"]["BankStatementOut"] | null;
         };
         /** ReconciliationParams */
         ReconciliationParams: {
             /** Period */
             period: string;
+        };
+        /**
+         * ReconciliationReviewOut
+         * @description Who reconciled a statement, and who reviewed that.
+         */
+        ReconciliationReviewOut: {
+            reconciled_by: components["schemas"]["ActorOut"];
+            /**
+             * Reconciliation Id
+             * Format: uuid
+             */
+            reconciliation_id: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            reviewed_by: components["schemas"]["ActorOut"] | null;
+            /** Reviewer Payments */
+            reviewer_payments: number | null;
         };
         /** ReconciliationStateOut */
         ReconciliationStateOut: {
@@ -6739,6 +6987,34 @@ export interface components {
             current: boolean;
             /** Reconciled At */
             reconciled_at: string;
+        };
+        /** RecordAnswerSheetSentPayload */
+        RecordAnswerSheetSentPayload: {
+            /**
+             * Answer Sheet Id
+             * Format: uuid
+             */
+            answer_sheet_id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "lender_portal" | "fax" | "mail";
+            /**
+             * Sent On
+             * Format: date
+             */
+            sent_on: string;
+            /** Sent To */
+            sent_to: string;
+        };
+        /** RecordAnswerSheetSentResult */
+        RecordAnswerSheetSentResult: {
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
         };
         /** RecordBankItemPayload */
         RecordBankItemPayload: {
@@ -6841,6 +7117,55 @@ export interface components {
             payment_id: string;
             /** Prepaid Cents */
             prepaid_cents: number;
+        };
+        /** RecordPacketGivenPayload */
+        RecordPacketGivenPayload: {
+            /**
+             * Board Packet Id
+             * Format: uuid
+             */
+            board_packet_id: string;
+            /**
+             * Given On
+             * Format: date
+             */
+            given_on: string;
+            /** Given To */
+            given_to: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "meeting" | "portal" | "paper";
+        };
+        /** RecordPacketGivenResult */
+        RecordPacketGivenResult: {
+            /**
+             * Delivery Id
+             * Format: uuid
+             */
+            delivery_id: string;
+        };
+        /** RecordPacketRatifiedPayload */
+        RecordPacketRatifiedPayload: {
+            /**
+             * Board Packet Id
+             * Format: uuid
+             */
+            board_packet_id: string;
+            /**
+             * Ratified On
+             * Format: date
+             */
+            ratified_on: string;
+        };
+        /** RecordPacketRatifiedResult */
+        RecordPacketRatifiedResult: {
+            /**
+             * Ratification Id
+             * Format: uuid
+             */
+            ratification_id: string;
         };
         /** RecordVendorBillDueDayPayload */
         RecordVendorBillDueDayPayload: {
@@ -7141,6 +7466,22 @@ export interface components {
              * Format: uuid
              */
             entry_id: string;
+        };
+        /** ReviewBankReconciliationPayload */
+        ReviewBankReconciliationPayload: {
+            /**
+             * Reconciliation Id
+             * Format: uuid
+             */
+            reconciliation_id: string;
+        };
+        /** ReviewBankReconciliationResult */
+        ReviewBankReconciliationResult: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
         };
         /** RunAgentOut */
         RunAgentOut: {
@@ -11497,6 +11838,75 @@ export interface operations {
             };
         };
     };
+    command_record_answer_sheet_sent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_answer_sheet_sent_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_answer_sheet_sent_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_bank_item: {
         parameters: {
             query?: never;
@@ -11655,6 +12065,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_record_owner_payment_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_packet_given: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_packet_given_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_packet_given_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_packet_ratified: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_packet_ratified_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_packet_ratified_Response"];
                 };
             };
             /** @description Forbidden */
@@ -12138,6 +12686,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_reverse_journal_entry_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_review_bank_reconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_review_bank_reconciliation_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_review_bank_reconciliation_Response"];
                 };
             };
             /** @description Forbidden */
