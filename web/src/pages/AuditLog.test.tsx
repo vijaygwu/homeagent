@@ -117,6 +117,7 @@ const ACTIONS: [string, string][] = [
   ["Bill an assessment", "bill_assessment"],
   ["Change a board seat", "set_board_seat"],
   ["Change a spend cap", "set_spend_cap"],
+  ["Change a staff member's name", "set_staff_name"],
   ["Change a vendor", "update_vendor"],
   ["Change an owner's portal access", "set_portal_access"],
   ["Change what an agent may do", "set_autonomy_level"],
@@ -276,7 +277,7 @@ test("renders the loaded rows and the two filters", async () => {
     "Failed",
   ]);
   const commands = optionTexts("Action");
-  expect(commands).toHaveLength(55);
+  expect(commands).toHaveLength(56);
   expect(commands[0]).toBe("All");
   // Every command of the product by its proposed phrase, A to Z.
   expect(commands.slice(1)).toEqual(ACTIONS.map(([phrase]) => phrase));

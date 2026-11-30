@@ -205,6 +205,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Change a spend cap",
     done: "Changed a spend cap",
   },
+  set_staff_name: {
+    proposed: "Change a staff member's name",
+    done: "Changed a staff member's name",
+  },
   set_up_ledger: { proposed: "Start the books", done: "Started the books" },
   transfer_between_funds: {
     proposed: "Transfer between funds",

@@ -10,6 +10,7 @@
 // and the 2 staff commands of the lender questionnaire agent
 // and the 3 commands of the vendors' records
 // and the 3 commands of the inbox's next step
+// and set_staff_name of names and records
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -1201,6 +1202,23 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // set_staff_name. Both keys are required: a call says what it means, a
+  // name or null for a removal.
+  const named = await api.POST("/api/commands/set_staff_name", {
+    body: {
+      idempotency_key: key,
+      payload: { staff_user_id: id, name: "Dana Whitcombe" },
+    },
+  });
+  const nameSet: string | null | undefined = named.data?.result.name;
+  await api.POST("/api/commands/set_staff_name", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error name is required, and is a text or null
+      payload: { staff_user_id: id },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1241,5 +1259,6 @@ export async function commandBodiesTypeCheck() {
     recordedBillId,
     setAsideId,
     differentId,
+    nameSet,
   };
 }
