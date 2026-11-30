@@ -6,13 +6,13 @@ Every place of this file that waits for a part that had not finished when it was
 
 ## Where it stands
 
-TO COME: the last word, once the browser files have run, the migration's breaks are made and the two gates have ended.
+TO COME: the last word, once the browser files have run and the two gates have ended.
 
-As this was written, on 2026-11-29: the server and the screens are built and committed. The whole of the server's tests passed once on the tree at `9a2aaba`, before the test of N1-11 was added: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`. The whole of the screens ended clean on `fc1837d`: Biome no finding in 156 files, `tsc --noEmit` nothing, Vitest 872 passed in 50 files. The new browser file and the photographs' test are written and have not run in a browser. Of the ninety-four deliberate breaks, 7 to 43 and 45 to 94, with both halves of 18, are made and recorded; 1 to 6 and 44 are to come. Neither gate has run. Nothing is pushed and nothing is merged.
+As this was written, on 2026-11-29: the server and the screens are built and committed. The whole of the server's tests passed once on the tree at `9a2aaba`, before the test of N1-11 was added: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`. The whole of the screens ended clean on `fc1837d`: Biome no finding in 156 files, `tsc --noEmit` nothing, Vitest 872 passed in 50 files. The new browser file and the photographs' test are written and have not run in a browser. Of the ninety-four deliberate breaks, ninety-three are made and recorded, 1 to 43 and 45 to 94, with both halves of 18; 44, which needs a browser's run, is to come. Neither gate has run. Nothing is pushed and nothing is merged.
 
 ## Stops, first
 
-No part stopped. Each of the fifteen parts that have ended said "None" under its stops: the name and its command (S1a), the world's names (S4), the browser files that were there (E1), the shell and the Staff page (W1), the Audit log's readings (A), the agents' labels and records (G), the Audit log's page (W2), the cards and the pages that show a person (W3), what was left of the screens (W4), the test of N1-11 (S5), and the five parts of breaks that have ended (B1, B2, B3, BW1, BW2).
+No part stopped. Each of the sixteen parts that have ended said "None" under its stops: the name and its command (S1a), the world's names (S4), the browser files that were there (E1), the shell and the Staff page (W1), the Audit log's readings (A), the agents' labels and records (G), the Audit log's page (W2), the cards and the pages that show a person (W3), what was left of the screens (W4), the test of N1-11 (S5), and the six parts of breaks (B1, B2, B3, BW1, BW2, M).
 
 - **The job's rule 6** (`i2` built otherwise): nothing to stop for. The person of a handling is read in `server/agents/api.py`, in the reading of one email and in the last step of a run, as the spec took it. `server/agents/handling.py` is not changed.
 - **The job's rule 7** (the class of characters): nothing to stop for. The class of the migration and the code refuse the same characters, on the Python the server runs (3.13.18, Unicode 15.1.0) and on the database the gate builds, character by character.
@@ -25,7 +25,7 @@ What is no stop and is still the founder's to look at first:
 3. **Break 64 as worded stands in `web/src/csv.ts`**, which this piece does not change; it was made there in a copy and caught, and its nearest form in the piece's own page was caught by no test at first.
 4. **One thing outside the ninety-four**, which B3 saw: a statement added to every page of the log's list alike is seen by no test. It is under "Deliberate breaks".
 
-TO COME: any stop of the part that runs the browser files (a count of a card that is not the spec's is a stop there), of the migration's breaks, and of the gates.
+TO COME: any stop of the part that runs the browser files (a count of a card that is not the spec's is a stop there), and of the gates.
 
 ## How the build was made
 
@@ -45,9 +45,8 @@ By copies of the builder's session, each given one part and the files of that pa
 | S5 | the test of N1-11 |
 | B1, B2, B3 | the server's breaks 7 to 26 with 92 and 93; 27 to 43 and 45; 46 to 52 and 70 to 77 |
 | BW1, BW2 | the screens' breaks 53 to 69 with the screens' half of 18; 78 to 91 and 94 |
+| M | the migration's breaks 1 to 6, each in the migration's text in a copy, with the test database built from the copy |
 | E2 | the new browser file, the photographs, the browser's runs, break 44, the two measurements |
-
-TO COME: the part that makes the migration's breaks 1 to 6.
 
 ## Steps
 
@@ -101,8 +100,10 @@ Each is a commit of the branch, oldest first.
 | `b6d4a06` | `web/e2e/zz-names-and-records.spec.ts` |
 | `7829e88` | `web/e2e/zz-look.spec.ts`: the six names, the head comment's counts, the new test of the photographs |
 | `140dd2e` | new assertions in `server/audit/tests/test_audit_filters.py`, after break 36 |
+| `898ef4a` | this file and `docs/decision-logs/0067-n1-choices.md`, as far as the parts had come |
+| `04d5661` | this file: breaks 37 to 43 and 45 |
 
-TO COME: the commits after `140dd2e`, this file's own among them.
+TO COME: the commits after `04d5661`, this file's own among them.
 
 ## The acceptance criteria
 
@@ -401,22 +402,22 @@ From the spec:
 
 From the job's rules, and how the parts worked:
 
-14. **What the builder's session read first.** It read `CLAUDE.md` whole, this spec whole once, and `docs/progress/i2-a-next-step-in-the-inbox.md` whole. It did not read the spec whole a second time, and it did not read `docs/specs/m0-1-skeleton-signin-tenancy.md`, `m0-2-actions-audit.md`, `u5-rows-that-name-the-thing.md`, `b1-the-boards-monthly-list.md` and `v2-vendor-records.md` with their progress files, which the job names to be read first. Each part read the code and the tests of the pattern it built on; no part's notes say that it read those specs.
+14. **What was read first.** The job asks that `CLAUDE.md`, this spec twice, and six other specs and progress files be read first. The builder's session read `CLAUDE.md` whole, this spec whole once, and `docs/progress/i2-a-next-step-in-the-inbox.md` whole. Each part, a copy of that session, read again the parts of the spec it built from. `docs/specs/m0-1-skeleton-signin-tenancy.md`, `m0-2-actions-audit.md`, `u5-rows-that-name-the-thing.md`, `b1-the-boards-monthly-list.md` and `v2-vendor-records.md`, and the progress files of `u5`, `b1` and `v2`, were not read whole by the builder's session: the parts read of them what they built on. Which part read which of those files is not recorded: no part's notes name one of the five specs or of the three progress files as read. What the notes do record is the code and the tests each part built from: S4 the vendor records' pattern, which is `v2`'s (`build_vendor_records`, `scripts/check_vendor_records.sh`, `vendor_record_commands`, the stub that writes the vendor records' report); W2 the file a page makes, which is `b1`'s (`DownloadCsv.tsx`, `csvBytes`, and how `b1`'s page tests replace `saveFile`); S1a what names a command's thing, which is `u5`'s (`RULES`, `NO_THING` and the reader of the staff in `server/audit/things.py`, with `work/tests/test_things.py`), and a command with its registry, which is `m0-2`'s (`agent_may_execute`, `references`, the registry's tests); A the Audit log's reading and the log's commands, which are `m0-2`'s and `u5`'s (`server/audit/api.py`); G `i2`'s own table of statements, from `docs/progress/i2-a-next-step-in-the-inbox.md`. For `m0-1` nothing is recorded beyond the code of `server/accounts/` that S1a changed and the tests of sign-in it ran.
 15. **The build was made by copies of the session**, side by side, each on a database copy of its own, as said under "How the build was made". `PYTEST_XDIST_WORKER` was set by hand to reach a copy, which is no way `make test` runs.
 16. **`make types` was run twice before the gates** and the generated files committed twice (`0f5b6f9`, `9a2aaba`), so that the screens' parts could start on the first half of the server.
-17. **`scripts/test_db.sh 4` was run five times before the gates**: by the builder before the migration existed and before the whole run of the server's tests, and three times by S1a.
+17. **`scripts/test_db.sh` was run many times before the gates.** With four workers, five times: by the builder before the migration existed and before the whole run of the server's tests, and three times by S1a. For the migration's breaks M ran `scripts/test_db.sh 1` seven times from a copy mounted in the place of the tree, once unbroken and once for each break, which builds `homeagent_test` alone from the copy's migrations and drops the workers' copies; and then `scripts/test_db.sh 4` once from the worktree, so that the test databases are the worktree's again.
 18. **`docker compose stop server web`** was run on this worktree's own project while the parts built, so that the live server did not load half-written code.
 19. **The migration was written with the Write tool and then one Edit.** The file tools turn an escape of a backslash, a small u and four digits into the character itself, so the first Write put twenty-odd characters of the class into the file as themselves. The file was written again with a stand-in for each such backslash and one Edit with `replace_all` put the backslashes back. It was never committed in an earlier state, and its diff against the spec's lines is empty. The three ASCII test files were written the same way. No shell command wrote a tracked file.
 20. **The migration was taken back and applied again twice**, where the job's rule 14 asks for once: the first time the script that reads the table failed on its own import path and nothing was read.
 21. **No formatter wrote a file.** `ruff format --diff` and Biome's check were read and each place brought to the formatter's form by hand.
 22. **Throwaway files that are in no commit.** Under `var/n1/`: scripts that count statements, read the table, run a copy's tests, and the sample as `main` has it, the last written by `git show … >`. In the tree, for the length of one command each: a twelve-line shim `server/audit/tests/a_counts_note.py` (A), and `server/agents/tests/test_zz_g_debug.py`, written five times by a shell heredoc and removed in the same command each time (G). A full world was generated under `var/n1/world-full/` to work the hash out; `var/world/` was not touched by it.
 23. **Throwaway breaks in the worktree, as checks of new tests**, each for seconds, each restored with the Edit tool, the file's diff empty after it: 84, 86 and 94 (W1); 78, 79 and 80 (W3); 68, 82 and 90 (W4); and 32, 33, 34, 35 and 37 in `server/agents/api.py`, `server/accounts/api.py`, `server/audit/things.py` and `server/packets/api.py` (S5), while no other part ran the server's tests on those files. Every one of them was made again in a copy by the part whose break it is, and that is its record.
-24. **Breaks changed files this piece does not change, in copies alone**: `server/accounts/bootstrap.py` (27), `server/agents/close.py` (11), `web/src/csv.ts` (64 as worded), `BillActorOut` of `server/ledger/api.py` (39) and `server/packets/commands/make_board_packet.py` (40). None is of the founder's folders. Break 41 used a name made up for it, "Corin Aldous", in the copy alone. A strengthened test was brought into a copy with `cp`, twice (36, 64); no tracked file was written by a shell command. For breaks 15, 16 and the second run of 18, one or two assertions of a copy's test were put aside for one run, to see the assertion behind them fail; the copy's test was put back, and the worktree's was never changed.
+24. **Breaks changed files this piece does not change, in copies alone**: `server/accounts/bootstrap.py` (27), `server/agents/close.py` (11), `web/src/csv.ts` (64 as worded), `BillActorOut` of `server/ledger/api.py` (39) and `server/packets/commands/make_board_packet.py` (40). None is of the founder's folders. Break 41 used a name made up for it, "Corin Aldous", in the copy alone. A strengthened test was brought into a copy with `cp`, twice (36, 64); no tracked file was written by a shell command. For breaks 5, 15, 16 and the second run of 18, one or two assertions of a copy's test were put aside for one run, to see the assertion behind them fail; the copy's test was put back, and the worktree's was never changed. Breaks 1 to 6 changed the text of the one new migration, in a copy, which the job allows for that file, and nothing else of a founder's folder. Break 2's restore and break 3's making were one Edit of the index's line, so the copy's migration was not compared with the worktree's between those two; it compared equal after 1, 3, 4, 5 and 6.
 25. **G's two steps are one commit** (`e7bf8de`), where its brief asked for each step committed before the next.
 26. **The numbers "before" were not counted on `main`'s code.** Other parts stood in the tree, so `main`'s files were not put in the place of this branch's. The log's list is counted both ways in its own test; the runs' and one email's numbers before are `i2`'s own table.
 27. **S4 looked for another part's marker with a shell loop** of at most three minutes at a time, nine times.
 
-TO COME: the deviations of the migration's breaks, of E2's runs and of the gates.
+TO COME: the deviations of E2's runs and of the gates.
 
 ## Statements of the readings
 
@@ -492,16 +493,16 @@ TO COME: the same check on the gates' commit, and the last clause of N1-46, whic
 
 ## Deliberate breaks
 
-All ninety-four of the spec's list, one at a time, each restored. Where a break has a server's half and a screens' half, both are made, apart. The breaks of B1, B2, B3, BW1 and BW2 were made in copies of the tracked tree under `var/`, mounted in the place of the tree, and after each the copy's file compared equal to the worktree's.
+All ninety-four of the spec's list, one at a time, each restored. Where a break has a server's half and a screens' half, both are made, apart. The breaks of B1, B2, B3, BW1, BW2 and M were made in copies of the tracked tree under `var/`, mounted in the place of the tree, and after each the copy's file compared equal to the worktree's, but between breaks 2 and 3, as the deviations say. For breaks 1 to 6 the test database was built from the copy's migration each time, and built again from the worktree at the end.
 
-So far eighty-seven are made: 7 to 43 and 45 to 94, with both halves of 18. Eighty-six were caught at once by a test their criterion names. One, 36, was not. One more, 64, was caught as worded and not in a second form, made in the piece's own page. Each of the two got a stronger test and was made again. TO COME: the count, once 1 to 6 and 44 are made.
+So far ninety-three are made: 1 to 43 and 45 to 94, with both halves of 18. Ninety-two were caught at once by a test their criterion names. One, 36, was not. One more, 64, was caught as worded and not in a second form, made in the piece's own page. Each of the two got a stronger test and was made again. TO COME: the count, once 44 is made.
 
 **Breaks no test caught at first**, each with what was strengthened, in a new test or a new assertion only:
 
 - **36, the reader of the staff in `things.py` asking once for each row.** The pages N1-14's test counted hold entries of `create_unit` alone, whose things read no staff member, so forty tests of five files passed. `test_the_number_of_statements_does_not_grow` now reads the twenty entries of `set_staff_name` its own calls leave, a page of two and a page of all twenty, and holds the two to one number of statements and to as many that name `staff_user` (`140dd2e`). Made again, it fails: `assert 29 == 11`.
 - **64, in the piece's own page.** As worded, a text written as it came, the break stands in `web/src/csv.ts`, the one place that writes the apostrophe; made there in a copy, the test of N1-31 and two tests of `csv.test.ts` caught it. Its nearest form in this piece's code, a page that takes the apostrophe off what the writer wrote before handing it over, was caught by no test: the test of N1-31 writes the bytes itself, and the page tests that hold the handed bytes had no entry with such a text. `web/src/pages/reportCsv.test.tsx` gained "the file the page hands over holds a text a sheet would run with its apostrophe" (`62a6eff`). Made again, it fails where the handed bytes hold `+1 Elm` for `'+1 Elm`.
 
-TO COME: any break of 1 to 6 and 44 that no test caught at first.
+TO COME: whether a test catches break 44 at first.
 
 **Breaks that could not be made as worded**, with the nearest one that was:
 
@@ -510,6 +511,7 @@ TO COME: any break of 1 to 6 and 44 that no test caught at first.
 
 **Where the first assertion to fail is not the one the break's words suggest:**
 
+- **5** fails first where the test of N1-1 holds the characters it tries to the class read from the migration's text, before the database is asked. With that one line put aside in the copy's test for one run, the same test fails on the database's own answer: a name with U+200B was stored by raw SQL.
 - **15 and 16** fail at the lines of `test_who_may_set_a_name` that hold the command's attributes, before a call is made. With those lines put aside in the copy's test for one run each, the same test fails where a read-only member's own name ends `denied_permission`, and where `set_autonomy_level` with `auto` ends `executed`.
 - **13** in its plainest form is stopped by the database's own check that a name and its fold stand together; a second form shows the test's own reading of the two columns.
 - **7, 9, 18, 19, 21 and the first half of 93** show in `test_name_guards.py` as `failed`, `internal_error`: the command let the name through and the database threw it back. Each but 21 is also caught by an assertion of the code's own answer in another file; 21 is caught only by the guards' test.
@@ -534,12 +536,12 @@ The tests are named by their file and a short name: `names` is `server/accounts/
 
 | # | The break, as made | Caught by |
 |---|---|---|
-| 1 | TO COME: the check on `@` left out of the migration | TO COME |
-| 2 | TO COME: the unique index made on `name` | TO COME |
-| 3 | TO COME: the index made without the company | TO COME |
-| 4 | TO COME: `IS NFKC NORMALIZED` left out of the check | TO COME |
-| 5 | TO COME: U+200B left out of the check's list | TO COME |
-| 6 | TO COME: the ten words left out of the check on the folded column | TO COME |
+| 1 | the line `AND position('@' in name) = 0` taken out of the name's check, in the copy's migration; the test database built from the copy, as for 2 to 6 | staff `test_what_the_database_holds_of_a_name`: a name that holds `@` was stored by raw SQL |
+| 2 | the index made on `(company_id, name)` for `(company_id, name_folded)` | staff, the same test: a second staff member of the company took the name in capitals with the fold the first holds; guards: a look-alike in another case, tried by raw SQL, was not refused; staff `test_payload_rules_and_the_handlers_codes`: with the handler's check put aside the clash ends `executed` where `duplicate` is held |
+| 3 | the index made on `(name_folded)`, without the company | staff, the same test: two companies could not each hold a person of one name; staff `test_a_name_stays_in_its_company`: a name held in company B is refused in A |
+| 4 | the line `AND name IS NFKC NORMALIZED` taken out of the name's check | staff, the same test: a name with a no-break space was stored around the command; guards: that name was refused by the index and not by the check |
+| 5 | U+200B left out of the class: the range that began at U+200B begins at U+200C, with no character written as itself | staff, the same test: the characters it tries are not all in the class read from the migration's text, and, with that line put aside in the copy, the database stored a name with U+200B; guards; names `test_the_class_of_the_check_and_the_code_refuse_the_same_characters`: `0x200b` |
+| 6 | the ten words taken out of the check on the folded column | staff, the same test: "System" was stored by raw SQL; guards; names `test_the_two_tuples_and_the_migrations_ten_words`: the migration's text holds no list of words |
 | 7 | `names.py`, `in_one_form` trims the ends and leaves a run of spaces inside | names `test_a_name_has_one_form`, `test_what_a_name_cannot_be`; guards; staff, two tests |
 | 8 | `shape_name` asks for `@` before it brings the text to NFKC | names `test_what_a_name_cannot_be`: the full-width at sign is not refused |
 | 9 | `"Cf"` taken out of the categories `shape_name` refuses | names `test_what_a_name_cannot_be`, `test_the_class_of_the_check_and_the_code_refuse_the_same_characters`; guards; staff `test_payload_rules_and_the_handlers_codes` |
@@ -679,7 +681,8 @@ On this branch `zz-look.spec.ts` writes seventy-five photographs, `01` to `27`, 
 - **The mount of a copy at `/repo`** was checked once for each part, by `/repo/var` being absent, and not again for each run.
 - **Nothing had been seen in a browser** when this was written: no page of this piece, at any width or on paper, and no file saved by a real browser. TO COME: E2's runs, in Chromium, at two sizes of window.
 - **The look**: TO COME. At some widths between a telephone's and a wide window's the grid of the cards holds three in a row and the fourth alone under them; it was not seen.
-- TO COME: what the migration's breaks, E2 and the gates did not verify.
+- **Which name the database stored under a migration's break** is not always in the test's output. For break 1, that it is the first name of the test's loop that holds `@` follows from the loop's order and from the break, which leaves every other rule of the check as it was. For breaks 2, 5 and 6 the guards' test fails with no name in its message, and which of its cases was stored is read from the break; for break 4 the message names the case. Breaks 1 to 6 were run against `accounts/tests` alone, 52 tests.
+- TO COME: what E2 and the gates did not verify.
 
 ## Findings of `main` met on the way
 
@@ -792,4 +795,4 @@ Beyond the spec's own proposed text, three sentences the build would add, each t
 - In "Inbox rules" 8 or beside it: "The browser files take a staff member's label from `web/e2e/zz-names-file.ts`, which reads the world's two files, and write no name of the world themselves."
 - In "Look rules" 9, at its end: "A card of an agent is a region named by its agent."
 
-TO COME: anything the browser's runs, the migration's breaks or the gates add to this text.
+TO COME: anything the browser's runs or the gates add to this text.
