@@ -162,6 +162,12 @@ class InvoiceCoding(models.Model):
 MAX_LENDER_NAME_LENGTH = 200
 MAX_QUESTION_LENGTH = 1_000
 MAX_QUESTIONS = 20
+# How long each part of a lender's contact may be, in characters, after the
+# white space at its two ends is removed
+# (docs/specs/w1-when-it-is-due.md).
+MAX_CONTACT_NAME_LENGTH = 200
+MAX_CONTACT_EMAIL_LENGTH = 320
+MAX_CONTACT_PHONE_LENGTH = 40
 # How long an answer's sentence and its bare value may be.
 MAX_ANSWER_LENGTH = 600
 MAX_VALUE_LENGTH = 200
@@ -222,6 +228,15 @@ class LenderQuestionnaire(models.Model):
     # 1 to 200 characters.
     lender_name = models.TextField()
     received_date = models.DateField()
+    # The day the lender asks for the answers by, and the lender's contact:
+    # a name of 1 to 200 characters, an email address of 1 to 320, kept as
+    # it was typed, and a phone number of 1 to 40. Each of the four stands
+    # alone and is null for a questionnaire that came without it. The
+    # lengths are checks of the database, written in the migration.
+    return_by = models.DateField(null=True)
+    contact_name = models.TextField(null=True)
+    contact_email = models.TextField(null=True)
+    contact_phone = models.TextField(null=True)
     # An array of 1 to 20 strings, each 1 to 1,000 characters, in the
     # lender's order.
     questions = models.JSONField()
