@@ -47,6 +47,12 @@ function partsOf(thing: Thing): Part[] {
     // The words the pages have for an email with no subject.
     add("name", "(no subject)");
   }
+  // The name a call gave a staff member, after the address that names the
+  // person (docs/specs/n1-names-and-records.md). Every other thing has
+  // none, and a thing written before the value came holds no such name.
+  if (thing.name_set !== null && thing.name_set !== undefined) {
+    add("name_set", thing.name_set);
+  }
   if (thing.home !== null) {
     add("home", `Home ${thing.home}`);
   }
@@ -72,6 +78,25 @@ function partsOf(thing: Thing): Part[] {
 /** The words of a thing: its values in their order, joined by " · ". */
 export function thingText(thing: Thing): string {
   return partsOf(thing)
+    .map((part) => part.text)
+    .join(BETWEEN);
+}
+
+// The values of a thing that are names: what it is called, and not a
+// number, an amount, a day, a month or a version.
+const NAMES: readonly string[] = ["command_name", "name", "name_set", "home"];
+
+/**
+ * The words of a thing's names alone, for a file
+ * (docs/specs/n1-names-and-records.md): the parts of what `thingText`
+ * gives that are its command's phrase, its name, the name a call set and
+ * its home, joined as that function joins them, and an empty text for a
+ * thing that has none of the four. A file holds the other values each in a
+ * column of its own, as data.
+ */
+export function thingNames(thing: Thing): string {
+  return partsOf(thing)
+    .filter((part) => NAMES.includes(part.value))
     .map((part) => part.text)
     .join(BETWEEN);
 }
