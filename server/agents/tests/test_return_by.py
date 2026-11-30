@@ -136,17 +136,6 @@ def _constraint(error: BaseException) -> str | None:
     return None if name is None else str(name)
 
 
-def test_the_four_names_are_the_commands_own() -> None:
-    """protects=the four names this file writes out are the ones the
-    payload leaves out of its dump when they are not given;
-    fails_when=the command's list gains or loses a name and this file does
-    not follow;
-    no_claim=the names alone.
-    """
-    assert LATER_FIELDS == FOUR
-    assert tuple(ReceiveLenderQuestionnairePayload.model_fields) == (*FIVE, *FOUR)
-
-
 # --- W1-1: stored as they came --------------------------------------------------------
 
 
@@ -399,6 +388,10 @@ def test_an_earlier_calls_hash_is_as_it_was(desk: Desk) -> None:
     questions = ["How many units are in the project?", "Is it in a flood zone?"]
     five = desk.payload(questions)
     assert tuple(five) == FIVE
+    # The four names this file writes out are the ones the payload leaves
+    # out of its dump when they are not given, after the five it had.
+    assert LATER_FIELDS == FOUR
+    assert tuple(ReceiveLenderQuestionnairePayload.model_fields) == (*FIVE, *FOUR)
     dumped = ReceiveLenderQuestionnairePayload.model_validate(five).model_dump(
         mode="json"
     )
