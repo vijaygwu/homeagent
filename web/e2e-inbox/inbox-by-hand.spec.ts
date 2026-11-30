@@ -137,7 +137,8 @@ test("a manager sets one email aside and records another's bill by hand", async 
   // 1. Two emails wait, and under "All" the inbox holds three rows. The
   // two of one sender and one invoice number are marked, each naming the
   // other; the third has no mark.
-  await expect(count("Invoice inbox")).toHaveText("2");
+  // The count is followed by words for assistive technology alone.
+  await expect(count("Invoice inbox")).toHaveText(/^2(?![0-9])/);
   await link("Invoice inbox").click();
   await expect(heading("Invoice inbox")).toBeVisible();
   await expect(rows).toHaveCount(2);
@@ -261,7 +262,7 @@ test("a manager sets one email aside and records another's bill by hand", async 
   });
   await expect(aside).toHaveCount(1);
   await expect(status(aside)).toHaveClass(/\bgrey\b/);
-  await expect(count("Invoice inbox")).toHaveText("1");
+  await expect(count("Invoice inbox")).toHaveText(/^1(?![0-9])/);
 
   // 5. The third email, which has no mark: its bill, recorded by hand.
   await third.locator("a.row-link").click();
@@ -370,7 +371,10 @@ test("a manager sets one email aside and records another's bill by hand", async 
     });
   await expect(billOf("DEMO-0003")).toHaveCount(1);
   await expect(billOf("DEMO-0001")).toHaveCount(1);
-  await expect(billOf("DEMO-0003").locator(".pill")).toHaveText(["To approve"]);
+  // A manager's row begins with a tick, so the status is the ninth cell.
+  await expect(billOf("DEMO-0003").locator("td").nth(8)).toHaveText(
+    "To approve",
+  );
   await expect(
     billOf("DEMO-0003").getByRole("cell", { name: AMOUNT, exact: true }),
   ).toBeVisible();
@@ -387,13 +391,19 @@ test("a manager sets one email aside and records another's bill by hand", async 
   const entries = page.getByRole("table", {
     name: "Entries of 6100 Landscaping",
   });
+  // An entry reads its memo, and after it the vendor where its line names
+  // one.
+  const memo = new RegExp(
+    `^Invoice DEMO-0003( · ${vendor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})?$`,
+  );
   const entry = entries.locator("tbody tr").filter({
-    has: page.locator("td.entry-text", { hasText: /^Invoice DEMO-0003$/ }),
+    has: page.locator("td.entry-text", { hasText: memo }),
   });
   await expect(entry).toHaveCount(1);
+  // The day, the entry, the debit, no credit, and who posted it.
   await expect(entry.locator("td")).toHaveText([
     DAY_IN_WORDS,
-    "Invoice DEMO-0003",
+    memo,
     AMOUNT,
     "",
     MANAGER_EMAIL,
