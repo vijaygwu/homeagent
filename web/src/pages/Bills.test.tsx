@@ -51,6 +51,7 @@ function staff(role: Role, number = ROLES.indexOf(role) + 1): StaffUser {
     ...ADMIN,
     id: `01960000-0000-7000-8000-00000000000${number}`,
     email: `${role}${number}@alder.example.com`,
+    label: `${role}${number}@alder.example.com`,
     role,
   };
 }

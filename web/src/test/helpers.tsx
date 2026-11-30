@@ -12,6 +12,10 @@ type AssociationRow = components["schemas"]["AssociationListItemOut"];
 export const ADMIN: StaffUser = {
   id: "01960000-0000-7000-8000-000000000001",
   email: "admin@alder.example.com",
+  // Nobody of the tests has a name unless a test gives one, so a person's
+  // label is the email, as the server's rule labels one with no name.
+  name: null,
+  label: "admin@alder.example.com",
   role: "admin",
   company: {
     id: "01960000-0000-7000-8000-00000000000a",

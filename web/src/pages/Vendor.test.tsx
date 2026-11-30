@@ -849,7 +849,8 @@ const LICENSE = "/api/commands/record_vendor_license";
 const READ_IN = "The instructions of the test (Rev. of the test)";
 
 function staff(role: Role): StaffUser {
-  return { ...ADMIN, role, email: `${role}@alder.example.com` };
+  const email = `${role}@alder.example.com`;
+  return { ...ADMIN, role, email, label: email };
 }
 
 function standing(

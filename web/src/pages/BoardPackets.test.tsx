@@ -73,7 +73,8 @@ const BANK_ACCOUNTS: BankAccount[] = [
 const LIST_HEADING = "What boards commonly review";
 
 function staff(role: StaffUser["role"]): StaffUser {
-  return { ...ADMIN, role, email: `${role}@alder.example.com` };
+  const email = `${role}@alder.example.com`;
+  return { ...ADMIN, role, email, label: email };
 }
 
 function period(label: string, closed: boolean): Period {
