@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { overdueOn, waitingBills } from "./zz-due-file";
+import { labelOf } from "./zz-names-file";
 import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
 import {
   associationName,
@@ -13,9 +14,9 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// seventy-seven screens, fourteen of them in a window of 390 by 844 (`26`,
-// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`
-// and `78`), two
+// eighty-three screens, sixteen of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`,
+// `78`, `84` and `85`), two
 // under print media (`45` and `64`) and the others at 1440 by 960, written
 // to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
@@ -44,7 +45,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 // days of its lines of bills, the Bills page on a telephone, and the
 // form that records a bill by hand with its field Due. Those eight are
 // taken with the browser's clock set, so that none changes with the day
-// it is taken on. Every
+// it is taken on. And `80` to `85` are those of names and records
+// (docs/specs/n1-names-and-records.md, N1-44): the Staff page, the same
+// with its form open, the Audit log by one actor, the Agents page with
+// its four cards, and the cards and the Staff page on a telephone. Every
 // photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
@@ -141,6 +145,12 @@ const NAMES = [
   "77-work-due",
   "78-bills-due-small",
   "79-inbox-form-due",
+  "80-staff",
+  "81-staff-name-form",
+  "82-audit-log-actor",
+  "83-agents-records",
+  "84-agents-records-small",
+  "85-staff-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -495,8 +505,9 @@ test("photographs the runs of the two newer agents and the row of links", async 
   await photographWhole(page, "25-agent-run-report");
 
   // The row of links on a telephone. On the board the row stands at its
-  // start, where it goes on to the right; on the audit log at its end,
-  // where it goes on to the left.
+  // start, where it goes on to the right; on the audit log one link short
+  // of its end, where it goes on both ways. The row at its end, with
+  // nothing more to the right, is in `85-staff-small`.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today");
   await expect(heading("Today")).toBeVisible();
@@ -1019,6 +1030,7 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
   // The Audit log, with its one reading answered here: seven entries, one
   // of each outcome, four of them red.
   await answer(page, "/api/audit", { items: STUB_ENTRIES, next_cursor: null });
+  await answer(page, "/api/audit/actors", { items: [] });
   await page.goto("/audit");
   await expect(heading("Audit log")).toBeVisible();
   await expect(main.locator("table.audit tbody tr")).toHaveCount(7);
@@ -1753,7 +1765,7 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   const madeBy = {
     type: "staff",
     id: STUB_ID(701),
-    email: "manager@example.com",
+    label: "manager@example.com",
   };
   const stubPacket = (
     number: number,
@@ -2318,6 +2330,144 @@ test("photographs when a thing is due", async ({ page }) => {
   );
   await expect(counts).toHaveCount(3);
   await photographWhole(page, "79-inbox-form-due");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=N1-44 of docs/specs/n1-names-and-records.md: the founder can look at names and records as they are drawn, with the world's data in them: the Staff page with its ten people, nine by name; the same with the form open on the member who has no name; the Audit log with the first manager chosen in the filter Actor, the address under the name on every row; the Agents page with the four cards above the runs; and the cards and the Staff page on a telephone, the row of links at its end;
+// fails_when=a page does not show its heading or what it is photographed for; the Staff page does not hold ten rows or its form does not open on the member with no name; the Audit log's rows under the manager's filter do not each hold the address under the name; the Agents page does not hold four cards above its runs; at 390 by 844 the document is wider than the window or the cards do not stand one under another; the three counts beside the side links are not there when a photograph is taken; a photograph cannot be written; or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. The six are the world's own pages, as `make check` leaves them when this file runs. No form is sent: nothing is pressed that sends a command.
+test("photographs names and records: the staff, the name's form, the log by an actor, and the agents' cards", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  const side = page.getByRole("navigation", { name: "Main", exact: true });
+  // The three counts beside the side links arrive after the page: each
+  // photograph waits for them, so that a run's pictures are a run's.
+  const counts = side.locator(".place-count");
+  const manager = labelOf("manager1@example.com");
+  await signInAsAdmin(page);
+
+  // The Staff page of the world: ten people, nine by name.
+  await page.goto("/staff");
+  await expect(heading("Staff")).toBeVisible();
+  const staff = main.locator("table.staff tbody tr");
+  await expect(staff).toHaveCount(10);
+  await expect(main.locator("span.staff-no-name")).toHaveCount(1);
+  await expect(
+    side.getByRole("link", { name: "Staff", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(counts).toHaveCount(3);
+  await photograph(page, "80-staff");
+
+  // The same, with the form open on the row of the member with no name.
+  const unnamed = staff.filter({
+    has: page.getByRole("cell", { name: "readonly@example.com", exact: true }),
+  });
+  await expect(unnamed).toHaveCount(1);
+  await unnamed
+    .getByRole("button", { name: "Set a name", exact: true })
+    .click();
+  const form = main.locator("form.staff-form");
+  await expect(
+    form.getByRole("heading", {
+      name: "Name for readonly@example.com",
+      level: 2,
+    }),
+  ).toBeVisible();
+  await expect(
+    form.getByRole("textbox", { name: "Name", exact: true }),
+  ).toBeFocused();
+  await expect(counts).toHaveCount(3);
+  await photograph(page, "81-staff-name-form");
+
+  // The Audit log of the world with the first manager chosen: every row
+  // holds the name and, under it, the address.
+  await page.goto("/audit");
+  await expect(heading("Audit log")).toBeVisible();
+  const entries = main.locator("table.audit tbody tr");
+  await entries.first().waitFor();
+  const answered = page.waitForResponse((response) => {
+    const address = new URL(response.url());
+    return (
+      address.pathname === "/api/audit" &&
+      address.searchParams.get("actor_type") === "staff"
+    );
+  });
+  await main
+    .getByRole("combobox", { name: "Actor", exact: true })
+    .selectOption({ label: manager });
+  const held: number = (await (await answered).json()).items.length;
+  expect(held).toBeGreaterThan(0);
+  await expect(entries).toHaveCount(held);
+  await expect(entries.locator("span.actor-email")).toHaveCount(held);
+  await expect(entries.first().locator("span.actor-email")).toHaveText(
+    "manager1@example.com",
+  );
+  await expect(main.locator("p.log-note")).toHaveCount(2);
+  await expect(counts).toHaveCount(3);
+  await photograph(page, "82-audit-log-actor");
+
+  // The Agents page of the world: the four cards above the runs.
+  await page.goto("/agents");
+  await expect(heading("Agents")).toBeVisible();
+  await expect(
+    heading("What became of each agent's proposals", 2),
+  ).toBeVisible();
+  const cards = main.locator("section.agent-card");
+  await expect(cards).toHaveCount(4);
+  await expect(heading("Runs", 2)).toBeVisible();
+  await main.locator("table.runs tbody tr").first().waitFor();
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "83-agents-records");
+
+  // The same on a telephone: the cards one under another, and the
+  // document no wider than the window.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/agents");
+  await expect(heading("Agents")).toBeVisible();
+  await expect(cards).toHaveCount(4);
+  await main.locator("table.runs tbody tr").first().waitFor();
+  const [first, second] = [
+    await cards.nth(0).boundingBox(),
+    await cards.nth(1).boundingBox(),
+  ];
+  expect(second?.x).toBe(first?.x);
+  expect(second?.y ?? 0).toBeGreaterThanOrEqual(
+    (first?.y ?? 0) + (first?.height ?? 0),
+  );
+  const agentsWidths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(agentsWidths.window).toBe(390);
+  expect(agentsWidths.document).toBeLessThanOrEqual(agentsWidths.window);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "84-agents-records-small");
+
+  // The Staff page on a telephone: the row of links at its end, with
+  // nothing more to the right.
+  await page.goto("/staff");
+  await expect(heading("Staff")).toBeVisible();
+  await expect(staff).toHaveCount(10);
+  const row = await side.evaluate((element) => ({
+    scrollLeft: element.scrollLeft,
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(row.scrollLeft).toBe(row.scrollWidth - row.clientWidth);
+  const staffWidths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(staffWidths.document).toBeLessThanOrEqual(staffWidths.window);
+  await expect(counts).toHaveCount(3);
+  await photograph(page, "85-staff-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.

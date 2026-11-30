@@ -1,10 +1,26 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { components } from "../api/schema";
 import { json, renderAt, stubFetch, zoneForThisTest } from "../test/helpers";
 import { thingAddress } from "../things";
 import { AuditLog } from "./AuditLog";
+import { DownloadCsv } from "./DownloadCsv";
+import { MAX_LOG_FILE_ENTRIES } from "./reportCsv";
+
+// What the page handed over when "Download CSV" was pressed, in the place
+// of a real file (docs/specs/n1-names-and-records.md): no test makes one.
+const handed = vi.hoisted(() => ({
+  files: [] as { name: string; bytes: Uint8Array }[],
+}));
+vi.mock("../download", () => ({
+  saveFile: (name: string, bytes: Uint8Array) => {
+    handed.files.push({ name, bytes });
+  },
+}));
+beforeEach(() => {
+  handed.files.length = 0;
+});
 
 type AuditEntry = components["schemas"]["AuditEntryOut"];
 
@@ -117,6 +133,7 @@ const ACTIONS: [string, string][] = [
   ["Bill an assessment", "bill_assessment"],
   ["Change a board seat", "set_board_seat"],
   ["Change a spend cap", "set_spend_cap"],
+  ["Change a staff member's name", "set_staff_name"],
   ["Change a vendor", "update_vendor"],
   ["Change an owner's portal access", "set_portal_access"],
   ["Change what an agent may do", "set_autonomy_level"],
@@ -165,14 +182,30 @@ const HELD_ROUTE = "GET /api/audit/commands";
 const HELD_ANSWER = () =>
   json(200, { items: ACTIONS.map(([, name]) => name).reverse() });
 
+// The log's actors, the reading the filter Actor is made of
+// (docs/specs/n1-names-and-records.md): its route, answered with no item,
+// so that the filter holds "All" alone and the page reads as it read.
+const ACTORS_ROUTE = "GET /api/audit/actors";
+const NO_ACTORS = () => json(200, { items: [] });
+
 /** The requests of the list alone, in their order, and how often the log's
- * commands were asked: the page asks them once, when it is drawn. */
+ * commands were asked: the page asks them once, when it is drawn. The
+ * request of the log's actors is set aside from the list's as well, and
+ * `actorsAsked` counts it. */
 function asked(seen: () => string[]): { list: string[]; held: number } {
   const all = seen();
   return {
-    list: all.filter((request) => request !== HELD_ROUTE),
+    list: all.filter(
+      (request) => request !== HELD_ROUTE && request !== ACTORS_ROUTE,
+    ),
     held: all.filter((request) => request === HELD_ROUTE).length,
   };
+}
+
+/** How often the log's actors were asked: once, when the page is drawn,
+ * as the log's commands are. */
+function actorsAsked(seen: () => string[]): number {
+  return seen().filter((request) => request === ACTORS_ROUTE).length;
 }
 
 function rowTexts(): string[][] {
@@ -201,6 +234,7 @@ test("shows a loading state until the first page arrives", async () => {
   let answer: ((response: Response) => void) | undefined;
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       new Promise<Response>((resolve) => {
         answer = resolve;
@@ -222,6 +256,7 @@ test("shows a loading state until the first page arrives", async () => {
 test("shows the empty state when there is no activity", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
   });
   renderAt("/audit", <AuditLog />);
@@ -235,6 +270,7 @@ test("shows the empty state when there is no activity", async () => {
 test("shows the error state when the request fails", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () => json(500, { detail: "Server error" }),
   });
   renderAt("/audit", <AuditLog />);
@@ -246,10 +282,12 @@ test("shows the error state when the request fails", async () => {
 });
 
 // Rows show time, actor, action, outcome and association; an entry with no
-// association reads "Company". The filters offer every outcome and command.
-test("renders the loaded rows and the two filters", async () => {
+// association reads "Company". Of the five filters, Outcome and Action offer
+// every outcome and command.
+test("renders the loaded rows and the five filters", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
   });
@@ -277,7 +315,7 @@ test("renders the loaded rows and the two filters", async () => {
     "Failed",
   ]);
   const commands = optionTexts("Action");
-  expect(commands).toHaveLength(56);
+  expect(commands).toHaveLength(57);
   expect(commands[0]).toBe("All");
   // Every command of the product by its proposed phrase, A to Z.
   expect(commands.slice(1)).toEqual(ACTIONS.map(([phrase]) => phrase));
@@ -288,6 +326,7 @@ test("renders the loaded rows and the two filters", async () => {
 test("changing a filter refetches with that query parameter", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) => {
       const query = new URL(request.url).searchParams;
       if (query.get("command_name") === "create_unit") {
@@ -333,6 +372,7 @@ test("changing a filter refetches with that query parameter", async () => {
 test("Load more appends the next page", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) =>
       new URL(request.url).searchParams.get("cursor") === "cursor-after-vendor"
         ? json(200, { items: [UNIT_PROPOSED], next_cursor: null })
@@ -431,6 +471,7 @@ const ENDINGS: {
 test("an entry reads its phrase by how the call ended, with its name under it and its outcome in words", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, {
         items: ENDINGS.map(({ outcome, command }, place) =>
@@ -478,11 +519,12 @@ test("an entry reads its phrase by how the call ended, with its name under it an
 });
 
 // protects=U3-5 and U3-11: the filter Action offers in words every command the log's commands name, here every command of the product, and the two filters ask the server with the values they always sent, so that the request of a choice is the one of today;
-// fails_when=a choice of Action sends its phrase or another command's name, the choices are not the 55 phrases A to Z after "All", a choice of Outcome reads as stored or sends its words, or "All" sends a value;
+// fails_when=a choice of Action sends its phrase or another command's name, the choices are not the 56 phrases A to Z after "All", a choice of Outcome reads as stored or sends its words, or "All" sends a value;
 // no_claim=the reading of the log's commands is stubbed with every name of the table, so the choices here are the table's: that the filter holds what the log holds, and no more, is the test of the filter below. The server's own reading of the two parameters is the server's tests'.
 test("the choices of Action and of Outcome read in words and send the stored values", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED], next_cursor: null }),
   });
@@ -553,6 +595,7 @@ test("the choices of Action and of Outcome read in words and send the stored val
 test("a time of the log is the reader's, to the second, with the UTC value as its title", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
   });
@@ -708,6 +751,7 @@ test("the column What holds an entry's thing: a link with a target, text with no
   });
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, {
         items: [made, approved, refused, marked, marks],
@@ -831,6 +875,7 @@ test("six entries of one command read apart by their things, and two of one thin
   });
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [...entries, again], next_cursor: null }),
   });
@@ -897,6 +942,7 @@ test("the filter Action holds the commands the log holds, asked once", async () 
       json(200, {
         items: ["bootstrap_company", "create_unit", "make_board_packet"],
       }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) => {
       const query = new URL(request.url).searchParams;
       if (query.get("command_name") === "create_unit") {
@@ -959,6 +1005,7 @@ test("the filter Action holds the commands the log holds, asked once", async () 
   stubFetch({
     [HELD_ROUTE]: () =>
       json(200, { items: ACTIONS.map(([, name]) => name).sort() }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED], next_cursor: null }),
   });
@@ -980,6 +1027,7 @@ test("the filter Action holds the commands the log holds, asked once", async () 
   const third = stubFetch({
     [HELD_ROUTE]: () =>
       json(200, { items: ["create_unit", "archive_old_ledger"] }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED], next_cursor: null }),
   });
@@ -1012,6 +1060,7 @@ test("the log is drawn without the filter's reading, and a choice of Outcome out
   // Answered 500: "All" alone, no alert, and the list.
   const failed = stubFetch({
     [HELD_ROUTE]: () => json(500, { detail: "Server error" }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
   });
@@ -1045,6 +1094,7 @@ test("the log is drawn without the filter's reading, and a choice of Outcome out
       new Promise<Response>((resolve) => {
         answer = resolve;
       }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) =>
       new URL(request.url).searchParams.get("outcome") === "proposed"
         ? json(200, { items: [UNIT_PROPOSED], next_cursor: null })
@@ -1083,4 +1133,1114 @@ test("the log is drawn without the filter's reading, and a choice of Outcome out
     ],
     held: 1,
   });
+});
+
+// --- Names and records (docs/specs/n1-names-and-records.md) ---------------
+
+type Actor = components["schemas"]["AuditActorOut"];
+
+const DANA_ID = "01960000-0000-7000-8000-0000000000d2";
+const READONLY_ID = "01960000-0000-7000-8000-0000000000d3";
+const TOMAS_ID = "01960000-0000-7000-8000-0000000000d4";
+const AGENT_ID = "01960000-0000-7000-8000-0000000000b1";
+
+// The log's actors as the reading sends them: the staff by their labels,
+// then the agents, then the system, which has no id.
+const ACTORS: Actor[] = [
+  { type: "staff", id: DANA_ID, label: "Dana Whitcombe" },
+  { type: "staff", id: READONLY_ID, label: "readonly@example.com" },
+  { type: "agent", id: AGENT_ID, label: "Invoice agent" },
+  { type: "system", id: null, label: "system" },
+];
+
+// The two lines under the filters, word for word.
+const NEVER_CHANGED =
+  "Every call of a command is kept here. An entry is never changed or deleted.";
+const DAYS_AND_TIMES =
+  "From and To are days in UTC. A time in the table is in your own time zone, and a file holds it in UTC.";
+
+// The thirteen columns of the log's file.
+const FILE_COLUMNS = [
+  "Time (UTC)",
+  "Actor",
+  "Actor email",
+  "Action",
+  "Command",
+  "Outcome",
+  "Association",
+  "What",
+  "Invoice number",
+  "Amount",
+  "Day",
+  "Month",
+  "Version",
+];
+
+/** The name of each field of the row of the filters, in the row's order:
+ * the words of its label, which stand before the field itself. */
+function filterNames(): (string | null | undefined)[] {
+  return [...document.querySelectorAll(".filters > label")].map(
+    (label) => label.firstChild?.textContent,
+  );
+}
+
+/** Put a day, or nothing, into a field of a day, as a browser's field of
+ * a day hands one over: whole, or not at all. */
+function setDay(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+/** The cell Actor of each row, in the rows' order. */
+function actorCells(): HTMLElement[] {
+  const [, ...bodyRows] = screen.getAllByRole("row");
+  return bodyRows.map(
+    (row) => within(row).getAllByRole("cell")[1] as HTMLElement,
+  );
+}
+
+/** What stands in the page's section, part by part, in order: each part's
+ * element and class. */
+function partsOfThePage(): string[] {
+  const section = document.querySelector("section") as HTMLElement;
+  return [...section.children].map((part) => {
+    const element = part.tagName.toLowerCase();
+    return part.className === "" ? element : `${element}.${part.className}`;
+  });
+}
+
+/** The requests a file was asked with: those of the list that ask for the
+ * most a request gives. The page's own ask for fifty. */
+function fileRequests(seen: () => string[]): string[] {
+  return asked(seen).list.filter((request) =>
+    request.startsWith("GET /api/audit?limit=200"),
+  );
+}
+
+/** Whether a request of the list asks for a file's page of entries. */
+function forAFile(request: Request): boolean {
+  return new URL(request.url).searchParams.get("limit") === "200";
+}
+
+/** The button that takes the log away as a file. */
+function downloadButton(): HTMLButtonElement {
+  return screen.getByRole("button", {
+    name: "Download CSV",
+  }) as HTMLButtonElement;
+}
+
+/** A file's text, read from its bytes, which must be UTF-8. */
+function fileText(bytes: Uint8Array): string {
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+/** A file's header and its rows of fields, read back from its bytes as
+ * the public format note for comma-separated values reads them. */
+function readFile(bytes: Uint8Array): { header: string[]; rows: string[][] } {
+  const file = fileText(bytes);
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let at = 0; at < file.length; at += 1) {
+    const sign = file[at];
+    if (quoted) {
+      if (sign === '"' && file[at + 1] === '"') {
+        field += '"';
+        at += 1;
+      } else if (sign === '"') {
+        quoted = false;
+      } else {
+        field += sign;
+      }
+    } else if (sign === '"') {
+      quoted = true;
+    } else if (sign === ",") {
+      row.push(field);
+      field = "";
+    } else if (sign === "\r" && file[at + 1] === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      at += 1;
+    } else {
+      field += sign;
+    }
+  }
+  expect(quoted).toBe(false);
+  expect([row, field]).toEqual([[], ""]);
+  const [header = [], ...rest] = rows;
+  for (const one of rest) {
+    expect(one).toHaveLength(header.length);
+  }
+  return { header, rows: rest };
+}
+
+// protects=N1-27: the row of the filters holds Outcome, Action, Actor, From and To in that order; Actor holds "All" and then the actors the log's reading sent, in its order, by their labels; a choice asks the list with the actor's type and id, the system's with its type alone, a day in From or To with that day, and an emptied field with neither; the parameters stand in one order, so that a request with none of the three new filters is the request the page always sent; and the actors are asked once;
+// fails_when=a filter is missing or stands elsewhere in the row, the actors are put in another order or shown by anything but their labels, a choice sends the actor's label, an id with no type or an id for the system, a day is sent under another name or still sent after its field was emptied, a text that is no day is sent, a new parameter stands before `command_name` or after `cursor`, a filter is dropped when more is loaded, or the actors are asked again when a filter changes or more is loaded;
+// no_claim=the readings are stubbed, and a day is put into its field whole, as a browser's field of a day gives one; what the server keeps under each parameter is the server's tests', and the actors of the world's log the browser file's.
+test("the five filters stand in one row, and an actor or a day chosen asks the list with it", async () => {
+  const { seen } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: () => json(200, { items: ACTORS }),
+    "GET /api/audit": (request) =>
+      new URL(request.url).searchParams.get("cursor") === null
+        ? json(200, {
+            items: [VENDOR_CREATED],
+            next_cursor: "cursor-after-vendor",
+          })
+        : json(200, { items: [UNIT_PROPOSED], next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await findCell("Added a vendor create_vendor");
+
+  expect(filterNames()).toEqual(["Outcome", "Action", "Actor", "From", "To"]);
+  const actor = screen.getByLabelText("Actor") as HTMLSelectElement;
+  await vi.waitFor(() => expect(actor.options).toHaveLength(5));
+  expect(optionTexts("Actor")).toEqual([
+    "All",
+    "Dana Whitcombe",
+    "readonly@example.com",
+    "Invoice agent",
+    "system",
+  ]);
+  const from = screen.getByLabelText("From") as HTMLInputElement;
+  const to = screen.getByLabelText("To") as HTMLInputElement;
+  expect([from.type, to.type]).toEqual(["date", "date"]);
+  expect([from.value, to.value]).toEqual(["", ""]);
+
+  const choose = (name: string) =>
+    user.selectOptions(actor, within(actor).getByRole("option", { name }));
+  const requests = (count: number) =>
+    vi.waitFor(() => expect(asked(seen).list).toHaveLength(count));
+
+  // An actor: a staff member and an agent by type and id, the system by
+  // its type alone, and "All" by nothing.
+  await choose("Dana Whitcombe");
+  await requests(2);
+  await choose("system");
+  await requests(3);
+  await choose("Invoice agent");
+  await requests(4);
+  await choose("All");
+  await requests(5);
+
+  // A day in From, one in To, and each field emptied again.
+  setDay("From", "2026-11-01");
+  await requests(6);
+  setDay("To", "2026-11-30");
+  await requests(7);
+  setDay("From", "");
+  await requests(8);
+  setDay("To", "");
+  await requests(9);
+
+  // A text that is no day, as a year of five digits is none, is not sent:
+  // the field holds it and the list is not asked.
+  setDay("From", "12026-01-01");
+  expect(from.value).toBe("12026-01-01");
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(asked(seen).list).toHaveLength(9);
+  setDay("From", "");
+
+  // All five at once, and then more loaded under them.
+  await user.selectOptions(screen.getByLabelText("Outcome"), "executed");
+  await requests(10);
+  await user.selectOptions(screen.getByLabelText("Action"), "create_vendor");
+  await requests(11);
+  await choose("Dana Whitcombe");
+  await requests(12);
+  setDay("From", "2026-11-01");
+  await requests(13);
+  setDay("To", "2026-11-30");
+  await requests(14);
+  await findCell("Added a vendor create_vendor");
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await requests(15);
+  // Long enough for a request that was going to be made to have been made.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  const dana = `actor_type=staff&actor_id=${DANA_ID}`;
+  const all = `GET /api/audit?limit=50&outcome=executed&command_name=create_vendor&${dana}&from_day=2026-11-01&to_day=2026-11-30`;
+  expect(asked(seen).list).toEqual([
+    "GET /api/audit?limit=50",
+    `GET /api/audit?limit=50&${dana}`,
+    "GET /api/audit?limit=50&actor_type=system",
+    `GET /api/audit?limit=50&actor_type=agent&actor_id=${AGENT_ID}`,
+    // "All" again: the request the page always sent.
+    "GET /api/audit?limit=50",
+    "GET /api/audit?limit=50&from_day=2026-11-01",
+    "GET /api/audit?limit=50&from_day=2026-11-01&to_day=2026-11-30",
+    "GET /api/audit?limit=50&to_day=2026-11-30",
+    "GET /api/audit?limit=50",
+    "GET /api/audit?limit=50&outcome=executed",
+    "GET /api/audit?limit=50&outcome=executed&command_name=create_vendor",
+    `GET /api/audit?limit=50&outcome=executed&command_name=create_vendor&${dana}`,
+    `GET /api/audit?limit=50&outcome=executed&command_name=create_vendor&${dana}&from_day=2026-11-01`,
+    all,
+    `${all}&cursor=cursor-after-vendor`,
+  ]);
+  // The actors and the commands were each asked once, whatever was chosen
+  // and loaded, and the choices stayed.
+  expect(actorsAsked(seen)).toBe(1);
+  expect(asked(seen).held).toBe(1);
+  expect(actor.options).toHaveLength(5);
+});
+
+// protects=N1-27: the log works without the reading of its actors: answered 500, the filter Actor holds "All" alone, nothing is said of it, the list is drawn and the other filters ask as they did;
+// fails_when=a failed reading of the log's actors is shown as a failed log or as an alert of its own, hides the table, leaves the filter with a choice, or is asked a second time; or the list waits for it;
+// no_claim=the answer is stubbed, a 500; a reading that fails on a real server is not tried, and the reading on its way is the same state of the page, which the filter Action's own test holds for the commands.
+test("with the log's actors not read, Actor holds All alone and the log is drawn", async () => {
+  const { seen } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: () => json(500, { detail: "Server error" }),
+    "GET /api/audit": () =>
+      json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+  await findCell("Added a vendor create_vendor");
+  await vi.waitFor(() => expect(actorsAsked(seen)).toBe(1));
+  // Long enough for the failed reading to have been drawn, had it been.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  expect(optionTexts("Actor")).toEqual(["All"]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.body.textContent).not.toContain("Could not load");
+  expect(rowTexts()).toEqual([VENDOR_ROW, UNIT_ROW]);
+  // The filter Action has its choices all the same.
+  await vi.waitFor(() =>
+    expect(optionTexts("Action")).toHaveLength(ACTIONS.length + 1),
+  );
+
+  await userEvent.selectOptions(screen.getByLabelText("Outcome"), "proposed");
+  await vi.waitFor(() => expect(asked(seen).list).toHaveLength(2));
+  expect(asked(seen).list).toEqual([
+    "GET /api/audit?limit=50",
+    "GET /api/audit?limit=50&outcome=proposed",
+  ]);
+  expect(actorsAsked(seen)).toBe(1);
+});
+
+// protects=N1-28: the row of the filters follows the page's title directly, as on `main`, and the two lines follow that row, in their order and word for word, whatever the list holds: with entries, with none, while it loads and when it failed; with entries the row of the button follows the two lines and the table's card follows that row;
+// fails_when=a line is put between the title and the filters, a line is dropped, reworded or put after the other, the lines are drawn only once the list has come, the row of the button stands above the lines or under the table, or the row of the button is drawn while the list loads, when it failed or with no entry;
+// no_claim=the four states are stubbed. What the style sheet makes of `h1 + .filters` is the style sheet's test's, and the real page's order the browser file's.
+test("the filters follow the title, and the two lines follow the filters whatever the list holds", async () => {
+  const { queryClient } = await import("../api/client");
+  const lines = () =>
+    [...document.querySelectorAll("p.log-note")].map(
+      (line) => line.textContent,
+    );
+  const afterTheTitle = () =>
+    screen.getByRole("heading", { level: 1, name: "Audit log" })
+      .nextElementSibling?.className;
+  const HEAD = ["h1", "div.filters", "p.log-note", "p.log-note"];
+
+  // With entries: then the row of the button, then the table's card.
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () =>
+      json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
+  });
+  const withEntries = renderAt("/audit", <AuditLog />);
+  await findCell("Added a vendor create_vendor");
+  expect(afterTheTitle()).toBe("filters");
+  expect(lines()).toEqual([NEVER_CHANGED, DAYS_AND_TIMES]);
+  expect(partsOfThePage()).toEqual([
+    ...HEAD,
+    "div.table-tools",
+    "div.table-card",
+  ]);
+  withEntries.unmount();
+  queryClient.clear();
+
+  // With no entry: the lines, the words for an empty log, and no button.
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
+  });
+  const empty = renderAt("/audit", <AuditLog />);
+  await screen.findByText("No activity yet");
+  expect(afterTheTitle()).toBe("filters");
+  expect(lines()).toEqual([NEVER_CHANGED, DAYS_AND_TIMES]);
+  expect(partsOfThePage()).toEqual([...HEAD, "p.status"]);
+  expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+  empty.unmount();
+  queryClient.clear();
+
+  // While the list loads: the lines are there before the list is.
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () => new Promise<Response>(() => {}),
+  });
+  const loading = renderAt("/audit", <AuditLog />);
+  expect(screen.getByText("Loading activity…")).toBeTruthy();
+  expect(afterTheTitle()).toBe("filters");
+  expect(lines()).toEqual([NEVER_CHANGED, DAYS_AND_TIMES]);
+  expect(partsOfThePage()).toEqual([...HEAD, "p.status"]);
+  expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+  loading.unmount();
+  queryClient.clear();
+
+  // When it failed: the lines, and the failure after them.
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () => json(500, { detail: "Server error" }),
+  });
+  renderAt("/audit", <AuditLog />);
+  await screen.findByRole("alert");
+  expect(afterTheTitle()).toBe("filters");
+  expect(lines()).toEqual([NEVER_CHANGED, DAYS_AND_TIMES]);
+  expect(partsOfThePage()).toEqual([...HEAD, "p.error"]);
+  expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+});
+
+// protects=N1-29: the cell Actor of a staff member who has a name holds the label and, under it, the email address in a `span.actor-email`; a person with no name, whose label is the address, is shown by it once; an agent, the system and an entry that holds no address at all read as they read; two people whose names look alike read apart by their addresses; and an address is shown as text;
+// fails_when=the address is left out of the cell of a person with a name, is drawn a second time under the label of a person with no name, is drawn for an agent or the system, stands outside `span.actor-email` or in another cell, the label is taken from the address, or an address that holds markup is set as markup;
+// no_claim=the entries are stubbed, the one with a look-alike letter among them; that the server sends an address for a staff member and for no other actor is the server's tests'. How the second line looks, small and quiet, is the style sheet's test's and the photographs'.
+test("a named person's row holds the address under the name, and every other actor reads on one line", async () => {
+  const named = entry({
+    id: "01960000-0000-7000-8000-00000000e401",
+    actor_id: DANA_ID,
+    actor_label: "Dana Whitcombe",
+    actor_email: "manager1@example.com",
+  });
+  const unnamed = entry({
+    id: "01960000-0000-7000-8000-00000000e402",
+    actor_id: READONLY_ID,
+    actor_label: "readonly@example.com",
+    actor_email: "readonly@example.com",
+  });
+  const agent: AuditEntry = {
+    ...UNIT_PROPOSED,
+    id: "01960000-0000-7000-8000-00000000e403",
+    actor_email: null,
+  };
+  const system = entry({
+    id: "01960000-0000-7000-8000-00000000e404",
+    actor_type: "system",
+    actor_id: null,
+    actor_label: "system",
+    actor_email: null,
+  });
+  // An entry as every test wrote one before this piece: no address at all.
+  const before = VENDOR_CREATED;
+  expect("actor_email" in before).toBe(false);
+  // The same name to the eye, its first "a" a letter of another script.
+  const alikeLabel = `D${String.fromCodePoint(0x430)}na Whitcombe`;
+  const alike = entry({
+    id: "01960000-0000-7000-8000-00000000e405",
+    actor_id: TOMAS_ID,
+    actor_label: alikeLabel,
+    actor_email: "manager2@example.com",
+  });
+  const marked = entry({
+    id: "01960000-0000-7000-8000-00000000e406",
+    actor_label: "Pat <i>Lee</i>",
+    actor_email: "<b>pat</b>@example.com",
+  });
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () =>
+      json(200, {
+        items: [named, unnamed, agent, system, before, alike, marked],
+        next_cursor: null,
+      }),
+  });
+  renderAt("/audit", <AuditLog />);
+  await findCell("Add a unit create_unit");
+
+  const cells = actorCells();
+  expect(cells).toHaveLength(7);
+  const [
+    namedCell,
+    unnamedCell,
+    agentCell,
+    systemCell,
+    beforeCell,
+    alikeCell,
+    markedCell,
+  ] = cells;
+  const under = (cell: HTMLElement | undefined) =>
+    cell?.querySelector("span.actor-email")?.textContent;
+
+  // A person with a name: the label first, as text, then the address in
+  // its own element, the cell's one child.
+  expect(namedCell?.firstChild?.textContent).toBe("Dana Whitcombe");
+  expect(under(namedCell)).toBe("manager1@example.com");
+  expect(namedCell?.children).toHaveLength(1);
+  expect(namedCell?.textContent).toBe("Dana Whitcombe manager1@example.com");
+
+  // A person with no name: the address once, and no second line.
+  expect(unnamedCell?.textContent).toBe("readonly@example.com");
+  expect(unnamedCell?.children).toHaveLength(0);
+
+  // An agent, the system, and an entry with no address at all: the label
+  // alone, as they read before.
+  expect(agentCell?.textContent).toBe("Intake Agent");
+  expect(systemCell?.textContent).toBe("system");
+  expect(beforeCell?.textContent).toBe("admin@alder.example.com");
+  for (const cell of [agentCell, systemCell, beforeCell]) {
+    expect(cell?.children).toHaveLength(0);
+  }
+
+  // Two labels alike to the eye are two texts, and read apart by the
+  // addresses under them.
+  expect(alikeCell?.firstChild?.textContent).toBe(alikeLabel);
+  expect(alikeLabel).not.toBe("Dana Whitcombe");
+  expect(alikeLabel).toHaveLength("Dana Whitcombe".length);
+  expect(under(alikeCell)).toBe("manager2@example.com");
+  expect(under(alikeCell)).not.toBe(under(namedCell));
+
+  // A label and an address that hold markup are shown as their characters.
+  expect(markedCell?.textContent).toBe("Pat <i>Lee</i> <b>pat</b>@example.com");
+  expect(under(markedCell)).toBe("<b>pat</b>@example.com");
+  expect(markedCell?.querySelector("b, i")).toBeNull();
+
+  // Three addresses on the page, each in the cell Actor of its row.
+  const addresses = [...document.querySelectorAll("span.actor-email")];
+  expect(addresses).toHaveLength(3);
+  for (const address of addresses) {
+    expect(cells).toContain(address.parentElement);
+  }
+});
+
+// protects=N1-42: where the answers hold a name, the Audit log shows it: the column Actor by the entry's label, with the address under it, and the column What for a thing whose name is a person's by that label; and an entry that set a name reads the person's address and the name the call set;
+// fails_when=the page shows the actor's address where the label stands, puts a label together itself, drops the name a thing holds, or leaves `name_set` out of the words of an entry of `set_staff_name`;
+// no_claim=the entries are stubbed. That the server sends the label under these names is the server's tests', and the same for the other pages their own tests'.
+test("the columns Actor and What show a person by the label the answer holds", async () => {
+  const assigned = entry({
+    id: "01960000-0000-7000-8000-00000000e411",
+    actor_label: "Morgan Ellery",
+    actor_email: "admin@example.com",
+    command_name: "assign_staff",
+    association_id: ASSOCIATION_ID,
+    association_name: "Abbott Townhomes",
+    thing: thing("named", { name: "Dana Whitcombe" }),
+  });
+  const renamed = entry({
+    id: "01960000-0000-7000-8000-00000000e412",
+    actor_type: "system",
+    actor_id: null,
+    actor_label: "system",
+    actor_email: null,
+    command_name: "set_staff_name",
+    thing: thing("named", {
+      name: "manager1@example.com",
+      name_set: "Dana Whitcombe",
+    }),
+  });
+  const removed = entry({
+    id: "01960000-0000-7000-8000-00000000e413",
+    actor_label: "Morgan Ellery",
+    actor_email: "admin@example.com",
+    command_name: "set_staff_name",
+    thing: thing("named", { name: "manager1@example.com", name_set: null }),
+  });
+  stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () =>
+      json(200, { items: [assigned, renamed, removed], next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+  await findCell("Assigned a staff member to an association assign_staff");
+
+  expect(rowTexts().map((row) => row.slice(1, 4))).toEqual([
+    [
+      "Morgan Ellery admin@example.com",
+      "Assigned a staff member to an association assign_staff",
+      "Dana Whitcombe",
+    ],
+    [
+      "system",
+      "Changed a staff member's name set_staff_name",
+      "manager1@example.com · Dana Whitcombe",
+    ],
+    [
+      "Morgan Ellery admin@example.com",
+      "Changed a staff member's name set_staff_name",
+      "manager1@example.com",
+    ],
+  ]);
+  // None of the three things has a page of its own: a person is one row
+  // among many on the Staff page.
+  expect(screen.queryAllByRole("link")).toHaveLength(0);
+});
+
+// Five entries of five kinds, newest first, as a file's test needs them: a
+// person with a name, a person with none, an agent, the system, and a call
+// that was refused and names nothing.
+const FILE_ENTRIES: AuditEntry[] = [
+  entry({
+    id: "01960000-0000-7000-8000-00000000e501",
+    occurred_at: "2026-12-01T17:03:11.482913Z",
+    actor_id: DANA_ID,
+    actor_label: "Dana Whitcombe",
+    actor_email: "manager1@example.com",
+    command_name: "approve_proposal",
+    association_id: ASSOCIATION_ID,
+    association_name: "Abbott Townhomes",
+    thing: thing("bill", {
+      command_name: "record_vendor_invoice",
+      name: "Gonzalez, King and Dodson",
+      invoice_number: "DEMO-0001",
+      amount_cents: 125_000,
+    }),
+  }),
+  entry({
+    id: "01960000-0000-7000-8000-00000000e502",
+    occurred_at: "2026-12-01T17:03:10.000001Z",
+    actor_id: READONLY_ID,
+    actor_label: "readonly@example.com",
+    actor_email: "readonly@example.com",
+    command_name: "make_board_packet",
+    association_id: ASSOCIATION_ID,
+    association_name: "Abbott Townhomes",
+    thing: thing("packet", {
+      period: "2025-02",
+      version: 3,
+      target: shownAt("board-packet", {
+        association_id: ASSOCIATION_ID,
+        packet_id: PACKET_ID,
+      }),
+    }),
+  }),
+  {
+    ...UNIT_PROPOSED,
+    id: "01960000-0000-7000-8000-00000000e503",
+    actor_email: null,
+  },
+  entry({
+    id: "01960000-0000-7000-8000-00000000e504",
+    occurred_at: "2026-11-30T23:59:59.999999Z",
+    actor_type: "system",
+    actor_id: null,
+    actor_label: "system",
+    actor_email: null,
+    command_name: "post_journal_entry",
+    thing: thing("entry", { name: "Accrual", day: "2025-01-31" }),
+  }),
+  entry({
+    id: "01960000-0000-7000-8000-00000000e505",
+    occurred_at: "2026-11-30T08:00:00.000000Z",
+    actor_id: DANA_ID,
+    actor_label: "Dana Whitcombe",
+    actor_email: "manager1@example.com",
+    command_name: "update_vendor",
+    outcome: "rejected_invalid",
+    error_code: "validation_error",
+    thing: null,
+  }),
+];
+
+/** The five entries, answered two, two and one by the cursor, whatever a
+ * request's other parameters are. */
+function twoTwoAndOne(request: Request): Response {
+  const cursor = new URL(request.url).searchParams.get("cursor");
+  if (cursor === null) {
+    return json(200, {
+      items: FILE_ENTRIES.slice(0, 2),
+      next_cursor: "after-two",
+    });
+  }
+  if (cursor === "after-two") {
+    return json(200, {
+      items: FILE_ENTRIES.slice(2, 4),
+      next_cursor: "after-four",
+    });
+  }
+  return json(200, { items: FILE_ENTRIES.slice(4), next_cursor: null });
+}
+
+// protects=N1-30: the file equals the list: a press on "Download CSV" asks the list's own reading with the most a request gives, page after page by the cursor, each request sent when the one before was answered, and hands over one file whose header is the thirteen columns and whose rows are, entry for entry and in order, the rows the page lists when everything is loaded, also when the page itself has loaded only its first page;
+// fails_when=the file is made of the rows the page has loaded, the requests of a file ask for fifty or are sent at once and not one after another, a page of the answers is left out or written twice, the rows are put in another order, as by the actor, a column is left out or added, as the actor's email, a field is not the text of the page's cell, the address of a person with no name is left empty, or a second press makes another file than the first;
+// no_claim=the answers are stubbed: five entries of five kinds, by the cursor. The page's rows are read from what the page drew, so a wrong word of the page would be a wrong word of the file too: the page's own words are held by its other tests. The world's log and its bytes are the browser file's.
+test("a file holds every entry the list has, entry for entry as the page lists them", async () => {
+  // A request of a file is answered only when the test says so.
+  const waiting: (() => void)[] = [];
+  const { seen } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": (request) =>
+      forAFile(request)
+        ? new Promise<Response>((resolve) => {
+            waiting.push(() => resolve(twoTwoAndOne(request)));
+          })
+        : twoTwoAndOne(request),
+  });
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await findCell("Approved a proposal approve_proposal");
+  expect(rowTexts()).toHaveLength(2);
+
+  // The page holds two rows of the five. A press asks for all of them,
+  // one request after another.
+  await user.click(downloadButton());
+  for (const sent of [1, 2, 3]) {
+    await vi.waitFor(() => expect(waiting).toHaveLength(sent));
+    // Long enough for the next request to have been sent, had it been.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(fileRequests(seen)).toHaveLength(sent);
+    expect(handed.files).toHaveLength(0);
+    waiting[sent - 1]?.();
+  }
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1));
+  expect(fileRequests(seen)).toEqual([
+    "GET /api/audit?limit=200",
+    "GET /api/audit?limit=200&cursor=after-two",
+    "GET /api/audit?limit=200&cursor=after-four",
+  ]);
+  expect(handed.files[0]?.name).toBe("audit-log.csv");
+  // The press changed nothing else: the page still lists its two rows.
+  expect(rowTexts()).toHaveLength(2);
+  const first = readFile(handed.files[0]?.bytes as Uint8Array);
+  expect(first.header).toEqual(FILE_COLUMNS);
+  expect(first.rows).toHaveLength(5);
+
+  // Everything loaded: five rows. The file's rows are those rows.
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await findCell("Add a unit create_unit");
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await findCell("Change a vendor update_vendor");
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  const [, ...pageRows] = screen.getAllByRole("row");
+  expect(pageRows).toHaveLength(5);
+  for (const [place, line] of first.rows.entries()) {
+    const [time, actor, action, what, outcome, association] = within(
+      pageRows[place] as HTMLElement,
+    ).getAllByRole("cell");
+    const given = FILE_ENTRIES[place] as AuditEntry;
+    // The time is the text the page shows over a time.
+    expect(line[0], given.id).toBe(
+      time?.querySelector("time")?.getAttribute("title"),
+    );
+    expect(line[0], given.id).toMatch(
+      /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} UTC$/,
+    );
+    // The actor's label, and the address: the text under the label, the
+    // label itself for a person with no name, and nothing for an agent
+    // and for the system.
+    expect(line[1], given.id).toBe(actor?.firstChild?.textContent);
+    const under = actor?.querySelector("span.actor-email")?.textContent;
+    expect(line[2], given.id).toBe(
+      under ?? (given.actor_type === "staff" ? actor?.textContent : ""),
+    );
+    // The phrase, the name as stored, the outcome's words, the association.
+    expect(line[3], given.id).toBe(
+      action?.querySelector("span.command-phrase")?.textContent,
+    );
+    expect(line[4], given.id).toBe(
+      action?.querySelector("span.command-name")?.textContent,
+    );
+    expect(line[5], given.id).toBe(outcome?.textContent);
+    expect(line[6], given.id).toBe(association?.textContent);
+    // The thing's names are the first of the words of What, and its other
+    // values stand each in a column of its own, as the thing holds them.
+    expect(what?.textContent?.startsWith(line[7] ?? "?"), given.id).toBe(true);
+  }
+  expect(first.rows.map((line) => line.slice(7))).toEqual([
+    [
+      "Record a bill · Gonzalez, King and Dodson",
+      "DEMO-0001",
+      "1250.00",
+      "",
+      "",
+      "",
+    ],
+    ["", "", "", "", "2025-02", "3"],
+    ["Home 101", "", "", "", "", ""],
+    ["Accrual", "", "", "2025-01-31", "", ""],
+    ["", "", "", "", "", ""],
+  ]);
+  expect(first.rows.map((line) => line.slice(1, 3))).toEqual([
+    ["Dana Whitcombe", "manager1@example.com"],
+    ["readonly@example.com", "readonly@example.com"],
+    ["Intake Agent", ""],
+    ["system", ""],
+    ["Dana Whitcombe", "manager1@example.com"],
+  ]);
+
+  // A second press, with everything loaded, makes the same file.
+  await user.click(downloadButton());
+  for (const sent of [4, 5, 6]) {
+    await vi.waitFor(() => expect(waiting).toHaveLength(sent));
+    waiting[sent - 1]?.();
+  }
+  await vi.waitFor(() => expect(handed.files).toHaveLength(2));
+  expect(fileText(handed.files[1]?.bytes as Uint8Array)).toBe(
+    fileText(handed.files[0]?.bytes as Uint8Array),
+  );
+  expect(fileRequests(seen)).toHaveLength(6);
+});
+
+/** Two hundred entries as the text of one answer, with a cursor or with
+ * none: the most a request of a file is given. */
+function fullAnswer(nextCursor: string | null): string {
+  const items = Array.from({ length: 200 }, (_, place) =>
+    entry({
+      id: `01960000-0000-7000-8000-0000000${String(10_000 + place)}`,
+      payload: {},
+      thing: null,
+    }),
+  );
+  return JSON.stringify({ items, next_cursor: nextCursor });
+}
+
+/** An answer of 200 whose body is a text made once. */
+function answered(body: string): Response {
+  return new Response(body, {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+// protects=N1-32: a file holds at most 10,000 entries, a whole number of requests of 200: where the filters select more, the page asks fifty times and no more, hands nothing over and says so, with the number in its words; and where the fiftieth answer holds no cursor, a file of 10,000 rows is handed over;
+// fails_when=the page goes on asking past the fiftieth request, hands over a file of the first 10,000 entries when more are selected, says nothing or says that the file could not be made, writes another number than the constant's, or refuses a log of exactly 10,000 entries;
+// no_claim=the answers are stubbed, the same 200 entries each time: that the server gives at most 200 for a request and a cursor while more are left is the server's tests'. How long fifty requests take on a real log is the build's measurement and no test's.
+test("past 10,000 entries no file is made and the page says so, and exactly 10,000 are handed over", {
+  // A hundred requests of 200 entries each: more than a test's five seconds
+  // on a busy machine.
+  timeout: 60_000,
+}, async () => {
+  expect(MAX_LOG_FILE_ENTRIES).toBe(10_000);
+  expect(MAX_LOG_FILE_ENTRIES % 200).toBe(0);
+  const withMore = fullAnswer("more");
+  const theLast = fullAnswer(null);
+  // Which request of a press is answered with no cursor: none, at first.
+  let last = Number.POSITIVE_INFINITY;
+  let ofThisPress = 0;
+  const { seen } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": (request) => {
+      if (!forAFile(request)) {
+        return json(200, { items: [VENDOR_CREATED], next_cursor: null });
+      }
+      ofThisPress += 1;
+      return answered(ofThisPress === last ? theLast : withMore);
+    },
+  });
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await findCell("Added a vendor create_vendor");
+
+  // More than the limit: fifty requests, the line, and no file.
+  await user.click(downloadButton());
+  const alert = await screen.findByRole("alert", {}, { timeout: 20_000 });
+  expect(alert.textContent).toBe(
+    "These filters select more than 10,000 entries, and a file holds no more. Choose an actor or days, and download again.",
+  );
+  expect(alert.closest("div.table-tools")).not.toBeNull();
+  // Long enough for a fifty-first request to have been sent, had it been.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fileRequests(seen)).toHaveLength(50);
+  expect(fileRequests(seen)[0]).toBe("GET /api/audit?limit=200");
+  expect(new Set(fileRequests(seen).slice(1))).toEqual(
+    new Set(["GET /api/audit?limit=200&cursor=more"]),
+  );
+  expect(handed.files).toHaveLength(0);
+  expect(screen.queryByText("Making the file…")).toBeNull();
+  // The button can be pressed again.
+  expect(downloadButton().disabled).toBe(false);
+
+  // Exactly the limit: the fiftieth answer holds no cursor, and the file
+  // holds its 10,000 rows.
+  last = 50;
+  ofThisPress = 0;
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1), {
+    timeout: 20_000,
+  });
+  expect(fileRequests(seen)).toHaveLength(100);
+  expect(screen.queryByRole("alert")).toBeNull();
+  const file = fileText(handed.files[0]?.bytes as Uint8Array);
+  // A header and 10,000 rows, each ended by a line end.
+  expect(file.split("\r\n")).toHaveLength(10_002);
+  expect(file.endsWith("\r\n")).toBe(true);
+  expect(downloadButton().disabled).toBe(false);
+});
+
+// protects=N1-32: while the entries are asked for the button is disabled and the row says that the file is being made; where a request fails, and where an entry holds a time that is no time, the row says in `b1`'s words that the file could not be made and nothing is handed over; and after each ending the button can be pressed again;
+// fails_when=the button can be pressed while a file is being made, the row says nothing meanwhile, a failed request or a time that is no time is skipped and a file handed over without it, the failure is said in other words than `DownloadCsv`'s, the line of a failure stays after a file was made, or the button stays disabled after a failure;
+// no_claim=the answers are stubbed: a second request answered 500, and one entry whose time is the word "yesterday". A writer that refuses a cell, as a day of another form, takes the same way through the page and is not tried here; `csv.ts` has its own tests.
+test("a file that cannot be made is said so, in the words of a table's file, and the button is there again", async () => {
+  // What the next press of a file is answered with.
+  let answers: ((request: Request) => Response | Promise<Response>)[] = [];
+  const { seen } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": (request) => {
+      if (!forAFile(request)) {
+        return json(200, { items: [VENDOR_CREATED], next_cursor: null });
+      }
+      const answer = answers.shift();
+      if (answer === undefined) {
+        throw new Error("a request of a file the test did not expect");
+      }
+      return answer(request);
+    },
+  });
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await findCell("Added a vendor create_vendor");
+  expect(screen.queryByText("Making the file…")).toBeNull();
+
+  // The second request fails. While the first is out: the button is
+  // disabled and the row says what it does.
+  let release: (() => void) | undefined;
+  answers = [
+    () =>
+      new Promise<Response>((resolve) => {
+        release = () =>
+          resolve(json(200, { items: [VENDOR_CREATED], next_cursor: "more" }));
+      }),
+    () => json(500, { detail: "Server error" }),
+  ];
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(release).toBeDefined());
+  expect(downloadButton().disabled).toBe(true);
+  const making = screen.getByText("Making the file…");
+  expect(making.closest("div.table-tools")).not.toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  release?.();
+  const failed = await screen.findByRole("alert");
+  expect(failed.textContent).toBe("Could not make the file.");
+  expect(failed.closest("div.table-tools")).not.toBeNull();
+  expect(screen.queryByText("Making the file…")).toBeNull();
+  expect(handed.files).toHaveLength(0);
+  expect(fileRequests(seen)).toEqual([
+    "GET /api/audit?limit=200",
+    "GET /api/audit?limit=200&cursor=more",
+  ]);
+  expect(downloadButton().disabled).toBe(false);
+
+  // An entry whose time is no time: the same words, and nothing handed
+  // over.
+  answers = [
+    () =>
+      json(200, {
+        items: [
+          VENDOR_CREATED,
+          entry({
+            id: "01960000-0000-7000-8000-00000000e601",
+            occurred_at: "yesterday",
+          }),
+        ],
+        next_cursor: null,
+      }),
+  ];
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(fileRequests(seen)).toHaveLength(3));
+  await vi.waitFor(() => expect(downloadButton().disabled).toBe(false));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Could not make the file.",
+  );
+  expect(handed.files).toHaveLength(0);
+
+  // The words are those of the button of a table's file.
+  const other = renderAt(
+    "/",
+    <DownloadCsv
+      name="a-table.csv"
+      table={() => {
+        throw new RangeError("a cell the writer refuses");
+      }}
+    />,
+  );
+  await user.click(within(other.container).getByRole("button"));
+  expect(within(other.container).getByRole("alert").textContent).toBe(
+    "Could not make the file.",
+  );
+  other.unmount();
+
+  // A press that ends well: one file, and the line of the failure is gone.
+  answers = [() => json(200, { items: [VENDOR_CREATED], next_cursor: null })];
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText("Making the file…")).toBeNull();
+  expect(downloadButton().disabled).toBe(false);
+  expect(readFile(handed.files[0]?.bytes as Uint8Array).rows).toHaveLength(1);
+});
+
+// protects=N1-32: nothing is sent after the page is left: where a person leaves while the entries are asked for, the request that is out is the last, and no file is handed over;
+// fails_when=the requests go on after the page is taken away, as when the next page is asked for whatever became of the page, or a file is handed over to a person who has left;
+// no_claim=the page is taken away by the test, as a route that changes takes it away, while the second request is out; the answer comes after that, with a cursor. A browser that is closed is not tried.
+test("a file's requests stop when the page is left, and nothing is handed over", async () => {
+  let answerSecond: ((response: Response) => void) | undefined;
+  const { seen } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": (request) => {
+      const query = new URL(request.url).searchParams;
+      if (!forAFile(request)) {
+        return json(200, { items: [VENDOR_CREATED], next_cursor: null });
+      }
+      if (query.get("cursor") === null) {
+        return json(200, { items: [VENDOR_CREATED], next_cursor: "second" });
+      }
+      return new Promise<Response>((resolve) => {
+        answerSecond = resolve;
+      });
+    },
+  });
+  const page = renderAt("/audit", <AuditLog />);
+  await findCell("Added a vendor create_vendor");
+  await userEvent.click(downloadButton());
+  await vi.waitFor(() => expect(answerSecond).toBeDefined());
+  expect(fileRequests(seen)).toHaveLength(2);
+
+  // The page is left; then the request that was out is answered, with a
+  // cursor to a third page.
+  page.unmount();
+  answerSecond?.(json(200, { items: [UNIT_PROPOSED], next_cursor: "third" }));
+  // Long enough for a third request and a file, had either been made.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fileRequests(seen)).toEqual([
+    "GET /api/audit?limit=200",
+    "GET /api/audit?limit=200&cursor=second",
+  ]);
+  expect(handed.files).toHaveLength(0);
+});
+
+// protects=N1-33: a file holds no payload, no id, no proposal, no target and no error's detail; its row is `div.table-tools`, with the words of `DownloadCsv`'s button; a press sends nothing but GETs of the list; and its name is `audit-log.csv`, with the days of the filters in it where they are set;
+// fails_when=the payload or a value of it is written into a column, an id of the entry, of its actor, of its association, of its proposal or of its thing's target is in the bytes, an error's code or detail is, the button reads other words than a table's button, a press posts something or asks another reading, or the name holds no day, the wrong day or a day of today;
+// no_claim=the entry is stubbed, with a payload that holds the word `quokka`. That taking a file writes no row and no audit entry on the server follows from the requests being GETs of a reading the server's tests hold to read; no server is asked here.
+test("a file holds no payload and no id, is named by the filters' days, and a press asks nothing but the list", async () => {
+  const PROPOSAL_ID = "01960000-0000-7000-8000-0000000000c9";
+  const refused = entry({
+    id: "01960000-0000-7000-8000-00000000e701",
+    actor_id: DANA_ID,
+    actor_label: "Dana Whitcombe",
+    actor_email: "manager1@example.com",
+    association_id: ASSOCIATION_ID,
+    association_name: "Abbott Townhomes",
+    command_name: "update_vendor",
+    payload: { memo: "quokka", vendor_id: VENDOR_ID },
+    outcome: "failed",
+    proposal_id: PROPOSAL_ID,
+    error_code: "wombat_code",
+    error_detail: "numbat detail",
+    thing: thing("named", {
+      name: "Green Lawn Co",
+      target: shownAt("vendor", { vendor_id: VENDOR_ID }),
+    }),
+  });
+  const { seen, calls } = stubFetch({
+    [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
+    "GET /api/audit": () => json(200, { items: [refused], next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await findCell("Change a vendor update_vendor");
+
+  // The row and its button: the class and the words of a table's button.
+  const button = downloadButton();
+  expect(button.parentElement?.className).toBe("table-tools");
+  const other = renderAt(
+    "/",
+    <DownloadCsv
+      name="a-table.csv"
+      table={() => ({ columns: [], rows: [] })}
+    />,
+  );
+  const theirs = within(other.container).getByRole("button");
+  expect(button.textContent).toBe(theirs.textContent);
+  expect(theirs.parentElement?.className).toBe("table-tools");
+  other.unmount();
+
+  // A press: GETs of the list and nothing else.
+  const before = seen().length;
+  await user.click(button);
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1));
+  expect(seen().slice(before)).toEqual(["GET /api/audit?limit=200"]);
+  expect(calls.slice(before).map((request) => request.method)).toEqual(["GET"]);
+  expect(handed.files[0]?.name).toBe("audit-log.csv");
+
+  // What the file holds, and what it does not.
+  const text = fileText(handed.files[0]?.bytes as Uint8Array);
+  const { header, rows } = readFile(handed.files[0]?.bytes as Uint8Array);
+  expect(header).toEqual(FILE_COLUMNS);
+  expect(rows).toEqual([
+    [
+      "2026-12-01 17:03:11 UTC",
+      "Dana Whitcombe",
+      "manager1@example.com",
+      "Change a vendor",
+      "update_vendor",
+      "Failed",
+      "Abbott Townhomes",
+      "Green Lawn Co",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+  ]);
+  for (const absent of [
+    "quokka",
+    "memo",
+    "payload",
+    "wombat",
+    "numbat",
+    refused.id,
+    DANA_ID,
+    ASSOCIATION_ID,
+    PROPOSAL_ID,
+    VENDOR_ID,
+    "01960000",
+  ]) {
+    expect(text.includes(absent), absent).toBe(false);
+  }
+
+  // The name, by the days the filters hold: a first day, both, and a last
+  // day alone.
+  setDay("From", "2026-11-01");
+  await vi.waitFor(() =>
+    expect(asked(seen).list.at(-1)).toBe(
+      "GET /api/audit?limit=50&from_day=2026-11-01",
+    ),
+  );
+  await findCell("Change a vendor update_vendor");
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(handed.files).toHaveLength(2));
+  setDay("To", "2026-11-30");
+  await vi.waitFor(() =>
+    expect(asked(seen).list.at(-1)).toBe(
+      "GET /api/audit?limit=50&from_day=2026-11-01&to_day=2026-11-30",
+    ),
+  );
+  await findCell("Change a vendor update_vendor");
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(handed.files).toHaveLength(3));
+  setDay("From", "");
+  await vi.waitFor(() =>
+    expect(asked(seen).list.at(-1)).toBe(
+      "GET /api/audit?limit=50&to_day=2026-11-30",
+    ),
+  );
+  await findCell("Change a vendor update_vendor");
+  await user.click(downloadButton());
+  await vi.waitFor(() => expect(handed.files).toHaveLength(4));
+  expect(handed.files.map((file) => file.name)).toEqual([
+    "audit-log.csv",
+    "audit-log-from-2026-11-01.csv",
+    "audit-log-2026-11-01-to-2026-11-30.csv",
+    "audit-log-to-2026-11-30.csv",
+  ]);
+  // Each file was asked for with the filters as they stood.
+  expect(fileRequests(seen)).toEqual([
+    "GET /api/audit?limit=200",
+    "GET /api/audit?limit=200&from_day=2026-11-01",
+    "GET /api/audit?limit=200&from_day=2026-11-01&to_day=2026-11-30",
+    "GET /api/audit?limit=200&to_day=2026-11-30",
+  ]);
 });

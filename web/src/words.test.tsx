@@ -113,10 +113,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 55 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 56 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(55);
+  expect(COMMAND_NAMES).toHaveLength(56);
 
   // Work, with a proposal of every command.
   const queue: Schemas["QueueOut"] = {
@@ -165,7 +165,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(55);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(56);
   // The command that gives a bill its due day among them, by its phrase.
   const dueDay = COMMAND_NAMES.indexOf("record_vendor_bill_due_day");
   expect(dueDay).toBeGreaterThanOrEqual(0);
@@ -211,7 +211,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(55);
+  expect(trail).toHaveLength(56);
   expect(trail.map((row) => row.children[2]?.textContent)).toEqual(
     COMMAND_NAMES.map(
       (name, place) =>
@@ -257,11 +257,13 @@ test("no page prints a command's name as stored, but the Audit log under its phr
     "GET /api/audit": { items: entries, next_cursor: null },
     // The commands the log holds, for the filter Action: here every one.
     "GET /api/audit/commands": { items: COMMAND_NAMES },
+    // The actors the log holds, for the filter Actor: here none is sent.
+    "GET /api/audit/actors": { items: [] },
   });
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(110);
+  expect(rows).toHaveLength(112);
   // Under each phrase stands the name as stored, in its own element.
   expect(
     rows.map((row) => [
@@ -274,7 +276,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(110);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(112);
   // An entry of the command that gives a bill its due day, carried out
   // and failed: its two phrases, each with the name as stored under it.
   expect(
@@ -290,7 +292,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   ]);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 56);
+  expect(main.querySelectorAll("option").length).toBe(8 + 57 + 1);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -595,7 +597,7 @@ const FINALIZED: Schemas["QuestionnaireDetailOut"] = {
   answer_sheet: {
     id: id(23),
     finalized_at: LATE,
-    finalized_by: { type: "staff", id: ADMIN.id, email: EMAIL },
+    finalized_by: { type: "staff", id: ADMIN.id, label: EMAIL },
     as_of: { label: "2025-01", last_day: "2025-01-31" },
     answers: [
       {
@@ -1224,6 +1226,8 @@ const PAGES: Page[] = [
       } satisfies { items: Schemas["AuditEntryOut"][]; next_cursor: null },
       // The commands the log holds, for the filter Action.
       "GET /api/audit/commands": { items: COMMAND_NAMES },
+      // The actors the log holds, for the filter Actor: here none is sent.
+      "GET /api/audit/actors": { items: [] },
     },
     ready: "Company",
     // The day of the line the second entry names, in the column What.
@@ -1254,6 +1258,9 @@ const PAGES: Page[] = [
         })),
         next_cursor: null,
       } satisfies Schemas["AgentRunPage"],
+      // Each agent's record, which the list asks after its runs: here with
+      // no item, so that the page draws no card.
+      "GET /api/agent-records": { items: [] },
     },
     ready: "An invoice",
     words: ["Abbott Townhomes · January 2025"],
@@ -1483,7 +1490,7 @@ const PAGES: Page[] = [
             version: 1,
             has_note: false,
             made_at: EARLY,
-            made_by: { type: "system", id: null, email: null },
+            made_by: { type: "system", id: null, label: null },
             period: {
               label: "2025-02",
               first_day: "2025-02-01",
@@ -1495,7 +1502,7 @@ const PAGES: Page[] = [
             version: 1,
             has_note: true,
             made_at: LATE,
-            made_by: { type: "staff", id: ADMIN.id, email: EMAIL },
+            made_by: { type: "staff", id: ADMIN.id, label: EMAIL },
             period: {
               label: "2025-01",
               first_day: "2025-01-01",
@@ -2069,3 +2076,428 @@ test("the pages drawn are the ones the spec names", () => {
   expect(PAGES.flatMap((page) => page.words).length).toBeGreaterThan(40);
   expect(PAGES.reduce((sum, page) => sum + page.times, 0)).toBe(12);
 });
+
+// --- Names and records (docs/specs/n1-names-and-records.md, N1-38) ---------
+
+// A made-up name a staff member was given, and the thing of the call that
+// gave it: the person by the email address, which names a login, and the
+// name that call set. A call that removed the name has none there.
+const NAMED = "Dana Whitcombe";
+const namedThing = (nameSet: string | null): Schemas["ThingOut"] => ({
+  kind: "named",
+  command_name: null,
+  name: EMAIL,
+  name_set: nameSet,
+  home: null,
+  invoice_number: null,
+  amount_cents: null,
+  day: null,
+  period: null,
+  version: null,
+  target: null,
+});
+
+// protects=N1-38 and look rule 11: the command that gives a staff member a name is named to a person by its two phrases and never by its name as stored: a proposal of it on Work, an entry of it in a run's trail and its entries in the Audit log read "Change a staff member's name" where it was proposed or refused and "Changed a staff member's name" where it was carried out, with the name as stored only under the phrase in the Audit log; and what it names reads as the person's email address and the name the call set, on Work after the phrase and in the Audit log's column What, and as the address alone for a call that removed the name;
+// fails_when=Work, a trail or the Audit log prints `set_staff_name` outside `span.command-name`, the command has no phrase and falls to its name, one of its two phrases reads otherwise or both read alike, the name a call set is left out of what the entry names or is written before the address, or an entry that removed a name shows a name;
+// no_claim=the answers are stubbed: that the server sends the address as a thing's name and the name the call set as its `name_set` is the server tests'. The first test of this file draws every command of the table, this one among them, with no thing.
+test("a proposal, a trail entry and an audit entry of the command that names a person read as its phrases", async () => {
+  expect(COMMAND_PHRASES.set_staff_name).toEqual({
+    proposed: "Change a staff member's name",
+    done: "Changed a staff member's name",
+  });
+
+  // Work: a proposal of the command, with what it would name.
+  const queue: Schemas["QueueOut"] = {
+    scope: "all",
+    association: null,
+    kinds: [
+      {
+        kind: "proposal",
+        count: 1,
+        items: [
+          item({
+            title: "set_staff_name",
+            agent: AGENT.name,
+            target: target("audit"),
+            thing: namedThing(NAMED),
+          }),
+        ],
+      },
+    ],
+  };
+  draw("/work?scope=all", { "GET /api/work/queue": queue });
+  let main = await screen.findByRole("main");
+  await within(main).findByText(/Change a staff member's name/);
+  expect(
+    Array.from(main.querySelectorAll("th.work-what")).map(
+      (cell) => cell.textContent,
+    ),
+  ).toEqual([`Change a staff member's name · ${EMAIL} · ${NAMED}`]);
+  expect(main.textContent).not.toContain("set_staff_name");
+  expect(main.textContent).not.toContain("_");
+  cleanup();
+  queryClient.clear();
+
+  // A run's trail: the command proposed, and then carried out by the
+  // person who approved it.
+  const runId = `invoice-coding:${id(1)}`;
+  const run: Schemas["AgentRunDetailOut"] = {
+    id: runId,
+    kind: "invoice_coding",
+    agent: AGENT,
+    outcome: "approved",
+    trigger: {
+      kind: "invoice_email",
+      from_address: "billing@example.com",
+      subject: "An invoice",
+      received_date: "2025-03-01",
+    },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: "2026-12-01T17:03:11.482913Z",
+    steps: [{ task: "read_email", result: "An invoice", state: "done" }],
+    trail: [
+      {
+        occurred_at: "2026-12-01T17:03:11.100000Z",
+        actor_label: AGENT.name,
+        command_name: "set_staff_name",
+        outcome: "proposed",
+      },
+      {
+        occurred_at: "2026-12-01T17:04:11.100000Z",
+        actor_label: NAMED,
+        command_name: "set_staff_name",
+        outcome: "executed",
+      },
+    ],
+  };
+  draw(`/agents/${runId}`, {
+    [`GET /api/agent-runs/${encodeURIComponent(runId)}`]: run,
+  });
+  main = await screen.findByRole("main");
+  await within(main).findByText("Worked out from what the agent recorded.");
+  expect(
+    Array.from(main.querySelectorAll("table.audit tbody tr")).map((row) => [
+      row.children[1]?.textContent,
+      row.children[2]?.textContent,
+    ]),
+  ).toEqual([
+    [AGENT.name, "Change a staff member's name"],
+    [NAMED, "Changed a staff member's name"],
+  ]);
+  expect(main.querySelector(".command-name")).toBeNull();
+  expect(main.textContent).not.toContain("set_staff_name");
+  expect(main.textContent).not.toContain("_");
+  cleanup();
+  queryClient.clear();
+
+  // The Audit log: a call that set a name, one that removed it, and one
+  // that was refused as not valid, which names nothing.
+  const entry = (
+    place: number,
+    outcome: Schemas["AuditEntryOut"]["outcome"],
+    thing: Schemas["ThingOut"] | null,
+  ): Schemas["AuditEntryOut"] => ({
+    id: id(2000 + place),
+    occurred_at: "2026-12-01T17:03:11.482913Z",
+    association_id: null,
+    association_name: null,
+    actor_type: "staff",
+    actor_id: ADMIN.id,
+    actor_label: ADMIN.label,
+    actor_email: ADMIN.email,
+    command_name: "set_staff_name",
+    payload: {},
+    outcome,
+    proposal_id: null,
+    error_code: null,
+    error_detail: null,
+    thing,
+  });
+  draw("/audit", {
+    "GET /api/audit": {
+      items: [
+        entry(0, "executed", namedThing(NAMED)),
+        entry(1, "executed", namedThing(null)),
+        entry(2, "rejected_invalid", null),
+      ],
+      next_cursor: null,
+    },
+    "GET /api/audit/commands": { items: ["set_staff_name"] },
+    "GET /api/audit/actors": { items: [] },
+  });
+  main = await screen.findByRole("main");
+  await within(main).findAllByText("Changed a staff member's name");
+  expect(
+    Array.from(main.querySelectorAll("table.audit tbody tr")).map((row) => [
+      row.querySelector("span.command-phrase")?.textContent,
+      row.querySelector("span.command-name")?.textContent,
+      row.children[3]?.textContent,
+    ]),
+  ).toEqual([
+    ["Changed a staff member's name", "set_staff_name", `${EMAIL} · ${NAMED}`],
+    ["Changed a staff member's name", "set_staff_name", EMAIL],
+    ["Change a staff member's name", "set_staff_name", ""],
+  ]);
+  // The filter Action offers the command by its phrase, and outside the
+  // three elements under the phrases the page holds no name as stored.
+  expect(
+    Array.from(
+      within(main).getByLabelText("Action").querySelectorAll("option"),
+      (option) => option.textContent,
+    ),
+  ).toEqual(["All", "Change a staff member's name"]);
+  expectNoNameAsStored(textWithout(main, "span.command-name"));
+  expect(main.textContent).toContain("set_staff_name");
+});
+
+// The three pages of the piece that the criterion names: the Staff page,
+// with its form open; the Audit log with its five filters set, an actor
+// chosen and both days given, and an entry of a named person with the
+// address under the name; and the Agents page with its four cards above
+// the runs. They stand in a list of their own, read as the pages of the
+// list above are read, so that the list the spec of U3-19 names is as it
+// was.
+const NAMES_PAGES: Page[] = [
+  {
+    name: "the staff with the form open",
+    path: "/staff",
+    answers: {
+      "GET /api/staff": {
+        items: [
+          {
+            id: id(91),
+            email: EMAIL,
+            name: NAMED,
+            label: NAMED,
+            role: "manager",
+          },
+          {
+            id: ADMIN.id,
+            email: ADMIN.email,
+            name: "Morgan Ellery",
+            label: "Morgan Ellery",
+            role: "admin",
+          },
+          {
+            id: id(92),
+            email: "readonly@alder.example.com",
+            name: null,
+            label: "readonly@alder.example.com",
+            role: "read_only",
+          },
+        ],
+      } satisfies Schemas["StaffListOut"],
+    },
+    ready: NAMED,
+    // The form of the person with no name, behind that row's button.
+    open: (main) => press(main, "Set a name"),
+    words: [],
+    times: 0,
+  },
+  {
+    name: "the Audit log by an actor and by two days",
+    path: "/audit",
+    answers: {
+      "GET /api/audit": {
+        items: [EARLY, LATE].map((occurredAt, place) => ({
+          id: id(93 + place),
+          occurred_at: occurredAt,
+          association_id: null,
+          association_name: null,
+          actor_type: "staff" as const,
+          actor_id: id(91),
+          // A named person: the name, and the address under it.
+          actor_label: NAMED,
+          actor_email: EMAIL,
+          command_name: place === 0 ? "set_staff_name" : "create_vendor",
+          payload: {},
+          outcome: "executed" as const,
+          proposal_id: null,
+          error_code: null,
+          error_detail: null,
+          // The first entry gave a person a name; the second names a line
+          // of a bank statement, by its account, its amount and its day.
+          thing:
+            place === 0
+              ? namedThing("Morgan Ellery")
+              : {
+                  kind: "bank_line" as const,
+                  command_name: null,
+                  name: "Operating account",
+                  home: null,
+                  invoice_number: null,
+                  amount_cents: 1250,
+                  day: "2025-01-31",
+                  period: null,
+                  version: null,
+                  target: null,
+                },
+        })),
+        next_cursor: null,
+      } satisfies { items: Schemas["AuditEntryOut"][]; next_cursor: null },
+      "GET /api/audit/commands": { items: COMMAND_NAMES },
+      "GET /api/audit/actors": {
+        items: [
+          { type: "staff", id: id(91), label: NAMED },
+          { type: "agent", id: AGENT.id, label: AGENT.name },
+          { type: "system", id: null, label: "system" },
+        ],
+      } satisfies Schemas["AuditActorsOut"],
+    },
+    ready: "Company",
+    // An actor is chosen and both days are given: the list is asked again
+    // under them, and the same two entries are drawn.
+    open: async (main) => {
+      const actor = within(main).getByLabelText<HTMLSelectElement>("Actor");
+      const from = within(main).getByLabelText<HTMLInputElement>("From");
+      const to = within(main).getByLabelText<HTMLInputElement>("To");
+      await userEvent.selectOptions(actor, NAMED);
+      await userEvent.type(from, "2026-11-27");
+      await userEvent.type(to, "2026-12-01");
+      await within(main).findAllByText("Company");
+      // The three fields hold what was chosen and typed.
+      expect(actor.selectedOptions[0]?.textContent).toBe(NAMED);
+      expect(from.value).toBe("2026-11-27");
+      expect(to.value).toBe("2026-12-01");
+    },
+    // The day of the line the second entry names, in the column What.
+    words: ["Jan 31, 2025"],
+    times: 2,
+  },
+  {
+    name: "the list of runs under the agents' cards",
+    path: "/agents",
+    answers: {
+      // The runs of the list above, as that page is answered them.
+      "GET /api/agent-runs": PAGES.find(
+        (page) => page.name === "the list of runs",
+      )?.answers["GET /api/agent-runs"],
+      "GET /api/agent-records": {
+        items: [
+          {
+            kind: "invoice_coding",
+            name: "Invoice agent",
+            waiting: 0,
+            as_proposed: 1,
+            changed: null,
+            rejected: 0,
+            needs_person: 2,
+            then_by_hand: 1,
+            then_set_aside: 1,
+          },
+          {
+            kind: "questionnaire_draft",
+            name: "Lender questionnaire agent",
+            waiting: 0,
+            as_proposed: 0,
+            changed: 1,
+            rejected: 0,
+            needs_person: 0,
+            then_by_hand: null,
+            then_set_aside: null,
+          },
+          {
+            kind: "board_report_draft",
+            name: "Board report agent",
+            waiting: 0,
+            as_proposed: 0,
+            changed: null,
+            rejected: 1,
+            needs_person: 0,
+            then_by_hand: null,
+            then_set_aside: null,
+          },
+          {
+            kind: "close_preparation",
+            name: "Close agent",
+            waiting: 0,
+            as_proposed: 7,
+            changed: null,
+            rejected: 0,
+            needs_person: 0,
+            then_by_hand: null,
+            then_set_aside: null,
+          },
+        ],
+      } satisfies Schemas["AgentRecordsOut"],
+    },
+    ready: "An invoice",
+    // The cards are there once the records have come.
+    open: async (main) => {
+      await within(main).findByText("Close agent");
+    },
+    words: ["Abbott Townhomes · January 2025"],
+    times: 3,
+  },
+];
+
+// What each of the three pages must hold of the piece when it is read, so
+// that a page that drew nothing of it would not pass by saying nothing.
+const NAMES_TEXTS: Record<string, string[]> = {
+  "the staff with the form open": [
+    NAMED,
+    "No name set",
+    "Read only",
+    "Name for readonly@alder.example.com",
+    "Save the name",
+  ],
+  "the Audit log by an actor and by two days": [
+    "An entry is never changed or deleted.",
+    "From and To are days in UTC.",
+    `${NAMED} ${EMAIL}`,
+    `${EMAIL} · Morgan Ellery`,
+    "Download CSV",
+  ],
+  "the list of runs under the agents' cards": [
+    "What became of each agent's proposals",
+    "Carried out as proposed",
+    "Stopped: a person was needed",
+    "Runs",
+  ],
+};
+
+// protects=N1-38 and U3-19 for the pages of this piece: the Staff page with its form open, the Audit log with its five filters set by an actor and by two days, and the Agents page with its four cards read the same to a reader in Los Angeles and to one in Kolkata, but for a time of day: no day, month or time is left as stored, none is written as how long ago it was, a day of a filter is no text of the page, and the words of a name, a role, a count and the two lines of the log do not move with the reader's zone;
+// fails_when=one of the three pages prints a day, a month or a time as stored, as the day a filter holds or the time of an entry, writes how long ago a thing was, writes a day through a calendar object so that it moves with the zone, reads otherwise in one zone than in the other outside a `time` element, shows a time of day that is not in a `time` element with its UTC value, or draws nothing of what the piece gave it;
+// no_claim=the answers are stubbed, and the list's reading is answered the same entries whatever the filters ask: that the filters select is the server tests', and that they are sent is the page test's. A field of a day holds its day as a value and not as text, so the page's text holds none; how a browser shows that field to a reader is the browser's own. Two zones are not every zone.
+test.each(NAMES_PAGES.map((page) => [page.name, page] as const))(
+  "%s reads the same in two zones, but for a time of day",
+  async (name, page) => {
+    // In the zone of the run, Los Angeles.
+    const west = await read(page);
+    // And again for a reader in Kolkata.
+    zoneForThisTest("Asia/Kolkata");
+    const east = await read(page);
+
+    for (const [zone, shown] of [
+      ["America/Los_Angeles", west],
+      ["Asia/Kolkata", east],
+    ] as const) {
+      expect(shown.whole.length, zone).toBeGreaterThan(40);
+      expect(shown.whole, zone).not.toMatch(STORED);
+      expect(shown.whole, zone).not.toMatch(RELATIVE);
+      for (const words of [...page.words, ...(NAMES_TEXTS[name] ?? [])]) {
+        expect(shown.rest, `${zone}: ${words}`).toContain(words);
+      }
+      expect(shown.times, zone).toHaveLength(page.times);
+    }
+    // Everything but a time of day reads the same in both zones.
+    expect(east.rest).toBe(west.rest);
+    // A time of day is the reader's own, and its title is not.
+    for (const [place, time] of west.times.entries()) {
+      const other = east.times[place];
+      expect(time.text).toMatch(/ (AM|PM) P[SD]T$/);
+      expect(other?.text).toMatch(/ (AM|PM) GMT\+5:30$/);
+      expect(other?.text).not.toBe(time.text);
+      expect(time.title).toMatch(
+        /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} UTC$/,
+      );
+      expect(other?.title).toBe(time.title);
+      expect(other?.sent).toBe(time.sent);
+    }
+    // Each of the three pages has what the piece gave it written out.
+    expect(Object.keys(NAMES_TEXTS)).toEqual(
+      NAMES_PAGES.map((one) => one.name),
+    );
+  },
+);

@@ -11,6 +11,7 @@ import {
   makerText,
   methodText,
   monthInWords,
+  savedActorText,
   utcDay,
 } from "./packetText";
 import {
@@ -67,6 +68,8 @@ function Cover({
       <h1>{packet.content.balance_sheet.association.name}</h1>
       <p className="packet-title">Board packet</p>
       <p>{monthInWords(packet.period.label)}</p>
+      {/* The maker's label of the day the packet is opened: the name where
+          one is set, as the server sent it. */}
       <p>
         Prepared on {utcDay(packet.made_at)} by {makerText(packet.made_by)}
       </p>
@@ -211,9 +214,11 @@ function BankReconciliations({ accounts }: { accounts: BankAccount[] }) {
           </tbody>
         </table>
         <p className="in-balance">In balance</p>
+        {/* Who reconciled, as the content saved it: the email the person
+            had when the packet was made, and no label of today. */}
         <p className="statement-note">
           Reconciled on {utcDay(account.reconciliation.reconciled_at)} by{" "}
-          {makerText(account.reconciliation.by)}
+          {savedActorText(account.reconciliation.by)}
         </p>
       </FundSection>
     );

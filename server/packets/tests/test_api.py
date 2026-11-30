@@ -14,9 +14,17 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from actions.tests.world import ROLES, World, table_counts
+from audit import api as audit_api
 from audit.api import iso_utc
 from audit.models import AuditEntry
-from conftest import ApiClient, TwoCompanies, executed, run_command
+from conftest import (
+    ApiClient,
+    TwoCompanies,
+    add_staff,
+    executed,
+    run_command,
+    staff_actor,
+)
 from ledger.api import MAX_SAFE_CENTS
 from ledger.models import Period
 from ledger.tests.actors import system_actor
@@ -33,6 +41,7 @@ from packets.tests.support import (
     make_packet,
     packet_books,
     packet_payload,
+    packet_rows,
     read_sample,
 )
 from tenancy.context import set_company
@@ -130,7 +139,7 @@ def test_saved_packet_reads_back_equal(world: World) -> None:
         "made_by": {
             "type": "staff",
             "id": str(world.staff_ids["manager"]),
-            "email": world.emails["manager"],
+            "label": world.emails["manager"],
         },
     }
     assert ISO_UTC.fullmatch(body["made_at"])
@@ -184,7 +193,7 @@ def test_saved_packet_reads_back_equal(world: World) -> None:
         "id": str(books.association_id),
         "name": "Alder Association 2",
     }
-    assert answered["made_by"]["email"] == world.emails["accountant"]
+    assert answered["made_by"]["label"] == world.emails["accountant"]
     assert (answered["version"], answered["latest_version"]) == (2, 2)
 
     # A key the shape of version 1 does not have is not answered, and a
@@ -245,7 +254,7 @@ def test_packet_list_endpoint(world: World) -> None:
         {
             "type": "staff",
             "id": str(world.staff_ids[role]),
-            "email": world.emails[role],
+            "label": world.emails[role],
         }
         for role in ("admin", "manager", "accountant")
     ]
@@ -278,8 +287,8 @@ def test_packet_list_endpoint(world: World) -> None:
 
 @pytest.mark.django_db
 def test_packet_makers_are_named(world: World) -> None:
-    """`made_by` is a staff member with an email, an agent with a null
-    email, and the system actor with a null id and a null email, in the
+    """`made_by` is a staff member with a label, an agent with a null
+    label, and the system actor with a null id and a null label, in the
     list and in the packet."""
     association_id = world.company.association_ids[1]
     payload = packet_payload(association_id, "2025-01")
@@ -300,23 +309,23 @@ def test_packet_makers_are_named(world: World) -> None:
         str(by_staff.id): {
             "type": "staff",
             "id": str(world.staff_ids["accountant"]),
-            "email": world.emails["accountant"],
+            "label": world.emails["accountant"],
         },
         by_system.result["board_packet_id"]: {
             "type": "system",
             "id": None,
-            "email": None,
+            "label": None,
         },
         by_agent.result["board_packet_id"]: {
             "type": "agent",
             "id": str(world.company.agent_id),
-            "email": None,
+            "label": None,
         },
         # The fixture's, made by the admin.
         str(world.company.board_packet_id): {
             "type": "staff",
             "id": str(world.company.admin_id),
-            "email": world.company.admin_email,
+            "label": world.company.admin_email,
         },
     }
     client = world.client("manager")
@@ -325,7 +334,7 @@ def test_packet_makers_are_named(world: World) -> None:
     assert [item["version"] for item in listed["items"]] == [4, 3, 2, 1]
     for packet_id, maker in expected.items():
         assert _packet(client, packet_id)["made_by"] == maker
-    # A staff member's id that names no staff member has no email: an
+    # A staff member's id that names no staff member has no label: an
     # agent's id is never looked up as one.
     set_company(world.company.id)
     books = books_of(association_id)
@@ -340,7 +349,7 @@ def test_packet_makers_are_named(world: World) -> None:
     assert _packet(client, stray)["made_by"] == {
         "type": "agent",
         "id": str(world.staff_ids["admin"]),
-        "email": None,
+        "label": None,
     }
 
 
@@ -894,3 +903,247 @@ def test_the_list_with_its_drafts_reads(world: World, api_client: ApiClient) -> 
     set_company(world.company.id)
     assert table_counts() == counts
     assert AuditEntry.objects.count() == entries
+
+
+# --- N1-13 and N1-14 of docs/specs/n1-names-and-records.md -----------------------
+
+
+def _name(world: World, staff_id: UUID, name: str | None) -> None:
+    """Give a staff member a name, or take it away, by the command, as
+    the admin."""
+    executed(
+        "set_staff_name", {"staff_user_id": str(staff_id), "name": name}, world.admin
+    )
+
+
+@pytest.mark.django_db
+def test_a_makers_label_is_read_when_the_packet_is_opened(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=N1-13 and packet rules 1 and 3: a packet shows its maker
+    by the label of the day it is opened, read from the staff member's
+    row by the one rule, and nothing of a packet's row or of its saved
+    content changes when a person is given a name;
+    fails_when=a packet made by a staff member with no name answers
+    `made_by` with anything but the email as its label; once the maker
+    has a name the same packet answers anything but the name, in the
+    list or by itself, as when a reading keeps its own reading of the
+    email; `made_by` holds another name than `type`, `id` and `label`;
+    the label is worked out anywhere but in `staff_label`, reached
+    through its module when the reading is asked; a maker whose row is
+    gone has a label; the packet's row is not what it was, by its
+    content's text, its `made_by_type` and `made_by_id`, its note and its
+    `created_at`; `reconciliation.by` inside `content` is answered as
+    anything but `{type, id, email}` as it was saved, before the
+    reconciler's name or after it, as when `BillActorOut` gains a label;
+    `content` is not answered equal to what is stored; or a packet made
+    after the names saves a label or a name in its content;
+    no_claim=one association whose two bank accounts the admin
+    reconciled; packets made by the manager and by the admin, and one
+    written by raw SQL for a maker whose row is gone. The sample file's
+    digest is held by the screens' test, and the bills' and the
+    reconciliation's readings by their own tests, which are not changed.
+    """
+    made = packet_books(world)
+    association_id = made.association_id
+    ids, emails = world.staff_ids, world.emails
+    packet = make_packet(world.actors["manager"], association_id, "2025-02", "A note.")
+    by_admin = make_packet(world.admin, association_id, "2025-01")
+    client = world.client("read_only")
+
+    def read(packet_id: UUID) -> tuple[dict[str, Any], dict[str, Any]]:
+        """A packet by itself, and its item of the list."""
+        body = _packet(client, packet_id)
+        (item,) = [
+            item
+            for item in _listed(client, association_id)["items"]
+            if item["id"] == str(packet_id)
+        ]
+        set_company(world.company.id)
+        return body, item
+
+    def maker(who: str, label: str | None) -> dict[str, Any]:
+        return {"type": "staff", "id": str(ids[who]), "label": label}
+
+    # What the content saved of the person who reconciled: the email the
+    # admin had, in the shape a packet saves.
+    saved_by = {"type": "staff", "id": str(ids["admin"]), "email": emails["admin"]}
+    set_company(world.company.id)
+    stored = packet_rows(association_id)
+
+    # With no name: the email is the label.
+    before, listed_before = read(packet.id)
+    assert (
+        before["made_by"]
+        == listed_before["made_by"]
+        == maker("manager", emails["manager"])
+    )
+    assert read(by_admin.id)[0]["made_by"] == maker("admin", emails["admin"])
+    assert before["content"] == packet.content
+    assert [
+        account["reconciliation"]["by"]
+        for account in before["content"]["bank_accounts"]
+    ] == [saved_by, saved_by]
+
+    # The maker and the reconciler are each given a name.
+    _name(world, ids["manager"], "Dana Whitcombe")
+    _name(world, ids["admin"], "Morgan Ellery")
+    after, listed_after = read(packet.id)
+    assert (
+        after["made_by"]
+        == listed_after["made_by"]
+        == maker("manager", "Dana Whitcombe")
+    )
+    admins, admins_item = read(by_admin.id)
+    assert (
+        admins["made_by"] == admins_item["made_by"] == maker("admin", "Morgan Ellery")
+    )
+    # Nothing else of the answers moved, and the content is what was
+    # saved: the reconciler's email, and no label and no name.
+    assert {key: after[key] for key in PACKET_KEYS if key != "made_by"} == {
+        key: before[key] for key in PACKET_KEYS if key != "made_by"
+    }
+    assert {key: value for key, value in listed_after.items() if key != "made_by"} == {
+        key: value for key, value in listed_before.items() if key != "made_by"
+    }
+    assert after["content"] == packet.content
+    for body in (after, admins):
+        assert [
+            account["reconciliation"]["by"]
+            for account in body["content"]["bank_accounts"]
+        ] == [saved_by, saved_by]
+        assert set(body["content"]) == CONTENT_KEYS
+        text = json.dumps(body["content"])
+        assert "Morgan Ellery" not in text and "Dana Whitcombe" not in text
+    # The packets' rows are what they were, to the text of their content.
+    assert packet_rows(association_id) == stored
+    assert [(row[6], row[9], row[10]) for row in stored] == [
+        ("A note.", "staff", ids["manager"]),
+        (None, "staff", ids["admin"]),
+    ]
+
+    # A packet made after the names saves what one saved before them: the
+    # reconciler's email, and nothing of what a person is called.
+    later = make_packet(world.actors["manager"], association_id, "2025-02")
+    assert later.version == 2
+    assert set(later.content) == CONTENT_KEYS
+    assert json.dumps(later.content) == json.dumps(packet.content)
+    assert read(later.id)[0]["made_by"] == maker("manager", "Dana Whitcombe")
+
+    # A name taken away: the email again.
+    _name(world, ids["manager"], None)
+    again, listed_again = read(packet.id)
+    assert again["made_by"] == listed_again["made_by"] == before["made_by"]
+
+    # A staff member's id that names no staff member has no label.
+    stray = insert_packet(
+        made.books,
+        "2025-01",
+        2,
+        content=json.dumps(by_admin.content),
+        made_by_type="staff",
+        made_by_id=MISSING,
+    )
+    maker_of_none = {"type": "staff", "id": MISSING, "label": None}
+    gone, gone_item = read(stray)
+    assert gone["made_by"] == gone_item["made_by"] == maker_of_none
+
+    # The label is the one rule's, reached when the reading is asked: with
+    # another function in its place every staff maker reads by it, in the
+    # list and in the packet, and the content is as it was saved.
+    monkeypatch.setattr(audit_api, "staff_label", lambda name, email: "somebody")
+    replaced, replaced_item = read(by_admin.id)
+    assert replaced["made_by"] == replaced_item["made_by"] == maker("admin", "somebody")
+    assert replaced["content"] == by_admin.content
+    assert {
+        item["made_by"]["label"]
+        for item in _listed(client, association_id)["items"]
+        if item["id"] != str(stray)
+    } == {"somebody"}
+
+
+@pytest.mark.django_db
+def test_the_list_asks_as_often_for_five_makers_as_for_one(world: World) -> None:
+    """protects=N1-14 and work rule 6: the packets' list reads its makers'
+    labels with one statement, however many the makers are and whether
+    or not they have a name; and a packet reads its one maker's with one;
+    fails_when=the list sends another number of statements for packets
+    of five makers than for a packet of one, or with names than without,
+    as when a label is read once for each packet; it reads `staff_user`
+    for its makers with another number of statements than one; it reads
+    it at all where no staff member made a packet; or a packet by itself
+    reads its maker with more than one statement;
+    no_claim=one association with two closed months; the makers are the
+    world's admin, manager and accountant and two more made here; every
+    count is made inside this test and compared with another made here.
+    """
+    made = packet_books(world)
+    association_id = made.association_id
+    company_id = world.company.id
+    client = world.client("read_only")
+
+    def asked() -> list[str]:
+        with CaptureQueriesContext(connection) as captured:
+            _listed(client, association_id)
+        set_company(company_id)
+        return [query["sql"] for query in captured.captured_queries]
+
+    def of_staff(statements: list[str]) -> int:
+        return len([sql for sql in statements if '"staff_user"' in sql])
+
+    # A packet the system made: no staff member's label is read.
+    set_company(company_id)
+    by_system = run_command(
+        "make_board_packet",
+        packet_payload(association_id, "2025-01"),
+        system_actor(company_id),
+    )
+    assert by_system.outcome == "executed"
+    by_none = asked()
+    # One maker, then five, the first of them twice.
+    first = make_packet(world.admin, association_id, "2025-02")
+    by_one = asked()
+    makers = [world.actors["manager"], world.actors["accountant"]]
+    more = [add_staff(company_id, "manager")[0] for _ in range(2)]
+    makers += [staff_actor(staff_id) for staff_id in more]
+    for actor in (*makers, world.admin):
+        make_packet(actor, association_id, "2025-02")
+    by_five = asked()
+    listed = _listed(client, association_id)["items"]
+    assert len(listed) == 7
+    assert len({item["made_by"]["id"] for item in listed}) == 6
+
+    assert len(by_five) == len(by_one) == len(by_none) + 1
+    assert of_staff(by_five) == of_staff(by_one) == of_staff(by_none) + 1
+
+    # With a name for each of the five, the number is what it was.
+    set_company(company_id)
+    staff_ids = [
+        world.staff_ids["admin"],
+        world.staff_ids["manager"],
+        world.staff_ids["accountant"],
+        *more,
+    ]
+    for number, staff_id in enumerate(staff_ids, start=1):
+        _name(world, staff_id, f"Counted Maker {number}")
+    with_names = asked()
+    assert len(with_names) == len(by_five)
+    assert of_staff(with_names) == of_staff(by_five)
+    assert {
+        item["made_by"]["label"] for item in _listed(client, association_id)["items"]
+    } == {None, *(f"Counted Maker {number}" for number in range(1, 6))}
+
+    # A packet by itself: one statement for its maker, and none for the
+    # system's.
+    def asked_of(packet_id: UUID | str) -> list[str]:
+        with CaptureQueriesContext(connection) as captured:
+            response = client.get(_url(packet_id))
+        assert response.status_code == 200, response.content
+        return [query["sql"] for query in captured.captured_queries]
+
+    of_a_staff_members = asked_of(first.id)
+    assert of_staff(of_a_staff_members) == of_staff(by_none) + 1
+    (of_the_systems,) = [
+        item["id"] for item in listed if item["made_by"]["type"] == "system"
+    ]
+    assert of_staff(asked_of(of_the_systems)) == of_staff(by_none)

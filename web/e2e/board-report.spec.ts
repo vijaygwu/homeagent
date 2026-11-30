@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelOf, labelPattern } from "./zz-names-file";
 
 // The synthetic company at full scale for seed 1, after
 // scripts/check_month_close.sh has closed January and February 2025 of
@@ -190,7 +191,11 @@ test("a manager changes a drafted report and makes the packet with it", async ({
     cover.getByText("Version 1 of 1", { exact: true }),
   ).toBeVisible();
   await expect(
-    cover.getByText(/^Prepared on \d{4}-\d{2}-\d{2} by manager1@example\.com$/),
+    cover.getByText(
+      new RegExp(
+        `^Prepared on \\d{4}-\\d{2}-\\d{2} by ${labelPattern(MANAGER_EMAIL)}$`,
+      ),
+    ),
   ).toBeVisible();
   const packetNote = page
     .getByRole("region", { name: "Manager's note", exact: true })
@@ -216,7 +221,7 @@ test("a manager changes a drafted report and makes the packet with it", async ({
     MONTH,
     "1",
     /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/,
-    MANAGER_EMAIL,
+    labelOf(MANAGER_EMAIL),
     "With a note",
   ]);
 

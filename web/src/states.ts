@@ -51,6 +51,45 @@ export const UNPAID = "Unpaid";
 export const NOT_FINISHED = "Not finished";
 
 /**
+ * What became of an agent's proposals, on its card of the Agents page
+ * (docs/specs/n1-names-and-records.md): the label of each count, by the
+ * count's name. The last two count a part of what the fifth counts. They
+ * are the words of a count and no state of one thing: none has a pill.
+ * "To decide" is the table's own.
+ */
+export const AGENT_RECORD: Record<
+  | "waiting"
+  | "as_proposed"
+  | "changed"
+  | "rejected"
+  | "needs_person"
+  | "then_by_hand"
+  | "then_set_aside",
+  string
+> = {
+  waiting: TO_DECIDE.text,
+  as_proposed: "Carried out as proposed",
+  changed: "Carried out after a change",
+  rejected: "Rejected",
+  needs_person: "Stopped: a person was needed",
+  then_by_hand: "Then recorded by hand",
+  then_set_aside: "Then set aside",
+};
+
+/** A staff member's role in words, on the Staff page, by the role as
+ * stored. Plain words with no pill. */
+export const STAFF_ROLE: Record<Schemas["StaffMemberOut"]["role"], string> = {
+  admin: "Admin",
+  manager: "Manager",
+  accountant: "Accountant",
+  read_only: "Read only",
+};
+
+/** What stands in the place of the name of a staff member who has none, on
+ * the Staff page. Plain words with no pill. */
+export const NO_NAME = "No name set";
+
+/**
  * An invoice email, in the inbox and on the Agents page. The last two are
  * what a person did with an email
  * (docs/specs/i2-a-next-step-in-the-inbox.md): green where the bill is in

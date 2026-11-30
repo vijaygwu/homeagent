@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelPattern } from "./zz-names-file";
 
 // The synthetic company at full scale for seed 1, after
 // scripts/check_month_close.sh has closed January and February of
@@ -176,7 +177,7 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(
     detail.getByText(
       new RegExp(
-        `^Finalized [A-Z][a-z]{2} \\d{1,2}, \\d{4} by ${MANAGER_EMAIL}$`,
+        `^Finalized [A-Z][a-z]{2} \\d{1,2}, \\d{4} by ${labelPattern(MANAGER_EMAIL)}$`,
       ),
     ),
   ).toBeVisible();

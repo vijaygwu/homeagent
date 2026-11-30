@@ -28,7 +28,8 @@
 # books, the statements and the documents are checked by the product's own
 # commands, for the two closed months of assoc-001 and for December 2025
 # and the year end of assoc-002, and the vendors' records by
-# `verify_vendor_records`, which must find the last load a replay; the
+# `verify_vendor_records`, which must find the last load a replay, and the
+# staff's names by `verify_staff_names`, which must find the same; the
 # demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
 # its open March, the eleven proposals that wait, the three lender
@@ -36,7 +37,11 @@
 # the two drafted board reports, the open January 2025
 # of assoc-003 with its one preparation at the close desk, and as many rows
 # of the three tables of the vendors' records as the file beside the world
-# has lines of each kind; the probe asks the
+# has lines of each kind, and the staff's names, which the demo's two last
+# steps leave: the file of the names is written beside the world, which
+# fails unless it is the pinned one, and each name is set as the system
+# actor, so that nine of the ten staff members hold a name, as many as the
+# file has lines, and the read-only member holds none; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
@@ -51,7 +56,8 @@
 # with its packet proposed, and one month whose close is prepared and
 # waits at the close desk with nothing of it carried out, and every
 # vendor's records, once, and one lender questionnaire more, new, with
-# the return-by day and the contact it was taken in with, serves the
+# the return-by day and the contact it was taken in with, and nine of its
+# ten staff members named, once, serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
@@ -61,7 +67,8 @@
 # close desk are not what the demo's 53rd to 59th steps leave, or the
 # vendors' records are not what its 60th and 61st leave, once, or the
 # questionnaire with a return-by day and a contact is not what its 62nd
-# leaves, or a questionnaire of its 53rd holds one of the four;
+# leaves, or a questionnaire of its 53rd holds one of the four, or the
+# staff's names are not what its 63rd and 64th leave, once;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -79,7 +86,10 @@
 # vendor, is server/world/tests/test_vendor_records_demo.py's; that of one
 # that holds the first 61, and of one where a visitor drafted or finalized
 # the questionnaire of the 62nd, is
-# server/agents/tests/test_return_by_demo.py's;
+# server/agents/tests/test_return_by_demo.py's; that of one that holds the
+# first 62, and of one where a visitor changed a name, removed one or
+# named the member who had none, is
+# server/world/tests/test_staff_names_demo.py's;
 # the eleven proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -205,7 +215,11 @@ $C up -d --wait prod-app
 # the demo's 60th and 61st steps leave: the vendors' records, which
 # `verify_vendor_records` holds to the file row by row, and of which the
 # company holds as many tax forms, certificates and licenses as the file
-# has lines of each kind, and no more. And the inbox, as the demo's steps
+# has lines of each kind, and no more. And what the demo's 63rd and 64th
+# steps leave: the staff's names, which `verify_staff_names` holds to the
+# file, staff member by staff member, and of which the company holds nine,
+# as many as the file has lines, with the read-only member, whom the file
+# gives none, holding none. And the inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
 # emails read by the one rule of a status, `demo:1` proposed and the two
 # others needing a person; by the one rule of the mark exactly one pair of
@@ -229,6 +243,7 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py verify_statements --dir $W --association assoc-001 --period 2025-02 \
   && python manage.py verify_documents --dir $W --expect-replay \
   && python manage.py verify_vendor_records --dir $W --expect-replay \
+  && python manage.py verify_staff_names --dir $W --expect-replay \
   && python manage.py verify_ledger --dir $W --association assoc-002 --period 2025-12 --expect-replay \
   && python manage.py verify_statements --dir $W --association assoc-002 --period 2025-12 \
   && python manage.py verify_year_end --dir $W --association assoc-002 --year 2025 \
@@ -239,6 +254,7 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
 import json, sys
 from uuid import UUID
 from django.db import transaction
+from accounts.models import StaffUser
 from actions.models import Proposal
 from agents import duplicates
 from agents.api import email_status
@@ -251,6 +267,7 @@ from vendors.models import VendorInsuranceCertificate, VendorLicense, VendorTaxF
 world = json.load(open('$W/world.json'))
 ids = json.load(open('$W/id-map.json'))
 records = [json.loads(line)['record'] for line in open('$W/vendor-records.jsonl')]
+staff_names = [json.loads(line)['key'] for line in open('$W/staff-names.jsonl')]
 association = ids['associations']['assoc-001']
 second = ids['associations']['assoc-002']
 third = ids['associations']['assoc-003']
@@ -286,6 +303,8 @@ with transaction.atomic():
     ]
     carried_out = (BankMatch.objects.filter(association_id=third).count(), BankReconciliation.objects.filter(association_id=third).count(), JournalEntry.objects.filter(association_id=third, kind='bank_item').count())
     vendor_records = (VendorTaxForm.objects.count(), VendorInsuranceCertificate.objects.count(), VendorLicense.objects.count())
+    staff_named = (StaffUser.objects.count(), StaffUser.objects.filter(name__isnull=False).count())
+    read_only = list(StaffUser.objects.filter(role='read_only').values_list('email', 'name'))
     emails = list(InboundEmail.objects.order_by('source_key'))
     codings = {coding.email_id: coding for coding in InvoiceCoding.objects.select_related('proposal')}
     handled = {handling.email_id: handling.kind for handling in EmailHandling.objects.all()}
@@ -297,13 +316,15 @@ with transaction.atomic():
     marked = [(first, second) for first, one in named for second, other in named if first < second and duplicates.is_pair(one, other)]
     finished = EmailHandling.objects.count()
     different = DifferentInvoices.objects.count()
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
     'emails a person finished': 0,
     'pairs a person called different': 0,
     'tax forms, certificates and licenses of the vendors': tuple(records.count(kind) for kind in ('tax_form', 'insurance', 'license')),
+    'staff members, and those of them with a name': (10, 9),
+    'the read-only member': [('readonly@example.com', None)],
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
     'pending proposals': 11,
@@ -324,7 +345,7 @@ wanted = {
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
-sys.exit(0 if len(assigned) == 1 and len(records) > 600 and found == wanted else 1)
+sys.exit(0 if len(assigned) == 1 and len(records) > 600 and len(staff_names) == 9 and 'staff-readonly' not in staff_names and found == wanted else 1)
 \""
 
 # Inside the running app.

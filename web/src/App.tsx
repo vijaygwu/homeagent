@@ -16,6 +16,7 @@ import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
 import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
+import { Staff } from "./pages/Staff";
 import { Statements } from "./pages/Statements";
 import { Today } from "./pages/Today";
 import { TrialBalance } from "./pages/TrialBalance";
@@ -63,7 +64,7 @@ export function App() {
       return <Navigate to="/signin" replace />;
     }
     return (
-      <Shell email={user.email} onSignOut={signOut}>
+      <Shell label={user.label} onSignOut={signOut}>
         {page}
       </Shell>
     );
@@ -139,6 +140,7 @@ export function App() {
       <Route path="/work" element={signedInPage(<Work />)} />
       <Route path="/agents" element={signedInPage(<AgentRuns />)} />
       <Route path="/agents/:runId" element={signedInPage(<AgentRuns />)} />
+      <Route path="/staff" element={signedInPage(<Staff />)} />
     </Routes>
   );
 }

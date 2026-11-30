@@ -56,10 +56,11 @@ from world.tests.loading import Ran, read_id_map, read_world, run
 # today: the two steps of the vendors' records
 # (docs/specs/v2-vendor-records.md) come after this piece's four, and the
 # one of the questionnaire with a return-by day
-# (docs/specs/w1-when-it-is-due.md) after those. Written out here, not
-# taken from the code.
+# (docs/specs/w1-when-it-is-due.md) after those, and the two of the
+# staff's names (docs/specs/n1-names-and-records.md) last. Written out
+# here, not taken from the code.
 BEFORE = 55
-ALL = 62
+ALL = 64
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -70,7 +71,7 @@ STEPS = [
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
-# What the list's last step executes on a database that does not hold it:
+# What the list's 62nd step executes on a database that does not hold it:
 # one questionnaire taken in, with its return-by day and its contact.
 RETURN_BY = 1
 # The proposals that wait before the four steps: the invoice's, the lender
@@ -174,26 +175,32 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
 
     # 2. The next release: the whole list on that database. The 55 are
     # found there, but for the matchings; this piece's four steps execute,
-    # the two of the vendors' records after them, and the one of the
-    # questionnaire with a return-by day last.
+    # the two of the vendors' records after them, the one of the
+    # questionnaire with a return-by day after those, and the two of the
+    # staff's names last, one command for each line of the file the first
+    # of them wrote.
     ran = load_demo(folder)
     executed = close_desk_commands(folder)
     records = vendor_record_commands(folder)
-    assert gained(ran) == MATCHINGS + executed + records + RETURN_BY
+    names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
+    assert names > 0
+    assert gained(ran) == MATCHINGS + executed + records + RETURN_BY + names
     lines = ran.output.splitlines()
-    assert lines[-8:-4] == [
+    assert lines[-10:-6] == [
         f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
         f"{' '.join(arguments)}"
         for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
     ]
-    assert lines[-4:-1] == [
+    assert lines[-6:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (seed_lender_return_by) of {ALL}: --dir {folder}",
+        f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
+        f"load_demo: step 63 (build_staff_names) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_staff_names) of {ALL}: --dir {folder}",
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + executed + records + RETURN_BY} audit entries"
+        f"{MATCHINGS + executed + records + RETURN_BY + names} audit entries"
     )
     # The month waits: one preparation, its seven steps proposed in order
     # by the close agent, and nothing of the close carried out.

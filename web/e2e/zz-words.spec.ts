@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelPattern } from "./zz-names-file";
 import {
   associationName,
   associationPath,
@@ -538,7 +539,9 @@ test("the states, the counts and the days of the world read in the one set of wo
   await expect(rejected.locator("svg")).toHaveClass("step-sign rejected");
   await expect(rejected.locator("svg")).toHaveAttribute("aria-hidden", "true");
   await expect(rejected.locator("td")).toHaveText(
-    /^Rejected by manager1@example\.com on [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+    new RegExp(
+      `^Rejected by ${labelPattern("manager1@example.com")} on [A-Z][a-z]{2} \\d{1,2}, \\d{4}$`,
+    ),
   );
   const ground = await rejected
     .locator("td")

@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/api/agent-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agent Records
+         * @description Each agent's record: what became of its proposals in the company.
+         *     It needs a staff session and no role, runs inside the company's fence,
+         *     and writes no row and no audit entry.
+         */
+        get: operations["agents_api_list_agent_records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-runs": {
         parameters: {
             query?: never;
@@ -529,9 +551,34 @@ export interface paths {
         };
         /**
          * List Audit
-         * @description The company's audit entries, newest first, one page at a time.
+         * @description The company's audit entries, newest first, one page at a time. The
+         *     filters join by "and", and each is one more condition of the one
+         *     statement that reads the entries: an association, a command, an
+         *     outcome, an actor and two days of UTC. The reading reads no clock.
          */
         get: operations["audit_api_list_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit/actors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Actors
+         * @description The actors the company's log holds an entry of, each once, for the
+         *     filter of the log's page. It reads, and writes no row and no audit
+         *     entry.
+         */
+        get: operations["audit_api_list_audit_actors"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1662,6 +1709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/set_staff_name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Staff Name
+         * @description Run the set_staff_name command as the signed-in staff user.
+         */
+        post: operations["command_set_staff_name"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/set_up_ledger": {
         parameters: {
             query?: never;
@@ -2053,6 +2120,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff
+         * @description The company's staff who can sign in, for the Staff page. It needs a
+         *     staff session and no role, as GET /api/me does, and it writes
+         *     nothing. It is not paged: a company has tens of staff.
+         */
+        get: operations["accounts_api_list_staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors": {
         parameters: {
             query?: never;
@@ -2303,6 +2392,23 @@ export interface components {
             next_cursor: string | null;
         };
         /**
+         * ActorOut
+         * @description Who did a thing, as a reading sends a person
+         *     (docs/specs/n1-names-and-records.md): the actor's type, its id, and for
+         *     a staff member the label.
+         */
+        ActorOut: {
+            /** Id */
+            id: string | null;
+            /** Label */
+            label: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "staff" | "agent" | "system";
+        };
+        /**
          * AdoptBudgetLinePayload
          * @description One account's amounts for the year: the first is for the fiscal
          *     year's first month and the twelfth for the eleventh month after it.
@@ -2363,6 +2469,40 @@ export interface components {
             days_over_90_cents: number;
             /** Owed Cents */
             owed_cents: number;
+        };
+        /**
+         * AgentRecordOut
+         * @description What became of one agent's proposals. A proposal is counted once,
+         *     under the first of `waiting`, `as_proposed`, `changed` and `rejected`
+         *     that applies. A count the stored rows cannot tell apart is null.
+         */
+        AgentRecordOut: {
+            /** As Proposed */
+            as_proposed: number;
+            /** Changed */
+            changed: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation";
+            /** Name */
+            name: string;
+            /** Needs Person */
+            needs_person: number;
+            /** Rejected */
+            rejected: number;
+            /** Then By Hand */
+            then_by_hand: number | null;
+            /** Then Set Aside */
+            then_set_aside: number | null;
+            /** Waiting */
+            waiting: number;
+        };
+        /** AgentRecordsOut */
+        AgentRecordsOut: {
+            /** Items */
+            items: components["schemas"]["AgentRecordOut"][];
         };
         /** AgentRunDetailOut */
         AgentRunDetailOut: {
@@ -2610,6 +2750,28 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * AuditActorOut
+         * @description An actor the company's log holds an entry of, for the filter of the
+         *     log's page. It holds no address: the filter lists a person by the
+         *     label, and each row the choice then shows holds the address.
+         */
+        AuditActorOut: {
+            /** Id */
+            id: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "staff" | "agent" | "system";
+        };
+        /** AuditActorsOut */
+        AuditActorsOut: {
+            /** Items */
+            items: components["schemas"]["AuditActorOut"][];
+        };
         /** AuditCommandsOut */
         AuditCommandsOut: {
             /** Items */
@@ -2617,6 +2779,8 @@ export interface components {
         };
         /** AuditEntryOut */
         AuditEntryOut: {
+            /** Actor Email */
+            actor_email?: string | null;
             /** Actor Id */
             actor_id: string | null;
             /** Actor Label */
@@ -2656,12 +2820,18 @@ export interface components {
         };
         /** AuditListParams */
         AuditListParams: {
+            /** Actor Id */
+            actor_id?: string | null;
+            /** Actor Type */
+            actor_type?: ("staff" | "agent" | "system") | null;
             /** Association Id */
             association_id?: string | null;
             /** Command Name */
             command_name?: string | null;
             /** Cursor */
             cursor?: string | null;
+            /** From Day */
+            from_day?: string | null;
             /**
              * Limit
              * @default 50
@@ -2669,6 +2839,8 @@ export interface components {
             limit: number;
             /** Outcome */
             outcome?: ("executed" | "proposed" | "held_over_cap" | "blocked_off" | "denied_permission" | "rejected_invalid" | "failed") | null;
+            /** To Day */
+            to_day?: string | null;
         };
         /** AuditPage */
         AuditPage: {
@@ -3060,7 +3232,7 @@ export interface components {
             id: string;
             /** Made At */
             made_at: string;
-            made_by: components["schemas"]["BillActorOut"];
+            made_by: components["schemas"]["ActorOut"];
             period: components["schemas"]["PacketMonthOut"];
             /** Version */
             version: number;
@@ -3093,7 +3265,7 @@ export interface components {
             latest_version: number;
             /** Made At */
             made_at: string;
-            made_by: components["schemas"]["BillActorOut"];
+            made_by: components["schemas"]["ActorOut"];
             /** Note */
             note: string | null;
             period: components["schemas"]["PacketPeriodOut"];
@@ -4458,6 +4630,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["SetSpendCapResult"];
         };
+        /** Command_set_staff_name_Body */
+        Command_set_staff_name_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetStaffNamePayload"];
+        };
+        /** Command_set_staff_name_Response */
+        Command_set_staff_name_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetStaffNameResult"];
+        };
         /** Command_set_up_ledger_Body */
         Command_set_up_ledger_Body: {
             /** Idempotency Key */
@@ -4887,18 +5079,6 @@ export interface components {
              * Format: uuid
              */
             answer_sheet_id: string;
-        };
-        /** FinalizedByOut */
-        FinalizedByOut: {
-            /** Email */
-            email: string | null;
-            /** Id */
-            id: string | null;
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "staff" | "agent" | "system";
         };
         /** FiscalYearOut */
         FiscalYearOut: {
@@ -6362,7 +6542,7 @@ export interface components {
             as_of: components["schemas"]["QuestionnaireMonthOut"];
             /** Finalized At */
             finalized_at: string;
-            finalized_by: components["schemas"]["FinalizedByOut"];
+            finalized_by: components["schemas"]["ActorOut"];
             /**
              * Id
              * Format: uuid
@@ -7197,6 +7377,26 @@ export interface components {
             /** Cap Cents */
             cap_cents: number;
         };
+        /** SetStaffNamePayload */
+        SetStaffNamePayload: {
+            /** Name */
+            name: string | null;
+            /**
+             * Staff User Id
+             * Format: uuid
+             */
+            staff_user_id: string;
+        };
+        /** SetStaffNameResult */
+        SetStaffNameResult: {
+            /** Name */
+            name: string | null;
+            /**
+             * Staff User Id
+             * Format: uuid
+             */
+            staff_user_id: string;
+        };
         /** SetUpLedgerPayload */
         SetUpLedgerPayload: {
             /**
@@ -7288,6 +7488,33 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** StaffListOut */
+        StaffListOut: {
+            /** Items */
+            items: components["schemas"]["StaffMemberOut"][];
+        };
+        /**
+         * StaffMemberOut
+         * @description One of the company's staff who can sign in.
+         */
+        StaffMemberOut: {
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "read_only";
+        };
         /** StaffUserOut */
         StaffUserOut: {
             company: components["schemas"]["CompanyOut"];
@@ -7298,6 +7525,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string | null;
             /**
              * Role
              * @enum {string}
@@ -7376,6 +7607,8 @@ export interface components {
             kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command";
             /** Name */
             name: string | null;
+            /** Name Set */
+            name_set?: string | null;
             /** Period */
             period: string | null;
             target: components["schemas"]["ThingTargetOut"] | null;
@@ -7955,6 +8188,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agents_api_list_agent_records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRecordsOut"];
+                };
+            };
+        };
+    };
     agents_api_list_agent_runs: {
         parameters: {
             query?: {
@@ -8790,6 +9043,10 @@ export interface operations {
                 association_id?: string | null;
                 command_name?: string | null;
                 outcome?: ("executed" | "proposed" | "held_over_cap" | "blocked_off" | "denied_permission" | "rejected_invalid" | "failed") | null;
+                actor_type?: ("staff" | "agent" | "system") | null;
+                actor_id?: string | null;
+                from_day?: string | null;
+                to_day?: string | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -8806,6 +9063,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+        };
+    };
+    audit_api_list_audit_actors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditActorsOut"];
                 };
             };
         };
@@ -12324,6 +12601,75 @@ export interface operations {
             };
         };
     };
+    command_set_staff_name: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_staff_name_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_staff_name_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_set_up_ledger: {
         parameters: {
             query?: never;
@@ -12979,6 +13325,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+        };
+    };
+    accounts_api_list_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffListOut"];
                 };
             };
         };

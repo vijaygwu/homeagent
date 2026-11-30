@@ -209,7 +209,8 @@ function desk(parts: Partial<Desk> = {}): Desk {
 }
 
 function staff(role: StaffUser["role"]): StaffUser {
-  return { ...ADMIN, role, email: `${role}@alder.example.com` };
+  const email = `${role}@alder.example.com`;
+  return { ...ADMIN, role, email, label: email };
 }
 
 function approved(proposalId: string): Response {

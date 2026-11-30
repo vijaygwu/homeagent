@@ -34,6 +34,14 @@ class StaffUser(AbstractBaseUser):
     password = models.TextField()
     role = models.TextField()
     is_active = models.BooleanField(db_default=True)
+    # What the person is called, as it is shown, in the one form
+    # `shape_name` of accounts/names.py gives a name; null where none is
+    # set. Only the command `set_staff_name` writes it.
+    name = models.TextField(null=True)
+    # The same name folded for comparing, by `fold_name` of that module:
+    # null exactly where `name` is, and unique among the company's staff.
+    # The checks and the index are the migration's, written in SQL.
+    name_folded = models.TextField(null=True)
 
     objects = BaseUserManager["StaffUser"]()
 

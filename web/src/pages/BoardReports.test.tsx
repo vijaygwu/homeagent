@@ -192,7 +192,8 @@ function list(items: Draft[]): DraftList {
 }
 
 function staff(role: StaffUser["role"]): StaffUser {
-  return { ...ADMIN, role, email: `${role}@alder.example.com` };
+  const email = `${role}@alder.example.com`;
+  return { ...ADMIN, role, email, label: email };
 }
 
 /** `approve_proposal` carried out: the approval, with the result of the

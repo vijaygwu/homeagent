@@ -31,7 +31,7 @@ type Period = components["schemas"]["PeriodOut"];
 type PacketItem = components["schemas"]["BoardPacketItemOut"];
 type PacketList = components["schemas"]["BoardPacketList"];
 type Packet = components["schemas"]["BoardPacketOut"];
-type Maker = components["schemas"]["BillActorOut"];
+type Maker = components["schemas"]["ActorOut"];
 type BankAccount = components["schemas"]["BankAccountOut"];
 
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
@@ -73,7 +73,8 @@ const BANK_ACCOUNTS: BankAccount[] = [
 const LIST_HEADING = "What boards commonly review";
 
 function staff(role: StaffUser["role"]): StaffUser {
-  return { ...ADMIN, role, email: `${role}@alder.example.com` };
+  const email = `${role}@alder.example.com`;
+  return { ...ADMIN, role, email, label: email };
 }
 
 function period(label: string, closed: boolean): Period {
@@ -97,14 +98,14 @@ const PERIODS = [
 const BY_MANAGER: Maker = {
   type: "staff",
   id: "01960000-0000-7000-8000-000000000002",
-  email: "manager@alder.example.com",
+  label: "manager@alder.example.com",
 };
 const BY_AGENT: Maker = {
   type: "agent",
   id: "01960000-0000-7000-8000-000000000003",
-  email: null,
+  label: null,
 };
-const BY_SYSTEM: Maker = { type: "system", id: null, email: null };
+const BY_SYSTEM: Maker = { type: "system", id: null, label: null };
 
 function item(
   id: string,
@@ -2566,4 +2567,58 @@ test("the list is drawn where a month is closed, to every role, and nowhere else
     view.unmount();
     queryClient.clear();
   }
+});
+
+// --- Names and records (docs/specs/n1-names-and-records.md) -----------------
+
+// protects=N1-42, the packets' list: the column By shows a staff member by the label the answer sends, the name where the person has one, "A staff member" where the answer holds no label for a staff member, and an agent and the system by their kind, and no cell of the list holds an email address beside a name;
+// fails_when=the column reads the maker's `email`, which the answer no longer holds, so that every staff member reads "A staff member"; a staff member with no label reads as nothing; a name is set as HTML; or the page writes an address beside the label;
+// no_claim=requests are stubbed: that the server sends the label of the day the list is read is the server tests'.
+test("the column By shows a maker by the label the answer sends", async () => {
+  stubFetch(
+    readRoutes([
+      item(THIRD, "2025-02", 3, false, {
+        type: "staff",
+        id: "01960000-0000-7000-8000-000000000002",
+        label: "Dana Whitcombe",
+      }),
+      item(SECOND, "2025-02", 2, false, {
+        type: "staff",
+        id: "01960000-0000-7000-8000-000000000004",
+        label: null,
+      }),
+      item(FIRST, "2025-02", 1, true, {
+        type: "staff",
+        id: "01960000-0000-7000-8000-000000000005",
+        label: "<b>Tomas</b> Villaseca",
+      }),
+      item(
+        "01960000-0000-7000-8000-0000000000c4",
+        "2025-01",
+        2,
+        false,
+        BY_AGENT,
+      ),
+      item(
+        "01960000-0000-7000-8000-0000000000c5",
+        "2025-01",
+        1,
+        false,
+        BY_SYSTEM,
+      ),
+    ]),
+  );
+  renderPage(staff("manager"));
+  const table = await screen.findByRole("table", { name: "Board packets" });
+  await screen.findByRole("table", { name: LIST_HEADING });
+  expect(rowTexts().map((row) => row[3])).toEqual([
+    "Dana Whitcombe",
+    "A staff member",
+    "<b>Tomas</b> Villaseca",
+    "An agent",
+    "The system",
+  ]);
+  // A name is text, and no address stands in the table.
+  expect(table.querySelector("b")).toBeNull();
+  expect(table.textContent).not.toContain("@");
 });

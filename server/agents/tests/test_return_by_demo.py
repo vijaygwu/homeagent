@@ -47,9 +47,11 @@ from world.tests.loading import Json, Ran, read_id_map, read_world, run
 from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, and the list's length
-# with it. Written out here, not taken from the code.
+# today: the two steps of the staff's names
+# (docs/specs/n1-names-and-records.md) come after this piece's one.
+# Written out here, not taken from the code.
 BEFORE = 61
-ALL = 62
+ALL = 64
 STEP = "seed_lender_return_by"
 # The key the step takes its questionnaire in under.
 KEY = "demo:lender:3"
@@ -127,16 +129,18 @@ def second_unit(world: Json, ids: Json, association: str) -> UUID:
     return UUID(ids["units"][keys[1]])
 
 
-def test_the_step_is_the_demos_last() -> None:
+def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     """protects=W1-24: a copy that holds what the first 61 steps loaded
     gains the questionnaire with a return-by day at its next load, since
     the step comes after them;
-    fails_when=the list holds another number of steps than 62, the step is
-    missing or stands anywhere but last, as before the two of the vendors'
-    records, one of the 61 before it is changed, moved or renumbered, the
-    step is given anything but the folder, or `manage.py` has no such
-    command;
-    no_claim=the list alone: the test below runs it.
+    fails_when=the list holds another number of steps than 64, the step is
+    missing or stands anywhere but directly after the 61, as the 62nd, as
+    before the two of the vendors' records, one of the 61 before it is
+    changed, moved or renumbered, the step is given anything but the
+    folder, or `manage.py` has no such command;
+    no_claim=the list alone: the test below runs it. The two steps after
+    this one, of the staff's names, are held by
+    world/tests/test_staff_names_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -144,7 +148,9 @@ def test_the_step_is_the_demos_last() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    assert lines[BEFORE:] == [(STEP, ["--dir", str(folder)], None)]
+    # The one after the 61, and before the two steps that follow it.
+    assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
+    assert len(lines[BEFORE + 1 :]) == 2
     # The 61 before it are as they were, the two of the vendors' records
     # the 60th and the 61st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
@@ -155,9 +161,10 @@ def test_the_step_is_the_demos_last() -> None:
         "load_vendor_records",
     ]
     assert [name for name, _, _ in lines].count(STEP) == 1
-    last = demo.DEMO_STEPS[-1]
-    assert last.arguments == ("--dir", demo.FOLDER)
-    assert not last.takes_expect_replay
+    the_step = demo.DEMO_STEPS[BEFORE]
+    assert the_step.command == STEP
+    assert the_step.arguments == ("--dir", demo.FOLDER)
+    assert not the_step.takes_expect_replay
     assert STEP in get_commands()
 
 
@@ -212,14 +219,18 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
     assert not AuditEntry.objects.filter(idempotency_key=KEY).exists()
 
     # 2. The next release: the whole list on that database. The 61 are
-    # found there, but for the matchings; the step executes one command.
+    # found there, but for the matchings; the step executes one command,
+    # and the two steps of the staff's names after it one for each line of
+    # the file the first of them wrote.
     ran = load_demo(folder)
-    assert gained(ran) == MATCHINGS + 1
+    names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
+    assert names > 0
+    assert gained(ran) == MATCHINGS + 1 + names
     said = ran.output.splitlines()
-    assert said[-2] == f"load_demo: step {ALL} ({STEP}) of {ALL}: --dir {folder}"
+    assert said[-4] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
     assert said[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + 1} audit entries"
+        f"{MATCHINGS + 1 + names} audit entries"
     )
     # The two earlier questionnaires are as they were, and after them the
     # one the step left, held to its fields.

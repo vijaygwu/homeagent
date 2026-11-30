@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { labelOf } from "./zz-names-file";
 import {
   associationName,
   associationPath,
@@ -25,7 +26,7 @@ const TABS: [string, string, string][] = [
   ["Documents", "documents", "Documents"],
 ];
 
-// The eight links of the side navigation, in order: the words of each, its
+// The nine links of the side navigation, in order: the words of each, its
 // address and the heading of the page it leads to.
 const PLACES: [string, string, string][] = [
   ["Today", "/today", "Today"],
@@ -36,6 +37,7 @@ const PLACES: [string, string, string][] = [
   ["Lender questionnaires", "/questionnaires", "Lender questionnaires"],
   ["Agents", "/agents", "Agents"],
   ["Audit log", "/audit", "Audit log"],
+  ["Staff", "/staff", "Staff"],
 ];
 
 function side(page: Page): Locator {
@@ -98,7 +100,7 @@ test("an admin moves by the side navigation and by the tabs of an association", 
   await expect(header).toHaveCount(1);
   await expect(header).toHaveClass("app-header side");
   await expect(header.locator(".brand")).toHaveText("homeagent");
-  await expect(header.locator(".who")).toHaveText("admin@example.com");
+  await expect(header.locator(".who")).toHaveText(labelOf("admin@example.com"));
   await expect(
     header.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();

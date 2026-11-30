@@ -390,3 +390,170 @@ test("thingAddress gives the nine addresses, and those of Work for the six pages
     expect(addressOf(onWork), target.page).toBe(thingAddress(target));
   }
 });
+
+// --- Names and records (docs/specs/n1-names-and-records.md, N1-31) ---------
+
+// protects=N1-31 and N1-8: an entry or a proposal of `set_staff_name` reads by the person's address and the name that call set: `thingText` and `ThingWords` write a thing's `name_set` after its name, as a value of its own, joined as the others are, and a thing that has none reads as it read;
+// fails_when=the name a call set is left out, stands before the address or after the home, is joined otherwise than " · ", is put into an element that does not break as a number is, is set as markup, or a thing with `name_set` null, or with no such name at all as every thing written before this piece, reads otherwise than it did;
+// no_claim=the things are written by the test; that the server sends the address as the thing's `name` and the payload's name as its `name_set` is `server/work/tests/test_things.py`'s.
+test("a thing's name_set is written after its name, and a thing with none reads as it read", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { thingNames } = await import("./things");
+
+  // The thing of an entry of `set_staff_name`: the address, then the name.
+  const named = thing("named", {
+    name: "manager1@example.com",
+    name_set: "Dana Whitcombe",
+  });
+  expect(thingText(named)).toBe("manager1@example.com · Dana Whitcombe");
+  // An entry that removed the name: the address alone.
+  expect(thingText(thing("named", { name: "manager1@example.com" }))).toBe(
+    "manager1@example.com",
+  );
+  expect(
+    thingText(thing("named", { name: "manager1@example.com", name_set: null })),
+  ).toBe("manager1@example.com");
+  // A decision on a proposal of the command: the phrase comes first.
+  expect(
+    thingText(
+      thing("named", {
+        command_name: "set_staff_name",
+        name: "manager1@example.com",
+        name_set: "Dana Whitcombe",
+      }),
+    ),
+  ).toBe(
+    "Change a staff member's name · manager1@example.com · Dana Whitcombe",
+  );
+  // Its place among the values: after the name and before the home.
+  const every = thing("bill", {
+    command_name: "record_vendor_invoice",
+    name: "Gonzalez, King and Dodson",
+    name_set: "Dana Whitcombe",
+    home: "0001",
+    invoice_number: "DEMO-0001",
+    amount_cents: 125_000,
+    day: "2025-03-10",
+    period: "2025-02",
+    version: 2,
+  });
+  expect(thingText(every)).toBe(
+    "Record a bill · Gonzalez, King and Dodson · Dana Whitcombe · Home 0001 · DEMO-0001 · 1,250.00 · Mar 10, 2025 · February 2025 · version 2",
+  );
+  // An email with no subject keeps its words, and the name follows them.
+  expect(thingText(thing("email", { name_set: "Dana Whitcombe" }))).toBe(
+    "(no subject) · Dana Whitcombe",
+  );
+
+  // Every thing that was written before the value came reads as it read:
+  // each of the fifteen, with no `name_set` and with it null.
+  for (const [one, words] of OF_EVERY_KIND) {
+    expect(Object.hasOwn(one, "name_set"), one.kind).toBe(false);
+    expect(thingText(one), one.kind).toBe(words);
+    expect(thingText({ ...one, name_set: null }), one.kind).toBe(words);
+  }
+
+  // Drawn: the same text, the name as text and in no element of its own,
+  // character for character.
+  const marked = thing("named", {
+    name: "manager1@example.com",
+    name_set: "<b>Dana</b> Whitcombe",
+  });
+  const { container } = render(<ThingWords thing={marked} />);
+  expect(container.textContent).toBe(
+    "manager1@example.com · <b>Dana</b> Whitcombe",
+  );
+  expect(container.textContent).toBe(thingText(marked));
+  expect(container.querySelector("b")).toBeNull();
+  expect(container.querySelector("span.nowrap")).toBeNull();
+
+  // The names of a thing agree with its words, whatever it holds.
+  expect(thingText(named)).toBe(thingNames(named));
+});
+
+// protects=N1-31: a file holds a thing's names in one cell and its other values each in a column of its own, so `thingNames` gives the parts of a thing's words that are names, its command's phrase, its name, the name a call set and its home, written and joined as `thingText` writes them, and nothing of its number, its amount, its day, its month or its version;
+// fails_when=a name is written otherwise than the page writes it, as a home without "Home " or an email with no subject as an empty text, an amount, a number, a day, a month or a version is among the names, a name is left out, or a thing with none of the four gives anything but an empty text;
+// no_claim=the things are written by the test; what a file's row holds of a thing is `reportCsv.test.tsx`'s.
+test("thingNames gives a thing's phrase, name, name_set and home as thingText gives them, and nothing else", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { thingNames } = await import("./things");
+
+  // Every value there: the four names, in the order of the words.
+  const every = thing("bill", {
+    command_name: "record_vendor_invoice",
+    name: "Gonzalez, King and Dodson",
+    name_set: "Dana Whitcombe",
+    home: "0001",
+    invoice_number: "DEMO-0001",
+    amount_cents: 125_000,
+    day: "2025-03-10",
+    period: "2025-02",
+    version: 2,
+  });
+  expect(thingNames(every)).toBe(
+    "Record a bill · Gonzalez, King and Dodson · Dana Whitcombe · Home 0001",
+  );
+  // The words of a thing begin with its names: they are made of the same
+  // parts, so each is written once.
+  expect(thingText(every).startsWith(`${thingNames(every)}${BETWEEN}`)).toBe(
+    true,
+  );
+
+  // Each alone.
+  expect(
+    thingNames(thing("command", { command_name: "pay_vendor_bill" })),
+  ).toBe("Pay a bill");
+  expect(thingNames(thing("named", { name: "Summit Roofing" }))).toBe(
+    "Summit Roofing",
+  );
+  expect(thingNames(thing("home", { home: "0001" }))).toBe("Home 0001");
+  expect(thingNames(thing("email"))).toBe("(no subject)");
+  expect(
+    thingNames(
+      thing("named", {
+        name: "manager1@example.com",
+        name_set: "Dana Whitcombe",
+      }),
+    ),
+  ).toBe("manager1@example.com · Dana Whitcombe");
+
+  // A thing with none of the four: an empty text, whatever else it holds.
+  for (const one of [
+    thing("month", { period: "2025-01" }),
+    thing("year", { period: "2025-01" }),
+    thing("packet", { period: "2025-02", version: 3 }),
+    thing("transfer", { amount_cents: 500_000, day: "2025-03-01" }),
+    thing("bill", { invoice_number: "DEMO-0001", amount_cents: 0 }),
+  ]) {
+    expect(thingNames(one), one.kind).toBe("");
+  }
+
+  // For each of the fifteen kinds: the names are the words up to the first
+  // value that is no name, and hold none of the others.
+  for (const [one, words] of OF_EVERY_KIND) {
+    const names = thingNames(one);
+    expect(words.startsWith(names), one.kind).toBe(true);
+    const rest = words.slice(names.length);
+    expect(
+      rest === "" || names === "" || rest.startsWith(BETWEEN),
+      one.kind,
+    ).toBe(true);
+  }
+  expect(OF_EVERY_KIND.map(([one]) => [one.kind, thingNames(one)])).toEqual([
+    ["bill", "Gonzalez, King and Dodson"],
+    ["bank_month", "Operating account"],
+    ["bank_line", "Operating account"],
+    ["named", "Summit Roofing"],
+    ["month", ""],
+    ["year", ""],
+    ["packet", ""],
+    ["report", ""],
+    ["close", ""],
+    ["questionnaire", "Larkmoor Home Loans · Home 0001"],
+    ["email", "Invoice DEMO-0001"],
+    ["home", "Home 0001"],
+    ["entry", "Accrue the insurance"],
+    ["transfer", ""],
+    ["command", "Pay a bill"],
+  ]);
+});

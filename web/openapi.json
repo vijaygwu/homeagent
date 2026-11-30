@@ -172,6 +172,50 @@
         "title": "ActivityPage",
         "type": "object"
       },
+      "ActorOut": {
+        "description": "Who did a thing, as a reading sends a person\n(docs/specs/n1-names-and-records.md): the actor's type, its id, and for\na staff member the label.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "type": {
+            "enum": [
+              "staff",
+              "agent",
+              "system"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ],
+        "title": "ActorOut",
+        "type": "object"
+      },
       "AdoptBudgetLinePayload": {
         "additionalProperties": false,
         "description": "One account's amounts for the year: the first is for the fiscal\nyear's first month and the twelfth for the eleventh month after it.",
@@ -301,6 +345,103 @@
           "owed_cents"
         ],
         "title": "AgedOut",
+        "type": "object"
+      },
+      "AgentRecordOut": {
+        "description": "What became of one agent's proposals. A proposal is counted once,\nunder the first of `waiting`, `as_proposed`, `changed` and `rejected`\nthat applies. A count the stored rows cannot tell apart is null.",
+        "properties": {
+          "as_proposed": {
+            "title": "As Proposed",
+            "type": "integer"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          },
+          "kind": {
+            "enum": [
+              "invoice_coding",
+              "questionnaire_draft",
+              "board_report_draft",
+              "close_preparation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_person": {
+            "title": "Needs Person",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "then_by_hand": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Then By Hand"
+          },
+          "then_set_aside": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Then Set Aside"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "waiting",
+          "as_proposed",
+          "changed",
+          "rejected",
+          "needs_person",
+          "then_by_hand",
+          "then_set_aside"
+        ],
+        "title": "AgentRecordOut",
+        "type": "object"
+      },
+      "AgentRecordsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AgentRecordsOut",
         "type": "object"
       },
       "AgentRunDetailOut": {
@@ -977,6 +1118,59 @@
         "title": "AssociationRef",
         "type": "object"
       },
+      "AuditActorOut": {
+        "description": "An actor the company's log holds an entry of, for the filter of the\nlog's page. It holds no address: the filter lists a person by the\nlabel, and each row the choice then shows holds the address.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "staff",
+              "agent",
+              "system"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ],
+        "title": "AuditActorOut",
+        "type": "object"
+      },
+      "AuditActorsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditActorOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AuditActorsOut",
+        "type": "object"
+      },
       "AuditCommandsOut": {
         "properties": {
           "items": {
@@ -995,6 +1189,17 @@
       },
       "AuditEntryOut": {
         "properties": {
+          "actor_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Email"
+          },
           "actor_id": {
             "anyOf": [
               {
@@ -1138,6 +1343,34 @@
       },
       "AuditListParams": {
         "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "staff",
+                  "agent",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Type"
+          },
           "association_id": {
             "anyOf": [
               {
@@ -1172,6 +1405,18 @@
             ],
             "title": "Cursor"
           },
+          "from_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Day"
+          },
           "limit": {
             "default": 50,
             "maximum": 200,
@@ -1198,6 +1443,18 @@
               }
             ],
             "title": "Outcome"
+          },
+          "to_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Day"
           }
         },
         "title": "AuditListParams",
@@ -2235,7 +2492,7 @@
             "type": "string"
           },
           "made_by": {
-            "$ref": "#/components/schemas/BillActorOut"
+            "$ref": "#/components/schemas/ActorOut"
           },
           "period": {
             "$ref": "#/components/schemas/PacketMonthOut"
@@ -2315,7 +2572,7 @@
             "type": "string"
           },
           "made_by": {
-            "$ref": "#/components/schemas/BillActorOut"
+            "$ref": "#/components/schemas/ActorOut"
           },
           "note": {
             "anyOf": [
@@ -5527,6 +5784,49 @@
         "title": "Command_set_spend_cap_Response",
         "type": "object"
       },
+      "Command_set_staff_name_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetStaffNamePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_staff_name_Body",
+        "type": "object"
+      },
+      "Command_set_staff_name_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetStaffNameResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_staff_name_Response",
+        "type": "object"
+      },
       "Command_set_up_ledger_Body": {
         "properties": {
           "idempotency_key": {
@@ -6601,49 +6901,6 @@
           "answer_sheet_id"
         ],
         "title": "FinalizeLenderQuestionnaireResult",
-        "type": "object"
-      },
-      "FinalizedByOut": {
-        "properties": {
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "type": {
-            "enum": [
-              "staff",
-              "agent",
-              "system"
-            ],
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "id",
-          "email"
-        ],
-        "title": "FinalizedByOut",
         "type": "object"
       },
       "FiscalYearOut": {
@@ -10395,7 +10652,7 @@
             "type": "string"
           },
           "finalized_by": {
-            "$ref": "#/components/schemas/FinalizedByOut"
+            "$ref": "#/components/schemas/ActorOut"
           },
           "id": {
             "format": "uuid",
@@ -12328,6 +12585,59 @@
         "title": "SetSpendCapResult",
         "type": "object"
       },
+      "SetStaffNamePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "name"
+        ],
+        "title": "SetStaffNamePayload",
+        "type": "object"
+      },
+      "SetStaffNameResult": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "name"
+        ],
+        "title": "SetStaffNameResult",
+        "type": "object"
+      },
       "SetUpLedgerPayload": {
         "additionalProperties": false,
         "properties": {
@@ -12530,11 +12840,25 @@
         "title": "SheetSectionSourceOut",
         "type": "object"
       },
-      "StaffUserOut": {
+      "StaffListOut": {
         "properties": {
-          "company": {
-            "$ref": "#/components/schemas/CompanyOut"
-          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffMemberOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "StaffListOut",
+        "type": "object"
+      },
+      "StaffMemberOut": {
+        "description": "One of the company's staff who can sign in.",
+        "properties": {
           "email": {
             "title": "Email",
             "type": "string"
@@ -12543,6 +12867,21 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "role": {
             "enum": [
@@ -12558,6 +12897,58 @@
         "required": [
           "id",
           "email",
+          "name",
+          "label",
+          "role"
+        ],
+        "title": "StaffMemberOut",
+        "type": "object"
+      },
+      "StaffUserOut": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/CompanyOut"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "manager",
+              "accountant",
+              "read_only"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "label",
           "role",
           "company"
         ],
@@ -12811,6 +13202,17 @@
               }
             ],
             "title": "Name"
+          },
+          "name_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Set"
           },
           "period": {
             "anyOf": [
@@ -14545,6 +14947,31 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/agent-records": {
+      "get": {
+        "description": "Each agent's record: what became of its proposals in the company.\nIt needs a staff session and no role, runs inside the company's fence,\nand writes no row and no audit entry.",
+        "operationId": "agents_api_list_agent_records",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRecordsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Agent Records"
+      }
+    },
     "/api/agent-runs": {
       "get": {
         "description": "The runs of the company's agents, of every kind together, newest\nfirst by the time the row was written and then by its id, one page at a\ntime. The number of queries does not grow with the runs.",
@@ -15981,7 +16408,7 @@
     },
     "/api/audit": {
       "get": {
-        "description": "The company's audit entries, newest first, one page at a time.",
+        "description": "The company's audit entries, newest first, one page at a time. The\nfilters join by \"and\", and each is one more condition of the one\nstatement that reads the entries: an association, a command, an\noutcome, an actor and two days of UTC. The reading reads no clock.",
         "operationId": "audit_api_list_audit",
         "parameters": [
           {
@@ -16044,6 +16471,78 @@
           },
           {
             "in": "query",
+            "name": "actor_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "staff",
+                    "agent",
+                    "system"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Day"
+            }
+          },
+          {
+            "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
@@ -16089,6 +16588,31 @@
           }
         ],
         "summary": "List Audit"
+      }
+    },
+    "/api/audit/actors": {
+      "get": {
+        "description": "The actors the company's log holds an entry of, each once, for the\nfilter of the log's page. It reads, and writes no row and no audit\nentry.",
+        "operationId": "audit_api_list_audit_actors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditActorsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Audit Actors"
       }
     },
     "/api/audit/commands": {
@@ -20442,6 +20966,91 @@
         "summary": "Command Set Spend Cap"
       }
     },
+    "/api/commands/set_staff_name": {
+      "post": {
+        "description": "Run the set_staff_name command as the signed-in staff user.",
+        "operationId": "command_set_staff_name",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_staff_name_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_staff_name_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Staff Name"
+      }
+    },
     "/api/commands/set_up_ledger": {
       "post": {
         "description": "Run the set_up_ledger command as the signed-in staff user.",
@@ -21448,6 +22057,31 @@
           }
         ],
         "summary": "List Proposals"
+      }
+    },
+    "/api/staff": {
+      "get": {
+        "description": "The company's staff who can sign in, for the Staff page. It needs a\nstaff session and no role, as GET /api/me does, and it writes\nnothing. It is not paged: a company has tens of staff.",
+        "operationId": "accounts_api_list_staff",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Staff"
       }
     },
     "/api/vendors": {

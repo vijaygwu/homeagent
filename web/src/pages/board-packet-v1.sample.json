@@ -19,7 +19,7 @@
   "made_by": {
     "type": "staff",
     "id": "01960000-0000-7000-8000-000000000002",
-    "email": "manager@alder.example.com"
+    "label": "manager@alder.example.com"
   },
   "content": {
     "balance_sheet": {

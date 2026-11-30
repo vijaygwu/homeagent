@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { actorCell, labelOf } from "../e2e/zz-names-file";
 import { needingAttention } from "../e2e/zz-vendor-records-file";
 
 // The inbox's next step, in a real browser, against the real server
@@ -254,7 +255,7 @@ test("a manager sets one email aside and records another's bill by hand", async 
   await expect(paneStatus).toHaveText("Set aside");
   await expect(paneStatus).toHaveClass(/\bpill\b.*\bgrey\b/);
   await expect(pane.locator(".handled p").first()).toContainText(
-    `Set aside by ${MANAGER_EMAIL}`,
+    `Set aside by ${labelOf(MANAGER_EMAIL)}`,
   );
   await expect(pane.locator(".handled")).toContainText("Reason: A duplicate");
   const aside = rows.filter({
@@ -293,7 +294,7 @@ test("a manager sets one email aside and records another's bill by hand", async 
   await expect(form).toHaveCount(0);
   await expect(pane.getByRole("alert")).toHaveCount(0);
   await expect(pane.locator(".handled p").first()).toContainText(
-    `Recorded by hand by ${MANAGER_EMAIL}`,
+    `Recorded by hand by ${labelOf(MANAGER_EMAIL)}`,
   );
   const bill = pane.locator("dl.recorded-bill");
   for (const [term, text] of [
@@ -422,7 +423,7 @@ test("a manager sets one email aside and records another's bill by hand", async 
     memo,
     AMOUNT,
     "",
-    MANAGER_EMAIL,
+    labelOf(MANAGER_EMAIL),
   ]);
 
   // The Audit log: the bill, and what the manager did with the two
@@ -447,7 +448,10 @@ test("a manager sets one email aside and records another's bill by hand", async 
   ] as const) {
     await page.getByLabel("Action").selectOption({ label: action });
     await expect(log).toHaveCount(1);
-    await expect(log.locator("td").nth(1)).toHaveText(MANAGER_EMAIL);
+    await expect(log.locator("td").nth(1)).toHaveText(actorCell(MANAGER_EMAIL));
+    await expect(
+      log.locator("td").nth(1).locator("span.actor-email"),
+    ).toHaveText(MANAGER_EMAIL);
     await expect(log.locator("span.command-phrase")).toHaveText(phrase);
     const what = log.locator("td").nth(3).getByRole("link");
     await expect(what).toHaveText(subject);
@@ -464,7 +468,12 @@ test("a manager sets one email aside and records another's bill by hand", async 
     hasText: "DEMO-0003",
   });
   await expect(billed).toHaveCount(1);
-  await expect(billed.locator("td").nth(1)).toHaveText(MANAGER_EMAIL);
+  await expect(billed.locator("td").nth(1)).toHaveText(
+    actorCell(MANAGER_EMAIL),
+  );
+  await expect(
+    billed.locator("td").nth(1).locator("span.actor-email"),
+  ).toHaveText(MANAGER_EMAIL);
   await expect(billed.locator("td").nth(3)).toContainText(vendor);
   await expect(billed.locator("td").nth(3)).toContainText(AMOUNT);
   await expect(billed.locator("td").nth(4)).toHaveText("Done");

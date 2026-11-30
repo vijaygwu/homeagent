@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { labelOf } from "./zz-names-file";
 import { answerPortal, HOME_HEADING, OWNER_NAME } from "./zz-portal-mock";
 import { associationPath, signInAsAdmin, watchRequests } from "./zz-staff";
 
@@ -25,7 +26,7 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
 }
 
 // protects=a person can use the staff's sign-in and the associations on a telephone: nothing is cut off sideways, and the navigation is all there;
-// fails_when=at 390 by 844 the document is wider than the window on sign-in or on the associations, the sign-in card is wider than the window, one of the eight links cannot be brought into view in the bar's own row, the brand, the email or Sign out is not shown, or the tabs push the page sideways;
+// fails_when=at 390 by 844 the document is wider than the window on sign-in or on the associations, the sign-in card is wider than the window, one of the nine links cannot be brought into view in the bar's own row, the brand, the email or Sign out is not shown, or the tabs push the page sideways;
 // no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is not tried by hand here.
 test("at 390 by 844 the staff's sign-in and the associations fit the window", async ({
   page,
@@ -43,7 +44,7 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   expect((card?.x ?? 0) + (card?.width ?? 0)).toBeLessThanOrEqual(SMALL.width);
 
   // The associations: the navigation is a bar across the top, with the
-  // brand, the eight links, who is signed in and Sign out. The eight scroll
+  // brand, the nine links, who is signed in and Sign out. The nine scroll
   // sideways in the bar's own row, so each is brought into view first.
   await signInAsAdmin(page);
   const under = await associationPath(page);
@@ -59,6 +60,7 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
     "Lender questionnaires",
     "Agents",
     "Audit log",
+    "Staff",
   ]) {
     const link = main.getByRole("link", { name: words, exact: true });
     await expect(link).toBeVisible();
@@ -68,7 +70,7 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
   await expect(header.locator(".brand")).toBeVisible();
   await expect(header.locator(".brand")).toHaveText("homeagent");
   await expect(header.locator(".who")).toBeVisible();
-  await expect(header.locator(".who")).toHaveText("admin@example.com");
+  await expect(header.locator(".who")).toHaveText(labelOf("admin@example.com"));
   await expect(
     header.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeInViewport({ ratio: 1 });
@@ -178,7 +180,7 @@ function rowOf(page: Page) {
 }
 
 // protects=C1-15: on a telephone the row of links opens with the link of the place a person is in wholly in view, and moves to it when the address changes, by the row alone: the page is not scrolled and does not get wider;
-// fails_when=at 390 by 844, after the invoice inbox, the lender questionnaires, the agents or the audit log is loaded afresh, the marked link is cut off or out of sight until the row is moved by hand, the window is scrolled down or the document is wider than the window; the row is not moved when a link of the page or the browser's Back leads to another place; the row is moved on a page whose link shows at the row's start; or the row is scrolled in a wide window;
+// fails_when=at 390 by 844, after the invoice inbox, the lender questionnaires, the agents, the audit log or the staff is loaded afresh, the marked link is cut off or out of sight until the row is moved by hand, the window is scrolled down or the document is wider than the window; the row is not moved when a link of the page or the browser's Back leads to another place; the row is moved on a page whose link shows at the row's start; or the row is scrolled in a wide window;
 // no_claim=Chromium only; two sizes of window; the row is not resized while a page is open, and a link in the keyboard's place is not tried.
 test("at 390 by 844 the row of links opens at the marked link, and follows the address", async ({
   page,
@@ -190,7 +192,7 @@ test("at 390 by 844 the row of links opens at the marked link, and follows the a
   const link = (words: string) =>
     row.getByRole("link", { name: words, exact: true });
 
-  // Each of the four places whose link stands past the row's first four,
+  // Each of the five places whose link stands past the row's first four,
   // loaded afresh. Nothing is brought into view here: the shell has put
   // the row where the marked link shows whole.
   for (const [address, words, title] of [
@@ -198,6 +200,7 @@ test("at 390 by 844 the row of links opens at the marked link, and follows the a
     ["/questionnaires", "Lender questionnaires", "Lender questionnaires"],
     ["/agents", "Agents", "Agents"],
     ["/audit", "Audit log", "Audit log"],
+    ["/staff", "Staff", "Staff"],
   ] as const) {
     await page.goto(address);
     await expect(
@@ -226,10 +229,10 @@ test("at 390 by 844 the row of links opens at the marked link, and follows the a
     );
   }
 
-  // On the audit log the row stands at its end: its first link is out of
-  // the window, and so is Associations.
-  const atAudit = await rowOf(page);
-  expect(atAudit.scrollLeft).toBe(atAudit.scrollWidth - atAudit.clientWidth);
+  // On the Staff page, the last place of that list, the row stands at its
+  // end: its first link is out of the window, and so is Associations.
+  const atStaff = await rowOf(page);
+  expect(atStaff.scrollLeft).toBe(atStaff.scrollWidth - atStaff.clientWidth);
   await expect(link("Today")).not.toBeInViewport();
   await expect(link("Associations")).not.toBeInViewport();
 
@@ -317,7 +320,7 @@ function backgroundsOf(page: Page) {
 
 // protects=C1-16: on a telephone the row of links shows that it goes on: a shade at each edge that stays there, and over each a cover that moves with the links, so that an end of the row has none; in a wide window the row has no background;
 // fails_when=at 390 by 844 the row has not four gradients, the first two do not move with the links or the last two do not stay, one repeats or is not 12px wide, a cover is not as tall as the row or a shade not two pixels less, or at 1440 by 960 the row has a background image;
-// no_claim=Chromium only; the computed style is read, not the pixels: how the shade looks is judged from the photographs 26-links-start and 27-links-end.
+// no_claim=Chromium only; the computed style is read, not the pixels: how the shade looks is judged from the photographs 26-links-start and 27-links-end, and the row at its end from 85-staff-small.
 test("at 390 by 844 the row of links has a shade and a cover at each edge, and none in a wide window", async ({
   page,
 }) => {

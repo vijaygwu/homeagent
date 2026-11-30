@@ -3610,6 +3610,217 @@ h1 + .list-note {
   color: var(--muted);
 }
 
+/* --- The staff: the people who sign in, and the form that names one ------ */
+
+/* The page's one line, under its title: how a person is shown
+   (docs/specs/n1-names-and-records.md). */
+.staff-page .staff-note {
+  max-width: 46rem;
+  margin: 8px 0 18px;
+  color: var(--muted);
+}
+
+/* The words that stand where a person has no name are quiet, so that a
+   name reads apart from them. They are plain words and no pill. */
+.staff .staff-no-name {
+  color: var(--muted);
+}
+
+/* The last cell holds the row's button and nothing else, at the row's
+   end. */
+.staff .staff-change {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The last column's heading is hidden from sight, and words that are
+   hidden so stand apart from the page's flow. Their own cell holds them,
+   so that they move with the table inside its card: held by nothing, they
+   stood where the heading stands in the whole table, and where the table
+   is wider than a small window the page itself went sideways after
+   them. */
+.staff th:last-child {
+  position: relative;
+}
+
+/* The form that names a person stands in the card, under the table and
+   off from it by a line. */
+.staff-card .staff-form {
+  display: grid;
+  gap: 12px;
+  padding: 16px 22px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.staff-card .staff-form h2 {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* The field is as wide as a name needs and never wider than the card. */
+.staff-card .staff-form label {
+  max-width: 24rem;
+}
+
+.staff-card .staff-form input {
+  width: 100%;
+}
+
+/* What came of a press: a quiet line at the card's foot. A refusal keeps
+   the ground every refusal has, and stays inside the card. */
+.staff-card > .staff-message:not(.error) {
+  margin: 0;
+  padding: 14px 22px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.staff-card > .staff-message.error {
+  max-width: calc(100% - 44px);
+}
+
+/* --- Each agent's record: a card of counts for each agent, above the runs
+   (docs/specs/n1-names-and-records.md) ------------------------------------ */
+
+/* The heading above the cards stands off from the page's title. */
+.records-heading {
+  margin: 18px 0 12px;
+}
+
+/* When the records could not be read, the line that says so stands where
+   the cards would, off from the page's title. */
+.records-error {
+  margin-top: 18px;
+}
+
+/* The four cards stand side by side where there is room and one under
+   another where there is not: a column is as wide as a card's words need,
+   and never wider than the page. */
+.agent-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 16px;
+}
+
+/* A card of counts: the ground, the border, the corners and the shadow
+   every card has. It does not scroll: its words wrap. */
+.agent-card {
+  min-width: 0;
+  padding: 16px 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The agent's name is the card's head. */
+.agent-card .agent-name {
+  overflow-wrap: anywhere;
+}
+
+/* One line on what the agent does, and for two agents a line under the
+   counts on what a count of theirs holds: quiet words. */
+.agent-card .agent-card-line,
+.agent-card .agent-card-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.agent-card .agent-card-note {
+  margin-top: 12px;
+}
+
+/* The counts: each a label and a whole number in one row, the label in
+   quiet words and the number at the row's end. A count is no pill and has
+   no colour of its own. */
+.agent-card .agent-counts {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.agent-card .agent-count {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-card .agent-count dt {
+  color: var(--muted);
+}
+
+.agent-card .agent-count dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* The two rows that count a part of what the row above them counts are
+   set in from it. */
+.agent-card .agent-count.part {
+  padding-left: 16px;
+}
+
+/* The line under the cards, on what a count says and what it does not,
+   and the heading of the runs under it. */
+.records-note {
+  margin: 12px 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.runs-heading + .runs-card {
+  margin-top: 10px;
+}
+
+/* --- The Audit log by actor and by day, and as a file
+   (docs/specs/n1-names-and-records.md) ------------------------------------ */
+
+/* The five fields of the row of the filters, three lists and two days, are
+   fields of one height, so that their labels stand in one line. The row
+   wraps where the window is narrow, by the rule every row of filters has. */
+.log-field {
+  height: 38px;
+}
+
+/* The two lines under the filters: that an entry is never changed or
+   deleted, and what a day and a time mean. Quiet words at a measure that
+   reads. The second stands off from what follows it, the row of the button,
+   the table or the line that says what the list has come to. */
+.log-note {
+  max-width: 46rem;
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.log-note + .log-note {
+  margin-bottom: 18px;
+}
+
+/* A staff member's email address, small and quiet on a line of its own
+   under the name in the Audit log's column Actor: the one place a screen
+   shows an address beside a label. It declares what a command's name as
+   stored declares under its phrase, and no more. */
+.actor-email {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* What the row of the button says while a file of the log is made: a
+   quiet line beside the button, with no room of its own above or below, so
+   that the row is as tall with it as without. */
+.file-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -3635,7 +3846,7 @@ h1 + .list-note {
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
-   the eight links, who is signed in and Sign out: nothing is lost. */
+   the nine links, who is signed in and Sign out: nothing is lost. */
 @media (max-width: 900px) {
   .shell {
     display: block;
@@ -4021,6 +4232,26 @@ h1 + .list-note {
      as no card is. Printing the inbox is not designed. */
   .inbox-record {
     overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Of the staff the table is printed: the buttons that open the form,
+     and a form that is open, are not
+     (docs/specs/n1-names-and-records.md). */
+  .staff .staff-change button,
+  .staff-card .staff-form {
+    display: none;
+  }
+
+  /* An agent's card does not scroll, so it is named here: on paper it is
+     no card, as no card is, and its words stand at the edge of the paper
+     (docs/specs/n1-names-and-records.md). */
+  .agent-card {
+    padding-right: 0;
+    padding-left: 0;
     border: 0;
     border-radius: 0;
     background: none;

@@ -1062,7 +1062,7 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
               same for every reader, and the page shows no time of day. */}
           <p className="finalized-line">
             Finalized {dayInWords(utcDay(sheet.finalized_at))} by{" "}
-            {sheet.finalized_by.email ??
+            {sheet.finalized_by.label ??
               (sheet.finalized_by.type === "system"
                 ? "the system"
                 : "an agent")}

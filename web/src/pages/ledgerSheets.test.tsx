@@ -928,3 +928,47 @@ test("the general ledger's button hands over the file of the month shown, or say
     rowTexts(screen.getByRole("table", { name: "Operating fund" })),
   ).toEqual(rowTexts(drawn));
 });
+
+// --- Names and records (docs/specs/n1-names-and-records.md) -----------------
+
+// protects=N1-42, the general ledger: the column Posted by shows who posted a line by the label the answer holds, a person's name where the server sends one, as it came, beside an agent's name and the system's word;
+// fails_when=the cell holds anything but the line's `posted_by`, as when the page looks the value up as an address or cuts a name at its space, or a name that holds markup is set as HTML;
+// no_claim=the answer is stubbed: that the server sends the label and not the email is the server tests' (N1-11); the file's column of that name is `reportCsv.test.tsx`'s. The page did not change with this piece.
+test("the general ledger shows who posted each line by the name the answer holds", async () => {
+  const named = ledger();
+  const cash = named.funds[0]?.accounts[0];
+  if (!cash) {
+    throw new Error("the ledger has an operating fund with a first account");
+  }
+  cash.lines = [
+    entry(1, "2025-02-03", "Payment received", 34700, 0, {
+      posted_by: "Dana Whitcombe",
+    }),
+    entry(2, "2025-02-10", "Payment of invoice GKD-7", 0, 105874, {
+      posted_by: "<b>Mei-Ling</b> Zhao",
+    }),
+    entry(3, "2025-02-12", "Payment received", 20000, 0, {
+      posted_by: "Invoice agent",
+    }),
+    entry(4, "2025-02-14", "Bank fee", 0, 500, { posted_by: "system" }),
+  ];
+  stubFetch(ledgerRoutes(() => named));
+  renderPage(LEDGER_PAGE);
+  const operating = await screen.findByRole("table", {
+    name: "Operating fund",
+  });
+  expect(headings(operating)[2]).toBe("Posted by");
+  // The four lines of the first account stand after its heading row and
+  // its opening balance.
+  expect(
+    rowTexts(operating)
+      .slice(2, 6)
+      .map((row) => row[2]),
+  ).toEqual([
+    "Dana Whitcombe",
+    "<b>Mei-Ling</b> Zhao",
+    "Invoice agent",
+    "system",
+  ]);
+  expect(operating.querySelector("b")).toBeNull();
+});

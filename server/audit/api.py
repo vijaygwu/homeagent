@@ -5,6 +5,14 @@ An entry names the thing its command touched
 `audit/things.py`, from the entry's payload and from the result whose
 `audit_id` is the entry's. And GET /api/audit/commands gives the commands
 the company's log holds, for the filter of the log's page.
+
+The log is also read by actor and by day
+(docs/specs/n1-names-and-records.md): four parameters more of the list,
+each one more condition of the statement that reads the entries, and
+GET /api/audit/actors, the actors the company's log holds, for the filter
+of the log's page. An entry of a staff member holds the person's email
+address beside the label, `actor_email`, so that the log never rests on a
+name.
 """
 
 import base64
@@ -12,6 +20,7 @@ import binascii
 import datetime
 import json
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
@@ -23,6 +32,7 @@ from ninja.errors import ValidationError
 from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
 from actions.models import Agent, CommandResult
+from actions.registry import IsoDate
 from audit.models import AuditEntry
 from audit.things import Call, ThingOut, things_of
 from tenancy.models import Association
@@ -104,10 +114,22 @@ Outcome = Literal[
 ]
 
 
+ActorType = Literal["staff", "agent", "system"]
+
+
 class AuditListParams(Schema):
     association_id: UUID | None = None
     command_name: str | None = None
     outcome: Outcome | None = None
+    # The entries of actors of that type.
+    actor_type: ActorType | None = None
+    # With `actor_type` `staff` or `agent`: the entries of that one actor.
+    actor_id: UUID | None = None
+    # A day of UTC, whatever the reader's zone: the entries at or after
+    # its first moment.
+    from_day: IsoDate | None = None
+    # A day of UTC: the entries at or before its last moment.
+    to_day: IsoDate | None = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
 
@@ -117,9 +139,14 @@ class AuditEntryOut(Schema):
     occurred_at: str
     association_id: UUID | None
     association_name: str | None
-    actor_type: Literal["staff", "agent", "system"]
+    actor_type: ActorType
     actor_id: UUID | None
     actor_label: str
+    # The email address of the entry's actor where that is a staff member
+    # whose row is found, also where the label is that address; null for
+    # an agent, for the system and for a staff member whose row is gone.
+    # The reading always sends it.
+    actor_email: str | None = None
     command_name: str
     payload: Any
     outcome: Outcome
@@ -142,6 +169,27 @@ class AuditCommandsOut(Schema):
     items: list[str]
 
 
+class AuditActorOut(Schema):
+    """An actor the company's log holds an entry of, for the filter of the
+    log's page. It holds no address: the filter lists a person by the
+    label, and each row the choice then shows holds the address."""
+
+    type: ActorType
+    # Null for the system.
+    id: UUID | None
+    # What `actor_labels` gives the actor, as in the log's column: a staff
+    # member's label, an agent's name, `system`, and the type for an actor
+    # whose row is gone.
+    label: str
+
+
+class AuditActorsOut(Schema):
+    # Each actor once: the staff by label in lower case and then by id,
+    # then the agents by name in lower case and then by id, then the
+    # system where the log holds an entry of it.
+    items: list[AuditActorOut]
+
+
 class HasActor(Protocol):
     """Anything that holds an id of its own and an actor: an audit entry,
     and a line of a journal entry with the actor that posted the entry."""
@@ -156,9 +204,69 @@ class HasActor(Protocol):
     def actor_id(self) -> UUID | None: ...
 
 
+class ActorOut(Schema):
+    """Who did a thing, as a reading sends a person
+    (docs/specs/n1-names-and-records.md): the actor's type, its id, and for
+    a staff member the label."""
+
+    type: Literal["staff", "agent", "system"]
+    # Null for the system.
+    id: UUID | None
+    # A staff member's label, by `staff_label`. Null for an agent, for the
+    # system and for a staff member whose row is gone.
+    label: str | None
+
+
+def staff_label(name: str | None, email: str) -> str:
+    """What a staff member is called: the name where one is set, and the
+    email where none is. It is the rule: every reading that sends a staff
+    member to a page sends this, reached through this module at the time
+    the reading is asked, and no page works a label out."""
+    return email if name is None else name
+
+
+def staff_labels(staff_ids: Iterable[UUID]) -> dict[UUID, str]:
+    """The label of each of these staff members, by id, with one statement
+    for any number of them and none for no id. An id that names no staff
+    member of the company has no label."""
+    ids = set(staff_ids)
+    if not ids:
+        return {}
+    return {
+        staff_id: staff_label(name, email)
+        for staff_id, email, name in StaffUser.objects.filter(pk__in=ids).values_list(
+            "id", "email", "name"
+        )
+    }
+
+
+def actor_emails(entries: Iterable[HasActor]) -> dict[UUID, str]:
+    """The email address of each entry's actor, by the entry's id, for the
+    entries whose actor is a staff member whose row is found, and for no
+    other: an agent's entry, the system's and one of a staff member whose
+    row is gone have none. An id is looked up as a staff member's only
+    where the entry's type says it is one. One statement for any number of
+    entries, and none for entries of no staff member. The Audit log's list
+    reads it, so that the log never rests on a name."""
+    entries = list(entries)
+    staff_ids = {e.actor_id for e in entries if e.actor_type == "staff" and e.actor_id}
+    if not staff_ids:
+        return {}
+    emails: dict[UUID, str] = dict(
+        StaffUser.objects.filter(pk__in=staff_ids).values_list("id", "email")
+    )
+    return {
+        entry.id: emails[entry.actor_id]
+        for entry in entries
+        if entry.actor_type == "staff"
+        and entry.actor_id is not None
+        and entry.actor_id in emails
+    }
+
+
 def actor_labels(entries: Iterable[HasActor]) -> dict[UUID, str]:
     """What each of these entries calls its actor, by the entry's id: a
-    staff member's email, an agent's name, and `system` for the system
+    staff member's label, an agent's name, and `system` for the system
     actor. The audit log and the trail of an agent's run both name an actor
     by this, and by nothing else.
 
@@ -169,11 +277,9 @@ def actor_labels(entries: Iterable[HasActor]) -> dict[UUID, str]:
     entries = list(entries)
     staff_ids = {e.actor_id for e in entries if e.actor_type == "staff" and e.actor_id}
     agent_ids = {e.actor_id for e in entries if e.actor_type == "agent" and e.actor_id}
-    names: dict[UUID, str] = {}
-    if staff_ids:
-        names.update(
-            StaffUser.objects.filter(pk__in=staff_ids).values_list("id", "email")
-        )
+    # The staff are read through `staff_labels`: one statement, and none
+    # for no staff member.
+    names: dict[UUID, str] = dict(staff_labels(staff_ids))
     if agent_ids:
         names.update(Agent.objects.filter(pk__in=agent_ids).values_list("id", "name"))
     return {
@@ -186,7 +292,22 @@ def actor_labels(entries: Iterable[HasActor]) -> dict[UUID, str]:
 
 @router.get("/audit", auth=StaffSessionAuth(), response=AuditPage)
 def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[str, Any]:
-    """The company's audit entries, newest first, one page at a time."""
+    """The company's audit entries, newest first, one page at a time. The
+    filters join by "and", and each is one more condition of the one
+    statement that reads the entries: an association, a command, an
+    outcome, an actor and two days of UTC. The reading reads no clock."""
+    # An id names one actor of a type, so it is asked with the type of a
+    # staff member or of an agent: the system has no id.
+    if params.actor_id is not None and params.actor_type not in ("staff", "agent"):
+        raise ValidationError(
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["query", "actor_id"],
+                    "msg": "actor_id is asked with actor_type staff or agent",
+                }
+            ]
+        )
     entries = AuditEntry.objects.all()
     if params.association_id is not None:
         entries = entries.filter(association_id=params.association_id)
@@ -194,11 +315,25 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
         entries = entries.filter(command_name=params.command_name)
     if params.outcome is not None:
         entries = entries.filter(outcome=params.outcome)
+    if params.actor_type is not None:
+        entries = entries.filter(actor_type=params.actor_type)
+    if params.actor_id is not None:
+        entries = entries.filter(actor_id=params.actor_id)
+    # A day is a day of UTC, from its first moment to its last. No day is
+    # added to: the last moment is the day itself with a time of day, to
+    # the microsecond a stored time has, so the last day of all answers.
+    if params.from_day is not None:
+        entries = entries.filter(occurred_at__gte=_first_moment(params.from_day))
+    if params.to_day is not None:
+        entries = entries.filter(occurred_at__lte=_last_moment(params.to_day))
     page, next_cursor = page_newest_first(
         entries, "occurred_at", params.cursor, params.limit
     )
 
     labels = actor_labels(page)
+    # The addresses are read beside the labels and not through them: one
+    # statement more for a page, whatever its length.
+    emails = actor_emails(page)
     association_names = dict(
         Association.objects.filter(
             pk__in={e.association_id for e in page if e.association_id}
@@ -216,6 +351,7 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
             "actor_type": entry.actor_type,
             "actor_id": entry.actor_id,
             "actor_label": labels[entry.id],
+            "actor_email": emails.get(entry.id),
             "command_name": entry.command_name,
             "payload": entry.payload,
             "outcome": entry.outcome,
@@ -227,6 +363,18 @@ def list_audit(request: StaffRequest, params: Query[AuditListParams]) -> dict[st
         for entry, thing in zip(page, things, strict=True)
     ]
     return {"items": items, "next_cursor": next_cursor}
+
+
+def _first_moment(day: datetime.date) -> datetime.datetime:
+    """The first moment of a day of UTC."""
+    return datetime.datetime.combine(day, datetime.time.min, tzinfo=datetime.UTC)
+
+
+def _last_moment(day: datetime.date) -> datetime.datetime:
+    """The last moment of a day of UTC, 23:59:59.999999. A stored time has
+    six digits of microseconds, so nothing lies between this and the next
+    day."""
+    return datetime.datetime.combine(day, datetime.time.max, tzinfo=datetime.UTC)
 
 
 def _calls(entries: Sequence[AuditEntry]) -> list[Call]:
@@ -271,3 +419,56 @@ def list_audit_commands(request: StaffRequest) -> dict[str, Any]:
     index on the command's name."""
     names = AuditEntry.objects.order_by().values_list("command_name", flat=True)
     return {"items": sorted(names.distinct())}
+
+
+@dataclass(frozen=True)
+class _LoggedActor:
+    """An actor the log holds an entry of, as `actor_labels` reads an
+    entry. Its own id is its place among the actors read and names no row:
+    two actors of different types may hold one `actor_id`."""
+
+    id: UUID
+    actor_type: str
+    actor_id: UUID | None
+
+
+# The order of the three types in the log's actors.
+_ACTOR_TYPE_ORDER = {"staff": 0, "agent": 1, "system": 2}
+
+
+def logged_actors() -> list[dict[str, Any]]:
+    """Each actor that has an entry in the company's log, once, as the
+    log's filter lists them: the staff by label in lower case and then by
+    id, then the agents by name in lower case and then by id, then the
+    system. A label is what `actor_labels` gives the actor.
+
+    Three statements, whatever the log's length: the distinct pairs of
+    `actor_type` and `actor_id` of the company's entries, the staff and
+    the agents. The first is one pass over the company's entries: the log
+    has no index on the actor. The order is worked out here, after the
+    labels are, and no statement sorts by a name."""
+    pairs = AuditEntry.objects.order_by().values_list("actor_type", "actor_id")
+    actors = [
+        _LoggedActor(UUID(int=place), actor_type, actor_id)
+        for place, (actor_type, actor_id) in enumerate(pairs.distinct())
+    ]
+    labels = actor_labels(actors)
+    actors.sort(
+        key=lambda actor: (
+            _ACTOR_TYPE_ORDER[actor.actor_type],
+            labels[actor.id].lower(),
+            str(actor.actor_id or ""),
+        )
+    )
+    return [
+        {"type": actor.actor_type, "id": actor.actor_id, "label": labels[actor.id]}
+        for actor in actors
+    ]
+
+
+@router.get("/audit/actors", auth=StaffSessionAuth(), response=AuditActorsOut)
+def list_audit_actors(request: StaffRequest) -> dict[str, Any]:
+    """The actors the company's log holds an entry of, each once, for the
+    filter of the log's page. It reads, and writes no row and no audit
+    entry."""
+    return {"items": logged_actors()}

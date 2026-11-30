@@ -51,6 +51,7 @@ check:
 	scripts/check_lender_questionnaire.sh
 	scripts/check_board_report.sh
 	scripts/check_vendor_records.sh
+	scripts/check_staff_names.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 	scripts/check_close_desk.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts
@@ -151,6 +152,17 @@ vendor-records: build
 .PHONY: load-vendor-records
 load-vendor-records: build
 	$(COMPOSE) run --rm server uv run manage.py load_vendor_records --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes the names of the world's staff, a made-up name for each staff
+# member but one, beside world.json (docs/specs/n1-names-and-records.md).
+# Calls no model.
+.PHONY: staff-names
+staff-names: build
+	$(COMPOSE) run --rm server uv run manage.py build_staff_names --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: load-staff-names
+load-staff-names: build
+	$(COMPOSE) run --rm server uv run manage.py load_staff_names --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds

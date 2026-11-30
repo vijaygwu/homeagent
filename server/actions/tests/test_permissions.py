@@ -96,6 +96,9 @@ SYSTEM_ACTOR_FILES = {
     # The vendors' records: the step that loads the world's vendor
     # records, which records each one as the system actor.
     "world/vendor_records_load.py",
+    # The staff's names: the step that loads the names of the world's
+    # staff, which sets each one as the system actor.
+    "world/staff_names_load.py",
 }
 
 
@@ -103,7 +106,8 @@ def test_system_actor_is_built_only_by_the_loader_and_tests() -> None:
     """`Actor.system(` appears in no file under server/ outside
     world/loader.py, world/replay.py, agents/invoice.py, world/documents_load.py,
     agents/questionnaire.py, agents/report.py, agents/close.py,
-    world/vendor_records_load.py and tests/ folders."""
+    world/vendor_records_load.py, world/staff_names_load.py and tests/
+    folders."""
     call = re.compile(r"Actor\s*\.\s*system\s*\(")
     offenders = []
     scanned = 0

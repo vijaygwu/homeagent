@@ -16,6 +16,8 @@ def _expected_user(two_companies: TwoCompanies) -> dict[str, object]:
     return {
         "id": str(a.admin_id),
         "email": a.admin_email,
+        "name": None,
+        "label": a.admin_email,
         "role": "admin",
         "company": {"id": str(a.id), "name": a.name},
     }

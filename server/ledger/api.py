@@ -1339,7 +1339,7 @@ class AccountEntryOut(Schema):
     # One of the two is zero.
     debit_cents: int
     credit_cents: int
-    # What the audit log calls the entry's actor: a staff member's email,
+    # What the audit log calls the entry's actor: a staff member's label,
     # an agent's name, `system`.
     posted_by: str
 

@@ -8,10 +8,16 @@ A packet is answered as it was saved. `content` is typed with the response
 types of the four statements, since a packet of `content_version` 1 holds
 what those statements return today, and with types of its own for the other
 four keys.
+
+Who made a packet is read when the packet is opened, and is sent by the
+one rule of a person's label (docs/specs/n1-names-and-records.md): the
+maker's name where one is set and the email where none is. The packet's
+own row holds the maker's id and nothing of what the maker was called, and
+what its content saved of a person, the reconciler's email among it, is
+answered as it was saved.
 """
 
 import datetime
-from collections.abc import Iterable
 from typing import Any, Literal
 from uuid import UUID
 
@@ -19,15 +25,14 @@ from django.db.models import BooleanField, ExpressionWrapper, Q
 from ninja import Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
-from accounts.models import StaffUser
 from agents.api import report_run_outcome
 from agents.models import BoardReportDraft
-from audit.api import iso_utc
+from audit import api as audit_api
+from audit.api import ActorOut, iso_utc
 from ledger.api import (
     MAX_SAFE_CENTS,
     AssociationRef,
     BankAccountRef,
-    BillActorOut,
     CodeAndNameOut,
     DetailOut,
     ReconciliationStateOut,
@@ -65,9 +70,9 @@ class BoardPacketItemOut(Schema):
     has_note: bool
     # ISO 8601 in UTC with six microsecond digits.
     made_at: str
-    # The email is a staff member's; null for an agent and for the system
-    # actor.
-    made_by: BillActorOut
+    # The label is a staff member's, read when the list is asked; null for
+    # an agent and for the system actor.
+    made_by: ActorOut
 
 
 class BoardPacketList(Schema):
@@ -200,30 +205,25 @@ class BoardPacketOut(Schema):
     # Plain text, as the maker wrote it; null when there is none.
     note: str | None
     made_at: str
-    made_by: BillActorOut
+    # The maker's label of the day the packet is opened.
+    made_by: ActorOut
     content: PacketContentOut
 
 
 # --- The endpoints -------------------------------------------------------------
 
 
-def _staff_emails(staff_ids: Iterable[UUID]) -> dict[UUID, str]:
-    """The email of each of these staff members, by id."""
-    return dict(
-        StaffUser.objects.filter(pk__in=set(staff_ids)).values_list("id", "email")
-    )
-
-
 def _maker(
-    made_by_type: str, made_by_id: UUID | None, emails: dict[UUID, str]
+    made_by_type: str, made_by_id: UUID | None, labels: dict[UUID, str]
 ) -> dict[str, Any]:
-    """Who made a packet, as `by` of the reconciliation endpoint is
-    written: the email is a staff member's, and null for an agent and for
-    the system actor."""
-    email = None
+    """Who made a packet, as an `ActorOut`: the label is a staff member's,
+    and null for an agent, for the system actor and for a staff member
+    whose row is gone. An id is looked up as a staff member's only where
+    the packet's row says its maker is one."""
+    label = None
     if made_by_type == "staff" and made_by_id is not None:
-        email = emails.get(made_by_id)
-    return {"type": made_by_type, "id": made_by_id, "email": email}
+        label = labels.get(made_by_id)
+    return {"type": made_by_type, "id": made_by_id, "label": label}
 
 
 def _month(first_day: datetime.date, last_day: datetime.date) -> dict[str, Any]:
@@ -269,8 +269,14 @@ def list_board_packets(
             "made_by_id",
         )
     )
-    emails = _staff_emails(
-        made_by_id for *_, made_by_id in rows if made_by_id is not None
+    # The makers' labels, by the one rule of a person's label, reached
+    # through its module when the list is asked: one statement for the
+    # staff members among the makers, however many they are, and none
+    # where no staff member made a packet.
+    labels = audit_api.staff_labels(
+        made_by_id
+        for *_, made_by_type, made_by_id in rows
+        if made_by_type == "staff" and made_by_id is not None
     )
     items = [
         {
@@ -279,7 +285,7 @@ def list_board_packets(
             "version": version,
             "has_note": has_note,
             "made_at": iso_utc(made_at),
-            "made_by": _maker(made_by_type, made_by_id, emails),
+            "made_by": _maker(made_by_type, made_by_id, labels),
         }
         for (
             packet_id,
@@ -349,7 +355,14 @@ def board_packet(
         .values_list("id", "version")[0]
     )
     period = packet.period
-    emails = _staff_emails([] if packet.made_by_id is None else [packet.made_by_id])
+    # The maker's label is read when the packet is opened, by the one rule
+    # of a person's label: the packet's row holds the maker's id and
+    # nothing of what the maker was called.
+    labels = audit_api.staff_labels(
+        [packet.made_by_id]
+        if packet.made_by_type == "staff" and packet.made_by_id is not None
+        else []
+    )
     return Status(
         200,
         {
@@ -370,7 +383,7 @@ def board_packet(
             "content_version": packet.content_version,
             "note": packet.note,
             "made_at": iso_utc(packet.created_at),
-            "made_by": _maker(packet.made_by_type, packet.made_by_id, emails),
+            "made_by": _maker(packet.made_by_type, packet.made_by_id, labels),
             "content": packet.content,
         },
     )

@@ -36,11 +36,12 @@ from world.tests.test_load_demo import expected_steps
 from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 
 # The steps a hosted copy had run before this piece, and the list's length:
-# this piece's two, and after them the one of the questionnaire with a
-# return-by day (docs/specs/w1-when-it-is-due.md). Written out here, not
-# taken from the code.
+# this piece's two, after them the one of the questionnaire with a
+# return-by day (docs/specs/w1-when-it-is-due.md), and after it the two of
+# the staff's names (docs/specs/n1-names-and-records.md). Written out
+# here, not taken from the code.
 BEFORE = 59
-ALL = 62
+ALL = 64
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -95,11 +96,13 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
     vendors' records at its next load, since the two steps come after;
     fails_when=the two steps are missing, stand before the close desk's
     four or anywhere but directly after them, as the 60th and the 61st,
-    one of the 59 before them is changed, moved or renumbered, or the
-    second writes no report;
+    one of the 59 before them is changed, moved or renumbered, the second
+    writes no report, or the two of the staff's names are not the list's
+    last;
     no_claim=the list alone: the test below runs it. The one step after
     the two, of the questionnaire with a return-by day, is held by
-    agents/tests/test_return_by_demo.py.
+    agents/tests/test_return_by_demo.py, and the two of the staff's names
+    after it by world/tests/test_staff_names_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -107,12 +110,18 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The two after the 59, and before the one step that follows them.
+    # The two after the 59, and before the three steps that follow them:
+    # the one of the questionnaire with a return-by day, and after it the
+    # two of the staff's names, which are the list's last.
     assert lines[BEFORE : BEFORE + 2] == [
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 1
+    assert len(lines[BEFORE + 2 :]) == 3
+    assert lines[BEFORE + 3 :] == [
+        ("build_staff_names", ["--dir", str(folder)], None),
+        ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
+    ]
     assert REPORT_FILE == "vendor-records-report.json"
     # The 59 before them are as they were, the close desk's four the 56th
     # to the 59th.
@@ -167,18 +176,24 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
     # 2. The next release: the whole list on that database. The 59 are
     # found there, but for the matchings; the two steps execute one
     # command for each line of the file the first of them wrote, and the
-    # step after them one more, its questionnaire.
+    # step after them one more, its questionnaire, and the two of the
+    # staff's names after it one for each line of theirs.
     ran = load_demo(folder)
     lines: list[Json] = [
         json.loads(line)
         for line in (folder / VENDOR_RECORDS_FILE).read_bytes().splitlines()
     ]
     assert len(lines) > 90
-    assert gained(ran) == MATCHINGS + len(lines) + RETURN_BY
+    names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
+    assert names > 0
+    assert gained(ran) == MATCHINGS + len(lines) + RETURN_BY + names
     said = ran.output.splitlines()
-    assert said[-4:-2] == [
+    assert said[-6:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
+        f"load_demo: step 63 (build_staff_names) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_staff_names) of {ALL}: --dir {folder}",
     ]
     report = read_json(folder / REPORT_FILE)
     assert (report["commands_issued"], report["commands_executed"]) == (
