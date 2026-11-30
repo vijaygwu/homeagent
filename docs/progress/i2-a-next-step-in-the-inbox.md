@@ -348,7 +348,25 @@ The tests are named by their file and their name; `by_hand` is `agents/tests/tes
 
 ## The gates
 
-The two gates from a clean state are run on the commit that holds this sentence, and their results are written here when they end.
+GATES-FINAL
+
+### The first gates, on `f63b5b3`
+
+From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed, on 2026-11-29, by `var/i2_gates.sh`, which runs the seven lines in order and stops at the first that fails:
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 1 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 47 |
+| `make up` | 0 | 19 |
+| `make check` | 0 | 1,432 |
+| `make check-prod` | 0 | 216 |
+| `make down` | 0 | 4 |
+
+`server tests: 2374 collected, 2343 passed side by side, 31 passed one after another`. Vitest: 799 passed in 48 files. Playwright: 77 passed in `web/e2e/`, 1 in `web/e2e-close/`, 1 in `web/e2e-inbox/`. Seventy-one photographs in `var/look/`. `make check-prod` printed the four readings as wanted, took the agents' app back and forward, read `{'inbound_email': (3, 8), 'invoice_coding': (3, 15), 'proposal': (11, 11)}` both times and said "the emails, the codings and the proposals read the same before and after the migration". Ruff did not fail on its cache.
+
+**What these gates showed that the run before them had not.** Photograph `70` was taken before the three counts beside the side links had arrived, so its side navigation held no count, where the same photograph of the run before held all three. Nothing failed: no test compares pictures. The other photographs of `zz-look.spec.ts` that show the counts wait for them, and the new test did not. It now does, before each of its four photographs (`6b1d686`), and the gates were run again from the first.
 
 **Before the gates**, while the browser file was written, the lines of `make check` were run by hand in its order (`var/i2_by_hand.sh`), on `7ffe8ae`: `server tests: 2373 collected, 2342 passed side by side, 31 passed one after another`; Vitest 799 passed in 48 files; of the 77 browser tests of `web/e2e/` 75 passed and two failed, the new test of the photographs and the last test, which counts them. The new test looked for a field of the form by its label's exact text, which holds the choices of a list as well; nothing of the product was at fault. With the field found by its role and its name (`385672d`) the file passed, 18 of 18, and then the close desk's file and the inbox's own file passed, each on its first run.
 
