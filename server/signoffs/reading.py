@@ -19,7 +19,7 @@ Which row of a packet's or of a sheet's records stands is asked of
 
 import datetime
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from ninja import Schema
@@ -27,7 +27,10 @@ from ninja import Schema
 from audit import api as audit_api
 from audit.api import ActorOut, iso_utc
 from ledger.models import VendorPayment
+from signoffs import standing
 from signoffs.models import (
+    PacketDelivery,
+    PacketRatification,
     ReconciliationReview,
 )
 
@@ -49,6 +52,25 @@ class ReconciliationReviewOut(Schema):
     # the reviewer made. Worked out when the reading is asked and stored
     # nowhere; null where there is no review.
     reviewer_payments: int | None
+
+
+class PacketDeliveryOut(Schema):
+    id: UUID
+    given_on: datetime.date
+    method: Literal["email", "meeting", "portal", "paper"]
+    # As a person typed it. A page shows it as text.
+    given_to: str
+    recorded_by: ActorOut
+    # When the row was stored, written as a packet's `made_at` is. No order
+    # comes from it.
+    recorded_at: str
+
+
+class PacketRatificationOut(Schema):
+    id: UUID
+    ratified_on: datetime.date
+    recorded_by: ActorOut
+    recorded_at: str
 
 
 def _staff(staff_id: UUID, labels: dict[UUID, str]) -> dict[str, Any]:
@@ -128,3 +150,48 @@ def reconciliation_review(
         "reviewed_by": _staff(reviewer_id, labels),
         "reviewer_payments": payments,
     }
+
+
+def packet_records(packet_ids: Iterable[UUID]) -> dict[UUID, dict[str, Any]]:
+    """For each of these packets its `deliveries` and its `ratifications`,
+    each list with the row recorded last first, so that the first one
+    stands; both empty for a packet with none.
+
+    At most three statements, the same number for one packet and for
+    thirty: one for the deliveries, one for the ratifications, one for the
+    labels of those who recorded them."""
+    ids = list(packet_ids)
+    records: dict[UUID, dict[str, Any]] = {
+        packet_id: {"deliveries": [], "ratifications": []} for packet_id in ids
+    }
+    if not ids:
+        return records
+    deliveries = list(PacketDelivery.objects.filter(packet_id__in=ids))
+    ratifications = list(PacketRatification.objects.filter(packet_id__in=ids))
+    labels = _labels(
+        {row.recorded_by_id for row in deliveries}
+        | {row.recorded_by_id for row in ratifications}
+    )
+    # The rows of all the packets, the row recorded last first: each
+    # packet's own rows then stand in that order in its list.
+    for delivery in standing.recorded_last_first(deliveries):
+        records[delivery.packet_id]["deliveries"].append(
+            {
+                "id": delivery.id,
+                "given_on": delivery.given_on,
+                "method": delivery.method,
+                "given_to": delivery.given_to,
+                "recorded_by": _staff(delivery.recorded_by_id, labels),
+                "recorded_at": iso_utc(delivery.created_at),
+            }
+        )
+    for ratification in standing.recorded_last_first(ratifications):
+        records[ratification.packet_id]["ratifications"].append(
+            {
+                "id": ratification.id,
+                "ratified_on": ratification.ratified_on,
+                "recorded_by": _staff(ratification.recorded_by_id, labels),
+                "recorded_at": iso_utc(ratification.created_at),
+            }
+        )
+    return records

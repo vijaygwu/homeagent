@@ -47,6 +47,8 @@ from ledger.statements_api import (
     StatementVendorOut,
 )
 from packets.models import BoardPacket
+from signoffs import reading as signoffs_reading
+from signoffs.reading import PacketDeliveryOut, PacketRatificationOut
 from tenancy.models import Association
 
 router = Router()
@@ -73,6 +75,13 @@ class BoardPacketItemOut(Schema):
     # The label is a staff member's, read when the list is asked; null for
     # an agent and for the system actor.
     made_by: ActorOut
+    # What people recorded of this version
+    # (docs/specs/r1-who-checked-and-what-was-sent.md): that it was given
+    # to the board, and that the board's review of it was ratified. In each
+    # list the row recorded last is first, and stands. One packet's own
+    # reading holds neither.
+    deliveries: list[PacketDeliveryOut]
+    ratifications: list[PacketRatificationOut]
 
 
 class BoardPacketList(Schema):
@@ -278,6 +287,9 @@ def list_board_packets(
         for *_, made_by_type, made_by_id in rows
         if made_by_type == "staff" and made_by_id is not None
     )
+    # What was recorded of each packet, as given and as ratified: at most
+    # three statements, whatever the number of the packets.
+    records = signoffs_reading.packet_records(row[0] for row in rows)
     items = [
         {
             "id": packet_id,
@@ -286,6 +298,7 @@ def list_board_packets(
             "has_note": has_note,
             "made_at": iso_utc(made_at),
             "made_by": _maker(made_by_type, made_by_id, labels),
+            **records[packet_id],
         }
         for (
             packet_id,

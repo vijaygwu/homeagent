@@ -644,6 +644,26 @@ def _make_board_packet(call: Call, rows: _Rows) -> Thing:
     )
 
 
+def _a_packet(call: Call, rows: _Rows) -> Thing:
+    """The packet the payload names, read: its month and its version
+    (docs/specs/r1-who-checked-and-what-was-sent.md). A record that a
+    packet was given and one that its review was ratified both name the
+    packet, and are told apart by their phrase."""
+    packet_id = _id(call.payload, "board_packet_id")
+    packet = rows.row("packet", packet_id)
+    if packet is None:
+        return Thing("packet")
+    _, association_id, version, first_day = packet
+    return Thing(
+        "packet",
+        period=_month_of(first_day),
+        version=version,
+        target=Target(
+            "board-packet", association_id=association_id, packet_id=packet_id
+        ),
+    )
+
+
 def _log_board_report_draft(call: Call, rows: _Rows) -> Thing:
     period = _month(call.payload, "period")
     association_id = _association_of(call, rows)
@@ -866,6 +886,8 @@ RULES: dict[str, Rule] = {
     "adopt_budget": _adopt_budget,
     "close_fiscal_year": _close_fiscal_year,
     "make_board_packet": _make_board_packet,
+    "record_packet_given": _a_packet,
+    "record_packet_ratified": _a_packet,
     "log_board_report_draft": _log_board_report_draft,
     "log_close_preparation": _log_close_preparation,
     "receive_lender_questionnaire": _receive_lender_questionnaire,
