@@ -8,11 +8,11 @@ Every place of this file that waits for a part that had not finished when it was
 
 TO COME: the last word, once the browser files have run, the migration's breaks are made and the two gates have ended.
 
-As this was written, on 2026-11-29: the server and the screens are built and committed. The whole of the server's tests passed once on the tree at `9a2aaba`, before the test of N1-11 was added: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`. The whole of the screens ended clean on `fc1837d`: Biome no finding in 156 files, `tsc --noEmit` nothing, Vitest 872 passed in 50 files. The new browser file and the photographs' test are written and have not run in a browser. Of the ninety-four deliberate breaks, 7 to 36, 46 to 94 and both halves of 18 are made and recorded; 1 to 6, 37 to 45 are to come. Neither gate has run. Nothing is pushed and nothing is merged.
+As this was written, on 2026-11-29: the server and the screens are built and committed. The whole of the server's tests passed once on the tree at `9a2aaba`, before the test of N1-11 was added: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`. The whole of the screens ended clean on `fc1837d`: Biome no finding in 156 files, `tsc --noEmit` nothing, Vitest 872 passed in 50 files. The new browser file and the photographs' test are written and have not run in a browser. Of the ninety-four deliberate breaks, 7 to 43 and 45 to 94, with both halves of 18, are made and recorded; 1 to 6 and 44 are to come. Neither gate has run. Nothing is pushed and nothing is merged.
 
 ## Stops, first
 
-No part stopped. Each of the twelve parts that have ended said "None" under its stops: the name and its command (S1a), the world's names (S4), the browser files that were there (E1), the shell and the Staff page (W1), the Audit log's readings (A), the agents' labels and records (G), the Audit log's page (W2), the cards and the pages that show a person (W3), what was left of the screens (W4), the test of N1-11 (S5), and the four parts of breaks that have ended (B1, B3, BW1, BW2).
+No part stopped. Each of the fifteen parts that have ended said "None" under its stops: the name and its command (S1a), the world's names (S4), the browser files that were there (E1), the shell and the Staff page (W1), the Audit log's readings (A), the agents' labels and records (G), the Audit log's page (W2), the cards and the pages that show a person (W3), what was left of the screens (W4), the test of N1-11 (S5), and the five parts of breaks that have ended (B1, B2, B3, BW1, BW2).
 
 - **The job's rule 6** (`i2` built otherwise): nothing to stop for. The person of a handling is read in `server/agents/api.py`, in the reading of one email and in the last step of a run, as the spec took it. `server/agents/handling.py` is not changed.
 - **The job's rule 7** (the class of characters): nothing to stop for. The class of the migration and the code refuse the same characters, on the Python the server runs (3.13.18, Unicode 15.1.0) and on the database the gate builds, character by character.
@@ -411,12 +411,12 @@ From the job's rules, and how the parts worked:
 21. **No formatter wrote a file.** `ruff format --diff` and Biome's check were read and each place brought to the formatter's form by hand.
 22. **Throwaway files that are in no commit.** Under `var/n1/`: scripts that count statements, read the table, run a copy's tests, and the sample as `main` has it, the last written by `git show … >`. In the tree, for the length of one command each: a twelve-line shim `server/audit/tests/a_counts_note.py` (A), and `server/agents/tests/test_zz_g_debug.py`, written five times by a shell heredoc and removed in the same command each time (G). A full world was generated under `var/n1/world-full/` to work the hash out; `var/world/` was not touched by it.
 23. **Throwaway breaks in the worktree, as checks of new tests**, each for seconds, each restored with the Edit tool, the file's diff empty after it: 84, 86 and 94 (W1); 78, 79 and 80 (W3); 68, 82 and 90 (W4); and 32, 33, 34, 35 and 37 in `server/agents/api.py`, `server/accounts/api.py`, `server/audit/things.py` and `server/packets/api.py` (S5), while no other part ran the server's tests on those files. Every one of them was made again in a copy by the part whose break it is, and that is its record.
-24. **Breaks changed files this piece does not change, in copies alone**: `server/accounts/bootstrap.py` (27), `server/agents/close.py` (11), `web/src/csv.ts` (64 as worded), `BillActorOut` of `server/ledger/api.py` and the packets' content (39, 40: TO COME from B2's notes). None is of the founder's folders. For breaks 15, 16 and the second run of 18, one or two assertions of a copy's test were put aside for one run, to see the assertion behind them fail; the copy's test was put back, and the worktree's was never changed.
+24. **Breaks changed files this piece does not change, in copies alone**: `server/accounts/bootstrap.py` (27), `server/agents/close.py` (11), `web/src/csv.ts` (64 as worded), `BillActorOut` of `server/ledger/api.py` (39) and `server/packets/commands/make_board_packet.py` (40). None is of the founder's folders. Break 41 used a name made up for it, "Corin Aldous", in the copy alone. A strengthened test was brought into a copy with `cp`, twice (36, 64); no tracked file was written by a shell command. For breaks 15, 16 and the second run of 18, one or two assertions of a copy's test were put aside for one run, to see the assertion behind them fail; the copy's test was put back, and the worktree's was never changed.
 25. **G's two steps are one commit** (`e7bf8de`), where its brief asked for each step committed before the next.
 26. **The numbers "before" were not counted on `main`'s code.** Other parts stood in the tree, so `main`'s files were not put in the place of this branch's. The log's list is counted both ways in its own test; the runs' and one email's numbers before are `i2`'s own table.
 27. **S4 looked for another part's marker with a shell loop** of at most three minutes at a time, nine times.
 
-TO COME: the deviations of B2 (breaks 37 to 45), of the migration's breaks, of E2's runs and of the gates.
+TO COME: the deviations of the migration's breaks, of E2's runs and of the gates.
 
 ## Statements of the readings
 
@@ -494,14 +494,14 @@ TO COME: the same check on the gates' commit, and the last clause of N1-46, whic
 
 All ninety-four of the spec's list, one at a time, each restored. Where a break has a server's half and a screens' half, both are made, apart. The breaks of B1, B2, B3, BW1 and BW2 were made in copies of the tracked tree under `var/`, mounted in the place of the tree, and after each the copy's file compared equal to the worktree's.
 
-TO COME: the count, once 1 to 6 and 37 to 45 are made.
+So far eighty-seven are made: 7 to 43 and 45 to 94, with both halves of 18. Eighty-six were caught at once by a test their criterion names. One, 36, was not. One more, 64, was caught as worded and not in a second form, made in the piece's own page. Each of the two got a stronger test and was made again. TO COME: the count, once 1 to 6 and 44 are made.
 
 **Breaks no test caught at first**, each with what was strengthened, in a new test or a new assertion only:
 
 - **36, the reader of the staff in `things.py` asking once for each row.** The pages N1-14's test counted hold entries of `create_unit` alone, whose things read no staff member, so forty tests of five files passed. `test_the_number_of_statements_does_not_grow` now reads the twenty entries of `set_staff_name` its own calls leave, a page of two and a page of all twenty, and holds the two to one number of statements and to as many that name `staff_user` (`140dd2e`). Made again, it fails: `assert 29 == 11`.
 - **64, in the piece's own page.** As worded, a text written as it came, the break stands in `web/src/csv.ts`, the one place that writes the apostrophe; made there in a copy, the test of N1-31 and two tests of `csv.test.ts` caught it. Its nearest form in this piece's code, a page that takes the apostrophe off what the writer wrote before handing it over, was caught by no test: the test of N1-31 writes the bytes itself, and the page tests that hold the handed bytes had no entry with such a text. `web/src/pages/reportCsv.test.tsx` gained "the file the page hands over holds a text a sheet would run with its apostrophe" (`62a6eff`). Made again, it fails where the handed bytes hold `+1 Elm` for `'+1 Elm`.
 
-TO COME: any break of 1 to 6 and 37 to 45 that no test caught at first.
+TO COME: any break of 1 to 6 and 44 that no test caught at first.
 
 **Breaks that could not be made as worded**, with the nearest one that was:
 
@@ -515,6 +515,10 @@ TO COME: any break of 1 to 6 and 37 to 45 that no test caught at first.
 - **7, 9, 18, 19, 21 and the first half of 93** show in `test_name_guards.py` as `failed`, `internal_error`: the command let the name through and the database threw it back. Each but 21 is also caught by an assertion of the code's own answer in another file; 21 is caught only by the guards' test.
 - **93, second half**, as worded fails on the count of the class's ranges, 30 where 31 is held, before the sweep; with the escape of an unassigned character written in its place the sweep itself fails on U+16FE4.
 - **26** is caught by `accounts/tests/test_registry.py` and not by the test of every command in `work/tests/test_things.py`, whose one person still holds the name it set.
+- **37** needs the reading to call the bound `staff_label` itself. A reading that takes `staff_labels` or `actor_labels` by its name at load is no break: each finds `staff_label` in its own module when it runs, as the spec says.
+- **38** fails first where the staff's statement holds `ORDER BY`, before the test reaches the labels turned round.
+- **39** was made with a default: as a required name it would fail every answer of the type, the bills' among them, and would not show what the break's sentence says, a saved packet answering a key it did not save.
+- **43** fails first at the line `verify_staff_names` itself prints, which counts the members with no name, before the test names the member the file gives none.
 - **48** is about the server's own zone, and no test runs a session in another zone; the catch is the statement's text, which must hold the day's two moments as values and no `current_date`.
 - **52** in its plainest form fails on the named person's address before the test reaches the function put in the place of `actor_labels`; a second form passes everything before and fails exactly there.
 - **65** fails at the missing line, after the test's own wait, and so does not reach the assertion that no file was handed over.
@@ -567,15 +571,15 @@ The tests are named by their file and a short name: `names` is `server/accounts/
 | 34 | the runs' list keeps its own statement of emails | every, step 1, the three names of the list's `detail`; no other test |
 | 35 | the thing of `assign_staff` left with the email | every, step 1, both names of `assign_staff`; registry |
 | 36 | the reader of the staff in `things.py` asks once for each id | no test at first; then filters `test_the_number_of_statements_does_not_grow`, strengthened: `29 == 11` |
-| 37 | TO COME: a reading that binds `staff_label` when its file is loaded | TO COME |
-| 38 | TO COME: `GET /api/staff` put in order by the stored name in its statement | TO COME |
-| 39 | TO COME: `label` added to `BillActorOut` | TO COME |
-| 40 | TO COME: the maker's label saved into a packet's content | TO COME |
-| 41 | TO COME: a name given to `staff-readonly` in the table | TO COME |
-| 42 | TO COME: the load setting names as the admin | TO COME |
-| 43 | TO COME: `verify_staff_names` that does not look at the member with no name | TO COME |
+| 37 | a reading that binds `staff_label` when its file is loaded and calls the bound name itself, made in three readings, one at a time: the signed-in person's (`server/accounts/api.py`), the packets' (`server/packets/api.py`), the agents' (`server/agents/api.py`) | every, step 3, each time: the two names of the signed-in person; the two of the packets; eight of the agents' readings. Also staff `test_the_staffs_reading_lists_who_can_sign_in` and packets `test_a_makers_label_is_read_when_the_packet_is_opened` |
+| 38 | `staff_members` ordered by `name`, `email` in its statement, the sort by label taken out | filters `test_the_number_of_statements_does_not_grow`: the staff's statement holds `ORDER BY`; staff `test_the_staffs_reading_lists_who_can_sign_in`: the person with no name stood last; staff `test_the_staffs_reading_reads` |
+| 39 | `BillActorOut` of `server/ledger/api.py` gains `label`, with a default, in the copy | packets `test_a_makers_label_is_read_when_the_packet_is_opened`: `content` answered is not what is stored, each `reconciliation.by` held `label`; the existing `test_saved_packet_reads_back_equal`; every, where `by` of a bill held one key more |
+| 40 | `make_board_packet` saves the maker's label into the content, in the copy | packets, the same test: the stored content holds a key the answer does not; the existing `test_saved_packet_reads_back_equal`, and two tests of `packets/tests/test_commands.py` that write the content's keys out |
+| 41 | a name given to `staff-readonly` in `STAFF_NAMES` | `world/tests/test_staff_names.py`, four of its five tests, the pinned hash among them; the setup of two more |
+| 42 | the load sets the names as the world's admin | load `test_the_names_load_and_verify`: the actors of the entries the load wrote. `actions/tests/test_permissions.py` passed: it holds which files may build the system actor, not that this one does |
+| 43 | `verify_staff_names` passes over a staff member whose key has no line | load `test_verify_staff_names_sees_each_difference`; `test_staff_names_demo.py::test_the_demo_gains_the_names_and_leaves_them_to_its_visitors`: two problems where the visitor's three are held |
 | 44 | TO COME: the script put after the browser files | TO COME |
-| 45 | TO COME: the two steps put before the vendor records' | TO COME |
+| 45 | the two steps put before the vendor records' in `DEMO_STEPS` | `test_staff_names_demo.py`, both tests; `test_vendor_records_demo.py`, both; `test_load_demo.py` at four places. `test_hosting_procedure.py` passed: the document quotes a number, which did not change |
 | 46 | the actor's filter compares the id alone | filters `test_the_log_by_actor`: an agent's id asked as a staff member's gave two entries |
 | 47 | `to_day` read as the day's first moment | filters `test_the_log_by_day`; also two more |
 | 48 | the days reached by arithmetic on `CURRENT_DATE`, the stored time cast to a day in the session's zone; the reading still answers | filters `test_the_log_by_day`: the statement does not hold the day's first moment as a value |
@@ -675,7 +679,7 @@ On this branch `zz-look.spec.ts` writes seventy-five photographs, `01` to `27`, 
 - **The mount of a copy at `/repo`** was checked once for each part, by `/repo/var` being absent, and not again for each run.
 - **Nothing had been seen in a browser** when this was written: no page of this piece, at any width or on paper, and no file saved by a real browser. TO COME: E2's runs, in Chromium, at two sizes of window.
 - **The look**: TO COME. At some widths between a telephone's and a wide window's the grid of the cards holds three in a row and the fourth alone under them; it was not seen.
-- TO COME: what B2, the migration's breaks, E2 and the gates did not verify.
+- TO COME: what the migration's breaks, E2 and the gates did not verify.
 
 ## Findings of `main` met on the way
 
