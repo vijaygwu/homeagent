@@ -32,9 +32,11 @@ SECOND = "assoc-002"
 THIRD = "assoc-003"
 LENDER = "Larkmoor Home Loans"
 # The demo's steps: the 55 through the two drafted reports, the four of
-# the month at the close desk after them, whose agent has no run here, and
-# the two of the vendors' records after those, which no agent runs.
-ALL = 61
+# the month at the close desk after them, whose agent has no run here, the
+# two of the vendors' records after those, which no agent runs, and the
+# one of the questionnaire with a return-by day last, which nothing
+# drafts: it leaves no run.
+ALL = 62
 RUNS = "/api/agent-runs"
 QUEUE = "/api/work/queue"
 
