@@ -4,7 +4,11 @@ Spec: `docs/specs/n1-names-and-records.md`. Branch: `n1-names-and-records`, cut 
 
 ## Where it stands
 
-Built, on 2026-11-29; the gates ended on 2026-11-30. Every acceptance criterion N1-1 to N1-46 is shown by the test it names, but for the last clause of N1-46, which is no test: it is the founder's session's to read from the branch's diff, and what the diff shows of it is under "Nothing else changed". The ninety-four deliberate breaks were made, one at a time, and seen caught; two were not caught at first, 36 and a second form of 64, and each got a stronger test and was made again. From a clean state `make check` and `make check-prod` exit 0 on `d6693bb`; the commits after it change this file alone. Nothing is pushed and nothing is merged. The join with `w1` is still to come: it is made when the founder's session says that `w1` is on `main`, and the gates are then run again. No part stopped; what is the founder's to look at first is said next.
+Built, on 2026-11-29, and joined with `w1` on 2026-11-30. `main`, at `7b82f18`, which holds `w1`, was merged into this branch as `362321c`, a merge commit with two parents and no rebase, and joined by the spec's list. From a clean state `make check` and `make check-prod` exit 0 on `362321c`; the commits after it change this file and the log of choices alone. Nothing is pushed, and nothing is merged into `main`.
+
+Every acceptance criterion N1-1 to N1-46 is shown by the test it names, on the joined branch as before it, but for the last clause of N1-46, which is no test: it is the founder's session's to read from the branch's diff, and what the diff shows of it is under "Nothing else changed". The ninety-four deliberate breaks were made before the join, one at a time, and seen caught; two were not caught at first, 36 and a second form of 64, and each got a stronger test and was made again. No break was made again on the joined tree. No part stopped; what is the founder's to look at first is said next.
+
+This file was written before the join and brought to it. The numbers of this branch alone, 63 steps of the demo, seventy-five screens, fifteen files named `zz-…`, stand where the build before the join is told; the section "The join" tells what each became, and "Proposed text for `CLAUDE.md`" is fitted to the file as the joined branch has it. The first gates, on `d6693bb`, are told under "The gates", and the gates after the join under "The join".
 
 ## Stops, first
 
@@ -24,9 +28,12 @@ What is no stop and is still the founder's to look at first:
 3. **Break 64 as worded stands in `web/src/csv.ts`**, which this piece does not change; it was made there in a copy and caught, and its nearest form in the piece's own page was caught by no test at first.
 4. **One thing outside the ninety-four**, which B3 saw: a statement added to every page of the log's list alike is seen by no test. It is under "Deliberate breaks".
 5. **A finding of the build, repaired.** On a telephone the Staff page was wider than the window once the world's names were loaded: the words of the table's fourth heading, hidden from sight, were held by no ancestor and stood past the window's edge. One rule more in this piece's own part of the style sheet holds them to their cell, and this piece's one new test of the style sheet holds the rule. It is under "The browser's runs".
-6. **A finding of `main`, measured and not repaired**: `web/e2e/portal.spec.ts:171` failed once in nine runs. It is under "Findings of `main` met on the way".
+6. **A finding of `main`, measured and not repaired by this build**: `web/e2e/portal.spec.ts:171` failed once in nine runs. The founder's session has since repaired it on `main`. It is under "Findings of `main` met on the way".
+7. **The join changed one file `w1` built**, `server/agents/tests/test_return_by_demo.py`, `w1`'s own test of its step, which held the demo to 62 steps and its step to be the list's last. It is in no list of this piece's spec. The coordinator's message asks for every count of the demo's steps at 64, so it was brought, as `w1` brought `v2`'s test. It is under "The join".
+8. **A sentence `main` gained with `w1` asks more of a migration than this build did.** Inbox rule 10 of `CLAUDE.md` now ends: "A migration is shown on loaded data in its own build, on the builder's development database, with the rows beside it hashed before and after." This piece's migration was taken back and applied again on an empty `staff_user`, before that sentence was on `main`, and no row was hashed. It is under "Not verified after the join".
+9. **The lines outside rule 4's places stand as made**, by the founder's session's word, as the coordinator's message gave it to the builder. The join's own lines are added to that table.
 
-The gates stopped nothing: all seven lines exit 0, no test failed side by side and none was run again, no container was killed, and ruff did not fail on its cache after the clean.
+The gates stopped nothing, before the join and after it: all seven lines exit 0 both times, no test failed side by side and none was run again, no container was killed, and ruff did not fail on its cache after the clean. The two parts that joined the merge, JS outside `web/` and JW under it, each said "None" under its stops.
 
 ## How the build was made
 
@@ -48,6 +55,8 @@ By copies of the builder's session, each given one part and the files of that pa
 | BW1, BW2 | the screens' breaks 53 to 69 with the screens' half of 18; 78 to 91 and 94 |
 | M | the migration's breaks 1 to 6, each in the migration's text in a copy, with the test database built from the copy |
 | E2 | the new browser file, the photographs, the browser's runs, break 44, the two measurements |
+| D | this file and the log of choices, from the parts' notes and the tree, and the closed lists held against the branch |
+| JS, JW | the join with `w1`, while the merge stood open: everything outside `web/`, and everything under it |
 
 ## Steps
 
@@ -107,9 +116,11 @@ Each is a commit of the branch, oldest first.
 | `bd38256` | `web/src/styles.css`, one rule more for the Staff table's hidden heading, and `web/src/styles.test.ts`, this piece's new test brought to it |
 | `29c4147` | `web/e2e/zz-names-and-records.spec.ts`: a run's own address, and the form's field in the window |
 | `1b45be8` | `web/e2e/zz-names-and-records.spec.ts`: the address in the log's file held to the text under the label of its row |
-| `d6693bb` | this file and the log of choices: the browser's runs. The gates ran on this commit |
+| `d6693bb` | this file and the log of choices: the browser's runs. The first gates ran on this commit |
+| `de07379` | this file: the first gates |
+| `362321c` | the merge of `main` at `7b82f18`, which holds `w1`, into this branch: two parents, `de07379` and `7b82f18`, and no rebase. Twenty files were in conflict and were joined while the merge stood open; the two generated files were made again by `make types` and equalled the text merge. The gates after the join ran on this commit |
 
-The commits after `d6693bb` change this file alone: they record the gates.
+The commits after `362321c` change this file and the log of choices alone: they record the join.
 
 ## The acceptance criteria
 
@@ -177,7 +188,7 @@ The job's rule 12, thing by thing, with the test that shows each, or that the sp
 
 ## Edits to existing tests
 
-Lines are the files' as they stand on this branch at `1b45be8`, each read from the branch's own diff against `10021f4`, and read again after the browser's part, which moved lines in `web/src/styles.test.ts` alone among the files of these tables. The letters are rule 4's: (a) an answer's shape, `label` where `email` stood, or a signed-in person who now has a label; (b) a route for one of this piece's readings that a page now asks; (c) one command, one link, one route or two steps more; (d) a label of the world, which is now a name; (e) one name more of an entry of the log or of a thing, where a test writes one out whole.
+Lines in the three tables below are the files' as they stood on this branch at `1b45be8`, before the join, each read from the branch's own diff against `10021f4`, and read again after the browser's part, which moved lines in `web/src/styles.test.ts` alone among the files of these tables. The merge of `main` moved lines in every file `w1` also changed, and the join changed some of the counts below once more. Where each of this piece's lines stands on the joined branch, at `362321c`, is in one table under "The join", read from the joined branch's diff against `main`; what each line is and why stands here. The letters are rule 4's: (a) an answer's shape, `label` where `email` stood, or a signed-in person who now has a label; (b) a route for one of this piece's readings that a page now asks; (c) one command, one link, one route or two steps more; (d) a label of the world, which is now a name; (e) one name more of an entry of the log or of a thing, where a test writes one out whole.
 
 ### The server's tests
 
@@ -367,6 +378,22 @@ Every line a part changed or added in an existing test, or in an existing browse
 
 No assertion was taken out or made looser, no test was skipped, and no test was deleted. Two tests' names changed, each at a place rule 4 names, for a number in it: "eight links" is "nine links" in `web/e2e/zz-work.spec.ts:309`, and "the two filters" is "the five filters" in `web/src/pages/AuditLog.test.tsx:286`.
 
+**The founder's session's word on the lines above**, as the coordinator's message gave it to the builder at the join: they stand as made. Import lines for new tests, `saveFile` put aside, constants and helpers that serve a named edit or a new test, comments, the ninth stub and the helper's imports are what the rule is for.
+
+**The lines the join moved or added**, in existing tests, beyond rule 4's own places. Lines are the files' at `362321c`. Every other count the join moved is at a place rule 4 names, in a test that counts the demo's steps or the commands, and is under "The join".
+
+| File | Line | What, and why | Which kind |
+|---|---|---|---|
+| `server/world/tests/test_load_demo.py` | `:66`, `:858-859` | a constant more, `RETURN_BY_STEPS = 62`, and two counts where one stood, `len(lines[VENDOR_STEPS:RETURN_BY_STEPS]) == 1` and `len(lines[RETURN_BY_STEPS:]) == 2`, for `main`'s one count of what follows the vendors' records and this branch's one of what follows the close desk's four, so that both pieces' counts hold | first, with a constant that serves it |
+| `server/world/tests/test_vendor_records_demo.py` | `:120-124` | `main`'s `len(lines[BEFORE + 2 :]) == 1` is `== 3`, and this piece's two steps are held as `lines[BEFORE + 3 :]` | first |
+| `server/agents/tests/test_return_by_demo.py` | `:50-52`, `:54`, `:132`, `:136-143`, `:151-153`, `:164-167`, `:222-224`, `:226-228`, `:230`, `:233` | `w1`'s own test of its step, which is in no list of this piece's spec. `ALL = 64` for 62; the test `test_the_step_is_the_demos_last` is named `test_the_step_follows_the_61_and_stands_before_the_staffs_names`, as `w1` renamed `v2`'s test when its step came after `v2`'s two; the step is read at its place, `DEMO_STEPS[BEFORE]`, and not as the list's last, with one assertion more that it is the step and one that two steps follow it; the whole load's sum gains the names' commands, counted from the file's lines; the step's line is read at `said[-4]` and says "step 62". It was in no conflict and would have failed when run | first for its counts; the test's name, where it reads its step and three comments are neither: they follow from the step no longer being the last |
+| `server/agents/tests/test_close_demo.py:74`, `test_lender_demo.py:77`, `test_report_demo.py:63` | one line each | one word of `w1`'s comment above `RETURN_BY = 1`, "the list's 62nd step" for "the list's last step" | neither: a comment's word |
+| `web/src/pages/AuditLog.test.tsx` | `:522` | the `fails_when` comment's "56 phrases": `w1` had brought that comment to 55, and this piece had left it | first, in a comment |
+| `web/src/words.test.tsx` | `:116` | the `fails_when` comment's "any one of the 56 commands" | first, in a comment |
+| `web/src/commands.test.ts` | `:335` | the comment "those 52 and those four" | first, in a comment |
+
+With the join three tests' names differ from `main`'s: the two above, and `w1`'s `test_the_step_is_the_demos_last`. No assertion of `w1`'s was taken out or made looser: each count that moved is one this piece's two steps add to, and the renamed test holds what it held, for the step's new place.
+
 ## Where the spec's lines were found otherwise
 
 1. **`AGENT_NAME` of `server/agents/invoice.py`** stands at `:66`, where the spec says `:60`. The other three are where the spec says.
@@ -406,7 +433,7 @@ From the spec:
 10. **The test of the limit in `AuditLog.test.tsx` has a timeout of its own**, 60 seconds, written beside it with its reason. It took under a second.
 11. **The reading of one email that a person finished sends one statement more than on `main`**, since the person is read through `staff_labels` and no longer by a join.
 12. **The lines outside rule 4's places**, in their table above, and the two assertions where one stood in the inbox's browser file.
-13. **The proposed text for `CLAUDE.md` says `--steps 61`** where the spec's says `--steps 62`: on this branch, before the join with `w1`.
+13. **Before the join the proposed text for `CLAUDE.md` said `--steps 61`** where the spec's says `--steps 62`; on the joined branch it says `--steps 62`, as the spec does.
 
 From the job's rules, and how the parts worked:
 
@@ -436,6 +463,18 @@ From the job's rules, and how the parts worked:
 35. **The session's working folder changed to another checkout while the build ran.** Nothing was read or run there: every command began with `cd /Users/vraghavan/homeagent-n1 &&`, and every file was named by its whole path under that folder.
 36. **The gates were run by a helper**, `var/n1/gates.sh`, not tracked, which runs the seven lines in order, writes each line's exit and seconds, and stops at the first that fails.
 37. **To read the last clause of N1-46**, the two versions of `web/openapi.json`, `10021f4`'s and the branch's, were compared with `jq` on the host, type by type. It reads the two files and runs nothing of the project.
+
+Of the join:
+
+38. **The merge was joined by two copies of the session while it stood open**, one outside `web/` and one under it, each staging what it joined and committing nothing; the builder made the one merge commit.
+39. **Two blocks were moved with the Edit tool**, by taking the lines out and writing them again, since the file tools move nothing: this piece's test in `web/e2e/zz-look.spec.ts`, below `w1`'s, and `w1`'s test in `web/src/styles.test.ts`, out of this piece's and whole after it. Each was then held to its side by `diff`, byte for byte.
+40. **Where both pieces added a test at a file's end, this piece's stands before `w1`'s** in four files of the screens, which is the order the merge left; in `zz-look.spec.ts` `w1`'s stands first, as the spec asks.
+41. **One group of assertions more in `web/src/names.test.ts`** than the spec's sentence on the join asks: the narrower hold on the questionnaires' page.
+42. **One file `w1` built was changed**, `server/agents/tests/test_return_by_demo.py`, and one word of `w1`'s comment in three tests, as the table of the join's lines says.
+43. **Scratch copies under `var/n1/`**, not tracked: both sides of `styles.test.ts` and lists of paths, written by `git show … >`, to compare against; and the schema exported once to a throwaway file.
+44. **`scripts/test_db.sh 4` was run twice more**, by the part that joined the server; and the lines of `make check` after `make test` were run once by hand on the joined tree before the gates.
+45. **The first gates' record was kept under another name**, `var/n1/gates_before_join.txt`, when the gates ran again.
+46. **The session's working folder was the main checkout** while the join was written down. Nothing was read or run there.
 
 ## Statements of the readings
 
@@ -514,7 +553,9 @@ By the branch's own diff against `10021f4`, at `1b45be8`: 109 paths, 29 new and 
 
 The gates ran on `d6693bb`, whose diff against `1b45be8` holds this file and the log of choices and nothing else, so the check above is the check of the gates' commit.
 
-**The last clause of N1-46** is no test and is the founder's session's to read from the branch's diff at the merge. What the diff shows, as far as this build read it:
+**On the joined branch, against `main` at `7b82f18`**, at `362321c`: 110 paths, 29 new and 81 changed. They are the 109 of before the join and one more, `server/agents/tests/test_return_by_demo.py`, `w1`'s own test, which is in none of this piece's lists and which the join brought to 64 steps. Under `server/actions/`, `server/tenancy/`, `db/`, every `migrations/` folder and `server/ledger/` the joined branch differs from `main` in the same four files and no other. It holds no changed line against `main` in the two package files and the two lock files, in `web/src/csv.ts`, `download.ts`, `pages/DownloadCsv.tsx`, `csv.test.ts`, `look.test.tsx`, `work.test.ts`, `closeDeskFiles.test.ts`, `inboxFiles.test.ts`, in `web/e2e/zz-waits-first.spec.ts`, `smoke.spec.ts`, `portal.spec.ts`, `web/e2e-close/`, in `w1`'s `web/e2e/zz-due.spec.ts`, `zz-due-file.ts`, `scripts/check_return_by.sh` and `server/ledger/due.py`, in `server/conftest.py`, `server/tenancy/`, `server/accounts/bootstrap.py`, the world's generator, parameters and loader, `server/homeagent/`, a Compose file or a `Dockerfile`, in `CLAUDE.md` or in any spec. No file is deleted or renamed, no `skip`, `xfail` or `serial` mark is added, and three tests' names differ from `main`'s, as the table of the join's lines says.
+
+**The last clause of N1-46** is no test and is the founder's session's to read from the branch's diff at the merge. What follows was read before the join, against `10021f4`. It was read once more on the joined branch, against `main` at `7b82f18`, the same way: of the 216 types of `main`'s schema whose name ends `Payload` or `Result` or begins `Command_`, `w1`'s among them, not one differs on the joined branch, compared whole; the 51 paths under `/api/commands/` that `main` has are equal to themselves; and the types gone, new and changed are the same as below. The two generated files were made again by `make types` at the join, and the joined gate held them to their committed copies. What the diff shows, as far as this build read it:
 
 - **`web/src/api/commands.typecheck.ts`** holds the two calls of `set_staff_name`: `git diff 10021f4 HEAD` of that file is 19 lines added and none taken out. One line of the head comment; one call with the payload `{ staff_user_id: id, name: "Dana Whitcombe" }`, whose result's `name` is read as `string | null | undefined`; one call with the payload `{ staff_user_id: id }` under `// @ts-expect-error name is required, and is a text or null`; and the value read in what the function returns.
 - **No command that existed has a field more or fewer in `web/openapi.json`.** Of the 212 types of the schema at `10021f4` whose name ends `Payload` or `Result` or begins `Command_`, not one differs from itself on the branch, compared whole. The fifty paths under `/api/commands/` that existed are equal to themselves, compared whole; the branch has one more, `/api/commands/set_staff_name`, with `SetStaffNamePayload`, `SetStaffNameResult` and its body's and its answer's types.
@@ -847,17 +888,223 @@ What would be looked at again by eye, none of it repaired:
 - **The look** was judged from the photographs, by E2, in Chromium, at two sizes of window; what would be looked at again is under "The photographs".
 - **Under break 57 the assertion added to the browser's test of the file was not tried.**
 - **Which name the database stored under a migration's break** is not always in the test's output. For break 1, that it is the first name of the test's loop that holds `@` follows from the loop's order and from the break, which leaves every other rule of the check as it was. For breaks 2, 5 and 6 the guards' test fails with no name in its message, and which of its cases was stored is read from the break; for break 4 the message names the case. Breaks 1 to 6 were run against `accounts/tests` alone, 52 tests.
-- **The join with `w1`** is not made, and nothing of this file was run on a tree that holds `w1`. It is made when the founder's session says that `w1` is on `main`; the gates are then run again, and the numbers this file gives for this branch alone move as "What the join with `w1` will need" says.
+- **What was not verified after the join with `w1`** is under "The join": no deliberate break was made again on the joined tree, and the migration was not shown on loaded data, as a sentence `main` gained with `w1` now asks.
 
 ## Findings of `main` met on the way
 
 - **A test of the screens that timed out once under load.** `web/src/pages/InvoiceInboxNextStep.test.tsx:885`, `i2`'s "every refusal of the ledger's command is said in words, and the form stays as it was filled", timed out once at Vitest's 5,000 ms (5,023 ms) in W1's first whole run, while two `tools` containers ran pytest beside it, this project's and the sibling's. Run alone at once after, the file passed and that test took 2,222 ms. It passed in every whole run after. It draws no code this piece changed. Not repaired.
-- **A browser test that asks for a heading by a name another heading holds.** `web/e2e/portal.spec.ts:171`, in the helper `openOwners` of "a manager invites two owners, who set a password and read their balance" (`:333`): `await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();` failed once with a strict-mode violation, the name resolving to two elements, the `h2` "Taylor Homeowners Association" of the header above the tabs and the `h1` "Owners". The name is not asked with `exact`, and "Homeowners" holds "owners": the line passes while the header has not yet drawn the association's name, and fails once it has. It is a race between the page's title and the header's one reading, of the kind the job's rule 17 names. Measured: in the whole runs of `web/e2e/` it passed twice and failed once, in the third run, while a second build ran on this laptop; alone, six times, each from the copy of the database put back, it passed six times, in 3.7 to 4.3 seconds each, with no violation. So once in nine runs before the gates, and only inside a whole run; in the gate's own run it passed. This piece does not touch the file. Not repaired.
+- **A browser test that asks for a heading by a name another heading holds.** `web/e2e/portal.spec.ts:171`, in the helper `openOwners` of "a manager invites two owners, who set a password and read their balance" (`:333`): `await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();` failed once with a strict-mode violation, the name resolving to two elements, the `h2` "Taylor Homeowners Association" of the header above the tabs and the `h1` "Owners". The name is not asked with `exact`, and "Homeowners" holds "owners": the line passes while the header has not yet drawn the association's name, and fails once it has. It is a race between the page's title and the header's one reading, of the kind the job's rule 17 names. Measured: in the whole runs of `web/e2e/` it passed twice and failed once, in the third run, while a second build ran on this laptop; alone, six times, each from the copy of the database put back, it passed six times, in 3.7 to 4.3 seconds each, with no violation. So once in nine runs before the gates, and only inside a whole run; in the gate's own run it passed. This piece does not touch the file, and this build did not repair it. **Repaired on `main` by the founder's session** (`30bf958`): the heading is found by its exact name at `:171` and at `:360`, and look rule 9 of `CLAUDE.md` now holds a sentence on it. The finding was right. In the joined branch's runs, by hand and in the gates, the file passed.
 - **`actor_labels` keeps the staff and the agents it read in one dictionary by id**, as it did before this piece. An entry whose type is `agent` and whose id is a staff member's, which only a test writes, reads by that person's label when the page also holds an entry of that person, and `agent` when it does not. The same holds for such a pair in the log's actors. An agent's id and a staff member's are never one in the product. The spec says nothing else of `actor_labels` changes, so it was left; `actor_emails` gives such an entry no address, which N1-10 holds, and no test asserts that entry's label.
 
-## What the join with `w1` will need
+## The join
 
-`w1` is to be merged first. This branch then merges `main`, and joins by the spec's list. File by file, from the parts' notes and the spec:
+`main` was at `7b82f18`, which holds `w1`, when it is due, and the record of its merge. On 2026-11-30 the builder merged it into this branch with `git merge --no-ff --no-commit main`, a merge and no rebase, and joined by the spec's list "What the second of the two to merge joins, file by file". Twenty files were in conflict. Two copies of the builder's session joined them while the merge stood open, and committed nothing: JS everything outside `web/`, JW everything under it. The builder ran `make types` between the two, and the two generated files it made equalled the text merge. The merge is one commit, `362321c`, with two parents, `de07379` and `7b82f18`. Against `de07379` it changes 98 files; against `main` the joined branch changes 110 paths, 29 new and 81 changed.
+
+### Each file joined, and how
+
+The twelve in conflict outside `web/`:
+
+| File | How |
+|---|---|
+| `server/world/demo.py` | both: `w1`'s step `seed_lender_return_by` is the 62nd, then `build_staff_names` and `load_staff_names`, the 63rd and the 64th; the docstring names both, `w1`'s first |
+| `server/world/management/commands/load_demo.py` | both, in the docstring and in `help`: `--steps 61` as `w1` wrote it, and one clause more, `--steps 62`, what the demo held before its staff's names |
+| `server/world/tests/test_load_demo.py` | fifteen conflicts, each a count or a list of the last steps: `STEPS = 64`; the expected list ends `seed_lender_return_by`, `build_staff_names`, `load_staff_names`; the refused number is 65; every quoted line says "of 64" |
+| `server/world/tests/test_demo_year_and_packet.py` | `ALL = 64`; the sum of a whole load holds `w1`'s one command and `staff_name_commands(folder)` |
+| `server/world/tests/test_vendor_records_demo.py` | `ALL = 64`; `w1`'s shape of the list's test kept, the count of what follows 3 for 1, and this piece's assertion of its two steps kept as the list's last two; the last lines hold steps 60 to 64 |
+| `server/agents/tests/test_lender_demo.py` | `ALL = 64`; the sum holds both; the step's line stands at `[-13]` and the eleven after it at `[-12:-1]` |
+| `server/agents/tests/test_report_demo.py` | `ALL = 64`; both sums hold both; the two steps' lines at `[-12:-10]`, the nine after at `[-10:-1]` |
+| `server/agents/tests/test_close_demo.py` | `ALL = 64`; the sum holds both; the four steps at `[-10:-6]`, the five after at `[-6:-1]` |
+| `server/agents/tests/test_runs_demo.py` | `ALL = 64`, and the comment names both pieces' steps |
+| `server/agents/api.py` | one conflict, the import line, which holds both pieces' names. No line of code was both's |
+| `scripts/check_prod.sh` | `main`'s whole, with no step that takes the agents' app back, and into it this piece's: the verify line after `verify_vendor_records`, the two readings of the staff with their two wanted values, the condition on the file's nine lines, and the head comment's sentences with the join's numbers |
+| `docs/hosting/railway.md` | "all 64 steps ran" at both places; what the demo gained names `w1`'s one step and then this piece's two; the walk keeps `main`'s lines 15 and 16, and this piece's line is the 17th |
+
+The eight in conflict under `web/`:
+
+| File | How |
+|---|---|
+| `web/src/api/commands.typecheck.ts` | both pieces' two calls and both names in what is returned, `w1`'s first; the head comment names both commands |
+| `web/e2e/zz-rows.spec.ts` | both import lines; the rest merged by text |
+| `web/e2e/zz-look.spec.ts` | both import lines; the head comment says eighty-three screens, sixteen of them on a telephone; `NAMES` runs `72` to `79` and then `80` to `85`; `w1`'s test stands first, whole, and this piece's after it, whole, before the last. This piece's test was moved below `w1`'s with the Edit tool, and held against both sides by `diff`: no line of either is lost |
+| `web/src/states.test.ts` | the words the scan looks for hold `w1`'s "Overdue" and then this piece's seven; both new tests stand at the file's end |
+| `web/src/words.test.tsx` | `w1`'s assertions on its command's phrases kept; each count holds both pieces |
+| `web/src/pills.test.tsx` | both new tests at the file's end; no name declared twice; held against both sides |
+| `web/src/pages/Questionnaires.test.tsx` | both new groups of tests at the file's end; no name declared twice; held against both sides |
+| `web/src/styles.test.ts` | each piece's one new test whole, this piece's and then `w1`'s. The merge had cut the two into six pieces laid through each other; `w1`'s lines were taken out of this piece's test and `w1`'s test written whole after it. Held by `diff`: this piece's block is this branch's to the byte, and `w1`'s is `main`'s to the byte |
+
+Merged by text to one change where two were meant, and brought to both:
+
+| File | Line at `362321c` | What |
+|---|---|---|
+| `server/world/tests/test_load_demo.py` | `:66` | `RETURN_BY_STEPS = 62`, new, beside `VENDOR_STEPS` |
+| | `:71` | `REPORTING` ends `61, 64` for `61, 63` |
+| | `:83-85` | the docstring names `w1`'s one step before this piece's two |
+| | `:265-266`, `:276` | the stub of the names' report reads `counts[64]` and stands at `stubs.during[64]` |
+| | `:490` | `if number == 64:` |
+| | `:858-859` | two counts where one stood, of what follows the vendors' records and of what follows the questionnaire |
+| `scripts/check_prod.sh` | `:218` | "the demo's 63rd and 64th steps", in the comment above the reading |
+| `web/src/commands.test.ts` | `:301`, `:335`, `:337`, `:365`, `:396-398` | 52 registered commands, 56 names, 56 and 56 and 112 phrases. Each piece had raised 50, 54 and 108 by one, one and two, alike, so the merge left 51, 55 and 110 |
+| `web/src/pages/AuditLog.test.tsx` | `:318`, `:522` | 57 choices of **Action**, and the comment's "56 phrases" |
+| `web/src/words.test.tsx` | `:116`, `:119`, `:168`, `:214` | 56 commands, where each side said 55 |
+| | `:266`, `:279` | 112 rows and 112 names as stored |
+| | `:295` | `8 + 57 + 1` choices |
+
+Merged by text, read against both sides, and right as they merged: the `Makefile` (`scripts/check_staff_names.sh` after `scripts/check_vendor_records.sh` and before the first run of the browser; `scripts/check_return_by.sh` the recipe's last line); `server/audit/things.py` (both rules in `RULES`); `server/work/tests/test_things.py` and `support.py`; `server/ledger/api.py` and `server/ledger/tests/test_registry.py`; `server/agents/tests/test_lender_api.py`; `web/src/commands.ts`, `states.ts`, `styles.css`, `pages/Questionnaires.tsx`; `web/src/pages/Bills.test.tsx`, `Vendor.test.tsx`, `Work.test.tsx`; `web/e2e/lender-questionnaire.spec.ts`, `zz-work.spec.ts`, `zz-words.spec.ts` and `web/e2e-inbox/inbox-by-hand.spec.ts`. For each of the shared browser files the joined file differs from `main` by exactly this piece's lines and from this branch by exactly `w1`'s. `web/e2e/zz-names-and-records.spec.ts` was read against `w1`'s browser files and needed nothing.
+
+### Each count the join moved
+
+| What | Before the join, on this branch | On the joined branch |
+|---|---|---|
+| Steps of the demo | 63; this piece's the 62nd and the 63rd | 64; `w1`'s the 62nd, this piece's the 63rd and the 64th |
+| `load_demo --steps`, what the demo held before its staff's names | 61 | 62 |
+| A hosted copy before this piece, in `test_staff_names_demo.py` | the first 61 steps | the first 62 |
+| Registered commands, and names in the table of phrases | 51 and 55 | 52 and 56 |
+| Phrases | 110 | 112 |
+| Choices of **Action**, and of the page's lists together | 56, and `8 + 56 + 1` | 57, and `8 + 57 + 1` |
+| Files named `zz-….spec.ts` under `web/e2e/` | 15 | 16 |
+| Photographs `zz-look.spec.ts` writes, and those on a telephone | 75, and 15 | 83, and 16; `72` to `79` are `w1`'s and stand before this piece's `80` to `85` |
+| Photographs in `var/look/` | 77 | 85 |
+| Tables of `STATES`, in this piece's own new test | 19 | 20, with `w1`'s `due` |
+| Files that may read `email` of a person, in `names.test.ts` | 9 | 10, with `Questionnaires.tsx` for a lender's contact |
+| This piece's line of the walk in `docs/hosting/railway.md` | the 16th | the 17th |
+| Server tests | 2,423 | 2,457; `w1` brought 34 |
+| Vitest | 873 in 50 files | 901 in 51 files; `main` has 827 in 49 |
+| Browser tests of `web/e2e/` | 84 | 90 |
+
+### Four things `main` holds that the spec did not know
+
+Each was taken as `main` has it, by the coordinator's message.
+
+1. **`scripts/check_prod.sh` has no step that takes the agents' app back.** It was taken out on `main` with `w1`, and is not brought back. This piece's verify line and its count stand in `main`'s script as it is.
+2. **`web/e2e/portal.spec.ts` finds the heading "Owners" by its exact name**, at the place this build measured, `:171`, and at `:360`. Repaired on `main`; this build's finding was right. The file is `main`'s to the byte.
+3. **`CLAUDE.md` on `main` holds `w1`'s text**: a section "Due day rules" after "Inbox rules", look rule 9 with a sentence on a heading's exact name, look rule 15, inbox rules 8 and 10 reworded, and the rows of `make check` and `make check-prod`. The proposed text below is fitted to it.
+4. **The `Makefile`'s recipe ends with `scripts/check_return_by.sh`.** This piece's line stands where it stood, before the first run of the browser.
+
+### Of `w1`, what the join changed, and of this piece, what `w1`'s presence changed
+
+Of `w1`: counts of the demo's steps and words the join made false, in tests, and nothing of its code, command, migration, script or page. The one file `w1` built that changed is `server/agents/tests/test_return_by_demo.py`, by 28 lines added and 17 taken out: its count to 64, its step read at its place and not as the list's last, its sum, one test renamed as `w1` renamed `v2`'s, and three comments. And one word of `w1`'s comment in three demo tests. They are in the table "The lines the join moved or added". Under `web/`, nothing of `w1` changed: every file `w1` alone built or changed is `main`'s to the byte.
+
+Of this piece, because `w1` is there:
+
+- The two steps of the names are the 63rd and the 64th, and every number of them moved by one, in `demo.py`'s words, `load_demo.py`'s, the counting tests, `scripts/check_prod.sh` and `docs/hosting/railway.md`.
+- `server/world/tests/test_staff_names_demo.py` holds `BEFORE = 62` and `ALL = 64`: a hosted copy holds the first 62 steps before this piece's two, so `w1`'s step runs in it before the names do, and the line of `build_staff_names` says step 63.
+- `web/src/names.test.ts` lists ten files: `src/pages/Questionnaires.tsx` joins those that may read `email` of a person, for a lender's contact, who is no staff member. In its place among the pages that name no address stands a narrower hold, new: that page reads `.email` once, of `contact`, binds the form's own field once, and reads who finalized by `finalized_by.label` and never by `finalized_by.email`.
+- This piece's new test in `web/src/states.test.ts` lists twenty tables of `STATES`.
+- No page, no style rule and no other test of this piece changed.
+
+### Where this piece's lines stand on the joined branch
+
+Every existing test, browser file and the type check's file that this piece or the join changed, with the lines that differ from `main`, read from `git diff -U0 7b82f18 362321c`. "(new)" marks a block of new tests. What each line is and why is in the tables under "Edits to existing tests" and in the tables of this section.
+
+| File | Lines at `362321c` |
+|---|---|
+| `server/accounts/tests/test_signin.py` | `:19-20` |
+| `server/actions/tests/test_permissions.py` | `:99-101`, `:109-110` |
+| `server/agents/tests/test_close_demo.py` | `:59-61`, `:63`, `:74`, `:178-181`, `:185-187`, `:189`, `:194`, `:197-199`, `:203` |
+| `server/agents/tests/test_lender_api.py` | `:446`, `:531`, `:543` |
+| `server/agents/tests/test_lender_demo.py` | `:58-61`, `:64`, `:77`, `:336-338`, `:342-344`, `:349-350`, `:353`, `:362-364` |
+| `server/agents/tests/test_report_demo.py` | `:49-51`, `:54`, `:63`, `:251-253`, `:257-260`, `:263-264`, `:266`, `:276`, `:283-285`, `:288`, `:415-416`, `:418-419`, `:426` |
+| `server/agents/tests/test_return_by_demo.py` | `:50-52`, `:54`, `:132`, `:136-143`, `:151-153`, `:164-167`, `:222-224`, `:226-228`, `:230`, `:233` |
+| `server/agents/tests/test_runs_demo.py` | `:36-40`, `:321` |
+| `server/agents/tests/test_runs_kinds.py` | `:894` |
+| `server/audit/tests/test_audit_api.py` | `:47`, `:164`, `:177` |
+| `server/ledger/tests/test_registry.py` | `:135`, `:146` |
+| `server/packets/tests/test_api.py` | `:17`, `:20-27`, `:44`, `:142`, `:196`, `:257`, `:290-291`, `:312`, `:317`, `:322`, `:328`, `:337`, `:352`, `:906-1149` (new) |
+| `server/work/tests/support.py` | `:150` |
+| `server/work/tests/test_things.py` | `:419`, `:442`, `:880-888` |
+| `server/world/tests/test_demo_year_and_packet.py` | `:69-70`, `:72`, `:201-209`, `:268-270`, `:281` |
+| `server/world/tests/test_load_demo.py` | `:50`, `:56-59`, `:66`, `:69-71`, `:82-85`, `:162-164`, `:225-227`, `:262-270`, `:276`, `:348-354`, `:452`, `:490-491`, `:834-836`, `:852-853`, `:858-859`, `:879`, `:882`, `:925`, `:927`, `:929`, `:934-935`, `:937`, `:943`, `:949`, `:955-956`, `:993`, `:1030`, `:1036-1037`, `:1047-1050`, `:1084` |
+| `server/world/tests/test_vendor_records_demo.py` | `:39-42`, `:44`, `:99-101`, `:104-105`, `:113-115`, `:120-124`, `:179-180`, `:187-189`, `:191`, `:194-196` |
+| `web/e2e-inbox/inbox-by-hand.spec.ts` | `:3`, `:258`, `:297`, `:426`, `:451-454`, `:471-476` |
+| `web/e2e/board-packet.spec.ts` | `:3`, `:238-242`, `:397-399` |
+| `web/e2e/board-report.spec.ts` | `:3`, `:194-198`, `:224` |
+| `web/e2e/lender-questionnaire.spec.ts` | `:3`, `:180` |
+| `web/e2e/zz-look.spec.ts` | `:4`, `:17-19`, `:48-51`, `:148-153`, `:508-510`, `:1033`, `:1768`, `:2339-2476` (new) |
+| `web/e2e/zz-navigation.spec.ts` | `:2`, `:29`, `:40`, `:103` |
+| `web/e2e/zz-rows.spec.ts` | `:4`, `:33`, `:540`, `:550`, `:563` |
+| `web/e2e/zz-small-window.spec.ts` | `:2`, `:29`, `:47`, `:63`, `:73`, `:183`, `:195`, `:203`, `:232-235`, `:323` |
+| `web/e2e/zz-words.spec.ts` | `:2`, `:542-544` |
+| `web/e2e/zz-work.spec.ts` | `:2`, `:10-14`, `:256-258`, `:270-271`, `:310-311`, `:313`, `:333`, `:335`, `:346`, `:381`, `:464-466`, `:469-471`, `:485`, `:528-530`, `:536` |
+| `web/src/App.test.tsx` | `:116-117`, `:169-246` (new) |
+| `web/src/api/commands.typecheck.ts` | `:14`, `:1242-1258`, `:1300` |
+| `web/src/commands.test.ts` | `:265-269`, `:301`, `:335`, `:337`, `:365`, `:396-398` |
+| `web/src/pages/AgentRuns.test.tsx` | `:37-41`, `:176`, `:186`, `:241`, `:265`, `:584`, `:591`, `:608`, `:624`, `:633`, `:733`, `:1676`, `:1745`, `:2004`, `:2169`, `:2224-2828` (new) |
+| `web/src/pages/AuditLog.test.tsx` | `:1`, `:3`, `:8-23`, `:136`, `:185-190`, `:192-194`, `:198-200`, `:205-210`, `:237`, `:259`, `:273`, `:285-287`, `:290`, `:318`, `:329`, `:375`, `:474`, `:522`, `:527`, `:598`, `:754`, `:878`, `:945`, `:1008`, `:1030`, `:1063`, `:1097`, `:1137-2246` (new) |
+| `web/src/pages/Bills.test.tsx` | `:61` |
+| `web/src/pages/BoardPacket.test.tsx` | `:16`, `:581`, `:613`, `:1140`, `:1142`, `:1145`, `:1148`, `:1154-1177`, `:1183-1305` (new) |
+| `web/src/pages/BoardPackets.test.tsx` | `:34`, `:76-77`, `:101`, `:106`, `:108`, `:2571-2624` (new) |
+| `web/src/pages/BoardReports.test.tsx` | `:195-196` |
+| `web/src/pages/CloseDesk.test.tsx` | `:212-213` |
+| `web/src/pages/InvoiceInbox.test.tsx` | `:36` |
+| `web/src/pages/Owners.test.tsx` | `:52` |
+| `web/src/pages/Questionnaires.test.tsx` | `:150`, `:221`, `:1248`, `:1802`, `:2749-2790` (new) |
+| `web/src/pages/Today.test.tsx` | `:418`, `:420`, `:441` |
+| `web/src/pages/TrialBalance.test.tsx` | `:1341-1375` (new) |
+| `web/src/pages/Vendor.test.tsx` | `:855-856` |
+| `web/src/pages/Work.test.tsx` | `:775`, `:791` |
+| `web/src/pages/ledgerSheets.test.tsx` | `:931-974` (new) |
+| `web/src/pages/reportCsv.test.tsx` | `:9`, `:12`, `:27-28`, `:36-37`, `:43`, `:58-72`, `:1500-2041` (new) |
+| `web/src/pills.test.tsx` | `:632-633`, `:1202-1429` (new) |
+| `web/src/shell/Shell.test.tsx` | `:59`, `:69`, `:84`, `:138`, `:183`, `:216`, `:244`, `:481`, `:569`, `:583`, `:609`, `:965`, `:979`, `:989`, `:1047`, `:1054`, `:1081`, `:1114`, `:1119`, `:1156`, `:1272`, `:1474-1683` (new) |
+| `web/src/states.test.ts` | `:389`, `:557-649` (new) |
+| `web/src/styles.test.ts` | `:2221-2562` (new) |
+| `web/src/test/helpers.tsx` | `:15-18` |
+| `web/src/things.test.tsx` | `:393-559` (new) |
+| `web/src/words.test.tsx` | `:116`, `:119`, `:168`, `:214`, `:260-261`, `:266`, `:279`, `:295`, `:600`, `:1229-1230`, `:1261-1263`, `:1493`, `:1505`, `:2079-2503` (new) |
+
+### What was run on the joined tree before the gates
+
+- By JS, on the open merge: `scripts/test_db.sh 4`, 64 tables, since `w1` brought one; ruff and mypy on 545 files, clean; `makemigrations --check --dry-run`, "No changes detected"; the sixteen files the join touched, 171 passed; and the whole of the server's tests, `server tests: 2457 collected, 2426 passed side by side, 31 passed one after another`, none failed side by side and none run again.
+- By JW, with the types regenerated: Biome on 160 files, no finding; `tsc --noEmit`, nothing; Vitest 901 passed in 51 files.
+- By the builder, once, the lines of `make check` after `make test`, by hand, on the joined tree: every script exit 0, `scripts/check_staff_names.sh` with nine commands executed and then nine replayed; 90 passed in `web/e2e/`; the close desk's file, 1 passed; the inbox's file, 1 passed; `scripts/check_return_by.sh` exit 0.
+
+### The gates after the join
+
+On `362321c`, from a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed before and after, by the same helper. Started 2026-11-30 01:28:08, ended 01:58:09. The commits after `362321c` change this file and the log of choices alone.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 35 |
+| `make up` | 0 | 19 |
+| `make check` | 0 | 1,535 |
+| `make check-prod` | 0 | 205 |
+| `make down` | 0 | 4 |
+
+`make check`:
+
+- `ruff check`: "All checks passed!"; 545 files already formatted; mypy: no issues found in 545 source files.
+- `server tests: 2457 collected, 2426 passed side by side, 31 passed one after another`, with 4 workers, in 949 seconds. No test failed side by side, and none was run again.
+- Biome: 160 files checked, no fix applied. Vitest: 901 passed in 51 files.
+- The scripts in the recipe's order: the seven from `scripts/check_full_world.sh` to `scripts/check_vendor_records.sh`, then `scripts/check_staff_names.sh`, which printed "issued 9 commands, executed 9, replayed 0", "9 staff members have their names in the database as written, and 1 have none", then "executed 0, replayed 9" and the same line; then the browser; the close desk's two scripts with its file between them; the inbox's file; and last `scripts/check_return_by.sh`.
+- Playwright: 90 passed in `web/e2e/` in 2.0 minutes, 1 in `web/e2e-close/`, 1 in `web/e2e-inbox/`.
+- Eighty-five photographs in `var/look/`: eighty-three by `zz-look.spec.ts`, `01` to `27` and `30` to `85`, and the close desk's `28` and `29`.
+
+`make check-prod`:
+
+- "Applying accounts.0003_staff_name... OK".
+- The three loads each said "all 64 steps ran", and the company gained 26,495 audit entries, then 28, then 0: one more than before the join in the first load, `w1`'s one command.
+- `verify_staff_names --expect-replay`: "9 staff members have their names in the database as written, and 1 have none".
+- Both lines of the reading of the database hold `'staff members, and those of them with a name': (10, 9), 'the read-only member': [('readonly@example.com', None)]`.
+- No step takes the agents' app back: the log holds no "Unapplying".
+- The probe's lines each said "ok", and the browser's sign-in: 1 passed.
+
+After the last line the stack is down, `docker ps -a` lists no container of `homeagent-n1` or `homeagent-n1-prod`, and the tree is clean.
+
+### Not verified after the join
+
+- **No deliberate break was made again on the joined tree.** The ninety-four were made before the join, on this branch alone. The tests that caught them are in the joined tree, and pass; that each still catches its break beside `w1`'s code was not shown.
+- **`make check-years` and `make check JOBS=1` were not run**, before the join or after it.
+- **The photographs.** The builder's session looked at `80` to `85` of the joined gate's run. For this file `82` and `85` of that run were looked at once more: the Audit log by "Dana Whitcombe", five filters in one row, the two lines, "Download CSV", and each row the name with `manager1@example.com` under it; and the Staff page on a telephone, the row of links at its end with **Staff** marked, the table scrolling inside its card and the page no wider than the window. `w1`'s eight, `72` to `79`, were not looked at by this build: they are `w1`'s.
+- **A migration shown on loaded data.** Inbox rule 10, as `main` now has it with `w1`, ends: "A migration is shown on loaded data in its own build, on the builder's development database, with the rows beside it hashed before and after." This piece's migration was taken back and applied again once, before that sentence was on `main`, on a development database whose `staff_user` held no row, and no row beside it was hashed. `make check-prod` applies it forward on an empty database, before the demo is loaded. So that taking it back and applying it again leaves a loaded company's other rows as they were was not shown; taking it back drops every name, by design.
+- **What the two pieces together could make false in a browser** and Vitest cannot see was shown by the gate's run and by nothing more: `zz-look.spec.ts` took its eighty-three photographs in the order of `NAMES`; the inbox's own file passed with the manager's due day in the log; the Audit log's fields were each found by their label. The cards' counts after `scripts/check_return_by.sh` were not read again: that script takes in a questionnaire with no draft, which is in no count.
+- **`docs/hosting/railway.md`** names no gain for `w1`'s one step in its paragraph on the release that is not like the others, as `main` has it; the join added this piece's two sentences and the number and did not word `w1`'s.
+- **No hosted copy was touched**, and the first release that carries both pieces was not tried on one: `make check-prod` starts from an empty volume.
+
+## What the join was expected to need, as written before it
+
+This section was written before the join, on this branch alone, and is kept as it was: what was then done is under "The join". `w1` is to be merged first. This branch then merges `main`, and joins by the spec's list. File by file, from the parts' notes and the spec:
 
 - **`web/openapi.json`, `web/src/api/schema.d.ts`**: `make types` again.
 - **The demo.** `w1`'s one step is the 62nd, and this piece's two become the 63rd and the 64th; the demo holds 64. The places that move, all in this piece's files:
@@ -889,9 +1136,9 @@ Then the gates again.
 
 ## Proposed text for `CLAUDE.md`
 
-The build did not change `CLAUDE.md`. For the commit that records the merge, fitted to the file as this branch has it at `10021f4`. Every number is this branch's own, before the join with `w1`; what it becomes with `w1` merged first is said beside it.
+The build did not change `CLAUDE.md`. For the commit that records the merge, fitted to the file as the joined branch has it at `362321c`, which is `main`'s at `7b82f18` and holds `w1`'s text. Every number is the joined branch's. Where this proposal differs from the one written before the join is listed at this section's end.
 
-**The paragraph of the specs**, a sentence more, after "…and the form shows the chosen vendor's standing.": "Names, the log as a file and each agent's record are `docs/specs/n1-names-and-records.md`: a staff member's name, shown wherever an email address stood; the Audit log by actor and by day, and as a file; and on the Agents page what became of each agent's proposals."
+**The paragraph of the specs**, a sentence more, after `w1`'s sentence, which ends "…and a mark for what is overdue on the reader's own day.": "Names, the log as a file and each agent's record are `docs/specs/n1-names-and-records.md`: a staff member's name, shown wherever an email address stood; the Audit log by actor and by day, and as a file; and on the Agents page what became of each agent's proposals."
 
 **Two rows of the table of targets**, after the row `make load-vendor-records`:
 
@@ -902,25 +1149,25 @@ The build did not change `CLAUDE.md`. For the commit that records the merge, fit
 
 **The row `make check`:**
 
-- In its first sentence, after "then `scripts/check_vendor_records.sh`,": "then `scripts/check_staff_names.sh`,".
-- After the sentence that ends "…records each through the action layer, and verifies them in the database after a first and a second load, which must execute no command.", on `scripts/check_vendor_records.sh`: "`scripts/check_staff_names.sh` runs after it and before the browser tests, and is given no number either: it writes the staff's names beside the world, which fails unless the file is the pinned one, sets each through the action layer, and verifies them in the database after a first and a second load, which must execute no command."
-- "Last, fifteen files named `zz-…`" for "Last, fourteen files named `zz-…`".
+- In its first sentence, after "then `scripts/check_vendor_records.sh`,": "then `scripts/check_staff_names.sh`,". The list then goes on as the file has it, and ends with `scripts/check_return_by.sh`.
+- After the sentence that ends "…records each through the action layer, and verifies them in the database after a first and a second load, which must execute no command.", on `scripts/check_vendor_records.sh`, and before the sentence that begins "The last script takes in one more lender questionnaire": "`scripts/check_staff_names.sh` runs after it and before the browser tests, and is given no number either: it writes the staff's names beside the world, which fails unless the file is the pinned one, sets each through the action layer, and verifies them in the database after a first and a second load, which must execute no command."
+- "Last, sixteen files named `zz-…`" for "Last, fifteen files named `zz-…`".
 - "follow the nine links of the side navigation" for "follow the eight links of the side navigation".
 - "hold the row of links there to the marked link on five places" for "on four places": the Staff page is the fifth place loaded afresh.
-- "photograph seventy-five screens into `var/look/`" for "photograph sixty-nine screens": eighty-three with `w1`'s eight.
-- To what those files do, before "and read the board of every association": "read the staff of the world by their names and one by an email address, the Audit log by one actor and by a day, take the log away as a file and hold its bytes, and read the four agents' records against what the earlier files did,".
+- "photograph eighty-three screens into `var/look/`" for "photograph seventy-seven screens".
+- To what those files do, after "and read a questionnaire's return-by day and its contact," and before "and read the board of every association": "read the staff of the world by their names and one by an email address, the Audit log by one actor and by a day, take the log away as a file and hold its bytes, and read the four agents' records against what the earlier files did,".
 - To what the stack is left with, at its end: ", and nine of the ten staff named".
-- The gate's own run bears these out: the names' script at its place with the lines the new sentence says, fifteen files named `zz-…`, 84 browser tests in `web/e2e/`, and seventy-five screens by `zz-look.spec.ts`.
+- The joined gate's own run bears these out: the names' script at its place with the lines the new sentence says, sixteen files named `zz-…`, 90 browser tests in `web/e2e/`, and eighty-three screens by `zz-look.spec.ts`.
 
-**The row `make check-prod`:** after ", and the vendors' records with `verify_vendor_records`": ", and the staff's names with `verify_staff_names`"; and to what it reads in the database, after "as many tax forms, certificates and licenses as the file has lines of each kind": ", and that nine staff members hold a name and the read-only member none".
+**The row `make check-prod`:** after ", and the vendors' records with `verify_vendor_records`": ", and the staff's names with `verify_staff_names`"; and to what it reads in the database, after "as many tax forms, certificates and licenses as the file has lines of each kind": ", and that nine staff members hold a name and the read-only member none". The row tells of no step that takes an app's migration back, and this piece adds none.
 
-**The sentence on `load_demo --steps`**, after "and `--steps 59` what it held before it gained its vendors' records": "and `--steps 61` what it held before it gained its staff's names". With `w1` merged first: `--steps 62`.
+**The sentence on `load_demo --steps`**, after "and `--steps 61` what it held before it gained its questionnaire with a return-by day": ", and `--steps 62` what it held before it gained its staff's names".
 
-**A section, "Name rules"**, after "Inbox rules":
+**A section, "Name rules"**, after "Due day rules":
 
 1. A staff member has one name or none, on the staff member's own row. Only `set_staff_name` sets it: an admin for anyone of the company, and each person for themself. `server/accounts/bootstrap.py` still makes a staff member with no name.
 2. A person's label has one rule, `staff_label` of `server/audit/api.py`: the name where one is set, and the email where none is. `staff_labels` reads it for many people with one statement, and `actor_labels` calls it. Whoever sends a staff member to a page sends that label, reached through the module when the reading is asked. No page works a label out, and an order by label is worked out after the labels are.
-3. A staff member's email is sent where a login is the subject: by sign-in, `GET /api/me` and `GET /api/staff`, as the thing of an entry of `create_staff` and of `set_staff_name`, and as `actor_email` of an entry of the Audit log. An entry's `payload` holds what was stored, an address among it for `bootstrap_company` and `create_staff`, and no page shows a payload. A bill's and a reconciliation's `by` still hold an address, in the shape a packet saved, and no page shows it. `BillActorOut` gains no name: it types what a saved packet answers. `web/src/names.test.ts` holds the files of the screens that may read `email` of a person, written out.
+3. A staff member's email is sent where a login is the subject: by sign-in, `GET /api/me` and `GET /api/staff`, as the thing of an entry of `create_staff` and of `set_staff_name`, and as `actor_email` of an entry of the Audit log. An entry's `payload` holds what was stored, an address among it for `bootstrap_company` and `create_staff`, and no page shows a payload. A bill's and a reconciliation's `by` still hold an address, in the shape a packet saved, and no page shows it. `BillActorOut` gains no name: it types what a saved packet answers. `web/src/names.test.ts` holds the files of the screens that may read `email` of a person, written out, the questionnaires' page among them for a lender's contact, who is no staff member.
 4. The log never rests on a name. In the Audit log and in its file an entry of a staff member shows the label and the email address. Everywhere else the label stands alone.
 5. The rules of a name have one place, `server/accounts/names.py`. A name is stored in one form, by `shape_name`: NFKC, no white space at its ends, each run of white space inside it one space, no `@` and no character that is not drawn. Beside it the row holds the name folded by `fold_name`, unique among the company's staff. The folded name is none of `ACTOR_WORDS`, the words a page or the log says of an actor, none of `RUNNER_AGENT_NAMES`, and not the name of an agent of the company, which is brought to the same form by `in_one_form` before it is compared. Whoever adds a word a page says of an actor, or a runner with an agent of its own, adds it there and in a migration's check; tests hold the two tuples to the pages and to the runners.
 6. The database holds what a constraint can: the form, one class of characters that are never stored, the ten words on the folded column and the uniqueness. The class is written in escapes alone, and so are `server/accounts/names.py` and the tests of both; a test holds the class to that module, character by character, and whoever adds a character to one adds it to the other, in a new migration. That the folded column is the fold of the name, and the clash with an agent's name, are the command's alone. Nothing but the command writes a name.
@@ -953,13 +1200,27 @@ The build did not change `CLAUDE.md`. For the commit that records the merge, fit
 
 **Look rule 4**, after "for the counts beside **Work**, **Invoice inbox** and **Lender questionnaires**. Both read.": "The side navigation has nine places. The ninth is **Staff**, which has no count, and the foot of the navigation shows the signed-in person's label."
 
-**Hosting rule 4**, after "then the two commands of `scripts/check_vendor_records.sh`, the vendors' records": ", then the two commands of `scripts/check_staff_names.sh`, the staff's names".
+**Hosting rule 4**, after `w1`'s clause, "then the command of `scripts/check_return_by.sh`, one lender questionnaire with a return-by day and a contact": ", then the two commands of `scripts/check_staff_names.sh`, the staff's names". The steps stand in the demo in that order, the 62nd and then the 63rd and the 64th, though in `make check` the names' script runs before the browser and the questionnaire's last.
 
 Beyond the spec's own proposed text, four things the build would add, each the founder's to take or leave:
 
 - In "Name rules" 6, at its end: "The file tools turn an escape of a backslash, a small u and four digits into the character itself: such a file is written with a stand-in and one replace, and the test of the bytes holds it."
 - In "Inbox rules" 8 or beside it: "The browser files take a staff member's label from `web/e2e/zz-names-file.ts`, which reads the world's two files, and write no name of the world themselves."
-- In "Look rules" 9, at its end: "A card of an agent is a region named by its agent."
+- In "Look rules" 9, at its end, after `w1`'s sentence on a heading's exact name: "A card of an agent is a region named by its agent."
 - In "Look rules" 6, at its end, from the browser's first run: "Words of a table's heading that are hidden from sight are held by their own cell, `position: relative`, or they stand outside the card that scrolls and the page goes sideways where the table is wider than a small window. No page test sees a page's width: a browser file does."
 
-The gates add nothing to this text. It is the founder's session's to take: the build did not change `CLAUDE.md`, and with `w1` merged first the numbers above move as each line says, so the text is fitted once more to `CLAUDE.md` as `main` then has it.
+The gates add nothing to this text. It is the founder's session's to take: the build did not change `CLAUDE.md`.
+
+**Where this proposal differs from the one written before the join:**
+
+1. The sentence of the specs' paragraph stands after `w1`'s sentence, where it stood after `i2`'s.
+2. In the row `make check`: the new sentence on `scripts/check_staff_names.sh` stands before `w1`'s sentence on the last script; "sixteen files named `zz-…`" for the file's "fifteen", where it was "fifteen" for "fourteen"; "eighty-three screens" for the file's "seventy-seven", where it was "seventy-five" for "sixty-nine"; and the clause of what the new file does stands after `w1`'s clause on a questionnaire's return-by day. "Nine links", "five places" and the stack's last words are as they were.
+3. In the row `make check-prod`: the two insertions are as they were; the row no longer tells of a step that takes the agents' app back, so nothing is said of one.
+4. The sentence on `load_demo --steps` gains `--steps 62`, after `w1`'s `--steps 61`, where it gained `--steps 61`.
+5. Hosting rule 4 gains its clause after `w1`'s, where it gained it after the vendors' records'.
+6. The sections "Name rules" and "Audit log rules" stand after "Due day rules", where they stood after "Inbox rules".
+7. Name rule 3's last sentence names the questionnaires' page among the files that may read `email` of a person, for a lender's contact.
+8. The sentence offered for look rule 9 stands after `w1`'s sentence on a heading's exact name.
+9. The demo holds 64 steps and this piece's are the 63rd and the 64th, wherever a number of them is written.
+
+Nothing else of the proposal changed: the ten name rules but for that one sentence, the five rules of the Audit log, packet rule 3, monthly list rule 4, work rules 2 to 6, look rule 4 and the two rows of targets read as before the join.
