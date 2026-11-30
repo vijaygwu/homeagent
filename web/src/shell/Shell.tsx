@@ -22,6 +22,7 @@ import {
   InboxIcon,
   Mark,
   QuestionnairesIcon,
+  StaffIcon,
   TodayIcon,
   VendorsIcon,
   WorkIcon,
@@ -29,7 +30,7 @@ import {
 import { useWaiting, type Waiting } from "./waiting";
 
 /**
- * The eight places of the side navigation, in its order. A place is marked
+ * The nine places of the side navigation, in its order. A place is marked
  * on its own address and on every address under it: the run of an agent is
  * under `/agents`, as the pages of an association are under
  * `/associations`. A vendor belongs to the company and to no association,
@@ -37,7 +38,8 @@ import { useWaiting, type Waiting } from "./waiting";
  *
  * Three places show how many things wait there: `counts` names the figure
  * of the shell's reading that is the place's own, the number its page
- * counts.
+ * counts. The ninth, the staff, counts nothing
+ * (docs/specs/n1-names-and-records.md).
  */
 const PLACES: {
   to: string;
@@ -63,6 +65,7 @@ const PLACES: {
   },
   { to: "/agents", label: "Agents", Icon: AgentsIcon },
   { to: "/audit", label: "Audit log", Icon: AuditIcon },
+  { to: "/staff", label: "Staff", Icon: StaffIcon },
 ];
 
 /**
@@ -153,12 +156,13 @@ export function associationPlace(
 }
 
 export function Shell({
-  email,
+  label,
   onSignOut,
   children,
 }: {
-  /** The email of the staff member who is signed in. */
-  email: string;
+  /** What the staff member who is signed in is called: the name where one
+   * is set and the email where none is, as the server sent it. */
+  label: string;
   onSignOut: () => void;
   /** The page. */
   children: ReactNode;
@@ -272,7 +276,7 @@ export function Shell({
             );
           })}
         </nav>
-        <span className="who">{email}</span>
+        <span className="who">{label}</span>
         <button type="button" onClick={onSignOut}>
           Sign out
         </button>

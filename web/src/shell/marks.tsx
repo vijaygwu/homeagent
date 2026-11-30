@@ -1,4 +1,4 @@
-// The mark of homeagent, the eight icons of the side navigation and the
+// The mark of homeagent, the nine icons of the side navigation and the
 // arrow of a sorted column, drawn here as SVG for this product: no font,
 // image or icon file is used. Each is decoration: it is hidden from
 // assistive technology and holds no text, so a link's or a heading's name
@@ -145,6 +145,18 @@ export function AuditIcon() {
     <Icon>
       <rect x="5.5" y="4.5" width="13" height="15" rx="1.6" />
       <path d="M9 9h6M9 12.5h6M9 16h3.5" />
+    </Icon>
+  );
+}
+
+/** Two people, a head and shoulders each, one behind the other: the
+ * staff. */
+export function StaffIcon() {
+  return (
+    <Icon>
+      <circle cx="9.5" cy="8.5" r="3.2" />
+      <path d="M3.5 19.5v-1.2a4.3 4.3 0 0 1 4.3-4.3h3.4a4.3 4.3 0 0 1 4.3 4.3v1.2" />
+      <path d="M15.6 5.6a3.2 3.2 0 0 1 0 5.8M18 14.4a4.3 4.3 0 0 1 2.5 3.9v1.2" />
     </Icon>
   );
 }
