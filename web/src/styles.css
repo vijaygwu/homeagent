@@ -3150,6 +3150,103 @@ h1 + .run-trigger {
   min-width: 9rem;
 }
 
+/* --- When it is due (docs/specs/w1-when-it-is-due.md) -------------------- */
+
+/* A due day stands in the cell of the day it follows, under it, and a
+   return-by day under the day received: each is a block of its own, so
+   that the cell is no wider than a day in words and no list gains a
+   column. On Work the day an item is due by stands so under the day's
+   place. */
+.day-line {
+  display: block;
+}
+
+/* The second line of the heading of such a column: "Due" under "Invoice
+   date", and "Return by" under "Received". */
+.heading-second {
+  display: block;
+}
+
+/* A bill's terms: quiet words under its due day. They alone may break
+   between their words where their cell keeps the rest on one line: "Net
+   30, the default" is longer than a day in words and its longest word is
+   shorter than one, so the cell asks for no more width than its widest
+   day. */
+span.terms {
+  display: block;
+  font-size: 13px;
+  white-space: normal;
+  color: var(--muted);
+}
+
+/* The mark of what is overdue: a pill in a line of its own under the day
+   it is about, so that it widens nothing. */
+.day-line + .pill,
+.terms + .pill {
+  display: flex;
+  margin-top: 4px;
+}
+
+/* On Work the words before a day and the day each stay whole, and the
+   line may break between the two: the day's cell keeps its width. */
+.work .day-line {
+  white-space: normal;
+}
+
+/* The day a lender asks for the answers by and the lender's contact, in
+   an element of their own on an opened questionnaire: two names with
+   their values, drawn as the head is. It stands outside an answer sheet,
+   and on paper it is not shown. */
+.questionnaire-return {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  padding: 14px 22px;
+  font-size: 14px;
+}
+
+/* Directly under the head it is one list with it to the eye. */
+.questionnaire-head + .questionnaire-return {
+  padding-top: 0;
+}
+
+.questionnaire-return dt {
+  color: var(--muted);
+}
+
+.questionnaire-return dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A contact's name, its email address and its phone number, each on a
+   line of its own. They are text, and the address is no link. */
+.contact-line {
+  display: block;
+}
+
+/* A quiet line of a form: that the next fields are optional, and what an
+   empty field means. */
+.form-note,
+.field-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* What an empty field means stands close under the field it describes,
+   as a vendor's mark does, and takes no room beside it. */
+.bill-fields > .field-note {
+  margin-top: -6px;
+}
+
+/* The due day's own line under the head of an opened email stands close
+   under that head. */
+.inbox-detail > .due-day-line {
+  margin-top: 0;
+}
+
 /* --- Rules that outrank others of their kind ----------------------------- */
 
 /* Each of these names its element more closely than the rules of a page
@@ -3846,6 +3943,13 @@ h1 + .list-note {
   .questionnaires .questionnaire-form,
   .questionnaires .pane-close,
   .questionnaires .print-button {
+    display: none;
+  }
+
+  /* The return-by day and the lender's contact stand outside the sheet
+     and are on no paper (docs/specs/w1-when-it-is-due.md): the sheet
+     prints as it did. */
+  .questionnaires .questionnaire-return {
     display: none;
   }
 

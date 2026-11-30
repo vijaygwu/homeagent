@@ -19,8 +19,9 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { commandPhrase } from "../commands";
 import { dayInWords, monthInWords } from "../dates";
-import { EMAIL, pillClass, RECONCILIATION } from "../states";
+import { dueState, EMAIL, pillClass, RECONCILIATION } from "../states";
 import { amountInWords, BETWEEN, ThingWords } from "../things";
+import { today } from "../today";
 import { KIND_WORDS, type Kind, kindCount, kindOf } from "../work";
 import { ScopeLinks, scopeOf } from "./Today";
 
@@ -158,6 +159,46 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
 }
 
 /**
+ * What a row's third cell, the day's, holds. An item with no `due` is
+ * drawn as it was: the day of the item, and nothing for a line of bills.
+ *
+ * An item that is due by a day (docs/specs/w1-when-it-is-due.md) says so
+ * under that, each part a block of its own: a line of bills "First due"
+ * and the day its first bill is due; the proposal of a questionnaire's
+ * draft the day it was proposed and, under it, "Return by" and the
+ * questionnaire's day; and under either the amber pill
+ * `web/src/states.ts` gives, where the reader's own day `on` is after
+ * that day. An item on Work waits, so the state is asked with `waits`
+ * true. On a line of bills the pill says that the bill due first is
+ * overdue, and no more: the line counts nothing overdue and does not say
+ * whether that day is stored or the default.
+ */
+function DayCell({ kind, item, on }: { kind: Kind; item: Item; on: string }) {
+  const day = item.date === null ? "" : dayInWords(item.date);
+  if (item.due === null || item.due === undefined) {
+    return <>{day}</>;
+  }
+  const line = kind === "bill_to_approve" || kind === "bill_to_pay";
+  const mark = dueState(item.due, on, true);
+  return (
+    <>
+      {day !== "" && (
+        <span className="day-line">
+          <span className="nowrap">{day}</span>
+        </span>
+      )}
+      {/* The words and the day each stay whole, and the line may break
+          between the two: the cell keeps its width. */}
+      <span className="day-line">
+        <span className="nowrap">{line ? "First due" : "Return by"}</span>{" "}
+        <span className="nowrap">{dayInWords(item.due)}</span>
+      </span>
+      {mark !== null && <span className={pillClass(mark)}>{mark.text}</span>}
+    </>
+  );
+}
+
+/**
  * Each item with a key of its own. An item has no id, so the key is what
  * the item says, followed by how many items before it said the same.
  */
@@ -176,6 +217,8 @@ function KindCard({ kind }: { kind: KindOfWork }) {
   // for. A card of bills holds every line, so it never has any.
   const shown = kind.items.reduce((sum, item) => sum + item.count, 0);
   const more = kind.count - shown;
+  // The reader's own day, as the card is drawn: what a mark is of.
+  const on = today();
   return (
     <div className="table-card">
       <table className="work">
@@ -203,7 +246,9 @@ function KindCard({ kind }: { kind: KindOfWork }) {
                 <td>
                   <Detail kind={kind.kind} item={item} />
                 </td>
-                <td>{item.date === null ? "" : dayInWords(item.date)}</td>
+                <td>
+                  <DayCell kind={kind.kind} item={item} on={on} />
+                </td>
                 <td>{item.association?.name ?? ""}</td>
               </tr>
             );

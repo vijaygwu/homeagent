@@ -36,6 +36,8 @@ import {
   type Answer,
   accountLine,
   type Closed,
+  DueDayLine,
+  type DueLine,
   type EmailDetail,
   Handled,
   NOT_ALLOWED,
@@ -396,6 +398,16 @@ function EmailView({
   // What the pane says after a form closed: that a bill is recorded and
   // not yet named, or that a result is not known.
   const [notice, setNotice] = useState<string | null>(null);
+  // What the pane holds of a due day that was typed on the form and is
+  // not on the bill (docs/specs/w1-when-it-is-due.md): a line of its own
+  // under the email's head, with its own way to try again. It stands
+  // while the page stays on that email, and is kept nowhere else.
+  const [dueLine, setDueLine] = useState<DueLine | null>(null);
+  // Whether the due day's request, and whether the request of "Finish
+  // this email", is on its way: while either is, both buttons are
+  // disabled.
+  const [dueBusy, setDueBusy] = useState(false);
+  const [finishBusy, setFinishBusy] = useState(false);
   // The pane's card stays as it is when the address names another email,
   // and what was said of the email before it goes: each part of the next
   // step below is keyed by the email, and keeps no other email's state.
@@ -404,6 +416,7 @@ function EmailView({
     setShownFor(emailId);
     setPlace(null);
     setNotice(null);
+    setDueLine(null);
   }
 
   // The keyboard's place moves once the page is drawn with what it then
@@ -456,9 +469,12 @@ function EmailView({
   }
 
   /** The form that records the bill has closed. */
-  function closed(how: Closed, text?: string) {
+  function closed(how: Closed, text?: string, due?: DueLine) {
     onRecording(false);
     setNotice(text ?? null);
+    // A due day that was typed and is not on the bill says so in a line
+    // of its own, whatever the email's own command came to.
+    setDueLine(due ?? null);
     // Cancel brings "Record the bill by hand" back, and the keyboard's
     // place with it. Once the bill is recorded that button is gone: the
     // place goes to the email's heading, or to "Finish this email" where
@@ -557,6 +573,19 @@ function EmailView({
             {EMAIL[shown.status].text}
           </dd>
         </dl>
+        {/* The due day's own line, under the head: it says its own
+            failure and has its own button, and waits for nothing the
+            email's command came to. */}
+        {dueLine !== null && (
+          <DueDayLine
+            key={`due:${shown.id}`}
+            line={dueLine}
+            user={may}
+            held={finishBusy}
+            onBusy={setDueBusy}
+            onLine={setDueLine}
+          />
+        )}
         <OpenMarks
           key={`marks:${shown.id}`}
           email={shown}
@@ -632,6 +661,8 @@ function EmailView({
             button={finishButton}
             onRefresh={refresh}
             onDone={done}
+            held={dueBusy}
+            onBusy={setFinishBusy}
           />
         )}
         {waits && may !== null && !recording && (

@@ -104,3 +104,27 @@ export function daysBetween(first: string, second: string): number | null {
     dayNumber(Number(found[1]), Number(found[2]), Number(found[3]));
   return numberOf(to) - numberOf(from);
 }
+
+/**
+ * A bill's terms in words (docs/specs/w1-when-it-is-due.md), from the
+ * whole days from its invoice day to its due day, which `daysBetween`
+ * gives, and from whether that due day is stored for the bill or is the
+ * default: "Net 15" for a stored day of fifteen days and "Due on receipt"
+ * for one of none. A day nobody gave says so: the same words, a comma and
+ * "the default", as in "Net 30, the default". Those two words are written
+ * here and nowhere else. Null where the days are below zero or are not
+ * known: the page then writes no terms.
+ *
+ * The number is counted from the two days and is written in no page, so a
+ * changed setting of the server changes the words.
+ */
+export function termsInWords(
+  days: number | null,
+  stored: boolean,
+): string | null {
+  if (days === null || !(days >= 0)) {
+    return null;
+  }
+  const terms = days === 0 ? "Due on receipt" : `Net ${days}`;
+  return stored ? terms : `${terms}, the default`;
+}

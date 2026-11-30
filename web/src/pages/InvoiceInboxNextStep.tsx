@@ -12,6 +12,13 @@
 // answered, and names the bill that stands under that key. The form starts
 // empty: no code fills a field from an email's text or from a coding.
 //
+// A due day a person types on the form is the bill's
+// (docs/specs/w1-when-it-is-due.md): a third command,
+// `record_vendor_bill_due_day`, sent once the second is answered, whatever
+// that answer was, for the bill the first command's result names. The
+// ledger's command holds no due day. Each of the two says its own failure
+// and has its own way to try again, and neither waits for the other.
+//
 // Nothing the server sends is set as HTML. A state's words and its class
 // come from `web/src/states.ts`, a day from `web/src/dates.ts`, a time
 // from `web/src/times.tsx`, and the reader's own day from
@@ -30,7 +37,7 @@ import { Link } from "react-router";
 import { centsOf } from "../amounts";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
-import { dayInWords } from "../dates";
+import { dayInWords, daysBetween, termsInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { WAITING_KEY } from "../shell/waiting";
@@ -49,6 +56,7 @@ type RecordPayload = Schemas["RecordVendorInvoicePayload"];
 type RecordedPayload = Schemas["MarkEmailRecordedPayload"];
 type SetAsidePayload = Schemas["MarkEmailSetAsidePayload"];
 type DifferentPayload = Schemas["MarkEmailsDifferentPayload"];
+type DueDayPayload = Schemas["RecordVendorBillDueDayPayload"];
 type Reason = SetAsidePayload["reason"];
 type Status = Email["status"];
 
@@ -69,6 +77,33 @@ const KEY_HELD =
 export const BILL_NOT_NAMED =
   "The bill was recorded. The email does not name it yet.";
 const ALREADY_FINISHED = "This email is already finished.";
+
+// The words of a due day on the form and under the head of the opened
+// email (docs/specs/w1-when-it-is-due.md). Every number in them is the
+// server's, `default_terms_days` of the form's choices: the page writes
+// none of its own, and the two words "the default" are `termsInWords`'s.
+const DUE_BEFORE_INVOICE = "The due day cannot be before the invoice date.";
+const DUE_NOT_KNOWN = "Whether the due day was recorded is not known.";
+const DUE_NOT_SENT =
+  "The due day was not sent. The bill for this email was recorded by another call.";
+
+/** A number of days with its noun: "30 days". */
+function daysText(days: number): string {
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** What an empty **Due** means, said beside the field before a day is
+ * typed: "Leave empty for Net 30, the default: due 30 days after the
+ * invoice date." */
+function emptyDueText(days: number): string {
+  return `Leave empty for ${termsInWords(days, false)}: due ${daysText(days)} after the invoice date.`;
+}
+
+/** What the pane says of a due day that is not on the bill: the bill then
+ * stands with the default terms. */
+function dueNotRecordedText(days: number): string {
+  return `The due day was not recorded. The bill reads as due ${daysText(days)} after its invoice date.`;
+}
 
 // What the form says to each refusal of the ledger's command, by its
 // status and its code. The table of the approval's refusals is the inbox
@@ -138,9 +173,36 @@ async function answerOf(request: Promise<Sent>): Promise<Answer> {
   }
 }
 
-function postRecord(key: string, payload: RecordPayload): Promise<Answer> {
+/** How the ledger's command ended: as an answer, and where it was carried
+ * out or replayed, with the bill its result names. */
+type RecordAnswer =
+  | { kind: "executed"; billId: string }
+  | Exclude<Answer, { kind: "executed" }>;
+
+async function postRecord(
+  key: string,
+  payload: RecordPayload,
+): Promise<RecordAnswer> {
+  try {
+    const { data, error, response } = await api.POST(
+      "/api/commands/record_vendor_invoice",
+      { body: { idempotency_key: key, payload } },
+    );
+    return data
+      ? { kind: "executed", billId: data.result.bill_id }
+      : {
+          kind: "refused",
+          status: response.status,
+          errorCode: error?.error_code,
+        };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+function postDueDay(key: string, payload: DueDayPayload): Promise<Answer> {
   return answerOf(
-    api.POST("/api/commands/record_vendor_invoice", {
+    api.POST("/api/commands/record_vendor_bill_due_day", {
       body: { idempotency_key: key, payload },
     }),
   );
@@ -208,6 +270,21 @@ function recordedKey(user: StaffUser, payload: RecordedPayload): string {
       userId: user.id,
       command: "mark_email_recorded",
       rowId: payload.email_id,
+    },
+    payload,
+  );
+}
+
+/** The key of `record_vendor_bill_due_day` for one bill: the person, the
+ * command and the bill, so that the same day for the same bill goes out
+ * under one key, and a call that was in fact carried out is answered with
+ * its stored result. */
+function dueDayKey(user: StaffUser, payload: DueDayPayload): string {
+  return keyFor(
+    {
+      userId: user.id,
+      command: "record_vendor_bill_due_day",
+      rowId: payload.bill_id,
     },
     payload,
   );
@@ -637,13 +714,19 @@ type UnnamedProps = {
   onRefresh: () => Promise<EmailDetail | null | undefined>;
   /** Puts the keyboard's place on the email's heading. */
   onDone: () => void;
+  /** Whether the due day's own request is on its way: the button is then
+   * disabled, as that one's is while this one's request is. */
+  held?: boolean;
+  /** Told whether this part's request is on its way. */
+  onBusy?: (busy: boolean) => void;
 };
 
 /**
  * A bill that was recorded from an email by hand and that the email does
  * not name yet: the sentence, the bill, and for a person who may the one
  * button, "Finish this email", which sends `mark_email_recorded` alone and
- * never the ledger's command. It stands whatever the email's status.
+ * never the ledger's command, and no due day. It stands whatever the
+ * email's status.
  */
 export function Unnamed({
   email,
@@ -652,13 +735,19 @@ export function Unnamed({
   button,
   onRefresh,
   onDone,
+  held = false,
+  onBusy,
 }: UnnamedProps) {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stale, setStale] = useState(false);
   const alive = useAlive();
-  const blocked = busy || stale;
+  const blocked = busy || stale || held;
+  useEffect(() => {
+    onBusy?.(busy);
+    return () => onBusy?.(false);
+  }, [busy, onBusy]);
 
   async function refetch(text: string) {
     const fetched = await onRefresh();
@@ -748,6 +837,115 @@ export function Unnamed({
         </p>
       )}
     </div>
+  );
+}
+
+// --- A due day that is not on the bill ------------------------------------------
+
+/**
+ * What the pane holds of a due day a person typed on the form and that is
+ * not on the bill (docs/specs/w1-when-it-is-due.md). It is held only while
+ * the page stays on that email: the day is in no address and in no
+ * storage.
+ *
+ * `retry`: the third command was refused, brought no answer or was not
+ * sent, for the bill and the day it names: the line says which, and "Try
+ * again" sends that command alone. `refused` is false after no answer.
+ * `termsDays` is the server's number of days of the default terms, which
+ * the form read with its choices.
+ *
+ * `not_sent`: the first command was refused since the email's key holds
+ * another call, and the email then names a bill, which is that other
+ * call's: the typed day is sent to no bill, and no button is offered.
+ */
+export type DueLine =
+  | {
+      kind: "retry";
+      billId: string;
+      dueDate: string;
+      refused: boolean;
+      termsDays: number;
+    }
+  | { kind: "not_sent" };
+
+type DueDayLineProps = {
+  line: DueLine;
+  /** The person who may record a due day; null for a reader who may not. */
+  user: StaffUser | null;
+  /** Whether "Finish this email" is on its way: the button is then
+   * disabled. */
+  held: boolean;
+  /** Told whether this line's request is on its way. */
+  onBusy: (busy: boolean) => void;
+  /** The line as it is after a press: null when the day was recorded. */
+  onLine: (line: DueLine | null) => void;
+};
+
+/**
+ * The due day's own line under the head of the opened email, with its own
+ * button. "Try again" sends `record_vendor_bill_due_day` alone, with the
+ * same payload under the same key, so that a call that was in fact
+ * carried out is answered with its stored result; when it is carried out
+ * the line goes. It sends nothing else and leaves what the pane says of
+ * the email as it is.
+ */
+export function DueDayLine({
+  line,
+  user,
+  held,
+  onBusy,
+  onLine,
+}: DueDayLineProps) {
+  const [busy, setBusy] = useState(false);
+  const alive = useAlive();
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+
+  if (line.kind === "not_sent") {
+    return (
+      <p className="error due-day-line" role="alert">
+        {DUE_NOT_SENT}
+      </p>
+    );
+  }
+  const retry = line;
+
+  async function again(person: StaffUser) {
+    if (busy || held) {
+      return;
+    }
+    setBusy(true);
+    const payload: DueDayPayload = {
+      bill_id: retry.billId,
+      due_date: retry.dueDate,
+    };
+    const answer = await postDueDay(dueDayKey(person, payload), payload);
+    if (!alive.current) {
+      return;
+    }
+    setBusy(false);
+    onLine(
+      answer.kind === "executed"
+        ? null
+        : { ...retry, refused: answer.kind === "refused" },
+    );
+  }
+
+  return (
+    <p className="error due-day-line" role="alert">
+      {retry.refused ? dueNotRecordedText(retry.termsDays) : DUE_NOT_KNOWN}
+      {user !== null && (
+        <button
+          type="button"
+          disabled={busy || held}
+          onClick={() => again(user)}
+        >
+          Try again
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -968,8 +1166,9 @@ type RecordFormProps = {
   user: StaffUser;
   pathOf: (id: string) => string;
   onRefresh: () => Promise<EmailDetail | null | undefined>;
-  /** Closes the form, with what the pane then says, if anything. */
-  onClose: (how: Closed, notice?: string) => void;
+  /** Closes the form, with what the pane then says, if anything, and with
+   * what it holds of a due day that was typed and is not on the bill. */
+  onClose: (how: Closed, notice?: string, due?: DueLine) => void;
 };
 
 /**
@@ -981,7 +1180,12 @@ type RecordFormProps = {
  *
  * "Record bill" sends two commands, one at a time: the ledger's own, under
  * the email's key, and when that is carried out the one that names the
- * bill. Nothing is sent after the page is left.
+ * bill. Where **Due** holds a day it sends a third, which gives that bill
+ * its due day: once the second is answered, whatever the answer, and
+ * where the second brought no answer once the email has been asked again.
+ * The due day is the bill's, so an email is never left unfinished for it
+ * and it never waits for the email. Nothing is sent after the page is
+ * left.
  */
 export function RecordForm({
   email,
@@ -995,6 +1199,9 @@ export function RecordForm({
   const [vendorId, setVendorId] = useState("");
   const [number, setNumber] = useState("");
   const [date, setDate] = useState("");
+  // The day the bill is due, or empty: an empty field sends no third
+  // command, and the bill then has the default terms.
+  const [due, setDue] = useState("");
   const [amount, setAmount] = useState("");
   const [fundCode, setFundCode] = useState("");
   const [accountId, setAccountId] = useState("");
@@ -1004,8 +1211,14 @@ export function RecordForm({
   const [stale, setStale] = useState(false);
   const first = useRef<HTMLSelectElement>(null);
   const markId = useId();
+  const dueNoteId = useId();
   const alive = useAlive();
   const blocked = busy || stale;
+  // What became of the first command when it did not end as carried out
+  // or refused outright, kept for the email's next reading: whether the
+  // page's own call may have been carried out (no answer), or is known
+  // not to have been (the key holds another call).
+  const mayBeMine = useRef(true);
 
   // The form's choices are asked when the form opens, and not before, with
   // the reader's own day for each vendor's standing.
@@ -1059,16 +1272,46 @@ export function RecordForm({
       fetched !== null &&
       (fetched.handling !== null || fetched.unlinked_bill !== null)
     ) {
-      onClose("settled", text);
+      onClose("settled", text, unsentDue(fetched));
       return;
     }
+    // The form stays open, with the due day still in its field: the next
+    // press sends it.
     setMessage(text);
     setBusy(false);
   }
 
+  /** What the pane holds of the typed due day when the form closes with
+   * none sent, since the first command was not seen carried out and the
+   * email, asked again, names a bill: its `unlinked_bill`, or the bill of
+   * its handling. After no answer that bill may be this form's: the line
+   * stands with the words of a refusal, and "Try again" sends the day for
+   * it. After a key that holds another call it is that other call's: the
+   * day is sent to no bill, and the line says so. Nothing where no day
+   * was typed, and where the email names no bill. */
+  function unsentDue(fetched: EmailDetail): DueLine | undefined {
+    const bill = fetched.unlinked_bill ?? fetched.handling?.bill ?? null;
+    if (due === "" || bill === null || options.data === undefined) {
+      return undefined;
+    }
+    if (!mayBeMine.current) {
+      return { kind: "not_sent" };
+    }
+    return {
+      kind: "retry",
+      billId: bill.id,
+      dueDate: due,
+      refused: true,
+      termsDays: options.data.default_terms_days,
+    };
+  }
+
   async function record(event: FormEvent) {
     event.preventDefault();
-    if (blocked) {
+    // The form's choices hold the server's number of days of the default
+    // terms: the button stands only once they are loaded.
+    const choices = options.data;
+    if (blocked || choices === undefined) {
       return;
     }
     // A required field left empty sends nothing.
@@ -1087,8 +1330,16 @@ export function RecordForm({
       setMessage(AMOUNT_NOT_READ);
       return;
     }
+    // A due day before the invoice day sends nothing: the page says so
+    // before the server would refuse the third command.
+    const terms = due === "" ? null : daysBetween(date, due);
+    if (terms !== null && terms < 0) {
+      setMessage(DUE_BEFORE_INVOICE);
+      return;
+    }
     // The seven fields of the ledger's command, and no other: the fund is
-    // not sent, since the account names it.
+    // not sent, since the account names it, and the due day is not the
+    // invoice's, so its payload holds none.
     const payload: RecordPayload = {
       association_id: associationId,
       vendor_id: vendorId,
@@ -1107,6 +1358,11 @@ export function RecordForm({
     }
     if (recorded.kind === "unknown" || keyIsHeld(recorded)) {
       const held = recorded.kind === "unknown" ? UNKNOWN : KEY_HELD;
+      // After no answer the page's own call may have been carried out.
+      // After a key that holds another call it was not: a bill that then
+      // stands under the email's key is another call's, and no due day is
+      // sent to it.
+      mayBeMine.current = recorded.kind === "unknown";
       await settle(held);
       // A bill may be what the key holds: what waits may have changed.
       queryClient.invalidateQueries({ queryKey: WAITING_KEY });
@@ -1125,18 +1381,62 @@ export function RecordForm({
     if (!alive.current) {
       return;
     }
-    // 3. The email and the list are asked again, and then the counts
-    // beside the side links, once for the two commands: the bill is one
-    // more that waits, whether the email names it or not.
-    const fetched = await onRefresh();
+    // 3. The due day, where one was typed: the bill's own command, for
+    // the bill the first command's result names, sent whatever the second
+    // was answered. After a second with no answer the email is asked
+    // again before anything more is sent.
+    let fetched: EmailDetail | null | undefined;
+    let asked = false;
+    let dueLine: DueLine | undefined;
+    if (due !== "") {
+      const line: DueLine = {
+        kind: "retry",
+        billId: recorded.billId,
+        dueDate: due,
+        refused: true,
+        termsDays: choices.default_terms_days,
+      };
+      if (marked.kind === "unknown") {
+        fetched = await onRefresh();
+        asked = true;
+        if (!alive.current) {
+          return;
+        }
+      }
+      if (asked && fetched === undefined) {
+        // The email could not be asked again: the due day is not sent,
+        // and its line stands with its own way to try again.
+        dueLine = line;
+      } else {
+        const dueDay: DueDayPayload = {
+          bill_id: recorded.billId,
+          due_date: due,
+        };
+        const given = await postDueDay(dueDayKey(user, dueDay), dueDay);
+        if (!alive.current) {
+          return;
+        }
+        if (given.kind !== "executed") {
+          // The bill stands with the default terms, and the pane says so.
+          dueLine = { ...line, refused: given.kind === "refused" };
+        }
+      }
+    }
+    // 4. The email and the list are asked again, unless they were before
+    // the third command, and then the counts beside the side links, once
+    // for the run: the bill is one more that waits, whether the email
+    // names it or not. A due day changes nothing that waits.
+    if (!asked) {
+      fetched = await onRefresh();
+    }
     queryClient.invalidateQueries({ queryKey: WAITING_KEY });
     if (!alive.current) {
       return;
     }
     if (marked.kind === "executed" || (fetched?.handling ?? null) !== null) {
-      onClose("recorded");
+      onClose("recorded", undefined, dueLine);
     } else {
-      onClose("settled", BILL_NOT_NAMED);
+      onClose("settled", BILL_NOT_NAMED, dueLine);
     }
   }
 
@@ -1231,6 +1531,22 @@ export function RecordForm({
                   onChange={(event) => setDate(event.target.value)}
                 />
               </label>
+              <label>
+                Due
+                <input
+                  type="date"
+                  value={due}
+                  aria-describedby={dueNoteId}
+                  onChange={(event) => setDue(event.target.value)}
+                />
+              </label>
+              {/* What an empty field means, said before a day is typed,
+                in an element of its own directly after the field: it
+                describes the field and is no part of its label. Both
+                numbers are the server's. */}
+              <p className="field-note" id={dueNoteId}>
+                {emptyDueText(options.data.default_terms_days)}
+              </p>
               <label>
                 Amount
                 <input
