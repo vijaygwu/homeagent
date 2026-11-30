@@ -738,6 +738,8 @@ function associationBill(number: number, vendorName: string): AssociationBill {
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
+    due_date: "2025-02-19",
+    due_stored: false,
     description: "January mowing",
     amount_cents: 1250000,
     account: { code: "6100", name: "Landscaping" },
@@ -768,12 +770,13 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
     "GET /api/me": () => json(200, ADMIN),
     [`GET /api/associations/${ABBOTT_ID}/bills`]: () =>
       json(200, { items: [first, second], next_cursor: null }),
-    // The bills page asks for its three figures beside its list.
+    // The bills page asks for its four figures beside its list.
     [`GET /api/associations/${ABBOTT_ID}/bills/summary`]: () =>
       json(200, {
         open: { count: 0, amount_cents: 0 },
         approved: { count: 0, amount_cents: 0 },
         waiting: { count: 0, amount_cents: 0 },
+        overdue: { count: 0, amount_cents: 0 },
       }),
     [DETAIL]: () =>
       json(200, {
@@ -830,7 +833,7 @@ test("the bills page shows a bill's vendor as a link to the vendor's page", asyn
     // The test gives it no answer, and the header says it could not load.
     `GET /api/work/associations/${ABBOTT_ID}`,
     `GET /api/associations/${ABBOTT_ID}/bills?status=waiting&limit=50&on=2026-12-15`,
-    `GET /api/associations/${ABBOTT_ID}/bills/summary`,
+    `GET /api/associations/${ABBOTT_ID}/bills/summary?on=2026-12-15`,
     ASKED,
   ]);
 });
