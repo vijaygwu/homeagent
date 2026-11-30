@@ -5,10 +5,19 @@ import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { keyFor } from "../idempotency";
 import { SESSION_KEY } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
+import { DUE, pillClass } from "../states";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { Questionnaires } from "./Questionnaires";
+
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file.
+vi.mock("../times", async (original) => ({
+  ...(await original<typeof import("../times")>()),
+  readersDay: () => "2026-12-15",
+}));
 
 type Item = components["schemas"]["QuestionnaireItemOut"];
 type Detail = components["schemas"]["QuestionnaireDetailOut"];
@@ -146,6 +155,7 @@ function item(number: number, status: Item["status"]): Item {
   return {
     id: `01960000-0000-7000-8000-0000000000e${number}`,
     received_date: "2025-03-10",
+    return_by: null,
     lender_name: LENDER,
     association: ASSOCIATION,
     unit: UNIT,
@@ -228,6 +238,8 @@ function detail(
   return {
     id: of.id,
     received_date: of.received_date,
+    return_by: null,
+    contact: { name: null, email: null, phone: null },
     lender_name: of.lender_name,
     association: of.association,
     unit: of.unit,
@@ -626,7 +638,7 @@ test("lists the questionnaires with their status, filters and loads more", async
   expect(
     screen.getAllByRole("columnheader").map((header) => header.textContent),
   ).toEqual([
-    "Received",
+    "Received Return by",
     "Lender",
     "Association",
     "Home",
@@ -634,8 +646,15 @@ test("lists the questionnaires with their status, filters and loads more", async
     "Status",
   ]);
   expect(rows()).toEqual([
-    ["Mar 10, 2025", LENDER, "Abbott Townhomes", "101", "2", "New"],
-    ["Mar 10, 2025", LENDER, "Abbott Townhomes", "101", "4", "To decide"],
+    ["Mar 10, 2025No day given", LENDER, "Abbott Townhomes", "101", "2", "New"],
+    [
+      "Mar 10, 2025No day given",
+      LENDER,
+      "Abbott Townhomes",
+      "101",
+      "4",
+      "To decide",
+    ],
   ]);
   // No pane while no questionnaire is open: the list stands alone.
   expect(document.querySelector(".questionnaire-detail")).toBeNull();
@@ -2325,6 +2344,10 @@ test("the form that takes a questionnaire in waits behind its button", async () 
     "Home",
     "Lender",
     "Received",
+    "Return by",
+    "Contact name",
+    "Contact email",
+    "Contact phone",
     "Questions, one per line",
   ];
 
@@ -2720,4 +2743,572 @@ test("a questionnaire that is finalized or added says that what waits has change
   expect(
     added.seenAll().filter((request) => request.includes("/api/work/waiting")),
   ).toEqual([]);
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-33 and W1-34) ------
+
+// A lender's contact, made up for this project: the name is nobody's, the
+// address is at example.com and the phone number is of the world's kind.
+const CONTACT = {
+  name: "Marlow Quince",
+  email: "marlow.quince@example.com",
+  phone: "555-0147",
+};
+const NO_CONTACT = { name: null, email: null, phone: null };
+// The class of the mark, from the one table: the page writes none.
+const OVERDUE = pillClass(DUE.overdue);
+
+/** Each element a cell or a value holds, with its class and its text. */
+function partsOf(holder: Element | null | undefined): [string, string][] {
+  return Array.from(holder?.children ?? []).map((part) => [
+    part.className,
+    part.textContent ?? "",
+  ]);
+}
+
+/** The element of the return-by day and the contact of the open
+ * questionnaire: its two names, and the value of each. */
+function returnBy(): {
+  element: HTMLElement;
+  names: string[];
+  day: HTMLElement;
+  contact: HTMLElement;
+} {
+  const element = shown().querySelector<HTMLElement>("dl.questionnaire-return");
+  if (!element) {
+    throw new Error("the return-by day and the contact are not shown");
+  }
+  const values = Array.from(element.querySelectorAll<HTMLElement>("dd"));
+  const [day, contact] = values;
+  if (values.length !== 2 || !day || !contact) {
+    throw new Error("the element does not hold two values");
+  }
+  return {
+    element,
+    names: Array.from(element.querySelectorAll("dt")).map(
+      (name) => name.textContent ?? "",
+    ),
+    day,
+    contact,
+  };
+}
+
+// protects=W1-33: the list says of each questionnaire when its answers are to go back, in the cell of the day it was received and under that day, or that no day was given, and marks one that is not finished past that day on the reader's own day; the table gains no column and a row no cell, and the rows stand in the order the server sent;
+// fails_when=the table has another number of headings or a row of cells than six, the first heading does not read "Received" and "Return by", a row's first cell lacks the day received or the return-by day, writes a day as stored or leaves a row with no day empty, the pill stands on the day itself or after it, on a finalized questionnaire or on one with no day, or is missing the day after, its class is not the table's, a second pill stands in the status's cell, the page sorts the rows again, or the list is asked with a day;
+// no_claim=the answer is stubbed and the day is fixed at 2026-12-15: that the server puts the questionnaire to return first at the head of the list is the server's test, `server/agents/tests/test_return_by.py`. What two zones do to the mark is `web/src/dueDay.test.tsx`'s.
+test("a row says when the answers are to go back, and is marked once that day is past", async () => {
+  // In an order no day, no id and no status gives: the answer's own.
+  const items: Item[] = [
+    { ...item(3, "needs_person"), return_by: "2026-12-16" },
+    { ...item(1, "new"), received_date: "2026-12-01", return_by: "2026-12-14" },
+    { ...item(5, "finalized"), return_by: "2025-03-26" },
+    { ...item(2, "drafted"), return_by: "2026-12-15" },
+    item(6, "new"),
+    { ...item(4, "needs_person"), return_by: "2025-03-26" },
+  ];
+  const { seen } = stub({ [LIST]: () => json(200, page(items)) });
+  renderPage(staff("read_only"));
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(6),
+  );
+
+  // Six headings, as before: the first reads "Received" and, on a line of
+  // its own under it, "Return by".
+  const headers = screen.getAllByRole("columnheader");
+  expect(headers.map((header) => header.textContent)).toEqual([
+    "Received Return by",
+    "Lender",
+    "Association",
+    "Home",
+    "Questions",
+    "Status",
+  ]);
+  expect(headers[0]?.firstChild?.textContent?.trim()).toBe("Received");
+  expect(partsOf(headers[0])).toEqual([["heading-second", "Return by"]]);
+
+  // Six cells to a row, in the answer's order. The first holds the day
+  // received, then the return-by day in words or "No day given", then
+  // the pill for one that is not finalized past its day: none on the
+  // day, none after it, none for a finalized one and none with no day.
+  const rows = screen.getAllByRole("row").slice(1);
+  for (const row of rows) {
+    expect(within(row).getAllByRole("cell")).toHaveLength(6);
+  }
+  expect(
+    rows.map((row) => partsOf(within(row).getAllByRole("cell")[0])),
+  ).toEqual([
+    [
+      ["day-line", "Mar 10, 2025"],
+      ["day-line", "Dec 16, 2026"],
+    ],
+    [
+      ["day-line", "Dec 1, 2026"],
+      ["day-line", "Dec 14, 2026"],
+      [OVERDUE, "Overdue"],
+    ],
+    [
+      ["day-line", "Mar 10, 2025"],
+      ["day-line", "Mar 26, 2025"],
+    ],
+    [
+      ["day-line", "Mar 10, 2025"],
+      ["day-line", "Dec 15, 2026"],
+    ],
+    [
+      ["day-line", "Mar 10, 2025"],
+      ["day-line", "No day given"],
+    ],
+    [
+      ["day-line", "Mar 10, 2025"],
+      ["day-line", "Mar 26, 2025"],
+      [OVERDUE, "Overdue"],
+    ],
+  ]);
+  expect(OVERDUE).toBe("pill amber");
+  // The other five cells are as they were, and the status keeps a cell
+  // and one pill of its own, the last of the row.
+  expect(
+    rows.map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .slice(1)
+        .map((cell) => cell.textContent),
+    ),
+  ).toEqual([
+    [LENDER, "Abbott Townhomes", "101", "4", "Needs a person"],
+    [LENDER, "Abbott Townhomes", "101", "4", "New"],
+    [LENDER, "Abbott Townhomes", "101", "4", "Finalized"],
+    [LENDER, "Abbott Townhomes", "101", "4", "To decide"],
+    [LENDER, "Abbott Townhomes", "101", "4", "New"],
+    [LENDER, "Abbott Townhomes", "101", "4", "Needs a person"],
+  ]);
+  for (const row of rows) {
+    const cells = within(row).getAllByRole("cell");
+    const pills = Array.from(row.querySelectorAll(".pill"));
+    expect(cells[5]?.querySelectorAll(".pill")).toHaveLength(1);
+    expect(pills.at(-1)?.parentElement).toBe(cells[5]);
+    // No pill stands in a cell between the first and the last.
+    for (const cell of cells.slice(1, 5)) {
+      expect(cell.querySelector(".pill")).toBeNull();
+    }
+  }
+  // No day is left as stored, and no count of days stands in a row.
+  const table = screen.getByRole("table");
+  expect(table.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  expect(table.textContent).not.toMatch(/\d+ days?\b/);
+  // The list is asked as it was, with no day.
+  expect(seen()).toEqual(["GET /api/lender-questionnaires?limit=50"]);
+});
+
+// protects=W1-33 and questionnaire rule 6: an opened questionnaire that is not finalized shows, in an element of its own directly after its head, the day the answers are to go back by, with the mark where that day is past, or that none was given; and the lender's contact, each part that is there on a line of its own, or that none was given. A name, an address and a phone number are shown as text, character for character, and the address is no link. The head holds its four names and values as before;
+// fails_when=the element is missing, stands elsewhere than directly after the head or inside it, holds other names than "Return by" and "Lender's contact", writes the day as stored, carries the pill on the day itself or lacks it the day after, shows a line for a part that is null or leaves one out, puts the parts in another order, says that no contact was given where a name alone was, makes an element of markup in a contact, sets the address as a link, or the head gains a name or a value;
+// no_claim=the answers are stubbed and the day is fixed at 2026-12-15; that the server sends a contact as it was stored is the server's test. That the element is on no paper is the style sheet's test and the browser file's.
+test("an opened questionnaire says when its answers are to go back, and whom to answer", async () => {
+  const marked = {
+    name: "<b>Marlow</b> Quince",
+    email: "<b>marlow.quince</b>@example.com",
+    phone: "<b>555</b>-0147",
+  };
+  const cases: {
+    of: Item;
+    parts: Partial<Detail>;
+    day: string;
+    pill: boolean;
+    lines: string[] | null;
+  }[] = [
+    // The day after the day: the mark. A contact whose three parts hold
+    // markup is shown as it was stored.
+    {
+      of: NEW,
+      parts: { return_by: "2026-12-14", contact: marked },
+      day: "Dec 14, 2026 Overdue",
+      pill: true,
+      lines: [marked.name, marked.email, marked.phone],
+    },
+    // On the day itself: no mark. A name alone is one line.
+    {
+      of: DRAFTED,
+      parts: {
+        return_by: "2026-12-15",
+        contact: { ...NO_CONTACT, name: "Ines Calloway" },
+      },
+      day: "Dec 15, 2026",
+      pill: false,
+      lines: ["Ines Calloway"],
+    },
+    // Before the day: no mark. An address and a phone number with no
+    // name are two lines, in that order.
+    {
+      of: HANDED,
+      parts: {
+        return_by: "2026-12-16",
+        contact: { ...CONTACT, name: null },
+      },
+      day: "Dec 16, 2026",
+      pill: false,
+      lines: [CONTACT.email, CONTACT.phone],
+    },
+    // Neither a day nor a contact: the page says so in plain words.
+    {
+      of: SET_ASIDE,
+      parts: {},
+      day: "No return-by day was given.",
+      pill: false,
+      lines: null,
+    },
+  ];
+  for (const { of, parts, day, pill, lines } of cases) {
+    const base = DETAILS[of.id]?.() as Detail;
+    stub({ [detailOf(of)]: () => json(200, { ...base, ...parts }) });
+    const view = await open(staff("manager"), of);
+    const which = `${of.status} ${day}`;
+
+    // Directly after the head, and no part of it: the head holds its
+    // four names and values.
+    const head = shown().querySelector("dl.questionnaire-head");
+    const found = returnBy();
+    expect(head?.nextElementSibling, which).toBe(found.element);
+    expect(head?.contains(found.element), which).toBe(false);
+    expect(head?.querySelectorAll("dt"), which).toHaveLength(4);
+    expect(head?.querySelectorAll("dd"), which).toHaveLength(4);
+    expect(shown().querySelectorAll("dl.questionnaire-return")).toHaveLength(1);
+    expect(shown().querySelector(".answer-sheet"), which).toBeNull();
+
+    // Two names, each with its value.
+    expect(found.names, which).toEqual(["Return by", "Lender's contact"]);
+    expect(found.day.textContent?.trim(), which).toBe(day);
+    expect(partsOf(found.day), which).toEqual(
+      pill ? [[OVERDUE, "Overdue"]] : [],
+    );
+    if (lines === null) {
+      expect(found.contact.textContent, which).toBe("No contact was given.");
+      expect(found.contact.children, which).toHaveLength(0);
+    } else {
+      // Each part that is there on a line of its own, as it was stored.
+      expect(partsOf(found.contact), which).toEqual(
+        lines.map((line) => ["contact-line", line]),
+      );
+      expect(found.contact.textContent, which).not.toContain("No contact");
+    }
+    // Text, and nothing made of it: no element of a contact's markup, and
+    // the address is no link.
+    expect(found.element.querySelector("b"), which).toBeNull();
+    expect(found.element.querySelector("a"), which).toBeNull();
+    expect(found.element.innerHTML, which).not.toContain("mailto:");
+    for (const line of found.contact.querySelectorAll(".contact-line")) {
+      expect(line.children, which).toHaveLength(0);
+    }
+    // No day is left as stored.
+    expect(found.element.textContent, which).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    view.unmount();
+    queryClient.clear();
+  }
+  // The markup of the first case was text in the page: its characters
+  // were there, as characters.
+  expect(marked.name).toContain("<b>");
+});
+
+// protects=W1-33 and questionnaire rule 6: a finalized questionnaire that came with a return-by day and a contact shows both in the element of their own, directly before the answer sheet and outside it, with the day and no mark, since a finished questionnaire is not due; the sheet holds what it held and nothing of the two, so that it prints as it did;
+// fails_when=the element stands inside `div.answer-sheet` or after it, is missing for a finalized questionnaire, carries the pill though the questionnaire is finished, the sheet's list holds another value than its four, or anything inside the sheet holds "Return by", "Lender's contact", the day or a part of the contact; or a finalized questionnaire with neither does not say so above its sheet;
+// no_claim=the answers are stubbed and the day is fixed at 2026-12-15, long after the day of the stub. That the element is not displayed on paper is the style sheet's test and the browser file's: jsdom draws no style sheet.
+test("a finalized questionnaire shows its return-by day and its contact above its sheet, and not on it", async () => {
+  const answers = draftAnswers();
+  const finalized = (parts: Partial<Detail>) =>
+    detail(FINALIZED, draftOf(answers), sheetOf(answers), parts);
+  let current = finalized({ return_by: "2025-03-26", contact: CONTACT });
+  stub({ [detailOf(FINALIZED)]: () => json(200, current) });
+
+  for (const role of ["read_only", "manager"] as const) {
+    const view = await open(staff(role), FINALIZED);
+    const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+    const found = returnBy();
+    // Directly before the sheet, and outside it.
+    expect(sheet.previousElementSibling, role).toBe(found.element);
+    expect(sheet.contains(found.element), role).toBe(false);
+    expect(sheet.querySelector(".questionnaire-return"), role).toBeNull();
+    expect(found.element.parentElement, role).toBe(sheet.parentElement);
+    // The day, and no mark: the questionnaire is finished, though the
+    // fixed day is long after its day.
+    expect(found.names, role).toEqual(["Return by", "Lender's contact"]);
+    expect(found.day.textContent?.trim(), role).toBe("Mar 26, 2025");
+    expect(found.element.querySelector(".pill"), role).toBeNull();
+    expect(partsOf(found.contact), role).toEqual([
+      ["contact-line", CONTACT.name],
+      ["contact-line", CONTACT.email],
+      ["contact-line", CONTACT.phone],
+    ]);
+    // The sheet is as it was: the head with its four values and no
+    // other, and nothing of the day or the contact.
+    expect(within(sheet).getByRole("heading", { name: LENDER })).toBeTruthy();
+    expect(
+      Array.from(sheet.querySelectorAll("dd")).map(
+        (element) => element.textContent,
+      ),
+      role,
+    ).toEqual(["Abbott Townhomes", "101", "Mar 10, 2025", "Finalized"]);
+    expect(
+      Array.from(sheet.querySelectorAll("dt")).map(
+        (element) => element.textContent,
+      ),
+      role,
+    ).toEqual(["Association", "Home", "Received", "Status"]);
+    for (const text of [
+      "Return by",
+      "Lender's contact",
+      "Mar 26, 2025",
+      "Overdue",
+      CONTACT.name,
+      CONTACT.email,
+      CONTACT.phone,
+    ]) {
+      expect(sheet.textContent, `${role} ${text}`).not.toContain(text);
+    }
+    // Every pill of the pane stands inside the sheet, the state's first:
+    // none stands above it.
+    const pills = Array.from(shown().querySelectorAll(".pill"));
+    expect(pills[0]?.textContent, role).toBe("Finalized");
+    expect(
+      pills.filter((pill) => !sheet.contains(pill)),
+      role,
+    ).toEqual([]);
+    expect(detailButtons(), role).toEqual(["Print"]);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // A finalized questionnaire that came with neither says so, above its
+  // sheet and outside it.
+  current = finalized({});
+  const view = await open(staff("manager"), FINALIZED);
+  const sheet = shown().querySelector(".answer-sheet") as HTMLElement;
+  const found = returnBy();
+  expect(sheet.previousElementSibling).toBe(found.element);
+  expect(found.day.textContent).toBe("No return-by day was given.");
+  expect(found.contact.textContent).toBe("No contact was given.");
+  expect(sheet.textContent).not.toContain("was given");
+  view.unmount();
+  queryClient.clear();
+});
+
+// protects=W1-34 and look rule 14: the form that takes a questionnaire in, behind its button, holds four fields more after "Received", under one line that says they are optional: the day to return the answers by, and a contact's name, email address and phone number. The payload holds the five it held and, of the four, those that are filled, so that a form whose four are empty sends what it sent, under the key it had; and no label of the four holds the word "Lender" or "Received";
+// fails_when=a role that may take a questionnaire in is not offered the four, the labels are not the nine in their order, the line is missing or stands elsewhere, the keyboard's place is not in Association when the form opens, a field of the four is not empty when the form opens or after a questionnaire was taken in, a filled field is left out of the payload or sent changed inside, an address is put in lower case, an empty field is sent as an empty text or as null, a form with none of the four sends another payload or another key than before, an unchanged form sent twice goes out under two keys, the page says more than once that what waits has changed, or a field found by "Lender" or by "Received" is not found alone;
+// no_claim=requests are stubbed: what the server makes of a field is the server's test, `server/agents/tests/test_return_by.py`. jsdom checks nothing of an address's shape here; the server decides.
+test("the form takes a return-by day and a lender's contact, and sends only what is filled", async () => {
+  const received = item(9, "new");
+  const labels = [
+    "Association",
+    "Home",
+    "Lender",
+    "Received",
+    "Return by",
+    "Contact name",
+    "Contact email",
+    "Contact phone",
+    "Questions, one per line",
+  ];
+  const four = ["Return by", "Contact name", "Contact email", "Contact phone"];
+  const input = (label: string) =>
+    screen.getByLabelText(label) as HTMLInputElement;
+  const openTheForm = async () =>
+    userEvent.click(
+      await screen.findByRole("button", { name: "Add questionnaire" }),
+    );
+
+  // For each of the three roles that may take one in: the nine labels in
+  // order, the four after "Received" under their line, each empty.
+  for (const role of ["admin", "manager", "accountant"] as const) {
+    stub({});
+    const view = renderPage(staff(role));
+    await openTheForm();
+    const form = document.querySelector(".questionnaire-form") as HTMLElement;
+    expect(
+      Array.from(form.querySelectorAll("label")).map((label) =>
+        label.firstChild?.textContent?.trim(),
+      ),
+      role,
+    ).toEqual(labels);
+    // The keyboard's place is where it was: in the form's first field.
+    expect(document.activeElement, role).toBe(input("Association"));
+    // The line stands directly after "Received" and before "Return by".
+    const notes = form.querySelectorAll("p.form-note");
+    expect(notes, role).toHaveLength(1);
+    const note = notes[0] as HTMLElement;
+    expect(note.textContent, role).toBe("The next four fields are optional.");
+    expect(note.previousElementSibling, role).toBe(
+      input("Received").closest("label"),
+    );
+    expect(note.nextElementSibling, role).toBe(
+      input("Return by").closest("label"),
+    );
+    // What each of the four is, and that each is empty and not required.
+    expect(input("Return by").type, role).toBe("date");
+    expect(input("Contact name").type, role).toBe("text");
+    expect(input("Contact name").maxLength, role).toBe(200);
+    expect(input("Contact email").type, role).toBe("email");
+    expect(input("Contact email").maxLength, role).toBe(320);
+    expect(input("Contact phone").type, role).toBe("text");
+    expect(input("Contact phone").maxLength, role).toBe(40);
+    for (const label of four) {
+      expect(input(label).value, `${role} ${label}`).toBe("");
+      expect(input(label).required, `${role} ${label}`).toBe(false);
+    }
+    // A field found by "Lender" or by "Received" is found alone, also by
+    // a part of a label, as a browser file finds one.
+    for (const word of ["Lender", "Received"]) {
+      expect(
+        screen.getAllByLabelText(word, { exact: false }),
+        `${role} ${word}`,
+      ).toHaveLength(1);
+    }
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // How often the page said that what waits has changed.
+  const said = vi.spyOn(queryClient, "invalidateQueries");
+  const times = () =>
+    said.mock.calls.filter(
+      ([filters]) =>
+        JSON.stringify(filters?.queryKey) === JSON.stringify(WAITING_KEY),
+    ).length;
+  const user = staff("manager");
+  let answer: () => Response = () => refusal(409, "wrong_association");
+  const { calls } = stub({
+    [RECEIVE]: () => answer(),
+    [detailOf(received)]: () => json(200, detail(received)),
+  });
+  renderPage(user);
+  const five = {
+    association_id: ASSOCIATION.id,
+    unit_id: UNIT.id,
+    lender_name: LENDER,
+    received_date: "2025-03-10",
+    questions: ["One?"],
+  };
+  const taken = async () => sentTo(calls, RECEIVE_PATH);
+  const takeIn = () =>
+    screen.getByRole("button", { name: "Add questionnaire" });
+
+  // All four filled. White space at the two ends goes, nothing inside a
+  // text changes, and an address keeps its capital letters.
+  await openTheForm();
+  await fillTheForm();
+  fireEvent.change(input("Return by"), { target: { value: "2025-03-26" } });
+  fireEvent.change(input("Contact name"), {
+    target: { value: "  Marlow  Quince " },
+  });
+  fireEvent.change(input("Contact email"), {
+    target: { value: "Marlow.Quince@example.com" },
+  });
+  fireEvent.change(input("Contact phone"), { target: { value: " 555-0147" } });
+  await userEvent.click(takeIn());
+  // The server decides, and a refusal reads as the page reads one.
+  expect((await screen.findByRole("alert")).textContent).toBe(NOT_SAVED);
+  const nine = {
+    ...five,
+    return_by: "2025-03-26",
+    contact_name: "Marlow  Quince",
+    contact_email: "Marlow.Quince@example.com",
+    contact_phone: "555-0147",
+  };
+  expect((await taken()).map((one) => one.payload)).toEqual([nine]);
+  expect(Object.keys((await taken())[0]?.payload ?? {}).sort()).toEqual(
+    Object.keys(nine).sort(),
+  );
+  // A second press of the unchanged form sends the same payload under
+  // the same key. That call is carried out: the form closes, and the
+  // page says once that what waits has changed.
+  expect(times()).toBe(0);
+  answer = () => executed({ questionnaire_id: received.id });
+  await waitFor(() =>
+    expect((takeIn() as HTMLButtonElement).disabled).toBe(false),
+  );
+  await userEvent.click(takeIn());
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  expect((await taken()).map((one) => one.payload)).toEqual([nine, nine]);
+  const keys = (await taken()).map((one) => one.idempotency_key);
+  expect(keys[1]).toBe(keys[0]);
+  expect(times()).toBe(1);
+  expect(document.querySelector(".questionnaire-form")).toBeNull();
+
+  // Opened again the four are empty, with the lender, the day and the
+  // questions.
+  await openTheForm();
+  for (const label of [...four, "Lender", "Received"]) {
+    expect(input(label).value, label).toBe("");
+  }
+  expect(input("Questions, one per line").value).toBe("");
+
+  // Two of the four filled: the payload holds the five and those two,
+  // and no name of the other two. A box of white space alone is empty.
+  await fillTheForm();
+  fireEvent.change(input("Return by"), { target: { value: "2025-03-28" } });
+  fireEvent.change(input("Contact name"), { target: { value: "   " } });
+  fireEvent.change(input("Contact phone"), { target: { value: "555-0163" } });
+  await userEvent.click(takeIn());
+  await waitFor(async () => expect(await taken()).toHaveLength(3));
+  const third = (await taken())[2];
+  expect(third?.payload).toEqual({
+    ...five,
+    return_by: "2025-03-28",
+    contact_phone: "555-0163",
+  });
+  expect(Object.keys(third?.payload ?? {}).sort()).toEqual([
+    "association_id",
+    "contact_phone",
+    "lender_name",
+    "questions",
+    "received_date",
+    "return_by",
+    "unit_id",
+  ]);
+  expect(third?.idempotency_key).not.toBe(keys[0]);
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  await waitFor(() =>
+    expect(document.querySelector(".questionnaire-form")).toBeNull(),
+  );
+
+  // None of the four filled: the payload is the one of before this
+  // piece, its five names and no other, under the key such a payload has
+  // for this person, this command and this association.
+  await openTheForm();
+  await fillTheForm();
+  await userEvent.click(takeIn());
+  await waitFor(async () => expect(await taken()).toHaveLength(4));
+  const fourth = (await taken())[3];
+  expect(fourth?.payload).toEqual(five);
+  expect(Object.keys(fourth?.payload ?? {}).sort()).toEqual([
+    "association_id",
+    "lender_name",
+    "questions",
+    "received_date",
+    "unit_id",
+  ]);
+  for (const name of [
+    "return_by",
+    "contact_name",
+    "contact_email",
+    "contact_phone",
+  ]) {
+    expect(Object.hasOwn(fourth?.payload ?? {}, name), name).toBe(false);
+  }
+  // The key the five fields alone have: the page made it for exactly
+  // that payload, so asking for it again gives the same one.
+  expect(fourth?.idempotency_key).toBe(
+    keyFor(
+      {
+        userId: user.id,
+        command: "receive_lender_questionnaire",
+        rowId: ASSOCIATION.id,
+      },
+      five,
+    ),
+  );
+  expect(new Set((await taken()).map((one) => one.idempotency_key)).size).toBe(
+    3,
+  );
+  // Once for each questionnaire that was taken in, and at no other time.
+  await screen.findByRole("heading", { name: LENDER, level: 2 });
+  await waitFor(() => expect(times()).toBe(3));
+  said.mockRestore();
 });
