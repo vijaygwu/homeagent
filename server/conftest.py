@@ -232,6 +232,9 @@ class CompanyData:
     # with the first one's body: the admin called the two different
     # invoices and set this one aside as sent to the wrong company.
     set_aside_email_id: UUID
+    # The due day the admin gave the first association's one bill:
+    # 2025-02-04, fifteen days after its invoice day.
+    bill_due_day_id: UUID
 
 
 @dataclass(frozen=True)
@@ -813,6 +816,15 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         {"email_id": set_aside_email_id, "reason": "wrong_company", "note": None},
         admin,
     )
+    # When it is due. One more command, the fixture's last, as the admin,
+    # so that the table of the due days holds a row: the first
+    # association's one bill, dated 2025-01-20, is given the due day
+    # 2025-02-04, fifteen days after its invoice day.
+    bill_due_day_id = executed(
+        "record_vendor_bill_due_day",
+        {"bill_id": bill_id, "due_date": "2025-02-04"},
+        admin,
+    )["due_day_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -842,6 +854,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         certificate_id=UUID(certificate_id),
         license_id=UUID(license_id),
         set_aside_email_id=UUID(set_aside_email_id),
+        bill_due_day_id=UUID(bill_due_day_id),
     )
 
 
@@ -942,6 +955,15 @@ def two_companies(db: None) -> TwoCompanies:
     email still needs a person and has no mark, and the second is
     finished, has no coding and is newer, so it stands before the first in
     the list.
+
+    Since the due days the first association's one bill of each company,
+    dated 2025-01-20, has a due day, 2025-02-04, fifteen days after its
+    invoice day: recorded by the admin with `record_vendor_bill_due_day`
+    as the fixture's last command, 53 in all, which leave 55 audit
+    entries. So each company holds one row of `vendor_bill_due_day`, and
+    that bill, which is paid, reads the stored day and not the default.
+    The one lender questionnaire is as it was, with no return-by day and
+    no contact.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")
