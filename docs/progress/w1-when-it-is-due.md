@@ -4,7 +4,7 @@ Spec: `docs/specs/w1-when-it-is-due.md`. Branch: `w1-when-it-is-due`, cut from `
 
 ## Where it stands
 
-Built, on 2026-11-29 and 2026-11-30. Every acceptance criterion W1-1 to W1-44 has its test, the sixty-seven deliberate breaks were made and seen caught, and the gates are being run on the commit that holds this sentence; their results follow in the commits after it, which change this file alone. Nothing is pushed and nothing is merged.
+Built, on 2026-11-29 and 2026-11-30. Every acceptance criterion W1-1 to W1-44 is shown by the test it names, but for one clause of W1-38, which finding 1 says; the sixty-seven deliberate breaks were made and seen caught; and from a clean state `make check` and `make check-prod` exit 0 on `0d1d082`. The commits after it change this file alone. Nothing is pushed and nothing is merged. Three findings are said first below.
 
 ## Findings, first
 
@@ -70,7 +70,7 @@ Each is shown by the test named. The server's tests are under `server/`, the scr
 | W1-24 | pass | `agents/tests/test_return_by_demo.py`, and the seven files of the demo's steps |
 | W1-25 | pass | `agents/tests/test_return_by_demo.py::test_the_contact_is_made_up` |
 | W1-26 | pass | `closeDeskFiles.test.ts`, `inboxFiles.test.ts`; `scripts/check_return_by.sh` exits 0 as the last line of `make check` |
-| W1-27 | see "The gates" | `make check-prod` ("The gates") |
+| W1-27 | pass | `make check-prod` ("The gates") |
 | W1-28 | pass | `dates.test.ts`, `states.test.ts`, `work.test.ts` |
 | W1-29 | pass | `pages/Bills.test.tsx`: the tests the fork WA added, by name in "The screens' tests, by criterion" |
 | W1-30 | pass | `pages/Bills.test.tsx` |
@@ -86,7 +86,7 @@ Each is shown by the test named. The server's tests are under `server/`, the scr
 | W1-40 | pass | `web/e2e-inbox/inbox-by-hand.spec.ts` |
 | W1-41 | pass | `agents/tests/test_return_by.py::test_a_questionnaire_taken_in_before_reads_null`; the other two were run once ("The migrations") |
 | W1-42 | pass, with the diff | the existing tests of the seven files pass unchanged; `reportCsv.ts`, `csv.ts` and `download.ts` are not in the branch's diff |
-| W1-43 | see "The gates" | `make check` from a clean state ("The gates"); "Nothing else changed" |
+| W1-43 | pass, with the diff | `make check` from a clean state ("The gates"); "Nothing else changed" |
 | W1-44 | pass | `ledger/tests/test_due_day.py::test_an_assumed_day_says_so`; `pages/Bills.test.tsx`; `pages/InvoiceInboxNextStep.test.tsx` for the form's line |
 
 ### The screens' tests, by criterion
@@ -411,7 +411,28 @@ The browser's halves were run on copies of the development database in the state
 
 ## The gates
 
-To follow, in the commit after this one.
+From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed (`git status --short` printed nothing), on 2026-11-30, on `0d1d082`, by `var/w1_gates.sh`, which runs the seven lines in order and stops at the first that fails. The commits after `0d1d082` change this file alone.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 3 |
+| `git clean -Xdf -- server web` | 0 | under 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 36 |
+| `make up` | 0 | 18 |
+| `make check` | 0 | 1,594 |
+| `make check-prod` | 0 | 221 |
+| `make down` | 0 | 4 |
+
+- `server tests: 2408 collected, 2377 passed side by side, 31 passed one after another`, with 4 workers, in 995 seconds. `main` has 2,374: this piece adds 34. No test failed side by side, and none was run again.
+- Vitest: 827 passed in 49 files. `main` has 799 in 48: this piece adds 28 tests and one file.
+- Playwright: 83 passed in `web/e2e/` (`main`: 77; the five of `zz-due.spec.ts` and the new test of the photographs), 1 in `web/e2e-close/`, 1 in `web/e2e-inbox/`.
+- Seventy-nine photographs in `var/look/`: seventy-seven by `zz-look.spec.ts` (`main`: sixty-nine) and the close desk's two.
+- `scripts/check_return_by.sh`, the gate's last line: the command printed the questionnaire's id and "to return by 2025-03-26" twice, the company held 22,304 audit entries before the second run and after it, and the reading printed "one questionnaire taken in by the system with a return-by day: the second home of assoc-002, to return by 2025-03-26, with its contact, new".
+- `make check-prod` (W1-27). The three loads: `load_demo: all 62 steps ran; the company gained 26486 audit entries`, then `28`, then `0`. The reading of the database printed the three questionnaires as wanted: the two of Larkmoor Home Loans, received 2025-03-10, with none of the four, and the one of Tessway Mortgage for the second home of `assoc-002`, received 2025-03-12, to return by 2025-03-26, with Marlow Quince, `marlow.quince@example.com` and `555-0147`, five questions, taken in by the system; one draft, eleven proposals that wait, no answer sheet. Then "Unapplying agents.0007_questionnaire_return_by... OK", "Unapplying agents.0006_inbox_next_step... OK", the three tables read as 3 rows of 8 columns, 3 of 15 and 11 of 11, both migrations applied again, the same reading, and "check_prod: the emails, the codings and the proposals read the same before and after the migration" (finding 2); then the probe, and the browser's sign-in, 1 passed.
+- Ruff did not fail on its cache after `git clean`, no container was killed, and no browser test lost to the laptop: a second build's stack ran beside this one for part of the time.
+- After the last line the stack is down: `docker ps -a` lists no container of `homeagent-w1` or `homeagent-w1-prod`. The tree is clean.
+
+**Before the gates**, the lines of `make check` were run by hand in its order on `e71e43d` and after (`var/w1_world.sh`, the first run of the browser files, `var/w1_rest.sh`). The first run of the browser files passed 82 of 83: the new test at 1440 by 960 failed, on the confirmation's width (finding 1). With `94673ec` the file passed, 5 of 5, and a second whole run on a restored copy of the database passed 83 of 83. The close desk's file, the inbox's own file and `scripts/check_return_by.sh` passed on their first run.
 
 ## The widths at 1440px
 
@@ -432,7 +453,20 @@ As the browser measured them in `web/e2e/zz-due.spec.ts`, with every bill that w
 
 ## The photographs
 
-To follow, with the gates.
+Seventy-nine files in `var/look/`: seventy-seven by `web/e2e/zz-look.spec.ts`, `01` to `27` and `30` to `79`, fourteen of them on a telephone, and `28` and `29` by the close desk's file. I looked at `72` to `79` and at seven whose first sight changed, `16`, `20`, `34`, `50`, `56` and `68` after the gates and `72` and `79` in the run before them, which drew the same code. I did not look at `04`, `19`, `36`, `53` and `71`, which show the Bills page, the questionnaires' list, the Bills page on a telephone and the two forms as `50`, `74`, `78`, `76` and `79` show them.
+
+- **`72-bills-due`.** The clock at noon of Mar 15, 2025. Four figures in one row: Unpaid 39,114.86 and 25 bills, To approve 1,250.00 and 1 bill, To pay 37,864.86 and 24 bills, Overdue 11,372.99 and 9 bills. The first heading reads "Invoice date" and under it "Due". Each row's first cell holds the invoice day, the due day, "Net 30, the" and "default" on two quiet lines, and for the first nine rows the amber pill "Overdue"; the sixteen after them carry none. The first row is `INV-vendor-078-00001`, Feb 2, 2025 and Mar 4, 2025; the last is `DEMO-0001`, Mar 10, 2025 and Apr 9, 2025, with "Approve". The row of Benjamin, Tucker and Moore holds "No tax form on file" under the name. The table fills its card and every row's button is in view. A row with the mark is five lines high.
+- **`73-bills-pay-due`.** "Pay 2 bills", by check, with the column **Due** after **Invoice number**: Mar 4, 2025 and Mar 6, 2025, each with "Net 30, the default" on one line under it and "Overdue" under that. The total's row is empty under **Due**. The card of Operating cash stands under the table: 263,032.14, less 1,540.33, 261,491.81.
+- **`74-questionnaires-return-by`.** The clock at noon of Mar 30, 2025. Two rows under "Not finished". The first is Harbor Light Mortgage: "Mar 12, 2025", under it "Mar 28, 2025", under that "Overdue". The second is Larkmoor Home Loans: "Mar 10, 2025" and "No day given". The first heading reads "Received" and under it "Return by".
+- **`75-questionnaire-contact`.** That questionnaire open beside the list. Under the head's four names: "Return by", "Mar 28, 2025" and the amber pill beside it; "Lender's contact", Ines Calloway, `ines.calloway@example.com` and `555-0163`, each on a line of its own, as plain text. One thing to look at by eye: the element's values stand about 32px to the right of the head's values, since "Lender's contact" is a longer name than "Association", so the two lists do not read as one.
+- **`76-questionnaire-form-return-by`.** The form open above the list: after **Received** the quiet line "The next four fields are optional.", then **Return by**, **Contact name**, **Contact email**, **Contact phone**, then the questions. The keyboard's ring is on **Association**.
+- **`77-work-due`.** The clock at noon of Mar 15, 2025. "1 bill to approve", 1,250.00, "First due" and under it "Apr 9, 2025", no mark; "24 bills to pay", 37,864.86, "First due", "Mar 4, 2025" and "Overdue". The words and the day stand on two lines in the day's cell, which is as wide as it was.
+- **`78-bills-due-small`.** At 390 by 844 the four figures stand two and two, the table scrolls inside its card, and the first row's first cell holds its two days, the terms on two lines and the mark. Nothing is wider than the window.
+- **`79-inbox-form-due`.** The third email open, the form beside it: **Due** after **Invoice date**, of its neighbours' height, and close under it the quiet line "Leave empty for Net 30, the default: due 30 days after the invoice date."
+- **`16-work`** and **`56-work-things`**, taken on the day of the run: every line of bills reads "First due" with its day and "Overdue".
+- **`20-questionnaire`.** The finalized questionnaire: "Return by", "No return-by day was given." and "Lender's contact", "No contact was given." stand above the lender's name, outside the sheet. The list beside it holds the three, the first with "Mar 28, 2025" and "Overdue", the other two with "No day given".
+- **`34-bills-confirmation`** and **`50-bills-standing`**, taken on the day of the run: "Overdue" equals "Unpaid", 39,114.86 and 25 bills, and every row carries the mark. In `50` the row of Benjamin, Tucker and Moore holds the vendor's mark under the name and "Overdue" under its due day, and is no higher than its neighbours.
+- **`68-inbox-record-form`.** The form is one field and one line taller than it was: at 960px the field of **Description** and the two buttons now stand below the window's lower edge, where before the first button was cut by it.
 
 ## Not verified
 
