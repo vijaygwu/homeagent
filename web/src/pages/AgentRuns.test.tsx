@@ -16,6 +16,7 @@ import {
   stubFetch,
   zoneForThisTest,
 } from "../test/helpers";
+import { TASKS } from "./AgentRuns";
 import { KIND_TEXT as REPORT_KIND_TEXT } from "./BoardReports";
 
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -656,13 +657,17 @@ function runId(kind: RunItem["kind"], number: number): string {
   return `${kind.replaceAll("_", "-")}:01960000-0000-7000-8000-00000000${String(number).padStart(4, "0")}`;
 }
 
-// Each of the eleven pairs of a kind and an outcome, with the words and
-// the pill the spec's table gives it, written out here.
+// Each of the thirteen pairs of a kind and an outcome, with the words and
+// the pill the spec's table gives it, written out here. The invoice
+// agent's last two are what a person did with a coding's email
+// (docs/specs/i2-a-next-step-in-the-inbox.md).
 const PAIRS: [RunItem["kind"], RunItem["outcome"], string, string][] = [
   ["invoice_coding", "proposed", "To decide", "pill amber"],
   ["invoice_coding", "needs_person", "Needs a person", "pill amber"],
   ["invoice_coding", "approved", "Approved", "pill green"],
   ["invoice_coding", "rejected", "Rejected", "pill grey"],
+  ["invoice_coding", "recorded_by_hand", "Recorded by hand", "pill green"],
+  ["invoice_coding", "set_aside", "Set aside", "pill grey"],
   ["questionnaire_draft", "drafted", "To decide", "pill amber"],
   ["questionnaire_draft", "needs_person", "Needs a person", "pill amber"],
   ["questionnaire_draft", "finalized", "Finalized", "pill green"],
@@ -740,7 +745,7 @@ test("the list shows the runs of every kind with their agents' own words and pil
   );
   // The agents' names, as the server sent them, and the one empty cell.
   expect(rowsOf(table).map((row) => row[0])).toEqual([
-    ...Array(4).fill("Invoice agent"),
+    ...Array(6).fill("Invoice agent"),
     ...Array(3).fill("Lender questionnaire agent"),
     ...Array(3).fill("Board report agent"),
     "",
@@ -2051,4 +2056,153 @@ test("the list's Detail holds what the run's own page writes for that step", asy
     (await import("../api/client")).queryClient.clear();
   }
   expect(drawn).toBe(DETAILS.length - 1);
+});
+
+// --- A next step in the inbox (docs/specs/i2-a-next-step-in-the-inbox.md,
+// I2-30) ---------------------------------------------------------------------
+
+// protects=I2-30, work rule 5 and look rule 5: the run of a coding whose email a person finished ends with what the person did, who and on which day, in the words the table of states gives that state, and says nothing of what a model did;
+// fails_when=a run whose last step is `record_by_hand` does not read "Record the bill by hand" and "Recorded by hand by" the person "on" the day in words, or one whose last step is `set_email_aside` "Set the email aside" and "Set aside by" the person "on" the day; the first words of the result are not those of `EMAIL` in `web/src/states.ts`; the row is not `step done`; the list's Detail reads otherwise for a run whose `detail` is such a step; the step `code_invoice` before it reads otherwise than it read; the page's note that the steps are worked out from the record is gone; the record of tasks lacks one of the two or says that it proposes; or the page's source holds "Recorded by hand" or "Set aside" as a text of its own;
+// no_claim=the answers are stubbed: that the server sends the step for an email a person finished, with the person and the UTC day of the handling, is held by the server's tests.
+test("a finished email's run ends with what a person did, in the table's words", async () => {
+  const reason = "the sender is not a vendor on file";
+  const finished: [Step["task"], "recorded_by_hand" | "set_aside", string][] = [
+    ["record_by_hand", "recorded_by_hand", "Record the bill by hand"],
+    ["set_email_aside", "set_aside", "Set the email aside"],
+  ];
+  const lasts: Step[] = [];
+  for (const [task, outcome, words] of finished) {
+    const last: Step = {
+      task,
+      result: ["manager1@example.com", "2025-03-10"],
+      state: "done",
+    };
+    lasts.push(last);
+    const main = await drawRun(
+      run({
+        id: HANDED_ID,
+        outcome,
+        steps: [
+          { task: "read_email", result: "Invoice DEMO-0003", state: "done" },
+          { task: "code_invoice", result: reason, state: "flagged" },
+          last,
+        ],
+        trail: [],
+      }),
+    );
+    // The first words of the result are the state's own, read from the
+    // table here.
+    const state = EMAIL[outcome];
+    expect(shownSteps(main)).toEqual([
+      [
+        "Done",
+        "Done Read the email",
+        "Invoice DEMO-0003",
+        "step done",
+        "step-sign done",
+      ],
+      // The agent's step is as the record has it, with its reason.
+      [
+        "Needs a person",
+        "Needs a person Code the invoice",
+        reason,
+        "step flagged",
+        "step-sign flagged",
+      ],
+      [
+        "Done",
+        `Done ${words}`,
+        `${state.text} by manager1@example.com on Mar 10, 2025`,
+        "step done",
+        "step-sign done",
+      ],
+    ]);
+    // The run reads as its email does: the state's words on its pill.
+    const pill = main.querySelector(".run-trigger")?.nextElementSibling;
+    expect([pill?.textContent, pill?.className]).toEqual([
+      state.text,
+      pillClass(state),
+    ]);
+    // The note that the steps are worked out from the record stands.
+    expect(
+      within(main).getByText("Worked out from what the agent recorded."),
+    ).toBeTruthy();
+    cleanup();
+    (await import("../api/client")).queryClient.clear();
+  }
+  expect(EMAIL.recorded_by_hand).toEqual({
+    text: "Recorded by hand",
+    colour: "green",
+  });
+  expect(EMAIL.set_aside).toEqual({ text: "Set aside", colour: "grey" });
+
+  // The list: under Detail, the same words, as text with no element of
+  // its own, beside the state's pill.
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, {
+        items: finished.map(([, outcome], index) =>
+          listed({
+            id: runId("invoice_coding", index + 1),
+            outcome,
+            subject: "Invoice DEMO-0003",
+            detail: lasts[index] ?? null,
+          }),
+        ),
+        next_cursor: null,
+      }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findAllByText("Invoice DEMO-0003");
+  const rows = Array.from(main.querySelectorAll("table.runs tbody tr"));
+  expect(
+    rows.map((row) => [
+      row.children[2]?.textContent,
+      row.children[2]?.querySelector(".pill")?.className,
+      row.children[3]?.textContent,
+      row.children[3]?.children.length,
+    ]),
+  ).toEqual([
+    [
+      "Recorded by hand",
+      "pill green",
+      "Recorded by hand by manager1@example.com on Mar 10, 2025",
+      0,
+    ],
+    [
+      "Set aside",
+      "pill grey",
+      "Set aside by manager1@example.com on Mar 10, 2025",
+      0,
+    ],
+  ]);
+
+  // The record of tasks holds both, and says of neither that it proposes.
+  expect(TASKS.record_by_hand).toEqual({
+    text: "Record the bill by hand",
+    proposes: false,
+  });
+  expect(TASKS.set_email_aside).toEqual({
+    text: "Set the email aside",
+    proposes: false,
+  });
+  // The page's source holds neither state's words as a text of its own:
+  // the result's first words come from the table.
+  type FileSystem = { readFileSync(path: string, encoding: "utf8"): string };
+  const node = globalThis as unknown as {
+    process: {
+      cwd(): string;
+      getBuiltinModule(name: "node:fs"): FileSystem;
+    };
+  };
+  const code = node.process
+    .getBuiltinModule("node:fs")
+    .readFileSync(`${node.process.cwd()}/src/pages/AgentRuns.tsx`, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  expect(code).not.toContain("Recorded by hand");
+  expect(code).not.toContain("Set aside");
+  expect(code).toContain("Record the bill by hand");
 });

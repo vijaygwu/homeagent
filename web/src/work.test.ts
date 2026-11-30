@@ -213,6 +213,8 @@ test("the generated schema holds the shapes this piece sends", () => {
     "needs_person",
     "approved",
     "rejected",
+    "recorded_by_hand",
+    "set_aside",
     "waiting",
     null,
   ]);
@@ -224,8 +226,9 @@ test("the generated schema holds the shapes this piece sends", () => {
     "waiting",
     null,
   ]);
-  // And of no answer: an email and a questionnaire keep the states they
-  // had.
+  // And of no answer: a questionnaire keeps the states it had, and an
+  // email its five and then the two of what a person did with it
+  // (docs/specs/i2-a-next-step-in-the-inbox.md), in that order.
   for (const name of ["InvoiceEmailOut", "InvoiceEmailDetailOut"]) {
     expect(valuesOf(of(name).properties.status), name).toEqual([
       "new",
@@ -233,6 +236,8 @@ test("the generated schema holds the shapes this piece sends", () => {
       "needs_person",
       "approved",
       "rejected",
+      "recorded_by_hand",
+      "set_aside",
     ]);
   }
   for (const name of ["QuestionnaireItemOut", "QuestionnaireDetailOut"]) {

@@ -64,6 +64,8 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     needs_person: ["Needs a person", "amber"],
     approved: ["Approved", "green"],
     rejected: ["Rejected", "grey"],
+    recorded_by_hand: ["Recorded by hand", "green"],
+    set_aside: ["Set aside", "grey"],
   },
   // A lender questionnaire, on its page and on the Agents page.
   questionnaire: {
@@ -206,7 +208,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(59);
+  expect(all).toHaveLength(61);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -299,7 +301,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
 
 // protects=a pill's class is made in one place from a state's colour, and a run's state on the Agents page is the state of the thing it worked on, by the same table;
 // fails_when=a pill's class is not `pill` and its colour, a run of a kind reads another kind's words, or a state a kind does not have is printed in a colour or fails the page;
-// no_claim=the eleven pairs are drawn on the Agents page by that page's own test.
+// no_claim=the thirteen pairs are drawn on the Agents page by that page's own test.
 test("a pill's class is its colour's, and a run's state is its thing's", () => {
   expect(
     (["amber", "blue", "green", "grey", "red"] as const).map(pillOf),
@@ -312,6 +314,8 @@ test("a pill's class is its colour's, and a run's state is its thing's", () => {
     ["invoice_coding", "needs_person", "Needs a person", "amber"],
     ["invoice_coding", "approved", "Approved", "green"],
     ["invoice_coding", "rejected", "Rejected", "grey"],
+    ["invoice_coding", "recorded_by_hand", "Recorded by hand", "green"],
+    ["invoice_coding", "set_aside", "Set aside", "grey"],
     ["questionnaire_draft", "drafted", "To decide", "amber"],
     ["questionnaire_draft", "needs_person", "Needs a person", "amber"],
     ["questionnaire_draft", "finalized", "Finalized", "green"],
@@ -377,7 +381,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.

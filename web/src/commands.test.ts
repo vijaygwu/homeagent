@@ -155,6 +155,21 @@ const TABLE: [string, string, string][] = [
   ],
   ["make_board_packet", "Make a board packet", "Made a board packet"],
   [
+    "mark_email_recorded",
+    "Mark an invoice email as recorded by hand",
+    "Marked an invoice email as recorded by hand",
+  ],
+  [
+    "mark_email_set_aside",
+    "Mark an invoice email as set aside",
+    "Marked an invoice email as set aside",
+  ],
+  [
+    "mark_emails_different",
+    "Mark two invoice emails as different invoices",
+    "Marked two invoice emails as different invoices",
+  ],
+  [
     "match_bank_line",
     "Match a bank statement line",
     "Matched a bank statement line",
@@ -273,7 +288,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(47);
+  expect(registered).toHaveLength(50);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -307,9 +322,9 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 47 and those four, none missing and none more.
+  // The table: those 50 and those four, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(51);
+  expect(COMMAND_NAMES).toHaveLength(54);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the two files above.
@@ -337,7 +352,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(51);
+  expect(TABLE).toHaveLength(54);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -368,9 +383,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(51);
-  expect(new Set(done).size).toBe(51);
-  expect(new Set([...proposed, ...done]).size).toBe(102);
+  expect(new Set(proposed).size).toBe(54);
+  expect(new Set(done).size).toBe(54);
+  expect(new Set([...proposed, ...done]).size).toBe(108);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");
