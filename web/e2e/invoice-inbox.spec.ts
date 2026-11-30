@@ -88,9 +88,10 @@ test("a manager approves the agent's coding and finds the bill", async ({
   const proposed = rows.filter({
     has: page.getByRole("cell", { name: "To decide", exact: true }),
   });
-  // By its subject, which is the row's link: the email has an address of
-  // its own.
-  await proposed.getByRole("link").click();
+  // By its subject, which is the row's link, `a.row-link`: the email has
+  // an address of its own. The row holds a second link, in the mark that
+  // names the other email of the same sender and invoice number.
+  await proposed.locator("a.row-link").click();
   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
   const detail = page.locator(".inbox-detail");
   const body = detail.locator(".email-body");

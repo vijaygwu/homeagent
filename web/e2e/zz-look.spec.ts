@@ -12,8 +12,9 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// sixty-five screens, twelve of them in a window of 390 by 844 (`26`,
-// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66` and `67`), two
+// sixty-nine screens, thirteen of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67` and
+// `71`), two
 // under print media (`45` and `64`) and the others at 1440 by 960, written
 // to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
@@ -27,9 +28,14 @@ import { needingAttention } from "./zz-vendor-records-file";
 // vendors' records (docs/specs/v2-vendor-records.md, V2-32), `51` to
 // `55` those of what waits first (docs/specs/u4-what-waits-first.md,
 // U4-36), `56` to `61` those of rows that name the thing
-// (docs/specs/u5-rows-that-name-the-thing.md, U5-28), and `62` to `67`
+// (docs/specs/u5-rows-that-name-the-thing.md, U5-28), `62` to `67`
 // those of the board's monthly list
-// (docs/specs/b1-the-boards-monthly-list.md, B1-26). Every photograph is
+// (docs/specs/b1-the-boards-monthly-list.md, B1-26), and `68` to `71`
+// those of a next step in the inbox
+// (docs/specs/i2-a-next-step-in-the-inbox.md, I2-35): the form that
+// records a bill by hand beside its email, the form that sets an email
+// aside, a finished email, and the first of them on a telephone. Every
+// photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
 // sees it. The look is judged
@@ -113,6 +119,10 @@ const NAMES = [
   "65-board-list",
   "66-check-register-small",
   "67-board-list-small",
+  "68-inbox-record-form",
+  "69-inbox-set-aside",
+  "70-inbox-finished",
+  "71-inbox-record-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -255,7 +265,9 @@ test("photographs the twelve screens of the staff app", async ({ page }) => {
     .locator(".emails tbody tr")
     .filter({ has: page.getByRole("cell", { name: "Approved", exact: true }) })
     .first()
-    .getByRole("link")
+    // The subject's link, `a.row-link`: the row holds a second link, in
+    // its mark of a possible duplicate.
+    .locator("a.row-link")
     .click();
   await heading("Coding", 3).waitFor();
   await page.locator("dl.coding").waitFor();
@@ -895,9 +907,13 @@ const STUB_NOT_FOUND = {
   amount_cents: null,
   reason: null,
 };
-// One email of each of the five states: a new one with nothing, the
+// One email of each of the seven states: a new one with nothing, the
 // proposed, the approved and the rejected one with what the agent found,
-// and the one that needs a person with its reason.
+// the one that needs a person with its reason, one a person recorded by
+// hand with what its bill holds, and one a person set aside with nothing.
+// The proposed one and the rejected one name each other as a possible
+// duplicate: the first waits, and its mark stands on the amber ground;
+// the second is finished, and its mark is quiet.
 const STUB_EMAILS = [
   ["new", "Invoice for the pool service", STUB_NOT_FOUND],
   ["proposed", "Invoice GW-1002", stubFound("Greenway Landscaping", 125000)],
@@ -912,14 +928,37 @@ const STUB_EMAILS = [
     "A second copy of an invoice",
     stubFound("Greenway Landscaping", 125000),
   ],
-].map(([status, subject, found], place) => ({
-  id: STUB_ID(400 + place),
-  from_address: "billing@example.com",
-  subject,
-  received_date: `2025-03-1${place}`,
-  status,
-  ...(found as Record<string, unknown>),
-}));
+  [
+    "recorded_by_hand",
+    "Invoice LK-2210",
+    stubFound("Lakeside Electric", 98000),
+  ],
+  ["set_aside", "Your newsletter for March", STUB_NOT_FOUND],
+].map(([status, subject, found], place, all) => {
+  // The other email of the pair, for the second and the fifth.
+  const other = place === 1 ? 4 : place === 4 ? 1 : undefined;
+  const [otherStatus, otherSubject] =
+    other === undefined ? [] : (all[other] ?? []);
+  return {
+    id: STUB_ID(400 + place),
+    from_address: "billing@example.com",
+    subject,
+    received_date: `2025-03-1${place}`,
+    status,
+    ...(found as Record<string, unknown>),
+    possible_duplicates:
+      other === undefined
+        ? []
+        : [
+            {
+              id: STUB_ID(400 + other),
+              received_date: `2025-03-1${other}`,
+              subject: otherSubject,
+              status: otherStatus,
+            },
+          ],
+  };
+});
 
 /**
  * Answer one reading of a page from a body written here. Any other request
@@ -999,13 +1038,13 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
   await photographWhole(page, "39-work-proposals");
 
   // The invoice inbox, with its list answered here: one email of each of
-  // the five states.
+  // the seven states.
   await answer(page, "/api/invoice-emails", {
     items: STUB_EMAILS,
     next_cursor: null,
   });
-  // Every email is asked for: one of the five is approved and one
-  // rejected, which are finished.
+  // Every email is asked for: four of the seven are finished, the
+  // approved one, the rejected one, and the two a person finished.
   await page.goto("/invoices?status=all");
   await expect(heading("Invoice inbox")).toBeVisible();
   await expect(main.locator("table.emails tbody .pill")).toHaveText([
@@ -1014,7 +1053,15 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
     "Needs a person",
     "Approved",
     "Rejected",
+    "Recorded by hand",
+    "Set aside",
   ]);
+  // The pair names each other: the mark of the one that waits, and the
+  // quiet mark of the one that is finished.
+  await expect(main.locator("table.emails p.row-duplicate")).toHaveCount(2);
+  await expect(main.locator("table.emails p.row-duplicate.quiet")).toHaveCount(
+    1,
+  );
   await photograph(page, "40-inbox-states");
 
   // The Audit log of the world, on a telephone: its own reading, from the
@@ -1857,6 +1904,192 @@ test("photographs the board's monthly list", async ({ page }) => {
   await list.evaluate((section) => section.scrollIntoView({ block: "start" }));
   await expect(heading("What boards commonly review", 2)).toBeInViewport();
   await photograph(page, "67-board-list-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// What the inbox's two readings answer for photograph `70`, made-up
+// values that no world holds: the seven emails of `40`, and the one that a
+// person recorded by hand, opened, with what the person did and the bill.
+const STUB_BY_HAND = STUB_EMAILS[5];
+const STUB_BY_HAND_DETAIL = {
+  id: STUB_BY_HAND?.id,
+  from_address: "Lakeside Electric <billing@example.com>",
+  subject: STUB_BY_HAND?.subject,
+  received_date: STUB_BY_HAND?.received_date,
+  status: "recorded_by_hand",
+  body: [
+    "Bill to: Alder Homeowners Association",
+    "Invoice number: LK-2210",
+    "Invoice date: 2025-03-12",
+    "",
+    "Replacement of two pole lights at the entrance",
+    "",
+    "Amount due: $980.00",
+    "",
+    "Thank you for your business.",
+    "Lakeside Electric",
+  ].join("\n"),
+  coding: {
+    outcome: "needs_person",
+    reason: "the sender is not a vendor on file",
+    model: "stand-in",
+    coded_at: "2025-03-15T17:02:00.000000Z",
+    proposal: null,
+  },
+  bill_key: `invoice-inbox:bill:${STUB_BY_HAND?.id}`,
+  handling: {
+    kind: "recorded_by_hand",
+    reason: null,
+    note: null,
+    by: "manager1@example.com",
+    at: "2025-03-16T18:20:00.000000Z",
+    bill: {
+      id: STUB_ID(470),
+      association: {
+        id: STUB_ASSOCIATION,
+        name: "Alder Homeowners Association",
+      },
+      vendor: { id: STUB_ID(601), name: "Lakeside Electric" },
+      account: { code: "6210", name: "Electrical" },
+      fund: { code: "operating", name: "Operating fund" },
+      invoice_number: "LK-2210",
+      invoice_date: "2025-03-12",
+      amount_cents: 98000,
+      description: "Replacement of two pole lights at the entrance",
+    },
+  },
+  unlinked_bill: null,
+  duplicate_details: [],
+};
+
+// protects=I2-35: the founder can look at the inbox's next step as it is drawn: the form that records a bill by hand beside the email it is typed from, every field empty, with the sentence that names the other email's bill; the form that sets an email aside; an email a person recorded by hand, with its bill, among emails of all seven states; and the form on a telephone, under its email, with the mark of a vendor that has no tax form beside the vendor chosen;
+// fails_when=a page does not show its heading or what it is photographed for; a field of the form holds a choice or a text when it opens; the form's mark does not name the bill the other email led to; the mark beside the vendor does not read "No tax form on file"; at 390 by 844 the document is wider than the window, or the email does not stand above the form; a photograph cannot be written; or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. `68`, `69` and `71` are the world's own emails, as `make check` leaves them when this file runs: one approved and two that need a person. `70` is drawn from answers written in this file, since no email of that world is finished yet. No form is sent: nothing is pressed that sends a command.
+test("photographs a next step in the inbox", async ({ page }) => {
+  const made = watchRequests(page);
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  const pane = main.locator(".inbox-detail");
+  const form = main.locator(".inbox-record");
+  await signInAsAdmin(page);
+
+  /** Opens the email of the world that needs a person and names
+   * `DEMO-0001`, by its subject's link, and then the form that records
+   * its bill. */
+  async function openTheForm() {
+    await page.goto("/invoices");
+    await expect(heading("Invoice inbox")).toBeVisible();
+    const row = main
+      .locator("table.emails tbody tr")
+      .filter({ has: page.locator("p.row-duplicate") });
+    await expect(row).toHaveCount(1);
+    await row.locator("a.row-link").click();
+    await expect(pane.locator(".needs-person")).toBeVisible();
+    await pane.getByRole("button", { name: "Record the bill by hand" }).click();
+    await form.getByLabel("Association").waitFor();
+  }
+
+  // The form beside the email it is typed from: every field empty, and
+  // under its heading the mark that names the other email's bill.
+  await openTheForm();
+  await expect(heading("Record the bill by hand", 2)).toBeVisible();
+  await expect(main.locator(".inbox-list")).toHaveCount(0);
+  await expect(form.locator(".possible-duplicates")).toContainText(
+    "It led to a bill:",
+  );
+  await expect(form.locator(".possible-duplicates")).toContainText(
+    associationName(),
+  );
+  for (const label of [
+    "Association",
+    "Vendor",
+    "Invoice number",
+    "Invoice date",
+    "Amount",
+    "Fund",
+    "Account",
+    "Description",
+  ]) {
+    await expect(form.getByLabel(label, { exact: true })).toHaveValue("");
+  }
+  // Side by side: the email to the left of the form.
+  const [email, card] = [await pane.boundingBox(), await form.boundingBox()];
+  expect((email?.x ?? 0) + (email?.width ?? 0)).toBeLessThanOrEqual(
+    card?.x ?? 0,
+  );
+  await photograph(page, "68-inbox-record-form");
+
+  // The world's third email, which has no mark, with the form that sets
+  // an email aside open in the place of its two buttons.
+  await page.goto("/invoices");
+  await expect(heading("Invoice inbox")).toBeVisible();
+  const third = main
+    .locator("table.emails tbody tr")
+    .filter({ hasNot: page.locator("p.row-duplicate") });
+  await expect(third).toHaveCount(1);
+  await third.locator("a.row-link").click();
+  await expect(pane.locator(".needs-person")).toBeVisible();
+  await expect(pane.locator(".possible-duplicates")).toHaveCount(0);
+  await pane.getByRole("button", { name: "Set aside", exact: true }).click();
+  await expect(pane.getByLabel("Reason")).toBeVisible();
+  await photograph(page, "69-inbox-set-aside");
+
+  // A finished email, with the inbox's two readings answered here: one
+  // email of each of the seven states, and the one a person recorded by
+  // hand open, with what the person did and its bill.
+  await answer(page, "/api/invoice-emails", {
+    items: STUB_EMAILS,
+    next_cursor: null,
+  });
+  await answer(
+    page,
+    `/api/invoice-emails/${STUB_BY_HAND?.id}`,
+    STUB_BY_HAND_DETAIL,
+  );
+  await page.goto(`/invoices/${STUB_BY_HAND?.id}?status=all`);
+  await expect(heading("Invoice inbox")).toBeVisible();
+  await expect(heading("What a person did", 3)).toBeVisible();
+  await expect(pane.locator("dl.recorded-bill dt")).toHaveCount(7);
+  await expect(pane.locator(".handled time")).toHaveText(
+    "Mar 16, 2025, 11:20 AM PDT",
+  );
+  await expect(main.locator("table.emails tbody .pill")).toHaveCount(7);
+  await photograph(page, "70-inbox-finished");
+  await page.unrouteAll({ behavior: "wait" });
+
+  // The form on a telephone: the email above it, the document no wider
+  // than the window, and beside the vendor chosen the mark of a vendor
+  // that has no tax form on file, whose standing is the same on any day.
+  const [noTaxForm] = needingAttention("2026-12-15").filter(
+    (vendor) => vendor.state === "no_tax_form",
+  );
+  expect(noTaxForm, "a vendor of the file has no tax form").toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTheForm();
+  await form
+    .getByLabel("Vendor", { exact: true })
+    .selectOption({ label: noTaxForm?.name ?? "" });
+  await expect(form.locator("p.vendor-mark")).toHaveText("No tax form on file");
+  await expect(form.locator("p.vendor-mark .pill.amber")).toHaveCount(1);
+  const widths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(widths.window).toBe(390);
+  expect(widths.document).toBeLessThanOrEqual(widths.window);
+  // One under the other: the email above the form.
+  const [above, below] = [await pane.boundingBox(), await form.boundingBox()];
+  expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual(
+    below?.y ?? 0,
+  );
+  // The form is brought to the top of the window, so that the mark shows.
+  await form.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await expect(form.locator("p.vendor-mark")).toBeInViewport();
+  await photograph(page, "71-inbox-record-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.
