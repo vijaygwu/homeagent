@@ -28,6 +28,9 @@ const PAGE = `/associations/${ASSOCIATION_ID}/bills`;
 const LIST_PATH = `/api/associations/${ASSOCIATION_ID}/bills`;
 const LIST = `GET ${LIST_PATH}`;
 const SUMMARY = `GET ${LIST_PATH}/summary`;
+// The summary's request as `seen()` writes it, with its query: `on`, the
+// file's fixed day, and nothing more.
+const SUMMARY_ASKED = `${SUMMARY}?on=2026-12-15`;
 const CASH_PATH = `/api/associations/${ASSOCIATION_ID}/cash`;
 const CASH = `GET ${CASH_PATH}`;
 const APPROVE_PATH = "/api/commands/approve_vendor_bill";
@@ -35,8 +38,11 @@ const PAY_PATH = "/api/commands/pay_vendor_bill";
 const APPROVE = `POST ${APPROVE_PATH}`;
 const PAY = `POST ${PAY_PATH}`;
 // What the page asks when it opens: the bills that need a person, and the
-// three figures beside them.
+// four figures beside them.
 const WAITING = `${LIST}?status=waiting&limit=50&on=2026-12-15`;
+// The day `readersDay` gives in this file: the day a mark of what is
+// overdue is of, and the day the summary is asked with.
+const TODAY = "2026-12-15";
 
 const CHANGED = "This bill has changed. The list has been refreshed.";
 const UNKNOWN = "The result is not known. The list has been refreshed.";
@@ -71,6 +77,9 @@ function bill(
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
+    // Thirty days after the invoice day, and nobody gave it: the default.
+    due_date: "2025-02-19",
+    due_stored: false,
     description: "January mowing",
     amount_cents: 1250000,
     account: { code: "6100", name: "Landscaping" },
@@ -105,15 +114,18 @@ function page(items: Bill[], next_cursor: string | null = null) {
   return { items, next_cursor };
 }
 
-/** The three figures of an association that holds `bills`. */
+/**
+ * The four figures of an association that holds `bills`: the fourth is
+ * the bills that wait whose due day is before the file's fixed day, as
+ * the server counts what is overdue on the day it is handed.
+ */
 function summaryOf(bills: Bill[]): Summary {
-  const of = (status: Bill["status"]) => {
-    const items = bills.filter((item) => item.status === status);
-    return {
-      count: items.length,
-      amount_cents: items.reduce((sum, item) => sum + item.amount_cents, 0),
-    };
-  };
+  const figure = (items: Bill[]) => ({
+    count: items.length,
+    amount_cents: items.reduce((sum, item) => sum + item.amount_cents, 0),
+  });
+  const of = (status: Bill["status"]) =>
+    figure(bills.filter((item) => item.status === status));
   const open = of("open");
   const approved = of("approved");
   return {
@@ -123,6 +135,9 @@ function summaryOf(bills: Bill[]): Summary {
       count: open.count + approved.count,
       amount_cents: open.amount_cents + approved.amount_cents,
     },
+    overdue: figure(
+      bills.filter((item) => item.status !== "paid" && item.due_date < TODAY),
+    ),
   };
 }
 
@@ -234,9 +249,10 @@ function cellTexts(row: HTMLElement): string[] {
     .map((cell) => cell.textContent ?? "");
 }
 
-/** The words of the pill that is a row's status. */
+/** The words of the pill that is a row's status: the last of the row,
+ * since the first can be the mark of its due day or of its vendor. */
 function statusOf(row: HTMLElement): string {
-  return row.querySelector(".pill")?.textContent ?? "";
+  return Array.from(row.querySelectorAll(".pill")).at(-1)?.textContent ?? "";
 }
 
 /** The rows of the list, without its heading row. */
@@ -551,7 +567,7 @@ test("test_bills_page_actions", async () => {
     );
     // The figures are asked again whenever the list is, and only then.
     expect(
-      seen().filter((request) => request === SUMMARY),
+      seen().filter((request) => request === SUMMARY_ASKED),
       code,
     ).toHaveLength(refetched ? 2 : 1);
     view.unmount();
@@ -565,6 +581,7 @@ test("lists the bills with their fund, amount and status", async () => {
   const reserve: Bill = {
     ...bill(4, "paid"),
     invoice_date: "2025-02-10",
+    due_date: "2025-03-12",
     description: "Roof repair",
     amount_cents: 90000000,
     account: { code: "7100", name: "Roofing" },
@@ -586,7 +603,7 @@ test("lists the bills with their fund, amount and status", async () => {
   expect(
     screen.getAllByRole("columnheader").map((header) => header.textContent),
   ).toEqual([
-    "Invoice date",
+    "Invoice date Due",
     "Vendor",
     "Invoice number",
     "Description",
@@ -597,9 +614,11 @@ test("lists the bills with their fund, amount and status", async () => {
     "Action",
   ]);
   const [, ...rows] = screen.getAllByRole("row");
+  // The first cell of a bill holds its invoice day, its due day, its
+  // terms and, for a bill that waits past its day, the mark.
   expect(rows.map((row) => cellTexts(row))).toEqual([
     [
-      "Feb 10, 2025",
+      "Feb 10, 2025Mar 12, 2025Net 30, the default",
       "Summit Roofing",
       "LS-2025-004",
       "Roof repair",
@@ -610,7 +629,7 @@ test("lists the bills with their fund, amount and status", async () => {
       "",
     ],
     [
-      "Jan 20, 2025",
+      "Jan 20, 2025Feb 19, 2025Net 30, the defaultOverdue",
       "Evergreen Landscaping",
       "LS-2025-001",
       "January mowing",
@@ -621,7 +640,7 @@ test("lists the bills with their fund, amount and status", async () => {
       "",
     ],
     [
-      "Jan 20, 2025",
+      "Jan 20, 2025Feb 19, 2025Net 30, the defaultOverdue",
       "Evergreen Landscaping",
       "LS-2025-002",
       "January mowing",
@@ -632,9 +651,9 @@ test("lists the bills with their fund, amount and status", async () => {
       "",
     ],
   ]);
-  // The list is asked for the bills that need a person, and the three
-  // figures beside it.
-  expect(seen()).toEqual([WAITING, SUMMARY]);
+  // The list is asked for the bills that need a person, and the four
+  // figures beside it, with the same day.
+  expect(seen()).toEqual([WAITING, SUMMARY_ASKED]);
   // The page has no line of links: Associations is in the side navigation
   // and Trial balance in the tabs. A row's one link is its vendor.
   expect(view.container.querySelector("p.page-links")).toBeNull();
@@ -701,9 +720,9 @@ test("filters by status and appends the next page on Load more", async () => {
   // The figures are asked with the list, and not with a further page.
   expect(seen()).toEqual([
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
     `${LIST}?status=approved&limit=50&on=2026-12-15`,
-    SUMMARY,
+    SUMMARY_ASKED,
     `${LIST}?status=approved&limit=50&cursor=after-the-first&on=2026-12-15`,
   ]);
 
@@ -711,13 +730,16 @@ test("filters by status and appends the next page on Load more", async () => {
   await userEvent.selectOptions(select(), "All");
   await rowOf(PAID);
   await vi.waitFor(() => expect(seen()).toHaveLength(7));
-  expect(seen().slice(5)).toEqual([`${LIST}?limit=50&on=2026-12-15`, SUMMARY]);
+  expect(seen().slice(5)).toEqual([
+    `${LIST}?limit=50&on=2026-12-15`,
+    SUMMARY_ASKED,
+  ]);
   expect(select().value).toBe("all");
 
   // And back to the bills that need a person: no status in the address.
   await userEvent.selectOptions(select(), "Unpaid");
   await vi.waitFor(() => expect(seen()).toHaveLength(9));
-  expect(seen().slice(7)).toEqual([WAITING, SUMMARY]);
+  expect(seen().slice(7)).toEqual([WAITING, SUMMARY_ASKED]);
   expect(select().value).toBe("");
 });
 
@@ -837,7 +859,12 @@ test("shows loading, empty, no-ledger and error states", async () => {
   expect(screen.queryByText(OPEN.invoice_number)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   await rowOf(OPEN);
-  expect(partly.seen()).toEqual([WAITING, SUMMARY, WAITING, SUMMARY]);
+  expect(partly.seen()).toEqual([
+    WAITING,
+    SUMMARY_ASKED,
+    WAITING,
+    SUMMARY_ASKED,
+  ]);
 });
 
 // The confirmation to approve sends the date entered, and leaves
@@ -903,10 +930,10 @@ test("approving calls the command once and refreshes the list", async () => {
   expect(await sentTo(calls, APPROVE_PATH)).toHaveLength(1);
   expect(seen()).toEqual([
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
     `POST ${APPROVE_PATH}`,
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
   ]);
   // The confirmation is gone and nothing went wrong; the line above the
   // list says what was done, and an admin may now pay the bill.
@@ -1071,7 +1098,7 @@ test("an incomplete pay form sends nothing, and Cancel closes the form", async (
   await confirm("Cancel");
   expect(buttonsIn(await rowOf(OPEN))).toEqual(["Approve"]);
   // Nothing was sent: the list, the figures, and the balance of one day.
-  expect(seen()).toEqual([WAITING, SUMMARY, `${CASH}?on=2025-02-05`]);
+  expect(seen()).toEqual([WAITING, SUMMARY_ASKED, `${CASH}?on=2025-02-05`]);
 });
 
 // A retry of the same form values goes out under the same idempotency key;
@@ -1229,10 +1256,10 @@ test("a lost answer to a payment that was recorded shows the bill paid", async (
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(1);
   expect(seen().filter((request) => !request.startsWith(CASH))).toEqual([
     `${LIST}?limit=50&on=2026-12-15`,
-    SUMMARY,
+    SUMMARY_ASKED,
     `POST ${PAY_PATH}`,
     `${LIST}?limit=50&on=2026-12-15`,
-    SUMMARY,
+    SUMMARY_ASKED,
   ]);
 });
 
@@ -1395,8 +1422,8 @@ test("the associations page links to the bills page at its route", async () => {
   expect(buttonsIn(await rowOf(APPROVED))).toEqual([]);
   expect(screen.getByText(staff("manager").email)).toBeTruthy();
   expect(seen().filter((request) => request === "GET /api/me")).toHaveLength(1);
-  // The page asked for the bills that need a person and the three figures.
-  expect(seen().slice(-2)).toEqual([WAITING, SUMMARY]);
+  // The page asked for the bills that need a person and the four figures.
+  expect(seen().slice(-2)).toEqual([WAITING, SUMMARY_ASKED]);
 });
 
 // --- U2-11: the three figures ------------------------------------------------------
@@ -1417,6 +1444,7 @@ test("the page opens on the bills that need a person, with three figures at its 
     open: { count: 1, amount_cents: 125000 },
     approved: { count: 24, amount_cents: 3786486 },
     waiting: { count: 25, amount_cents: 3911486 },
+    overdue: { count: 9, amount_cents: 1137299 },
   };
   const { seen } = stubFetch({
     [LIST]: (request) =>
@@ -1429,11 +1457,12 @@ test("the page opens on the bills that need a person, with three figures at its 
   const view = renderPage();
   await rowOf(OPEN);
 
-  expect(seen()).toEqual([WAITING, SUMMARY]);
+  expect(seen()).toEqual([WAITING, SUMMARY_ASKED]);
   expect(figures()).toEqual([
     ["Unpaid", "39,114.86", "25 bills"],
     ["To approve", "1,250.00", "1 bill"],
     ["To pay", "37,864.86", "24 bills"],
+    ["Overdue", "11,372.99", "9 bills"],
   ]);
   // The card stands under the title and above the filter.
   const card = view.container.querySelector(".bill-figures");
@@ -1455,6 +1484,7 @@ test("the page opens on the bills that need a person, with three figures at its 
     ["Unpaid", "0.00", "0 bills"],
     ["To approve", "0.00", "0 bills"],
     ["To pay", "0.00", "0 bills"],
+    ["Overdue", "0.00", "0 bills"],
   ]);
 });
 
@@ -1483,7 +1513,7 @@ test("the table gives each bill its account, and ticks choose bills for one conf
     screen.getAllByRole("columnheader").map((header) => header.textContent),
   ).toEqual([
     "",
-    "Invoice date",
+    "Invoice date Due",
     "Vendor",
     "Invoice number",
     "Description",
@@ -1496,7 +1526,7 @@ test("the table gives each bill its account, and ticks choose bills for one conf
   const open = await rowOf(OPEN);
   expect(cellTexts(open)).toEqual([
     "",
-    "Jan 20, 2025",
+    "Jan 20, 2025Feb 19, 2025Net 30, the defaultOverdue",
     "Evergreen Landscaping",
     "LS-2025-001",
     "January mowing",
@@ -1506,17 +1536,20 @@ test("the table gives each bill its account, and ticks choose bills for one conf
     "To approve",
     "Approve",
   ]);
-  // The vendor is still a link, and the status a pill of its colour.
+  // The vendor is still a link, and the status a pill of its colour: the
+  // last pill of the row, since the first can be the mark of its due day.
   expect(
     within(open).getByRole("link", { name: "Evergreen Landscaping" }),
   ).toBeTruthy();
   expect(
     [OPEN, APPROVED, PAID].map(
       (item) =>
-        screen
-          .getByText(item.invoice_number)
-          .closest("tr")
-          ?.querySelector(".pill")?.className,
+        Array.from(
+          screen
+            .getByText(item.invoice_number)
+            .closest("tr")
+            ?.querySelectorAll(".pill") ?? [],
+        ).at(-1)?.className,
     ),
   ).toEqual(["pill amber", "pill amber", "pill green"]);
 
@@ -1616,6 +1649,7 @@ test("approving asks first, for one bill and for several, and Cancel and Escape 
     account: { code: "7100", name: "Roofing" },
     fund: "reserve",
     invoice_date: "2025-02-10",
+    due_date: "2025-03-12",
   });
   const bills = [reserve, OPEN, cheap];
   const { calls, seen } = stubFetch({
@@ -1656,8 +1690,8 @@ test("approving asks first, for one bill and for several, and Cancel and Escape 
   expect(
     within(confirmation()).getByLabelText("Approved on").getAttribute("min"),
   ).toBe("2025-01-20");
-  // The three figures and the role's line stay above it.
-  expect(figures()).toHaveLength(3);
+  // The four figures and the role's line stay above it.
+  expect(figures()).toHaveLength(4);
   expect(
     screen.getByText("Your role can approve bills and cannot pay them."),
   ).toBeTruthy();
@@ -1730,7 +1764,7 @@ test("approving asks first, for one bill and for several, and Cancel and Escape 
       screen.getByRole("button", { name: "Approve 2 bills" }),
     ),
   );
-  expect(seen()).toEqual([WAITING, SUMMARY]);
+  expect(seen()).toEqual([WAITING, SUMMARY_ASKED]);
 
   // Opened again and confirmed with no day: each bill is its own command,
   // in the table's order, and neither holds a day.
@@ -1988,20 +2022,21 @@ test("several bills are paid each with its own check number or its own reference
   ).toEqual([
     "Vendor",
     "Invoice number",
+    "Due",
     "Account",
     "Fund",
     "Amount",
     "Check number",
   ]);
-  expect(confirmedRows().map((row) => row[5])).toEqual(["", "", "", ""]);
+  expect(confirmedRows().map((row) => row[6])).toEqual(["", "", "", ""]);
   await userEvent.type(first, "2001");
-  expect(confirmedRows().map((row) => [row[1], row[5]])).toEqual([
+  expect(confirmedRows().map((row) => [row[1], row[6]])).toEqual([
     ["LS-2025-002", "2001"],
     ["LS-2025-004", "2002"],
     ["LS-2025-005", "2003"],
     ["", ""],
   ]);
-  expect(confirmedRows()[3]?.[4]).toBe("12,548.00");
+  expect(confirmedRows()[3]?.[5]).toBe("12,548.00");
 
   // A day before the latest approval among the three is refused by the
   // field: nothing is sent.
@@ -2045,7 +2080,7 @@ test("several bills are paid each with its own check number or its own reference
   expect(
     within(section)
       .getAllByRole("columnheader")
-      .map((header) => header.textContent)[5],
+      .map((header) => header.textContent)[6],
   ).toBe("Reference");
   const references = ["LS-2025-002", "LS-2025-004", "LS-2025-005"].map(
     (number) =>
@@ -2109,7 +2144,7 @@ test("by bank transfer each bill is sent with the reference of its own row", asy
       reference,
     );
   }
-  expect(confirmedRows().map((row) => [row[1], row[5]])).toEqual([
+  expect(confirmedRows().map((row) => [row[1], row[6]])).toEqual([
     ["LS-2025-002", "[WIRE-2]"],
     ["LS-2025-004", "[WIRE-4]"],
     ["LS-2025-005", "[ WIRE-5 ]"],
@@ -2236,7 +2271,7 @@ test("several bills are sent one at a time, in the table's order", async () => {
     `POST ${PAY_PATH}`,
     `POST ${PAY_PATH}`,
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
   ]);
   expect(await screen.findByText("No bills to show.")).toBeTruthy();
   expect(figures()[0]).toEqual(["Unpaid", "0.00", "0 bills"]);
@@ -2345,7 +2380,7 @@ function numbering(): { rows: string[][]; field: string } {
   return {
     rows: confirmedRows()
       .slice(0, -1)
-      .map((row) => [row[1] ?? "", row[5] ?? ""]),
+      .map((row) => [row[1] ?? "", row[6] ?? ""]),
     field: (
       within(confirmation()).getByLabelText(
         "First check number",
@@ -2388,7 +2423,7 @@ test("a run that stops part of the way keeps what is left, each with its number"
     `POST ${PAY_PATH}`,
     `POST ${PAY_PATH}`,
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
     `${CASH}?on=2025-02-05`,
   ]);
   // The confirmation holds the second, third and fourth, each with the
@@ -2473,7 +2508,7 @@ test("a run of approvals that stops part of the way says so and is taken up agai
     `POST ${APPROVE_PATH}`,
     `POST ${APPROVE_PATH}`,
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
   ]);
   // The confirmation holds the two that are still open.
   expect(confirmedRows().map((row) => row[1])).toEqual([
@@ -2628,7 +2663,7 @@ test("a confirmation opened for three and left with one keeps the fields for sev
   expect(
     within(confirmation())
       .getAllByRole("columnheader")
-      .map((header) => header.textContent)[5],
+      .map((header) => header.textContent)[6],
   ).toBe("Check number");
   expect(cashCards()[0]?.[3]).toBe("To pay, 1 bill | 12,500.00");
 
@@ -2873,6 +2908,7 @@ test("each choice of Status reads its state's words and asks with the stored val
     "Unpaid",
     "To approve",
     "To pay",
+    "Overdue",
   ]);
 
   // Each choice, by its words: what the field then holds, and the bills
@@ -2893,10 +2929,12 @@ test("each choice of Status reads its state's words and asks with the stored val
     );
     expect(select().value, words).toBe(value);
   }
-  // Under All, the three pills: amber where a person must act.
+  // Under All, the three pills: amber where a person must act. A row's
+  // status is its last pill, since the first can be the mark of its due
+  // day.
   expect(
     listRows().map((row) => {
-      const pill = row.querySelector(".pill");
+      const pill = Array.from(row.querySelectorAll(".pill")).at(-1);
       return [pill?.textContent, pill?.className];
     }),
   ).toEqual([
@@ -3107,7 +3145,15 @@ test("the confirmation carries the mark, and says before a payment that it is no
   await press(await rowOf(good), "Pay");
   expect(confirmedVendors()).toEqual([["Good Plumbing", []]]);
   expect(note()).toBeNull();
-  expect(confirmation().querySelector(".pill")).toBeNull();
+  // The confirmation's one pill is the mark of the bill's due day, in the
+  // cell under **Due**; its first cell, the vendor's, holds none.
+  const pills = Array.from(confirmation().querySelectorAll(".pill"));
+  expect(pills.map((pill) => pill.textContent)).toEqual(["Overdue"]);
+  const cells = confirmation().querySelectorAll(
+    "table.confirmation-bills tbody tr td",
+  );
+  expect(pills[0]?.closest("td")).toBe(cells[2]);
+  expect(cells[0]?.querySelector(".pill")).toBeNull();
   await confirm("Cancel");
 
   // Paying three, of which two carry a mark: the line in the plural,
@@ -3194,7 +3240,7 @@ test("a marked bill is approved and paid as any other, with today's payload", as
 });
 
 // protects=V2-29 and V2-36: the list is asked with the day of the reader's own clock, and with no other: the page takes no day from its address, alone or beside a status, and its other requests are as they were;
-// fails_when=the list is asked without `on`, with the `on` of the page's address or with another day, the summary or the cash gains a parameter, or the address's `on` changes what is listed;
+// fails_when=the list is asked without `on`, with the `on` of the page's address or with another day, the summary is asked without that day, with another or with a parameter more, the cash gains a parameter, or the address's `on` changes what is listed;
 // no_claim=answers are given by the test, which puts a fixed day in the place of today; a reader in another zone has another day, which `today.test.ts` holds.
 test.each([
   ["", `${LIST}?status=waiting&limit=50&on=2026-12-15`],
@@ -3212,8 +3258,9 @@ test.each([
     renderPage(ADMIN, `${PAGE}${search}`);
     await screen.findByRole("table");
 
-    // The list with the day, and the summary as it was.
-    expect(seen()).toEqual([asked, SUMMARY]);
+    // The list with the day, and the summary with that day and nothing
+    // more. The cash, below, is asked with the day of payment and no other.
+    expect(seen()).toEqual([asked, SUMMARY_ASKED]);
     expect(seen().join(" ")).not.toContain("2030");
     expect(seen().join(" ")).not.toContain("2025-01-01");
     // The cash is asked with the day of payment, as it was.
@@ -3320,7 +3367,7 @@ test("a run of three payments says once that what waits has changed, after the l
     `POST ${PAY_PATH}`,
     `POST ${PAY_PATH}`,
     WAITING,
-    SUMMARY,
+    SUMMARY_ASKED,
   ]);
   expect(await sentTo(calls, PAY_PATH)).toHaveLength(3);
 });
