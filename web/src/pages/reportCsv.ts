@@ -15,8 +15,18 @@
 // functions of `statementSheets.tsx` give, so that a total across the funds
 // and a difference are worked out where the table is drawn from and never
 // a second time.
+//
+// The Audit log's file is one more (docs/specs/n1-names-and-records.md).
+// Its rows are entries alone, so it has no column Row, and they are made
+// from the answers the page asks for when its button is pressed, since a
+// page of the log is not the log.
 import type { components } from "../api/schema";
+import { entryPhrase } from "../commands";
 import { amount, type Cell, day, NOTHING, text } from "../csv";
+import { OUTCOME } from "../states";
+import { thingNames } from "../things";
+import { utcTitle } from "../times";
+import { associationText } from "./AuditLog";
 import {
   type CheckRegisterData,
   CLOSING_BALANCE,
@@ -418,4 +428,93 @@ export function generalLedgerCsv(data: GeneralLedgerData): CsvTable {
     ],
     rows,
   };
+}
+
+type AuditEntry = components["schemas"]["AuditEntryOut"];
+
+/** The most entries a file of the Audit log holds: fifty requests of the
+ * two hundred entries the log's reading gives at most. The number is the
+ * page's to hold, and where the filters select more it hands no file
+ * over: a part of the log is never given as the whole. */
+export const MAX_LOG_FILE_ENTRIES = 10_000;
+
+/**
+ * The Audit log: one row for each entry, in the order given, which is the
+ * log's own, newest first. The time is the UTC value to the second, the
+ * text the page shows over a time; the actor's email address stands in a
+ * column of its own, also where it is the label itself, and is empty for
+ * an agent and for the system; the phrase, the outcome's words and the
+ * association are the words the page shows, and the command's name is as
+ * stored. An entry's thing is data: the words of its names in one column,
+ * and its number, its amount, its day, its month and its version each in
+ * a column of their own, as stored, empty where the thing has none. The
+ * file holds no payload, no id, no proposal, no key, no target and no
+ * detail of an error. An entry whose time is no time is refused.
+ */
+export function auditLogCsv(entries: AuditEntry[]): CsvTable {
+  return {
+    columns: [
+      "Time (UTC)",
+      "Actor",
+      "Actor email",
+      "Action",
+      "Command",
+      "Outcome",
+      "Association",
+      "What",
+      "Invoice number",
+      "Amount",
+      "Day",
+      "Month",
+      "Version",
+    ],
+    rows: entries.map((entry) => {
+      const time = utcTitle(entry.occurred_at);
+      if (time === undefined) {
+        throw new RangeError(`not a time: ${entry.occurred_at}`);
+      }
+      const { thing } = entry;
+      return [
+        text(time),
+        text(entry.actor_label),
+        textOrNothing(entry.actor_email),
+        text(entryPhrase(entry.command_name, entry.outcome)),
+        text(entry.command_name),
+        text(OUTCOME[entry.outcome].text),
+        text(associationText(entry)),
+        textOrNothing(thing === null ? null : thingNames(thing)),
+        textOrNothing(thing?.invoice_number),
+        thing === null || thing.amount_cents === null
+          ? NOTHING
+          : amount(thing.amount_cents),
+        thing === null || thing.day === null ? NOTHING : day(thing.day),
+        textOrNothing(thing?.period),
+        thing === null || thing.version === null
+          ? NOTHING
+          : text(String(thing.version)),
+      ];
+    }),
+  };
+}
+
+/**
+ * The name of the Audit log's file: `audit-log.csv`, and with the days the
+ * filters hold, a first day, a last day or both, the days in it as they
+ * are stored. The log is the company's, so the name holds no association,
+ * and it holds no day but the filters' own.
+ */
+export function auditLogCsvName(
+  fromDay: string | undefined,
+  toDay: string | undefined,
+): string {
+  if (fromDay !== undefined && toDay !== undefined) {
+    return `audit-log-${fromDay}-to-${toDay}.csv`;
+  }
+  if (fromDay !== undefined) {
+    return `audit-log-from-${fromDay}.csv`;
+  }
+  if (toDay !== undefined) {
+    return `audit-log-to-${toDay}.csv`;
+  }
+  return "audit-log.csv";
 }

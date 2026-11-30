@@ -165,14 +165,30 @@ const HELD_ROUTE = "GET /api/audit/commands";
 const HELD_ANSWER = () =>
   json(200, { items: ACTIONS.map(([, name]) => name).reverse() });
 
+// The log's actors, the reading the filter Actor is made of
+// (docs/specs/n1-names-and-records.md): its route, answered with no item,
+// so that the filter holds "All" alone and the page reads as it read.
+const ACTORS_ROUTE = "GET /api/audit/actors";
+const NO_ACTORS = () => json(200, { items: [] });
+
 /** The requests of the list alone, in their order, and how often the log's
- * commands were asked: the page asks them once, when it is drawn. */
+ * commands were asked: the page asks them once, when it is drawn. The
+ * request of the log's actors is set aside from the list's as well, and
+ * `actorsAsked` counts it. */
 function asked(seen: () => string[]): { list: string[]; held: number } {
   const all = seen();
   return {
-    list: all.filter((request) => request !== HELD_ROUTE),
+    list: all.filter(
+      (request) => request !== HELD_ROUTE && request !== ACTORS_ROUTE,
+    ),
     held: all.filter((request) => request === HELD_ROUTE).length,
   };
+}
+
+/** How often the log's actors were asked: once, when the page is drawn,
+ * as the log's commands are. */
+function actorsAsked(seen: () => string[]): number {
+  return seen().filter((request) => request === ACTORS_ROUTE).length;
 }
 
 function rowTexts(): string[][] {
@@ -201,6 +217,7 @@ test("shows a loading state until the first page arrives", async () => {
   let answer: ((response: Response) => void) | undefined;
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       new Promise<Response>((resolve) => {
         answer = resolve;
@@ -222,6 +239,7 @@ test("shows a loading state until the first page arrives", async () => {
 test("shows the empty state when there is no activity", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
   });
   renderAt("/audit", <AuditLog />);
@@ -235,6 +253,7 @@ test("shows the empty state when there is no activity", async () => {
 test("shows the error state when the request fails", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () => json(500, { detail: "Server error" }),
   });
   renderAt("/audit", <AuditLog />);
@@ -246,10 +265,12 @@ test("shows the error state when the request fails", async () => {
 });
 
 // Rows show time, actor, action, outcome and association; an entry with no
-// association reads "Company". The filters offer every outcome and command.
-test("renders the loaded rows and the two filters", async () => {
+// association reads "Company". Of the five filters, Outcome and Action offer
+// every outcome and command.
+test("renders the loaded rows and the five filters", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
   });
@@ -288,6 +309,7 @@ test("renders the loaded rows and the two filters", async () => {
 test("changing a filter refetches with that query parameter", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) => {
       const query = new URL(request.url).searchParams;
       if (query.get("command_name") === "create_unit") {
@@ -333,6 +355,7 @@ test("changing a filter refetches with that query parameter", async () => {
 test("Load more appends the next page", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) =>
       new URL(request.url).searchParams.get("cursor") === "cursor-after-vendor"
         ? json(200, { items: [UNIT_PROPOSED], next_cursor: null })
@@ -431,6 +454,7 @@ const ENDINGS: {
 test("an entry reads its phrase by how the call ended, with its name under it and its outcome in words", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, {
         items: ENDINGS.map(({ outcome, command }, place) =>
@@ -483,6 +507,7 @@ test("an entry reads its phrase by how the call ended, with its name under it an
 test("the choices of Action and of Outcome read in words and send the stored values", async () => {
   const { seen } = stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED], next_cursor: null }),
   });
@@ -553,6 +578,7 @@ test("the choices of Action and of Outcome read in words and send the stored val
 test("a time of the log is the reader's, to the second, with the UTC value as its title", async () => {
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
   });
@@ -708,6 +734,7 @@ test("the column What holds an entry's thing: a link with a target, text with no
   });
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, {
         items: [made, approved, refused, marked, marks],
@@ -831,6 +858,7 @@ test("six entries of one command read apart by their things, and two of one thin
   });
   stubFetch({
     [HELD_ROUTE]: HELD_ANSWER,
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [...entries, again], next_cursor: null }),
   });
@@ -897,6 +925,7 @@ test("the filter Action holds the commands the log holds, asked once", async () 
       json(200, {
         items: ["bootstrap_company", "create_unit", "make_board_packet"],
       }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) => {
       const query = new URL(request.url).searchParams;
       if (query.get("command_name") === "create_unit") {
@@ -959,6 +988,7 @@ test("the filter Action holds the commands the log holds, asked once", async () 
   stubFetch({
     [HELD_ROUTE]: () =>
       json(200, { items: ACTIONS.map(([, name]) => name).sort() }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED], next_cursor: null }),
   });
@@ -980,6 +1010,7 @@ test("the filter Action holds the commands the log holds, asked once", async () 
   const third = stubFetch({
     [HELD_ROUTE]: () =>
       json(200, { items: ["create_unit", "archive_old_ledger"] }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED], next_cursor: null }),
   });
@@ -1012,6 +1043,7 @@ test("the log is drawn without the filter's reading, and a choice of Outcome out
   // Answered 500: "All" alone, no alert, and the list.
   const failed = stubFetch({
     [HELD_ROUTE]: () => json(500, { detail: "Server error" }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": () =>
       json(200, { items: [VENDOR_CREATED, UNIT_PROPOSED], next_cursor: null }),
   });
@@ -1045,6 +1077,7 @@ test("the log is drawn without the filter's reading, and a choice of Outcome out
       new Promise<Response>((resolve) => {
         answer = resolve;
       }),
+    [ACTORS_ROUTE]: NO_ACTORS,
     "GET /api/audit": (request) =>
       new URL(request.url).searchParams.get("outcome") === "proposed"
         ? json(200, { items: [UNIT_PROPOSED], next_cursor: null })
