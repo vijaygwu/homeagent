@@ -6,10 +6,10 @@
 // the cents of the table's cell, every text to the cell's text or to the
 // heading the row stands under, and every day to the day whose words the
 // cell shows.
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { components } from "../api/schema";
 import { csvBytes } from "../csv";
 import { dayInWords } from "../dates";
@@ -24,6 +24,8 @@ import {
   receivables,
   withoutBudget,
 } from "../test/statements";
+import { thingNames, thingText } from "../things";
+import { AuditLog } from "./AuditLog";
 import {
   CheckRegister,
   type CheckRegisterData,
@@ -31,11 +33,14 @@ import {
   type GeneralLedgerData,
 } from "./ledgerSheets";
 import {
+  auditLogCsv,
+  auditLogCsvName,
   balanceSheetCsv,
   type CsvTable,
   checkRegisterCsv,
   generalLedgerCsv,
   incomeStatementCsv,
+  MAX_LOG_FILE_ENTRIES,
   payablesCsv,
   receivablesCsv,
   trialBalanceCsv,
@@ -49,6 +54,21 @@ import {
   Receivables,
 } from "./statementSheets";
 import { TrialBalance } from "./TrialBalance";
+
+// What the Audit log's page handed over when "Download CSV" was pressed, in
+// the place of a real file (docs/specs/n1-names-and-records.md): no test
+// makes one. No other test of this file presses that button.
+const handed = vi.hoisted(() => ({
+  files: [] as { name: string; bytes: Uint8Array }[],
+}));
+vi.mock("../download", () => ({
+  saveFile: (name: string, bytes: Uint8Array) => {
+    handed.files.push({ name, bytes });
+  },
+}));
+beforeEach(() => {
+  handed.files.length = 0;
+});
 
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
 type TrialAccount = components["schemas"]["TrialBalanceAccountOut"];
@@ -1476,4 +1496,485 @@ test("the general ledger's file holds each account's balances, lines and total, 
     ["Debit", "Credit"],
     (row) => row.Fund ?? "",
   );
+});
+
+// --- The Audit log's file (docs/specs/n1-names-and-records.md) ------------
+
+type AuditEntry = components["schemas"]["AuditEntryOut"];
+type AuditThing = NonNullable<AuditEntry["thing"]>;
+
+// The thirteen columns of the log's file. It has no column Row: it holds
+// entries alone.
+const LOG_COLUMNS = [
+  "Time (UTC)",
+  "Actor",
+  "Actor email",
+  "Action",
+  "Command",
+  "Outcome",
+  "Association",
+  "What",
+  "Invoice number",
+  "Amount",
+  "Day",
+  "Month",
+  "Version",
+];
+
+const DANA_ID = "01960000-0000-7000-8000-0000000000d2";
+const LOG_AGENT_ID = "01960000-0000-7000-8000-0000000000b1";
+
+/** An entry of the log as the server sends one: a vendor added by a staff
+ * member who has a name, for the company, naming nothing, but for what a
+ * test gives it. */
+function logEntry(
+  given: Partial<AuditEntry> & Pick<AuditEntry, "id">,
+): AuditEntry {
+  return {
+    occurred_at: "2026-12-01T17:03:11.482913Z",
+    association_id: null,
+    association_name: null,
+    actor_type: "staff",
+    actor_id: DANA_ID,
+    actor_label: "Dana Whitcombe",
+    actor_email: "manager1@example.com",
+    command_name: "create_vendor",
+    payload: {},
+    outcome: "executed",
+    proposal_id: null,
+    error_code: null,
+    error_detail: null,
+    thing: null,
+    ...given,
+  };
+}
+
+/** A thing as the server sends one: null for what it has not. */
+function logThing(
+  kind: AuditThing["kind"],
+  fields: Partial<AuditThing> = {},
+): AuditThing {
+  return {
+    kind,
+    command_name: null,
+    name: null,
+    name_set: null,
+    home: null,
+    invoice_number: null,
+    amount_cents: null,
+    day: null,
+    period: null,
+    version: null,
+    target: null,
+    ...fields,
+  };
+}
+
+/** A file's text, as its bytes hold it. */
+function textOfFile(table: CsvTable): string {
+  return new TextDecoder("utf-8", { fatal: true }).decode(
+    csvBytes(table.columns, table.rows),
+  );
+}
+
+// protects=N1-31: the log's file is data: a thing's amount is a plain number of cents with no separator, its day and its month are as stored, a thing of no cents is `0.00` and one with no amount an empty field; a text a sheet would run, an actor's label, an association's name, a thing's name, is written with one apostrophe before it, and no other field is; a label that holds a comma and a double quote is one field; an agent's and the system's entries hold no address, and an entry of `set_staff_name` holds the address and the name the call set under What;
+// fails_when=the thing is written into one cell as the page words it, with `1,250.00` in it, a thing's day or month is written in words, an amount has a separator or a sign of a currency, a zero is an empty field or an empty field a zero, a text that begins with `=`, `+`, `-` or `@` is written as it came, an apostrophe is put before a field that needs none, a label with a comma is two fields, an agent or the system is given an address, a person with no name is given none, the name a call set is left out of What, the done phrase is written for a call that was not carried out, or an entry whose time is no time is written all the same;
+// no_claim=the entries are written by the test, and the file is read back from its bytes by this file's own reader. That a sheet does not run a field that begins with an apostrophe is the public guidance `csv.ts` follows and is not tried in a sheet.
+test("the log's file is data: an amount as a plain number, a day and a month as stored, and a text a sheet would run made safe", () => {
+  const bill = logEntry({
+    id: "01960000-0000-7000-8000-00000000e801",
+    command_name: "pay_vendor_bill",
+    association_id: ASSOCIATION_ID,
+    association_name: "Abbott Townhomes",
+    thing: logThing("bill", {
+      name: "Gonzalez, King and Dodson",
+      invoice_number: "DEMO-0001",
+      amount_cents: 125_000,
+      day: "2025-03-10",
+      period: "2025-02",
+      version: 2,
+    }),
+  });
+  const free = logEntry({
+    id: "01960000-0000-7000-8000-00000000e802",
+    thing: logThing("bill", { name: "Green Lawn Co", amount_cents: 0 }),
+  });
+  const bare = logEntry({
+    id: "01960000-0000-7000-8000-00000000e803",
+    thing: logThing("named", { name: "Green Lawn Co" }),
+  });
+  const formula = logEntry({
+    id: "01960000-0000-7000-8000-00000000e804",
+    actor_label: '=HYPERLINK("x")',
+    actor_email: "manager2@example.com",
+  });
+  const plus = logEntry({
+    id: "01960000-0000-7000-8000-00000000e805",
+    association_id: ASSOCIATION_ID,
+    association_name: "+1 Elm",
+  });
+  const minus = logEntry({
+    id: "01960000-0000-7000-8000-00000000e806",
+    thing: logThing("named", { name: "-Dash Plumbing" }),
+  });
+  const at = logEntry({
+    id: "01960000-0000-7000-8000-00000000e807",
+    thing: logThing("named", { name: "@home services" }),
+  });
+  const quoted = logEntry({
+    id: "01960000-0000-7000-8000-00000000e808",
+    actor_label: 'Lee, "Bo" Jones',
+    actor_email: "manager3@example.com",
+  });
+  const agent = logEntry({
+    id: "01960000-0000-7000-8000-00000000e809",
+    actor_type: "agent",
+    actor_id: LOG_AGENT_ID,
+    actor_label: "Invoice agent",
+    actor_email: null,
+    command_name: "record_vendor_invoice",
+    outcome: "proposed",
+  });
+  const renamed = logEntry({
+    id: "01960000-0000-7000-8000-00000000e810",
+    actor_type: "system",
+    actor_id: null,
+    actor_label: "system",
+    actor_email: null,
+    command_name: "set_staff_name",
+    thing: logThing("named", {
+      name: "manager1@example.com",
+      name_set: "Dana Whitcombe",
+    }),
+  });
+  const unnamed = logEntry({
+    id: "01960000-0000-7000-8000-00000000e811",
+    actor_label: "readonly@example.com",
+    actor_email: "readonly@example.com",
+  });
+  // An entry as a test wrote one before this piece: no address at all.
+  const { actor_email: _none, ...before } = logEntry({
+    id: "01960000-0000-7000-8000-00000000e812",
+    actor_label: "admin@alder.example.com",
+  });
+  const entries: AuditEntry[] = [
+    bill,
+    free,
+    bare,
+    formula,
+    plus,
+    minus,
+    at,
+    quoted,
+    agent,
+    renamed,
+    unnamed,
+    before,
+  ];
+  const table = auditLogCsv(entries);
+  const { header, rows } = parse(table);
+  expect(header).toEqual(LOG_COLUMNS);
+  expect(rows).toHaveLength(entries.length);
+  const row = (entry: AuditEntry) => rows[entries.indexOf(entry)] ?? [];
+
+  // An amount, a day and a month: as data, each in its own column, with
+  // the thing's names in What and nothing else of the thing there.
+  expect(row(bill)).toEqual([
+    "2026-12-01 17:03:11 UTC",
+    "Dana Whitcombe",
+    "manager1@example.com",
+    "Paid a bill",
+    "pay_vendor_bill",
+    "Done",
+    "Abbott Townhomes",
+    "Gonzalez, King and Dodson",
+    "DEMO-0001",
+    "1250.00",
+    "2025-03-10",
+    "2025-02",
+    "2",
+  ]);
+  const file = textOfFile(table);
+  for (const words of ["1,250.00", "Mar 10", "February", "version", "$"]) {
+    expect(file.includes(words), words).toBe(false);
+  }
+  // A thing of no cents, and one with no amount.
+  expect(row(free)[9]).toBe("0.00");
+  expect(row(bare)[9]).toBe("");
+  expect(row(bare).slice(8)).toEqual(["", "", "", "", ""]);
+
+  // What is the words of the thing's names, as the page begins the thing's
+  // words, and nothing where an entry names nothing.
+  for (const entry of entries) {
+    const what = row(entry)[7] ?? "?";
+    if (entry.thing === null) {
+      expect(what, entry.id).toBe("");
+    } else if (entry !== minus && entry !== at) {
+      expect(what, entry.id).toBe(thingNames(entry.thing));
+      expect(thingText(entry.thing).startsWith(what), entry.id).toBe(true);
+    }
+  }
+  expect(thingText(bill.thing as AuditThing)).toBe(
+    "Gonzalez, King and Dodson · DEMO-0001 · 1,250.00 · Mar 10, 2025 · February 2025 · version 2",
+  );
+
+  // The fields a sheet would run: one apostrophe before each, and before
+  // no other field of the file.
+  expect(row(formula)[1]).toBe(`'=HYPERLINK("x")`);
+  expect(row(plus)[6]).toBe("'+1 Elm");
+  expect(row(minus)[7]).toBe("'-Dash Plumbing");
+  expect(row(at)[7]).toBe("'@home services");
+  const madeSafe = rows.flatMap((fields, line) =>
+    fields.flatMap((field, place) =>
+      field.startsWith("'") ? [`${line}:${LOG_COLUMNS[place]}`] : [],
+    ),
+  );
+  expect(madeSafe).toEqual([
+    `${entries.indexOf(formula)}:Actor`,
+    `${entries.indexOf(plus)}:Association`,
+    `${entries.indexOf(minus)}:What`,
+    `${entries.indexOf(at)}:What`,
+  ]);
+  // As the bytes hold them: quoted where a field holds a double quote or a
+  // comma, with the quote written twice.
+  expect(file).toContain(`,"'=HYPERLINK(""x"")",manager2@example.com,`);
+  expect(file).toContain(`,"Lee, ""Bo"" Jones",manager3@example.com,`);
+  expect(row(quoted)[1]).toBe('Lee, "Bo" Jones');
+
+  // An agent and the system have no address; a person with no name has
+  // the address under both; an entry that holds none has an empty field.
+  expect(row(agent).slice(1, 7)).toEqual([
+    "Invoice agent",
+    "",
+    "Record a bill",
+    "record_vendor_invoice",
+    "Proposed",
+    "Company",
+  ]);
+  expect(row(renamed).slice(1, 8)).toEqual([
+    "system",
+    "",
+    "Changed a staff member's name",
+    "set_staff_name",
+    "Done",
+    "Company",
+    "manager1@example.com · Dana Whitcombe",
+  ]);
+  expect(row(unnamed).slice(1, 3)).toEqual([
+    "readonly@example.com",
+    "readonly@example.com",
+  ]);
+  expect(row(before).slice(1, 3)).toEqual(["admin@alder.example.com", ""]);
+
+  // An entry whose time is no time is refused, and so is a day of another
+  // form, by the writer: no file is made of either.
+  expect(() =>
+    auditLogCsv([
+      logEntry({
+        id: "01960000-0000-7000-8000-00000000e813",
+        occurred_at: "yesterday",
+      }),
+    ]),
+  ).toThrow(RangeError);
+  const oddDay = auditLogCsv([
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e814",
+      thing: logThing("entry", { name: "Accrual", day: "March 10" }),
+    }),
+  ]);
+  expect(() => csvBytes(oddDay.columns, oddDay.rows)).toThrow(RangeError);
+});
+
+// protects=N1-33 and N1-32: the log's file is named `audit-log.csv`, and with the days of the filters `audit-log-from-`, `audit-log-to-` or both days with `-to-` between them; the name holds no day of today; and a file holds at most 10,000 entries, a whole number of requests of 200;
+// fails_when=a name holds an association, a report or a month as a table's file does, a first day is written as a last one, both days are written without `-to-`, a name with no day set holds a digit, or the limit is another number;
+// no_claim=the days are handed in as the page hands them, already days; a text that is no day is never handed in, since the page sends only what `isDay` takes.
+test("the log's file is named audit-log, with the days of the filters where they are set", () => {
+  expect(auditLogCsvName(undefined, undefined)).toBe("audit-log.csv");
+  expect(auditLogCsvName("2026-11-01", undefined)).toBe(
+    "audit-log-from-2026-11-01.csv",
+  );
+  expect(auditLogCsvName(undefined, "2026-11-30")).toBe(
+    "audit-log-to-2026-11-30.csv",
+  );
+  expect(auditLogCsvName("2026-11-01", "2026-11-30")).toBe(
+    "audit-log-2026-11-01-to-2026-11-30.csv",
+  );
+  expect(auditLogCsvName(undefined, undefined)).not.toMatch(/[0-9]/);
+  expect(MAX_LOG_FILE_ENTRIES).toBe(10_000);
+  expect(MAX_LOG_FILE_ENTRIES % 200).toBe(0);
+});
+
+// protects=N1-30: with Actor and both days set, a press on "Download CSV" asks the list three times with the most a request gives and with those filters, page after page by the cursor, and hands over one file, named by the two days, whose rows are, entry for entry and in order, the rows the page lists when everything is loaded;
+// fails_when=the requests of a file are sent without the actor or without a day, with the actor's label in the place of the id, with the page's fifty, or the cursor is not handed on; the file is what the page had loaded and not what the filters select; a row is out of its order; or a field is not the text of the page's cell;
+// no_claim=the answers are stubbed, five entries by the cursor whatever is asked: that the server keeps exactly the chosen actor's entries of those days is the server's tests'. The file is held to `auditLogCsv` of the five entries, byte for byte, and its rows are read from that table.
+test("with an actor and both days chosen, a file is asked for under them and holds the rows the page lists", async () => {
+  const entries = [
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e901",
+      occurred_at: "2026-11-30T23:59:59.999999Z",
+      command_name: "approve_proposal",
+      association_id: ASSOCIATION_ID,
+      association_name: "Abbott Townhomes",
+      thing: logThing("bill", {
+        command_name: "record_vendor_invoice",
+        name: "Gonzalez, King and Dodson",
+        invoice_number: "DEMO-0001",
+        amount_cents: 125_000,
+      }),
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e902",
+      occurred_at: "2026-11-20T12:00:00.000000Z",
+      command_name: "make_board_packet",
+      association_id: ASSOCIATION_ID,
+      association_name: "Abbott Townhomes",
+      thing: logThing("packet", { period: "2025-02", version: 3 }),
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e903",
+      occurred_at: "2026-11-10T12:00:00.000000Z",
+      command_name: "set_staff_name",
+      thing: logThing("named", {
+        name: "manager1@example.com",
+        name_set: "Dana Whitcombe",
+      }),
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e904",
+      occurred_at: "2026-11-02T08:30:00.000000Z",
+      command_name: "pay_vendor_bill",
+      outcome: "held_over_cap",
+      association_id: ASSOCIATION_ID,
+      association_name: "Abbott Townhomes",
+      thing: logThing("bill", {
+        name: "Green Lawn Co",
+        invoice_number: "DEMO-0002",
+        amount_cents: 0,
+        day: "2026-11-02",
+      }),
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e905",
+      occurred_at: "2026-11-01T00:00:00.000000Z",
+      command_name: "update_vendor",
+      outcome: "rejected_invalid",
+    }),
+  ];
+  const { seen } = stubFetch({
+    "GET /api/audit/commands": () => json(200, { items: [] }),
+    "GET /api/audit/actors": () =>
+      json(200, {
+        items: [
+          { type: "staff", id: DANA_ID, label: "Dana Whitcombe" },
+          { type: "system", id: null, label: "system" },
+        ],
+      }),
+    "GET /api/audit": (request) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      if (cursor === null) {
+        return json(200, {
+          items: entries.slice(0, 2),
+          next_cursor: "after-two",
+        });
+      }
+      if (cursor === "after-two") {
+        return json(200, {
+          items: entries.slice(2, 4),
+          next_cursor: "after-four",
+        });
+      }
+      return json(200, { items: entries.slice(4), next_cursor: null });
+    },
+  });
+  const ofTheList = () =>
+    seen().filter((request) => request.startsWith("GET /api/audit?"));
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await screen.findByRole("table");
+
+  // The actor and both days.
+  const actor = screen.getByLabelText("Actor");
+  await vi.waitFor(() =>
+    expect(within(actor).getAllByRole("option")).toHaveLength(3),
+  );
+  await user.selectOptions(
+    actor,
+    within(actor).getByRole("option", { name: "Dana Whitcombe" }),
+  );
+  fireEvent.change(screen.getByLabelText("From"), {
+    target: { value: "2026-11-01" },
+  });
+  fireEvent.change(screen.getByLabelText("To"), {
+    target: { value: "2026-11-30" },
+  });
+  const under = `actor_type=staff&actor_id=${DANA_ID}&from_day=2026-11-01&to_day=2026-11-30`;
+  await vi.waitFor(() =>
+    expect(ofTheList().at(-1)).toBe(`GET /api/audit?limit=50&${under}`),
+  );
+  await screen.findByRole("table");
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+
+  // The press: three requests, each under the filters, and one file.
+  await user.click(screen.getByRole("button", { name: "Download CSV" }));
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1));
+  expect(
+    ofTheList().filter((request) => request.includes("limit=200")),
+  ).toEqual([
+    `GET /api/audit?limit=200&${under}`,
+    `GET /api/audit?limit=200&${under}&cursor=after-two`,
+    `GET /api/audit?limit=200&${under}&cursor=after-four`,
+  ]);
+  expect(handed.files[0]?.name).toBe("audit-log-2026-11-01-to-2026-11-30.csv");
+  const table = auditLogCsv(entries);
+  expect(
+    new TextDecoder("utf-8", { fatal: true }).decode(handed.files[0]?.bytes),
+  ).toBe(textOfFile(table));
+
+  // Everything loaded: the page's five rows are the file's, in order.
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await vi.waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(5));
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await vi.waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(6));
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  const { header, rows } = parse(table);
+  expect(header).toEqual(LOG_COLUMNS);
+  const [, ...pageRows] = screen.getAllByRole("row");
+  expect(rows).toHaveLength(pageRows.length);
+  for (const [place, line] of rows.entries()) {
+    const [time, who, action, what, outcome, association] = within(
+      pageRows[place] as HTMLElement,
+    ).getAllByRole("cell");
+    const where = `row ${place + 1}: ${line.join(" | ")}`;
+    expect(line[0], where).toBe(
+      time?.querySelector("time")?.getAttribute("title"),
+    );
+    expect(line[1], where).toBe(who?.firstChild?.textContent);
+    expect(line[2], where).toBe(
+      who?.querySelector("span.actor-email")?.textContent,
+    );
+    expect(line[3], where).toBe(
+      action?.querySelector("span.command-phrase")?.textContent,
+    );
+    expect(line[4], where).toBe(
+      action?.querySelector("span.command-name")?.textContent,
+    );
+    expect(line[5], where).toBe(outcome?.textContent);
+    expect(line[6], where).toBe(association?.textContent);
+    expect(what?.textContent?.startsWith(line[7] ?? "?"), where).toBe(true);
+  }
+  // The thing's values, each in its column, as the things hold them.
+  expect(rows.map((line) => line.slice(7))).toEqual([
+    [
+      "Record a bill · Gonzalez, King and Dodson",
+      "DEMO-0001",
+      "1250.00",
+      "",
+      "",
+      "",
+    ],
+    ["", "", "", "", "2025-02", "3"],
+    ["manager1@example.com · Dana Whitcombe", "", "", "", "", ""],
+    ["Green Lawn Co", "DEMO-0002", "0.00", "2026-11-02", "", ""],
+    ["", "", "", "", "", ""],
+  ]);
 });
