@@ -477,8 +477,9 @@ test("photographs the runs of the two newer agents and the row of links", async 
   await photographWhole(page, "25-agent-run-report");
 
   // The row of links on a telephone. On the board the row stands at its
-  // start, where it goes on to the right; on the audit log at its end,
-  // where it goes on to the left.
+  // start, where it goes on to the right; on the audit log one link short
+  // of its end, where it goes on both ways. The row at its end, with
+  // nothing more to the right, is in `85-staff-small`.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today");
   await expect(heading("Today")).toBeVisible();
@@ -997,6 +998,7 @@ test("photographs the outcomes, the proposals, the states of an email and the Au
   // The Audit log, with its one reading answered here: seven entries, one
   // of each outcome, four of them red.
   await answer(page, "/api/audit", { items: STUB_ENTRIES, next_cursor: null });
+  await answer(page, "/api/audit/actors", { items: [] });
   await page.goto("/audit");
   await expect(heading("Audit log")).toBeVisible();
   await expect(main.locator("table.audit tbody tr")).toHaveCount(7);
@@ -1728,7 +1730,7 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
   const madeBy = {
     type: "staff",
     id: STUB_ID(701),
-    email: "manager@example.com",
+    label: "manager@example.com",
   };
   const stubPacket = (
     number: number,
