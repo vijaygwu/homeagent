@@ -9,7 +9,7 @@
 // digit, so that what has the shape of a stored day is a day.
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { App } from "./App";
 import { queryClient } from "./api/client";
 import type { components } from "./api/schema";
@@ -29,6 +29,15 @@ import {
   payables,
   receivables,
 } from "./test/statements";
+
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file,
+// for a reader in either zone. So a mark of what is overdue hangs on no
+// day the tests run on.
+vi.mock("./times", async (original) => ({
+  ...(await original<typeof import("./times")>()),
+  readersDay: () => "2026-12-15",
+}));
 
 type Schemas = components["schemas"];
 
@@ -104,10 +113,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 54 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 55 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(54);
+  expect(COMMAND_NAMES).toHaveLength(55);
 
   // Work, with a proposal of every command.
   const queue: Schemas["QueueOut"] = {
@@ -148,6 +157,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
               },
               thing: null,
               total_cents: null,
+              due: null,
             }))
           : [],
     })),
@@ -155,7 +165,13 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(54);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(55);
+  // The command that gives a bill its due day among them, by its phrase.
+  const dueDay = COMMAND_NAMES.indexOf("record_vendor_bill_due_day");
+  expect(dueDay).toBeGreaterThanOrEqual(0);
+  expect(main.querySelectorAll("th.work-what")[dueDay]?.textContent).toBe(
+    "Record a bill's due day",
+  );
   expect(
     Array.from(main.querySelectorAll("th.work-what")).map(
       (cell) => cell.textContent,
@@ -195,7 +211,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(54);
+  expect(trail).toHaveLength(55);
   expect(trail.map((row) => row.children[2]?.textContent)).toEqual(
     COMMAND_NAMES.map(
       (name, place) =>
@@ -206,6 +222,13 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   );
   expect(main.querySelector(".command-name")).toBeNull();
   expectNoNameAsStored(main.textContent ?? "");
+  // A trail entry of the command that gives a bill its due day reads as
+  // one of its two phrases, by how the call ended.
+  expect(trail[dueDay]?.children[2]?.textContent).toBe(
+    OUTCOMES[dueDay % OUTCOMES.length] === "executed"
+      ? "Recorded a bill's due day"
+      : "Record a bill's due day",
+  );
   cleanup();
   queryClient.clear();
 
@@ -238,7 +261,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(108);
+  expect(rows).toHaveLength(110);
   // Under each phrase stands the name as stored, in its own element.
   expect(
     rows.map((row) => [
@@ -251,10 +274,23 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(108);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(110);
+  // An entry of the command that gives a bill its due day, carried out
+  // and failed: its two phrases, each with the name as stored under it.
+  expect(
+    rows
+      .slice(dueDay * 2, dueDay * 2 + 2)
+      .map((row) => [
+        row.querySelector("span.command-phrase")?.textContent,
+        row.querySelector("span.command-name")?.textContent,
+      ]),
+  ).toEqual([
+    ["Recorded a bill's due day", "record_vendor_bill_due_day"],
+    ["Record a bill's due day", "record_vendor_bill_due_day"],
+  ]);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 55);
+  expect(main.querySelectorAll("option").length).toBe(8 + 56);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -318,6 +354,7 @@ const item = (
   count: 1,
   thing: null,
   total_cents: null,
+  due: null,
   ...fields,
 });
 
@@ -493,8 +530,20 @@ const QUESTIONNAIRE_OPTIONS: Schemas["QuestionnaireOptionsOut"] = {
   ],
   units: [{ id: id(3), label: "Unit A" }],
 };
+// The drafted questionnaire came with a return-by day, which is past on
+// the file's fixed day, and with a lender's contact. The contact is made
+// up: a name nobody has, an address at example.com, and a phone number of
+// the world's kind, whose digits do not have the shape of a stored day.
+const RETURN_BY = "2025-03-15";
+const CONTACT = {
+  name: "Marlow Quince",
+  email: "marlow.quince@example.com",
+  phone: "555-0147",
+};
 const DRAFTED: Schemas["QuestionnaireDetailOut"] = {
   ...QUESTIONNAIRE,
+  return_by: RETURN_BY,
+  contact: CONTACT,
   status: "drafted",
   questions: ["How many pets may a home keep?"],
   answer_sheet: null,
@@ -537,6 +586,9 @@ const DRAFTED: Schemas["QuestionnaireDetailOut"] = {
 };
 const FINALIZED: Schemas["QuestionnaireDetailOut"] = {
   ...QUESTIONNAIRE,
+  // The finalized one came with neither.
+  return_by: null,
+  contact: { name: null, email: null, phone: null },
   status: "finalized",
   questions: ["How many pets may a home keep?"],
   draft: null,
@@ -562,7 +614,14 @@ const FINALIZED: Schemas["QuestionnaireDetailOut"] = {
   },
 };
 const questionnaires = (status: "drafted" | "finalized") => ({
-  items: [{ ...QUESTIONNAIRE, question_count: 1, status }],
+  items: [
+    {
+      ...QUESTIONNAIRE,
+      return_by: status === "drafted" ? RETURN_BY : null,
+      question_count: 1,
+      status,
+    },
+  ],
   next_cursor: null,
 });
 
@@ -577,6 +636,10 @@ const BILL: Schemas["BillOut"] = {
   },
   invoice_number: "LS-A",
   invoice_date: "2025-03-01",
+  // Thirty days after the invoice day, which nobody gave: the bill waits
+  // past it on the file's fixed day, so the row shows the mark too.
+  due_date: "2025-03-31",
+  due_stored: false,
   description: "Mowing of the common areas",
   amount_cents: 125000,
   account: { code: "6100", name: "Landscaping" },
@@ -1661,10 +1724,12 @@ const PAGES: Page[] = [
         open: { count: 1, amount_cents: 125000 },
         approved: { count: 0, amount_cents: 0 },
         waiting: { count: 1, amount_cents: 125000 },
+        overdue: { count: 1, amount_cents: 125000 },
       } satisfies Schemas["BillSummaryOut"],
     },
     ready: "LS-A",
-    words: ["Mar 1, 2025"],
+    // The invoice day and, under it, the due day as the page writes it.
+    words: ["Mar 1, 2025", "Mar 31, 2025"],
     times: 0,
   },
   {
@@ -1842,6 +1907,125 @@ test.each(PAGES.map((page) => [page.name, page] as const))(
       );
       expect(other?.title).toBe(time.title);
       expect(other?.sent).toBe(time.sent);
+    }
+  },
+);
+
+// --- W1-37: what is due, in two zones --------------------------------------
+
+// Work with what is due by a day (docs/specs/w1-when-it-is-due.md): the
+// proposal of a questionnaire's draft with that questionnaire's return-by
+// day, and a line of bills with the day its first bill is due, each past
+// the file's fixed day. It is drawn beside the list above and is no page
+// of it.
+const WORK_DUE: Page = {
+  name: "Work with what is due",
+  path: "/work?scope=all",
+  answers: {
+    "GET /api/work/queue": {
+      scope: "all",
+      association: null,
+      kinds: (Object.keys(WORK) as Schemas["WorkKindOut"]["kind"][]).map(
+        (kind) => {
+          const items =
+            kind === "proposal"
+              ? [
+                  item({
+                    title: "finalize_lender_questionnaire",
+                    agent: AGENT.name,
+                    due: RETURN_BY,
+                    target: target("questionnaire", {
+                      questionnaire_id: QUESTIONNAIRE.id,
+                    }),
+                  }),
+                ]
+              : kind === "bill_to_pay"
+                ? [
+                    item({
+                      date: null,
+                      count: 3,
+                      total_cents: 375000,
+                      due: "2025-03-04",
+                      target: target("bills", {
+                        association_id: A,
+                        status: "approved",
+                      }),
+                    }),
+                  ]
+                : [];
+          return {
+            kind,
+            count: items.reduce((sum, one) => sum + one.count, 0),
+            items,
+          };
+        },
+      ),
+    } satisfies Schemas["QueueOut"],
+  },
+  ready: "Abbott Townhomes",
+  words: [
+    "Mar 1, 2025",
+    "Return by Mar 15, 2025",
+    "First due Mar 4, 2025",
+    "Overdue",
+  ],
+  times: 0,
+};
+
+/** A page of the list above, by its name. */
+function pageNamed(name: string): Page {
+  const page = PAGES.find((one) => one.name === name);
+  if (page === undefined) {
+    throw new Error(`no page named ${name}`);
+  }
+  return page;
+}
+
+// protects=W1-37: a due day, a return-by day, the mark of what is overdue and a lender's contact read the same to a reader in Los Angeles and to one in Kolkata, and none is left as stored: each day is the server's, written in words from its text, and the mark is of the reader's own day, which is fixed here for both;
+// fails_when=Bills leaves a due day as stored or unwritten, or writes no terms or no mark for a bill that waits past an assumed day; the questionnaires leave a return-by day as stored or unwritten in the list or on the opened one, write no mark for one that is not finished past its day, or do not show the contact's name, address and phone number as they came; Work writes a `due` as stored, without "First due" for a line of bills or "Return by" for a questionnaire's proposal, or with no mark; or any of the three reads otherwise in Kolkata than in Los Angeles;
+// no_claim=the answers are stubbed and the reader's day is fixed at 2026-12-15 for both zones: what two zones do to the mark around midnight is `dueDay.test.tsx`'s. Two zones are not every zone.
+test.each([
+  [
+    "Bills",
+    pageNamed("Bills"),
+    ["Mar 1, 2025", "Mar 31, 2025", "Net 30, the default", "Overdue"],
+  ],
+  [
+    "the questionnaires with a draft open",
+    pageNamed("the questionnaires with a draft open"),
+    [
+      "Mar 1, 2025",
+      "Mar 15, 2025",
+      "Overdue",
+      "Return by",
+      "Lender's contact",
+      CONTACT.name,
+      CONTACT.email,
+      CONTACT.phone,
+    ],
+  ],
+  ["Work", WORK_DUE, WORK_DUE.words],
+] as const)(
+  "%s reads what is due the same in Los Angeles and in Kolkata, with no day as stored",
+  async (_, page, said) => {
+    const west = await read(page);
+    zoneForThisTest("Asia/Kolkata");
+    const east = await read(page);
+    for (const [zone, shown] of [
+      ["America/Los_Angeles", west],
+      ["Asia/Kolkata", east],
+    ] as const) {
+      expect(shown.whole, zone).not.toMatch(STORED);
+      expect(shown.whole, zone).not.toMatch(RELATIVE);
+      for (const words of said) {
+        expect(shown.rest, `${zone}: ${words}`).toContain(words);
+      }
+      expect(shown.times, zone).toHaveLength(page.times);
+    }
+    expect(east.rest).toBe(west.rest);
+    // The stored forms of the days this piece adds are in neither.
+    for (const stored of [RETURN_BY, BILL.due_date, "2025-03-04"]) {
+      expect(west.whole, stored).not.toContain(stored);
     }
   },
 );
