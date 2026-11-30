@@ -1427,9 +1427,9 @@ test("the associations page links to the bills page at its route", async () => {
   expect(seen().slice(-2)).toEqual([WAITING, SUMMARY_ASKED]);
 });
 
-// --- U2-11: the three figures ------------------------------------------------------
+// --- U2-11: the four figures -------------------------------------------------------
 
-/** The three figures at the top of the page: name, amount and note. */
+/** The four figures at the top of the page: name, amount and note. */
 function figures(): string[][] {
   const card = document.querySelector(".bill-figures");
   return Array.from(card?.querySelectorAll("dl > div") ?? [], (figure) =>
@@ -1440,7 +1440,7 @@ function figures(): string[][] {
 // protects=U2-11: the page opens on what waits for a person, and says at its top how many bills that is and what they come to, to approve and to pay;
 // fails_when=a figure is missing, misnamed or out of order, shows another state's amount or count, writes one bill in the plural or a zero as an empty place, follows the filter, or the list is asked without status=waiting or the summary not at all;
 // no_claim=answers are stubbed: the figures are the summary's, which the server's tests hold to the list.
-test("the page opens on the bills that need a person, with three figures at its top", async () => {
+test("the page opens on the bills that need a person, with four figures at its top", async () => {
   const summary: Summary = {
     open: { count: 1, amount_cents: 125000 },
     approved: { count: 24, amount_cents: 3786486 },
