@@ -191,7 +191,51 @@ $C up -d --wait prod-app
 # the demo's 60th and 61st steps leave: the vendors' records, which
 # `verify_vendor_records` holds to the file row by row, and of which the
 # company holds as many tax forms, certificates and licenses as the file
-# has lines of each kind, and no more.
+# has lines of each kind, and no more. And the inbox, as the demo's steps
+# leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
+# emails read by the one rule of a status, `demo:1` proposed and the two
+# others needing a person; by the one rule of the mark exactly one pair of
+# one sender and one invoice number, `demo:1` and `demo:2`; and nothing a
+# person did: no row of `email_handling` and no row of `different_invoices`.
+#
+# Last in that container, the inbox's migration on a database that holds
+# data. Every run of this script starts from an empty database, so none
+# brings a copy that holds the demo from the agents' `0005` to `0006`: this
+# step does. As the owner, who alone may change a table, the agents' app is
+# taken back to `0005_close_desk`, which is what a hosted copy holds before
+# the release that carries the inbox's next step. Every row and every
+# column of `inbound_email`, `invoice_coding` and `proposal` is read there,
+# in the order of the ids, by a plain statement for each table, as the app
+# role with the company set. Then `0006` is applied, as the owner, and the
+# three are read again. The two readings must be the same, column for
+# column, row for row and value for value: a migration that changed a row
+# of one of the three, or gave one a column, fails here.
+#
+# Taking `0006` back drops the inbox's two tables with every row they
+# hold. The triggers do not stop that: they refuse UPDATE, DELETE and
+# TRUNCATE, not DROP. Here both tables are empty, which the reading before
+# the step has just held, so nothing is lost. The step is for this script's
+# own throwaway stack alone. It is never run on a hosted copy, and it is no
+# way to roll one back: a copy is rolled back by reverting the code, and
+# keeps the tables.
+ROWS="
+import json, sys
+from uuid import UUID
+from django.db import connection, transaction
+from tenancy.context import set_company
+
+ids = json.load(open('$W/id-map.json'))
+read = {}
+with transaction.atomic():
+    set_company(UUID(ids['company']))
+    with connection.cursor() as cursor:
+        for table in ('inbound_email', 'invoice_coding', 'proposal'):
+            cursor.execute('SELECT * FROM ' + table + ' ORDER BY id')
+            read[table] = {'columns': [column.name for column in cursor.description], 'rows': cursor.fetchall()}
+print('check_prod: read', {table: (len(found['rows']), len(found['columns'])) for table, found in read.items()}, 'as (rows, columns)', file=sys.stderr)
+print(json.dumps(read, default=str, sort_keys=True))
+sys.exit(0 if len(read['inbound_email']['rows']) == 3 and len(read['invoice_coding']['rows']) == 3 and len(read['proposal']['rows']) >= 11 else 1)
+"
 $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py load_demo --expect-replay --expect-entries 28 \
   && python manage.py load_demo --expect-replay --expect-entries 0 \
@@ -212,7 +256,9 @@ import json, sys
 from uuid import UUID
 from django.db import transaction
 from actions.models import Proposal
-from agents.models import BoardReportDraft, ClosePreparation, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
+from agents import duplicates
+from agents.api import email_status
+from agents.models import BoardReportDraft, ClosePreparation, DifferentInvoices, EmailHandling, InboundEmail, InvoiceCoding, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
 from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
 from packets.models import BoardPacket
 from tenancy.context import set_company
@@ -256,8 +302,23 @@ with transaction.atomic():
     ]
     carried_out = (BankMatch.objects.filter(association_id=third).count(), BankReconciliation.objects.filter(association_id=third).count(), JournalEntry.objects.filter(association_id=third, kind='bank_item').count())
     vendor_records = (VendorTaxForm.objects.count(), VendorInsuranceCertificate.objects.count(), VendorLicense.objects.count())
-found = {'tax forms, certificates and licenses of the vendors': vendor_records, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
+    emails = list(InboundEmail.objects.order_by('source_key'))
+    codings = {coding.email_id: coding for coding in InvoiceCoding.objects.select_related('proposal')}
+    handled = {handling.email_id: handling.kind for handling in EmailHandling.objects.all()}
+    inbox = [
+        (email.source_key, email_status(handled.get(email.id), codings[email.id].outcome if email.id in codings else None, codings[email.id].proposal.status if email.id in codings and codings[email.id].proposal else None))
+        for email in emails
+    ]
+    named = [(email.source_key, duplicates.names(email.from_address, email.body)) for email in emails]
+    marked = [(first, second) for first, one in named for second, other in named if first < second and duplicates.is_pair(one, other)]
+    finished = EmailHandling.objects.count()
+    different = DifferentInvoices.objects.count()
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
 wanted = {
+    'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
+    'possible duplicates': [('demo:1', 'demo:2')],
+    'emails a person finished': 0,
+    'pairs a person called different': 0,
     'tax forms, certificates and licenses of the vendors': tuple(records.count(kind) for kind in ('tax_form', 'insurance', 'license')),
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
@@ -279,7 +340,14 @@ wanted = {
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
 sys.exit(0 if len(assigned) == 1 and len(records) > 600 and found == wanted else 1)
-\""
+\" \
+  && python manage.py migrate agents 0005_close_desk --database owner \
+  && before=\$(python manage.py shell -c \"$ROWS\") \
+  && python manage.py migrate agents --database owner \
+  && after=\$(python manage.py shell -c \"$ROWS\") \
+  && [ -n \"\$before\" ] \
+  && [ \"\$before\" = \"\$after\" ] \
+  && echo 'check_prod: the emails, the codings and the proposals read the same before and after the migration'"
 
 # Inside the running app.
 $C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'
