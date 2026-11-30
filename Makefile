@@ -164,6 +164,14 @@ staff-names: build
 load-staff-names: build
 	$(COMPOSE) run --rm server uv run manage.py load_staff_names --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
+# Writes a picture for each named scene of the world's drawing, one sheet
+# that sets them side by side and what each scene holds, to var/pictures/,
+# for a person to look at (docs/specs/m4-7-1-inspections.md). It reads no
+# world and no database, and calls no model.
+.PHONY: picture-samples
+picture-samples: build
+	$(COMPOSE) run --rm server uv run manage.py draw_picture_samples --out /repo/var/pictures
+
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds
 # two images and loads the world a second time. It runs under a Compose
