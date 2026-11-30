@@ -1978,3 +1978,64 @@ test("with an actor and both days chosen, a file is asked for under them and hol
     ["", "", "", "", "", ""],
   ]);
 });
+
+// protects=N1-31, the page's half: the file the Audit log's page hands over is the bytes the one writer gives the log's table, so a label, an association's name and a thing's name that a sheet would run each stand in the handed bytes with one apostrophe before them, and no field of the file begins with `=`, `+`, `-` or `@`;
+// fails_when=the page writes its file by a writer of its own, or takes the apostrophe off a text before it hands the file over, so that a text a sheet would run is written as it came;
+// no_claim=the answers are stubbed, one page of four entries with no amount among them, so a field that begins with a minus sign is a text. That the writer puts the apostrophe is the test of the log's file as data, above, and `csv.test.ts`'s; this test holds that the page hands over what the writer wrote. It was added after deliberate break 64, made in the page, was caught by no test.
+test("the file the page hands over holds a text a sheet would run with its apostrophe", async () => {
+  const entries = [
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e951",
+      actor_label: '=HYPERLINK("x")',
+      actor_email: "manager2@example.com",
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e952",
+      occurred_at: "2026-11-30T12:00:00.000000Z",
+      association_id: ASSOCIATION_ID,
+      association_name: "+1 Elm",
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e953",
+      occurred_at: "2026-11-29T12:00:00.000000Z",
+      thing: logThing("named", { name: "-Dash Plumbing" }),
+    }),
+    logEntry({
+      id: "01960000-0000-7000-8000-00000000e954",
+      occurred_at: "2026-11-28T12:00:00.000000Z",
+      thing: logThing("named", { name: "@home services" }),
+    }),
+  ];
+  stubFetch({
+    "GET /api/audit/commands": () => json(200, { items: [] }),
+    "GET /api/audit/actors": () => json(200, { items: [] }),
+    "GET /api/audit": () => json(200, { items: entries, next_cursor: null }),
+  });
+  renderAt("/audit", <AuditLog />);
+  const user = userEvent.setup();
+  await screen.findByRole("table");
+  expect(screen.getAllByRole("row")).toHaveLength(5);
+
+  await user.click(screen.getByRole("button", { name: "Download CSV" }));
+  await vi.waitFor(() => expect(handed.files).toHaveLength(1));
+  expect(handed.files[0]?.name).toBe("audit-log.csv");
+  const file = new TextDecoder("utf-8", { fatal: true }).decode(
+    handed.files[0]?.bytes,
+  );
+
+  // The handed bytes are the writer's, of the log's table of these entries.
+  expect(file).toBe(textOfFile(auditLogCsv(entries)));
+  // And, read in the handed bytes themselves: each text a sheet would run
+  // stands with one apostrophe before it.
+  expect(file).toContain(`,"'=HYPERLINK(""x"")",manager2@example.com,`);
+  expect(file).toContain(",'+1 Elm,");
+  expect(file).toContain(",'-Dash Plumbing,");
+  expect(file).toContain(",'@home services,");
+  // No field of the file begins as a formula does: at a line's start or
+  // after a comma, with or without the double quote of a quoted field.
+  const lines = file.split("\r\n");
+  expect(lines).toHaveLength(entries.length + 2);
+  for (const line of lines) {
+    expect(line, line).not.toMatch(/(^|,)"?[=+\-@]/);
+  }
+});
