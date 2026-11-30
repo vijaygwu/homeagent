@@ -633,6 +633,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bill-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Bill Options
+         * @description What the form that records an email's bill by hand offers: the
+         *     associations that have an expense account, by name and then id, each
+         *     with its funds in the order of their codes and each fund's expense
+         *     accounts in the order of their codes; and the active vendors, by name
+         *     and then id. An association with no ledger is not among them: the
+         *     ledger's command would refuse it. It is not paged.
+         *
+         *     With `on`, each vendor carries its standing on that day, by the one
+         *     rule of `vendors/standing.py`: it warns and blocks nothing. The
+         *     reading reads no date of today, writes nothing, and asks the database
+         *     two times, or three with a day, whatever the number of associations
+         *     and vendors.
+         */
+        get: operations["agents_api_get_bill_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/board-packets/{board_packet_id}": {
         parameters: {
             query?: never;
@@ -1049,6 +1080,66 @@ export interface paths {
          * @description Run the make_board_packet command as the signed-in staff user.
          */
         post: operations["command_make_board_packet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/mark_email_recorded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Mark Email Recorded
+         * @description Run the mark_email_recorded command as the signed-in staff user.
+         */
+        post: operations["command_mark_email_recorded"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/mark_email_set_aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Mark Email Set Aside
+         * @description Run the mark_email_set_aside command as the signed-in staff user.
+         */
+        post: operations["command_mark_email_set_aside"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/mark_emails_different": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Mark Emails Different
+         * @description Run the mark_emails_different command as the signed-in staff user.
+         */
+        post: operations["command_mark_emails_different"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1627,9 +1718,12 @@ export interface paths {
          * List Invoice Emails
          * @description The company's invoice emails, newest first, one page at a time: all
          *     of them, those of one status, or with `waiting` those that are not
-         *     finished. A row holds what the agent found, or why it stopped: both
-         *     are read from the rows, a coding's reason and the payload of the
-         *     proposal a coding names, and never decided by a status.
+         *     finished. A row holds what the agent found, or why it stopped, and for
+         *     an email a person recorded by hand what the bill holds: each is read
+         *     from the rows, a coding's reason, the payload of the proposal a coding
+         *     names, a handling and the bill it names, and never decided by a
+         *     status. A row also names the email's possible duplicates, by the one
+         *     rule of `agents/duplicates.py`.
          */
         get: operations["agents_api_list_invoice_emails"];
         put?: never;
@@ -1649,8 +1743,11 @@ export interface paths {
         };
         /**
          * Get Invoice Email
-         * @description One email and its coding. An email of another company and an id that
-         *     is no email's both answer 404.
+         * @description One email with its coding, what a person did with it, the bill that
+         *     stands under its key where the email does not name it yet, and its
+         *     possible duplicates, each with the bill it led to. An email of another
+         *     company and an id that is no email's both answer 404. It asks the
+         *     database once more for each possible duplicate, to find that bill.
          */
         get: operations["agents_api_get_invoice_email"];
         put?: never;
@@ -2241,7 +2338,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside";
             /** Prompt Version */
             prompt_version: string;
             /** Started At */
@@ -2278,7 +2375,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside";
             /** Started At */
             started_at: string;
             /** Subject */
@@ -2722,6 +2819,62 @@ export interface components {
             limit: number;
             /** Status */
             status?: ("open" | "approved" | "paid") | null;
+        };
+        /** BillOptionAccountOut */
+        BillOptionAccountOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** BillOptionAssociationOut */
+        BillOptionAssociationOut: {
+            /** Funds */
+            funds: components["schemas"]["BillOptionFundOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** BillOptionFundOut */
+        BillOptionFundOut: {
+            /** Accounts */
+            accounts: components["schemas"]["BillOptionAccountOut"][];
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** BillOptionVendorOut */
+        BillOptionVendorOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            standing: components["schemas"]["VendorStandingOut"] | null;
+        };
+        /** BillOptionsOut */
+        BillOptionsOut: {
+            /** Associations */
+            associations: components["schemas"]["BillOptionAssociationOut"][];
+            /** Vendors */
+            vendors: components["schemas"]["BillOptionVendorOut"][];
+        };
+        /** BillOptionsParams */
+        BillOptionsParams: {
+            /** On */
+            on?: string | null;
         };
         /** BillOut */
         BillOut: {
@@ -3688,6 +3841,66 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["MakeBoardPacketResult"];
         };
+        /** Command_mark_email_recorded_Body */
+        Command_mark_email_recorded_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MarkEmailRecordedPayload"];
+        };
+        /** Command_mark_email_recorded_Response */
+        Command_mark_email_recorded_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MarkEmailRecordedResult"];
+        };
+        /** Command_mark_email_set_aside_Body */
+        Command_mark_email_set_aside_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MarkEmailSetAsidePayload"];
+        };
+        /** Command_mark_email_set_aside_Response */
+        Command_mark_email_set_aside_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MarkEmailSetAsideResult"];
+        };
+        /** Command_mark_emails_different_Body */
+        Command_mark_emails_different_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MarkEmailsDifferentPayload"];
+        };
+        /** Command_mark_emails_different_Response */
+        Command_mark_emails_different_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MarkEmailsDifferentResult"];
+        };
         /** Command_match_bank_line_Body */
         Command_match_bank_line_Body: {
             /** Idempotency Key */
@@ -4518,6 +4731,14 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * DuplicateDetailOut
+         * @description A possible duplicate of an opened email, and the bill it led to.
+         */
+        DuplicateDetailOut: {
+            bill: components["schemas"]["InvoiceBillOut"] | null;
+            email: components["schemas"]["PossibleDuplicateOut"];
+        };
         /** EntryListParams */
         EntryListParams: {
             /** Cursor */
@@ -4807,6 +5028,34 @@ export interface components {
             kind: "new" | "reset";
         };
         /**
+         * InvoiceBillOut
+         * @description A bill an email led to, as the ledger holds it, with its rows
+         *     turned into names. It carries no state and no standing: a bill's state
+         *     has one rule in the ledger, and the inbox shows none.
+         */
+        InvoiceBillOut: {
+            account: components["schemas"]["InvoiceCodedOut"];
+            /** Amount Cents */
+            amount_cents: number;
+            association: components["schemas"]["InvoiceNamedOut"];
+            /** Description */
+            description: string;
+            fund: components["schemas"]["InvoiceCodedOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string;
+            vendor: components["schemas"]["InvoiceNamedOut"];
+        };
+        /**
          * InvoiceCodedOut
          * @description An account or a fund, by code and name.
          */
@@ -4833,11 +5082,16 @@ export interface components {
         };
         /** InvoiceEmailDetailOut */
         InvoiceEmailDetailOut: {
+            /** Bill Key */
+            bill_key: string;
             /** Body */
             body: string;
             coding: components["schemas"]["InvoiceCodingOut"] | null;
+            /** Duplicate Details */
+            duplicate_details: components["schemas"]["DuplicateDetailOut"][];
             /** From Address */
             from_address: string;
+            handling: components["schemas"]["InvoiceHandlingOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -4852,9 +5106,10 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "proposed" | "needs_person" | "approved" | "rejected";
+            status: "new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside";
             /** Subject */
             subject: string;
+            unlinked_bill: components["schemas"]["InvoiceBillOut"] | null;
         };
         /** InvoiceEmailListParams */
         InvoiceEmailListParams: {
@@ -4866,7 +5121,7 @@ export interface components {
              */
             limit: number;
             /** Status */
-            status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected" | "waiting") | null;
+            status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside" | "waiting") | null;
         };
         /** InvoiceEmailOut */
         InvoiceEmailOut: {
@@ -4880,6 +5135,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Possible Duplicates */
+            possible_duplicates: components["schemas"]["PossibleDuplicateOut"][];
             /** Reason */
             reason: string | null;
             /**
@@ -4891,7 +5148,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "new" | "proposed" | "needs_person" | "approved" | "rejected";
+            status: "new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside";
             /** Subject */
             subject: string;
             vendor: components["schemas"]["InvoiceNamedOut"] | null;
@@ -4902,6 +5159,26 @@ export interface components {
             items: components["schemas"]["InvoiceEmailOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * InvoiceHandlingOut
+         * @description What a person did with an email: its row of `email_handling`.
+         */
+        InvoiceHandlingOut: {
+            /** At */
+            at: string;
+            bill: components["schemas"]["InvoiceBillOut"] | null;
+            /** By */
+            by: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "recorded_by_hand" | "set_aside";
+            /** Note */
+            note: string | null;
+            /** Reason */
+            reason: ("not_invoice" | "duplicate" | "wrong_company" | "other") | null;
         };
         /**
          * InvoiceNamedOut
@@ -5166,6 +5443,71 @@ export interface components {
             board_packet_id: string;
             /** Version */
             version: number;
+        };
+        /** MarkEmailRecordedPayload */
+        MarkEmailRecordedPayload: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+        };
+        /** MarkEmailRecordedResult */
+        MarkEmailRecordedResult: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Handling Id
+             * Format: uuid
+             */
+            handling_id: string;
+        };
+        /** MarkEmailSetAsidePayload */
+        MarkEmailSetAsidePayload: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_invoice" | "duplicate" | "wrong_company" | "other";
+        };
+        /** MarkEmailSetAsideResult */
+        MarkEmailSetAsideResult: {
+            /**
+             * Handling Id
+             * Format: uuid
+             */
+            handling_id: string;
+        };
+        /** MarkEmailsDifferentPayload */
+        MarkEmailsDifferentPayload: {
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /**
+             * Other Email Id
+             * Format: uuid
+             */
+            other_email_id: string;
+        };
+        /** MarkEmailsDifferentResult */
+        MarkEmailsDifferentResult: {
+            /**
+             * Different Invoices Id
+             * Format: uuid
+             */
+            different_invoices_id: string;
         };
         /** MatchBankLinePayload */
         MatchBankLinePayload: {
@@ -5663,6 +6005,32 @@ export interface components {
             as_of: string;
             /** Items */
             items: components["schemas"]["PortalUnitOut"][];
+        };
+        /**
+         * PossibleDuplicateOut
+         * @description Another email of the company that the one rule of
+         *     `agents/duplicates.py` gives as a pair of this one: the same sender's
+         *     address and the same invoice number. The rule finds that two things
+         *     are equal, and does not say that the two are one invoice.
+         */
+        PossibleDuplicateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Received Date
+             * Format: date
+             */
+            received_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside";
+            /** Subject */
+            subject: string;
         };
         /**
          * PostJournalEntryLinePayload
@@ -6547,7 +6915,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -8453,6 +8821,28 @@ export interface operations {
             };
         };
     };
+    agents_api_get_bill_options: {
+        parameters: {
+            query?: {
+                on?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillOptionsOut"];
+                };
+            };
+        };
+    };
     packets_api_board_packet: {
         parameters: {
             query?: never;
@@ -9824,6 +10214,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_make_board_packet_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_mark_email_recorded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_mark_email_recorded_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_mark_email_recorded_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_mark_email_set_aside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_mark_email_set_aside_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_mark_email_set_aside_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_mark_emails_different: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_mark_emails_different_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_mark_emails_different_Response"];
                 };
             };
             /** @description Forbidden */
@@ -11770,7 +12367,7 @@ export interface operations {
     agents_api_list_invoice_emails: {
         parameters: {
             query?: {
-                status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected" | "waiting") | null;
+                status?: ("new" | "proposed" | "needs_person" | "approved" | "rejected" | "recorded_by_hand" | "set_aside" | "waiting") | null;
                 cursor?: string | null;
                 limit?: number;
             };
