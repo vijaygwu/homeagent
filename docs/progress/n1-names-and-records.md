@@ -2,21 +2,24 @@
 
 Spec: `docs/specs/n1-names-and-records.md`. Branch: `n1-names-and-records`, cut from `main` at `10021f4`. Worktree: `/Users/vraghavan/homeagent-n1`, Compose project `homeagent-n1`. Choices the spec left open: `docs/decision-logs/0067-n1-choices.md`.
 
-Every place of this file that waits for a part that had not finished when it was written holds a line that begins `TO COME:`.
+Every place of this file that waits for the gates holds a line that begins `TO COME:`. Every part of the build has ended, and nothing waits for one.
 
 ## Where it stands
 
-TO COME: the last word, once the browser files have run and the two gates have ended.
+TO COME: the last word, once the two gates have ended.
 
-As this was written, on 2026-11-29: the server and the screens are built and committed. The whole of the server's tests passed once on the tree at `9a2aaba`, before the test of N1-11 was added: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`. The whole of the screens ended clean on `fc1837d`: Biome no finding in 156 files, `tsc --noEmit` nothing, Vitest 872 passed in 50 files. The new browser file and the photographs' test are written and have not run in a browser. Of the ninety-four deliberate breaks, ninety-three are made and recorded, 1 to 43 and 45 to 94, with both halves of 18; 44, which needs a browser's run, is to come. Neither gate has run. Nothing is pushed and nothing is merged.
+As this was written, before the gates: the server, the screens and the browser files are built and committed, on `1b45be8`. The whole of the server's tests passed once on the tree at `9a2aaba`, before the test of N1-11 was added: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`. The whole of the screens ended clean after the last change to them (`bd38256`): Biome no finding in 157 files, `tsc --noEmit` nothing, Vitest 873 passed in 50 files. The lines of `make check` after `make test` were run by hand in its order, and twice to the end with every browser file passing: 84 in `web/e2e/`, 1 for the close desk and 1 for the inbox, with 77 photographs in `var/look/`. All ninety-four deliberate breaks are made and recorded. Neither gate has run. Nothing is pushed and nothing is merged.
 
 ## Stops, first
 
-No part stopped. Each of the sixteen parts that have ended said "None" under its stops: the name and its command (S1a), the world's names (S4), the browser files that were there (E1), the shell and the Staff page (W1), the Audit log's readings (A), the agents' labels and records (G), the Audit log's page (W2), the cards and the pages that show a person (W3), what was left of the screens (W4), the test of N1-11 (S5), and the six parts of breaks (B1, B2, B3, BW1, BW2, M).
+No part stopped. Each of the seventeen parts said "None" under its stops: the name and its command (S1a), the world's names (S4), the browser files that were there (E1), the shell and the Staff page (W1), the Audit log's readings (A), the agents' labels and records (G), the Audit log's page (W2), the cards and the pages that show a person (W3), what was left of the screens (W4), the test of N1-11 (S5), the six parts of breaks (B1, B2, B3, BW1, BW2, M), and the browser's part (E2).
 
 - **The job's rule 6** (`i2` built otherwise): nothing to stop for. The person of a handling is read in `server/agents/api.py`, in the reading of one email and in the last step of a run, as the spec took it. `server/agents/handling.py` is not changed.
 - **The job's rule 7** (the class of characters): nothing to stop for. The class of the migration and the code refuse the same characters, on the Python the server runs (3.13.18, Unicode 15.1.0) and on the database the gate builds, character by character.
 - **The migration** applies as the spec writes it, and is the spec's lines 220 to 346 byte for byte.
+- **The cards' counts in the world** are the spec's, to the number, when the new browser file runs and after the last file. A count that differed would have been a stop.
+- **`scripts/check_staff_names.sh`** exited 0 on its first run, at its place, and needed no repair.
+- **No existing browser file needed a line outside rule 4's places**, but for the import lines of the table below.
 
 What is no stop and is still the founder's to look at first:
 
@@ -24,8 +27,10 @@ What is no stop and is still the founder's to look at first:
 2. **Break 17 could not be made as worded** without `server/actions/commands/approve_proposal.py`. The nearest in the command's own module was made and caught.
 3. **Break 64 as worded stands in `web/src/csv.ts`**, which this piece does not change; it was made there in a copy and caught, and its nearest form in the piece's own page was caught by no test at first.
 4. **One thing outside the ninety-four**, which B3 saw: a statement added to every page of the log's list alike is seen by no test. It is under "Deliberate breaks".
+5. **A finding of the build, repaired.** On a telephone the Staff page was wider than the window once the world's names were loaded: the words of the table's fourth heading, hidden from sight, were held by no ancestor and stood past the window's edge. One rule more in this piece's own part of the style sheet holds them to their cell, and this piece's one new test of the style sheet holds the rule. It is under "The browser's runs".
+6. **A finding of `main`, measured and not repaired**: `web/e2e/portal.spec.ts:171` failed once in nine runs. It is under "Findings of `main` met on the way".
 
-TO COME: any stop of the part that runs the browser files (a count of a card that is not the spec's is a stop there), and of the gates.
+TO COME: any stop of the gates.
 
 ## How the build was made
 
@@ -102,12 +107,16 @@ Each is a commit of the branch, oldest first.
 | `140dd2e` | new assertions in `server/audit/tests/test_audit_filters.py`, after break 36 |
 | `898ef4a` | this file and `docs/decision-logs/0067-n1-choices.md`, as far as the parts had come |
 | `04d5661` | this file: breaks 37 to 43 and 45 |
+| `05fb970` | this file: the migration's breaks 1 to 6, and what was read first |
+| `bd38256` | `web/src/styles.css`, one rule more for the Staff table's hidden heading, and `web/src/styles.test.ts`, this piece's new test brought to it |
+| `29c4147` | `web/e2e/zz-names-and-records.spec.ts`: a run's own address, and the form's field in the window |
+| `1b45be8` | `web/e2e/zz-names-and-records.spec.ts`: the address in the log's file held to the text under the label of its row |
 
-TO COME: the commits after `04d5661`, this file's own among them.
+TO COME: the commits after `1b45be8`, this file's own among them.
 
 ## The acceptance criteria
 
-"pass" says that the test passed in its part's last run; for the server's tests but N1-11's, also in the whole run on `9a2aaba`; for the screens' tests, also in the whole run on `fc1837d`. The gate's own run is to come. The server's tests are under `server/`, the screens' under `web/src/`.
+"pass" says that the test passed in its part's last run; for the server's tests but N1-11's, also in the whole run on `9a2aaba`; for the screens' tests, also in the whole run after `bd38256`; for the browser files, in E2's second and fourth whole runs of `web/e2e/`, each in the gate's order from a database that had met no browser file. The gate's own run of every one of them is to come, under "The gates". The server's tests are under `server/`, the screens' under `web/src/`.
 
 | Criterion | Result | Test |
 |---|---|---|
@@ -122,13 +131,13 @@ TO COME: the commits after `04d5661`, this file's own among them.
 | N1-9 | pass | `world/tests/test_staff_names_load.py::test_the_worlds_load_is_a_replay_after_the_names` |
 | N1-10 | pass | `audit/tests/test_labels.py::test_the_one_rule_of_a_label` |
 | N1-11 | pass | `work/tests/test_labels.py::test_every_reading_names_a_person_by_the_one_label`, under twenty names written out |
-| N1-12 | pass, the gate TO COME | every existing test that holds an email as a label passed with no line changed but rule 4's, in the whole run of the server's tests on `9a2aaba` and of Vitest on `fc1837d` |
+| N1-12 | pass, the gate TO COME | every existing test that holds an email as a label passed with no line changed but rule 4's, in the whole run of the server's tests on `9a2aaba`, of Vitest after `bd38256`, and of the browser files in E2's second and fourth whole runs |
 | N1-13 | pass | `packets/tests/test_api.py::test_a_makers_label_is_read_when_the_packet_is_opened`; `pages/BoardPacket.test.tsx` "the sample's content is what it was, and its maker is held by label" and "the cover shows the maker's label, and a reconciler reads as the content saved" |
 | N1-14 | pass | `audit/tests/test_audit_filters.py::test_the_number_of_statements_does_not_grow` (the list, the staff's reading, the log's actors, the runs' list); `packets/tests/test_api.py::test_the_list_asks_as_often_for_five_makers_as_for_one` |
 | N1-15 | pass | `world/tests/test_staff_names.py`: `test_the_file_is_the_table_and_no_other_file_changes`, `test_every_name_is_stored_as_it_is_written`, `test_a_staff_key_the_table_lacks_raises`, `test_build_staff_names_checks_the_pinned_hash`, `test_the_module_imports_what_the_world_allows` |
 | N1-16 | pass | `world/tests/test_staff_names_load.py::test_the_names_load_and_verify`, and `::test_load_staff_names_stops_at_a_name_that_is_refused` |
 | N1-17 | pass | `…::test_verify_staff_names_sees_each_difference` |
-| N1-18 | TO COME | `scripts/check_staff_names.sh` in `make check`: it has not run yet |
+| N1-18 | pass | `scripts/check_staff_names.sh`, run at its place, after `scripts/check_vendor_records.sh` and before the first browser file, on the full world: exit 0 in 27 seconds, nine commands executed and then nine replayed. Break 44 shows what its place is for |
 | N1-19 | pass | `world/tests/test_staff_names_demo.py`: `test_the_two_steps_are_the_demos_last`, `test_the_demo_gains_the_names_and_leaves_them_to_its_visitors`; `world/tests/test_load_demo.py`; `world/tests/test_hosting_procedure.py` |
 | N1-20 | TO COME | `make check-prod` |
 | N1-21 | pass | `audit/tests/test_audit_filters.py::test_the_log_by_actor` |
@@ -138,7 +147,7 @@ TO COME: the commits after `04d5661`, this file's own among them.
 | N1-25 | pass | `…::test_an_entry_holds_its_actors_address`; `audit/tests/test_audit_api.py` with rule 4's lines |
 | N1-26 | pass | `audit/tests/test_audit_filters.py::test_the_logs_readings_read` (the list with its new parameters, the actors); `accounts/tests/test_staff_name.py::test_the_staffs_reading_reads`; `agents/tests/test_records_api.py::test_the_records_reading_reads` |
 | N1-27 | pass | `pages/AuditLog.test.tsx`: "the five filters stand in one row, and an actor or a day chosen asks the list with it"; "with the log's actors not read, Actor holds All alone and the log is drawn" |
-| N1-28 | pass | `…`: "the filters follow the title, and the two lines follow the filters whatever the list holds"; `web/e2e/zz-waits-first.spec.ts` has no changed line, its run TO COME |
+| N1-28 | pass | `…`: "the filters follow the title, and the two lines follow the filters whatever the list holds"; `web/e2e/zz-waits-first.spec.ts` has no changed line and passed in the browser's whole runs |
 | N1-29 | pass | `…`: "a named person's row holds the address under the name, and every other actor reads on one line" |
 | N1-30 | pass | `…`: "a file holds every entry the list has, entry for entry as the page lists them"; `pages/reportCsv.test.tsx`: "with an actor and both days chosen, a file is asked for under them and holds the rows the page lists" |
 | N1-31 | pass | `pages/reportCsv.test.tsx`: "the log's file is data: an amount as a plain number, a day and a month as stored, and a text a sheet would run made safe", and, since break 64, "the file the page hands over holds a text a sheet would run with its apostrophe"; `things.test.tsx`: "a thing's name_set is written after its name, and a thing with none reads as it read", "thingNames gives a thing's phrase, name, name_set and home as thingText gives them, and nothing else" |
@@ -153,9 +162,9 @@ TO COME: the commits after `04d5661`, this file's own among them.
 | N1-40 | pass | `pages/Staff.test.tsx`, eleven tests: the form, Save, Remove, naming oneself, the key (two), a replay (two), "a replay is still known after the page was left and drawn again", "%s is said in words, and the form stays" (ten refusals), and no answer |
 | N1-41 | pass | `shell/Shell.test.tsx`: "the foot of the side navigation holds the label of %o" (three people); "the ninth link is Staff, marked on /staff alone, with no count whatever the counts are"; "on the Staff page the shell asks the count of what waits and nothing else"; "in a row laid out for nine links the row opens at /staff with that link wholly in view"; the row `/staff` in each of the three `test.each(ROUTES)`. `App.test.tsx`: "the side navigation leads to the staff at /staff, a signed-in page, and its foot shows the person's label"; "/staff without a session renders sign-in" |
 | N1-42 | pass | `pages/AgentRuns.test.tsx`: "a run's steps, its trail and the list's Detail show a person by the name the answer holds"; `pages/BoardPacket.test.tsx`: the cover's test, and the five assertions on `makerText` with the same five on `savedActorText`; `pages/BoardPackets.test.tsx`: "the column By shows a maker by the label the answer sends"; `pages/Questionnaires.test.tsx`: "an answer sheet says who finalized it by the label the answer sends"; `pages/AuditLog.test.tsx`: "the columns Actor and What show a person by the label the answer holds"; `pages/TrialBalance.test.tsx`: "an account's entries show who posted each by the name the answer holds"; `pages/ledgerSheets.test.tsx`: "the general ledger shows who posted each line by the name the answer holds"; `names.test.ts`: "the name email of a person stands in the files written out, and actor_email in the Audit log's two", "the words a page writes for an actor are words no staff member can be named" |
-| N1-43 | TO COME | `web/e2e/zz-names-and-records.spec.ts`, written, six tests, not yet run: "the staff of the world are read by their names, and one by an email address"; "as the first manager the Staff page offers one button, on that person's own row"; "the Audit log is read by one actor, by one command and by a day"; "a press on Download CSV saves the manager's entries of the log, made in the page"; "the Agents page shows what became of each agent's proposals, above the runs" |
-| N1-44 | TO COME | the browser files that were there, with the edits of the table below, not yet run; `web/e2e/zz-look.spec.ts`: "photographs names and records: the staff, the name's form, the log by an actor, and the agents' cards" and "leaves every photograph of the list in var/look" |
-| N1-45 | TO COME | `web/e2e/zz-names-and-records.spec.ts`: "the Staff page, the Audit log and the cards fit a telephone, and print without what is of the screen alone" |
+| N1-43 | pass | `web/e2e/zz-names-and-records.spec.ts`, five of its six tests: "the staff of the world are read by their names, and one by an email address"; "as the first manager the Staff page offers one button, on that person's own row"; "the Audit log is read by one actor, by one command and by a day"; "a press on Download CSV saves the manager's entries of the log, made in the page"; "the Agents page shows what became of each agent's proposals, above the runs" |
+| N1-44 | pass | every browser file that was there, with the edits of the table below and no other: `zz-navigation`, `zz-small-window`, `zz-work`, `zz-rows`, `zz-words`, `board-packet`, `lender-questionnaire`, `board-report` and `zz-look` in `web/e2e/`, and `web/e2e-inbox/inbox-by-hand.spec.ts`; `web/e2e/smoke.spec.ts`, `zz-waits-first.spec.ts` and `web/e2e-close/close-desk.spec.ts` with no line changed; `web/e2e/zz-look.spec.ts`: "photographs names and records: the staff, the name's form, the log by an actor, and the agents' cards" and "leaves every photograph of the list in var/look". 84 passed in `web/e2e/` (`main` has 77), 1 for the close desk and 1 for the inbox |
+| N1-45 | pass | `web/e2e/zz-names-and-records.spec.ts`: "the Staff page, the Audit log and the cards fit a telephone, and print without what is of the screen alone" |
 | N1-46 | TO COME | `make check` from a clean state; what did not change is under "Nothing else changed" |
 
 ## What must hold whatever else
@@ -163,7 +172,7 @@ TO COME: the commits after `04d5661`, this file's own among them.
 The job's rule 12, thing by thing, with the test that shows each, or that the spec names none.
 
 - **A name is a label and decides nothing.** That an address still signs a person in is held by `accounts/tests/test_signin.py`, which passes with rule 4's two lines and no other. That only an admin names another person, and each person themself, is the handler's own check on the caller's role, read from the row (N1-4). That no permission, no fence and no other command's check reads a name is held by no test of its own: the spec names none. What comes nearest is N1-3's scan, which finds `name_folded` named in the model, the migration and the command's module and in no other file of the server outside the tests. It is under "Not verified".
-- **The Audit log and its file always show the actor's address with the label.** N1-25 on the server; N1-29, N1-30 and N1-31 in the page and the file; N1-43 in the world, to come.
+- **The Audit log and its file always show the actor's address with the label.** N1-25 on the server; N1-29, N1-30 and N1-31 in the page and the file; N1-43 in the world, where every row of the first manager holds the name with `manager1@example.com` under it and the saved file holds both.
 - **An entry of the log shows each name as it was set.** N1-8: three entries of one person, who was given a name, then another, then none, read apart, and still so after the person is named again.
 - **Nothing of a name is set as HTML.** A name and an address that hold `<b>` are drawn as text: N1-29 (the log), N1-37 (a card), N1-39 (the Staff page). A file is bytes of a CSV, and a text a sheet would run is written with its apostrophe (N1-31).
 - **An owner's session opens none of the new readings.** The spec names no test of this piece for it. The existing `portal/tests/test_signin.py::test_sessions_do_not_cross` holds every staff endpoint of the committed schema to 401 for an owner's session, and so holds `GET /api/staff`, `GET /api/audit/actors`, `GET /api/agent-records` and the command since the schema holds them (`9a2aaba`); it passed in the whole run on that commit. No test was added for it.
@@ -171,7 +180,7 @@ The job's rule 12, thing by thing, with the test that shows each, or that the sp
 
 ## Edits to existing tests
 
-Lines are the files' as they stand on this branch at `140dd2e`, each read from the branch's own diff against `10021f4`. The letters are rule 4's: (a) an answer's shape, `label` where `email` stood, or a signed-in person who now has a label; (b) a route for one of this piece's readings that a page now asks; (c) one command, one link, one route or two steps more; (d) a label of the world, which is now a name; (e) one name more of an entry of the log or of a thing, where a test writes one out whole.
+Lines are the files' as they stand on this branch at `1b45be8`, each read from the branch's own diff against `10021f4`, and read again after the browser's part, which moved lines in `web/src/styles.test.ts` alone among the files of these tables. The letters are rule 4's: (a) an answer's shape, `label` where `email` stood, or a signed-in person who now has a label; (b) a route for one of this piece's readings that a page now asks; (c) one command, one link, one route or two steps more; (d) a label of the world, which is now a name; (e) one name more of an entry of the log or of a thing, where a test writes one out whole.
 
 ### The server's tests
 
@@ -285,7 +294,7 @@ Left as they are, on purpose: the docstring at `server/agents/tests/test_lender_
 | | `:296`, `:332`, `:360`, `:391-393` | c | 51 for 50; 55 for 54, twice; 55, 55 and 110 for 54, 54 and 108 |
 | `web/src/states.test.ts` | `:384` | c | the seven words of N1-38 among those the scan looks for |
 | | `:551-641` | new | N1-38 |
-| `web/src/styles.test.ts` | `:2220-2554` | new | the one new test; no line the file held changed |
+| `web/src/styles.test.ts` | `:2220-2561` | new | the one new test; no line the file held changed. After the browser's first run it gained, inside itself, the selector `.staff th:last-child` in its exact list (thirty selectors on a screen where twenty-nine stood) and one assertion on that rule's one declaration |
 | `web/src/things.test.tsx` | `:393-559` | new | N1-31, the part on a thing; no line the file held changed |
 | `web/src/pages/TrialBalance.test.tsx` | `:1341-1375` | new | N1-42; no line the file held changed |
 | `web/src/pages/ledgerSheets.test.tsx` | `:931-974` | new | N1-42; no line the file held changed |
@@ -330,6 +339,8 @@ Left as they are, on purpose: the docstring at `server/agents/tests/test_lender_
 | | `:435-438`, `:455-460` | d | the cell **Actor** of the three entries: its whole text by `actorCell(MANAGER_EMAIL)`, and the address inside `span.actor-email`. Two assertions stand where one stood, at both places |
 
 `web/e2e/smoke.spec.ts`, `zz-waits-first.spec.ts`, `web/e2e-close/close-desk.spec.ts`, `zz-vendor-choice.ts`, `zz-monthly-list.spec.ts`, `zz-staff.ts` and every browser file rule 4 does not name hold no changed line.
+
+The browser's part changed no existing browser file after its first run: what it then corrected is in this piece's own new file, `web/e2e/zz-names-and-records.spec.ts` (a run's own address, `/agents/<kind>:<id>`; the form's field and Cancel held to be wholly in the window; and one assertion more, which holds the address of the file's own column to the text under the label of its row).
 
 Left as they are, on purpose: `zz-small-window.spec.ts:29` still says "the email" in its `fails_when`, since rule 4 names the number there and no other word; `zz-rows.spec.ts:291` still escapes dots alone, which is enough for an address and for the world's nine names; and the answers written in `zz-look.spec.ts` for `38` and `70` hold an address where a page shows a person, since they are made-up answers and rule 4 names neither.
 
@@ -417,7 +428,14 @@ From the job's rules, and how the parts worked:
 26. **The numbers "before" were not counted on `main`'s code.** Other parts stood in the tree, so `main`'s files were not put in the place of this branch's. The log's list is counted both ways in its own test; the runs' and one email's numbers before are `i2`'s own table.
 27. **S4 looked for another part's marker with a shell loop** of at most three minutes at a time, nine times.
 
-TO COME: the deviations of E2's runs and of the gates.
+28. **Breaks 54 and 57 were made in the worktree for their browser's halves**, in `web/src/pages/AuditLog.tsx`, each for the length of one run, with the Edit tool, and restored with it; after each the file's diff is empty. The browser reads the worktree, so a copy would not do. Break 54 was made twice: first on the world after the last file, where its file cannot pass whole, and again where it can. Break 44 changed no file: the `Makefile` was not touched for it.
+29. **A copy of the development database**, `homeagent_snap`, was made as the owner role before the first browser file and put in the place of the development database five times, so that the browser files, which pass once for a database where they change the world, could be run again. It is still in the database volume and goes with the next `make reset`. `scripts/check_full_world.sh`, which begins with `make reset` of this project, was run once by the browser's part.
+30. **The lines of `make check` after `make test` were run by hand**, in its order, by a helper under `var/n1/`, four times as far as the browser files and twice to the end. `make check` itself is the gate's.
+31. **The two measurements were taken before breaks 54 and 57**, where the builder's message asked for the breaks first, and taken again after the last run, with the same result.
+32. **Throwaway scripts and one picture of the browser's part**, under `var/n1/`, not tracked: three scripts run with `node` in the `e2e` service, to measure, to count the log's entries and to photograph the Staff page's form on a telephone.
+33. **A repair by the browser's part outside its two files**: one rule in `web/src/styles.css` and this piece's own new test in `web/src/styles.test.ts` (`bd38256`).
+
+TO COME: the deviations of the gates.
 
 ## Statements of the readings
 
@@ -454,7 +472,12 @@ The six statements of the records, in the order they are sent: the codings by ou
 
 **They read and write nothing, read no clock, and run inside the fence.** `test_the_logs_readings_read`, `test_the_staffs_reading_reads` and `test_the_records_reading_reads` hold every table's row count and the audit entries as they were after each reading, no statement that changes a row but the session's, no lock, 401 with no session, 200 to each of the four roles, and no POST. `test_the_log_by_day` holds every statement of a request with both days to no `CURRENT_DATE`, `now(`, `clock_timestamp` or `current_time`. `test_the_log_by_actor`, `test_the_logs_actors`, `test_a_name_stays_in_its_company` and `test_the_records_sums_names_fence_and_statements` hold each reading to its own company. The one command, `set_staff_name`, writes its row, its audit entry and its stored result, and no other row (N1-3).
 
-TO COME: the time of one read of the log's actors on the full world, and the time and the bytes received of one export of the system's entries there, from E2.
+**Two measurements, on the full world as the last browser file left it.** By a throwaway script, not committed, in Chromium in the `e2e` service, signed in as the admin. The log then held 25,528 entries: 25,288 of the system, 230 of staff members and 10 of agents, counted by the list's own reading in 128 requests of 200.
+
+- **One read of `GET /api/audit/actors`**: 24 to 27 ms, four reads after a first of 100 ms; 717 bytes, eight actors: three staff members by name (Dana Whitcombe, Priya Venkat, Rafael Ibarrola), the four agents, and `system`. Read again after the last run: 20 to 29 ms after a first of 75 ms.
+- **One export of the system's entries**, the case that ends at the limit: the filter **Actor** on "system" and a press on "Download CSV". 2,324 ms from the press to the line; fifty requests of 200, 10,000 entries received and no more asked; 8,821,537 bytes of answers as text, 8,835,637 on the wire with their headers; no file handed over; the line read "These filters select more than 10,000 entries, and a file holds no more. Choose an actor or days, and download again."; the button could be pressed again. Again after the last run: 2,359 ms, the same requests and bytes.
+
+Both are of one laptop on one day, with the browser and the server in containers side by side and a second build running; they say nothing of a log of years.
 
 ## The migration, applied, taken back and applied again
 
@@ -480,13 +503,13 @@ None of the nine names is known to any part as the name of a person in public li
 
 ## Nothing else changed (N1-46)
 
-By the branch's own diff against `10021f4`, at `140dd2e`: 107 paths, 27 new and 80 changed. Every one is in the spec's table "Shared files this piece may change", in its list of new files, or is a test rule 4 or the testing plan names. No path is in none of them.
+By the branch's own diff against `10021f4`, at `1b45be8`: 109 paths, 29 new and 80 changed, this file and the log of choices among the new. Every one is in the spec's table "Shared files this piece may change", in its list of new files, or is a test rule 4 or the testing plan names. No path is in none of them. The check was made at `140dd2e` and again for the three paths the browser's part changed after it, `web/e2e/zz-names-and-records.spec.ts`, `web/src/styles.css` and `web/src/styles.test.ts`: each is in the lists.
 
 - Under `server/actions/`, `server/tenancy/`, `db/`, every `migrations/` folder and `server/ledger/`, the diff names four files and no other: `server/accounts/migrations/0003_staff_name.py` (new, 127 lines), `server/actions/tests/test_permissions.py` (5 lines added, 1 taken out, at rule 4's places), `server/ledger/api.py` (one line, the comment's word) and `server/ledger/tests/test_registry.py` (2 added, 1 taken out, at rule 4's places).
 - The diff holds no line of `web/package.json`, `web/package-lock.json`, `server/pyproject.toml`, `server/uv.lock`; of `web/src/csv.ts`, `download.ts`, `pages/DownloadCsv.tsx`, `csv.test.ts`, `today.ts`, `times.tsx`, `dates.ts`, `money.ts`, `idempotency.ts`, `session.ts`, `shell/waiting.ts`, `work.ts`; of `web/src/look.test.tsx`, `work.test.ts`, `times.test.tsx`, `closeDeskFiles.test.ts`; of `web/e2e/zz-waits-first.spec.ts`, `smoke.spec.ts`, `zz-monthly-list.spec.ts`, `zz-vendor-choice.ts`, `web/e2e-close/`; of `server/conftest.py`, `server/tenancy/`, `server/accounts/bootstrap.py`, `server/world/generator.py`, `params.py`, `loader.py`, `server/world/tests/loading.py`, `server/homeagent/`; of a Compose file, a `Dockerfile`, a Playwright config or `web/vite.config.ts`; of `CLAUDE.md` or of any spec.
 - No file was deleted or renamed. No test was deleted. Two tests' names changed for a number in them, at rule 4's places (above).
 - No `skip`, `xfail` or `serial` mark was added: the one line of the diff that holds one of the three words is a `fails_when` comment that says a failed request "is skipped".
-- `web/src/styles.css` gained 222 lines and changed one, the comment above the block for 900px, which says "the nine links".
+- `web/src/styles.css` gained 232 lines and changed one, the comment above the block for 900px, which says "the nine links". `web/src/styles.test.ts` gained 342 lines and holds no line taken out or changed against `10021f4`.
 - `web/src/pages/BoardPackets.tsx`, which the closed list allows, has no changed line.
 
 TO COME: the same check on the gates' commit, and the last clause of N1-46, which the founder's session reads from the diff: that no command that existed has a field more or fewer in the generated schema. `web/src/api/commands.typecheck.ts` holds the two calls of `set_staff_name`.
@@ -495,14 +518,16 @@ TO COME: the same check on the gates' commit, and the last clause of N1-46, whic
 
 All ninety-four of the spec's list, one at a time, each restored. Where a break has a server's half and a screens' half, both are made, apart. The breaks of B1, B2, B3, BW1, BW2 and M were made in copies of the tracked tree under `var/`, mounted in the place of the tree, and after each the copy's file compared equal to the worktree's, but between breaks 2 and 3, as the deviations say. For breaks 1 to 6 the test database was built from the copy's migration each time, and built again from the worktree at the end.
 
-So far ninety-three are made: 1 to 43 and 45 to 94, with both halves of 18. Ninety-two were caught at once by a test their criterion names. One, 36, was not. One more, 64, was caught as worded and not in a second form, made in the piece's own page. Each of the two got a stronger test and was made again. TO COME: the count, once 44 is made.
+The browser's halves of 54 and 57 were made in the worktree's `web/src/pages/AuditLog.tsx`, each for one run, since the browser reads the worktree. Break 44 changed no file: two browser files that hold a label were run on the fresh world before the names' script had run, which is where the script would leave them if it stood after the browser files.
+
+All ninety-four are made, with both halves of 18, 54 and 57. Ninety-three were caught at once by a test or a browser file their criterion names. One, 36, was not. One more, 64, was caught as worded and not in a second form, made in the piece's own page. Each of the two got a stronger test and was made again.
 
 **Breaks no test caught at first**, each with what was strengthened, in a new test or a new assertion only:
 
 - **36, the reader of the staff in `things.py` asking once for each row.** The pages N1-14's test counted hold entries of `create_unit` alone, whose things read no staff member, so forty tests of five files passed. `test_the_number_of_statements_does_not_grow` now reads the twenty entries of `set_staff_name` its own calls leave, a page of two and a page of all twenty, and holds the two to one number of statements and to as many that name `staff_user` (`140dd2e`). Made again, it fails: `assert 29 == 11`.
 - **64, in the piece's own page.** As worded, a text written as it came, the break stands in `web/src/csv.ts`, the one place that writes the apostrophe; made there in a copy, the test of N1-31 and two tests of `csv.test.ts` caught it. Its nearest form in this piece's code, a page that takes the apostrophe off what the writer wrote before handing it over, was caught by no test: the test of N1-31 writes the bytes itself, and the page tests that hold the handed bytes had no entry with such a text. `web/src/pages/reportCsv.test.tsx` gained "the file the page hands over holds a text a sheet would run with its apostrophe" (`62a6eff`). Made again, it fails where the handed bytes hold `+1 Elm` for `'+1 Elm`.
 
-TO COME: whether a test catches break 44 at first.
+**A test made stronger beside a break it did not have to catch.** Under break 57 the browser's test of the Audit log failed, as it should, and the browser's test of the file passed: it took the address of the file's column from the entry the reading sent and not from the row the page drew. After the break was restored, one assertion was added to that test, which holds the address of the file's own column to the text under the label of its row (`1b45be8`). That assertion was not tried under the break.
 
 **Breaks that could not be made as worded**, with the nearest one that was:
 
@@ -530,7 +555,7 @@ TO COME: whether a test catches break 44 at first.
 
 **One thing seen beside the breaks.** The second form of break 52 sent one statement more in the log's list, a third that names `staff_user`, on every page alike, and `test_the_number_of_statements_does_not_grow` passed with it: that test holds the number to be the same for every page and one more than with `actor_emails` put aside, as N1-14 words it, and writes no number of its own. So a statement added to every page of the list alike is seen by no test. It is none of the ninety-four, and nothing was changed for it.
 
-No break so far changed no answer.
+No break changed no answer.
 
 The tests are named by their file and a short name: `names` is `server/accounts/tests/test_names.py`, `staff` is `test_staff_name.py`, `guards` is `test_name_guards.py`, `registry` is `server/accounts/tests/test_registry.py`, `things` is `server/work/tests/test_things.py`, `labels` is `server/audit/tests/test_labels.py`, `filters` is `server/audit/tests/test_audit_filters.py`, `every` is `server/work/tests/test_labels.py`, `packets` is `server/packets/tests/test_api.py`, `records` is `server/agents/tests/test_records_api.py`, `load` is `server/world/tests/test_staff_names_load.py`, `AL` is `web/src/pages/AuditLog.test.tsx`, `RC` is `web/src/pages/reportCsv.test.tsx`, `ST` is `web/src/pages/Staff.test.tsx`.
 
@@ -580,7 +605,7 @@ The tests are named by their file and a short name: `names` is `server/accounts/
 | 41 | a name given to `staff-readonly` in `STAFF_NAMES` | `world/tests/test_staff_names.py`, four of its five tests, the pinned hash among them; the setup of two more |
 | 42 | the load sets the names as the world's admin | load `test_the_names_load_and_verify`: the actors of the entries the load wrote. `actions/tests/test_permissions.py` passed: it holds which files may build the system actor, not that this one does |
 | 43 | `verify_staff_names` passes over a staff member whose key has no line | load `test_verify_staff_names_sees_each_difference`; `test_staff_names_demo.py::test_the_demo_gains_the_names_and_leaves_them_to_its_visitors`: two problems where the visitor's three are held |
-| 44 | TO COME: the script put after the browser files | TO COME |
+| 44 | the script put after the browser files, by its plainest proof: on the fresh world, before `scripts/check_staff_names.sh` had run, two earlier browser files that hold a label and issue no command were run, first with nothing of the names there, then with the file written and no name loaded | with no file: `web/e2e/zz-navigation.spec.ts:103`, the helper cannot read `staff-names.jsonl` (`ENOENT`). With the file and no name loaded: `zz-navigation.spec.ts:103` and `zz-small-window.spec.ts:73`, each `header .who` expected "Morgan Ellery" and received "admin@example.com". The tests of those two files that hold no label passed |
 | 45 | the two steps put before the vendor records' in `DEMO_STEPS` | `test_staff_names_demo.py`, both tests; `test_vendor_records_demo.py`, both; `test_load_demo.py` at four places. `test_hosting_procedure.py` passed: the document quotes a number, which did not change |
 | 46 | the actor's filter compares the id alone | filters `test_the_log_by_actor`: an agent's id asked as a staff member's gave two entries |
 | 47 | `to_day` read as the day's first moment | filters `test_the_log_by_day`; also two more |
@@ -590,10 +615,10 @@ The tests are named by their file and a short name: `names` is `server/accounts/
 | 51 | `actor_email` sent only where it is not the label | filters `test_an_entry_holds_its_actors_address`; `audit/tests/test_audit_api.py`, the item written out |
 | 52 | `actor_email` taken from what `actor_labels` gives, in two forms | filters `test_an_entry_holds_its_actors_address`, at the named person's address, and, in the second form, at the addresses with `actor_labels` replaced |
 | 53 | the page sends the chosen actor's label as `actor_id` | AL "the five filters stand in one row…"; RC "with an actor and both days chosen…" |
-| 54 | the line that an entry is never changed or deleted put between the title and the filters | AL "the filters follow the title…"; the browser's half TO COME |
+| 54 | the line that an entry is never changed or deleted put between the title and the filters | AL "the filters follow the title…": the class of the element after the `h1` is `log-note` where `filters` is held. In the browser: `web/e2e/zz-waits-first.spec.ts:547`, "the audit log, the inbox and the questionnaires have no link under their title", at `:576`, and `web/e2e/zz-names-and-records.spec.ts:492`, "the Audit log is read by one actor, by one command and by a day", at `:507`, both `Expected: "filters"`, `Received: "log-note"` |
 | 55 | that line dropped | the same test |
 | 56 | the address drawn a second time for a person with no name | AL "a named person's row holds the address under the name…" |
-| 57 | the address left out of the cell **Actor** | the same test, and three more of AL and RC; the browser's half TO COME |
+| 57 | the address left out of the cell **Actor** | the same test, and three more of AL and RC. In the browser: `web/e2e/zz-names-and-records.spec.ts:492`, the same test of the Audit log, at `:603`: row 0 expected to match the name and `manager1@example.com` after it, and received "Dana Whitcombe" |
 | 58 | the file made of the rows the page has loaded | AL "a file holds every entry the list has…", and five more |
 | 59 | the file's rows sorted by the actor | AL, the same test; RC "the log's file is data…" |
 | 60 | the file's requests sent without the filters | AL "a file holds no payload and no id…"; RC "with an actor and both days chosen…" |
@@ -632,6 +657,55 @@ The tests are named by their file and a short name: `names` is `server/accounts/
 | 93 | U+16FE4 taken out of `UNDRAWN_OTHERS` and left in the class; then taken out of the class's text and left in the code | names `test_the_class_of_the_check_and_the_code_refuse_the_same_characters`, both halves; guards, the first half |
 | 94 | what the Staff page knows kept in the component | ST "a replay is still known after the page was left and drawn again", and no other test |
 
+## The browser's runs
+
+By E2, before the gates: the lines of `make check` after `make test`, by hand, in its order, with `ANTHROPIC_API_KEY` exported empty, by a helper under `var/n1/`. `make check` itself is the gate's.
+
+**The seven scripts before the names**, each exit 0: `scripts/check_full_world.sh` in 129 seconds, `check_month_close.sh` 118, `check_invoice_inbox.sh` 9, `check_documents.sh` 28, `check_lender_questionnaire.sh` 10, `check_board_report.sh` 21, `check_vendor_records.sh` 29.
+
+**N1-18, `scripts/check_staff_names.sh`, its first run**: exit 0 in 27 seconds, at its place. What it printed:
+
+```
+/repo/var/world/seed-1-full/staff-names.jsonl: 9 names for 10 staff members
+sha256 88945b9e74d5b156fbef01398c4accb43398d864e4c1b11b56c9165ecab3405a
+the file is the pinned one
+/repo/var/world/seed-1-full: issued 9 commands, executed 9, replayed 0, in 0.071 seconds
+/repo/var/world/seed-1-full: 9 staff members have their names in the database as written, and 1 have none
+/repo/var/world/seed-1-full: issued 9 commands, executed 0, replayed 9, in 0.065 seconds
+/repo/var/world/seed-1-full: 9 staff members have their names in the database as written, and 1 have none
+```
+
+Nothing of the script, the three commands or the loader needed repair. A copy of the development database was then made, so that the browser files could be run again from a world that had met none.
+
+**The first whole run of `web/e2e/`: 79 passed, 5 failed.** Every file that was there passed with E1's edits and no other, `smoke.spec.ts` and `zz-waits-first.spec.ts` with no line changed, but for one test of `zz-small-window.spec.ts`. The five came of two things:
+
+1. **A finding of the build: on a telephone the Staff page went sideways.** `zz-small-window.spec.ts:185`, at rule 4's place where `/staff` is loaded afresh, the new test of N1-45 and the new test of the photographs each read, at 390 by 844 on `/staff`, a document 461px wide. The same test had passed in the run for break 44, where no name was set and the table was narrower. The cause: the last column's heading is `span.visually-hidden`, which is `position: absolute` and was held by no ancestor, so the card's own sideways scroll did not clip it; it stood where the heading stands in the whole table, and once names made the table wider than the window it stood past the window's edge. Repaired in this piece's own rule, `.staff th:last-child { position: relative; }`, so that the hidden words are held by their own cell and move with the table inside the card (`bd38256`). This piece's new test of the style sheet gained the selector and one assertion on its one declaration. After it the document on `/staff` is 390 wide. No page test saw it: jsdom lays nothing out.
+2. **Two mistakes of the new browser file**, corrected in it (`29c4147`): a run's own page is at `/agents/<kind>:<id>`, not `/agents/<id>`; and the test of N1-45 held the open form's left edge to the window's, where the form stands in the card a person has moved sideways to reach the button, so it now holds the form's field and Cancel to be wholly in the window.
+
+The fifth, the last test of `zz-look.spec.ts`, followed from the new test of the photographs not reaching `85`. After the repair the three files concerned, which issue no command, were run again on the world as it stood: 30 passed.
+
+**The second whole run, from the copy, in the gate's order: everything passed.**
+
+| Line | Exit | Result | Seconds |
+|---|---|---|---|
+| the browser files of `web/e2e/`, in the order of their names | 0 | 84 passed | 123 |
+| `scripts/check_close_desk.sh` | 0 | | 44 |
+| the close desk's own file | 0 | 1 passed | 4 |
+| `scripts/check_close_desk_closed.sh` | 0 | | 27 |
+| the inbox's own file | 0 | 1 passed | 4 |
+
+`main` has 77 browser tests in `web/e2e/`: this piece adds seven, the six of the new file and the new test of the photographs. `var/look/` then held 77 photographs.
+
+**The third whole run, for breaks 54 and 57: 83 passed, 1 failed.** The one is `web/e2e/portal.spec.ts`, a file this piece does not touch; it is under "Findings of `main` met on the way".
+
+**The fourth whole run, in the gate's order, which leaves the world as it stands: everything passed.** 84 passed in `web/e2e/` in 150 seconds; `scripts/check_close_desk.sh` exit 0 in 53; the close desk's own file, 1 passed; `scripts/check_close_desk_closed.sh` exit 0 in 33; the inbox's own file, 1 passed.
+
+**How often each browser file was run.** Every file of `web/e2e/`, whole, four times, each from a database that had met no browser file: 79 of 84, then 84, then 83, then 84. `zz-navigation.spec.ts` and `zz-small-window.spec.ts` before the names were loaded, for break 44, where they were meant to fail and did. `zz-look.spec.ts`, `zz-names-and-records.spec.ts` and `zz-small-window.spec.ts` once more after the repair. `zz-waits-first.spec.ts` three times and `zz-names-and-records.spec.ts` four times more for breaks 54 and 57 and after each was restored. `portal.spec.ts` six times alone, for its measurement. The close desk's own file and the inbox's own file twice each, each after its script.
+
+**The whole of the screens, once, after the repair**: Biome no finding in 157 files; `tsc --noEmit` nothing; Vitest 873 passed in 50 files, none failed.
+
+**How the stack was left**: up, with the world as the inbox's own file leaves it after the fourth run; the test databases gone with the `make reset` of the first script.
+
 ## The gates
 
 TO COME: from a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed: `make down`; `git clean -Xdf -- server web`; `docker compose --profile tools build --no-cache`; `make up`; `make check`; `make check-prod`; `make down`; each with its exit and its seconds; the line `server tests: N collected, P1 passed side by side, P2 passed one after another`; the counts of Vitest and of Playwright; the photographs written. `main` has 2,374 server tests, 799 Vitest in 48 files, 77 browser tests, 1 for the close desk and 1 for the inbox, and 71 photographs.
@@ -640,11 +714,30 @@ What the parts' own runs showed before the gates:
 
 - The whole of the server's tests, once, on `9a2aaba`, after `scripts/test_db.sh 4`, with ruff and mypy before it: `server tests: 2422 collected, 2391 passed side by side, 31 passed one after another`, in 968 seconds, while two parts of the screens worked beside it. The test of N1-11 was added after it.
 - An earlier whole run, by S1a on `16f9a7c`: 2,377 passed and 1 failed side by side, then 31 passed one after another by hand. The one was `portal/tests/test_signin.py::test_sessions_do_not_cross`, which holds every command to the committed schema, and the schema did not yet hold `set_staff_name`. It failed alone too, and passed once `make types` had run. It was not run again to get a pass.
-- The whole of the screens, on `fc1837d`: Biome no finding in 156 files; `tsc --noEmit` nothing; Vitest 872 passed in 50 files. One test was added after it (`62a6eff`).
+- The whole of the screens, on `fc1837d`: Biome no finding in 156 files; `tsc --noEmit` nothing; Vitest 872 passed in 50 files. One test was added after it (`62a6eff`), and the whole ran once more after `bd38256`: 873 passed in 50 files.
+- The lines of `make check` after `make test`, by hand: under "The browser's runs".
 
 ## The cards' counts in the world
 
-TO COME: from E2, as the earlier browser files leave them and after the last file, against the spec's table.
+No count differed from the spec's.
+
+**When the new browser file runs**, after the files of `web/e2e/` that change the world and before the close desk's script and the inbox's own file, as the page showed them and as the test holds them:
+
+| Card | To decide | Carried out as proposed | Carried out after a change | Rejected | Stopped: a person was needed | Then recorded by hand | Then set aside |
+|---|---|---|---|---|---|---|---|
+| Invoice agent | 0 | 1 | no row | 0 | 2 | 0 | 0 |
+| Lender questionnaire agent | 0 | 0 | 1 | 0 | 0 | no row | no row |
+| Board report agent | 0 | 0 | no row | 1 | 0 | no row | no row |
+| Close agent | 0 | 0 | no row | 0 | 0 | no row | no row |
+
+**After the last file**, the inbox's own, read from `GET /api/agent-records` with the admin's session, after the second run to the end and again after the fourth: the table of "What the founder should see", to the number.
+
+| Card | `waiting` | `as_proposed` | `changed` | `rejected` | `needs_person` | `then_by_hand` | `then_set_aside` |
+|---|---|---|---|---|---|---|---|
+| Invoice agent | 0 | 1 | null | 0 | 2 | 1 | 1 |
+| Lender questionnaire agent | 0 | 0 | 1 | 0 | 0 | null | null |
+| Board report agent | 0 | 0 | null | 1 | 0 | null | null |
+| Close agent | 0 | 7 | null | 0 | 0 | null | null |
 
 ## The entries each load of `make check-prod` gains
 
@@ -652,9 +745,28 @@ TO COME: from the gate.
 
 ## The photographs
 
-TO COME: from E2: what was seen in `80` to `85` and in each earlier photograph whose first sight changed.
-
 On this branch `zz-look.spec.ts` writes seventy-five photographs, `01` to `27`, `30` to `71` and `80` to `85`, fifteen of them at 390 by 844; with the close desk's two, seventy-seven. `72` to `79` are not there: they are the sibling's.
+
+E2 looked at `80` to `85` and at `08`, `12`, `18`, `20` and `27`, in the pictures of the third whole run, taken after the repair of the style rule, and at one more picture of its own, the Staff page on a telephone with its form open.
+
+- **`80-staff`.** The side navigation holds nine links, **Staff** the ninth and marked, the three counts beside Work (27), Invoice inbox (2) and Lender questionnaires (2), and "Morgan Ellery" at its foot. The page: the title, the line in the muted value, and one card with ten rows in the order of the labels: nine names, then "No name set" in the muted value with `readonly@example.com`, then two names. Each row has its email, its role in words and a button at the row's end on the surface with a border and words in the primary colour: "Change the name" nine times and "Set a name" once. The fourth heading shows nothing. Nothing looks wrong.
+- **`81-staff-name-form`.** The same, with the form in the card under the table, off from it by a line: "Name for readonly@example.com", the field **Name** empty with the keyboard's ring on it, "Save the name" in its disabled look, and "Cancel". No "Remove the name". The row's button shows filled and the row tinted, since the pointer still rests on it after the press.
+- **`82-audit-log-actor`.** The title, then five filters in one row at one height (Outcome, Action, Actor on "Dana Whitcombe", From, To), then the two lines in small muted words, then "Download CSV", then the table. Every row's **Actor** is "Dana Whitcombe" with `manager1@example.com` under it, small and muted, as a command's name stands under its phrase in the next column. **What** reads "Record a bill · Gonzalez, King and Dodson · DEMO-0001 · 1,250.00" on the approval. The table stays inside its card.
+- **`83-agents-records`.** Under the title the heading "What became of each agent's proposals" and four cards side by side, of one height: the name, the line in muted words, and the counts as a label in muted words and a number at the card's right edge. Invoice agent: 0, 1, 0, 2, and set in under the fourth row "Then recorded by hand" 0 and "Then set aside" 0. Lender questionnaire agent: 0, 0, 1, 0, 0. Board report agent: 0, 0, 1, 0 and its line. Close agent: 0, 0, 0, 0 and its line. "Stopped: a person was needed" breaks over two lines in a card at this width. Under the cards the one line, then "Runs" and the five runs. No pill, bar or colour in a card.
+- **`84-agents-records-small`.** At 390 wide the four cards stand one under another, each as wide as the page, every label on one line; then the line, "Runs", and the runs' table, which scrolls inside its card. Nothing is wider than the window.
+- **`85-staff-small`.** The row of links stands at its end: the last of "Lender questionnaires" with its 2, Agents, Audit log and **Staff**, marked, with a shade at the left edge and none at the right. The table scrolls inside its card: the names break over two lines, the email is whole and **Role** is cut by the card's edge. The page is not wider than the window; it was, before the repair.
+- **`27-links-end`.** The Audit log on a telephone: the row holds Lender questionnaires 2, Agents and **Audit log**, marked and whole, with a shade at both edges, since **Staff** follows. The five filters wrap: Outcome, Action and Actor each on a line of its own, From and To side by side; then the two lines, "Download CSV" and the table in its card. The three lists are of three widths (246, 311 and 230px), each as wide as its longest choice.
+- **`12-audit-log`.** The world's log with no filter: the newest rows are the manager's, name over address; the five filters and the two lines as in `82`.
+- **`08-packet`.** The cover reads "Prepared on 2026-11-30 by Dana Whitcombe".
+- **`18-agent-run`.** "Approved by Dana Whitcombe on Nov 30, 2026" in the last step, and in the trail "Invoice agent", "system" and "Dana Whitcombe" twice.
+- **`20-questionnaire`.** "Finalized Nov 30, 2026 by Dana Whitcombe".
+
+What would be looked at again by eye, none of it repaired:
+
+1. **The form on a telephone moves with the table.** The form stands in the card that scrolls. A person who has moved the table sideways to reach a row's button finds the form moved by the same amount: in E2's own picture the card stood 22px to the left after the field took the keyboard, so the form's left padding was out of the card and its words began at the card's edge. No word, field or button was cut. A form held to the card's left edge would not move; the rule was not changed, since nothing is lost and the spec puts the form in the card.
+2. **A day beside a time, in two zones**, which is not this piece's and shows in `83` and `18`: under **Detail** "Rejected by Dana Whitcombe on Nov 30, 2026" stands beside **When** "Nov 29, 2026, 11:23 PM PST". The day of a step is the server's day of UTC and the time is the reader's own. It was so before this piece, with the email address in the same place.
+3. **The three lists of the Audit log's filters are of three widths** on a telephone, as the two were before.
+4. **Between a telephone's width and a wide window's** the grid of the cards can hold three in a row and the fourth alone under them; no photograph is taken at such a width.
 
 ## Not verified
 
@@ -663,11 +775,15 @@ On this branch `zz-look.spec.ts` writes seventy-five photographs, `01` to `27`, 
 - **The round trip of the migration was on an empty table.**
 - **A Python that knows a later Unicode** was not tried: the image runs 3.13.18 with Unicode 15.1.0.
 - **The clash that the index parts** is shown in one transaction with the handler's check replaced, as the spec says, and not with two connections.
-- **`scripts/check_staff_names.sh`, the new line of `make check` and the new lines of `scripts/check_prod.sh` had not run** when this was written: `sh -n` passes on both scripts, `make -n check` prints the new line in its place, and the Python of the reading compiles. TO COME: their first runs.
-- **The full world was never loaded by the parts that built the names**: the load and the check ran on the small world.
+- **The new lines of `scripts/check_prod.sh` had not run before the gates**: `sh -n` passes on the script and the Python of its reading compiles. Their first run is the second gate's, N1-20. `scripts/check_staff_names.sh` ran at its place by hand; the new line of `make check` itself is the first gate's.
+- **The parts that built the names loaded the small world alone.** The full world's names were first written, loaded and checked by the script, in the browser's part.
+- **No name was set, changed or removed in a browser.** The new browser file issues no command, as the spec asks.
+- **The file a browser saved is held for the first manager's entries alone**, a few hundred at most. A file of thousands of entries, the three other names of a file and a file under a day's filter were not saved by a real browser; the limit was measured and not asserted there.
+- **The order of the Staff page is compared in the browser for the world's ten labels**, which are ASCII; a name with a letter outside ASCII is the server tests'.
+- **The portal's race** was measured nine times in all and not looked into further.
 - **No hosted copy was touched.** Line 16 of the walk in `docs/hosting/railway.md` was written from the spec and is to be read after the first release that carries this piece.
 - **`make check-years` was not run**: nothing of the books, the replay, an oracle or `prove_years` changed. **`make check JOBS=1` was not run.**
-- **How long one pass over a log of years takes** for the log's actors. TO COME: one read on the full world.
+- **How long one pass over a log of years takes** for the log's actors. One read on the full world, a log of 25,528 entries, took 24 to 27 ms; nothing larger was measured.
 - **A day's two ends where the database's session is in another zone.** Django's connection is UTC and the two moments are sent as values with their offset; another zone was not tried, for the reading or for break 48.
 - **A log with no entry of the system** cannot be made: every company's first entry is the system's.
 - **Nothing was measured on more rows than the tests make.** The second of the questionnaires' statements of the records reads the answers of every questionnaire finalized past a rejected draft, whole. The close's raw statement was run on PostgreSQL as the gate builds it, and on no other version.
@@ -679,14 +795,16 @@ On this branch `zz-look.spec.ts` writes seventy-five photographs, `01` to `27`, 
 - **A staff member whose row is gone still reads "an agent" on an answer sheet**, as today's line does for an email of null.
 - **The breaks were run against the files their criteria name and their neighbours**, not against the whole of the server's tests or of Vitest; Biome and `tsc` were not run on a broken copy. A test of another file that would also have failed is not in the table.
 - **The mount of a copy at `/repo`** was checked once for each part, by `/repo/var` being absent, and not again for each run.
-- **Nothing had been seen in a browser** when this was written: no page of this piece, at any width or on paper, and no file saved by a real browser. TO COME: E2's runs, in Chromium, at two sizes of window.
-- **The look**: TO COME. At some widths between a telephone's and a wide window's the grid of the cards holds three in a row and the fourth alone under them; it was not seen.
+- **Chromium only**, at 1440 by 960 and 390 by 844; print by the styles a browser computes under print media, not on paper. No page test saw the Staff page go sideways, since jsdom lays nothing out: only the browser files hold a page's width.
+- **The look** was judged from the photographs, by E2, in Chromium, at two sizes of window; what would be looked at again is under "The photographs".
+- **Under break 57 the assertion added to the browser's test of the file was not tried.**
 - **Which name the database stored under a migration's break** is not always in the test's output. For break 1, that it is the first name of the test's loop that holds `@` follows from the loop's order and from the break, which leaves every other rule of the check as it was. For breaks 2, 5 and 6 the guards' test fails with no name in its message, and which of its cases was stored is read from the break; for break 4 the message names the case. Breaks 1 to 6 were run against `accounts/tests` alone, 52 tests.
-- TO COME: what E2 and the gates did not verify.
+- TO COME: what the gates did not verify.
 
 ## Findings of `main` met on the way
 
 - **A test of the screens that timed out once under load.** `web/src/pages/InvoiceInboxNextStep.test.tsx:885`, `i2`'s "every refusal of the ledger's command is said in words, and the form stays as it was filled", timed out once at Vitest's 5,000 ms (5,023 ms) in W1's first whole run, while two `tools` containers ran pytest beside it, this project's and the sibling's. Run alone at once after, the file passed and that test took 2,222 ms. It passed in every whole run after. It draws no code this piece changed. Not repaired.
+- **A browser test that asks for a heading by a name another heading holds.** `web/e2e/portal.spec.ts:171`, in the helper `openOwners` of "a manager invites two owners, who set a password and read their balance" (`:333`): `await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();` failed once with a strict-mode violation, the name resolving to two elements, the `h2` "Taylor Homeowners Association" of the header above the tabs and the `h1` "Owners". The name is not asked with `exact`, and "Homeowners" holds "owners": the line passes while the header has not yet drawn the association's name, and fails once it has. It is a race between the page's title and the header's one reading, of the kind the job's rule 17 names. Measured: in the whole runs of `web/e2e/` it passed twice and failed once, in the third run, while a second build ran on this laptop; alone, six times, each from the copy of the database put back, it passed six times, in 3.7 to 4.3 seconds each, with no violation. So once in nine runs, and only inside a whole run. This piece does not touch the file. Not repaired.
 - **`actor_labels` keeps the staff and the agents it read in one dictionary by id**, as it did before this piece. An entry whose type is `agent` and whose id is a staff member's, which only a test writes, reads by that person's label when the page also holds an entry of that person, and `agent` when it does not. The same holds for such a pair in the log's actors. An agent's id and a staff member's are never one in the product. The spec says nothing else of `actor_labels` changes, so it was left; `actor_emails` gives such an entry no address, which N1-10 holds, and no test asserts that entry's label.
 
 ## What the join with `w1` will need
@@ -789,10 +907,11 @@ The build did not change `CLAUDE.md`. For the commit that records the merge, fit
 
 **Hosting rule 4**, after "then the two commands of `scripts/check_vendor_records.sh`, the vendors' records": ", then the two commands of `scripts/check_staff_names.sh`, the staff's names".
 
-Beyond the spec's own proposed text, three sentences the build would add, each the founder's to take or leave:
+Beyond the spec's own proposed text, four things the build would add, each the founder's to take or leave:
 
 - In "Name rules" 6, at its end: "The file tools turn an escape of a backslash, a small u and four digits into the character itself: such a file is written with a stand-in and one replace, and the test of the bytes holds it."
 - In "Inbox rules" 8 or beside it: "The browser files take a staff member's label from `web/e2e/zz-names-file.ts`, which reads the world's two files, and write no name of the world themselves."
 - In "Look rules" 9, at its end: "A card of an agent is a region named by its agent."
+- In "Look rules" 6, at its end, from the browser's first run: "Words of a table's heading that are hidden from sight are held by their own cell, `position: relative`, or they stand outside the card that scrolls and the page goes sideways where the table is wider than a small window. No page test sees a page's width: a browser file does."
 
-TO COME: anything the browser's runs or the gates add to this text.
+TO COME: anything the gates add to this text.

@@ -1,7 +1,7 @@
 # 0067: Choices made while building names, the log as a file, and each agent's record
 
 Date: 2026-11-29
-Decided by: the implementing agent and the copies of its session that built the parts, inside the room `docs/specs/n1-names-and-records.md` leaves. Nothing here was put to the founder item by item. Items 16, 28, 33, 39, 44, 51, 62, 75, 83 and 86 are the ones to look at first: that the person of an email's handling is read with a statement of its own; that a row's button on the Staff page is not disabled while a command is out; that the Staff page's form has no name of its own; that the names' hash is pinned by scale; that two tests add a staff member with no name to the small world; that a parameter of the log's list sent empty answers 422; that a file being made is given up when a filter changes; that the second statement of the questionnaires' record is sent whatever the first found; that the table of the runs moved into a component of its own; and that the heading "Runs" is drawn only with the cards.
+Decided by: the implementing agent and the copies of its session that built the parts, inside the room `docs/specs/n1-names-and-records.md` leaves. Nothing here was put to the founder item by item. Items 16, 28, 33, 39, 44, 51, 62, 75, 83, 86 and 114 are the ones to look at first: that the person of an email's handling is read with a statement of its own; that a row's button on the Staff page is not disabled while a command is out; that the Staff page's form has no name of its own; that the names' hash is pinned by scale; that two tests add a staff member with no name to the small world; that a parameter of the log's list sent empty answers 422; that a file being made is given up when a filter changes; that the second statement of the questionnaires' record is sent whatever the first found; that the table of the runs moved into a component of its own; that the heading "Runs" is drawn only with the cards; and that the Staff table's hidden heading is held by its own cell, a rule the browser's first run asked for.
 
 ## Decision
 
@@ -160,6 +160,15 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 110. **The file's bytes are written in the browser file from two things the test read**: the entries of `GET /api/audit` under the manager's filter, and the rows the page draws with everything loaded. The writer is the test's own.
 111. **A day's filter is held to the first page the reading gives**, since the world's log of the day it was loaded on is many thousands of entries; the entries of `set_staff_name` are held as a set, not in an order.
 112. **`83` and `84` are photographed whole**, as the four screens of the work in view are: on a telephone four cards are longer than the window.
+113. **The helper's order of the Staff page is also held to the ten labels written out**, as the spec's "What the founder should see" writes them, so that a slip of the helper's own ordering is not passed by the page agreeing with it.
+
+### The browser's runs
+
+114. **The hidden heading of the Staff table is held by its own cell**: `.staff th:last-child { position: relative; }`. On a telephone the page went sideways once the world's names made the table wider than the window: the heading's words, hidden from sight, are `position: absolute` and were held by no ancestor, so the card that scrolls did not clip them. The other ways were to change `.visually-hidden`, a rule every page shares, which the spec keeps this piece from, or to take the heading's words away, which the spec asks for. One rule of the piece's own keeps the words inside the card.
+115. **On a telephone the open form is held by its field and Cancel being wholly in the window**, not by its left edge at the window's: the form stands in the card, which a person has moved sideways to reach the row's button.
+116. **The browser files were run again from a copy of the development database**, made as the owner role after the names' script and before the first browser file, as `i2`'s builder made one: a browser file that changes the world passes once for a database.
+117. **Break 44 was shown without changing the `Makefile`**: two earlier browser files that hold a label were run on the fresh world before the names' script, which is the world the script would leave them if it stood after them.
+118. **The browser's test of the file holds the address of the file's column to the text under the label of its row**, added after break 57 showed that it took the address from the entry alone.
 
 ## Consequences
 
@@ -168,4 +177,5 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 - Whoever adds a page to `PAGES` of `words.test.tsx` need not touch `NAMES_PAGES`; the two lists are read by one function.
 - The reading of one finished email costs one statement more than it did; whoever comes to count it finds 12 where `i2`'s table says 11.
 - A scale of the world that adds a staff member names them in `STAFF_NAMES` or says that they have none, or `build_staff_names` refuses the world.
+- Whoever hides a table heading's words from sight, on a page whose table can be wider than a small window, holds them to their cell and holds the page's width in a browser file: no page test lays a page out.
 - A choice of this log that a later part of the build changed is said in the progress file, which is the later of the two.
