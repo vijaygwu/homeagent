@@ -1515,6 +1515,44 @@ test("an opened email names the other and its bill, and calling two different as
     queryClient.clear();
   }
 
+  // The mark of an opened email that is finished is quiet: the class
+  // `quiet` beside `duplicate-note`, for each state a finished email has.
+  for (const status of [
+    "approved",
+    "rejected",
+    "set_aside",
+    "recorded_by_hand",
+  ] as const) {
+    const finished = email(4, status, {
+      subject: "Invoice DEMO-0001",
+      possible_duplicates: [other(third)],
+    });
+    stubFetch({
+      [LIST]: () => json(200, page([finished])),
+      [detailOf(finished)]: () =>
+        json(
+          200,
+          detail(finished, {
+            // What a person did, for the two states a person makes.
+            handling:
+              status === "set_aside" || status === "recorded_by_hand"
+                ? handled(status)
+                : null,
+            duplicate_details: [{ email: other(third), bill: null }],
+          }),
+        ),
+    });
+    const view = await open(staff("manager"), finished);
+    expect(
+      Array.from(
+        pane().querySelectorAll(".possible-duplicates p.duplicate-note"),
+      ).map((note) => note.className),
+      status,
+    ).toEqual(["duplicate-note quiet"]);
+    view.unmount();
+    queryClient.clear();
+  }
+
   // The question, and the command on the second press.
   let different = false;
   const { calls, seen } = stubFetch({
