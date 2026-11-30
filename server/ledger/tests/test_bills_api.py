@@ -172,7 +172,13 @@ def _listed(world: World) -> Listed:
         },
         {
             **item(
-                by_transfer, plumber, "2025-01-15", "2025-02-14", 700, "operating", "paid"
+                by_transfer,
+                plumber,
+                "2025-01-15",
+                "2025-02-14",
+                700,
+                "operating",
+                "paid",
             ),
             "approval": {"approved_on": "2025-01-16", "by": staff("admin")},
             "payment": {

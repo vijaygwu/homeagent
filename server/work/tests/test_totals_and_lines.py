@@ -384,7 +384,12 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
             "2025-03-31",
         ),
         _line(
-            made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100, "2025-03-31"
+            made["Maple Court"],
+            "Maple Court",
+            "bill_to_approve",
+            1,
+            1_100,
+            "2025-03-31",
         ),
     ]
     # Quince Row has an approved bill and no open one: a line here, and
@@ -412,7 +417,9 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
             1_200,
             "2025-04-01",
         ),
-        _line(made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200, "2025-04-01"),
+        _line(
+            made["Maple Court"], "Maple Court", "bill_to_pay", 2, 4_200, "2025-04-01"
+        ),
         _line(made["Quince Row"], "Quince Row", "bill_to_pay", 1, 5_000, "2025-04-09"),
     ]
     # The kind's count is the number of bills: the sum of its lines. The
@@ -437,7 +444,12 @@ def test_the_bills_of_an_association_are_one_line(world: World) -> None:
     one = queue(client, association_id=made["Maple Court"].association_id)
     assert items_of(one, "bill_to_approve") == [
         _line(
-            made["Maple Court"], "Maple Court", "bill_to_approve", 1, 1_100, "2025-03-31"
+            made["Maple Court"],
+            "Maple Court",
+            "bill_to_approve",
+            1,
+            1_100,
+            "2025-03-31",
         )
     ]
     assert items_of(one, "bill_to_pay") == [
