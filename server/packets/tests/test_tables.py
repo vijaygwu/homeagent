@@ -13,6 +13,7 @@ import pytest
 from django.db import (
     DatabaseError,
     IntegrityError,
+    NotSupportedError,
     ProgrammingError,
     models,
     transaction,
@@ -93,8 +94,11 @@ def test_packet_table_refuses_changes(world: World) -> None:
             run_sql(sql)
     with pytest.raises(ProgrammingError), transaction.atomic():
         BoardPacket.objects.update(note="Rewritten")
-    # Nothing references a packet, so the ORM gets as far as the database.
-    with pytest.raises(ProgrammingError), transaction.atomic():
+    # The fixture's records that the packet was given and ratified reference
+    # the fixture's packet
+    # (docs/specs/r1-who-checked-and-what-was-sent.md), so the ORM refuses
+    # the delete before the database is asked.
+    with pytest.raises(models.ProtectedError), transaction.atomic():
         BoardPacket.objects.all().delete()
     assert packet_rows() == stored
 
@@ -269,21 +273,32 @@ def test_packet_rows_cannot_be_changed_by_the_owner_role() -> None:
 @pytest.mark.django_db(databases=["default", "owner"])
 def test_owner_role_cannot_truncate_the_packet_table() -> None:
     """The owner role is refused a `TRUNCATE` of the table by its own
-    trigger, alone and with `CASCADE`, and a `TRUNCATE` of the periods that
-    reaches it."""
+    trigger, with the two tables that reference a packet named after it and
+    with `CASCADE`, and a `TRUNCATE` of the periods that reaches it. The
+    packets alone are refused before any trigger is asked: a record that a
+    packet was given and one that its review was ratified reference a
+    packet (docs/specs/r1-who-checked-and-what-was-sent.md)."""
     # No fixture and no insert in this test, for the reason given in
     # test_owner_role_cannot_truncate_the_journal.
     assert _current_user("owner") == "homeagent_owner"
     for sql in (
-        "TRUNCATE board_packet",
+        "TRUNCATE board_packet, packet_delivery, packet_ratification",
         "TRUNCATE board_packet CASCADE",
-        "TRUNCATE board_packet RESTART IDENTITY",
+        "TRUNCATE board_packet, packet_delivery, packet_ratification RESTART IDENTITY",
     ):
         with (
             pytest.raises(ProgrammingError, match="board_packet is append-only"),
             transaction.atomic(using="owner"),
         ):
             run_sql(sql, using="owner")
+    # A packet is referenced by its deliveries and its ratifications, so
+    # PostgreSQL refuses to truncate the packets alone before it asks any
+    # trigger.
+    with (
+        pytest.raises(NotSupportedError, match="foreign key"),
+        transaction.atomic(using="owner"),
+    ):
+        run_sql("TRUNCATE board_packet", using="owner")
     # With CASCADE a truncate of the periods reaches the packets and every
     # other table that references a period, and is refused by a trigger.
     with (

@@ -63,7 +63,16 @@ PACKET_KEYS = [
     "made_by",
     "content",
 ]
-ITEM_KEYS = ["id", "period", "version", "has_note", "made_at", "made_by"]
+ITEM_KEYS = [
+    "id",
+    "period",
+    "version",
+    "has_note",
+    "made_at",
+    "made_by",
+    "deliveries",
+    "ratifications",
+]
 
 
 def _list_url(association_id: UUID | str) -> str:

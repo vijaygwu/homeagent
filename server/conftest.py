@@ -24,6 +24,7 @@ users still come from the two bootstrap functions, which are the only code
 that creates them.
 """
 
+import datetime
 import os
 import re
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ from actions.execute import CommandOutcome, execute
 from actions.models import Agent
 from ledger.models import Account, BankLine, BankMatch, Period
 from ledger.tests.actors import system_actor
+from packets.models import BoardPacket
 from portal import logins
 from tenancy.context import set_company
 
@@ -245,6 +247,8 @@ class CompanyData:
     # recorded all four.
     reconciliation_id: UUID
     review_id: UUID
+    packet_delivery_id: UUID
+    packet_ratification_id: UUID
 
 
 @dataclass(frozen=True)
@@ -851,6 +855,28 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
     review_id = executed(
         "review_bank_reconciliation", {"reconciliation_id": reconciliation_id}, admin
     )["review_id"]
+    packet_made_on = (
+        BoardPacket.objects.values_list("created_at", flat=True)
+        .get(pk=board_packet_id)
+        .astimezone(datetime.UTC)
+        .date()
+        .isoformat()
+    )
+    packet_delivery_id = executed(
+        "record_packet_given",
+        {
+            "board_packet_id": board_packet_id,
+            "given_on": packet_made_on,
+            "method": "email",
+            "given_to": "The board",
+        },
+        admin,
+    )["delivery_id"]
+    packet_ratification_id = executed(
+        "record_packet_ratified",
+        {"board_packet_id": board_packet_id, "ratified_on": packet_made_on},
+        admin,
+    )["ratification_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -883,6 +909,8 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         bill_due_day_id=UUID(bill_due_day_id),
         reconciliation_id=UUID(reconciliation_id),
         review_id=UUID(review_id),
+        packet_delivery_id=UUID(packet_delivery_id),
+        packet_ratification_id=UUID(packet_ratification_id),
     )
 
 
