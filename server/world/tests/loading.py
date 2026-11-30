@@ -187,6 +187,9 @@ def expected_counts(world: Json) -> dict[str, int]:
         # both are a person's to do.
         "email_handling": 0,
         "different_invoices": 0,
+        # The loader gives no bill a due day: every bill of the world is
+        # due by the default terms.
+        "vendor_bill_due_day": 0,
     }
 
 

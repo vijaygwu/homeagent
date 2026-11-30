@@ -24,6 +24,14 @@ import {
   receivables,
 } from "./test/statements";
 
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file,
+// so that a mark of what is overdue hangs on no day the tests run on.
+vi.mock("./times", async (original) => ({
+  ...(await original<typeof import("./times")>()),
+  readersDay: () => "2026-12-15",
+}));
+
 type Period = components["schemas"]["PeriodOut"];
 type TrialBalanceData = components["schemas"]["TrialBalanceOut"];
 type Bill = components["schemas"]["BillOut"];
@@ -440,6 +448,9 @@ function bill(number: number, status: Bill["status"]): Bill {
     },
     invoice_number: `LS-2025-00${number}`,
     invoice_date: "2025-01-20",
+    // Thirty days after the invoice day, and nobody gave it: the default.
+    due_date: "2025-02-19",
+    due_stored: false,
     description: "January mowing",
     amount_cents: 1250000,
     account:
@@ -472,9 +483,9 @@ function bill(number: number, status: Bill["status"]): Bill {
   };
 }
 
-// protects=the bills page says the words docs/specs/u2-bills-and-trial-balance.md gives it, and those of docs/specs/v2-vendor-records.md for a bill whose vendor is not in good standing, and no other: its three figures, its list with each bill's account and its day in words, the mark after the vendor's name in the row of the one bill that carries it, and a confirmation that is open, to approve and to pay, before a day is chosen and with the balance shown, the one to pay with the mark and the line that the payment is not refused;
-// fails_when=a word, a label or a count is added to, taken from or changed in the page, the page holds a line of links again, a bill whose vendor is in good standing gains a word, or the mark or its line is missing, worded otherwise or stands elsewhere;
-// no_claim=requests are stubbed; a confirmation for one bill of each kind is opened, not one for several, and no run is sent. The page reads the clock for the day it asks with, and nothing here depends on that day.
+// protects=the bills page says the words docs/specs/u2-bills-and-trial-balance.md gives it, those of docs/specs/v2-vendor-records.md for a bill whose vendor is not in good standing, and those of docs/specs/w1-when-it-is-due.md for when a bill is due, and no other: its four figures, the fourth what is overdue, its list with each bill's account, its day in words and under it its due day, its terms and, for a bill that waits past that day, the mark, the mark after the vendor's name in the row of the one bill that carries it, and a confirmation that is open, to approve and to pay, before a day is chosen and with the balance shown, the one to pay with the bill's due day, terms and mark under "Due", the vendor's mark and the line that the payment is not refused;
+// fails_when=a word, a label or a count is added to, taken from or changed in the page, the page holds a line of links again, a bill whose vendor is in good standing gains a word, the mark or its line is missing, worded otherwise or stands elsewhere, a due day, its terms or the mark of a bill that waits is missing or stands in another place, a paid bill carries the mark, or the confirmation to approve gains a word;
+// no_claim=requests are stubbed; a confirmation for one bill of each kind is opened, not one for several, and no run is sent. The reader's day is fixed in this file, 2026-12-15, and the marks of what is overdue are of that day.
 test("the bills page says what it said before the look", async () => {
   stubFetch({
     ...SESSION,
@@ -488,6 +499,7 @@ test("the bills page says what it said before the look", async () => {
         open: { count: 1, amount_cents: 1250000 },
         approved: { count: 1, amount_cents: 1250000 },
         waiting: { count: 2, amount_cents: 2500000 },
+        overdue: { count: 2, amount_cents: 2500000 },
       }),
     [`GET /api/associations/${ASSOCIATION_ID}/cash`]: () =>
       json(200, {
@@ -527,6 +539,10 @@ test("the bills page says what it said before the look", async () => {
     "To pay",
     "12,500.00",
     "1 bill",
+    // The fourth figure: what is overdue on the reader's day.
+    "Overdue",
+    "25,000.00",
+    "2 bills",
   ];
   const head = [
     "Status",
@@ -536,6 +552,9 @@ test("the bills page says what it said before the look", async () => {
     "Paid",
     "All",
     "Invoice date",
+    // The heading's second line.
+    " ",
+    "Due",
     "Vendor",
     "Invoice number",
     "Description",
@@ -545,8 +564,13 @@ test("the bills page says what it said before the look", async () => {
     "Status",
     "Action",
   ];
+  // Under a bill's invoice day: its due day and its terms, which say that
+  // the day is assumed, and for a bill that waits past it the mark.
+  const due = ["Feb 19, 2025", "Net 30, the default"];
   const second = [
     "Jan 20, 2025",
+    ...due,
+    "Overdue",
     "Evergreen Landscaping",
     // The mark, after the vendor's name.
     " ",
@@ -559,8 +583,10 @@ test("the bills page says what it said before the look", async () => {
     "To pay",
     "Pay",
   ];
+  // A paid bill: its two days and its terms, and no mark.
   const third = [
     "Jan 20, 2025",
+    ...due,
     "Evergreen Landscaping",
     "LS-2025-003",
     "January mowing",
@@ -571,6 +597,8 @@ test("the bills page says what it said before the look", async () => {
   ];
   const first = [
     "Jan 20, 2025",
+    ...due,
+    "Overdue",
     "Evergreen Landscaping",
     "LS-2025-001",
     "January mowing",
@@ -636,14 +664,26 @@ test("the bills page says what it said before the look", async () => {
     "Check",
     "Bank transfer",
     "Check number",
-    ...confirmed,
+    "Vendor",
+    "Invoice number",
+    // The column of the due day, after the invoice number: the
+    // confirmation to approve, above, has none.
+    "Due",
+    "Account",
+    "Fund",
+    "Amount",
+    "Evergreen Landscaping",
     // The mark, after the vendor's name.
     " ",
     "No tax form on file",
     "LS-2025-002",
+    // Under "Due": the bill's day, its terms and its mark.
+    ...due,
+    "Overdue",
     "6100 Landscaping",
     "Operating",
     "12,500.00",
+    // The total's row has an empty cell under "Due", which says nothing.
     "Total",
     "12,500.00",
     // The line after the table and before the cash.

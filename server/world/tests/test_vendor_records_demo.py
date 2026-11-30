@@ -35,13 +35,18 @@ from world.tests.loading import Json, Ran, read_id_map, read_json, read_world, r
 from world.tests.test_load_demo import expected_steps
 from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 
-# The steps a hosted copy had run before this piece, and the list's length
-# with it. Written out here, not taken from the code.
+# The steps a hosted copy had run before this piece, and the list's length:
+# this piece's two, and after them the one of the questionnaire with a
+# return-by day (docs/specs/w1-when-it-is-due.md). Written out here, not
+# taken from the code.
 BEFORE = 59
-ALL = 61
+ALL = 62
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
+# What the step after this piece's two executes on a database that does
+# not hold it: one questionnaire taken in.
+RETURN_BY = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -85,13 +90,16 @@ def rows(company_id: UUID) -> dict[str, int]:
     }
 
 
-def test_the_two_steps_are_the_demos_last() -> None:
+def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> None:
     """protects=a copy that holds what the first 59 steps loaded gains the
     vendors' records at its next load, since the two steps come after;
     fails_when=the two steps are missing, stand before the close desk's
-    four or anywhere but last, one of the 59 before them is changed, moved
-    or renumbered, or the second writes no report;
-    no_claim=the list alone: the test below runs it.
+    four or anywhere but directly after them, as the 60th and the 61st,
+    one of the 59 before them is changed, moved or renumbered, or the
+    second writes no report;
+    no_claim=the list alone: the test below runs it. The one step after
+    the two, of the questionnaire with a return-by day, is held by
+    agents/tests/test_return_by_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -99,10 +107,12 @@ def test_the_two_steps_are_the_demos_last() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    assert lines[BEFORE:] == [
+    # The two after the 59, and before the one step that follows them.
+    assert lines[BEFORE : BEFORE + 2] == [
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
     ]
+    assert len(lines[BEFORE + 2 :]) == 1
     assert REPORT_FILE == "vendor-records-report.json"
     # The 59 before them are as they were, the close desk's four the 56th
     # to the 59th.
@@ -156,18 +166,19 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
 
     # 2. The next release: the whole list on that database. The 59 are
     # found there, but for the matchings; the two steps execute one
-    # command for each line of the file the first of them wrote.
+    # command for each line of the file the first of them wrote, and the
+    # step after them one more, its questionnaire.
     ran = load_demo(folder)
     lines: list[Json] = [
         json.loads(line)
         for line in (folder / VENDOR_RECORDS_FILE).read_bytes().splitlines()
     ]
     assert len(lines) > 90
-    assert gained(ran) == MATCHINGS + len(lines)
+    assert gained(ran) == MATCHINGS + len(lines) + RETURN_BY
     said = ran.output.splitlines()
-    assert said[-3:-1] == [
+    assert said[-4:-2] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_vendor_records) of {ALL}: --dir {folder}",
+        f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
     ]
     report = read_json(folder / REPORT_FILE)
     assert (report["commands_issued"], report["commands_executed"]) == (

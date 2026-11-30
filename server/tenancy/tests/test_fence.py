@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 52 commands per company: each leaves a stored
+    # Child 2. The fixture runs 53 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -61,12 +61,16 @@ FENCED_TABLES = {
     # `mark_emails_different` for the two and `mark_email_set_aside` for
     # the second, each with a stored result and an audit entry. `main` had
     # 49 and 51 before them.
+    # The due days added the 53rd, the fixture's last:
+    # `record_vendor_bill_due_day` for the first association's one bill,
+    # with a stored result and an audit entry. `main` had 52 and 54 before
+    # it.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 52),
-    "audit_entry": ("company_id", 54),
+    "command_result": ("company_id", 53),
+    "audit_entry": ("company_id", 55),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -164,6 +168,9 @@ FENCED_TABLES = {
     # invoices, and sets the second aside.
     "email_handling": ("company_id", 1),
     "different_invoices": ("company_id", 1),
+    # The due days. One more command, the fixture's last: the admin gives
+    # the first association's one bill a due day.
+    "vendor_bill_due_day": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -289,6 +296,10 @@ SAME_COMPANY_REFERENCES = {
     ("different_invoices", "first_email_id", "inbound_email"),
     ("different_invoices", "second_email_id", "inbound_email"),
     ("different_invoices", "staff_user_id", "staff_user"),
+    # The due days: the two references a bill's due day makes, its
+    # association and its bill.
+    ("vendor_bill_due_day", "association_id", "association"),
+    ("vendor_bill_due_day", "bill_id", "vendor_bill"),
 }
 
 

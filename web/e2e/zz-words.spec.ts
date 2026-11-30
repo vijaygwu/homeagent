@@ -380,8 +380,10 @@ test("the states, the counts and the days of the world read in the one set of wo
   );
 
   // Work, Taylor: its bills are one line to approve and one to pay, each
-  // its count with its noun, two empty cells and the association's name. A
-  // line has no day.
+  // its count with its noun, what its bills come to, the day the first of
+  // them is due, in words, with the mark after it, and the association's
+  // name. No clock is set here: each mark is of a day on or before Apr 9,
+  // 2025, which is past on every day this file can run.
   await square.click();
   await expect(heading(page, "Work")).toBeVisible();
   await expect(heading(page, name, 2)).toBeVisible();
@@ -394,13 +396,13 @@ test("the states, the counts and the days of the world read in the one set of wo
   await expect(cards.nth(0).locator("tbody tr > *")).toHaveText([
     "1 bill to approve",
     /^\d{1,3}(,\d{3})*\.\d\d$/,
-    "",
+    "First due Apr 9, 2025Overdue",
     name,
   ]);
   await expect(cards.nth(1).locator("tbody tr > *")).toHaveText([
     "24 bills to pay",
     /^\d{1,3}(,\d{3})*\.\d\d$/,
-    "",
+    "First due Mar 4, 2025Overdue",
     name,
   ]);
   // No day of the page is left as stored.
@@ -566,6 +568,7 @@ test("the states, the counts and the days of the world read in the one set of wo
     "Unpaid",
     "To approve",
     "To pay",
+    "Overdue",
   ]);
   const toPay = main
     .locator("table.bills tbody tr .pill")

@@ -26,5 +26,6 @@ for _module in (
     "adopt_budget",
     "open_next_year",
     "close_fiscal_year",
+    "record_vendor_bill_due_day",
 ):
     import_module(f"{__name__}.{_module}")

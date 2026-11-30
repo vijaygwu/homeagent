@@ -160,6 +160,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record an owner's payment",
     done: "Recorded an owner's payment",
   },
+  record_vendor_bill_due_day: {
+    proposed: "Record a bill's due day",
+    done: "Recorded a bill's due day",
+  },
   record_vendor_insurance: {
     proposed: "Record a vendor's insurance certificate",
     done: "Recorded a vendor's insurance certificate",

@@ -20,7 +20,11 @@ There are seven kinds:
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
 (docs/specs/u4-what-waits-first.md) and what they come to, `total_cents`
-(docs/specs/u5-rows-that-name-the-thing.md). An item's target holds what
+(docs/specs/u5-rows-that-name-the-thing.md), and the day the first of them
+is due, `due`, by the one rule of `ledger/due.py`
+(docs/specs/w1-when-it-is-due.md). The proposal of a questionnaire's draft
+holds a `due` too: the questionnaire's return-by day, while the
+questionnaire is not finished. An item's target holds what
 the address of its page needs: ids, a month and a status, and nothing else.
 A proposal's item carries its thing, what its stored command and payload
 name, by the one rule of `audit/things.py`.
@@ -49,20 +53,21 @@ from typing import Any
 from uuid import UUID
 
 from django.db import connection, models
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import TruncDate
 
 from actions.models import Agent, Proposal
-from agents.api import emails_with_status
+from agents.api import emails_with_status, questionnaires_not_finished
 from agents.models import (
     BoardReportDraft,
     ClosePreparation,
     InboundEmail,
     InvoiceCoding,
+    LenderQuestionnaire,
     QuestionnaireDraft,
 )
 from audit.things import Call, Thing, things_of
-from ledger import bank
+from ledger import bank, due
 from ledger.models import BankAccount, BankReconciliation, BankStatement, Period
 from ledger.status import (
     BILL_STATUS_JOINS,
@@ -116,7 +121,9 @@ class Item:
     kind: str
     # The item's place in its kind: oldest date first, then by this id,
     # which is the id of the row the item is. A line of bills has no date,
-    # and its id is its association's: the lines stand by name.
+    # and its id is its association's: the lines stand by the day their
+    # first bill is due and then by name. The proposals that have a `due`
+    # stand before those that have none.
     date: datetime.date | None
     row_id: UUID
     # None for an item of no association.
@@ -149,6 +156,13 @@ class Item:
     # What the bills of a line come to, in cents; None for an item that is
     # no line of bills.
     total_cents: int | None = None
+    # The day the item is due by: for a line of bills the earliest due day
+    # among its bills, by the one rule of `ledger/due.py`; for the proposal
+    # of a questionnaire's draft that questionnaire's return-by day, while
+    # the questionnaire is not finished and has one; None for every other
+    # item. No day of today is read for it, and nothing here says whether
+    # it is past.
+    due: datetime.date | None = None
 
 
 @dataclass(frozen=True)
@@ -217,10 +231,26 @@ def _proposal_counts(scope: Scope) -> Counter[UUID | None]:
 
 
 def _first_proposals(scope: Scope) -> list[Item]:
+    """The first proposals that wait: those with a `due` first, the
+    earliest first, and then, as before, by the day proposed and by id. So
+    proposals none of which has a `due` stand as they stood. It is one
+    statement."""
+    # The return-by day of the questionnaire a proposal's draft is of, read
+    # through the draft. A questionnaire is kept only while it is not
+    # finished, by the one rule of `agents/api.py`: a proposal left behind
+    # by a questionnaire a person finalized by hand has no `due`, so that
+    # nothing finished is marked. A draft is of one questionnaire and names
+    # one proposal, so the subquery holds one row at most.
+    return_by = Subquery(
+        LenderQuestionnaire.objects.filter(
+            questionnaires_not_finished(),
+            questionnairedraft__proposal_id=OuterRef("pk"),
+        ).values("return_by")[:1]
+    )
     proposals = list(
         _pending_proposals(scope)
-        .annotate(day=TruncDate("created_at"))
-        .order_by("day", "id")[:QUEUE_LIMIT]
+        .annotate(day=TruncDate("created_at"), due=return_by)
+        .order_by(F("due").asc(nulls_last=True), "day", "id")[:QUEUE_LIMIT]
     )
     agents = dict(
         Agent.objects.filter(
@@ -299,6 +329,7 @@ def _first_proposals(scope: Scope) -> list[Item]:
             else None,
             email_id=emails[proposal.id] if page == "invoices" else None,
             thing=thing,
+            due=proposal.due,
         )
         for proposal, thing in zip(proposals, things, strict=True)
         for page in [page_of(proposal.id)]
@@ -341,38 +372,52 @@ def _first_emails() -> list[Item]:
 
 # --- Vendor bills --------------------------------------------------------------
 
-# The bills of one status, counted and summed by association. `{joins}` and
-# `{status}` are the joins and the condition of `ledger/status.py`, which
-# name the bill `b`: the count and the sum are of the same bills, and the
-# statement has no condition of its own.
+# The bills of one status, counted and summed by association, with the day
+# the first of them is due. `{joins}` and `{status}` are the joins and the
+# condition of `ledger/status.py`, which name the bill `b`, and `{due_join}`
+# and `{due}` the join and the due day of `ledger/due.py`: the count, the
+# sum and the first due day are of the same bills, and the statement has no
+# condition and no rule of its own.
 _BILL_COUNTS_SQL = """
-SELECT b.association_id, count(*), sum(b.amount_cents)
+SELECT b.association_id, count(*), sum(b.amount_cents), min({due})
 FROM vendor_bill b
 {joins}
+{due_join}
 WHERE TRUE{status}{scope}
 GROUP BY b.association_id
 """
 
 _BILL_SCOPE_SQL = " AND b.association_id = ANY(%s::uuid[])"
 
+# One row of the statement above: an association, how many of its bills
+# wait in the kind's state, what they come to in cents, and the day the
+# first of them is due.
+BillRow = tuple[UUID, int, int, datetime.date]
 
-def bill_rows(kind: str, scope: Scope) -> list[tuple[UUID, int, int]]:
-    """The bills of a kind that wait, by association: how many they are
-    and what they come to in cents. It is the one statement above, for the
-    bills of the kind's status, and the one place its rows are read."""
+
+def bill_rows(kind: str, scope: Scope) -> list[BillRow]:
+    """The bills of a kind that wait, by association: how many they are,
+    what they come to in cents, and the earliest of their due days. It is
+    the one statement above, for the bills of the kind's status, and the
+    one place its rows are read. The rule of the due day is read on its
+    module when this is asked."""
     params: list[Any] = []
     kept = ""
     if scope.association_ids is not None:
         kept = _BILL_SCOPE_SQL
         params.append(sorted(scope.association_ids))
     statement = _BILL_COUNTS_SQL.format(
-        joins=BILL_STATUS_JOINS, status=BILL_STATUS_SQL[_BILL_KINDS[kind]], scope=kept
+        joins=BILL_STATUS_JOINS,
+        due_join=due.BILL_DUE_JOIN,
+        due=due.bill_due_sql(),
+        status=BILL_STATUS_SQL[_BILL_KINDS[kind]],
+        scope=kept,
     )
     with connection.cursor() as cursor:
         cursor.execute(statement, params)
         return [
-            (association_id, int(waiting), int(total_cents))
-            for association_id, waiting, total_cents in cursor.fetchall()
+            (association_id, int(waiting), int(total_cents), first_due)
+            for association_id, waiting, total_cents, first_due in cursor.fetchall()
         ]
 
 
@@ -381,18 +426,19 @@ def _bill_counts(kind: str, scope: Scope) -> Counter[UUID]:
     return Counter(
         {
             association_id: waiting
-            for association_id, waiting, _ in bill_rows(kind, scope)
+            for association_id, waiting, _, _ in bill_rows(kind, scope)
         }
     )
 
 
-def _bill_lines(kind: str, rows: Sequence[tuple[UUID, int, int]]) -> list[Item]:
+def _bill_lines(kind: str, rows: Sequence[BillRow]) -> list[Item]:
     """The bills of a kind as lines: one for each association that has any,
-    with how many and what they come to, as the one statement counted and
-    summed them. A line names no bill: it has no title and no date, and its
-    target is the association's bills of that status. The lines come in no
-    order of their own; the endpoint puts them by their associations'
-    names, which it reads."""
+    with how many, what they come to and the day the first of them is due,
+    as the one statement counted, summed and found them. A line names no
+    bill: it has no title and no date, and its target is the association's
+    bills of that status. The lines come in no order of their own; the
+    endpoint puts them by their first due days and then by their
+    associations' names, which it reads."""
     return [
         Item(
             kind=kind,
@@ -404,8 +450,9 @@ def _bill_lines(kind: str, rows: Sequence[tuple[UUID, int, int]]) -> list[Item]:
             count=waiting,
             status=_BILL_KINDS[kind],
             total_cents=total_cents,
+            due=first_due,
         )
-        for association_id, waiting, total_cents in rows
+        for association_id, waiting, total_cents, first_due in rows
     ]
 
 
@@ -625,7 +672,8 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 def queue(scope: Scope) -> list[KindItems]:
     """The seven kinds in order, each with its exact count and its first
-    QUEUE_LIMIT items, oldest date first and then by id. The two kinds of
+    QUEUE_LIMIT items, oldest date first and then by id; of the proposals
+    those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
     of that state, every one of them, in the order the one statement
     counted them, which is no order to show them in."""
@@ -647,7 +695,7 @@ def queue(scope: Scope) -> list[KindItems]:
             # The kind's count is the number of bills, and its items are the
             # lines, which are not cut at QUEUE_LIMIT.
             rows = bill_rows(kind, scope)
-            count = sum(waiting for _, waiting, _ in rows)
+            count = sum(waiting for _, waiting, _, _ in rows)
             items = _bill_lines(kind, rows)
         else:
             count = len(of_books[kind])

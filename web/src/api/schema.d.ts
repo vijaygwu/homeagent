@@ -141,11 +141,19 @@ export interface paths {
         };
         /**
          * List Bills
-         * @description An association's vendor bills, newest invoice date first, each with
-         *     its status, the account it is coded to, its approval and its payment,
-         *     one page at a time. `status=waiting` keeps the bills that are open or
-         *     approved. With `on`, each bill's vendor carries its standing on that
-         *     day, which warns and blocks nothing.
+         * @description An association's vendor bills, each with its status, its due day,
+         *     the account it is coded to, its approval and its payment, one page at
+         *     a time. `status=waiting` keeps the bills that are open or approved.
+         *
+         *     Under `waiting`, `open` and `approved` the bills stand by due day, the
+         *     earliest first, and two of one day by id, the smallest first. With no
+         *     status and under `paid` the newest invoice date stands first. A cursor
+         *     of the one order given to the other answers 422. The due day and
+         *     whether it is stored are asked of `ledger/due.py` when the list is
+         *     asked, and are no matter of the day handed in.
+         *
+         *     With `on`, each bill's vendor carries its standing on that day, which
+         *     warns and blocks nothing.
          */
         get: operations["ledger_api_list_bills"];
         put?: never;
@@ -168,6 +176,11 @@ export interface paths {
          * @description How many of an association's bills wait for a person and what they
          *     come to: those to approve, those to pay, and the two together. The
          *     figures are of the whole association, whatever a list is filtered by.
+         *
+         *     With `on`, also the bills that are overdue on that day and what they
+         *     come to: the bills that wait whose due day is before it. A bill due on
+         *     the day is not overdue. Without `on` that figure is null. The reading
+         *     reads no date of today.
          */
         get: operations["ledger_api_bill_summary"];
         put?: never;
@@ -654,6 +667,9 @@ export interface paths {
          *     reading reads no date of today, writes nothing, and asks the database
          *     two times, or three with a day, whatever the number of associations
          *     and vendors.
+         *
+         *     `default_terms_days` is the setting of `ledger/due.py`, read on the
+         *     module when the form's choices are asked: it reads no row.
          */
         get: operations["agents_api_get_bill_options"];
         put?: never;
@@ -1386,6 +1402,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_vendor_bill_due_day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Vendor Bill Due Day
+         * @description Run the record_vendor_bill_due_day command as the signed-in staff user.
+         */
+        post: operations["command_record_vendor_bill_due_day"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_vendor_insurance": {
         parameters: {
             query?: never;
@@ -1767,10 +1803,16 @@ export interface paths {
         };
         /**
          * List Lender Questionnaires
-         * @description The company's lender questionnaires, newest first, one page at a
-         *     time: all of them, those of one status, or with `waiting` those that
-         *     are not finished. Each item's status is worked out, whatever was asked
-         *     for.
+         * @description The company's lender questionnaires, one page at a time: all of
+         *     them, those of one status, or with `waiting` those that are not
+         *     finished. Each item's status is worked out, whatever was asked for.
+         *
+         *     Under `waiting` and under a status of a questionnaire that is not
+         *     finished the list stands by return-by day, the earliest first, those
+         *     with none after them (`page_due_first`). With no status and under
+         *     `finalized` it stands newest first, as it did: a finished
+         *     questionnaire is not due. A cursor of the one order given to the
+         *     other answers 422.
          */
         get: operations["agents_api_list_lender_questionnaires"];
         put?: never;
@@ -2868,6 +2910,8 @@ export interface components {
         BillOptionsOut: {
             /** Associations */
             associations: components["schemas"]["BillOptionAssociationOut"][];
+            /** Default Terms Days */
+            default_terms_days: number;
             /** Vendors */
             vendors: components["schemas"]["BillOptionVendorOut"][];
         };
@@ -2884,6 +2928,13 @@ export interface components {
             approval: components["schemas"]["BillApprovalOut"] | null;
             /** Description */
             description: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Due Stored */
+            due_stored: boolean;
             /**
              * Fund
              * @enum {string}
@@ -2938,7 +2989,13 @@ export interface components {
         BillSummaryOut: {
             approved: components["schemas"]["BillCountOut"];
             open: components["schemas"]["BillCountOut"];
+            overdue: components["schemas"]["BillCountOut"] | null;
             waiting: components["schemas"]["BillCountOut"];
+        };
+        /** BillSummaryParams */
+        BillSummaryParams: {
+            /** On */
+            on?: string | null;
         };
         /** BillVendorOut */
         BillVendorOut: {
@@ -4140,6 +4197,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["RecordOwnerPaymentResult"];
+        };
+        /** Command_record_vendor_bill_due_day_Body */
+        Command_record_vendor_bill_due_day_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordVendorBillDueDayPayload"];
+        };
+        /** Command_record_vendor_bill_due_day_Response */
+        Command_record_vendor_bill_due_day_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordVendorBillDueDayResult"];
         };
         /** Command_record_vendor_insurance_Body */
         Command_record_vendor_insurance_Body: {
@@ -6132,10 +6209,25 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * QuestionnaireContactOut
+         * @description The lender's contact, as it was stored. Each of the three is null
+         *     where it did not come with the questionnaire. A page shows each as
+         *     text and never sets one as HTML.
+         */
+        QuestionnaireContactOut: {
+            /** Email */
+            email: string | null;
+            /** Name */
+            name: string | null;
+            /** Phone */
+            phone: string | null;
+        };
         /** QuestionnaireDetailOut */
         QuestionnaireDetailOut: {
             answer_sheet: components["schemas"]["QuestionnaireSheetOut"] | null;
             association: components["schemas"]["AssociationRef"];
+            contact: components["schemas"]["QuestionnaireContactOut"];
             draft: components["schemas"]["QuestionnaireDraftOut"] | null;
             /**
              * Id
@@ -6151,6 +6243,8 @@ export interface components {
              * Format: date
              */
             received_date: string;
+            /** Return By */
+            return_by: string | null;
             /**
              * Status
              * @enum {string}
@@ -6197,6 +6291,8 @@ export interface components {
              * Format: date
              */
             received_date: string;
+            /** Return By */
+            return_by: string | null;
             /**
              * Status
              * @enum {string}
@@ -6382,6 +6478,12 @@ export interface components {
              * Format: uuid
              */
             association_id: string;
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
             /** Lender Name */
             lender_name: string;
             /** Questions */
@@ -6391,6 +6493,8 @@ export interface components {
              * Format: date
              */
             received_date: string;
+            /** Return By */
+            return_by?: string | null;
             /**
              * Unit Id
              * Format: uuid
@@ -6557,6 +6661,27 @@ export interface components {
             payment_id: string;
             /** Prepaid Cents */
             prepaid_cents: number;
+        };
+        /** RecordVendorBillDueDayPayload */
+        RecordVendorBillDueDayPayload: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+        };
+        /** RecordVendorBillDueDayResult */
+        RecordVendorBillDueDayResult: {
+            /**
+             * Due Day Id
+             * Format: uuid
+             */
+            due_day_id: string;
         };
         /** RecordVendorInsurancePayload */
         RecordVendorInsurancePayload: {
@@ -7794,6 +7919,8 @@ export interface components {
             count: number;
             /** Date */
             date: string | null;
+            /** Due */
+            due: string | null;
             /** Period */
             period: string | null;
             /** Reason */
@@ -8061,7 +8188,9 @@ export interface operations {
     };
     ledger_api_bill_summary: {
         parameters: {
-            query?: never;
+            query?: {
+                on?: string | null;
+            };
             header?: never;
             path: {
                 association_id: string;
@@ -11249,6 +11378,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_record_owner_payment_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_vendor_bill_due_day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_vendor_bill_due_day_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_vendor_bill_due_day_Response"];
                 };
             };
             /** @description Forbidden */

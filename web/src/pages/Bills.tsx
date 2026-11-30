@@ -7,12 +7,19 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
-import { dayInWords } from "../dates";
+import { dayInWords, daysBetween, termsInWords } from "../dates";
 import { keyFor } from "../idempotency";
 import { formatCents } from "../money";
 import { useSession } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
-import { BILL, pillClass, standingState, UNPAID } from "../states";
+import {
+  BILL,
+  DUE,
+  dueState,
+  pillClass,
+  standingState,
+  UNPAID,
+} from "../states";
 import { today } from "../today";
 import { amountText } from "./packetText";
 
@@ -58,6 +65,35 @@ function StandingMark({ vendor }: { vendor: Bill["vendor"] }) {
     <>
       {" "}
       <span className={pillClass(mark)}>{mark.text}</span>
+    </>
+  );
+}
+
+/**
+ * A bill's due day (docs/specs/w1-when-it-is-due.md), each part a block
+ * of its own: the day in words; the terms, quiet, which say whether the
+ * day is stored for the bill, "Net 15", or assumed, "Net 30, the
+ * default"; and, for a bill that waits past that day on the reader's own
+ * day `on`, the amber pill `web/src/states.ts` gives. A paid bill carries
+ * no pill, and a bill due on the day none. The terms are written from the
+ * two days and the one truth value the server sent, and the page writes
+ * no number of its own. It marks and blocks nothing.
+ */
+function DueDay({ bill, on }: { bill: Bill; on: string }) {
+  const terms = termsInWords(
+    daysBetween(bill.invoice_date, bill.due_date),
+    bill.due_stored,
+  );
+  const mark = dueState(
+    bill.due_date,
+    on,
+    bill.status === "open" || bill.status === "approved",
+  );
+  return (
+    <>
+      <span className="day-line">{dayInWords(bill.due_date)}</span>
+      {terms !== null && <span className="terms">{terms}</span>}
+      {mark !== null && <span className={pillClass(mark)}>{mark.text}</span>}
     </>
   );
 }
@@ -271,15 +307,25 @@ function offered(bill: Bill, user: StaffUser | null): Kind | null {
   return null;
 }
 
-// --- The three figures ---------------------------------------------------------
+// --- The four figures ----------------------------------------------------------
 
-/** The three figures of the association, whatever the list is filtered by. */
+/**
+ * The four figures of the association, whatever the list is filtered by.
+ * The fourth is what is overdue on the day the summary was asked with,
+ * the reader's own (docs/specs/w1-when-it-is-due.md): the server counts
+ * it, by the one rule of a bill's due day. An answer that holds none,
+ * which is one asked with no day, draws no fourth figure: nothing is made
+ * up for it.
+ */
 function Figures({ summary }: { summary: Summary }) {
   const figures: [string, Summary["waiting"]][] = [
     [UNPAID, summary.waiting],
     [BILL.open.text, summary.open],
     [BILL.approved.text, summary.approved],
   ];
+  if (summary.overdue !== null && summary.overdue !== undefined) {
+    figures.push([DUE.overdue.text, summary.overdue]);
+  }
   return (
     <div className="bill-figures">
       <dl>
@@ -444,6 +490,9 @@ function Confirmation({
   const heading = useRef<HTMLHeadingElement>(null);
 
   const paying = kind === "pay";
+  // The reader's own day, as the confirmation is drawn: the day a mark of
+  // what is overdue is of. Nothing here is sent with it.
+  const on = today();
   // N: the number of bills it was opened with.
   const count = billIds.length;
 
@@ -847,6 +896,9 @@ function Confirmation({
               <tr>
                 <th scope="col">Vendor</th>
                 <th scope="col">Invoice number</th>
+                {/* A due day says when to pay: the confirmation to
+                    approve, which pays nothing, has no such column. */}
+                {paying && <th scope="col">Due</th>}
                 <th scope="col">Account</th>
                 <th scope="col">Fund</th>
                 <th scope="col" className="number">
@@ -868,6 +920,11 @@ function Confirmation({
                     <StandingMark vendor={bill.vendor} />
                   </td>
                   <td>{bill.invoice_number}</td>
+                  {paying && (
+                    <td>
+                      <DueDay bill={bill} on={on} />
+                    </td>
+                  )}
                   <td>
                     {bill.account.code} {bill.account.name}
                   </td>
@@ -902,6 +959,7 @@ function Confirmation({
               <tr>
                 <td>Total</td>
                 <td />
+                {paying && <td />}
                 <td />
                 <td />
                 <td className="number">{formatCents(sumOf(left))}</td>
@@ -999,6 +1057,8 @@ type Loaded = BillPage & { summary: Summary | null };
 
 type RowProps = {
   bill: Bill;
+  /** The reader's own day, as the list is drawn: what a mark is of. */
+  on: string;
   user: StaffUser | null;
   /** Whether the row has a cell for a tick box. */
   withTicks: boolean;
@@ -1008,7 +1068,15 @@ type RowProps = {
   onOpen: (kind: Kind) => void;
 };
 
-function BillRow({ bill, user, withTicks, ticked, onTick, onOpen }: RowProps) {
+function BillRow({
+  bill,
+  on,
+  user,
+  withTicks,
+  ticked,
+  onTick,
+  onOpen,
+}: RowProps) {
   const kind = offered(bill, user);
   // A person who may pay and approved this bill is told why no button is
   // offered: another person pays it.
@@ -1032,7 +1100,12 @@ function BillRow({ bill, user, withTicks, ticked, onTick, onOpen }: RowProps) {
           )}
         </td>
       )}
-      <td>{dayInWords(bill.invoice_date)}</td>
+      {/* The invoice day and, under it, the due day, its terms and its
+          mark: the row gains no cell, so that its button stays in view. */}
+      <td>
+        <span className="day-line">{dayInWords(bill.invoice_date)}</span>
+        <DueDay bill={bill} on={on} />
+      </td>
       <td>
         <Link className="row-link" to={`/vendors/${bill.vendor.id}`}>
           {bill.vendor.name}
@@ -1110,7 +1183,13 @@ function BillsOf({ associationId }: { associationId: string }) {
     queryKey: ["bills", associationId, filter],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }): Promise<Loaded | null> => {
-      // The list and the three figures are one load: the figures are asked
+      // The reader's own day, read once for the two requests, so that the
+      // figures and the list's first page are of one day: the day of the
+      // standing of each bill's vendor, and the day what is overdue is
+      // counted for. A later page reads it when it is asked. The page
+      // reads no day from its address.
+      const on = today();
+      // The list and the four figures are one load: the figures are asked
       // with the list's first page, and so again whenever the list is.
       const [list, figures] = await Promise.all([
         api.GET("/api/associations/{association_id}/bills", {
@@ -1120,15 +1199,16 @@ function BillsOf({ associationId }: { associationId: string }) {
               status: filter === "all" ? undefined : filter,
               limit: PAGE_SIZE,
               cursor: pageParam,
-              // The reader's own day, for the standing of each bill's
-              // vendor. The page reads no day from its address.
-              on: today(),
+              on,
             },
           },
         }),
         pageParam === undefined
           ? api.GET("/api/associations/{association_id}/bills/summary", {
-              params: { path: { association_id: associationId } },
+              params: {
+                path: { association_id: associationId },
+                query: { on },
+              },
             })
           : null,
       ]);
@@ -1228,6 +1308,8 @@ function BillsOf({ associationId }: { associationId: string }) {
     if (firstPage === null || firstPage === undefined) {
       return <p className="status">This association has no ledger yet.</p>;
     }
+    // The rows stand in the server's order: under a status that waits the
+    // bill due first stands first. The page sorts nothing.
     const rows = bills.data.pages.flatMap((page) => page?.items ?? []);
     const roleNote = user === null ? undefined : ROLE_NOTE[user.role];
     return (
@@ -1264,6 +1346,9 @@ function BillsOf({ associationId }: { associationId: string }) {
     const toApprove = ticked.filter((bill) => bill.status === "open");
     const toPay = ticked.filter((bill) => bill.status === "approved");
     const setChosen = (ids: readonly string[]) => setTicks({ filter, ids });
+    // The reader's own day, as the list is drawn: what each row's mark of
+    // what is overdue is of.
+    const on = today();
     return (
       <>
         <div className="filters">
@@ -1371,7 +1456,9 @@ function BillsOf({ associationId }: { associationId: string }) {
                       />
                     </th>
                   )}
-                  <th scope="col">Invoice date</th>
+                  <th scope="col">
+                    Invoice date <span className="heading-second">Due</span>
+                  </th>
                   <th scope="col">Vendor</th>
                   <th scope="col">Invoice number</th>
                   <th scope="col">Description</th>
@@ -1389,6 +1476,7 @@ function BillsOf({ associationId }: { associationId: string }) {
                   <BillRow
                     key={bill.id}
                     bill={bill}
+                    on={on}
                     user={user}
                     withTicks={withTicks}
                     ticked={chosen.includes(bill.id)}

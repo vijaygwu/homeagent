@@ -17,6 +17,7 @@
 // What is stored and what is sent do not change: every key below is the
 // value the server stores or sends, and a filter sends it as it is.
 import type { components } from "./api/schema";
+import { daysBetween } from "./dates";
 
 export type Colour = "amber" | "blue" | "green" | "grey" | "red";
 export type State = { text: string; colour: Colour };
@@ -255,6 +256,19 @@ export const BOARD_COUNT: Record<Schemas["BoardItemOut"]["state"], Colour> = {
   no_books: "grey",
 };
 
+/**
+ * A thing that waits past the day it is due by
+ * (docs/specs/w1-when-it-is-due.md): a bill that waits past its due day,
+ * a questionnaire that is not finished past its return-by day, and on
+ * Work a line of bills or a questionnaire's proposal past its day. A
+ * person must act, so it is amber. It is a mark from the reader's own
+ * day and no state of the books: `dueState` gives it. The word also
+ * names the fourth figure of the Bills page.
+ */
+export const DUE: Record<"overdue", State> = {
+  overdue: { text: "Overdue", colour: "amber" },
+};
+
 /** The colour of the kind of an association. Its words are the kind as it
  * came, in upper case by the style sheet. */
 export const ASSOCIATION_KIND: Colour = "grey";
@@ -280,6 +294,7 @@ export const STATES = {
   vendorStanding: VENDOR_STANDING,
   vendorRecord: VENDOR_RECORD,
   outcome: OUTCOME,
+  due: DUE,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */
@@ -361,4 +376,25 @@ export function recordState(
     return { text: `Expires within ${soonDays} days`, colour: "amber" };
   }
   return null;
+}
+
+/**
+ * The state of a thing that is due by a day, as a pill shows it:
+ * `DUE.overdue` where the thing still waits and the day handed in as `on`
+ * is after its day, by the whole days `daysBetween` counts between the
+ * two texts. None for a thing due on that day or after it, for a thing
+ * that does not wait, which is a paid bill or a finalized questionnaire,
+ * for a null day and for a text that is no day. `on` is the reader's own
+ * day, which `today()` gives: nothing here reads a clock.
+ */
+export function dueState(
+  day: string | null | undefined,
+  on: string,
+  waits: boolean,
+): State | null {
+  if (!waits || day === null || day === undefined) {
+    return null;
+  }
+  const past = daysBetween(day, on);
+  return past !== null && past > 0 ? DUE.overdue : null;
 }

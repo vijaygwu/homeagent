@@ -543,6 +543,37 @@ class VendorPayment(models.Model):
         )
 
 
+class VendorBillDueDay(models.Model):
+    """A due day a person gave a vendor's bill
+    (docs/specs/w1-when-it-is-due.md). A bill may have several: the row
+    recorded last stands, which is the one with the greatest id, and
+    `ledger/due.py` is the one place that says so. A bill with none is due
+    by the default terms. The bill's own row is never altered. Never
+    edited or deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    association = models.ForeignKey(Association, on_delete=models.PROTECT)
+    # DO_NOTHING for the reason given on the approval's `bill`.
+    bill = models.ForeignKey(VendorBill, on_delete=models.DO_NOTHING)
+    due_date = models.DateField()
+    # The actor that recorded it. `recorded_by_id` is null exactly when the
+    # type is `system`.
+    recorded_by_type = models.TextField()
+    recorded_by_id = models.UUIDField(null=True)
+
+    class Meta:
+        db_table = "vendor_bill_due_day"
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(recorded_by_type__in=ACTOR_TYPES),
+                name="vendor_bill_due_day_recorded_by_type_check",
+            ),
+        )
+
+
 class BankAccount(models.Model):
     """One bank account, standing behind one cash account of the ledger.
 

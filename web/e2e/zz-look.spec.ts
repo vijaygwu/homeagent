@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { overdueOn, waitingBills } from "./zz-due-file";
 import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
 import {
   associationName,
@@ -12,9 +13,9 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// sixty-nine screens, thirteen of them in a window of 390 by 844 (`26`,
-// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67` and
-// `71`), two
+// seventy-seven screens, fourteen of them in a window of 390 by 844 (`26`,
+// `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`
+// and `78`), two
 // under print media (`45` and `64`) and the others at 1440 by 960, written
 // to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
@@ -34,7 +35,16 @@ import { needingAttention } from "./zz-vendor-records-file";
 // those of a next step in the inbox
 // (docs/specs/i2-a-next-step-in-the-inbox.md, I2-35): the form that
 // records a bill by hand beside its email, the form that sets an email
-// aside, a finished email, and the first of them on a telephone. Every
+// aside, a finished email, and the first of them on a telephone; and
+// `72` to `79` those of when a thing is due
+// (docs/specs/w1-when-it-is-due.md, W1-39): the bills with their due
+// days and marks, the confirmation to pay with its column Due, the
+// questionnaires with a return-by day, one of them opened with its
+// contact, the form with its four new fields, Work with the first due
+// days of its lines of bills, the Bills page on a telephone, and the
+// form that records a bill by hand with its field Due. Those eight are
+// taken with the browser's clock set, so that none changes with the day
+// it is taken on. Every
 // photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
@@ -123,6 +133,14 @@ const NAMES = [
   "69-inbox-set-aside",
   "70-inbox-finished",
   "71-inbox-record-small",
+  "72-bills-due",
+  "73-bills-pay-due",
+  "74-questionnaires-return-by",
+  "75-questionnaire-contact",
+  "76-questionnaire-form-return-by",
+  "77-work-due",
+  "78-bills-due-small",
+  "79-inbox-form-due",
 ];
 
 // The photographs this run has taken, by name.
@@ -565,8 +583,8 @@ test("photographs the confirmation, an account's entries and the two pages on a 
   await signInAsAdmin(page);
   const under = await associationPath(page);
 
-  // The confirmation to pay the two newest approved bills, with a day of
-  // March 2025 chosen and the balance shown.
+  // The confirmation to pay the two approved bills due first, with a day
+  // of March 2025 chosen and the balance shown.
   await page.goto(`${under}/bills`);
   await expect(heading("Bills")).toBeVisible();
   const approved = page.locator("table.bills tbody tr").filter({
@@ -777,6 +795,7 @@ const stubItem = (fields: Record<string, unknown>) => ({
   count: 1,
   thing: null,
   total_cents: null,
+  due: null,
   ...fields,
 });
 // A second made-up association, for a second line of bills.
@@ -831,6 +850,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       date: null,
       count: 1,
       total_cents: 125000,
+      due: "2025-04-09",
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "open",
@@ -842,6 +862,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       date: null,
       count: 24,
       total_cents: 3786486,
+      due: "2025-03-04",
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "approved",
@@ -852,6 +873,7 @@ const STUB_WORK: Record<string, Record<string, unknown>[]> = {
       date: null,
       count: 7,
       total_cents: 912050,
+      due: "2025-03-11",
       target: stubTarget("bills", {
         association_id: STUB_SECOND.id,
         status: "approved",
@@ -1618,6 +1640,7 @@ const STUB_THINGS_WORK: Record<string, Record<string, unknown>[]> = {
       date: null,
       count: 1,
       total_cents: 125000,
+      due: "2025-04-09",
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "open",
@@ -1629,6 +1652,7 @@ const STUB_THINGS_WORK: Record<string, Record<string, unknown>[]> = {
       date: null,
       count: 24,
       total_cents: 3786486,
+      due: "2025-03-04",
       target: stubTarget("bills", {
         association_id: STUB_ASSOCIATION,
         status: "approved",
@@ -1639,6 +1663,7 @@ const STUB_THINGS_WORK: Record<string, Record<string, unknown>[]> = {
       date: null,
       count: 7,
       total_cents: 912050,
+      due: "2025-03-11",
       target: stubTarget("bills", {
         association_id: STUB_SECOND.id,
         status: "approved",
@@ -2104,6 +2129,195 @@ test("photographs a next step in the inbox", async ({ page }) => {
   await expect(form.locator("p.vendor-mark")).toBeInViewport();
   await expect(counts).toHaveCount(3);
   await photograph(page, "71-inbox-record-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// The moments the browser's clock is set to for the photographs of when a
+// thing is due: noon in Los Angeles, the zone this file sets, which in
+// March 2025, from the 9th on, is seven hours behind UTC.
+const NOON_OF_MARCH_15 = new Date("2025-03-15T12:00:00-07:00");
+const NOON_OF_MARCH_30 = new Date("2025-03-30T12:00:00-07:00");
+
+// protects=W1-39: the founder can look at when a thing is due as it is drawn, with the world's data in it and the browser's clock set, so that no photograph changes with the day it is taken on: the bills with their two days, their terms and the mark on those that are overdue on Mar 15, 2025, and four figures; the confirmation to pay the two bills due first, with its column Due; the questionnaires on Mar 30, 2025, the one with a return-by day first, with the mark; that questionnaire opened, with its return-by day and its contact under its head; the form with its four new fields; Work with the first due days of its two lines of bills; the Bills page on a telephone; and the form that records a bill by hand, with its field Due and its line;
+// fails_when=a page does not show its heading or what it is photographed for; the rows that carry the mark are not those the world's files give for that day; the confirmation has no column Due; the first questionnaire is not the one with a return-by day, or carries no mark; the opened one shows no contact; the form lacks one of its four fields; a line of bills on Work shows no first due day; at 390 by 844 the document is wider than the window; the by-hand form lacks its field Due or its line; a photograph cannot be written; or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only; one zone. All eight are the world's own, as `make check` leaves it when this file runs: 25 bills of `assoc-001` wait, none with a due day stored, and the questionnaire with a return-by day is the one `lender-questionnaire.spec.ts` took in. Nothing is paid and no form is sent: the confirmation and the two forms are cancelled or left.
+test("photographs when a thing is due", async ({ page }) => {
+  const made = watchRequests(page);
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  const association = associationName();
+  // The three counts beside the side links arrive after the page: each
+  // photograph waits for them, so that a run's pictures are a run's.
+  const counts = page
+    .getByRole("navigation", { name: "Main", exact: true })
+    .locator(".place-count");
+  // What waits, and what of it is overdue on the first day, by the
+  // world's own files.
+  const waiting = waitingBills();
+  const overdue = overdueOn(waiting, "2025-03-15");
+  expect(overdue.length).toBeGreaterThan(0);
+  expect(overdue.length).toBeLessThan(waiting.length);
+
+  await page.clock.setFixedTime(NOON_OF_MARCH_15);
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // The bills as the page opens, on Mar 15, 2025: four figures, each
+  // row's two days and its terms, and the mark on the bills that are
+  // overdue on that day and on no other.
+  await page.goto(`${under}/bills`);
+  await expect(heading("Bills")).toBeVisible();
+  const bills = main.locator("table.bills tbody tr");
+  await expect(bills).toHaveCount(waiting.length);
+  await expect(main.locator(".bill-figures dt")).toHaveText([
+    "Unpaid",
+    "To approve",
+    "To pay",
+    "Overdue",
+  ]);
+  await expect(bills.locator("span.terms")).toHaveCount(waiting.length);
+  await expect(bills.locator(".pill", { hasText: /^Overdue$/ })).toHaveCount(
+    overdue.length,
+  );
+  await headerShows(page, association);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "72-bills-due");
+
+  // The confirmation to pay the two bills due first, on that day: each
+  // with its due day, its terms and its mark under Due.
+  const approved = bills.filter({
+    has: page.locator(".pill", { hasText: /^To pay$/ }),
+  });
+  await approved.nth(0).getByRole("checkbox").check();
+  await approved.nth(1).getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Pay 2 bills", exact: true }).click();
+  const paying = page.locator("section.confirmation");
+  await expect(
+    paying.getByRole("heading", { name: "Pay 2 bills", exact: true }),
+  ).toBeVisible();
+  const confirmed = paying.locator("table.confirmation-bills");
+  await expect(confirmed.locator("thead th").nth(2)).toHaveText("Due");
+  await expect(confirmed.locator("tbody tr")).toHaveCount(2);
+  await expect(confirmed.locator("tbody span.terms")).toHaveCount(2);
+  await paying.getByLabel("Paid on").fill("2025-03-14");
+  await expect(
+    paying.getByText("Balance in the books on Mar 14, 2025", { exact: true }),
+  ).toBeVisible();
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "73-bills-pay-due");
+  // Nothing is paid: Cancel brings the list back.
+  await paying.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(paying).toHaveCount(0);
+
+  // The questionnaires as the page opens, on Mar 30, 2025: the one with a
+  // return-by day first, with the mark, and after it one with none.
+  await page.clock.setFixedTime(NOON_OF_MARCH_30);
+  await page.goto("/questionnaires");
+  await expect(heading("Lender questionnaires")).toBeVisible();
+  const questionnaires = main.locator(".questionnaire-table tbody tr");
+  await expect(questionnaires).toHaveCount(2);
+  const first = questionnaires.first().locator("td").first();
+  await expect(first.locator(".day-line")).toHaveText([
+    "Mar 12, 2025",
+    "Mar 28, 2025",
+  ]);
+  await expect(first.locator(".pill")).toHaveText(["Overdue"]);
+  await expect(
+    questionnaires.nth(1).locator("td").first().locator(".day-line").nth(1),
+  ).toHaveText("No day given");
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "74-questionnaires-return-by");
+
+  // That questionnaire opened: its return-by day and its contact in an
+  // element of their own under its head.
+  await questionnaires.first().locator("a.row-link").click();
+  const detail = main.locator(".questionnaire-detail");
+  const returned = detail.locator("dl.questionnaire-return");
+  await expect(returned.locator("dt")).toHaveText([
+    "Return by",
+    "Lender's contact",
+  ]);
+  await expect(returned.locator(".contact-line")).toHaveCount(3);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "75-questionnaire-contact");
+
+  // The form that takes a questionnaire in, open, with its four new
+  // fields under their line.
+  await main
+    .getByRole("button", { name: "Add questionnaire", exact: true })
+    .click();
+  const adding = main.locator(".questionnaire-form");
+  await expect(adding.locator("p.form-note")).toHaveText(
+    "The next four fields are optional.",
+  );
+  for (const label of [
+    "Return by",
+    "Contact name",
+    "Contact email",
+    "Contact phone",
+  ]) {
+    await expect(adding.getByLabel(label, { exact: true })).toBeVisible();
+  }
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "76-questionnaire-form-return-by");
+  await adding.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(adding).toHaveCount(0);
+
+  // The work of `assoc-001` on Mar 15, 2025: its two lines of bills, each
+  // with the day its first bill is due, and the mark on the one whose
+  // day is past.
+  await page.clock.setFixedTime(NOON_OF_MARCH_15);
+  await page.goto(`/work?association_id=${under.split("/").pop()}`);
+  await expect(heading("Work")).toBeVisible();
+  await expect(heading(association, 2)).toBeVisible();
+  const lines = main.locator("table.work tbody tr td:nth-child(3)");
+  await expect(lines.filter({ hasText: /^First due / })).toHaveCount(2);
+  await expect(lines.locator(".pill")).toHaveText(["Overdue"]);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "77-work-due");
+
+  // The Bills page on a telephone, on that day: the document is no wider
+  // than the window, and the table scrolls inside its card.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${under}/bills`);
+  await expect(heading("Bills")).toBeVisible();
+  await expect(bills).toHaveCount(waiting.length);
+  await headerShows(page, association);
+  const widths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(widths.window).toBe(390);
+  expect(widths.document).toBeLessThanOrEqual(widths.window);
+  await expect(counts).toHaveCount(3);
+  await photograph(page, "78-bills-due-small");
+
+  // The form that records a bill by hand, open on an email that needs a
+  // person: the field Due after the invoice date, with the line that says
+  // what an empty field means.
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/invoices");
+  await expect(heading("Invoice inbox")).toBeVisible();
+  const email = main
+    .locator("table.emails tbody tr")
+    .filter({ hasNot: page.locator("p.row-duplicate") });
+  await expect(email).toHaveCount(1);
+  await email.locator("a.row-link").click();
+  const pane = main.locator(".inbox-detail");
+  await expect(pane.locator(".needs-person")).toBeVisible();
+  await pane.getByRole("button", { name: "Record the bill by hand" }).click();
+  const form = main.locator(".inbox-record");
+  await expect(heading("Record the bill by hand", 2)).toBeVisible();
+  await expect(form.getByLabel("Due", { exact: true })).toHaveValue("");
+  await expect(form.locator("p.field-note")).toHaveText(
+    "Leave empty for Net 30, the default: due 30 days after the invoice date.",
+  );
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "79-inbox-form-due");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.

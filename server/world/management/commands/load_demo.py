@@ -3,9 +3,11 @@ loaded (docs/specs/h1-demo-hosting.md,
 docs/specs/h2-demo-year-and-packet.md; then the step of
 docs/specs/m4-6-lender-questionnaire.md, the two of
 docs/specs/m4-4-board-report-agent.md, the four of
-docs/specs/m4-5-1-close-desk.md and the two of
+docs/specs/m4-5-1-close-desk.md, the two of
 docs/specs/v2-vendor-records.md, which write and record what is on file
-for every vendor).
+for every vendor, and the one of docs/specs/w1-when-it-is-due.md, which
+takes in one lender questionnaire with a return-by day and a lender's
+contact).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -14,7 +16,8 @@ on every deploy (`world.demo.find_company`), and it counts the audit
 entries of its company before that step and after the last. How many
 steps there are is the length of that list and is written nowhere else.
 `--steps N` runs the first N and no more: it is how a test and a person
-load what an earlier list loaded.
+load what an earlier list loaded. `--steps 61` loads what the demo held
+before it gained its questionnaire with a return-by day.
 """
 
 from argparse import ArgumentParser
@@ -62,11 +65,14 @@ class Command(BaseCommand):
         "its close prepared: seven steps, each proposed, that wait at the "
         "close desk. Then what is on file for every vendor, a tax form, "
         "insurance certificates and licenses, written beside the world and "
-        "recorded as the system actor. On a database that holds the demo it "
+        "recorded as the system actor. Then one lender questionnaire more, "
+        "for the second unit of assoc-002, with a return-by day and a "
+        "made-up contact, left new. On a database that holds the demo it "
         "loads nothing. Exits 1 at the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "
-        "no more. --expect-replay also exits 1 unless the loader, the "
+        "no more: --steps 61 loads what the demo held before it gained its "
+        "questionnaire with a return-by day. --expect-replay also exits 1 unless the loader, the "
         "replays, the adoptions of the budgets, the documents and the "
         "vendors' records executed "
         "no command. --expect-entries N also exits 1 unless the company "

@@ -175,6 +175,11 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     rejected_invalid: ["Refused: not valid", "red"],
     failed: ["Failed", "red"],
   },
+  // A thing that waits past the day it is due by: a bill, a questionnaire
+  // and a row of Work (docs/specs/w1-when-it-is-due.md).
+  due: {
+    overdue: ["Overdue", "amber"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -208,7 +213,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(61);
+  expect(all).toHaveLength(62);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -381,7 +386,7 @@ test("no page writes a pill's class or a state's words, and the pages export no 
     /\b(STATUS_TEXT|STATUS_PILL|STATE_TEXT|STATE_PILL|LABEL_TEXT|LABEL_PILL)\b/;
   expect(sources.filter((path) => tables.test(code(path)))).toEqual([]);
   const words =
-    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing)"/;
+    /"(To decide|Needs a person|To approve|To pay|Unpaid|Not finished|Source replaced|Changed since the draft|Made as drafted|Not used|Out of date|Stops the close|Needs reconciling again|Not reconciled|Reconciled|Recorded by hand|Refused: [a-z ]+|Held: [a-z ]+|No tax form on file|Insurance expired|License expired|In good standing|Overdue)"/;
   expect(sources.filter((path) => words.test(code(path)))).toEqual([]);
 
   // The exports that went, and the one that stays.
@@ -547,4 +552,82 @@ test("a standing and a record's state are the table's, with the server's number 
   }
   expect(code("src/pages/Vendor.tsx")).toMatch(/\brecordState\b/);
   expect(code("src/pages/Vendor.tsx")).toMatch(/\bIN_GOOD_STANDING\b/);
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-28) ----------------
+
+// protects=W1-28: what is overdue has one name and one colour, "Overdue" on amber, in the one table, and one rule: a thing that still waits whose day is before the day handed in. A thing due on that day is not overdue, and neither is a thing that does not wait, a thing with no day, or a text that is no day. The pages ask this file for the state and for its class and write neither;
+// fails_when=`dueState` gives the mark on the day itself or before it, for a paid bill or a finalized questionnaire, for a null day or for a text that is no day; the state has other words or another colour, or stands in the table beside a second state; or a page writes "Overdue" as a text of its own, or the class of a pill of a colour;
+// no_claim=the day handed in is the reader's own, which `today()` gives: this test hands fixed days in, and `web/src/dueDay.test.tsx` holds what two zones do to the mark. That each page draws what this gives is the pages' own tests' and `pills.test.tsx`'s.
+test("what is overdue is one state of the table, and a thing due on the day is not overdue", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { DUE, dueState } = await import("./states");
+
+  // One state, amber: a person must act.
+  expect(DUE).toEqual({ overdue: { text: "Overdue", colour: "amber" } });
+  expect(Object.keys(DUE)).toEqual(["overdue"]);
+  expect(STATES.due).toBe(DUE);
+  expect(pillClass(DUE.overdue)).toBe("pill amber");
+
+  // A thing that waits, one day past its day and long past it.
+  expect(dueState("2026-12-14", "2026-12-15", true)).toBe(DUE.overdue);
+  expect(dueState("2025-03-04", "2026-12-15", true)).toBe(DUE.overdue);
+  // Across a month's and a year's end, and across a leap day.
+  expect(dueState("2026-11-30", "2026-12-01", true)).toBe(DUE.overdue);
+  expect(dueState("2025-12-31", "2026-01-01", true)).toBe(DUE.overdue);
+  expect(dueState("2024-02-28", "2024-02-29", true)).toBe(DUE.overdue);
+  // On the day itself, and before it: none.
+  expect(dueState("2026-12-15", "2026-12-15", true)).toBeNull();
+  expect(dueState("2026-12-16", "2026-12-15", true)).toBeNull();
+  expect(dueState("2027-01-01", "2026-12-15", true)).toBeNull();
+  expect(dueState("2024-02-29", "2024-02-29", true)).toBeNull();
+  // A thing that does not wait, whatever its day.
+  expect(dueState("2026-12-14", "2026-12-15", false)).toBeNull();
+  expect(dueState("2025-03-04", "2026-12-15", false)).toBeNull();
+  expect(dueState("2026-12-15", "2026-12-15", false)).toBeNull();
+  // No day, and a text that is no day, on either side.
+  expect(dueState(null, "2026-12-15", true)).toBeNull();
+  expect(dueState(undefined, "2026-12-15", true)).toBeNull();
+  for (const text of [
+    "",
+    "2026-12",
+    "2026-13-01",
+    "2026-12-32",
+    "2026-12-14T00:00:00",
+    "Dec 14, 2026",
+  ]) {
+    expect(dueState(text, "2026-12-15", true), text).toBeNull();
+    expect(dueState("2026-12-14", text, true), text).toBeNull();
+  }
+
+  // No page and nothing of the shell writes the word as a text of its
+  // own, between two tags or in quotation marks, and none writes the
+  // class of a pill of a colour: each asks this file.
+  const sources = pagesAndShell();
+  for (const page of [
+    "Bills.tsx",
+    "Questionnaires.tsx",
+    "Work.tsx",
+    "InvoiceInbox.tsx",
+    "InvoiceInboxNextStep.tsx",
+  ]) {
+    expect(sources).toContain(`src/pages/${page}`);
+  }
+  const written = /\bOverdue\b/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  const pillOfAColour = /pill (blue|green|amber|grey|red)\b/;
+  expect(sources.filter((path) => pillOfAColour.test(read(path)))).toEqual([]);
+  // The scans see what they look for.
+  expect(written.test('<span className="pill amber">Overdue</span>')).toBe(
+    true,
+  );
+  expect(written.test('const WORDS = "Overdue";')).toBe(true);
+  expect(pillOfAColour.test('<span className="pill red">')).toBe(true);
+  // The name of a component that draws the mark is no such word.
+  expect(written.test("<OverdueMark day={day} />")).toBe(false);
+  // The three pages that draw the mark do ask this file for it.
+  for (const page of ["Bills.tsx", "Questionnaires.tsx", "Work.tsx"]) {
+    expect(code(`src/pages/${page}`), page).toMatch(/\bdueState\b/);
+    expect(code(`src/pages/${page}`), page).toMatch(/\bpillClass\b/);
+  }
 });

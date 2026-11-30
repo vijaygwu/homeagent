@@ -555,7 +555,11 @@ def test_the_forms_choices(
     client = world.client("read_only")
     answer = options(client)
 
-    assert set(answer) == {"associations", "vendors"}
+    assert set(answer) == {"associations", "vendors", "default_terms_days"}
+    # The days a bill is due after its invoice day when nobody gave it a
+    # due day: the setting, which the form writes into its line
+    # (docs/specs/w1-when-it-is-due.md).
+    assert answer["default_terms_days"] == 30
     # The associations that have a ledger, by name: the fixture's two and
     # the one made here. The inbox's bare association has none.
     names = [association["name"] for association in answer["associations"]]

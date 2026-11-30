@@ -144,8 +144,8 @@ function approvedRows(page: Page): Locator {
 }
 
 /**
- * Tick the two newest approved bills, open the confirmation to pay them,
- * and choose a day of March 2025, so that the balance is shown.
+ * Tick the two approved bills due first, open the confirmation to pay
+ * them, and choose a day of March 2025, so that the balance is shown.
  */
 async function openConfirmation(page: Page): Promise<Locator> {
   await approvedRows(page).first().waitFor();
@@ -205,7 +205,7 @@ async function expectCardScrolls(card: Locator, where: string) {
 }
 
 // protects=U2-24: after `make check` the Bills page of the first association opens on the bills that need a person, with figures that are the world's own, and a confirmation shows two bills, their total and what the cash account holds before anything is paid;
-// fails_when=a figure differs from the one worked out from events.jsonl and replay-report.json, the list is not the bills that wait with the newest at its head, a paid bill is in view, the confirmation lacks its heading, its two rows, their total or the card of Operating cash, Cancel does not bring the list back with its ticks, or the page sends anything but the sign-in;
+// fails_when=a figure differs from the one worked out from events.jsonl and replay-report.json, the list is not the bills that wait with the one due first at its head and the one due last at its foot, a paid bill is in view, the confirmation lacks its heading, its two rows, their total or the card of Operating cash, Cancel does not bring the list back with its ticks, or the page sends anything but the sign-in;
 // no_claim=Chromium only; the admin; nothing is paid, so that no later reading of the world moves; the balance shown is not held to a figure here: the server's tests hold it to the ledger's rule.
 test("the bills that need a person are the world's, and paying asks first", async ({
   page,
@@ -244,10 +244,11 @@ test("the bills that need a person are the world's, and paying asks first", asyn
     "Unpaid",
     "To approve",
     "To pay",
+    "Overdue",
   ]);
 
   // The list is those bills and no other: as many rows as wait, none of
-  // them paid, the newest at their head, each with its account.
+  // them paid, the one due first at their head, each with its account.
   await expect(page.getByLabel("Status")).toHaveValue("");
   const rows = page.locator("table.bills tbody tr");
   await expect(rows).toHaveCount(waiting.count);
@@ -256,11 +257,21 @@ test("the bills that need a person are the world's, and paying asks first", asyn
     toApprove.count,
   );
   await expect(approvedRows(page)).toHaveCount(toPay.count);
-  const first = rows.first().locator("td");
-  await expect(first.nth(1)).toHaveText("Mar 10, 2025");
-  await expect(first.nth(3)).toHaveText("DEMO-0001");
-  await expect(first.nth(5)).toHaveText(/^\d{4} \S/);
-  await expect(first.nth(7)).toHaveText("1,250.00");
+  // The bill the inbox's file recorded is the newest and is due last, so
+  // its row is the last: its first cell of the bill holds its invoice
+  // day, its due day thirty days on, the terms nobody gave and the mark.
+  // No clock is set here: the mark is of a day, Apr 9, 2025, that is past
+  // on every day this file can run.
+  const last = rows.last().locator("td");
+  await expect(last.nth(1).locator(".day-line")).toHaveText([
+    "Mar 10, 2025",
+    "Apr 9, 2025",
+  ]);
+  await expect(last.nth(1).locator(".terms")).toHaveText("Net 30, the default");
+  await expect(last.nth(1).locator(".pill")).toHaveText("Overdue");
+  await expect(last.nth(3)).toHaveText("DEMO-0001");
+  await expect(last.nth(5)).toHaveText(/^\d{4} \S/);
+  await expect(last.nth(7)).toHaveText("1,250.00");
   // The amounts of the rows add up to the first figure.
   const amounts = await rows.locator("td:nth-child(8)").allTextContents();
   expect(amounts.reduce((total, text) => total + centsOf(text), 0)).toBe(
@@ -268,7 +279,7 @@ test("the bills that need a person are the world's, and paying asks first", asyn
   );
   // Approve and Pay are buttons, each beside the pill of its status.
   await expect(
-    rows.first().getByRole("button", { name: "Approve", exact: true }),
+    rows.last().getByRole("button", { name: "Approve", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Pay", exact: true }),
@@ -280,8 +291,9 @@ test("the bills that need a person are the world's, and paying asks first", asyn
   await expectUnderTheHeader(page, "the bills");
   await expect(page.locator("main h1 + .bill-figures")).toHaveCount(1);
 
-  // The two newest approved bills, ticked: the confirmation, in the place
-  // of the list, with the two rows, their total, and the cash account.
+  // The two approved bills due first, ticked: the confirmation, in the
+  // place of the list, with the two rows, their total, and the cash
+  // account.
   const chosen = await approvedRows(page)
     .locator("td:nth-child(4)")
     .allTextContents();
@@ -299,7 +311,7 @@ test("the bills that need a person are the world's, and paying asks first", asyn
   const total =
     centsOf(chosenAmounts[0] ?? "") + centsOf(chosenAmounts[1] ?? "");
   await expect(confirmed.locator("tfoot td").first()).toHaveText("Total");
-  await expect(confirmed.locator("tfoot td").nth(4)).toHaveText(
+  await expect(confirmed.locator("tfoot td").nth(5)).toHaveText(
     moneyText(total),
   );
   const card = paying.locator(".cash-card");

@@ -54,6 +54,8 @@ LEDGER_ROLE_TABLE: dict[str, frozenset[str]] = {
     "adopt_budget": frozenset({"admin", "accountant"}),
     "open_next_year": frozenset({"admin", "accountant"}),
     "close_fiscal_year": frozenset({"admin", "accountant"}),
+    # docs/specs/w1-when-it-is-due.md: the roles that record an invoice.
+    "record_vendor_bill_due_day": frozenset({"admin", "manager", "accountant"}),
 }
 
 # Which ledger commands move money, and so are held to the spend cap, copied
@@ -79,6 +81,8 @@ LEDGER_MOVES_MONEY: dict[str, bool] = {
     "adopt_budget": False,
     "open_next_year": False,
     "close_fiscal_year": False,
+    # A due day posts nothing and moves no money.
+    "record_vendor_bill_due_day": False,
 }
 
 # Which ledger commands an agent may propose and never carry out, whatever
@@ -113,7 +117,7 @@ def _ledger_commands() -> dict[str, Any]:
 
 
 def test_registry_holds_exactly_the_ledger_commands() -> None:
-    """The ledger registers its nineteen commands and no other, each under
+    """The ledger registers its twenty commands and no other, each under
     its own name, for the roles its spec gives it; exactly those its specs
     name move money, and exactly those its specs name are closed to
     agents."""
@@ -147,7 +151,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_ledger_commands_register_at_start_up(testing: bool) -> None:
-    """A new Python process registers the nineteen ledger commands when
+    """A new Python process registers the twenty ledger commands when
     Django starts, with and without TESTING. Checked in fresh processes,
     because this one has already imported the modules."""
     env = {key: value for key, value in os.environ.items() if key != "HA_TESTING"}
@@ -245,6 +249,15 @@ CROSS_COMPANY: dict[str, list[Build]] = {
             "amount_cents": 12_500,
             "method": "ach",
             "reference": "ACH-CROSS-COMPANY",
+        },
+    ],
+    # B's one bill with a due day after its invoice day
+    # (docs/specs/w1-when-it-is-due.md). A's call must not get far enough
+    # to compare the two days.
+    "record_vendor_bill_due_day": [
+        lambda a, b, theirs, b_entry: {
+            "bill_id": str(b.bill_id),
+            "due_date": "2025-03-01",
         },
     ],
     # The budget of child 8, for the fiscal year from 2026-01, which neither
@@ -518,7 +531,7 @@ def test_cross_company_ledger_commands(
                     "rejected_invalid",
                     None,
                 )
-    assert calls == 42
+    assert calls == 43
 
     set_company(b.id)
     assert table_rows() == b_before

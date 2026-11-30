@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { dayInWords, firstDue, waitingBills } from "./zz-due-file";
 import {
   associationName,
   associationPath,
@@ -190,11 +191,30 @@ test("a line of bills, an email, a run and a month each say what they are about"
     "Bills to approve 1",
     "Bills to pay 24",
   ]);
+  // A line's third cell holds the day the first of its bills is due, by
+  // the world's own files as its total is, and under it the mark: the
+  // cell's text is its two blocks, one after the other. No clock is set
+  // here: each mark is of a day on or before Apr 9, 2025, which is past
+  // on every day this file can run.
+  const due = waitingBills();
+  const firstToApprove = firstDue(due, "open") ?? "";
+  const firstToPay = firstDue(due, "approved") ?? "";
+  expect([firstToApprove, firstToPay]).toEqual(["2025-04-09", "2025-03-04"]);
   expect(await rows(cards.nth(1))).toEqual([
-    ["1 bill to approve", "1,250.00", "", name],
+    [
+      "1 bill to approve",
+      "1,250.00",
+      `First due ${dayInWords(firstToApprove)}Overdue`,
+      name,
+    ],
   ]);
   expect(await rows(cards.nth(2))).toEqual([
-    ["24 bills to pay", moneyText(expected.toPay.cents), "", name],
+    [
+      "24 bills to pay",
+      moneyText(expected.toPay.cents),
+      `First due ${dayInWords(firstToPay)}Overdue`,
+      name,
+    ],
   ]);
   // A total is one piece: it does not break over two lines.
   await expect(
