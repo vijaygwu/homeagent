@@ -6,6 +6,7 @@ import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { keyFor } from "../idempotency";
 import { SESSION_KEY } from "../session";
 import { associationHeaderKey } from "../shell/AssociationHeader";
 import { WAITING_KEY } from "../shell/waiting";
@@ -2033,6 +2034,20 @@ test("a press opens a confirmation, Cancel sends nothing, and Record review send
       payload: { reconciliation_id: RECONCILIATION_ID },
     },
   ]);
+  // The key is the one of the user, the command and that reconciliation:
+  // the page made it for exactly that payload, so asking for it again
+  // gives the same one. A key made for no reconciliation, or for
+  // another's, is not it.
+  expect((bodies[0] as { idempotency_key: string }).idempotency_key).toBe(
+    keyFor(
+      {
+        userId: accountant.id,
+        command: "review_bank_reconciliation",
+        rowId: RECONCILIATION_ID,
+      },
+      { reconciliation_id: RECONCILIATION_ID },
+    ),
+  );
   expect(parts(reviewPart())).toEqual([
     [
       "P",

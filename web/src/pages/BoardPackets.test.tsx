@@ -12,6 +12,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../App";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { keyFor } from "../idempotency";
 import { SESSION_KEY } from "../session";
 import { associationHeaderKey } from "../shell/AssociationHeader";
 import { WAITING_KEY } from "../shell/waiting";
@@ -3677,6 +3678,19 @@ test("recording that a packet was given sends the one command under one key and 
   });
   expect(bodies[2]?.key).toMatch(/^[0-9a-f-]{36}$/);
   expect(bodies[2]?.key).not.toBe(bodies[0]?.key);
+  // The key is the one of the user, the command and that packet: the page
+  // made it for exactly that payload, so asking for it again gives the
+  // same one. A key made for no packet, or for another's, is not it.
+  expect(bodies[2]?.key).toBe(
+    keyFor(
+      {
+        userId: staff("manager").id,
+        command: "record_packet_given",
+        rowId: THIRD,
+      },
+      { ...payload, given_to: "The six directors" },
+    ),
+  );
   // The cell shows the record the list now holds.
   expect(recordIn(cellsOf(0)[5])).toEqual({
     none: [],
