@@ -47,11 +47,13 @@ MAKE = "make_board_packet"
 # close desk (docs/specs/m4-5-1-close-desk.md) come after them, the two
 # of the vendors' records (docs/specs/v2-vendor-records.md) after those,
 # the one of the questionnaire with a return-by day
-# (docs/specs/w1-when-it-is-due.md) after those, and the two of the
-# staff's names (docs/specs/n1-names-and-records.md) last.
+# (docs/specs/w1-when-it-is-due.md) after those, the two of the staff's
+# names (docs/specs/n1-names-and-records.md) after it, and the two of who
+# checked and what was sent
+# (docs/specs/r1-who-checked-and-what-was-sent.md) last.
 BEFORE = 53
 PLACES = (54, 55)
-ALL = 64
+ALL = 66
 STEP = "seed_board_report"
 # What the two steps execute on a database that does not hold them: the
 # agent created, and for each month the packet proposed as the agent and
@@ -249,21 +251,25 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     # found there, but for the matchings; this piece's two steps execute,
     # the four of the close desk after them, the two of the vendors'
     # records after those, the one of the questionnaire with a return-by
-    # day after those, and the two of the staff's names last, one command
-    # for each line of the file the first of them wrote.
+    # day after those, the two of the staff's names after it, one command
+    # for each line of the file the first of them wrote, and the two of
+    # who checked and what was sent last, three commands: the packet
+    # recorded as given, its review as ratified, and one reconciliation as
+    # reviewed.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    whole = MATCHINGS + SEEDED + close_desk + records + RETURN_BY + names
+    whole = MATCHINGS + SEEDED + close_desk + records + RETURN_BY + names + 3
     assert gained(ran) == whole
     # The steps are the 54th and the 55th, in this order, the four of the
     # close desk come after them, the two of the vendors' records after
     # those, the one of the questionnaire with a return-by day after
-    # those, the two of the staff's names last, and the load says so.
+    # those, the two of the staff's names after it, the two of who checked
+    # and what was sent last, and the load says so.
     lines = ran.output.splitlines()
-    assert lines[-12:-10] == [
+    assert lines[-14:-12] == [
         (
             f"load_demo: step {PLACES[0]} ({STEP}) of {ALL}: --dir {folder} "
             f"--association {FIRST[0]} --period {FIRST[1]}"
@@ -273,7 +279,7 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
             f"--association {SECOND[0]} --period {SECOND[1]}"
         ),
     ]
-    assert [line.split(" of ")[0] for line in lines[-10:-1]] == [
+    assert [line.split(" of ")[0] for line in lines[-12:-1]] == [
         "load_demo: step 56 (replay_events)",
         "load_demo: step 57 (adopt_world_budget)",
         "load_demo: step 58 (import_statements)",
@@ -282,7 +288,9 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
         "load_demo: step 61 (load_vendor_records)",
         "load_demo: step 62 (seed_lender_return_by)",
         "load_demo: step 63 (build_staff_names)",
-        f"load_demo: step {ALL} (load_staff_names)",
+        "load_demo: step 64 (load_staff_names)",
+        "load_demo: step 65 (seed_packet_signoffs)",
+        f"load_demo: step {ALL} (seed_reconciliation_review)",
     ]
     assert lines[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
@@ -413,7 +421,10 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
     # second creates the agent, proposes and logs: three commands. The
     # four steps of the close desk execute after them, the two of the
     # vendors' records after those, the one of the questionnaire with a
-    # return-by day after those, and the two of the staff's names last.
+    # return-by day after those, the two of the staff's names after it,
+    # and the two of who checked and what was sent last: three commands
+    # more, the packet of the first association's February recorded as
+    # given, its review as ratified, and one reconciliation as reviewed.
     ran = load_demo(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
@@ -424,6 +435,7 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
         + vendor_record_commands(folder)
         + RETURN_BY
         + names
+        + 3
     )
     set_company(company_id)
     (draft,) = BoardReportDraft.objects.select_related("period")
