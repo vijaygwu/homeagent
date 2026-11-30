@@ -2,6 +2,7 @@
 registers the four there are."""
 
 import datetime
+from importlib import import_module
 from uuid import UUID
 
 from actions.actor import CommandContext
@@ -24,3 +25,8 @@ def utc_day(moment: datetime.datetime) -> datetime.date:
     """The UTC day of a stored time: the day a page shows for the time a
     packet was made and a sheet was finalized."""
     return moment.astimezone(datetime.UTC).date()
+
+
+# Imported after the two helpers, which the command modules take from here.
+for _module in ("review_bank_reconciliation",):
+    import_module(f"{__name__}.{_module}")
