@@ -190,6 +190,12 @@ def expected_counts(world: Json) -> dict[str, int]:
         # The loader gives no bill a due day: every bill of the world is
         # due by the default terms.
         "vendor_bill_due_day": 0,
+        # The loader records no review, no packet given or ratified and no
+        # answer sheet sent: each is a person's word.
+        "reconciliation_review": 0,
+        "packet_delivery": 0,
+        "packet_ratification": 0,
+        "answer_sheet_delivery": 0,
     }
 
 
