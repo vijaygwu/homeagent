@@ -5439,6 +5439,49 @@
         "title": "Command_set_spend_cap_Response",
         "type": "object"
       },
+      "Command_set_staff_name_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetStaffNamePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_staff_name_Body",
+        "type": "object"
+      },
+      "Command_set_staff_name_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetStaffNameResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_staff_name_Response",
+        "type": "object"
+      },
       "Command_set_up_ledger_Body": {
         "properties": {
           "idempotency_key": {
@@ -12079,6 +12122,59 @@
         "title": "SetSpendCapResult",
         "type": "object"
       },
+      "SetStaffNamePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "name"
+        ],
+        "title": "SetStaffNamePayload",
+        "type": "object"
+      },
+      "SetStaffNameResult": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "name"
+        ],
+        "title": "SetStaffNameResult",
+        "type": "object"
+      },
       "SetUpLedgerPayload": {
         "additionalProperties": false,
         "properties": {
@@ -12281,11 +12377,25 @@
         "title": "SheetSectionSourceOut",
         "type": "object"
       },
-      "StaffUserOut": {
+      "StaffListOut": {
         "properties": {
-          "company": {
-            "$ref": "#/components/schemas/CompanyOut"
-          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffMemberOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "StaffListOut",
+        "type": "object"
+      },
+      "StaffMemberOut": {
+        "description": "One of the company's staff who can sign in.",
+        "properties": {
           "email": {
             "title": "Email",
             "type": "string"
@@ -12294,6 +12404,21 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "role": {
             "enum": [
@@ -12309,6 +12434,58 @@
         "required": [
           "id",
           "email",
+          "name",
+          "label",
+          "role"
+        ],
+        "title": "StaffMemberOut",
+        "type": "object"
+      },
+      "StaffUserOut": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/CompanyOut"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "manager",
+              "accountant",
+              "read_only"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "label",
           "role",
           "company"
         ],
@@ -12562,6 +12739,17 @@
               }
             ],
             "title": "Name"
+          },
+          "name_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Set"
           },
           "period": {
             "anyOf": [
@@ -20078,6 +20266,91 @@
         "summary": "Command Set Spend Cap"
       }
     },
+    "/api/commands/set_staff_name": {
+      "post": {
+        "description": "Run the set_staff_name command as the signed-in staff user.",
+        "operationId": "command_set_staff_name",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_staff_name_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_staff_name_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Staff Name"
+      }
+    },
     "/api/commands/set_up_ledger": {
       "post": {
         "description": "Run the set_up_ledger command as the signed-in staff user.",
@@ -21084,6 +21357,31 @@
           }
         ],
         "summary": "List Proposals"
+      }
+    },
+    "/api/staff": {
+      "get": {
+        "description": "The company's staff who can sign in, for the Staff page. It needs a\nstaff session and no role, as GET /api/me does, and it writes\nnothing. It is not paged: a company has tens of staff.",
+        "operationId": "accounts_api_list_staff",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Staff"
       }
     },
     "/api/vendors": {

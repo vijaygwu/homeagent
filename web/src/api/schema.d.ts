@@ -1626,6 +1626,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/set_staff_name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Set Staff Name
+         * @description Run the set_staff_name command as the signed-in staff user.
+         */
+        post: operations["command_set_staff_name"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/set_up_ledger": {
         parameters: {
             query?: never;
@@ -2003,6 +2023,28 @@ export interface paths {
          * @description The company's proposals, newest first, one page at a time.
          */
         get: operations["actions_api_list_proposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff
+         * @description The company's staff who can sign in, for the Staff page. It needs a
+         *     staff session and no role, as GET /api/me does, and it writes
+         *     nothing. It is not paged: a company has tens of staff.
+         */
+        get: operations["accounts_api_list_staff"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4380,6 +4422,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["SetSpendCapResult"];
+        };
+        /** Command_set_staff_name_Body */
+        Command_set_staff_name_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["SetStaffNamePayload"];
+        };
+        /** Command_set_staff_name_Response */
+        Command_set_staff_name_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["SetStaffNameResult"];
         };
         /** Command_set_up_ledger_Body */
         Command_set_up_ledger_Body: {
@@ -7072,6 +7134,26 @@ export interface components {
             /** Cap Cents */
             cap_cents: number;
         };
+        /** SetStaffNamePayload */
+        SetStaffNamePayload: {
+            /** Name */
+            name: string | null;
+            /**
+             * Staff User Id
+             * Format: uuid
+             */
+            staff_user_id: string;
+        };
+        /** SetStaffNameResult */
+        SetStaffNameResult: {
+            /** Name */
+            name: string | null;
+            /**
+             * Staff User Id
+             * Format: uuid
+             */
+            staff_user_id: string;
+        };
         /** SetUpLedgerPayload */
         SetUpLedgerPayload: {
             /**
@@ -7163,6 +7245,33 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** StaffListOut */
+        StaffListOut: {
+            /** Items */
+            items: components["schemas"]["StaffMemberOut"][];
+        };
+        /**
+         * StaffMemberOut
+         * @description One of the company's staff who can sign in.
+         */
+        StaffMemberOut: {
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "read_only";
+        };
         /** StaffUserOut */
         StaffUserOut: {
             company: components["schemas"]["CompanyOut"];
@@ -7173,6 +7282,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string | null;
             /**
              * Role
              * @enum {string}
@@ -7251,6 +7364,8 @@ export interface components {
             kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command";
             /** Name */
             name: string | null;
+            /** Name Set */
+            name_set?: string | null;
             /** Period */
             period: string | null;
             target: components["schemas"]["ThingTargetOut"] | null;
@@ -12126,6 +12241,75 @@ export interface operations {
             };
         };
     };
+    command_set_staff_name: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_set_staff_name_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_set_staff_name_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_set_up_ledger: {
         parameters: {
             query?: never;
@@ -12781,6 +12965,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+        };
+    };
+    accounts_api_list_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffListOut"];
                 };
             };
         };
