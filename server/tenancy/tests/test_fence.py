@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 49 commands per company: each leaves a stored
+    # Child 2. The fixture runs 52 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -56,12 +56,17 @@ FENCED_TABLES = {
     # fixture's last: `record_vendor_tax_form`, `record_vendor_insurance`
     # and `record_vendor_license`, each with a stored result and an audit
     # entry. `main` had 46 and 48 before them.
+    # The inbox's next step added the 50th, the 51st and the 52nd, the
+    # fixture's last: `receive_invoice_email` for a second email,
+    # `mark_emails_different` for the two and `mark_email_set_aside` for
+    # the second, each with a stored result and an audit entry. `main` had
+    # 49 and 51 before them.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 49),
-    "audit_entry": ("company_id", 51),
+    "command_result": ("company_id", 52),
+    "audit_entry": ("company_id", 54),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -105,8 +110,9 @@ FENCED_TABLES = {
     "bank_reconciliation": ("company_id", 1),
     # M4 agent 1. Two more commands: one email is taken in, and the coding
     # of it by the fixture's agent is logged. It needs a person, so no
-    # proposal comes of it.
-    "inbound_email": ("company_id", 1),
+    # proposal comes of it. The inbox's next step takes in a second email,
+    # which has no coding, so the company holds two emails and one coding.
+    "inbound_email": ("company_id", 2),
     "invoice_coding": ("company_id", 1),
     # M3 piece 1. One more command, and one use of a link: the first person
     # is invited to the owner portal by the admin and sets a password, so
@@ -153,6 +159,11 @@ FENCED_TABLES = {
     "vendor_tax_form": ("company_id", 1),
     "vendor_insurance_certificate": ("company_id", 1),
     "vendor_license": ("company_id", 1),
+    # The inbox's next step. Three more commands, the fixture's last: a
+    # second email is taken in, the admin calls it and the first different
+    # invoices, and sets the second aside.
+    "email_handling": ("company_id", 1),
+    "different_invoices": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -268,6 +279,16 @@ SAME_COMPANY_REFERENCES = {
     ("vendor_tax_form", "vendor_id", "vendor"),
     ("vendor_insurance_certificate", "vendor_id", "vendor"),
     ("vendor_license", "vendor_id", "vendor"),
+    # The inbox's next step: every reference its two tables make. What a
+    # person did with an email names the email, the bill where one was
+    # recorded by hand, and the person; a pair that was called different
+    # names its two emails and the person.
+    ("email_handling", "email_id", "inbound_email"),
+    ("email_handling", "bill_id", "vendor_bill"),
+    ("email_handling", "staff_user_id", "staff_user"),
+    ("different_invoices", "first_email_id", "inbound_email"),
+    ("different_invoices", "second_email_id", "inbound_email"),
+    ("different_invoices", "staff_user_id", "staff_user"),
 }
 
 

@@ -210,8 +210,10 @@ test("Today leads with what waits, and each thing opens in one press", async ({
   );
   const marked = main.locator("table.emails tr.chosen");
   await expect(marked).toHaveCount(1);
-  await expect(marked.getByRole("link")).toHaveText(subject);
-  await expect(marked.getByRole("link")).toHaveAttribute(
+  // The subject's link, `a.row-link`: a row can hold a second link, in
+  // its mark of a possible duplicate.
+  await expect(marked.locator("a.row-link")).toHaveText(subject);
+  await expect(marked.locator("a.row-link")).toHaveAttribute(
     "aria-current",
     "page",
   );

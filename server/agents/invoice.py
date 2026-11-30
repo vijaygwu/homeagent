@@ -36,6 +36,7 @@ from django.db.models import Exists, OuterRef
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent, AutonomySetting
+from agents import handling
 from agents.model import (
     CURRENT_PROMPT,
     AccountEntry,
@@ -51,7 +52,12 @@ from agents.model import (
     Prompt,
     VendorEntry,
 )
-from agents.models import MAX_REASON_LENGTH, InboundEmail, InvoiceCoding
+from agents.models import (
+    MAX_REASON_LENGTH,
+    EmailHandling,
+    InboundEmail,
+    InvoiceCoding,
+)
 from ledger.chart import ACCOUNTS
 from ledger.models import Account
 from tenancy.context import set_company
@@ -549,17 +555,33 @@ def _propose(checked: CheckedCoding, agent: Agent, email_id: UUID) -> str | Need
 
 
 def uncoded_email_ids(company_id: UUID, limit: int | None = None) -> list[UUID]:
-    """The company's emails that have no coding, oldest first."""
+    """The company's emails the runner takes up, oldest first: those that
+    have no coding, that no person has finished, and under whose key no
+    bill stands that a person recorded by hand
+    (docs/specs/i2-a-next-step-in-the-inbox.md). An email a person set
+    aside or recorded by hand is not coded, and neither is one whose bill a
+    person recorded and which does not name that bill yet: approving a
+    coding of it could record a second bill of the one email.
+
+    The condition of the status is written here and not asked of
+    `agents/api.py`, which imports this module; a test holds the choice to
+    the emails the one rule calls `new`, less those with a bill under
+    their key. The limit counts what is left: the emails with no coding
+    and no handling are taken oldest first, those with a bill under their
+    key are dropped, and the rest is cut at the limit."""
     with transaction.atomic():
         set_company(company_id)
-        emails = (
+        emails = list(
             InboundEmail.objects.filter(
-                ~Exists(InvoiceCoding.objects.filter(email_id=OuterRef("pk")))
+                ~Exists(InvoiceCoding.objects.filter(email_id=OuterRef("pk"))),
+                ~Exists(EmailHandling.objects.filter(email_id=OuterRef("pk"))),
             )
             .order_by("created_at", "id")
             .values_list("id", flat=True)
         )
-        return list(emails if limit is None else emails[:limit])
+        recorded = handling.bills_under_keys(emails)
+        left = [email_id for email_id in emails if email_id not in recorded]
+        return left if limit is None else left[:limit]
 
 
 def coding_outcomes(company_id: UUID, email_ids: list[UUID]) -> list[str | None]:

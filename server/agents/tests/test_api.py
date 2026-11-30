@@ -79,16 +79,19 @@ def test_the_list_shows_each_email_with_its_status(inbox: Inbox) -> None:
     client = inbox.world.client("admin")
     page = listed(client)
     assert page["next_cursor"] is None
+    # The fixture's second email, which the admin set aside, is newer than
+    # its first, so it stands before it.
     assert [item["id"] for item in page["items"]] == [
         str(emails[status])
         for status in ("rejected", "approved", "needs_person", "proposed", "new")
-    ] + [str(fixture_email)]
+    ] + [str(inbox.world.company.set_aside_email_id), str(fixture_email)]
     assert [item["status"] for item in page["items"]] == [
         "rejected",
         "approved",
         "needs_person",
         "proposed",
         "new",
+        "set_aside",
         "needs_person",
     ]
     assert page["items"][3] == {
@@ -103,6 +106,8 @@ def test_the_list_shows_each_email_with_its_status(inbox: Inbox) -> None:
         "vendor": {"id": str(inbox.vendor_id), "name": "Greenway Lawn Care"},
         "amount_cents": 125_000,
         "reason": None,
+        # No other email has its sender and its invoice number.
+        "possible_duplicates": [],
     }
     for status in STATUSES:
         items = listed(client, status=status)["items"]
@@ -124,8 +129,10 @@ def test_the_list_is_paged_newest_first(inbox: Inbox) -> None:
     """Paging over the list with a limit returns every email once, newest
     first, with a cursor until the last page; with a filter as without."""
     taken = [inbox.take_in() for _ in range(7)]
+    # The fixture's two come last, its second email before its first.
     newest_first = [str(email_id) for email_id in reversed(taken)] + [
-        str(inbox.world.company.email_id)
+        str(inbox.world.company.set_aside_email_id),
+        str(inbox.world.company.email_id),
     ]
     client = inbox.world.client("read_only")
     seen: list[str] = []
@@ -177,6 +184,13 @@ def test_one_email_is_shown_with_its_coding(inbox: Inbox) -> None:
         "body": new["body"],
         "status": "new",
         "coding": None,
+        # The key of the bill a person may record from it by hand; and
+        # nothing a person did, no bill under that key and no possible
+        # duplicate.
+        "bill_key": f"invoice-inbox:bill:{emails['new']}",
+        "handling": None,
+        "unlinked_bill": None,
+        "duplicate_details": [],
     }
     assert new["body"].startswith(f"Bill to: {inbox.association_name}\nInvoice number")
 
@@ -253,7 +267,7 @@ def test_who_may_read_the_inbox(inbox: Inbox, api_client: ApiClient) -> None:
     emails = one_of_each(inbox)
     for role in ("admin", "manager", "accountant", "read_only"):
         client = inbox.world.client(role)
-        assert len(listed(client)["items"]) == 6, role
+        assert len(listed(client)["items"]) == 7, role
         for email_id in emails.values():
             assert client.get(f"{LIST}/{email_id}").status_code == 200, role
     assert api_client.get(LIST).status_code == 401
@@ -272,7 +286,10 @@ def test_another_companys_emails_are_not_shown(two_companies: TwoCompanies) -> N
     a, b = two_companies.a, two_companies.b
     client = ApiClient()
     assert client.login(a.admin_email).status_code == 200
-    assert [item["id"] for item in listed(client)["items"]] == [str(a.email_id)]
+    assert [item["id"] for item in listed(client)["items"]] == [
+        str(a.set_aside_email_id),
+        str(a.email_id),
+    ]
     assert client.get(f"{LIST}/{a.email_id}").status_code == 200
     other = client.get(f"{LIST}/{b.email_id}")
     assert (other.status_code, other.json()) == (404, {"detail": "not found"})
@@ -310,11 +327,13 @@ def test_waiting_lists_the_emails_that_are_not_finished(inbox: Inbox) -> None:
     status; an email is under none or under two of `waiting`, `approved`
     and `rejected`; a page of one loses an email or gives one twice; or no
     status no longer lists every email;
-    no_claim=six emails, one in each of the five states and the fixture's;
-    the stand-in model codes them.
+    no_claim=seven emails, one in each of the five states and the
+    fixture's two, the second of which a person set aside; the stand-in
+    model codes them.
     """
     emails = one_of_each(inbox)
     fixture_email = str(inbox.world.company.email_id)
+    set_aside_email = str(inbox.world.company.set_aside_email_id)
     client = inbox.world.client("read_only")
 
     waiting = listed(client, status="waiting")
@@ -337,6 +356,7 @@ def test_waiting_lists_the_emails_that_are_not_finished(inbox: Inbox) -> None:
         "vendor": {"id": str(inbox.vendor_id), "name": "Greenway Lawn Care"},
         "amount_cents": 125_000,
         "reason": None,
+        "possible_duplicates": [],
     }
     # Exactly the emails the three statuses list.
     of_three = [
@@ -346,28 +366,40 @@ def test_waiting_lists_the_emails_that_are_not_finished(inbox: Inbox) -> None:
     ]
     assert len(of_three) == 4
     assert {item["id"] for item in waiting["items"]} == set(of_three)
-    # Every email is under `waiting`, `approved` or `rejected`, and under
-    # one of the three only.
+    # Every email is under `waiting`, `approved`, `rejected`,
+    # `recorded_by_hand` or `set_aside`, and under one of the five only.
     everything = [item["id"] for item in listed(client)["items"]]
-    assert len(everything) == 6
+    assert len(everything) == 7
     under = {
         name: [item["id"] for item in listed(client, status=name)["items"]]
-        for name in ("waiting", "approved", "rejected")
+        for name in (
+            "waiting",
+            "approved",
+            "rejected",
+            "recorded_by_hand",
+            "set_aside",
+        )
     }
     assert under["approved"] == [str(emails["approved"])]
     assert under["rejected"] == [str(emails["rejected"])]
+    assert under["recorded_by_hand"] == []
+    # The fixture's second email, which a person set aside.
+    assert under["set_aside"] == [set_aside_email]
     for email_id in everything:
         assert [name for name, ids in under.items() if email_id in ids] in (
             ["waiting"],
             ["approved"],
             ["rejected"],
+            ["recorded_by_hand"],
+            ["set_aside"],
         ), email_id
     # With one email to a page the cursor gives each once, in that order.
     assert _paged(client, status="waiting") == [item["id"] for item in waiting["items"]]
     assert _paged(client) == everything
     # No status still lists every email, the finished ones among them.
     assert set(everything) == {str(email_id) for email_id in emails.values()} | {
-        fixture_email
+        fixture_email,
+        set_aside_email,
     }
     # The value is `waiting` and no other spelling of it.
     for query in ({"status": "Waiting"}, {"status": "open"}, {"status": "all"}):
@@ -477,7 +509,8 @@ def test_a_row_of_the_list_holds_what_the_agent_found_or_why_it_stopped(
     proposed emails of two vendors and two amounts a row holds the
     other's; the same fails under `status=waiting`; or the four follow
     the status the list writes and not the coding's rows;
-    no_claim=seven emails, coded by the stand-in; the status is replaced
+    no_claim=eight emails, coded by the stand-in but for the fixture's
+    second, which a person set aside; the status is replaced
     by a function that answers `rejected` for every email, as
     server/work/tests/test_one_rule.py replaces it.
     """
@@ -505,7 +538,7 @@ def test_a_row_of_the_list_holds_what_the_agent_found_or_why_it_stopped(
 
     rows = {item["id"]: item for item in listed(client)["items"]}
 
-    assert len(rows) == 7
+    assert len(rows) == 8
     # Each row is what the reading of that one email gives.
     for email_id in (*emails.values(), other, fixture_email):
         assert _four(rows[str(email_id)]) == _of_one_email(client, email_id), email_id
@@ -563,7 +596,7 @@ def test_a_row_of_the_list_holds_what_the_agent_found_or_why_it_stopped(
     # status answered `rejected` for every email, the new email still holds
     # four nulls and the one that needs a person its reason alone.
     monkeypatch.setattr(
-        agents_api, "email_status", lambda outcome, proposal: "rejected"
+        agents_api, "email_status", lambda handling, outcome, proposal: "rejected"
     )
     renamed = {item["id"]: item for item in listed(client)["items"]}
     assert {item["status"] for item in renamed.values()} == {"rejected"}

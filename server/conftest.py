@@ -228,6 +228,10 @@ class CompanyData:
     tax_form_id: UUID
     certificate_id: UUID
     license_id: UUID
+    # The second email of the invoice inbox, from the first one's sender
+    # with the first one's body: the admin called the two different
+    # invoices and set this one aside as sent to the wrong company.
+    set_aside_email_id: UUID
 
 
 @dataclass(frozen=True)
@@ -773,6 +777,42 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         },
         admin,
     )["license_id"]
+    # The inbox's next step. Three more commands, the fixture's last, as
+    # the admin, so that both of its tables hold a row: a second email,
+    # from the first one's sender with the first one's body, which the
+    # rule of a possible duplicate gives as a pair of the first; the admin
+    # calls the two different invoices; and sets the second aside. So the
+    # first email reads as it read, needs a person and has no mark, and
+    # the second is finished.
+    set_aside_email_id = executed(
+        "receive_invoice_email",
+        {
+            "source_key": f"{prefix}:fixture:2",
+            "received_date": "2025-03-02",
+            "from_address": f"{prefix} Landscaping <billing@example.com>",
+            "subject": f"Second notice: Invoice {prefix}-0002",
+            "body": (
+                "Bill to: Property Manager\n"
+                f"Invoice number: {prefix}-0002\n"
+                "Invoice date: 2025-03-01\n"
+                "\n"
+                f"{prefix} mowing, February\n"
+                "\n"
+                "Amount due: $300.00"
+            ),
+        },
+        admin,
+    )["email_id"]
+    executed(
+        "mark_emails_different",
+        {"email_id": email_id, "other_email_id": set_aside_email_id},
+        admin,
+    )
+    executed(
+        "mark_email_set_aside",
+        {"email_id": set_aside_email_id, "reason": "wrong_company", "note": None},
+        admin,
+    )
     return CompanyData(
         id=company_id,
         name=name,
@@ -801,6 +841,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         tax_form_id=UUID(tax_form_id),
         certificate_id=UUID(certificate_id),
         license_id=UUID(license_id),
+        set_aside_email_id=UUID(set_aside_email_id),
     )
 
 
@@ -888,6 +929,19 @@ def two_companies(db: None) -> TwoCompanies:
     admin as the fixture's last three commands. So each company holds one
     row of each of the three tables, and its vendor is not in good standing
     on any day from 2025-12-01 on.
+
+    Since the inbox's next step each company's inbox holds a second email,
+    taken in by the admin under the source key `<prefix>:fixture:2`,
+    received 2025-03-02, from the first one's sender, with the subject
+    "Second notice: Invoice <prefix>-0002" and the first one's body, so
+    that the rule of a possible duplicate gives the two as a pair. The
+    admin called the two different invoices and set the second aside as
+    sent to the wrong company: the fixture's last three commands, 52 in
+    all, which leave 54 audit entries. So each company holds two emails,
+    one row of `email_handling` and one of `different_invoices`; the first
+    email still needs a person and has no mark, and the second is
+    finished, has no coding and is newer, so it stands before the first in
+    the list.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

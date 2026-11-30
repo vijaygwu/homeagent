@@ -29,16 +29,23 @@ reason a person must write it.
 The close agent has one table as well, with the same fence, triggers and
 grants: what it made of an association's earliest open month, the steps
 that close it, each proposed, or the reason a person must look first.
+
+The inbox's next step has two tables, made by the app's sixth migration
+with the same fence, triggers and grants: what a person did with one
+email, and that a person called two emails different invoices
+(docs/specs/i2-a-next-step-in-the-inbox.md). An email's status puts what a
+person did first: `recorded_by_hand` or `set_aside`, by its row of
+`email_handling`, and otherwise what the three lines above give.
 """
 
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import UUID7, Now
 
-from accounts.models import Company
+from accounts.models import Company, StaffUser
 from actions.models import Agent, Proposal
 from audit.models import ACTOR_TYPES
-from ledger.models import Period
+from ledger.models import Period, VendorBill
 from tenancy.models import Association, Unit
 
 # How long each part of an email may be, in characters, after the
@@ -501,5 +508,102 @@ class ClosePreparation(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(number__gte=1), name="close_preparation_number_check"
+            ),
+        )
+
+
+# --- The inbox's next step ------------------------------------------------------
+
+# What a person did with an email: recorded its bill by hand, or set the
+# email aside with nothing recorded in the books.
+HANDLING_KINDS = ["recorded_by_hand", "set_aside"]
+# Why an email was set aside. `other` comes with a few words, the note.
+SET_ASIDE_REASONS = ["not_invoice", "duplicate", "wrong_company", "other"]
+# How long the note of `other` may be, in characters.
+MAX_NOTE_LENGTH = 200
+
+
+class EmailHandling(models.Model):
+    """What a person did with one email: one of the two tables of the
+    inbox's next step, made by the migration `0006_inbox_next_step` with
+    the fence, the triggers and the grants of the agents' other tables
+    (docs/specs/i2-a-next-step-in-the-inbox.md). An email is finished once.
+    Never edited or deleted.
+
+    The same migration holds the checks written in SQL: a bill is named
+    exactly when the kind is `recorded_by_hand`, a reason is given exactly
+    when it is `set_aside`, and a note of 1 to 200 characters exactly when
+    that reason is `other`.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    email = models.ForeignKey(InboundEmail, on_delete=models.PROTECT)
+    # One of HANDLING_KINDS.
+    kind = models.TextField()
+    # Set exactly when the kind is `recorded_by_hand`: the bill that stands
+    # under the email's key. DO_NOTHING, as an approval's reference to its
+    # bill is (ledger/models.py): a bill is never deleted, and it is the
+    # database that refuses, for every role.
+    bill = models.ForeignKey(VendorBill, on_delete=models.DO_NOTHING, null=True)
+    # Set exactly when the kind is `set_aside`: one of SET_ASIDE_REASONS.
+    reason = models.TextField(null=True)
+    # Set exactly when the reason is `other`: 1 to 200 characters.
+    note = models.TextField(null=True)
+    # The person. Never an agent and never the system.
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "email_handling"
+        constraints = (
+            # An email is finished once.
+            models.UniqueConstraint(
+                fields=["company", "email"], name="email_handling_email_uniq"
+            ),
+            # A bill is named by one email. Two rows with no bill stand
+            # apart: a unique key takes two nulls for two values.
+            models.UniqueConstraint(
+                fields=["company", "bill"], name="email_handling_bill_uniq"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=HANDLING_KINDS),
+                name="email_handling_kind_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(reason__isnull=True) | Q(reason__in=SET_ASIDE_REASONS),
+                name="email_handling_reason_check",
+            ),
+        )
+
+
+class DifferentInvoices(models.Model):
+    """A person said that two emails are different invoices: the other
+    table of the inbox's next step, made by the same migration with the
+    same fence, triggers and grants. The first email is the one with the
+    smaller id, as the database compares ids, which a check of that
+    migration holds, so that a pair has one form. Never edited or
+    deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    # The two of a pair name no way back from an email.
+    first_email = models.ForeignKey(
+        InboundEmail, on_delete=models.PROTECT, related_name="+"
+    )
+    second_email = models.ForeignKey(
+        InboundEmail, on_delete=models.PROTECT, related_name="+"
+    )
+    # The person. Never an agent and never the system.
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "different_invoices"
+        constraints = (
+            # A pair is recorded once.
+            models.UniqueConstraint(
+                fields=["company", "first_email", "second_email"],
+                name="different_invoices_pair_uniq",
             ),
         )

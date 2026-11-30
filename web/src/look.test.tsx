@@ -696,6 +696,21 @@ function email(number: number, status: Email["status"]): Email {
     vendor: null,
     amount_cents: null,
     reason: null,
+    possible_duplicates: [],
+  };
+}
+
+/** What an opened email holds of its row, and beside it its key, with
+ * nothing a person did, no bill under the key and no possible duplicate
+ * (docs/specs/i2-a-next-step-in-the-inbox.md). */
+function opened(item: Email) {
+  const { possible_duplicates: _, ...row } = item;
+  return {
+    ...row,
+    bill_key: `invoice-inbox:bill:${item.id}`,
+    handling: null,
+    unlinked_bill: null,
+    duplicate_details: [],
   };
 }
 
@@ -718,7 +733,7 @@ const EMAILS: Email[] = [
 ];
 
 const PROPOSED: EmailDetail = {
-  ...email(2, "proposed"),
+  ...opened(email(2, "proposed")),
   body: BODY,
   coding: {
     outcome: "proposed",
@@ -748,7 +763,7 @@ const PROPOSED: EmailDetail = {
 };
 
 const HANDED: EmailDetail = {
-  ...email(3, "needs_person"),
+  ...opened(email(3, "needs_person")),
   body: "Please pay.",
   coding: {
     outcome: "needs_person",
@@ -759,9 +774,9 @@ const HANDED: EmailDetail = {
   },
 };
 
-// protects=the invoice inbox says what it said before the look, word for word, with no email chosen, with a proposal open and with an email that needs a person open, and since docs/specs/u5-rows-that-name-the-thing.md what that spec gives its rows: the headings "Association", "Vendor" and "Amount", a row's association, vendor and amount, and a reason under a subject;
+// protects=the invoice inbox says what it said before the look, word for word, with no email chosen, with a proposal open and with an email that needs a person open, and since docs/specs/u5-rows-that-name-the-thing.md what that spec gives its rows: the headings "Association", "Vendor" and "Amount", a row's association, vendor and amount, and a reason under a subject; and since docs/specs/i2-a-next-step-in-the-inbox.md what that spec gives it: the two choices "Recorded by hand" and "Set aside" of Status, and under an email that needs a person the buttons "Record the bill by hand" and "Set aside";
 // fails_when=a word, a label or a count is added to, taken from or changed in the page;
-// no_claim=requests are stubbed; the form that rejects a proposal is not opened.
+// no_claim=requests are stubbed; the form that rejects a proposal is not opened, and neither are the form that records a bill by hand and the form that sets an email aside, whose words web/src/pages/InvoiceInboxNextStep.test.tsx holds.
 test("the invoice inbox says what it said before the look", async () => {
   stubFetch({
     ...SESSION,
@@ -784,6 +799,8 @@ test("the invoice inbox says what it said before the look", async () => {
     "Needs a person",
     "Approved",
     "Rejected",
+    "Recorded by hand",
+    "Set aside",
     "All",
     "Received",
     "From",
@@ -885,6 +902,9 @@ test("the invoice inbox says what it said before the look", async () => {
       "Please pay.",
       "Coding",
       "Needs a person: no association is named",
+      // The next step, for the admin: the two buttons.
+      "Record the bill by hand",
+      "Set aside",
     ].join(""),
   );
 });

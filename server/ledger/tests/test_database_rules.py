@@ -343,11 +343,13 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
         # which reference journal_entry, the two tables of child 6, which
         # reference journal_entry and vendor_bill, the matches of child
         # 7, which reference journal_line, and the closed years of child 9,
-        # which reference journal_entry.
+        # which reference journal_entry; and with the inbox's handling,
+        # `email_handling`, which references vendor_bill
+        # (docs/specs/i2-a-next-step-in-the-inbox.md).
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
             "owner_application, vendor_bill, vendor_bill_approval, vendor_payment, "
-            "bank_match, ledger_fiscal_year_close"
+            "bank_match, ledger_fiscal_year_close, email_handling"
         ),
         "TRUNCATE journal_entry CASCADE",
         "TRUNCATE ledger_period CASCADE",

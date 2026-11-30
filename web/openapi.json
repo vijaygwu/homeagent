@@ -340,7 +340,9 @@
               "rejected",
               "drafted",
               "finalized",
-              "pending"
+              "pending",
+              "recorded_by_hand",
+              "set_aside"
             ],
             "title": "Outcome",
             "type": "string"
@@ -472,7 +474,9 @@
               "rejected",
               "drafted",
               "finalized",
-              "pending"
+              "pending",
+              "recorded_by_hand",
+              "set_aside"
             ],
             "title": "Outcome",
             "type": "string"
@@ -1687,6 +1691,155 @@
           }
         },
         "title": "BillListParams",
+        "type": "object"
+      },
+      "BillOptionAccountOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "BillOptionAccountOut",
+        "type": "object"
+      },
+      "BillOptionAssociationOut": {
+        "properties": {
+          "funds": {
+            "items": {
+              "$ref": "#/components/schemas/BillOptionFundOut"
+            },
+            "title": "Funds",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "funds"
+        ],
+        "title": "BillOptionAssociationOut",
+        "type": "object"
+      },
+      "BillOptionFundOut": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BillOptionAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "accounts"
+        ],
+        "title": "BillOptionFundOut",
+        "type": "object"
+      },
+      "BillOptionVendorOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorStandingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "standing"
+        ],
+        "title": "BillOptionVendorOut",
+        "type": "object"
+      },
+      "BillOptionsOut": {
+        "properties": {
+          "associations": {
+            "items": {
+              "$ref": "#/components/schemas/BillOptionAssociationOut"
+            },
+            "title": "Associations",
+            "type": "array"
+          },
+          "vendors": {
+            "items": {
+              "$ref": "#/components/schemas/BillOptionVendorOut"
+            },
+            "title": "Vendors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "associations",
+          "vendors"
+        ],
+        "title": "BillOptionsOut",
+        "type": "object"
+      },
+      "BillOptionsParams": {
+        "properties": {
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "title": "BillOptionsParams",
         "type": "object"
       },
       "BillOut": {
@@ -4125,6 +4278,135 @@
         "title": "Command_make_board_packet_Response",
         "type": "object"
       },
+      "Command_mark_email_recorded_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MarkEmailRecordedPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_mark_email_recorded_Body",
+        "type": "object"
+      },
+      "Command_mark_email_recorded_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MarkEmailRecordedResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_mark_email_recorded_Response",
+        "type": "object"
+      },
+      "Command_mark_email_set_aside_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MarkEmailSetAsidePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_mark_email_set_aside_Body",
+        "type": "object"
+      },
+      "Command_mark_email_set_aside_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MarkEmailSetAsideResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_mark_email_set_aside_Response",
+        "type": "object"
+      },
+      "Command_mark_emails_different_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MarkEmailsDifferentPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_mark_emails_different_Body",
+        "type": "object"
+      },
+      "Command_mark_emails_different_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MarkEmailsDifferentResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_mark_emails_different_Response",
+        "type": "object"
+      },
       "Command_match_bank_line_Body": {
         "properties": {
           "idempotency_key": {
@@ -6018,6 +6300,30 @@
         "title": "DraftSectionSourceOut",
         "type": "object"
       },
+      "DuplicateDetailOut": {
+        "description": "A possible duplicate of an opened email, and the bill it led to.",
+        "properties": {
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceBillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "$ref": "#/components/schemas/PossibleDuplicateOut"
+          }
+        },
+        "required": [
+          "email",
+          "bill"
+        ],
+        "title": "DuplicateDetailOut",
+        "type": "object"
+      },
       "EntryListParams": {
         "properties": {
           "cursor": {
@@ -6783,6 +7089,58 @@
         "title": "InviteOwnerResult",
         "type": "object"
       },
+      "InvoiceBillOut": {
+        "description": "A bill an email led to, as the ledger holds it, with its rows\nturned into names. It carries no state and no standing: a bill's state\nhas one rule in the ledger, and the inbox shows none.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/InvoiceCodedOut"
+          },
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "association": {
+            "$ref": "#/components/schemas/InvoiceNamedOut"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fund": {
+            "$ref": "#/components/schemas/InvoiceCodedOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_date": {
+            "format": "date",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "vendor": {
+            "$ref": "#/components/schemas/InvoiceNamedOut"
+          }
+        },
+        "required": [
+          "id",
+          "association",
+          "vendor",
+          "account",
+          "fund",
+          "invoice_number",
+          "invoice_date",
+          "amount_cents",
+          "description"
+        ],
+        "title": "InvoiceBillOut",
+        "type": "object"
+      },
       "InvoiceCodedOut": {
         "description": "An account or a fund, by code and name.",
         "properties": {
@@ -6854,6 +7212,10 @@
       },
       "InvoiceEmailDetailOut": {
         "properties": {
+          "bill_key": {
+            "title": "Bill Key",
+            "type": "string"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -6868,9 +7230,26 @@
               }
             ]
           },
+          "duplicate_details": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateDetailOut"
+            },
+            "title": "Duplicate Details",
+            "type": "array"
+          },
           "from_address": {
             "title": "From Address",
             "type": "string"
+          },
+          "handling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceHandlingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -6888,7 +7267,9 @@
               "proposed",
               "needs_person",
               "approved",
-              "rejected"
+              "rejected",
+              "recorded_by_hand",
+              "set_aside"
             ],
             "title": "Status",
             "type": "string"
@@ -6896,6 +7277,16 @@
           "subject": {
             "title": "Subject",
             "type": "string"
+          },
+          "unlinked_bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceBillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6905,7 +7296,11 @@
           "subject",
           "body",
           "status",
-          "coding"
+          "coding",
+          "bill_key",
+          "handling",
+          "unlinked_bill",
+          "duplicate_details"
         ],
         "title": "InvoiceEmailDetailOut",
         "type": "object"
@@ -6939,6 +7334,8 @@
                   "needs_person",
                   "approved",
                   "rejected",
+                  "recorded_by_hand",
+                  "set_aside",
                   "waiting"
                 ],
                 "type": "string"
@@ -6985,6 +7382,13 @@
             "title": "Id",
             "type": "string"
           },
+          "possible_duplicates": {
+            "items": {
+              "$ref": "#/components/schemas/PossibleDuplicateOut"
+            },
+            "title": "Possible Duplicates",
+            "type": "array"
+          },
           "reason": {
             "anyOf": [
               {
@@ -7007,7 +7411,9 @@
               "proposed",
               "needs_person",
               "approved",
-              "rejected"
+              "rejected",
+              "recorded_by_hand",
+              "set_aside"
             ],
             "title": "Status",
             "type": "string"
@@ -7036,7 +7442,8 @@
           "association",
           "vendor",
           "amount_cents",
-          "reason"
+          "reason",
+          "possible_duplicates"
         ],
         "title": "InvoiceEmailOut",
         "type": "object"
@@ -7067,6 +7474,75 @@
           "next_cursor"
         ],
         "title": "InvoiceEmailPage",
+        "type": "object"
+      },
+      "InvoiceHandlingOut": {
+        "description": "What a person did with an email: its row of `email_handling`.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceBillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recorded_by_hand",
+              "set_aside"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_invoice",
+                  "duplicate",
+                  "wrong_company",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "note",
+          "by",
+          "at",
+          "bill"
+        ],
+        "title": "InvoiceHandlingOut",
         "type": "object"
       },
       "InvoiceNamedOut": {
@@ -7766,6 +8242,129 @@
           "version"
         ],
         "title": "MakeBoardPacketResult",
+        "type": "object"
+      },
+      "MarkEmailRecordedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id"
+        ],
+        "title": "MarkEmailRecordedPayload",
+        "type": "object"
+      },
+      "MarkEmailRecordedResult": {
+        "properties": {
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          },
+          "handling_id": {
+            "format": "uuid",
+            "title": "Handling Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handling_id",
+          "bill_id"
+        ],
+        "title": "MarkEmailRecordedResult",
+        "type": "object"
+      },
+      "MarkEmailSetAsidePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "enum": [
+              "not_invoice",
+              "duplicate",
+              "wrong_company",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id",
+          "reason"
+        ],
+        "title": "MarkEmailSetAsidePayload",
+        "type": "object"
+      },
+      "MarkEmailSetAsideResult": {
+        "properties": {
+          "handling_id": {
+            "format": "uuid",
+            "title": "Handling Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handling_id"
+        ],
+        "title": "MarkEmailSetAsideResult",
+        "type": "object"
+      },
+      "MarkEmailsDifferentPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "other_email_id": {
+            "format": "uuid",
+            "title": "Other Email Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id",
+          "other_email_id"
+        ],
+        "title": "MarkEmailsDifferentPayload",
+        "type": "object"
+      },
+      "MarkEmailsDifferentResult": {
+        "properties": {
+          "different_invoices_id": {
+            "format": "uuid",
+            "title": "Different Invoices Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "different_invoices_id"
+        ],
+        "title": "MarkEmailsDifferentResult",
         "type": "object"
       },
       "MatchBankLinePayload": {
@@ -8994,6 +9593,46 @@
           "items"
         ],
         "title": "PortalUnitsOut",
+        "type": "object"
+      },
+      "PossibleDuplicateOut": {
+        "description": "Another email of the company that the one rule of\n`agents/duplicates.py` gives as a pair of this one: the same sender's\naddress and the same invoice number. The rule finds that two things\nare equal, and does not say that the two are one invoice.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "proposed",
+              "needs_person",
+              "approved",
+              "rejected",
+              "recorded_by_hand",
+              "set_aside"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "received_date",
+          "subject",
+          "status"
+        ],
+        "title": "PossibleDuplicateOut",
         "type": "object"
       },
       "PostJournalEntryLinePayload": {
@@ -11051,6 +11690,8 @@
               "read_invoice",
               "propose_bill",
               "code_invoice",
+              "record_by_hand",
+              "set_email_aside",
               "read_questions",
               "read_figures",
               "draft_answers",
@@ -15343,6 +15984,49 @@
         "summary": "Reconciliation"
       }
     },
+    "/api/bill-options": {
+      "get": {
+        "description": "What the form that records an email's bill by hand offers: the\nassociations that have an expense account, by name and then id, each\nwith its funds in the order of their codes and each fund's expense\naccounts in the order of their codes; and the active vendors, by name\nand then id. An association with no ledger is not among them: the\nledger's command would refuse it. It is not paged.\n\nWith `on`, each vendor carries its standing on that day, by the one\nrule of `vendors/standing.py`: it warns and blocks nothing. The\nreading reads no date of today, writes nothing, and asks the database\ntwo times, or three with a day, whatever the number of associations\nand vendors.",
+        "operationId": "agents_api_get_bill_options",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOptionsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Get Bill Options"
+      }
+    },
     "/api/board-packets/{board_packet_id}": {
       "get": {
         "description": "One board packet as it was saved: its month, its version and the\nlatest version of that month, its note, who made it and when, and its\ncontent.",
@@ -17097,6 +17781,261 @@
           }
         ],
         "summary": "Command Make Board Packet"
+      }
+    },
+    "/api/commands/mark_email_recorded": {
+      "post": {
+        "description": "Run the mark_email_recorded command as the signed-in staff user.",
+        "operationId": "command_mark_email_recorded",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_mark_email_recorded_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_mark_email_recorded_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Mark Email Recorded"
+      }
+    },
+    "/api/commands/mark_email_set_aside": {
+      "post": {
+        "description": "Run the mark_email_set_aside command as the signed-in staff user.",
+        "operationId": "command_mark_email_set_aside",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_mark_email_set_aside_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_mark_email_set_aside_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Mark Email Set Aside"
+      }
+    },
+    "/api/commands/mark_emails_different": {
+      "post": {
+        "description": "Run the mark_emails_different command as the signed-in staff user.",
+        "operationId": "command_mark_emails_different",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_mark_emails_different_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_mark_emails_different_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Mark Emails Different"
       }
     },
     "/api/commands/match_bank_line": {
@@ -19442,7 +20381,7 @@
     },
     "/api/invoice-emails": {
       "get": {
-        "description": "The company's invoice emails, newest first, one page at a time: all\nof them, those of one status, or with `waiting` those that are not\nfinished. A row holds what the agent found, or why it stopped: both\nare read from the rows, a coding's reason and the payload of the\nproposal a coding names, and never decided by a status.",
+        "description": "The company's invoice emails, newest first, one page at a time: all\nof them, those of one status, or with `waiting` those that are not\nfinished. A row holds what the agent found, or why it stopped, and for\nan email a person recorded by hand what the bill holds: each is read\nfrom the rows, a coding's reason, the payload of the proposal a coding\nnames, a handling and the bill it names, and never decided by a\nstatus. A row also names the email's possible duplicates, by the one\nrule of `agents/duplicates.py`.",
         "operationId": "agents_api_list_invoice_emails",
         "parameters": [
           {
@@ -19458,6 +20397,8 @@
                     "needs_person",
                     "approved",
                     "rejected",
+                    "recorded_by_hand",
+                    "set_aside",
                     "waiting"
                   ],
                   "type": "string"
@@ -19520,7 +20461,7 @@
     },
     "/api/invoice-emails/{email_id}": {
       "get": {
-        "description": "One email and its coding. An email of another company and an id that\nis no email's both answer 404.",
+        "description": "One email with its coding, what a person did with it, the bill that\nstands under its key where the email does not name it yet, and its\npossible duplicates, each with the bill it led to. An email of another\ncompany and an id that is no email's both answer 404. It asks the\ndatabase once more for each possible duplicate, to find that bill.",
         "operationId": "agents_api_get_invoice_email",
         "parameters": [
           {

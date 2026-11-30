@@ -1,0 +1,104 @@
+// Where the inbox's own browser file stands, read from the files
+// themselves (I2-36 of docs/specs/i2-a-next-step-in-the-inbox.md, and its
+// rule 9): the browser files under `web/e2e/` meet an inbox whose two
+// emails need a person, so the file that finishes them must never be among
+// them. It runs alone, last, after every other browser file.
+import { expect, test } from "vitest";
+
+/**
+ * The files of the repository, read from the disk. The tests run in Node,
+ * whose types the screens do not have, so the functions used are described
+ * here, as the close desk's test describes its own. Vitest runs in `web/`.
+ */
+type FileSystem = {
+  readFileSync(path: string, encoding: "utf8"): string;
+  readdirSync(path: string): string[];
+};
+const node = globalThis as unknown as {
+  process: {
+    cwd(): string;
+    getBuiltinModule(name: "node:fs"): FileSystem;
+  };
+};
+const files = node.process.getBuiltinModule("node:fs");
+const WEB = node.process.cwd();
+
+function read(path: string): string {
+  return files.readFileSync(`${WEB}/${path}`, "utf8");
+}
+
+/** A file without its comments. */
+function code(path: string): string {
+  return read(path)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*(\/\/|#).*$/gm, "");
+}
+
+// The three commands of the inbox's next step, and the button that sends
+// the ledger's own command from the form.
+const ISSUES =
+  /mark_email_recorded|mark_email_set_aside|mark_emails_different|Record bill|Set this email aside|Finish this email|Record as different invoices|e2e-inbox/;
+
+// protects=I2-36 and rule 9 of the piece: the browser files that were there meet the inbox they have always met, with two emails that need a person: the first run of `make check` reads `web/e2e/`, where no file issues a command of the inbox's next step, and the inbox's own file runs alone, last, by a config that changes the folder and nothing else;
+// fails_when=the inbox's browser file is put under `web/e2e/`, a file there sends one of the three commands or presses "Record bill", "Set this email aside", "Finish this email" or "Record as different invoices", the folder `web/e2e-inbox/` holds another file or none, `playwright.inbox.config.ts` sets anything but `testDir` or does not take the first config's settings, `make check` does not end with the four lines it had and then the inbox's run, or runs the browser another number of times than three;
+// no_claim=the files are read as text, with their comments: a press written another way would not be seen. That Playwright then runs what they say is `make check`'s own run, whose counts the progress file records.
+test("the inbox's browser file stands outside the first run, and runs alone, last", () => {
+  // The first run reads `e2e`, and nothing there issues a command of the
+  // inbox's next step.
+  expect(code("playwright.config.ts")).toMatch(/\btestDir: "e2e",/);
+  const first = files.readdirSync(`${WEB}/e2e`);
+  expect(first.length).toBeGreaterThan(10);
+  expect(first.filter((name) => /by-hand/i.test(name))).toEqual([]);
+  for (const name of first) {
+    expect(read(`e2e/${name}`), name).not.toMatch(ISSUES);
+  }
+  // The inbox's own folder holds its one file, which does issue them.
+  expect(files.readdirSync(`${WEB}/e2e-inbox`)).toEqual([
+    "inbox-by-hand.spec.ts",
+  ]);
+  const own = read("e2e-inbox/inbox-by-hand.spec.ts");
+  for (const pressed of [
+    "Record bill",
+    "Set this email aside",
+    "mark_email_recorded",
+    "mark_email_set_aside",
+    "record_vendor_invoice",
+  ]) {
+    expect(own, pressed).toContain(pressed);
+  }
+  // And the close desk's folder holds nothing of the inbox.
+  for (const name of files.readdirSync(`${WEB}/e2e-close`)) {
+    expect(read(`e2e-close/${name}`), name).not.toMatch(ISSUES);
+  }
+
+  // The third config is the first with another folder, and nothing else.
+  const third = code("playwright.inbox.config.ts")
+    .trim()
+    .split(/\s*\n\s*/);
+  expect(third).toEqual([
+    'import { defineConfig } from "@playwright/test";',
+    'import base from "./playwright.config";',
+    'export default defineConfig({ ...base, testDir: "e2e-inbox" });',
+  ]);
+
+  // `make check`: the four lines it ended with, and then the inbox's run.
+  const makefile = code("../Makefile");
+  const target = /^check:\n((?:\t.*\n)+)/m.exec(makefile)?.[1] ?? "";
+  const lines = target
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  expect(lines.slice(-5)).toEqual([
+    "$(COMPOSE) --profile e2e run --rm e2e",
+    "scripts/check_close_desk.sh",
+    "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts",
+    "scripts/check_close_desk_closed.sh",
+    "$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts",
+  ]);
+  // Three runs of the browser in all, and the inbox's is the last line.
+  const runs = lines.filter((line) => line.includes("--profile e2e"));
+  expect(runs).toHaveLength(3);
+  expect(lines.at(-1)).toBe(runs.at(-1));
+  // The check sees what it looks for.
+  expect('getByRole("button", { name: "Record bill" })').toMatch(ISSUES);
+});

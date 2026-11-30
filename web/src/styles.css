@@ -1651,6 +1651,145 @@ p.vendor-status + .vendor-figures {
   flex-basis: 100%;
 }
 
+/* --- The inbox's next step, where its agent stops
+   (docs/specs/i2-a-next-step-in-the-inbox.md) ------------------------------ */
+
+/* The form that records a bill by hand: a card of its own beside the
+   email, in the place of the list, and under the email where the two stand
+   one under the other. It is no wider than its column and does not
+   scroll. */
+.inbox-record {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The form's heading: the head of its card. */
+.inbox-record h2 {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* The fields one under the other, each as wide as the card, and under
+   them what the form says and its two buttons. */
+.bill-fields {
+  display: grid;
+  gap: 12px;
+  padding: 16px 22px 20px;
+}
+
+.bill-fields > .status {
+  padding: 0;
+}
+
+/* The chosen vendor's standing: a pill in a line of its own, close under
+   the field it describes. The line takes no room beside the field, so the
+   field keeps its height and the form its width. It has no ground and no
+   colour of its own: the pill inside it has. */
+.vendor-mark {
+  margin: -6px 0 0;
+}
+
+/* The mark of a possible duplicate: two words and a sentence, under a
+   row's subject and under an opened email's head. While its email is not
+   finished it stands on the amber ground, as what a person may want to
+   look at; its link keeps a link's colour. It is no pill: it breaks over
+   lines, and is not fully round. */
+.row-duplicate,
+.duplicate-note {
+  margin: 4px 0 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--amber-tint);
+  font-size: 13px;
+  color: var(--amber-ink);
+  overflow-wrap: anywhere;
+}
+
+.row-duplicate a,
+.duplicate-note a {
+  color: var(--primary);
+}
+
+/* On an email that is finished the mark is quiet, as a reason under a
+   subject is: it has no ground, so in the row of the open email it stands
+   on that row's tint. */
+.row-duplicate.quiet,
+.duplicate-note.quiet {
+  padding: 0;
+  background: none;
+  color: var(--muted);
+}
+
+/* The marks of an opened email, each with its button under it, and the
+   marks the form shows under its heading. */
+.possible-duplicates {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 0 22px 14px;
+}
+
+.possible-duplicates .duplicate-note {
+  margin: 0;
+}
+
+.inbox-record .possible-duplicates {
+  padding: 14px 22px 0;
+}
+
+/* The question before two emails are called different: what it does, and
+   that it cannot be undone, above its two buttons. */
+.confirm-different {
+  display: grid;
+  gap: 8px;
+}
+
+.confirm-different p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* What an email that waits offers, and what a person did with a finished
+   one: a column in line with the pane's head. */
+.next-step,
+.handled {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 14px 22px 16px;
+}
+
+.next-step > p,
+.handled > p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* A bill a person recorded, as names and values: drawn as an email's head
+   is, with no tick before a name. */
+.recorded-bill {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.recorded-bill dt {
+  color: var(--muted);
+}
+
+.recorded-bill dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* --- The owner's home ---------------------------------------------------- */
 
 /* The sentence of the balance, whole and large. */
@@ -3763,5 +3902,15 @@ h1 + .list-note {
     padding-right: 0;
     padding-left: 0;
     border-bottom: 0;
+  }
+
+  /* The card of the form that records a bill by hand is no card on paper,
+     as no card is. Printing the inbox is not designed. */
+  .inbox-record {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 }

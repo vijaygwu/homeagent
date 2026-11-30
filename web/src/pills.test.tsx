@@ -203,8 +203,8 @@ test("a row's button is a button, and the approver's sentence is no pill", async
 });
 
 // protects=an invoice email's status is a pill of the spec's colour in the list and beside it, and a state inside a sentence is not;
-// fails_when=New is not blue, To decide or Needs a person not amber, Approved not green, Rejected not the quiet one, or the sentence that begins "Needs a person:" is drawn as a pill;
-// no_claim=requests are stubbed; the colours are the style sheet's.
+// fails_when=New is not blue, To decide or Needs a person not amber, Approved not green, Rejected not the quiet one, Recorded by hand not green, Set aside not the quiet one, or the sentence that begins "Needs a person:" is drawn as a pill;
+// no_claim=requests are stubbed; the colours are the style sheet's. An email in each of its seven states, the two a person finished each with what the person did in its answer.
 test("an invoice email's status is a pill, in the list and beside it", async () => {
   const email = (number: number, status: Email["status"]): Email => ({
     id: `01960000-0000-7000-8000-0000000000e${number}`,
@@ -216,6 +216,7 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     vendor: null,
     amount_cents: null,
     reason: null,
+    possible_duplicates: [],
   });
   const emails = [
     email(1, "new"),
@@ -223,7 +224,43 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     email(3, "needs_person"),
     email(4, "approved"),
     email(5, "rejected"),
+    email(6, "recorded_by_hand"),
+    email(7, "set_aside"),
   ];
+  // What a person did with the two finished ones, as their reading sends
+  // it: a bill recorded by hand, and a setting aside with its reason.
+  const handled = (item: Email) => {
+    const person = {
+      reason: null,
+      note: null,
+      by: "manager1@example.com",
+      at: "2026-11-27T12:00:00.000000Z",
+      bill: null,
+    };
+    if (item.status === "recorded_by_hand") {
+      return {
+        ...person,
+        kind: "recorded_by_hand",
+        bill: {
+          id: "01960000-0000-7000-8000-0000000000b6",
+          association: ASSOCIATION,
+          vendor: {
+            id: "01960000-0000-7000-8000-0000000000c1",
+            name: "Greenway Lawn Care",
+          },
+          account: { code: "6100", name: "Landscaping" },
+          fund: { code: "operating", name: "Operating fund" },
+          invoice_number: "GW-6",
+          invoice_date: "2025-03-10",
+          amount_cents: 125000,
+          description: "Mowing",
+        },
+      };
+    }
+    return item.status === "set_aside"
+      ? { ...person, kind: "set_aside", reason: "duplicate" }
+      : null;
+  };
   const coded = (item: Email) =>
     item.status === "needs_person"
       ? {
@@ -240,7 +277,19 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     ...Object.fromEntries(
       emails.map((item) => [
         `GET /api/invoice-emails/${item.id}`,
-        () => json(200, { ...item, body: "Hello", coding: coded(item) }),
+        () =>
+          json(200, {
+            // An opened email holds its row's names but its possible
+            // duplicates, which it sends with the bill each led to.
+            ...item,
+            possible_duplicates: undefined,
+            body: "Hello",
+            coding: coded(item),
+            bill_key: `invoice-inbox:bill:${item.id}`,
+            handling: handled(item),
+            unlinked_bill: null,
+            duplicate_details: [],
+          }),
       ]),
     ),
   });
@@ -262,6 +311,8 @@ test("an invoice email's status is a pill, in the list and beside it", async () 
     ["Invoice 3", "Needs a person", "pill amber"],
     ["Invoice 4", "Approved", "pill green"],
     ["Invoice 5", "Rejected", "pill grey"],
+    ["Invoice 6", "Recorded by hand", "pill green"],
+    ["Invoice 7", "Set aside", "pill grey"],
   ];
   for (const [subject, text, classes] of expected) {
     const cell = cellOf(subject, 6);

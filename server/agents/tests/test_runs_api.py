@@ -23,6 +23,7 @@ from agents.invoice import AGENT_NAME, code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import InvoiceCoding
 from agents.tests.support import DESCRIPTION, Inbox
+from agents.tests.test_inbox_by_hand import record_by_hand, set_email_aside
 from audit.api import iso_utc
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
@@ -529,3 +530,158 @@ def test_reading_the_runs_changes_nothing(inbox: Inbox) -> None:
     assert AuditEntry.objects.count() == entries
     assert client.post(LIST, {}).status_code == 405
     assert client.post(f"{LIST}/{run_ids[0]}", {}).status_code == 405
+
+
+# --- docs/specs/i2-a-next-step-in-the-inbox.md -----------------------------------
+
+
+def _handled_on(email_id: UUID) -> str:
+    """The day a person finished an email, in UTC, from the email's row of
+    `email_handling`."""
+    ((created_at,),) = run_sql(
+        "SELECT created_at FROM email_handling WHERE email_id = %s", [email_id]
+    )
+    return str(created_at.astimezone(datetime.UTC).date())
+
+
+@pytest.mark.django_db
+def test_a_run_reads_as_its_email_once_a_person_finished_it(inbox: Inbox) -> None:
+    """protects=I2-19 and work rule 5: a run of a coding reads as its email
+    does once a person finished the email, and its last step says who did
+    and on which day, from the email's row of `email_handling` and nothing
+    else;
+    fails_when=the run of a coding whose email a person set aside does not
+    come to `set_aside`, or one whose email's bill a person recorded to
+    `recorded_by_hand`, in the list or in its own reading; its steps do
+    not end with the one step, with the person's email and the UTC day of
+    the handling, in the state `done`; the step `code_invoice` before it
+    is not as it was; the list's `detail` is not that step; a run whose
+    email no person finished has such a step; the trail of a run is not
+    what it was before the email was finished; or the list asks the
+    database more often for twelve finished runs than for three;
+    no_claim=codings made by the runner with the stand-in model; a manager
+    and an accountant finish the emails; the two counts are made inside
+    this test and compared with each other.
+    """
+    world = inbox.world
+    manager, accountant = world.actors["manager"], world.actors["accountant"]
+    emails = _runs_in_every_state(inbox)
+    by_hand = inbox.take_in(number="GW-H2", bill_to="Property Manager")
+    code_emails(inbox.company_id, [by_hand], StandInInvoiceModel())
+    client = world.client("read_only")
+    reason = "no association has the name on the Bill to line"
+    aside_run, hand_run, decided_run = (
+        _run_id(emails["needs_person"]),
+        _run_id(by_hand),
+        _run_id(emails["proposed"]),
+    )
+    trails = {run: _trail(client, run) for run in (aside_run, hand_run, decided_run)}
+    before = {item["id"]: item for item in _listed(client)["items"]}
+    assert before[aside_run]["outcome"] == before[hand_run]["outcome"] == "needs_person"
+
+    # A person sets one aside, records the bill of the second, and records
+    # the bill of a third whose proposal still waits.
+    set_email_aside(emails["needs_person"], manager, "duplicate")
+    record_by_hand(inbox, by_hand, accountant, "GW-H2")
+    record_by_hand(inbox, emails["proposed"], manager, "GW-P-HAND")
+
+    after = {item["id"]: item for item in _listed(client)["items"]}
+    set_aside_step = _step(
+        "set_email_aside",
+        [world.emails["manager"], _handled_on(emails["needs_person"])],
+        "done",
+    )
+    by_hand_step = _step(
+        "record_by_hand", [world.emails["accountant"], _handled_on(by_hand)], "done"
+    )
+    decided_step = _step(
+        "record_by_hand",
+        [world.emails["manager"], _handled_on(emails["proposed"])],
+        "done",
+    )
+    for run, outcome, last, number in (
+        (aside_run, "set_aside", set_aside_step, "GW-H"),
+        (hand_run, "recorded_by_hand", by_hand_step, "GW-H2"),
+    ):
+        # The list: the outcome, and the new step as its detail. Nothing
+        # else of the row has moved.
+        assert after[run] == {**before[run], "outcome": outcome, "detail": last}
+        shown = _run(client, run)
+        assert shown["outcome"] == outcome
+        # The steps: what the email was and why the agent stopped, as they
+        # were, and then what a person did.
+        assert shown["steps"] == [
+            _step("read_email", f"Invoice {number}", "done"),
+            _step("code_invoice", reason, "flagged"),
+            last,
+        ]
+    # A coding whose proposal still waits, and whose email a person
+    # finished: the proposal's step waits as it did, and the new step is
+    # the last.
+    assert after[decided_run] == {
+        **before[decided_run],
+        "outcome": "recorded_by_hand",
+        "detail": decided_step,
+    }
+    shown = _run(client, decided_run)
+    assert shown["outcome"] == "recorded_by_hand"
+    assert shown["steps"][-2:] == [_step("propose_bill", None, "waiting"), decided_step]
+    assert [step["task"] for step in shown["steps"]] == [
+        "read_email",
+        "find_association",
+        "find_vendor",
+        "choose_account",
+        "read_invoice",
+        "propose_bill",
+        "record_by_hand",
+    ]
+    # A run whose email no person finished has neither step, and reads as
+    # it read.
+    for state in ("approved", "rejected"):
+        run = _run_id(emails[state])
+        assert after[run] == before[run], state
+        assert not {step["task"] for step in _run(client, run)["steps"]} & {
+            "record_by_hand",
+            "set_email_aside",
+        }
+    assert (
+        after[_run_id(world.company.email_id)]
+        == before[_run_id(world.company.email_id)]
+    )
+    # The trail is as it was: it holds the runner's calls and the entries
+    # of the run's proposal, and not the person's commands.
+    for run, trail in trails.items():
+        assert _trail(client, run) == trail, run
+
+    # The list asks as often for twelve finished runs as for three.
+    def asked() -> tuple[int, int]:
+        """How many finished runs the list holds, and how many statements
+        it ran."""
+        with CaptureQueriesContext(connection) as captured:
+            items = _listed(client, limit=200)["items"]
+        finished = [
+            item
+            for item in items
+            if item["outcome"] in ("set_aside", "recorded_by_hand")
+        ]
+        assert all(
+            item["detail"]["task"] in ("set_email_aside", "record_by_hand")
+            for item in finished
+        )
+        return len(finished), len(captured.captured_queries)
+
+    finished, of_three = asked()
+    assert finished == 3
+    more = [
+        inbox.take_in(number=f"GW-M{number}", bill_to="Property Manager")
+        for number in range(9)
+    ]
+    code_emails(inbox.company_id, more, StandInInvoiceModel())
+    for position, email_id in enumerate(more):
+        if position % 2:
+            set_email_aside(email_id, accountant, "not_invoice")
+        else:
+            record_by_hand(inbox, email_id, world.admin, f"GW-M{position}")
+    finished, of_twelve = asked()
+    assert finished == 12
+    assert of_three == of_twelve

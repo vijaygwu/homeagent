@@ -9,6 +9,7 @@
 // and the 2 year-end commands of M1 child 9
 // and the 2 staff commands of the lender questionnaire agent
 // and the 3 commands of the vendors' records
+// and the 3 commands of the inbox's next step
 // once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
@@ -1151,6 +1152,55 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // mark_email_recorded: the email, and no bill. The command names the
+  // bill that stands under the email's key.
+  const byHand = await api.POST("/api/commands/mark_email_recorded", {
+    body: { idempotency_key: key, payload: { email_id: id } },
+  });
+  const handlingId: string | undefined = byHand.data?.result.handling_id;
+  const recordedBillId: string | undefined = byHand.data?.result.bill_id;
+  await api.POST("/api/commands/mark_email_recorded", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error email_id is required
+      payload: {},
+    },
+  });
+
+  // mark_email_set_aside. The note has a default of null, and the screens
+  // always send it: the few words for `other`, and null otherwise.
+  const setAside = await api.POST("/api/commands/mark_email_set_aside", {
+    body: {
+      idempotency_key: key,
+      payload: { email_id: id, reason: "other", note: "A newsletter" },
+    },
+  });
+  const setAsideId: string | undefined = setAside.data?.result.handling_id;
+  await api.POST("/api/commands/mark_email_set_aside", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error a reason is one of the four
+      payload: { email_id: id, reason: "spam", note: null },
+    },
+  });
+
+  // mark_emails_different.
+  const different = await api.POST("/api/commands/mark_emails_different", {
+    body: {
+      idempotency_key: key,
+      payload: { email_id: id, other_email_id: id },
+    },
+  });
+  const differentId: string | undefined =
+    different.data?.result.different_invoices_id;
+  await api.POST("/api/commands/mark_emails_different", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error other_email_id is required
+      payload: { email_id: id },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1187,5 +1237,9 @@ export async function commandBodiesTypeCheck() {
     taxFormId,
     certificateId,
     licenseId,
+    handlingId,
+    recordedBillId,
+    setAsideId,
+    differentId,
   };
 }

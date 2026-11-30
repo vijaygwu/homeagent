@@ -49,13 +49,20 @@ export const UNPAID = "Unpaid";
  */
 export const NOT_FINISHED = "Not finished";
 
-/** An invoice email, in the inbox and on the Agents page. */
+/**
+ * An invoice email, in the inbox and on the Agents page. The last two are
+ * what a person did with an email
+ * (docs/specs/i2-a-next-step-in-the-inbox.md): green where the bill is in
+ * the books, and grey where a person decided and nothing went wrong.
+ */
 export const EMAIL: Record<Schemas["InvoiceEmailOut"]["status"], State> = {
   new: { text: "New", colour: "blue" },
   proposed: TO_DECIDE,
   needs_person: NEEDS_A_PERSON,
   approved: { text: "Approved", colour: "green" },
   rejected: { text: "Rejected", colour: "grey" },
+  recorded_by_hand: { text: "Recorded by hand", colour: "green" },
+  set_aside: { text: "Set aside", colour: "grey" },
 };
 
 /** A lender questionnaire, on its page and on the Agents page. */

@@ -48,6 +48,7 @@ function email(number: number, status: Email["status"]): Email {
     vendor: null,
     amount_cents: null,
     reason: null,
+    possible_duplicates: [],
   };
 }
 
@@ -84,9 +85,16 @@ function detail(item: Email, body = BODY): Detail {
     rejected: "rejected",
   };
   const proposalStatus = decided[item.status];
+  // A row's possible duplicates are no part of an opened email, which
+  // holds each with the bill it led to.
+  const { possible_duplicates: _, ...row } = item;
   return {
-    ...item,
+    ...row,
     body,
+    bill_key: `invoice-inbox:bill:${item.id}`,
+    handling: null,
+    unlinked_bill: null,
+    duplicate_details: [],
     coding:
       item.status === "new"
         ? null
@@ -369,6 +377,8 @@ test("lists the emails with their status, filters and loads more", async () => {
     "Needs a person",
     "Approved",
     "Rejected",
+    "Recorded by hand",
+    "Set aside",
     "All",
   ]);
   await userEvent.selectOptions(select, "Needs a person");
@@ -853,6 +863,8 @@ test("each choice of Status reads its state's words and asks with the stored val
     ["Needs a person", "needs_person"],
     ["Approved", "approved"],
     ["Rejected", "rejected"],
+    ["Recorded by hand", "recorded_by_hand"],
+    ["Set aside", "set_aside"],
     ["All", "all"],
   ]);
   await userEvent.selectOptions(
@@ -1016,7 +1028,7 @@ test("an email is open at its own address, and its row is marked", async () => {
 });
 
 // protects=U4-21: the inbox opens on the emails that are not finished, with the choice in the address: none for "Not finished", a state's stored value, and `all` for every email;
-// fails_when=with no status in the address the list is asked with no status or with another, Status does not show "Not finished", the seven choices stand in another order or hold other values, a state asks with another value than its stored one or "All" asks with a status, `?status=waiting` or a value that names no choice is not read as none, changing the choice closes the open email, an empty list under "Not finished" does not say "No email waits." with a link to every email, or an empty list under another choice says so too;
+// fails_when=with no status in the address the list is asked with no status or with another, Status does not show "Not finished", the nine choices stand in another order or hold other values, a state asks with another value than its stored one or "All" asks with a status, `?status=waiting` or a value that names no choice is not read as none, changing the choice closes the open email, an empty list under "Not finished" does not say "No email waits." with a link to every email, or an empty list under another choice says so too;
 // no_claim=requests are stubbed; that `status=waiting` lists the emails that are not finished is held by the server's tests.
 test("the inbox opens on the emails that are not finished, and keeps its choice in the address", async () => {
   const { seen } = stubFetch({
@@ -1029,7 +1041,7 @@ test("the inbox opens on the emails that are not finished, and keeps its choice 
   const select = screen.getByLabelText("Status") as HTMLSelectElement;
   expect(select.selectedOptions[0]?.text).toBe("Not finished");
   expect(select.value).toBe("");
-  // The seven choices, in order, each with what the address holds for it.
+  // The nine choices, in order, each with what the address holds for it.
   const choices: [string, string, string][] = [
     ["Not finished", "", "status=waiting&"],
     ["New", "new", "status=new&"],
@@ -1037,6 +1049,8 @@ test("the inbox opens on the emails that are not finished, and keeps its choice 
     ["Needs a person", "needs_person", "status=needs_person&"],
     ["Approved", "approved", "status=approved&"],
     ["Rejected", "rejected", "status=rejected&"],
+    ["Recorded by hand", "recorded_by_hand", "status=recorded_by_hand&"],
+    ["Set aside", "set_aside", "status=set_aside&"],
     ["All", "all", ""],
   ];
   expect(
@@ -1049,7 +1063,7 @@ test("the inbox opens on the emails that are not finished, and keeps its choice 
   const lists = () =>
     seen().filter((call) => call.startsWith(`GET ${LIST_PATH}?`));
   expect(lists()).toEqual(["GET /api/invoice-emails?status=waiting&limit=50"]);
-  // The six after the first, and then the first again.
+  // The eight after the first, and then the first again.
   for (const [text, value, asked] of [
     ...choices.slice(1),
     ...choices.slice(0, 1),

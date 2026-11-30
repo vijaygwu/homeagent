@@ -25,6 +25,7 @@ import { dayInWords, monthInWords } from "../dates";
 import { formatCents } from "../money";
 import {
   ANSWER_LABEL,
+  EMAIL,
   OUTCOME,
   pillClass,
   RUN_STEP,
@@ -60,6 +61,10 @@ export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
   read_invoice: { text: "Read the invoice", proposes: false },
   propose_bill: { text: "Propose the bill", proposes: true },
   code_invoice: { text: "Code the invoice", proposes: false },
+  // What a person did with a coding's email, as the run's last step
+  // (docs/specs/i2-a-next-step-in-the-inbox.md). Neither proposes.
+  record_by_hand: { text: "Record the bill by hand", proposes: false },
+  set_email_aside: { text: "Set the email aside", proposes: false },
   read_questions: { text: "Read the questions", proposes: false },
   read_figures: { text: "Read the month's figures", proposes: false },
   draft_answers: { text: "Draft the answers", proposes: false },
@@ -166,6 +171,17 @@ function resultText(step: Step): string {
       return email === undefined
         ? decided
         : `${decided} by ${email} on ${dayInWords(String(day))}`;
+    }
+    case "record_by_hand":
+    case "set_email_aside": {
+      // The person who finished the email, and the day: the UTC day the
+      // server sends. The first words are the state's own, from the one
+      // table: this page writes no state's words.
+      const [by, day] = values;
+      const done =
+        EMAIL[step.task === "record_by_hand" ? "recorded_by_hand" : "set_aside"]
+          .text;
+      return `${done} by ${by} on ${dayInWords(String(day))}`;
     }
     case "read_questions":
       // How many questions the questionnaire holds.

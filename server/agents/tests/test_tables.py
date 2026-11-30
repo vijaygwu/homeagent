@@ -97,7 +97,12 @@ def test_emails_and_codings_cannot_be_changed_by_the_app_role(
     set_company(two_companies.a.id)
     assert run_sql("SELECT current_user") == [("homeagent_app",)]
     stored = _rows()
-    assert all(len(rows) == 1 for rows in stored.values())
+    # Company A's two emails, the second of which a person set aside, and
+    # its one coding.
+    assert {table: len(rows) for table, rows in stored.items()} == {
+        "inbound_email": 2,
+        "invoice_coding": 1,
+    }
     attempts = [
         "UPDATE inbound_email SET body = 'changed'",
         "UPDATE inbound_email SET source_key = 'changed'",
@@ -195,7 +200,13 @@ def test_owner_role_cannot_truncate_an_email_or_a_coding() -> None:
     fails earlier, on pending trigger events."""
     by_trigger = [
         ("invoice_coding", "TRUNCATE invoice_coding"),
-        ("inbound_email", "TRUNCATE inbound_email, invoice_coding"),
+        (
+            "inbound_email",
+            (
+                "TRUNCATE inbound_email, invoice_coding, email_handling, "
+                "different_invoices"
+            ),
+        ),
         ("inbound_email", "TRUNCATE inbound_email CASCADE"),
     ]
     for table, sql in by_trigger:
@@ -204,8 +215,9 @@ def test_owner_role_cannot_truncate_an_email_or_a_coding() -> None:
             transaction.atomic(using="owner"),
         ):
             run_sql(sql, using="owner")
-    # An email is referenced by its coding, so PostgreSQL refuses to
-    # truncate the emails alone before it asks any trigger.
+    # An email is referenced by its coding and by what a person did with
+    # it, so PostgreSQL refuses to truncate the emails alone before it asks
+    # any trigger.
     with (
         pytest.raises(NotSupportedError, match="foreign key"),
         transaction.atomic(using="owner"),

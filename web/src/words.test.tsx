@@ -104,10 +104,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 51 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 54 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(51);
+  expect(COMMAND_NAMES).toHaveLength(54);
 
   // Work, with a proposal of every command.
   const queue: Schemas["QueueOut"] = {
@@ -155,7 +155,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(51);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(54);
   expect(
     Array.from(main.querySelectorAll("th.work-what")).map(
       (cell) => cell.textContent,
@@ -195,7 +195,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(51);
+  expect(trail).toHaveLength(54);
   expect(trail.map((row) => row.children[2]?.textContent)).toEqual(
     COMMAND_NAMES.map(
       (name, place) =>
@@ -238,7 +238,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(102);
+  expect(rows).toHaveLength(108);
   // Under each phrase stands the name as stored, in its own element.
   expect(
     rows.map((row) => [
@@ -251,10 +251,10 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(102);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(108);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 52);
+  expect(main.querySelectorAll("option").length).toBe(8 + 55);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -1253,6 +1253,7 @@ const PAGES: Page[] = [
             vendor: { id: id(42), name: "Greenway Lawn Care" },
             amount_cents: 125000,
             reason: null,
+            possible_duplicates: [],
           },
         ],
         next_cursor: null,
@@ -1264,6 +1265,10 @@ const PAGES: Page[] = [
         received_date: "2025-03-01",
         status: "proposed",
         body: "Please pay what is owed.",
+        bill_key: `invoice-inbox:bill:${id(71)}`,
+        handling: null,
+        unlinked_bill: null,
+        duplicate_details: [],
         coding: {
           coded_at: EARLY,
           model: "stand-in",
@@ -1292,6 +1297,88 @@ const PAGES: Page[] = [
     },
     words: ["Mar 1, 2025", "Feb 1, 2025"],
     times: 0,
+  },
+  {
+    // An email a person recorded by hand
+    // (docs/specs/i2-a-next-step-in-the-inbox.md): its row names a
+    // possible duplicate with that email's day, and its pane says who
+    // finished it and when, in the reader's zone, with the bill's day.
+    name: "the inbox with a finished email open",
+    path: `/invoices/${id(73)}?status=all`,
+    answers: {
+      "GET /api/invoice-emails": {
+        items: [
+          {
+            id: id(73),
+            from_address: "billing@example.com",
+            subject: "A second invoice",
+            received_date: "2025-03-02",
+            status: "recorded_by_hand",
+            association: ABBOTT,
+            vendor: { id: id(42), name: "Greenway Lawn Care" },
+            amount_cents: 125000,
+            reason: null,
+            possible_duplicates: [
+              {
+                id: id(71),
+                received_date: "2025-03-01",
+                subject: "An invoice",
+                status: "proposed",
+              },
+            ],
+          },
+        ],
+        next_cursor: null,
+      } satisfies Schemas["InvoiceEmailPage"],
+      [`GET /api/invoice-emails/${id(73)}`]: {
+        id: id(73),
+        from_address: "billing@example.com",
+        subject: "A second invoice",
+        received_date: "2025-03-02",
+        status: "recorded_by_hand",
+        body: "Please pay what is owed, again.",
+        coding: null,
+        bill_key: `invoice-inbox:bill:${id(73)}`,
+        handling: {
+          kind: "recorded_by_hand",
+          reason: null,
+          note: null,
+          by: "manager@example.com",
+          at: EARLY,
+          bill: {
+            id: id(74),
+            association: ABBOTT,
+            vendor: { id: id(42), name: "Greenway Lawn Care" },
+            account: { code: "6100", name: "Landscaping" },
+            fund: { code: "operating", name: "Operating fund" },
+            invoice_number: "LS-B",
+            invoice_date: "2025-02-03",
+            amount_cents: 125000,
+            description: "Mowing of the common areas",
+          },
+        },
+        unlinked_bill: null,
+        duplicate_details: [
+          {
+            email: {
+              id: id(71),
+              received_date: "2025-03-01",
+              subject: "An invoice",
+              status: "proposed",
+            },
+            bill: null,
+          },
+        ],
+      } satisfies Schemas["InvoiceEmailDetailOut"],
+    },
+    ready: "A second invoice",
+    // The email is open at its own address: nothing is pressed.
+    open: async (main) => {
+      await within(main).findByText("Please pay what is owed, again.");
+    },
+    words: ["Mar 2, 2025", "received Mar 1, 2025", "Feb 3, 2025"],
+    // The time a person finished the email.
+    times: 1,
   },
   {
     name: "the questionnaires with a draft open",
@@ -1772,6 +1859,7 @@ test("the pages drawn are the ones the spec names", () => {
     "a run of a questionnaire's draft",
     "a run of a drafted report",
     "the inbox with an email open",
+    "the inbox with a finished email open",
     "the questionnaires with a draft open",
     "the questionnaires with a sheet open",
     "the packets",
@@ -1795,5 +1883,5 @@ test("the pages drawn are the ones the spec names", () => {
   ]);
   // Between them the pages show days, months and times.
   expect(PAGES.flatMap((page) => page.words).length).toBeGreaterThan(40);
-  expect(PAGES.reduce((sum, page) => sum + page.times, 0)).toBe(11);
+  expect(PAGES.reduce((sum, page) => sum + page.times, 0)).toBe(12);
 });

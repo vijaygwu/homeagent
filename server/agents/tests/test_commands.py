@@ -38,6 +38,11 @@ AGENT_ROLE_TABLE: dict[str, frozenset[str]] = {
     "log_board_report_draft": frozenset(),
     # M4 agent 5, first piece, from docs/specs/m4-5-1-close-desk.md.
     "log_close_preparation": frozenset(),
+    # The inbox's next step, from
+    # docs/specs/i2-a-next-step-in-the-inbox.md.
+    "mark_email_recorded": frozenset({"admin", "manager", "accountant"}),
+    "mark_email_set_aside": frozenset({"admin", "manager", "accountant"}),
+    "mark_emails_different": frozenset({"admin", "manager", "accountant"}),
 }
 
 
@@ -49,11 +54,14 @@ def _agent_commands() -> dict[str, Any]:
     }
 
 
-def test_registry_holds_exactly_the_seven_agent_commands() -> None:
-    """The agents app registers its seven commands and no other, each under
+def test_registry_holds_exactly_the_ten_agent_commands() -> None:
+    """The agents app registers its ten commands and no other, each under
     its own name and for the roles the spec gives it. None moves money.
     The four that log what an agent did are control commands, which keeps
-    every agent out; the other three are not."""
+    every agent out; the other six are not. The three of the inbox's next
+    step are kept from an agent the other way: each sets
+    `agent_may_execute` to false, so an agent may propose one and no
+    more."""
     commands = _agent_commands()
     assert set(commands) == set(AGENT_ROLE_TABLE)
     for name, command in commands.items():
@@ -67,6 +75,12 @@ def test_registry_holds_exactly_the_seven_agent_commands() -> None:
     assert "receive_invoice_email" not in CONTROL_COMMANDS
     assert "receive_lender_questionnaire" not in CONTROL_COMMANDS
     assert "finalize_lender_questionnaire" not in CONTROL_COMMANDS
+    assert "mark_email_recorded" not in CONTROL_COMMANDS
+    assert "mark_email_set_aside" not in CONTROL_COMMANDS
+    assert "mark_emails_different" not in CONTROL_COMMANDS
+    assert commands["mark_email_recorded"].agent_may_execute is False
+    assert commands["mark_email_set_aside"].agent_may_execute is False
+    assert commands["mark_emails_different"].agent_may_execute is False
 
 
 @pytest.mark.parametrize("testing", [False, True])
@@ -96,6 +110,9 @@ def test_agent_commands_register_at_start_up(testing: bool) -> None:
         "log_close_preparation",
         "log_invoice_coding",
         "log_questionnaire_draft",
+        "mark_email_recorded",
+        "mark_email_set_aside",
+        "mark_emails_different",
         "receive_invoice_email",
         "receive_lender_questionnaire",
     ]
@@ -518,4 +535,4 @@ def test_a_coding_cannot_name_another_companys_rows(
     assert InvoiceCoding.objects.count() == 1
     set_company(b.id)
     assert InvoiceCoding.objects.count() == 1
-    assert InboundEmail.objects.count() == 1
+    assert InboundEmail.objects.count() == 2

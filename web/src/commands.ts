@@ -103,6 +103,18 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Make a board packet",
     done: "Made a board packet",
   },
+  mark_email_recorded: {
+    proposed: "Mark an invoice email as recorded by hand",
+    done: "Marked an invoice email as recorded by hand",
+  },
+  mark_email_set_aside: {
+    proposed: "Mark an invoice email as set aside",
+    done: "Marked an invoice email as set aside",
+  },
+  mark_emails_different: {
+    proposed: "Mark two invoice emails as different invoices",
+    done: "Marked two invoice emails as different invoices",
+  },
   match_bank_line: {
     proposed: "Match a bank statement line",
     done: "Matched a bank statement line",

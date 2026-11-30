@@ -1,5 +1,6 @@
 """manage.py code_invoice_emails: code a company's emails that have no
-coding yet."""
+coding yet, that no person has finished and from which no person has
+recorded a bill by hand."""
 
 from argparse import ArgumentParser
 from typing import Any
@@ -29,7 +30,9 @@ def coded_line(coded: Coded) -> str:
 
 class Command(BaseCommand):
     help = (
-        "Code one company's emails that have no coding, oldest first, one "
+        "Code one company's emails that have no coding, that no person has "
+        "finished and from which no person has recorded a bill by hand, "
+        "oldest first, one "
         "model call each, and print one line per email and the totals. The "
         "model is the setting INVOICE_AGENT_MODEL unless --model names "
         "another; `stand-in` calls nothing. With a real model the command "

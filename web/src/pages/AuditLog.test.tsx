@@ -129,6 +129,9 @@ const ACTIONS: [string, string][] = [
   ["Invite an owner to the portal", "invite_owner"],
   ["Make a board packet", "make_board_packet"],
   ["Make a sign-up link for an owner", "take_portal_link"],
+  ["Mark an invoice email as recorded by hand", "mark_email_recorded"],
+  ["Mark an invoice email as set aside", "mark_email_set_aside"],
+  ["Mark two invoice emails as different invoices", "mark_emails_different"],
   ["Match a bank statement by rule", "match_bank_statement"],
   ["Match a bank statement line", "match_bank_line"],
   ["Open the next year's months", "open_next_year"],
@@ -273,7 +276,7 @@ test("renders the loaded rows and the two filters", async () => {
     "Failed",
   ]);
   const commands = optionTexts("Action");
-  expect(commands).toHaveLength(52);
+  expect(commands).toHaveLength(55);
   expect(commands[0]).toBe("All");
   // Every command of the product by its proposed phrase, A to Z.
   expect(commands.slice(1)).toEqual(ACTIONS.map(([phrase]) => phrase));
@@ -474,7 +477,7 @@ test("an entry reads its phrase by how the call ended, with its name under it an
 });
 
 // protects=U3-5 and U3-11: the filter Action offers in words every command the log's commands name, here every command of the product, and the two filters ask the server with the values they always sent, so that the request of a choice is the one of today;
-// fails_when=a choice of Action sends its phrase or another command's name, the choices are not the 51 phrases A to Z after "All", a choice of Outcome reads as stored or sends its words, or "All" sends a value;
+// fails_when=a choice of Action sends its phrase or another command's name, the choices are not the 54 phrases A to Z after "All", a choice of Outcome reads as stored or sends its words, or "All" sends a value;
 // no_claim=the reading of the log's commands is stubbed with every name of the table, so the choices here are the table's: that the filter holds what the log holds, and no more, is the test of the filter below. The server's own reading of the two parameters is the server's tests'.
 test("the choices of Action and of Outcome read in words and send the stored values", async () => {
   const { seen } = stubFetch({

@@ -55,6 +55,7 @@ check:
 	scripts/check_close_desk.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts
 	scripts/check_close_desk_closed.sh
+	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.inbox.config.ts
 
 # The proof that every association of the world closes all 24 months and
 # both fiscal years (docs/specs/m1-9-year-end.md). It is not part of

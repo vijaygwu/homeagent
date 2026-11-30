@@ -239,8 +239,10 @@ test("a line of bills, an email, a run and a month each say what they are about"
   expect((await texts(reasons)).sort()).toEqual([...REASONS].sort());
   for (const place of [0, 1]) {
     const cell = stopped.nth(place).locator("td:nth-child(3)");
+    // The subject's link, `a.row-link`: one of the two rows holds a
+    // second link, in its mark of a possible duplicate.
     const [link, reason] = [
-      await cell.getByRole("link").boundingBox(),
+      await cell.locator("a.row-link").boundingBox(),
       await cell.locator("p.row-reason").boundingBox(),
     ];
     expect(reason?.y ?? 0).toBeGreaterThanOrEqual(
