@@ -1,4 +1,11 @@
-"""Sign-in, sign-out and the signed-in user."""
+"""Sign-in, sign-out, the signed-in user, and the company's staff.
+
+A person is sent with a label (docs/specs/n1-names-and-records.md): the
+name where one is set and the email where none is, by the one rule,
+`staff_label` of audit/api.py, reached through that module at the time a
+reading is asked. The email is sent beside it here, where a login is the
+subject: it is what the person signs in with.
+"""
 
 from typing import Any, Literal
 from uuid import UUID
@@ -11,9 +18,12 @@ from ninja.decorators import decorate_view
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
+from audit import api as audit_api
 from tenancy.context import set_company
 
 router = Router()
+
+StaffRole = Literal["admin", "manager", "accountant", "read_only"]
 
 
 class LoginIn(Schema):
@@ -29,8 +39,28 @@ class CompanyOut(Schema):
 class StaffUserOut(Schema):
     id: UUID
     email: str
-    role: Literal["admin", "manager", "accountant", "read_only"]
+    # What the person is called, or null where no name is set.
+    name: str | None
+    # The name where one is set, and the email where none is.
+    label: str
+    role: StaffRole
     company: CompanyOut
+
+
+class StaffMemberOut(Schema):
+    """One of the company's staff who can sign in."""
+
+    id: UUID
+    email: str
+    name: str | None
+    label: str
+    role: StaffRole
+
+
+class StaffListOut(Schema):
+    # The staff members who can sign in, by label in lower case and then by
+    # email.
+    items: list[StaffMemberOut]
 
 
 class ErrorOut(Schema):
@@ -41,6 +71,8 @@ def _staff_user_out(user: StaffUser) -> dict[str, Any]:
     return {
         "id": user.id,
         "email": user.email,
+        "name": user.name,
+        "label": audit_api.staff_label(user.name, user.email),
         "role": user.role,
         "company": {"id": user.company_id, "name": user.company.name},
     }
@@ -88,3 +120,33 @@ def logout_view(request: StaffRequest) -> Status[None]:
 def me(request: StaffRequest) -> dict[str, Any]:
     """The signed-in staff user and their company."""
     return _staff_user_out(request.auth)
+
+
+def staff_members() -> list[dict[str, Any]]:
+    """The staff members of the company who can sign in, each with the
+    label the one rule gives, by label in lower case and then by email.
+    The rows are read with one statement inside the company's fence, in no
+    order: the order comes of the labels the rule gave, and no statement
+    sorts by a name."""
+    rows = (
+        StaffUser.objects.filter(is_active=True)
+        .order_by()
+        .values_list("id", "email", "name", "role")
+    )
+    labelled = [
+        (audit_api.staff_label(name, email), email, name, role, staff_id)
+        for staff_id, email, name, role in rows
+    ]
+    labelled.sort(key=lambda member: (member[0].lower(), member[1]))
+    return [
+        {"id": staff_id, "email": email, "name": name, "label": label, "role": role}
+        for label, email, name, role, staff_id in labelled
+    ]
+
+
+@router.get("/staff", auth=StaffSessionAuth(), response=StaffListOut)
+def list_staff(request: StaffRequest) -> dict[str, Any]:
+    """The company's staff who can sign in, for the Staff page. It needs a
+    staff session and no role, as GET /api/me does, and it writes
+    nothing. It is not paged: a company has tens of staff."""
+    return {"items": staff_members()}
