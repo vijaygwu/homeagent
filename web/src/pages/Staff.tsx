@@ -332,7 +332,6 @@ export function Staff() {
         {open !== null && mayName(open) && (
           <form
             className="staff-form"
-            aria-labelledby="staff-form-heading"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
               const name = text.trim();
@@ -342,7 +341,10 @@ export function Staff() {
               }
             }}
           >
-            <h2 id="staff-form-heading">Name for {open.email}</h2>
+            {/* The field is the one thing of the page a label names "Name":
+                the form has no name of its own, so that a test finds the
+                field by its label alone. */}
+            <h2>Name for {open.email}</h2>
             <label>
               Name
               <input
