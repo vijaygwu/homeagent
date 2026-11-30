@@ -397,9 +397,22 @@ test("a bill of a vendor with no tax form carries the mark, and paying it is not
   await expect(vendorCell.locator(".pill")).toHaveClass("pill amber");
   await expect(row).toContainText(dayInWords(bill.invoiceDate));
   await expect(row).toContainText(moneyText(bill.amountCents));
-  // Every row whose vendor is in good standing today has its status and
-  // no other pill: the first row among them.
-  await expect(rows.first().locator(".pill")).toHaveCount(1);
+  // Every row whose vendor is in good standing today has no pill in its
+  // vendor's cell: the first row among them holds two, the mark of its
+  // due day and its status, in that order. No clock is set here: every
+  // bill that waits is due on or before Apr 9, 2025, a day that is past
+  // on every day this file can run, so the mark stands on any of them.
+  await expect(rows.first().locator(".pill")).toHaveText([
+    "Overdue",
+    /^To (pay|approve)$/,
+  ]);
+  await expect(
+    rows
+      .first()
+      .locator("td")
+      .filter({ has: page.locator("a.row-link") })
+      .locator(".pill"),
+  ).toHaveCount(0);
   await expect(page.locator("table.bills td .row-link + .pill")).toHaveCount(1);
   // The mark stands under the name, at the name's edge, and widens
   // nothing: at this width the row's button stands inside the card, as

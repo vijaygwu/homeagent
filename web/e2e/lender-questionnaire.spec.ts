@@ -53,8 +53,10 @@ function associationName(): string {
   return association?.name ?? "";
 }
 
-/** The four things of the page that are not printed: the list, the button
- * that opens the form, the link "Close" of the pane and the Print button. */
+/** The five things of the page that are not printed: the list, the button
+ * that opens the form, the link "Close" of the pane, the Print button, and
+ * the element of the return-by day and the lender's contact, which stands
+ * outside the answer sheet (docs/specs/w1-when-it-is-due.md). */
 function notPrinted(page: Page): Locator[] {
   return [
     page.locator(".questionnaire-table"),
@@ -63,6 +65,7 @@ function notPrinted(page: Page): Locator[] {
       .locator(".questionnaire-detail")
       .getByRole("link", { name: "Close", exact: true }),
     page.getByRole("button", { name: "Print", exact: true }),
+    page.locator(".questionnaire-detail dl.questionnaire-return"),
   ];
 }
 
@@ -210,9 +213,11 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(statuses.filter({ hasText: /^To decide$/ })).toHaveCount(0);
   expect(posted).toEqual(["finalize_lender_questionnaire", "reject_proposal"]);
 
-  // On paper the list, the button that opens the form, the link "Close"
-  // and the Print button are not, and the five answers are, none cut from
-  // its question.
+  // On paper the list, the button that opens the form, the link "Close",
+  // the Print button and the element of the return-by day and the contact
+  // are not, and the five answers are, none cut from its question. The
+  // finalized questionnaire has neither a day nor a contact: the element
+  // says so on the screen, and is on no paper.
   for (const part of notPrinted(page)) {
     await expect(part).toBeVisible();
   }
@@ -260,6 +265,13 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await home.selectOption({ index: 1 });
   await form.getByLabel("Lender").fill(NEW_LENDER);
   await form.getByLabel("Received").fill("2025-03-12");
+  // The four that are optional: the day the lender asks for the answers
+  // by, and a made-up contact. The world the later browser files read
+  // gets its one questionnaire with a return-by day here.
+  await form.getByLabel("Return by").fill("2025-03-28");
+  await form.getByLabel("Contact name").fill("Ines Calloway");
+  await form.getByLabel("Contact email").fill("ines.calloway@example.com");
+  await form.getByLabel("Contact phone").fill("555-0163");
   await form
     .getByLabel("Questions, one per line")
     .fill(
@@ -289,6 +301,20 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(
     detail.getByText("Not drafted yet.", { exact: true }),
   ).toBeVisible();
+  // Its return-by day, in words, with the one mark after it, and its
+  // contact as text, each part found by its own text. No clock is set
+  // here: the mark is of Mar 28, 2025, the day typed above, which is past
+  // on every day this file can run.
+  await expect(field("Return by")).toContainText("Mar 28, 2025");
+  await expect(field("Return by").locator(".pill")).toHaveText(["Overdue"]);
+  const contact = field("Lender's contact");
+  await expect(
+    contact.getByText("Ines Calloway", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    contact.getByText("ines.calloway@example.com", { exact: true }),
+  ).toBeVisible();
+  await expect(contact.getByText("555-0163", { exact: true })).toBeVisible();
   expect(posted).toEqual([
     "finalize_lender_questionnaire",
     "reject_proposal",
