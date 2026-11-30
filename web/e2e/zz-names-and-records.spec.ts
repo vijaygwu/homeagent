@@ -997,7 +997,7 @@ test("the Agents page shows what became of each agent's proposals, above the run
 
   // A run's own page holds no card.
   await main.locator("table.runs tbody tr a.row-link").first().click();
-  await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/agents\/[a-z-]+:[0-9a-f-]{36}$/);
   await expect(main.locator("table.run-steps")).toBeVisible();
   await expect(main.locator("section.agent-card")).toHaveCount(0);
   await expect(main.locator("h2.records-heading")).toHaveCount(0);
@@ -1081,8 +1081,14 @@ test("the Staff page, the Audit log and the cards fit a telephone, and print wit
     form.getByRole("textbox", { name: "Name", exact: true }),
   ).toBeVisible();
   await expectNoSidewaysScroll(page, "the staff, the form open");
-  const formBox = await form.boundingBox();
-  expect(formBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+  // The form stands in the card, which was moved sideways to reach the
+  // button: its field, which holds the keyboard, is wholly in the window.
+  await expect(
+    form.getByRole("textbox", { name: "Name", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    form.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
 
   // The same page on paper: the table is printed, and neither the rows'
   // buttons nor the form.
