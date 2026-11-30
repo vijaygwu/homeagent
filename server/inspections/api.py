@@ -1286,8 +1286,10 @@ def inspection_photograph_upload(
     actor = Actor.for_staff(request.auth)
     try:
         content = base64.b64decode(body.image_base64, validate=True)
-    except binascii.Error:
-        # No character of the text is kept: the entry holds `{}`.
+    except ValueError:
+        # A character outside the alphabet, one outside ASCII among them,
+        # or a text that is not whole. No character of the text is kept:
+        # the entry holds `{}`.
         outcome = record_rejected(
             ADD,
             {},

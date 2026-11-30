@@ -4,17 +4,74 @@ Spec: `docs/specs/m4-7-1-inspections.md`. Branch: `m4-7-1-inspections`, cut from
 
 ## Where it stands
 
-Part one of two is built, on 2026-11-30: the drawing module, the command that writes its samples, the target `make picture-samples` and their tests. Nothing else of the piece is built. No hash is pinned, `inspections.jsonl` is not written, and nothing rests on a picture's bytes: the founder's session looks at the samples first, since a drawing that is on `main` is never redrawn (inspection rule 11). Part two starts when it says the drawings stand.
+Part one of two is built, on 2026-11-30: the drawing module, the command that writes its samples, the target `make picture-samples` and their tests. The founder's session looked at the samples and said that, as far as it can judge, the drawings stand as drawn, and that part two starts while the founder still looks at the sheet.
+
+Part two is being built, in the order of the job's rule 7. Until a second message says the founder has agreed to the drawings, no hash is pinned, the digests of three scenes are not pinned, and `inspections.jsonl` is not written.
 
 Nothing is pushed, and nothing is merged into `main` or from it.
 
 ## Stops, first
 
-None in part one.
+Two, both in part two. Neither is settled by the build; everything that does not depend on them goes on.
+
+### S1. A file outside the table: the settings' own test
+
+`server/homeagent/tests/test_settings.py` is not in the spec's table "Files this piece changes". Its fixture `hosted` builds the environment a hosted copy's settings load under: it takes `HA_TESTING`, `ANTHROPIC_API_KEY` and `BRAINTRUST_API_KEY` out, the three things `HA_HTTPS=1` refused on `main`. This piece adds a fourth, `HA_PHOTOGRAPH_UPLOADS`, which `.env.example` sets to `1` and `docker-compose.yml` hands to `tools`, as the spec says. So wherever `.env` holds the line, three tests of that file fail, since the settings now refuse to load under `HA_HTTPS=1`:
+
+- `test_https_marks_the_cookies_and_leaves_the_local_names_out`
+- `test_hosted_copy_refuses_a_model_key_and_the_testing_switch`
+- `test_hosted_copy_refuses_a_braintrust_key`
+
+What is needed: one line in the fixture `hosted`, `laptop.delenv("HA_PHOTOGRAPH_UPLOADS", raising=False)`, beside the three that are there, and the fourth thing named in the fixture's docstring and in the file's. No assertion changes. The change is not made. The job's rule 5 lets a count or an exact list of an existing test be brought without asking; a line of a fixture's setup is neither, so it is put to the founder's session. Until it is answered those three tests fail on this branch wherever `.env` holds the line, and `make check` cannot pass.
+
+### S2. Two sentences of the spec that cannot both hold: the fixture, and a row of every fenced table
+
+The spec's section "Fixture" says: "The tests' fixture gains nothing: its counts stay 57 commands and 59 audit entries. The ten tables join `FENCED_TABLES` with no row for a company". The spec's section "Files this piece changes" says: "no assertion is taken out or made looser".
+
+Three tests that are on `main` assert that every fenced table holds a row for the fixture's company, which the ten tables then do not:
+
+- `server/actions/tests/test_api.py::test_cross_company_commands`: `assert all(b_before.values())`
+- `server/ledger/tests/test_registry.py::test_cross_company_ledger_commands`: `assert all(b_before.values())`
+- `server/packets/tests/test_commands.py::test_making_a_packet_changes_no_books`: `assert all(count > 0 for count, _ in before.values())`
+
+Each reads the tables from the database (`fenced_tables` of `server/actions/tests/world.py`), so each fails as soon as the ten tables exist with no row. The ways there are, none of which the build has taken:
+
+1. The shared fixture gains a row of each of the ten tables for each company, as the vendors' records and the sign-offs did. Its counts of 57 commands and 59 audit entries then grow, `FENCED_TABLES` holds the rows, and the tests that count the fixture's commands and entries are brought to it.
+2. The three tests leave the ten tables out of what they ask, which makes an assertion looser.
+3. Each of the three tests makes the rows itself before it counts, which adds lines to three test files, two of them outside the table.
+
+Until it is answered `server/tenancy/tests/test_fence.py` holds the ten tables with no row, as the spec's "Fixture" says, and those three tests fail on this branch.
 
 ## Where the code was not what the spec said
 
-Nothing in part one. What the spec says of the code as it stands is read against the code at the start of part two, and written here before anything is built on it.
+Read against the code at `1279d26` before part two was built.
+
+- "Current State" gives `server/world/params.py:255` for the 13 events of the type `violation_observed`; the 13 is on line 254. Nothing rests on it.
+- The spec has every existing test that holds a row of every fenced table pass with the fixture unchanged. Three do not: stop S2 above.
+- The spec's table of files does not name `server/homeagent/tests/test_settings.py`, which the new refusal of the settings reaches: stop S1 above.
+- Everything else "Current State" says of the code was found as written: the action layer's stored payloads (`execute.py:95`, `:381`, `:344`, `api.py:127`), `on_validation_error` and the URL names that begin `command_`, the control commands and their test, `lock_unit`, a thing of the audit log, the eight tabs, the seven kinds of work, and the two statements of `server/documents/tests/test_tables.py` that truncate `document`.
+
+## Part two: which condition breaks which wording
+
+`server/world/sightings.py` holds the one table of criterion 19: from each wording of the world's rule on trash and of its rule on parking to the conditions that wording forbids, keyed by the template's line as it is written. `breaches(scene, rules, walked_on)` gives the kinds a scene breaks, an empty answer for a scene that breaks nothing, and no answer where the texts do not settle it. It reads no file, no database and no clock, and pins nothing: it was built before the drawings were agreed since nothing of it rests on a picture's bytes. `server/world/tests/test_sightings.py` holds it with 41 tests, none of which needs a database, one of which holds every line of the two templates to a key of the table.
+
+Deliberate breaks, each made alone in a copy of `server/` under `var/`, never in the tree, and each seen caught by that file:
+
+| # | Break | Caught by |
+|---|---|---|
+| 1 | The day before the pickup day taken for two days before it | `test_what_the_texts_do_not_settle_has_no_answer`, its three cases of the day before the pickup day |
+| 2 | Bins beside the garage under the first wording on trash answered as breaking nothing, and not as no answer | the same test, its two cases of bins beside the garage |
+| 3 | Bags on the pickup day answered as breaking nothing | the same test, bags on the pickup day under both wordings |
+| 4 | The pickup day's leave taken out | `test_a_scene_breaks_what_the_wordings_forbid`, the three cases of bins on the pickup day and the case of bins at the curb with a car on the lawn |
+| 5 | An overgrown lawn breaks a lawn rule that is not in force | the same test, "an overgrown lawn where no lawn rule is in force" |
+| 6 | A car across the walk under the first wording on parking answered as breaking nothing | `test_what_the_texts_do_not_settle_has_no_answer`, its two cases of a car across the walk |
+| 7 | A text that is no key of the table answered with what was found so far | the same test, the four cases of a rule on trash in other words, with one letter changed, and with no pickup day |
+| 8 | `bags` taken out of the first wording on trash | `test_a_scene_breaks_what_the_wordings_forbid` ("first trash wording: bags on another day") and `test_every_wording_of_the_two_templates_is_a_key_of_the_table` |
+| 9 | `beside_garage` taken out of the second wording on trash | the two cases of bins beside the garage under that wording, and the table's test |
+| 10 | `boat` taken out of the first wording on parking | "first parking wording: a boat, with a car on the driveway", and the table's test |
+| 11 | `car_across_walk` taken out of the second wording on parking | "second parking wording: a car across the walk", and the table's test |
+
+None went uncaught.
 
 ## Part one: the drawings
 
