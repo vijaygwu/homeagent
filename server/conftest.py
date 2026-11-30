@@ -235,6 +235,16 @@ class CompanyData:
     # The due day the admin gave the first association's one bill:
     # 2025-02-04, fifteen days after its invoice day.
     bill_due_day_id: UUID
+    # Who checked and what was sent. The reconciliation of the second
+    # association's one statement, which the system actor made, and the
+    # admin's review of it; the record that the fixture's packet was given
+    # to the board, by email, to "The board", and the record that its
+    # review was ratified, each on the UTC day the packet was made; and the
+    # record that the fixture's answer sheet was sent, by email, to
+    # "Larkmoor Home Loans", on the UTC day it was finalized. The admin
+    # recorded all four.
+    reconciliation_id: UUID
+    review_id: UUID
 
 
 @dataclass(frozen=True)
@@ -502,7 +512,14 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         statement_id=statement_id
     )
     executed("record_bank_item", {"bank_line_id": str(interest_line_id)}, admin)
-    executed("reconcile_bank_account", {"statement_id": statement_id}, admin)
+    # The system actor reconciles, as the replayed world does, so that the
+    # fixture's one staff member can review the reconciliation at the
+    # fixture's end: a person does not review a reconciliation they made.
+    reconciliation_id = executed(
+        "reconcile_bank_account",
+        {"statement_id": statement_id},
+        system_actor(company_id),
+    )["reconciliation_id"]
     matched_line_id = BankMatch.objects.values_list("journal_line_id", flat=True).get(
         bank_line_id=interest_line_id
     )
@@ -825,6 +842,15 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         {"bill_id": bill_id, "due_date": "2025-02-04"},
         admin,
     )["due_day_id"]
+    # Who checked and what was sent. Four more commands, the fixture's
+    # last, as the admin, so that each of the four tables holds a row: a
+    # review of the reconciliation the system made; the fixture's packet
+    # given to the board and its review ratified, each on the UTC day the
+    # packet was made, read from its row; and the fixture's answer sheet
+    # sent, on the UTC day it was finalized, read from its row.
+    review_id = executed(
+        "review_bank_reconciliation", {"reconciliation_id": reconciliation_id}, admin
+    )["review_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -855,6 +881,8 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         license_id=UUID(license_id),
         set_aside_email_id=UUID(set_aside_email_id),
         bill_due_day_id=UUID(bill_due_day_id),
+        reconciliation_id=UUID(reconciliation_id),
+        review_id=UUID(review_id),
     )
 
 
@@ -964,6 +992,21 @@ def two_companies(db: None) -> TwoCompanies:
     that bill, which is paid, reads the stored day and not the default.
     The one lender questionnaire is as it was, with no return-by day and
     no contact.
+
+    Since who checked and what was sent the second association's one
+    statement is reconciled by the system actor, where the admin
+    reconciled it before, so that the fixture's one staff member can review
+    it: the reconciliation's row holds the type `system` and no id, and the
+    fixture's packet, made after it, holds a reconciliation by the system.
+    The fixture gains no staff member. The admin then recorded four
+    things, the fixture's last four commands, 57 in all, which leave 59
+    audit entries: a review of that reconciliation; that the fixture's
+    packet was given to the board, by email, to "The board", and that the
+    board's review of it was ratified, each on the UTC day the packet was
+    made; and that the fixture's answer sheet was sent, by email, to
+    "Larkmoor Home Loans", on the UTC day it was finalized. So each company
+    holds one row of `reconciliation_review`, of `packet_delivery`, of
+    `packet_ratification` and of `answer_sheet_delivery`.
     """
     a = build_company("Alder Management", "admin@alder.example.com", "Alder")
     b = build_company("Birch Management", "admin@birch.example.com", "Birch")

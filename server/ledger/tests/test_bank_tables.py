@@ -9,7 +9,8 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from django.db import IntegrityError, ProgrammingError, transaction
+from django.db import IntegrityError, NotSupportedError, ProgrammingError, transaction
+from django.db.models import ProtectedError
 
 from actions.tests.world import World
 from conftest import TwoCompanies
@@ -138,10 +139,16 @@ def test_bank_rows_cannot_be_changed_by_the_app_role(books: Books) -> None:
     for model in MODELS:
         with pytest.raises(ProgrammingError), transaction.atomic():
             model._default_manager.update(association_id=uuid4())
-    # Nothing references these two, so the ORM gets as far as the database.
-    for model in (BankMatch, BankReconciliation):
+    # Nothing references a match, so the ORM gets as far as the database.
+    # A reconciliation is no longer among such tables: a review references
+    # it (docs/specs/r1-who-checked-and-what-was-sent.md).
+    for model in (BankMatch,):
         with pytest.raises(ProgrammingError), transaction.atomic():
             model._default_manager.all().delete()
+    # The fixture's review references the fixture's reconciliation, so the
+    # ORM refuses the delete before the database is asked.
+    with pytest.raises(ProtectedError), transaction.atomic():
+        BankReconciliation._default_manager.all().delete()
     assert _rows() == stored
 
 
@@ -246,10 +253,13 @@ def test_owner_role_cannot_truncate_the_bank_tables() -> None:
     assert _current_user("owner") == "homeagent_owner"
     for sql in (
         "TRUNCATE bank_match",
-        "TRUNCATE bank_reconciliation",
+        "TRUNCATE bank_reconciliation, reconciliation_review",
         "TRUNCATE bank_line, bank_match",
-        "TRUNCATE bank_statement, bank_line, bank_match, bank_reconciliation",
-        f"TRUNCATE {', '.join(BANK_TABLES)}",
+        (
+            "TRUNCATE bank_statement, bank_line, bank_match, bank_reconciliation, "
+            "reconciliation_review"
+        ),
+        f"TRUNCATE {', '.join(BANK_TABLES)}, reconciliation_review",
         "TRUNCATE bank_account CASCADE",
         "TRUNCATE bank_statement CASCADE",
         "TRUNCATE bank_line CASCADE",
@@ -260,6 +270,13 @@ def test_owner_role_cannot_truncate_the_bank_tables() -> None:
             transaction.atomic(using="owner"),
         ):
             run_sql(sql, using="owner")
+    # A reconciliation is referenced by its review, so PostgreSQL refuses
+    # to truncate the reconciliations alone before it asks any trigger.
+    with (
+        pytest.raises(NotSupportedError, match="foreign key"),
+        transaction.atomic(using="owner"),
+    ):
+        run_sql("TRUNCATE bank_reconciliation", using="owner")
 
 
 @pytest.mark.django_db

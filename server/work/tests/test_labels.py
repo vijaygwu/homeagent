@@ -127,10 +127,21 @@ def _build(inbox: Inbox) -> Made:
     )
     open_id, closed_id = company.association_ids
 
-    # A packet each of them made: the fixture's, of the closed January,
-    # and a second version of that month.
+    # The fixture's statement is reconciled by the system actor, so that
+    # the fixture's one staff member can review it. The first admin
+    # reconciles it again here: the reading then shows the latest
+    # reconciliation, with that person as `by`, and a packet made after it
+    # saves that. The fixture's review stays with the system's.
+    executed(
+        "reconcile_bank_account",
+        {"statement_id": str(company.bank_statement_id)},
+        first.actor,
+    )
+    # A packet each of them made, after that reconciliation: two more
+    # versions of the closed January. The fixture's packet, which the first
+    # admin made before, holds the system's reconciliation and is not read.
     packets = {
-        "first": company.board_packet_id,
+        "first": make_packet(first.actor, closed_id, "2025-01").id,
         "second": make_packet(second.actor, closed_id, "2025-01").id,
     }
 
