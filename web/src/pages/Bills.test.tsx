@@ -8,6 +8,7 @@ import type { components } from "../api/schema";
 import { SESSION_KEY } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
+import * as times from "../times";
 import { Associations } from "./Associations";
 import { Bills } from "./Bills";
 
@@ -3466,4 +3467,600 @@ test("a run of approvals says so once, and a refusal and a cancel say nothing", 
   expect(
     seenAll().filter((request) => request.includes("/api/work/waiting")),
   ).toEqual([]);
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-29 to W1-31, W1-44) ---
+
+/** The parts of a cell: each element it holds, by its tag and its class,
+ * with that element's text. */
+function partsOf(cell: Element | null | undefined): [string, string][] {
+  return Array.from(cell?.children ?? [], (child) => [
+    `${child.tagName.toLowerCase()}.${child.className}`,
+    child.textContent ?? "",
+  ]);
+}
+
+/** The first cell of the bill in each row of the list, the cell of the
+ * invoice day, counted from the row's end: a row has nine cells of the
+ * bill, and one before them where the ticks are drawn. */
+function dayCells(): (Element | undefined)[] {
+  return listRows().map((row) => row.children[row.children.length - 9]);
+}
+
+/** The cell under **Due** of each bill's row of the confirmation. */
+function confirmedDue(): (Element | undefined)[] {
+  return Array.from(
+    confirmation().querySelectorAll("table.confirmation-bills tbody tr"),
+    (row) => row.children[2],
+  );
+}
+
+/** The headings of the confirmation's table. */
+function confirmedHeadings(): (string | null)[] {
+  return within(confirmation())
+    .getAllByRole("columnheader")
+    .map((header) => header.textContent);
+}
+
+const DAY = "span.day-line";
+const TERMS = "span.terms";
+const MARK = "span.pill amber";
+
+// protects=W1-29: a person who approves and pays sees under each bill's invoice day the day it is due, the terms in words, which say whether that day was given or is assumed, and an amber mark where the bill still waits past that day on the reader's own day; and the row is as wide as it was, with its status and its vendor's mark where they were;
+// fails_when=the row or the table gains a cell or a heading, the heading does not read "Invoice date" and "Due", a part of the first cell is missing, out of order, joined with another in one element or drawn in another cell, the terms read "Net 30, the default" for a stored day or the words of a stored day for an assumed one, a bill due on the page's day or after it carries the mark, a paid bill carries it or loses its days or its terms, the mark has another class than `pill amber`, the status's cell holds another pill than its own or its pill is not the row's last, the vendor's cell changes, or the page puts the rows in another order than the answer's;
+// no_claim=seven bills answered by the test on the fixed day 2026-12-15, drawn in jsdom, which lays nothing out: that the column is no wider and the row's button stays in view is the browser file's (W1-38).
+test("a bill's row holds its due day, its terms and the mark under the invoice day, and gains no cell", async () => {
+  const noForm = { state: "no_tax_form", soon_days: 30 } as const;
+  // In the answer's order, which is neither by invoice day nor by due day.
+  const bills = [
+    // A day a person gave, fifteen days: one day past the page's day.
+    bill(1, "approved", {
+      invoice_date: "2026-11-29",
+      due_date: "2026-12-14",
+      due_stored: true,
+    }),
+    // A day nobody gave, past, of a vendor that carries a mark.
+    billOfVendor(2, "open", "No Form Pest Control", noForm, {
+      invoice_date: "2026-11-10",
+      due_date: "2026-12-10",
+    }),
+    // A day a person gave that is the invoice day itself, past.
+    bill(3, "open", {
+      invoice_date: "2026-12-01",
+      due_date: "2026-12-01",
+      due_stored: true,
+    }),
+    // A day a person gave, thirty days: due on the page's day.
+    bill(4, "approved", {
+      invoice_date: "2026-11-15",
+      due_date: "2026-12-15",
+      due_stored: true,
+    }),
+    // A day nobody gave, due after the page's day.
+    bill(5, "open", { invoice_date: "2026-12-10", due_date: "2027-01-09" }),
+    // Paid, and long past the day nobody gave it.
+    bill(6, "paid"),
+    // Paid, past a day a person gave.
+    bill(7, "paid", {
+      invoice_date: "2026-11-01",
+      due_date: "2026-11-16",
+      due_stored: true,
+    }),
+  ];
+  const firstCells: [string, string][][] = [
+    [
+      [DAY, "Nov 29, 2026"],
+      [DAY, "Dec 14, 2026"],
+      [TERMS, "Net 15"],
+      [MARK, "Overdue"],
+    ],
+    [
+      [DAY, "Nov 10, 2026"],
+      [DAY, "Dec 10, 2026"],
+      [TERMS, "Net 30, the default"],
+      [MARK, "Overdue"],
+    ],
+    [
+      [DAY, "Dec 1, 2026"],
+      [DAY, "Dec 1, 2026"],
+      [TERMS, "Due on receipt"],
+      [MARK, "Overdue"],
+    ],
+    // Due on the page's day: not overdue.
+    [
+      [DAY, "Nov 15, 2026"],
+      [DAY, "Dec 15, 2026"],
+      [TERMS, "Net 30"],
+    ],
+    [
+      [DAY, "Dec 10, 2026"],
+      [DAY, "Jan 9, 2027"],
+      [TERMS, "Net 30, the default"],
+    ],
+    // Paid: its two days and its terms, and no mark.
+    [
+      [DAY, "Jan 20, 2025"],
+      [DAY, "Feb 19, 2025"],
+      [TERMS, "Net 30, the default"],
+    ],
+    [
+      [DAY, "Nov 1, 2026"],
+      [DAY, "Nov 16, 2026"],
+      [TERMS, "Net 15"],
+    ],
+  ];
+  stubFetch({ ...reads(() => bills) });
+  const view = renderPage(staff("admin"), `${PAGE}?status=all`);
+  await rowOf(bills[0] as Bill);
+
+  // The table has the ten headings it had, and each row its ten cells.
+  const headers = screen.getAllByRole("columnheader");
+  expect(headers.map((header) => header.textContent)).toEqual([
+    "",
+    "Invoice date Due",
+    "Vendor",
+    "Invoice number",
+    "Description",
+    "Account",
+    "Fund",
+    "Amount",
+    "Status",
+    "Action",
+  ]);
+  // The heading's second line is an element of its own.
+  expect(partsOf(headers[1])).toEqual([["span.heading-second", "Due"]]);
+  expect(headers[1]?.firstChild?.textContent).toBe("Invoice date ");
+  expect(listRows().map((row) => row.children.length)).toEqual(
+    bills.map(() => 10),
+  );
+  // The rows stand in the answer's order: the page sorts nothing.
+  expect(listRows().map((row) => row.children[3]?.textContent)).toEqual(
+    bills.map((item) => item.invoice_number),
+  );
+
+  // The first cell of the bill: the invoice day, the due day, the terms
+  // and the mark, in order, each in an element of its own, and nothing
+  // else.
+  expect(dayCells().map(partsOf)).toEqual(firstCells);
+  for (const cell of dayCells()) {
+    expect(cell?.textContent).toBe(
+      partsOf(cell)
+        .map(([, text]) => text)
+        .join(""),
+    );
+  }
+  // No other cell of a row holds a day's line or the terms.
+  expect(document.querySelectorAll("table.bills .day-line")).toHaveLength(14);
+  expect(document.querySelectorAll("table.bills .terms")).toHaveLength(7);
+
+  // The status's cell holds its one pill, which is the last of the row.
+  expect(
+    listRows().map((row) => {
+      const status = row.children[row.children.length - 2];
+      const pills = Array.from(status?.querySelectorAll(".pill") ?? []);
+      const last = Array.from(row.querySelectorAll(".pill")).at(-1);
+      return [pills.length, pills[0] === last, last?.textContent];
+    }),
+  ).toEqual([
+    [1, true, "To pay"],
+    [1, true, "To approve"],
+    [1, true, "To approve"],
+    [1, true, "To pay"],
+    [1, true, "To approve"],
+    [1, true, "Paid"],
+    [1, true, "Paid"],
+  ]);
+  // The vendor's cell is the name, and a vendor's mark where there is one.
+  expect(vendorCells()).toEqual([
+    ["Evergreen Landscaping", ["a.row-link"]],
+    [
+      "No Form Pest Control No tax form on file",
+      ["a.row-link", "span.pill amber"],
+    ],
+    ["Evergreen Landscaping", ["a.row-link"]],
+    ["Evergreen Landscaping", ["a.row-link"]],
+    ["Evergreen Landscaping", ["a.row-link"]],
+    ["Evergreen Landscaping", ["a.row-link"]],
+    ["Evergreen Landscaping", ["a.row-link"]],
+  ]);
+  // The marks of what is overdue: three, and no other pill reads so.
+  expect(
+    Array.from(document.querySelectorAll("table.bills .pill"))
+      .filter((pill) => pill.textContent === "Overdue")
+      .map((pill) => pill.className),
+  ).toEqual(["pill amber", "pill amber", "pill amber"]);
+  view.unmount();
+  queryClient.clear();
+
+  // A role that is offered no ticks: nine headings and nine cells, and
+  // the first cell of each row is the one of the two days.
+  stubFetch({ ...reads(() => bills) });
+  renderPage(staff("read_only"), `${PAGE}?status=all`);
+  await rowOf(bills[0] as Bill);
+  const quiet = screen.getAllByRole("columnheader");
+  expect(quiet).toHaveLength(9);
+  expect(quiet[0]?.textContent).toBe("Invoice date Due");
+  expect(listRows().map((row) => row.children.length)).toEqual(
+    bills.map(() => 9),
+  );
+  expect(listRows().map((row) => partsOf(row.children[0]))).toEqual(firstCells);
+});
+
+// protects=W1-30: the figure of what is overdue is of the reader's own day, and of the day the list beside it is of: the summary is asked with that day, read once for the two requests, and the page takes no day from its address; four figures stand in order, the fourth with the answer's amount and count;
+// fails_when=the summary is asked with no `on`, with another day than the list's, with the address's `on` or with a parameter more, the day is read once for the list and again for the summary, the fourth figure is missing, misnamed, out of its place, shows another figure's amount or count, writes one bill in the plural or nothing for none, a fourth figure is made up for an answer that holds none, or drawing the page and its figures says that what waits has changed;
+// no_claim=answers are stubbed: that the server counts what is overdue by the one rule is `server/ledger/tests/test_due_day.py`'s, and that the figure equals the rows that carry the mark is the browser file's (W1-38). When the page says that what waits has changed is held by the two tests above this section, which pass with a due day in every bill.
+test("the summary is asked with the page's day, and the fourth figure is what is overdue", async () => {
+  const summary = (overdue: Summary["overdue"]): Summary => ({
+    open: { count: 1, amount_cents: 125000 },
+    approved: { count: 24, amount_cents: 3786486 },
+    waiting: { count: 25, amount_cents: 3911486 },
+    overdue,
+  });
+  let answered = summary({ count: 1, amount_cents: 90000 });
+  const stub = () =>
+    stubFetch({
+      [LIST]: () => json(200, page([OPEN, APPROVED])),
+      [SUMMARY]: () => json(200, answered),
+      ...PLENTY,
+    });
+
+  // One bill is overdue: its amount and its count, in the singular.
+  const first = stub();
+  const view = renderPage();
+  const { said, stale } = watchWaiting(first.seenAll);
+  await rowOf(OPEN);
+  expect(first.seen()).toEqual([WAITING, SUMMARY_ASKED]);
+  expect(figures()).toEqual([
+    ["Unpaid", "39,114.86", "25 bills"],
+    ["To approve", "1,250.00", "1 bill"],
+    ["To pay", "37,864.86", "24 bills"],
+    ["Overdue", "900.00", "1 bill"],
+  ]);
+  // Drawn with its figures and its marks, and a confirmation to pay
+  // opened and cancelled: nothing is said of what waits.
+  await press(await rowOf(APPROVED), "Pay");
+  expect(confirmedHeadings()).toContain("Due");
+  await confirm("Cancel");
+  expect(said).toEqual([]);
+  expect(stale()).toBe(false);
+  view.unmount();
+  queryClient.clear();
+
+  // Nothing is overdue: a zero is written out, and no bill is "0 bills".
+  answered = summary({ count: 0, amount_cents: 0 });
+  stub();
+  const none = renderPage();
+  await rowOf(OPEN);
+  expect(figures()[3]).toEqual(["Overdue", "0.00", "0 bills"]);
+  none.unmount();
+  queryClient.clear();
+
+  // An answer that holds no such figure: three figures, and none made up.
+  answered = summary(null);
+  stub();
+  const bare = renderPage();
+  await rowOf(OPEN);
+  expect(figures().map((figure) => figure[0])).toEqual([
+    "Unpaid",
+    "To approve",
+    "To pay",
+  ]);
+  bare.unmount();
+  queryClient.clear();
+
+  // An `on` in the page's own address is not read: both are asked with
+  // the reader's day.
+  answered = summary({ count: 9, amount_cents: 1137299 });
+  const addressed = stub();
+  const other = renderPage(ADMIN, `${PAGE}?on=2030-01-01`);
+  await rowOf(OPEN);
+  expect(addressed.seen()).toEqual([WAITING, SUMMARY_ASKED]);
+  expect(addressed.seen().join(" ")).not.toContain("2030");
+  expect(figures()[3]).toEqual(["Overdue", "11,372.99", "9 bills"]);
+  other.unmount();
+  queryClient.clear();
+
+  // The day is read once for the two requests: with a clock that gives a
+  // later day each time it is asked, the list and the summary still name
+  // one day.
+  let asked = 0;
+  vi.spyOn(times, "readersDay").mockImplementation(() => {
+    asked += 1;
+    return `2026-12-${String(14 + asked).padStart(2, "0")}`;
+  });
+  const moving = stub();
+  renderPage();
+  await rowOf(OPEN);
+  const days = moving
+    .seen()
+    .map((request) => new URL(`http://x${request.split(" ")[1]}`).searchParams);
+  expect(days).toHaveLength(2);
+  expect(days.map((query) => query.getAll("on").length)).toEqual([1, 1]);
+  expect(days[0]?.get("on")).toBe("2026-12-15");
+  expect(days[1]?.get("on")).toBe(days[0]?.get("on"));
+  // The clock was asked again since, for the rows' marks: the check sees
+  // a second reading where there is one.
+  expect(asked).toBeGreaterThan(1);
+});
+
+// protects=W1-31 and the rule that a due day marks and never blocks: before a payment a person sees when each bill is due, with its terms and the mark where it waits past that day, in a column of its own after the invoice number; an approval, which pays nothing, has no such column; and the payment is offered, numbered and sent exactly as it was;
+// fails_when=the confirmation to pay has no heading "Due" after "Invoice number", a bill's cell under it lacks its day in words, its terms as the list writes them or its mark, or holds a mark for a bill that is not overdue, the row of the total has no empty cell there, several bills by bank transfer have other than seven headings or "Reference" is not the last, the confirmation to approve gains the column, "Record payment" is disabled for an overdue bill when it is enabled for one that is not, a bill is numbered or sent with another's check number or reference, or the payload gains a field, such as the due day;
+// no_claim=answers are stubbed, on the fixed day 2026-12-15, and jsdom lays nothing out: that the table stays inside its card with seven columns is the browser file's (W1-38).
+test("the confirmation to pay shows each bill's due day under Due, and pays as it did", async () => {
+  // Assumed and long past; a day a person gave, after the page's day; a
+  // day a person gave that is the invoice day and the page's day.
+  const late = bill(2, "approved");
+  const later = bill(4, "approved", {
+    invoice_date: "2026-12-06",
+    due_date: "2027-01-05",
+    due_stored: true,
+  });
+  const onTheDay = bill(5, "approved", {
+    invoice_date: "2026-12-15",
+    due_date: "2026-12-15",
+    due_stored: true,
+  });
+  const toApprove = bill(1, "open");
+  let bills = [toApprove, late, later, onTheDay];
+  const { calls } = stubFetch({
+    ...reads(() => bills),
+    ...PLENTY,
+    [PAY]: async (request) => {
+      const id = await billOf(request);
+      bills = bills.map((item) =>
+        item.id === id ? { ...item, status: "paid" as const } : item,
+      );
+      return executed(PAID_RESULT);
+    },
+  });
+  // An accountant may approve and pay, and approved none of these.
+  renderPage(staff("accountant"));
+  const button = (name: string) =>
+    within(confirmation()).getByRole("button", { name }) as HTMLButtonElement;
+  const lateDue: [string, string][] = [
+    [DAY, "Feb 19, 2025"],
+    [TERMS, "Net 30, the default"],
+    [MARK, "Overdue"],
+  ];
+  const laterDue: [string, string][] = [
+    [DAY, "Jan 5, 2027"],
+    [TERMS, "Net 30"],
+  ];
+
+  // Approving an overdue bill: the confirmation is as it was, with no
+  // column for the due day, no terms and no mark.
+  await press(await rowOf(toApprove), "Approve");
+  expect(confirmedHeadings()).toEqual([
+    "Vendor",
+    "Invoice number",
+    "Account",
+    "Fund",
+    "Amount",
+  ]);
+  expect(confirmedRows()).toEqual([
+    [
+      "Evergreen Landscaping",
+      "LS-2025-001",
+      "6100 Landscaping",
+      "Operating",
+      "12,500.00",
+    ],
+    ["Total", "", "", "", "12,500.00"],
+  ]);
+  expect(confirmation().querySelector(".day-line, .terms, .pill")).toBeNull();
+  await confirm("Cancel");
+
+  // Paying one overdue bill: "Due" after "Invoice number", the bill's day
+  // in words, its terms and its mark, and an empty cell in the total's row.
+  await press(await rowOf(late), "Pay");
+  expect(confirmedHeadings()).toEqual([
+    "Vendor",
+    "Invoice number",
+    "Due",
+    "Account",
+    "Fund",
+    "Amount",
+  ]);
+  expect(confirmedDue().map(partsOf)).toEqual([lateDue]);
+  expect(confirmedRows()).toEqual([
+    [
+      "Evergreen Landscaping",
+      "LS-2025-002",
+      "Feb 19, 2025Net 30, the defaultOverdue",
+      "6100 Landscaping",
+      "Operating",
+      "12,500.00",
+    ],
+    ["Total", "", "", "", "", "12,500.00"],
+  ]);
+  expect(
+    confirmation().querySelector("table.confirmation-bills tfoot tr")
+      ?.children[2]?.childNodes,
+  ).toHaveLength(0);
+  // "Record payment" is enabled exactly when it was: not before the
+  // balance is shown, and from then on.
+  expect(button("Record payment").disabled).toBe(true);
+  setDate("Paid on", "2026-12-15");
+  await balanceShown();
+  expect(button("Record payment").disabled).toBe(false);
+  await confirm("Cancel");
+
+  // A bill that is not overdue is offered the same way, and has no mark.
+  await press(await rowOf(later), "Pay");
+  expect(confirmedDue().map(partsOf)).toEqual([laterDue]);
+  expect(button("Record payment").disabled).toBe(true);
+  setDate("Paid on", "2026-12-15");
+  await balanceShown();
+  expect(button("Record payment").disabled).toBe(false);
+  await confirm("Cancel");
+
+  // Three bills by check: seven headings, each bill's own day, terms and
+  // mark, and each bill's own number in the last column.
+  await payAll(3);
+  expect(confirmedHeadings()).toEqual([
+    "Vendor",
+    "Invoice number",
+    "Due",
+    "Account",
+    "Fund",
+    "Amount",
+    "Check number",
+  ]);
+  expect(confirmedDue().map(partsOf)).toEqual([
+    lateDue,
+    laterDue,
+    // Due on the page's day: not overdue.
+    [
+      [DAY, "Dec 15, 2026"],
+      [TERMS, "Due on receipt"],
+    ],
+  ]);
+  expect(confirmedRows().at(-1)).toEqual([
+    "Total",
+    "",
+    "",
+    "",
+    "",
+    "37,500.00",
+    "",
+  ]);
+  await userEvent.type(
+    within(confirmation()).getByLabelText("First check number"),
+    "2001",
+  );
+  expect(numbering().rows).toEqual([
+    ["LS-2025-002", "2001"],
+    ["LS-2025-004", "2002"],
+    ["LS-2025-005", "2003"],
+  ]);
+
+  // By bank transfer: seven headings, "Reference" the last, and each
+  // bill is sent with the reference of its own row and today's payload.
+  await userEvent.selectOptions(
+    within(confirmation()).getByLabelText("Method"),
+    "Bank transfer",
+  );
+  expect(confirmedHeadings()).toEqual([
+    "Vendor",
+    "Invoice number",
+    "Due",
+    "Account",
+    "Fund",
+    "Amount",
+    "Reference",
+  ]);
+  for (const [number, reference] of [
+    ["LS-2025-005", "WIRE-5"],
+    ["LS-2025-002", "WIRE-2"],
+    ["LS-2025-004", "WIRE-4"],
+  ] as const) {
+    await userEvent.type(
+      within(confirmation()).getByRole("textbox", {
+        name: `Reference for ${number}`,
+      }),
+      reference,
+    );
+  }
+  setDate("Paid on", "2026-12-15");
+  await balanceShown();
+  expect(button("Record 3 payments").disabled).toBe(false);
+  await confirm("Record 3 payments");
+  expect(await screen.findByText("3 bills paid.")).toBeTruthy();
+  const sent = await sentTo(calls, PAY_PATH);
+  expect(sent.map((body) => body.payload)).toEqual(
+    [
+      [late, "WIRE-2"],
+      [later, "WIRE-4"],
+      [onTheDay, "WIRE-5"],
+    ].map(([item, reference]) => ({
+      bill_id: (item as Bill).id,
+      paid_date: "2026-12-15",
+      amount_cents: 1250000,
+      method: "ach",
+      reference,
+    })),
+  );
+  for (const body of sent) {
+    expect(Object.keys(body).sort()).toEqual(["idempotency_key", "payload"]);
+  }
+});
+
+// protects=W1-44: a day that is assumed says so on the page: of two bills of one invoice day and one due day, the one nobody gave a day reads "Net 30, the default" and the one a person gave that very day reads "Net 30", in the list and in the confirmation to pay, and the mark of what is overdue stands on either;
+// fails_when=an assumed day is written without ", the default", a stored day of thirty days or of fifteen is written with it, the terms stand outside their `span.terms`, either of the two bills lacks "Overdue" on a day after their due day, or the confirmation to pay writes other terms than the list;
+// no_claim=answers are stubbed: that the server sends `due_stored` false for a bill with no row and true for one given the default's own day is `server/ledger/tests/test_due_day.py::test_an_assumed_day_says_so`'s.
+test("an assumed due day says so, and a stored day of the same days does not", async () => {
+  // One invoice day and one due day, the default's: the first assumed,
+  // the second given by a person. And a stored day of fifteen days.
+  const assumed = bill(2, "approved");
+  const given = bill(4, "approved", { due_stored: true });
+  const fifteen = bill(5, "open", { due_date: "2025-02-04", due_stored: true });
+  expect([assumed.due_date, assumed.due_stored]).toEqual(["2025-02-19", false]);
+  expect([given.invoice_date, given.due_date]).toEqual([
+    assumed.invoice_date,
+    assumed.due_date,
+  ]);
+  const bills = [assumed, given, fifteen];
+  stubFetch({ ...reads(() => bills), ...PLENTY });
+  renderPage(staff("accountant"));
+  await rowOf(assumed);
+
+  const terms = (cells: (Element | undefined)[]) =>
+    cells.map((cell) =>
+      Array.from(cell?.querySelectorAll("span.terms") ?? [], (part) => [
+        part.textContent,
+        part.children.length,
+      ]),
+    );
+  const marks = (cells: (Element | undefined)[]) =>
+    cells.map((cell) =>
+      Array.from(cell?.querySelectorAll(".pill") ?? [], (pill) => [
+        pill.textContent,
+        pill.className,
+      ]),
+    );
+  // In the list: each in its `span.terms`, which holds the words alone.
+  expect(terms(dayCells())).toEqual([
+    [["Net 30, the default", 0]],
+    [["Net 30", 0]],
+    [["Net 15", 0]],
+  ]);
+  // The fixed day is after all three due days: each carries the mark.
+  expect(marks(dayCells())).toEqual([
+    [["Overdue", "pill amber"]],
+    [["Overdue", "pill amber"]],
+    [["Overdue", "pill amber"]],
+  ]);
+  // No row writes "the default" for a day a person gave, and the words
+  // stand nowhere but in the terms of the assumed one.
+  const table = document.querySelector("table.bills");
+  expect(table?.textContent?.split("the default")).toHaveLength(2);
+  for (const [place, row] of listRows().entries()) {
+    expect(row.textContent?.includes("the default"), `row ${place}`).toBe(
+      !(bills[place] as Bill).due_stored,
+    );
+  }
+
+  // The confirmation to pay the two writes the same two under Due.
+  await payAll(2);
+  expect(confirmedHeadings()[2]).toBe("Due");
+  expect(terms(confirmedDue())).toEqual([
+    [["Net 30, the default", 0]],
+    [["Net 30", 0]],
+  ]);
+  expect(marks(confirmedDue())).toEqual([
+    [["Overdue", "pill amber"]],
+    [["Overdue", "pill amber"]],
+  ]);
+  expect(confirmedDue().map(partsOf)).toEqual([
+    [
+      [DAY, "Feb 19, 2025"],
+      [TERMS, "Net 30, the default"],
+      [MARK, "Overdue"],
+    ],
+    [
+      [DAY, "Feb 19, 2025"],
+      [TERMS, "Net 30"],
+      [MARK, "Overdue"],
+    ],
+  ]);
 });
