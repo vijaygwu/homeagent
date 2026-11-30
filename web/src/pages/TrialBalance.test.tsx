@@ -1338,3 +1338,38 @@ test("a press hands over the file of the month shown, and says so when it could 
   expect(handed.files).toHaveLength(3);
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+// --- Names and records (docs/specs/n1-names-and-records.md) -----------------
+
+// protects=N1-42, an account's entries: the column Posted by shows who posted an entry by the label the answer holds, a person's name where the server sends one, as it came, beside an agent's name and the system's word;
+// fails_when=the cell holds anything but the answer's `posted_by`, as when the page looks the value up as an address or cuts a name at its space, or a name that holds markup is set as HTML;
+// no_claim=the answer is stubbed: that the server sends the label and not the email is the server tests' (N1-11). The page did not change with this piece.
+test("an account's entries show who posted each by the name the answer holds", async () => {
+  stubFetch({
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [BALANCE_ROUTE]: () => json(200, firstMonth("2025-02", true)),
+    [entriesRoute("1000")]: () =>
+      json(200, {
+        items: [
+          entry(1, { debit_cents: 34700, posted_by: "Dana Whitcombe" }),
+          entry(2, { credit_cents: 500, posted_by: "<b>Mei-Ling</b> Zhao" }),
+          entry(3, { credit_cents: 700, posted_by: "Invoice agent" }),
+          entry(4, { debit_cents: 100, posted_by: "system" }),
+        ],
+        next_cursor: null,
+      }),
+  });
+  const { container } = renderPage();
+  expect(await screen.findByText("In balance")).toBeTruthy();
+  await userEvent.click(nameButton("Operating cash"));
+  await screen.findByRole("table", { name: "Entries of 1000 Operating cash" });
+  expect(
+    entryRows("Entries of 1000 Operating cash").map((row) => row[4]),
+  ).toEqual([
+    "Dana Whitcombe",
+    "<b>Mei-Ling</b> Zhao",
+    "Invoice agent",
+    "system",
+  ]);
+  expect(container.querySelector("b")).toBeNull();
+});
