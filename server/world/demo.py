@@ -2,8 +2,9 @@
 `make check` leave it, then the fiscal year 2025 of a second association
 and one board packet, then two lender questionnaires, then two drafted
 board reports, then a month of a third association that waits at the close
-desk, then what is on file for every vendor, then the names of its staff,
-and how a load on a new disk finds its company again.
+desk, then what is on file for every vendor, then one lender questionnaire
+with a return-by day and a contact, then the names of its staff, and how a
+load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -32,7 +33,13 @@ And after them the two commands of scripts/check_vendor_records.sh
 the world, a tax form, insurance certificates and licenses, which fails
 unless the file is the pinned one, and each line is recorded as the system
 actor. They post nothing into any books.
-And after them the two commands of scripts/check_staff_names.sh
+And after them the command of scripts/check_return_by.sh
+(docs/specs/w1-when-it-is-due.md): one lender questionnaire more, for the
+second home of the second association, which came with a return-by day and
+a lender's contact, a made-up name, an address at example.com and a phone
+number of the world's kind. Nothing is drafted for it, and the two
+questionnaires of the earlier step are as they were.
+And after it the two commands of scripts/check_staff_names.sh
 (docs/specs/n1-names-and-records.md): the staff's names are written beside
 the world, a made-up name for each staff member but the read-only one,
 which fails unless the file is the pinned one, and each name is set with
@@ -248,6 +255,11 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # Five vendors are not in good standing on 2026-12-15.
     DemoStep("build_vendor_records"),
     DemoStep("load_vendor_records", report=VENDOR_RECORDS_REPORT_FILE),
+    # One lender questionnaire more, which came with a return-by day and a
+    # lender's contact: for the second home of the second association,
+    # from a second lender, taken in as the system actor and left new.
+    # The two of the step above it are as they were.
+    DemoStep("seed_lender_return_by"),
     # What the staff are called: a made-up name for each staff member of
     # the world but the read-only one, written beside the world, which
     # fails unless the file is the pinned one, and set name by name as the

@@ -19,10 +19,12 @@ import { WAITING_KEY } from "../shell/waiting";
 import {
   ANSWER_LABEL,
   ANSWER_SOURCE,
+  dueState,
   NOT_FINISHED,
   pillClass,
   QUESTIONNAIRE,
 } from "../states";
+import { today } from "../today";
 import { utcDay } from "./packetText";
 
 type Item = components["schemas"]["QuestionnaireItemOut"];
@@ -53,6 +55,10 @@ const ASSOCIATIONS_PAGE_SIZE = 200;
 const MAX_QUESTIONS = 20;
 const MAX_QUESTION_LENGTH = 1000;
 const MAX_LENDER_LENGTH = 200;
+// The lengths of a lender's contact, as the command holds them.
+const MAX_CONTACT_NAME_LENGTH = 200;
+const MAX_CONTACT_EMAIL_LENGTH = 320;
+const MAX_CONTACT_PHONE_LENGTH = 40;
 const MAX_ANSWER_LENGTH = 600;
 const MAX_VALUE_LENGTH = 200;
 
@@ -114,6 +120,9 @@ const NOT_ALLOWED = "Your role cannot do this.";
 const NOT_SAVED = "Could not save. Try again.";
 const NOT_FILLED =
   "Choose an association and a home, and give the lender and the date.";
+// What a row of the list says of a questionnaire that came with no
+// return-by day (docs/specs/w1-when-it-is-due.md).
+const NO_DAY_GIVEN = "No day given";
 const NO_QUESTIONS = "Give at least one question.";
 const TOO_MANY_QUESTIONS = "A questionnaire holds at most 20 questions.";
 const QUESTION_TOO_LONG = "A question holds at most 1,000 characters.";
@@ -244,6 +253,29 @@ async function postRejection(
   } catch {
     return { kind: "unknown" };
   }
+}
+
+/**
+ * The mark of a questionnaire that is not finished past its return-by day
+ * (docs/specs/w1-when-it-is-due.md): the amber pill `web/src/states.ts`
+ * gives, where the reader's own day `on` is after the day. Nothing is
+ * drawn on the day itself, for a questionnaire with no day and for a
+ * finalized one.
+ */
+function OverdueMark({
+  day,
+  on,
+  waits,
+}: {
+  day: string | null;
+  on: string;
+  waits: boolean;
+}) {
+  const mark = dueState(day, on, waits);
+  if (mark === null) {
+    return null;
+  }
+  return <span className={pillClass(mark)}>{mark.text}</span>;
 }
 
 /**
@@ -965,6 +997,48 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
       </dl>
     </>
   );
+  // The return-by day and the lender's contact, in an element of their
+  // own (docs/specs/w1-when-it-is-due.md). They are no part of the head
+  // the answer sheet shares, stand on no sheet and are not printed. A
+  // contact's name, its email address and its phone number are text and
+  // are shown as text, character for character: the address is no link.
+  // The mark is of the reader's own day, and a finalized questionnaire
+  // carries none.
+  const waits = shown.status !== "finalized";
+  // The lines of the contact that are there, each under the name of its
+  // part: the name, the email address and the phone number, in that order.
+  const contact = (
+    [
+      ["name", shown.contact.name],
+      ["email", shown.contact.email],
+      ["phone", shown.contact.phone],
+    ] as const
+  ).flatMap(([part, line]) => (line === null ? [] : [{ part, line }]));
+  const returnBy = (
+    <dl className="questionnaire-return">
+      <dt>Return by</dt>
+      <dd>
+        {shown.return_by === null ? (
+          "No return-by day was given."
+        ) : (
+          <>
+            {dayInWords(shown.return_by)}{" "}
+            <OverdueMark day={shown.return_by} on={today()} waits={waits} />
+          </>
+        )}
+      </dd>
+      <dt>Lender's contact</dt>
+      <dd>
+        {contact.length === 0
+          ? "No contact was given."
+          : contact.map(({ part, line }) => (
+              <span key={part} className="contact-line">
+                {line}
+              </span>
+            ))}
+      </dd>
+    </dl>
+  );
   const notice = message !== null && (
     <p className="error decision-message" role="alert">
       {message}
@@ -979,6 +1053,9 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
   if (sheet !== null) {
     return (
       <>
+        {/* Before the sheet and outside it: the person who is to send the
+            sheet reads first whom it goes to. */}
+        {returnBy}
         <div className="answer-sheet">
           {head}
           {/* The UTC day of the finalizing, in words: a sheet reads the
@@ -1024,6 +1101,7 @@ function QuestionnaireView({ questionnaireId, user, onChanged }: ViewProps) {
   return (
     <>
       {head}
+      {returnBy}
       {draft === null && <p className="status">{NOT_DRAFTED}</p>}
       {draft !== null && proposal === null && (
         // A reason is text and is shown as text.
@@ -1135,6 +1213,13 @@ function NewQuestionnaire({
   const [unitId, setUnitId] = useState("");
   const [lender, setLender] = useState("");
   const [received, setReceived] = useState("");
+  // The four that are optional (docs/specs/w1-when-it-is-due.md): the day
+  // the lender asks for the answers by, and the lender's contact. Each
+  // stands alone, and an empty one is not sent.
+  const [returnBy, setReturnBy] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
   const [text, setText] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1221,6 +1306,24 @@ function NewQuestionnaire({
       received_date: received,
       questions,
     };
+    // Of the four, those that are filled: an empty box sends no field, so
+    // a form whose four are empty sends the payload it always sent, under
+    // the key it always had. The server decides what each may hold.
+    const name = clean(contactName);
+    const email = clean(contactEmail);
+    const phone = clean(contactPhone);
+    if (returnBy !== "") {
+      payload.return_by = returnBy;
+    }
+    if (name !== "") {
+      payload.contact_name = name;
+    }
+    if (email !== "") {
+      payload.contact_email = email;
+    }
+    if (phone !== "") {
+      payload.contact_phone = phone;
+    }
     setBusy(true);
     setMessage(null);
     // The scope of a key is the user, the command and the association, and
@@ -1321,6 +1424,44 @@ function NewQuestionnaire({
           type="date"
           value={received}
           onChange={(event) => setReceived(event.target.value)}
+        />
+      </label>
+      {/* No label of the four holds "Lender" or "Received": a field found
+          by either of those labels is still found alone. */}
+      <p className="form-note">The next four fields are optional.</p>
+      <label>
+        Return by
+        <input
+          type="date"
+          value={returnBy}
+          onChange={(event) => setReturnBy(event.target.value)}
+        />
+      </label>
+      <label>
+        Contact name
+        <input
+          type="text"
+          maxLength={MAX_CONTACT_NAME_LENGTH}
+          value={contactName}
+          onChange={(event) => setContactName(event.target.value)}
+        />
+      </label>
+      <label>
+        Contact email
+        <input
+          type="email"
+          maxLength={MAX_CONTACT_EMAIL_LENGTH}
+          value={contactEmail}
+          onChange={(event) => setContactEmail(event.target.value)}
+        />
+      </label>
+      <label>
+        Contact phone
+        <input
+          type="text"
+          maxLength={MAX_CONTACT_PHONE_LENGTH}
+          value={contactPhone}
+          onChange={(event) => setContactPhone(event.target.value)}
         />
       </label>
       <label>
@@ -1508,7 +1649,12 @@ export function Questionnaires() {
         </p>
       );
     }
+    // The rows stand in the server's order: under "Not finished" and under
+    // a state that is not finished, the questionnaire to return first
+    // stands first. The page sorts nothing.
     const rows = questionnaires.data.pages.flatMap((page) => page.items);
+    // The reader's own day, as the list is drawn: what a mark is of.
+    const on = today();
     if (rows.length === 0) {
       if (filter !== "waiting") {
         return <p className="status">No questionnaires to show.</p>;
@@ -1530,7 +1676,9 @@ export function Questionnaires() {
           <table className="questionnaire-table">
             <thead>
               <tr>
-                <th scope="col">Received</th>
+                <th scope="col">
+                  Received <span className="heading-second">Return by</span>
+                </th>
                 <th scope="col">Lender</th>
                 <th scope="col">Association</th>
                 <th scope="col">Home</th>
@@ -1546,7 +1694,25 @@ export function Questionnaires() {
                   key={item.id}
                   className={item.id === questionnaireId ? "chosen" : undefined}
                 >
-                  <td>{dayInWords(item.received_date)}</td>
+                  {/* The day received and, under it, the day to return the
+                      answers by, or that none was given, and the mark of
+                      a questionnaire that is not finished past that day:
+                      the list gains no column. */}
+                  <td>
+                    <span className="day-line">
+                      {dayInWords(item.received_date)}
+                    </span>
+                    <span className="day-line">
+                      {item.return_by === null
+                        ? NO_DAY_GIVEN
+                        : dayInWords(item.return_by)}
+                    </span>
+                    <OverdueMark
+                      day={item.return_by}
+                      on={on}
+                      waits={item.status !== "finalized"}
+                    />
+                  </td>
                   <td>
                     <Link
                       className="row-link"

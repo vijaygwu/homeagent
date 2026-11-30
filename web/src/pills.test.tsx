@@ -18,14 +18,24 @@ import { CloseDesk } from "./pages/CloseDesk";
 import { Documents } from "./pages/Documents";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
+import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
 import { Statements } from "./pages/Statements";
 import { TrialBalance } from "./pages/TrialBalance";
 import { Vendor } from "./pages/Vendor";
 import { Vendors } from "./pages/Vendors";
+import { Work } from "./pages/Work";
 import { Root } from "./Root";
 import { SESSION_KEY } from "./session";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "./test/helpers";
+
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file,
+// so that a mark of what is overdue hangs on no day the tests run on.
+vi.mock("./times", async (original) => ({
+  ...(await original<typeof import("./times")>()),
+  readersDay: () => "2026-12-15",
+}));
 
 type Period = components["schemas"]["PeriodOut"];
 type Bill = components["schemas"]["BillOut"];
@@ -92,6 +102,8 @@ test("a bill's status is a pill: To approve and To pay amber, Paid green", async
     },
     invoice_number: `LS-00${number}`,
     invoice_date: "2025-01-20",
+    due_date: "2025-02-19",
+    due_stored: false,
     description: "January mowing",
     amount_cents: 1250000,
     account: { code: "6100", name: "Landscaping" },
@@ -111,6 +123,7 @@ test("a bill's status is a pill: To approve and To pay amber, Paid green", async
         open: { count: 1, amount_cents: 1250000 },
         approved: { count: 1, amount_cents: 1250000 },
         waiting: { count: 2, amount_cents: 2500000 },
+        overdue: { count: 2, amount_cents: 2500000 },
       }),
   });
   renderPage("bills", <Bills />);
@@ -140,6 +153,8 @@ test("a row's button is a button, and the approver's sentence is no pill", async
     },
     invoice_number: `LS-00${number}`,
     invoice_date: "2025-01-20",
+    due_date: "2025-02-19",
+    due_stored: false,
     description: "January mowing",
     amount_cents: 1250000,
     account: { code: "6100", name: "Landscaping" },
@@ -172,6 +187,7 @@ test("a row's button is a button, and the approver's sentence is no pill", async
         open: { count: 1, amount_cents: 1250000 },
         approved: { count: 2, amount_cents: 2500000 },
         waiting: { count: 3, amount_cents: 3750000 },
+        overdue: { count: 3, amount_cents: 3750000 },
       }),
   });
   renderPage("bills", <Bills />);
@@ -1043,6 +1059,8 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
     },
     invoice_number: "LS-001",
     invoice_date: "2025-01-20",
+    due_date: "2025-02-19",
+    due_stored: false,
     description: "January mowing",
     amount_cents: 1250000,
     account: { code: "6100", name: "Landscaping" },
@@ -1072,6 +1090,7 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
         open: { count: 0, amount_cents: 0 },
         approved: { count: 0, amount_cents: 0 },
         waiting: { count: 0, amount_cents: 0 },
+        overdue: { count: 0, amount_cents: 0 },
       }),
   });
   const pills = (scope: ParentNode) =>
@@ -1169,6 +1188,7 @@ test("a standing is an amber pill on its three pages, and good standing and a ve
         open: { count: 0, amount_cents: 0 },
         approved: { count: 0, amount_cents: 0 },
         waiting: { count: 0, amount_cents: 0 },
+        overdue: { count: 0, amount_cents: 0 },
       }),
   });
   const bills = renderPage("bills", <Bills />, "?status=all");
@@ -1405,4 +1425,350 @@ test("a role, the words for no name and a count of an agent's card are plain wor
     "DT",
   );
   expect(pills(agents.container)).toEqual([["Approved", "pill green"]]);
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-37) ----------------
+
+type Questionnaire = components["schemas"]["QuestionnaireItemOut"];
+type QuestionnaireDetail = components["schemas"]["QuestionnaireDetailOut"];
+type WorkItem = components["schemas"]["WorkItemOut"];
+type Queue = components["schemas"]["QueueOut"];
+
+// protects=W1-37 and the look's table of pills: the mark of what is overdue is a pill, amber since a person must act, wherever it stands: under a bill's due day, under a questionnaire's return-by day in the list and after it on the opened questionnaire, and under the day a line of bills or a questionnaire's proposal is due by on Work; and what is no state is no pill: a bill's terms, "No day given", the two sentences of a questionnaire that came with neither, the words before a day on Work, and a lender's contact;
+// fails_when=the mark is plain text, has another colour or another class than `pill amber`, as when a page writes a class of its own, shares its pill with other text, a paid bill, a finalized questionnaire or a thing due after the page's day carries it, or the terms, "No day given", a day, "First due", "Return by" or a part of a contact is drawn as a pill;
+// no_claim=requests are stubbed, on the fixed day 2026-12-15; the colours are the style sheet's, and that no page writes the word or the class is `states.test.ts`'s.
+test("the mark of what is overdue is an amber pill on a bill, a questionnaire and a row of Work, and the words beside it are none", async () => {
+  /** Each pill of a scope: its words, its class and how many elements it
+   * holds, which is none. */
+  const pills = (scope: ParentNode | null | undefined) =>
+    Array.from(scope?.querySelectorAll(".pill") ?? [], (pill) => [
+      pill.tagName,
+      pill.textContent,
+      pill.className,
+      pill.children.length,
+    ]);
+  const OVERDUE = ["SPAN", "Overdue", "pill amber", 0];
+  /** Whether those words stand in the page, and in no pill. */
+  const plain = (scope: HTMLElement, words: string) => {
+    const found = within(scope).getAllByText(words, { exact: false });
+    expect(found.length, words).toBeGreaterThan(0);
+    for (const element of found) {
+      expect(element.closest(".pill"), words).toBeNull();
+    }
+  };
+
+  // A bill that waits past the day nobody gave it, one that waits and is
+  // due after the page's day, and a paid one long past its day.
+  const bill = (
+    number: number,
+    status: Bill["status"],
+    days: Pick<Bill, "invoice_date" | "due_date" | "due_stored">,
+  ): Bill => ({
+    id: `01960000-0000-7000-8000-0000000000b${number}`,
+    vendor: {
+      id: "01960000-0000-7000-8000-0000000000c1",
+      name: "Evergreen",
+      standing: null,
+    },
+    invoice_number: `LS-00${number}`,
+    ...days,
+    description: "January mowing",
+    amount_cents: 1250000,
+    account: { code: "6100", name: "Landscaping" },
+    fund: "operating",
+    status,
+    approval: null,
+    payment: null,
+  });
+  const assumed = {
+    invoice_date: "2025-01-20",
+    due_date: "2025-02-19",
+    due_stored: false,
+  };
+  stubFetch({
+    [`GET ${UNDER}/bills`]: () =>
+      json(200, {
+        items: [
+          bill(1, "open", assumed),
+          bill(2, "open", {
+            invoice_date: "2026-12-10",
+            due_date: "2026-12-25",
+            due_stored: true,
+          }),
+          bill(3, "paid", assumed),
+        ],
+        next_cursor: null,
+      }),
+    [`GET ${UNDER}/bills/summary`]: () =>
+      json(200, {
+        open: { count: 2, amount_cents: 2500000 },
+        approved: { count: 0, amount_cents: 0 },
+        waiting: { count: 2, amount_cents: 2500000 },
+        overdue: { count: 1, amount_cents: 1250000 },
+      }),
+  });
+  const bills = renderPage("bills", <Bills />, "?status=all");
+  await screen.findByText("LS-003");
+  // The cell of the invoice day is the second of an admin's row.
+  expect(pills(cellOf("LS-001", 1))).toEqual([OVERDUE]);
+  expect(pills(cellOf("LS-002", 1))).toEqual([]);
+  expect(pills(cellOf("LS-003", 1))).toEqual([]);
+  // The mark is the cell's last element, after the terms, which are
+  // plain words, as the two days are.
+  expect(cellOf("LS-001", 1)?.lastElementChild?.className).toBe("pill amber");
+  for (const words of [
+    "Net 30, the default",
+    "Net 15",
+    "Feb 19, 2025",
+    "Dec 25, 2026",
+  ]) {
+    plain(bills.container, words);
+  }
+  // The row's other pill is its status, and the fourth figure's name is
+  // no pill.
+  expect(pills(cellOf("LS-001", 8))).toEqual([
+    ["SPAN", "To approve", "pill amber", 0],
+  ]);
+  expect(
+    within(bills.container)
+      .getAllByText("Overdue")
+      .map((element) => element.className),
+  ).toEqual(["", "pill amber"]);
+  bills.unmount();
+  queryClient.clear();
+
+  // The questionnaires: one that is not finished past its day, one with
+  // no day, and a finalized one past its day.
+  const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
+  const BARE_ID = "01960000-0000-7000-8000-0000000000e2";
+  const questionnaire = (
+    id: string,
+    lender: string,
+    status: Questionnaire["status"],
+    returnBy: string | null,
+  ): Questionnaire => ({
+    id,
+    received_date: "2025-03-12",
+    return_by: returnBy,
+    lender_name: lender,
+    association: ASSOCIATION,
+    unit: { id: "01960000-0000-7000-8000-0000000000d1", label: "Unit 2" },
+    question_count: 1,
+    status,
+  });
+  const listed = [
+    questionnaire(QUESTIONNAIRE_ID, "Tessway Mortgage", "new", "2025-03-26"),
+    questionnaire(BARE_ID, "Larkmoor Home Loans", "new", null),
+    questionnaire(
+      "01960000-0000-7000-8000-0000000000e3",
+      "Quillhaven Lending",
+      "finalized",
+      "2025-03-01",
+    ),
+  ];
+  const opened = (
+    of: Questionnaire,
+    contact: QuestionnaireDetail["contact"],
+  ): QuestionnaireDetail => ({
+    id: of.id,
+    received_date: of.received_date,
+    return_by: of.return_by,
+    contact,
+    lender_name: of.lender_name,
+    association: of.association,
+    unit: of.unit,
+    questions: ["How many pets may a home keep?"],
+    status: of.status,
+    draft: null,
+    answer_sheet: null,
+  });
+  // A made-up contact: a name nobody has, an address at example.com and
+  // a phone number of the world's kind.
+  const contact = {
+    name: "Marlow Quince",
+    email: "marlow.quince@example.com",
+    phone: "555-0147",
+  };
+  stubFetch({
+    "GET /api/lender-questionnaires": () =>
+      json(200, { items: listed, next_cursor: null }),
+    [`GET /api/lender-questionnaires/${QUESTIONNAIRE_ID}`]: () =>
+      json(200, opened(listed[0] as Questionnaire, contact)),
+    [`GET /api/lender-questionnaires/${BARE_ID}`]: () =>
+      json(
+        200,
+        opened(listed[1] as Questionnaire, {
+          name: null,
+          email: null,
+          phone: null,
+        }),
+      ),
+    [`GET ${UNDER}/questionnaire-options`]: () =>
+      json(200, { association: ASSOCIATION, units: [], closed_months: [] }),
+  });
+  const drawQuestionnaires = (id: string) => {
+    queryClient.setQueryData(SESSION_KEY, ADMIN);
+    return renderAt(
+      `/questionnaires/${id}?status=all`,
+      <Routes>
+        <Route
+          path="/questionnaires/:questionnaireId"
+          element={<Questionnaires />}
+        />
+      </Routes>,
+    );
+  };
+  const first = drawQuestionnaires(QUESTIONNAIRE_ID);
+  await screen.findByText("Lender's contact");
+  await screen.findByText("Quillhaven Lending");
+  const firstCell = (lender: string) =>
+    within(first.container.querySelector("table") as HTMLElement)
+      .getByText(lender)
+      .closest("tr")?.children[0];
+  // In the list: the mark under the return-by day of the one that is not
+  // finished, and none for the one with no day or for the finalized one.
+  expect(pills(firstCell("Tessway Mortgage"))).toEqual([OVERDUE]);
+  expect(pills(firstCell("Larkmoor Home Loans"))).toEqual([]);
+  expect(pills(firstCell("Quillhaven Lending"))).toEqual([]);
+  plain(first.container, "No day given");
+  // On the opened one: the mark after the day, and the contact as plain
+  // words, each part in a line of its own.
+  const returned = first.container.querySelector("dl.questionnaire-return");
+  expect(pills(returned)).toEqual([OVERDUE]);
+  expect(returned?.querySelector("dd")?.textContent).toBe(
+    "Mar 26, 2025 Overdue",
+  );
+  expect(
+    Array.from(
+      returned?.querySelectorAll("dd:last-of-type > *") ?? [],
+      (line) => [line.className, line.textContent],
+    ),
+  ).toEqual([
+    ["contact-line", contact.name],
+    ["contact-line", contact.email],
+    ["contact-line", contact.phone],
+  ]);
+  for (const words of [
+    "Return by",
+    "Lender's contact",
+    contact.name,
+    contact.email,
+    contact.phone,
+  ]) {
+    plain(first.container, words);
+  }
+  first.unmount();
+  queryClient.clear();
+
+  // One that came with neither: two sentences, and no pill.
+  const bare = drawQuestionnaires(BARE_ID);
+  await screen.findByText("No contact was given.");
+  expect(
+    pills(bare.container.querySelector("dl.questionnaire-return")),
+  ).toEqual([]);
+  plain(bare.container, "No return-by day was given.");
+  plain(bare.container, "No contact was given.");
+  bare.unmount();
+  queryClient.clear();
+
+  // Work: a questionnaire's proposal past its return-by day, a line of
+  // bills whose first bill is overdue, and one whose first is due later.
+  const workItem = (
+    fields: Partial<WorkItem> & Pick<WorkItem, "target">,
+  ): WorkItem => ({
+    association: ASSOCIATION,
+    date: "2025-03-10",
+    title: null,
+    agent: null,
+    reason: null,
+    period: null,
+    reconciliation: null,
+    count: 1,
+    thing: null,
+    total_cents: null,
+    due: null,
+    ...fields,
+  });
+  const workTarget = (
+    page: WorkItem["target"]["page"],
+    fields: Partial<WorkItem["target"]>,
+  ): WorkItem["target"] => ({
+    page,
+    association_id: null,
+    period: null,
+    bank_account_id: null,
+    status: null,
+    questionnaire_id: null,
+    email_id: null,
+    ...fields,
+  });
+  const lineOfBills = (status: "open" | "approved", due: string): WorkItem =>
+    workItem({
+      date: null,
+      count: 2,
+      total_cents: 2500000,
+      due,
+      target: workTarget("bills", { association_id: ID, status }),
+    });
+  const queue: Queue = {
+    scope: "all",
+    association: null,
+    kinds: [
+      {
+        kind: "proposal",
+        count: 1,
+        items: [
+          workItem({
+            title: "finalize_lender_questionnaire",
+            agent: "An agent",
+            due: "2025-03-26",
+            target: workTarget("questionnaire", {
+              questionnaire_id: QUESTIONNAIRE_ID,
+            }),
+          }),
+        ],
+      },
+      { kind: "invoice_email", count: 0, items: [] },
+      {
+        kind: "bill_to_approve",
+        count: 2,
+        items: [lineOfBills("open", "2027-01-09")],
+      },
+      {
+        kind: "bill_to_pay",
+        count: 2,
+        items: [lineOfBills("approved", "2025-03-04")],
+      },
+      { kind: "bank_to_reconcile", count: 0, items: [] },
+      { kind: "month_to_close", count: 0, items: [] },
+      { kind: "packet_to_make", count: 0, items: [] },
+    ],
+  };
+  stubFetch({ "GET /api/work/queue": () => json(200, queue) });
+  queryClient.setQueryData(SESSION_KEY, ADMIN);
+  const work = renderAt(
+    "/work?scope=all",
+    <Routes>
+      <Route path="/work" element={<Work />} />
+    </Routes>,
+  );
+  await screen.findAllByText("First due");
+  // The day's cell is the third of a row: the row's heading and the
+  // detail stand before it.
+  const dayCells = Array.from(
+    work.container.querySelectorAll("table.work tbody tr"),
+    (row) => row.children[2],
+  );
+  expect(dayCells.map((cell) => cell?.textContent)).toEqual([
+    "Mar 10, 2025Return by Mar 26, 2025Overdue",
+    "First due Jan 9, 2027",
+    "First due Mar 4, 2025Overdue",
+  ]);
+  expect(dayCells.map(pills)).toEqual([[OVERDUE], [], [OVERDUE]]);
+  // The whole page holds no other pill, and the words before a day and
+  // the days are plain.
+  expect(pills(work.container)).toEqual([OVERDUE, OVERDUE]);
+  for (const words of ["First due", "Return by", "Mar 4, 2025"]) {
+    plain(work.container, words);
+  }
 });

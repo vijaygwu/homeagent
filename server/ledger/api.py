@@ -10,9 +10,17 @@ bills' summary, the cash and an account's entries, and the two of
 docs/specs/b1-the-boards-monthly-list.md, the check register and the
 general ledger, read no `created_at`, no `posted_at`, no audit entry and no
 date of today: every figure and every order comes from the stored days and
-amounts, so a replayed world reads the same on any day."""
+amounts, so a replayed world reads the same on any day.
 
+A bill's due day, whether it is stored, the order by it and the summary's
+figure of what is overdue are asked of `ledger/due.py`, on the module, when
+a request is answered (docs/specs/w1-when-it-is-due.md). What is overdue is
+of the day a request hands in."""
+
+import base64
+import binascii
 import datetime
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -26,6 +34,7 @@ from accounts.auth import StaffRequest, StaffSessionAuth
 from accounts.models import StaffUser
 from actions.registry import IsoDate
 from audit.api import actor_labels, iso_utc
+from ledger import due
 from ledger.bank import Figures, Unaccounted, figures
 from ledger.cash import CASH_ROLES, balance_and_spare
 from ledger.models import (
@@ -482,6 +491,12 @@ class BillOut(Schema):
     vendor: BillVendorOut
     invoice_number: str
     invoice_date: datetime.date
+    # The day the bill is due, by the one rule of `ledger/due.py`: the day
+    # stored for it, and where none is stored the default. Always there.
+    due_date: datetime.date
+    # True where a day is stored for the bill, false where `due_date` is
+    # the default: a day that is assumed says so.
+    due_stored: bool
     description: str
     amount_cents: int
     # The expense account the bill is coded to.
@@ -505,13 +520,17 @@ class BillPage(Schema):
 
 # One statement gives each bill with its approval and its payment, so a row
 # of the response is one moment of the database: a bill is never listed as
-# open beside an approval that committed while the page was built.
+# open beside an approval that committed while the page was built. It is a
+# text with places: the join that gives a bill's stored due day, the due
+# day, whether it is stored, and the order are filled from `ledger/due.py`
+# when the list is asked, and nothing of that rule is written here.
 _BILLS_SQL = """
 SELECT b.id, b.invoice_number, b.invoice_date, b.description, b.amount_cents,
        v.id, v.name, x.code, x.name, f.code,
        a.id, a.approved_on, a.approved_by_type, a.approved_by_id, approver.email,
        p.id, p.paid_date, p.method, p.check_number, p.reference,
-       p.paid_by_type, p.paid_by_id, payer.email
+       p.paid_by_type, p.paid_by_id, payer.email,
+       {due} AS due_date, {due_stored} AS due_stored
 FROM vendor_bill b
 JOIN vendor v ON v.id = b.vendor_id
 JOIN ledger_account x ON x.id = b.expense_account_id
@@ -522,11 +541,53 @@ LEFT JOIN staff_user approver
   ON a.approved_by_type = 'staff' AND approver.id = a.approved_by_id
 LEFT JOIN staff_user payer
   ON p.paid_by_type = 'staff' AND payer.id = p.paid_by_id
+{due_join}
 WHERE b.association_id = %s{status}{after}
-ORDER BY b.invoice_date DESC, b.id DESC
+ORDER BY {order}
 LIMIT %s
 """
 AFTER_CURSOR_SQL = " AND (b.invoice_date, b.id) < (%s, %s)"
+
+# The list's two orders (docs/specs/w1-when-it-is-due.md). Under a status
+# that waits the bill due first stands first, and two of one due day by
+# id, the smallest first. With no status and under `paid` the newest
+# invoice stands first, as it did: a paid bill is not due. `{due}` is the
+# place of the due day, filled when the list is asked.
+BILLS_DUE_FIRST: tuple[str, ...] = ("waiting", "open", "approved")
+NEWEST_FIRST_ORDER_SQL = "b.invoice_date DESC, b.id DESC"
+DUE_FIRST_ORDER_SQL = "{due} ASC, b.id ASC"
+# The cursor's condition under the order by due day, as AFTER_CURSOR_SQL
+# is the one under the order by invoice day.
+AFTER_DUE_CURSOR_SQL = " AND ({due}, b.id) > (%s, %s)"
+# What a cursor of the order by due day begins with.
+DUE_CURSOR_MARK = "due"
+
+
+def encode_due_cursor(day: datetime.date, bill_id: UUID) -> str:
+    """The unpadded base64url of the compact JSON array ["due", day, id]."""
+    raw = json.dumps(
+        [DUE_CURSOR_MARK, day.isoformat(), str(bill_id)], separators=(",", ":")
+    )
+    return base64.urlsafe_b64encode(raw.encode()).rstrip(b"=").decode()
+
+
+def decode_due_cursor(cursor: str) -> tuple[datetime.date, UUID]:
+    """Reverse encode_due_cursor. Raises ValueError for anything it did
+    not make, a cursor of the order by invoice day among them."""
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        value = json.loads(base64.b64decode(padded, altchars=b"-_", validate=True))
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("cursor does not decode") from exc
+    if (
+        not isinstance(value, list)
+        or len(value) != 3
+        or value[0] != DUE_CURSOR_MARK
+        or not isinstance(value[1], str)
+        or not isinstance(value[2], str)
+    ):
+        raise ValueError('cursor is not a ["due", day, id] array')
+    return datetime.date.fromisoformat(value[1]), UUID(value[2])
 
 
 def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
@@ -555,6 +616,8 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
         paid_by_type,
         paid_by_id,
         payer_email,
+        due_date,
+        due_stored,
     ) = row
     approval = None
     if approval_id is not None:
@@ -582,6 +645,8 @@ def _bill_out(row: Sequence[Any]) -> dict[str, Any]:
         "vendor": {"id": vendor_id, "name": vendor_name, "standing": None},
         "invoice_number": invoice_number,
         "invoice_date": invoice_date,
+        "due_date": due_date,
+        "due_stored": due_stored,
         "description": description,
         "amount_cents": amount_cents,
         "account": {"code": account_code, "name": account_name},
@@ -614,30 +679,58 @@ def list_bills(
     association_id: UUID,
     params: Query[AssociationBillListParams],
 ) -> Status[dict[str, Any]]:
-    """An association's vendor bills, newest invoice date first, each with
-    its status, the account it is coded to, its approval and its payment,
-    one page at a time. `status=waiting` keeps the bills that are open or
-    approved. With `on`, each bill's vendor carries its standing on that
-    day, which warns and blocks nothing."""
+    """An association's vendor bills, each with its status, its due day,
+    the account it is coded to, its approval and its payment, one page at
+    a time. `status=waiting` keeps the bills that are open or approved.
+
+    Under `waiting`, `open` and `approved` the bills stand by due day, the
+    earliest first, and two of one day by id, the smallest first. With no
+    status and under `paid` the newest invoice date stands first. A cursor
+    of the one order given to the other answers 422. The due day and
+    whether it is stored are asked of `ledger/due.py` when the list is
+    asked, and are no matter of the day handed in.
+
+    With `on`, each bill's vendor carries its standing on that day, which
+    warns and blocks nothing."""
     # No fund: the association is not this company's, or has no ledger.
     if not Fund.objects.filter(association_id=association_id).exists():
         return Status(404, _NOT_FOUND)
+    due_first = params.status in BILLS_DUE_FIRST
+    # The rule's expression, read on the module once for this request.
+    due_sql = due.bill_due_sql()
     sql_params: list[Any] = [association_id]
     after = ""
     if params.cursor:
         try:
-            invoice_date, bill_id = decode_cursor(params.cursor)
-            sql_params += [datetime.date.fromisoformat(invoice_date), bill_id]
+            if due_first:
+                sql_params += decode_due_cursor(params.cursor)
+                after = AFTER_DUE_CURSOR_SQL.format(due=due_sql)
+            else:
+                invoice_date, bill_id = decode_cursor(params.cursor)
+                sql_params += [datetime.date.fromisoformat(invoice_date), bill_id]
+                after = AFTER_CURSOR_SQL
         except ValueError as exc:
             raise ValidationError(
                 [{"type": "value_error", "loc": ["query", "cursor"], "msg": str(exc)}]
             ) from exc
-        after = AFTER_CURSOR_SQL
     status = _status_condition(params.status)
+    order = (
+        DUE_FIRST_ORDER_SQL.format(due=due_sql) if due_first else NEWEST_FIRST_ORDER_SQL
+    )
     # One row more than asked for: its presence means another page exists.
     sql_params.append(params.limit + 1)
     with connection.cursor() as cursor:
-        cursor.execute(_BILLS_SQL.format(status=status, after=after), sql_params)
+        cursor.execute(
+            _BILLS_SQL.format(
+                due=due_sql,
+                due_stored=due.bill_due_stored_sql(),
+                due_join=due.BILL_DUE_JOIN,
+                status=status,
+                after=after,
+                order=order,
+            ),
+            sql_params,
+        )
         rows = cursor.fetchall()
     page = [_bill_out(row) for row in rows[: params.limit]]
     if params.on is not None:
@@ -647,11 +740,14 @@ def list_bills(
         for item in page:
             vendor = item["vendor"]
             vendor["standing"] = standing_out(facts[vendor["id"]], params.on)
-    next_cursor = (
-        encode_cursor(page[-1]["invoice_date"].isoformat(), page[-1]["id"])
-        if len(rows) > params.limit
-        else None
-    )
+    next_cursor = None
+    if len(rows) > params.limit:
+        last = page[-1]
+        next_cursor = (
+            encode_due_cursor(last["due_date"], last["id"])
+            if due_first
+            else encode_cursor(last["invoice_date"].isoformat(), last["id"])
+        )
     return Status(200, {"items": page, "next_cursor": next_cursor})
 
 
@@ -661,50 +757,85 @@ class BillCountOut(Schema):
     amount_cents: int
 
 
+class BillSummaryParams(Schema):
+    # The day what is overdue is counted for, written YYYY-MM-DD: the
+    # page's own day (docs/specs/w1-when-it-is-due.md). Absent means that
+    # nothing overdue is counted.
+    on: IsoDate | None = None
+
+
 class BillSummaryOut(Schema):
     # The association's bills that wait for an approval, those that wait
     # for a payment, and the two together.
     open: BillCountOut
     approved: BillCountOut
     waiting: BillCountOut
+    # The bills that are overdue on the day the request handed in, by the
+    # one rule of `ledger/due.py`, and what they come to. Null when the
+    # request names no day.
+    overdue: BillCountOut | None
 
 
 @dataclass(frozen=True)
 class BillSummaryRow:
-    """The one row of the statement below."""
+    """The one row of the statement below. The last two are null when no
+    day was asked."""
 
     open_count: int
     open_cents: int
     approved_count: int
     approved_cents: int
+    overdue_count: int | None = None
+    overdue_cents: int | None = None
 
 
 # One statement counts and sums the association's bills in the two states
 # that wait, so the two are one moment of the database. Its two conditions
 # are the fragments of `BILL_STATUS_SQL`, each of which begins with AND.
+# `{overdue}` is empty where no day is asked, and the statement is then the
+# one it was before a bill had a due day.
 _BILL_SUMMARY_SQL = """
 SELECT COUNT(*) FILTER (WHERE TRUE{open}),
        COALESCE(SUM(b.amount_cents) FILTER (WHERE TRUE{open}), 0)::bigint,
        COUNT(*) FILTER (WHERE TRUE{approved}),
-       COALESCE(SUM(b.amount_cents) FILTER (WHERE TRUE{approved}), 0)::bigint
+       COALESCE(SUM(b.amount_cents) FILTER (WHERE TRUE{approved}), 0)::bigint{overdue}
 FROM vendor_bill b
 {joins}
 WHERE b.association_id = %s
 """
+# The two figures more of a summary that is asked with a day: the bills
+# that are overdue on it and their sum. `{condition}` is the place of the
+# rule's condition, which takes the day as one parameter each time.
+_BILL_SUMMARY_OVERDUE_SQL = """,
+       COUNT(*) FILTER (WHERE TRUE{condition}),
+       COALESCE(SUM(b.amount_cents) FILTER (WHERE TRUE{condition}), 0)::bigint"""
 
 
-def bill_summary_row(association_id: UUID) -> BillSummaryRow:
+def bill_summary_row(
+    association_id: UUID, on: datetime.date | None = None
+) -> BillSummaryRow:
     """Run the one statement of the summary: how many of the association's
-    bills are open and how many approved, and what each kind comes to. The
-    fragments are read when it is asked for, so a change to the rule
-    reaches the summary."""
+    bills are open and how many approved, and what each kind comes to; and
+    with a day, how many are overdue on it and what those come to. The
+    fragments and the rule of the due day are read when it is asked for, so
+    a change to either rule reaches the summary."""
+    overdue = ""
+    joins = BILL_STATUS_JOINS
+    sql_params: list[Any] = []
+    if on is not None:
+        overdue = _BILL_SUMMARY_OVERDUE_SQL.format(condition=due.bill_overdue_sql())
+        joins += due.BILL_DUE_JOIN
+        # The day stands twice before the association: once in the count
+        # and once in the sum.
+        sql_params += [on, on]
     sql = _BILL_SUMMARY_SQL.format(
         open=BILL_STATUS_SQL["open"],
         approved=BILL_STATUS_SQL["approved"],
-        joins=BILL_STATUS_JOINS,
+        overdue=overdue,
+        joins=joins,
     )
     with connection.cursor() as cursor:
-        cursor.execute(sql, [association_id])
+        cursor.execute(sql, [*sql_params, association_id])
         return BillSummaryRow(*cursor.fetchone())
 
 
@@ -713,14 +844,26 @@ def bill_summary_row(association_id: UUID) -> BillSummaryRow:
     auth=StaffSessionAuth(),
     response={200: BillSummaryOut, 404: DetailOut, 500: DetailOut},
 )
-def bill_summary(request: StaffRequest, association_id: UUID) -> Status[dict[str, Any]]:
+def bill_summary(
+    request: StaffRequest, association_id: UUID, params: Query[BillSummaryParams]
+) -> Status[dict[str, Any]]:
     """How many of an association's bills wait for a person and what they
     come to: those to approve, those to pay, and the two together. The
-    figures are of the whole association, whatever a list is filtered by."""
+    figures are of the whole association, whatever a list is filtered by.
+
+    With `on`, also the bills that are overdue on that day and what they
+    come to: the bills that wait whose due day is before it. A bill due on
+    the day is not overdue. Without `on` that figure is null. The reading
+    reads no date of today."""
     # No fund: the association is not this company's, or has no ledger.
     if not Fund.objects.filter(association_id=association_id).exists():
         return Status(404, _NOT_FOUND)
-    row = bill_summary_row(association_id)
+    # With no day the function is called with the association alone.
+    row = (
+        bill_summary_row(association_id)
+        if params.on is None
+        else bill_summary_row(association_id, params.on)
+    )
     body = {
         "open": {"count": row.open_count, "amount_cents": row.open_cents},
         "approved": {
@@ -731,6 +874,11 @@ def bill_summary(request: StaffRequest, association_id: UUID) -> Status[dict[str
             "count": row.open_count + row.approved_count,
             "amount_cents": row.open_cents + row.approved_cents,
         },
+        "overdue": (
+            None
+            if row.overdue_count is None or row.overdue_cents is None
+            else {"count": row.overdue_count, "amount_cents": row.overdue_cents}
+        ),
     }
     if largest_magnitude(body) > MAX_SAFE_CENTS:
         return Status(500, _TOO_LARGE)

@@ -81,6 +81,8 @@ const WHOSE_EMAIL: Record<string, string> = {
   "src/pages/InvoiceInbox.tsx": "an email that came in, and no person's",
   "src/pages/InvoiceInboxNextStep.tsx": "an email that came in",
   "src/pages/Owners.tsx": "an owner's",
+  "src/pages/Questionnaires.tsx":
+    "a lender's contact's, who is no staff member (docs/specs/w1-when-it-is-due.md)",
   "src/pages/SignIn.tsx": "what a staff member signs in with",
   "src/pages/Staff.tsx": "a login's, on the page that lists the logins",
   "src/pages/Vendor.tsx": "a vendor's",
@@ -89,14 +91,14 @@ const WHOSE_EMAIL: Record<string, string> = {
   "src/portal/PortalSignIn.tsx": "what an owner signs in with",
 };
 
-// protects=N1-42, N1-29 and the rule that a person's label has one place: outside the tests the name `email` of a person stands in the nine files written out here, each for its own reason, sign-in, the Staff page, the shape a packet's content saved, an owner, a vendor and an email that came in, and in no other file of the screens; a packet's maker is read by the label and only what the content saved by the email; and `actor_email`, the address under an actor's label, is named in the Audit log's page and in the file's rows and nowhere else, so that no other page draws an address beside a label;
+// protects=N1-42, N1-29 and the rule that a person's label has one place: outside the tests the name `email` of a person stands in the ten files written out here, each for its own reason, sign-in, the Staff page, the shape a packet's content saved, an owner, a vendor, a lender's contact and an email that came in, and in no other file of the screens; a packet's maker is read by the label and only what the content saved by the email; who finalized a sheet is read by the label, on a page that reads a lender's contact's address and no other; and `actor_email`, the address under an actor's label, is named in the Audit log's page and in the file's rows and nowhere else, so that no other page draws an address beside a label;
 // fails_when=a page, the shell or `App.tsx` reads `.email` of a thing, takes `email` out of an answer or hands it on, as the Board packets page drawing a maker's address beside the label, the side navigation showing the address of the person signed in, a run's page or an answer sheet reading an address; one of the nine files no longer names it, so that the list is out of date; `packetText.ts` reads `.email` in `makerText`, or more than once; or a file other than `AuditLog.tsx` and `reportCsv.ts` names `actor_email`;
 // no_claim=the sources are read as text, the tests, what the tests share and the generated types aside: an address taken out under another name (`const { email: address } = person`), a name put together from parts, and a key that is given a value are not seen, and the type check refuses most of them, since the answers of a maker, a finalizer and an actor hold no `email`. That the nine reasons are true of the nine files was read, not tested. What the pages draw is held by the page tests.
 test("the name email of a person stands in the files written out, and actor_email in the Audit log's two", () => {
   const every = sources();
   expect(every.size).toBeGreaterThan(40);
 
-  // The files whose code names `email` as a value: exactly the nine.
+  // The files whose code names `email` as a value: exactly the ten.
   const naming = [...every]
     .filter(([, source]) => namesAnEmail(source))
     .map(([path]) => path)
@@ -115,7 +117,6 @@ test("the name email of a person stands in the files written out, and actor_emai
     "src/pages/AgentRuns.tsx",
     "src/pages/BoardPacket.tsx",
     "src/pages/BoardPackets.tsx",
-    "src/pages/Questionnaires.tsx",
     "src/pages/TrialBalance.tsx",
     "src/pages/ledgerSheets.tsx",
     "src/pages/Work.tsx",
@@ -125,6 +126,18 @@ test("the name email of a person stands in the files written out, and actor_emai
     expect(every.has(path), path).toBe(true);
     expect(naming, path).not.toContain(path);
   }
+
+  // The questionnaires' page names an address since when a thing is due
+  // (docs/specs/w1-when-it-is-due.md): a lender's contact's, who is no
+  // staff member and takes no label. It reads `.email` once, of the
+  // contact, and binds the form's own field once, to send it; who
+  // finalized a sheet is still read by the label, and by no address.
+  const questionnaires = code(every.get("src/pages/Questionnaires.tsx") ?? "");
+  expect(questionnaires.match(/\.email\b/g)).toHaveLength(1);
+  expect(questionnaires).toMatch(/\bcontact\.email\b/);
+  expect(questionnaires).toMatch(/\bconst email = clean\(contactEmail\)/);
+  expect(questionnaires).toMatch(/\bfinalized_by\.label\b/);
+  expect(questionnaires).not.toMatch(/\bfinalized_by\.email\b/);
 
   // A packet: the maker by the label, and what the content saved of a
   // reconciler by the email, read once, in the function for the saved

@@ -118,6 +118,8 @@ def test_the_list_filters_by_status_and_pages(desk: Desk) -> None:
     assert everything["items"][3] == {
         "id": str(ids["drafted"]),
         "received_date": "2025-02-10",
+        # It came with no return-by day.
+        "return_by": None,
         "lender_name": LENDER,
         "association": {
             "id": str(desk.association_id),
@@ -270,6 +272,10 @@ def test_a_drafted_questionnaire_with_its_sources(desk: Desk) -> None:
     assert body == {
         "id": str(questionnaire_id),
         "received_date": "2025-02-10",
+        # It came with no return-by day and no contact: the contact is
+        # there all the same, with three nulls.
+        "return_by": None,
+        "contact": {"name": None, "email": None, "phone": None},
         "lender_name": LENDER,
         "association": body["association"],
         "unit": {"id": str(desk.unit_ids[1]), "label": "102"},

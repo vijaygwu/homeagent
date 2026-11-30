@@ -55,11 +55,13 @@ FINALIZE = "finalize_lender_questionnaire"
 # board reports (docs/specs/m4-4-board-report-agent.md) come after it,
 # after those the four of the close desk
 # (docs/specs/m4-5-1-close-desk.md), after those the two of the vendors'
-# records (docs/specs/v2-vendor-records.md), and after those the two of
-# the staff's names (docs/specs/n1-names-and-records.md).
+# records (docs/specs/v2-vendor-records.md), after those the one of the
+# questionnaire with a return-by day (docs/specs/w1-when-it-is-due.md),
+# and last the two of the staff's names
+# (docs/specs/n1-names-and-records.md).
 BEFORE = 52
 PLACE = 53
-ALL = 63
+ALL = 64
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -72,6 +74,16 @@ MATCHINGS = 28
 # not hold them: the board report agent created, and for each of two months
 # a packet proposed and a draft logged.
 REPORTS = 5
+# What the list's 62nd step executes on a database that does not hold it:
+# one questionnaire more taken in, and nothing drafted. And what that
+# questionnaire holds, written out here: it is of the second association's
+# second home, from the world's second lender, with a return-by day and a
+# made-up contact.
+RETURN_BY = 1
+THIRD_LENDER = "Tessway Mortgage"
+THIRD_RECEIVED = datetime.date(2025, 3, 12)
+THIRD_RETURN_BY = datetime.date(2025, 3, 26)
+THIRD_CONTACT = ("Marlow Quince", "marlow.quince@example.com", "555-0147")
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -165,13 +177,25 @@ def first_unit(world: Json, ids: Json, association: str) -> UUID:
     return UUID(ids["units"][key])
 
 
-def assert_seeded(folder: Path) -> tuple[Held, Held]:
-    """The company holds exactly the two questionnaires the step leaves:
-    the first association's, drafted by the stand-in as of February 2025
-    with a proposal that waits, and the second one's, with neither a draft
-    nor an answer sheet."""
+def second_unit(world: Json, ids: Json, association: str) -> UUID:
+    """The id of the association's second home in key order."""
+    keys = sorted(
+        unit["key"] for unit in world["units"] if unit["association"] == association
+    )
+    return UUID(ids["units"][keys[1]])
+
+
+def assert_seeded(folder: Path) -> tuple[Held, Held, Held]:
+    """After a whole load the company holds exactly three questionnaires.
+    The two the step leaves: the first association's, drafted by the
+    stand-in as of February 2025 with a proposal that waits, and the
+    second one's, with neither a draft nor an answer sheet; neither holds a
+    return-by day or a contact. And after them the one the list's last
+    step leaves: the second association's second home's, with its lender,
+    its two days and its contact, taken in by the system, with neither a
+    draft nor an answer sheet."""
     world, ids = read_world(folder), read_id_map(folder)
-    first, second = held(UUID(ids["company"]))
+    first, second, third = held(UUID(ids["company"]))
     for one, association in ((first, FIRST), (second, SECOND)):
         questionnaire = one.questionnaire
         assert questionnaire.association_id == UUID(ids["associations"][association])
@@ -183,7 +207,29 @@ def assert_seeded(folder: Path) -> tuple[Held, Held]:
             "system",
             None,
         )
+        # Neither came with a return-by day or a contact.
+        assert (
+            questionnaire.return_by,
+            questionnaire.contact_name,
+            questionnaire.contact_email,
+            questionnaire.contact_phone,
+        ) == (None, None, None, None)
     assert first.questionnaire.questions == second.questionnaire.questions
+    # The one the list's last step leaves, held to its fields.
+    last = third.questionnaire
+    assert last.association_id == UUID(ids["associations"][SECOND])
+    assert last.unit_id == second_unit(world, ids, SECOND)
+    assert last.unit_id != second.questionnaire.unit_id
+    assert last.lender_name == THIRD_LENDER
+    assert (last.received_date, last.return_by) == (THIRD_RECEIVED, THIRD_RETURN_BY)
+    assert (
+        last.contact_name,
+        last.contact_email,
+        last.contact_phone,
+    ) == THIRD_CONTACT
+    assert last.questions == first.questionnaire.questions
+    assert (last.received_by_type, last.received_by_id) == ("system", None)
+    assert (third.draft, third.proposal, third.sheet) == (None, None, None)
 
     draft, proposal = first.draft, first.proposal
     assert draft is not None and proposal is not None
@@ -213,7 +259,7 @@ def assert_seeded(folder: Path) -> tuple[Held, Held]:
     assert first.sheet is None
 
     assert (second.draft, second.proposal, second.sheet) == (None, None, None)
-    return first, second
+    return first, second, third
 
 
 def run_the_step_again(folder: Path, whole_load: bool = False) -> str:
@@ -286,23 +332,25 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # 2. The next release: the whole list on that database. The 52 are
     # found there, but for the matchings; this piece's step executes, the
     # two steps of the drafted board reports after it, the four of the
-    # close desk after those, the two of the vendors' records after those,
-    # and the two of the staff's names last, one command for each line of
-    # the file the first of them wrote.
+    # close desk after those, the two of the vendors' records after them,
+    # the one of the questionnaire with a return-by day after those, and
+    # the two of the staff's names last, one command for each line of the
+    # file the first of them wrote.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    assert gained(ran) == (MATCHINGS + SEEDED + REPORTS + close_desk + records + names)
+    whole = MATCHINGS + SEEDED + REPORTS + close_desk + records + RETURN_BY + names
+    assert gained(ran) == whole
     # The step is the 53rd, the two after it are the board reports', the
     # four after those the close desk's, the two after those the vendors'
-    # records', the two after those the staff's names', and the load says
-    # so.
-    assert ran.output.splitlines()[-12] == (
+    # records', the one after those the questionnaire's with a return-by
+    # day, the two after that the staff's names', and the load says so.
+    assert ran.output.splitlines()[-13] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-11:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-12:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
@@ -311,14 +359,14 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 6} (seed_close_desk)",
         f"load_demo: step {PLACE + 7} (build_vendor_records)",
         f"load_demo: step {PLACE + 8} (load_vendor_records)",
-        f"load_demo: step {PLACE + 9} (build_staff_names)",
+        f"load_demo: step {PLACE + 9} (seed_lender_return_by)",
+        f"load_demo: step {PLACE + 10} (build_staff_names)",
         f"load_demo: step {ALL} (load_staff_names)",
     ]
     assert ran.output.splitlines()[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + SEEDED + REPORTS + close_desk + records + names} audit entries"
+        f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
     )
-    first, second = assert_seeded(folder)
+    first, second, third = assert_seeded(folder)
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
     ) == sorted(
@@ -331,9 +379,9 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         ]
     )
 
-    # 3. The release after that executes nothing at all, and the two are
-    # as they were; and so does the step by itself.
-    stored = [first.as_stored(), second.as_stored()]
+    # 3. The release after that executes nothing at all, and the three
+    # are as they were; and so does the step by itself.
+    stored = [first.as_stored(), second.as_stored(), third.as_stored()]
     assert gained(load_demo(folder, "--expect-replay", "--expect-entries", "0")) == 0
     assert [one.as_stored() for one in assert_seeded(folder)] == stored
     printed = run_the_step_again(folder)
@@ -402,7 +450,10 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     for visit, proposal_status, finalized, why, whole_load in visits:
         savepoint = transaction.savepoint_create()
         visit()
-        now_first, now_second = held(company_id)
+        now_first, now_second, now_third = held(company_id)
+        # The one the list's last step left is as it was, whatever the
+        # visit did with the two.
+        assert now_third.as_stored() == third.as_stored(), visit.__name__
         assert now_first.proposal is not None
         assert now_first.proposal.status == proposal_status, visit.__name__
         assert (now_first.sheet is not None) == finalized, visit.__name__

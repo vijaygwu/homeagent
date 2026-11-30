@@ -5,8 +5,10 @@ docs/specs/m4-6-lender-questionnaire.md, the two of
 docs/specs/m4-4-board-report-agent.md, the four of
 docs/specs/m4-5-1-close-desk.md, the two of
 docs/specs/v2-vendor-records.md, which write and record what is on file
-for every vendor, and the two of docs/specs/n1-names-and-records.md, which
-write and set the names of the staff).
+for every vendor, the one of docs/specs/w1-when-it-is-due.md, which takes
+in one lender questionnaire with a return-by day and a lender's contact,
+and the two of docs/specs/n1-names-and-records.md, which write and set the
+names of the staff).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -15,7 +17,9 @@ on every deploy (`world.demo.find_company`), and it counts the audit
 entries of its company before that step and after the last. How many
 steps there are is the length of that list and is written nowhere else.
 `--steps N` runs the first N and no more: it is how a test and a person
-load what an earlier list loaded.
+load what an earlier list loaded. `--steps 61` loads what the demo held
+before it gained its questionnaire with a return-by day, and `--steps 62`
+what it held before it gained its staff's names.
 """
 
 from argparse import ArgumentParser
@@ -63,16 +67,20 @@ class Command(BaseCommand):
         "its close prepared: seven steps, each proposed, that wait at the "
         "close desk. Then what is on file for every vendor, a tax form, "
         "insurance certificates and licenses, written beside the world and "
-        "recorded as the system actor. Then the names of the staff, a "
+        "recorded as the system actor. Then one lender questionnaire more, "
+        "for the second unit of assoc-002, with a return-by day and a "
+        "made-up contact, left new. Then the names of the staff, a "
         "made-up name for each staff member but the read-only one, written "
         "beside the world and set as the system actor. On a database that "
         "holds the demo it loads nothing, and leaves a name a visitor has "
         "changed as it is. Exits 1 at the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "
-        "no more. --expect-replay also exits 1 unless the loader, the "
-        "replays, the adoptions of the budgets, the documents, the "
-        "vendors' records and the staff's names executed "
+        "no more: --steps 61 loads what the demo held before it gained its "
+        "questionnaire with a return-by day, and --steps 62 what it held "
+        "before it gained its staff's names. --expect-replay also exits 1 "
+        "unless the loader, the replays, the adoptions of the budgets, the "
+        "documents, the vendors' records and the staff's names executed "
         "no command. --expect-entries N also exits 1 unless the company "
         "gained exactly N audit entries."
     )

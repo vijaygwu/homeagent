@@ -453,6 +453,25 @@ def _a_bill(call: Call, rows: _Rows) -> Thing:
     )
 
 
+def _a_bill_due_day(call: Call, rows: _Rows) -> Thing:
+    """The bill the payload names, read as `_a_bill` reads it, and the day
+    the call gives it, the payload's `due_date`
+    (docs/specs/w1-when-it-is-due.md). So two due days recorded for one
+    bill read apart, by their days. A bill has no page of its own."""
+    bill = rows.row("bill", _id(call.payload, "bill_id"))
+    day = _day(call.payload, "due_date")
+    if bill is None:
+        return Thing("bill", day=day)
+    _, vendor_name, invoice_number, amount_cents = bill
+    return Thing(
+        "bill",
+        name=vendor_name,
+        invoice_number=invoice_number,
+        amount_cents=amount_cents,
+        day=day,
+    )
+
+
 def _import_bank_statement(call: Call, rows: _Rows) -> Thing:
     account_id = _id(call.payload, "bank_account_id")
     account = rows.row("bank_account", account_id)
@@ -784,6 +803,7 @@ RULES: dict[str, Rule] = {
     "record_vendor_invoice": _record_vendor_invoice,
     "approve_vendor_bill": _a_bill,
     "pay_vendor_bill": _a_bill,
+    "record_vendor_bill_due_day": _a_bill_due_day,
     "import_bank_statement": _import_bank_statement,
     "match_bank_statement": _a_statement,
     "reconcile_bank_account": _a_statement,

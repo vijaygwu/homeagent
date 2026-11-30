@@ -149,16 +149,20 @@ test("the board, the work of an association and an agent's run show what the wor
     "Bills to pay 24",
   ]);
   // The bills of a state are one line: how many they are, what they come
-  // to as an amount, an empty cell, and the association. The one to
-  // approve is the one recorded from the inbox; which bills the 24 are,
-  // and in which order, is the Bills page's to say, and the two figures
-  // are held against the world's files in `zz-rows.spec.ts`.
+  // to as an amount, the day the first of them is due with the mark
+  // under it, and the association. The one to approve is the one recorded
+  // from the inbox; which bills the 24 are, and in which order, is the
+  // Bills page's to say, and the two figures and the two days are held
+  // against the world's files in `zz-rows.spec.ts`. The third cell's
+  // text is its two blocks, one after the other. No clock is set here:
+  // each mark is of a day on or before Apr 9, 2025, which is past on
+  // every day this file can run.
   const amount = expect.stringMatching(/^\d{1,3}(,\d{3})*\.\d\d$/);
   expect(await rows(cards.nth(0))).toEqual([
-    ["1 bill to approve", amount, "", name],
+    ["1 bill to approve", amount, "First due Apr 9, 2025Overdue", name],
   ]);
   expect(await rows(cards.nth(1))).toEqual([
-    ["24 bills to pay", amount, "", name],
+    ["24 bills to pay", amount, "First due Mar 4, 2025Overdue", name],
   ]);
   // A bill's link leads to the bills of that association, with the status
   // in the address, which that page reads.

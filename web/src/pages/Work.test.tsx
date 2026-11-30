@@ -3,11 +3,19 @@
 // the spec gives, and its place in the shell.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
+import { DUE, pillClass } from "../states";
 import { ADMIN, json, noContent, renderAt, stubFetch } from "../test/helpers";
 import { addressOf } from "./Work";
+
+// A fixed day stands in the place of today: the reader's day, which
+// `today()` of `web/src/today.ts` asks for, is 2026-12-15 in this file.
+vi.mock("../times", async (original) => ({
+  ...(await original<typeof import("../times")>()),
+  readersDay: () => "2026-12-15",
+}));
 
 type Queue = components["schemas"]["QueueOut"];
 type KindOfWork = components["schemas"]["WorkKindOut"];
@@ -66,6 +74,7 @@ function item(fields: Partial<Item> & Pick<Item, "target">): Item {
     count: 1,
     thing: null,
     total_cents: null,
+    due: null,
     ...fields,
   };
 }
@@ -1790,6 +1799,363 @@ test("a line of bills holds its total in its second cell", async () => {
   expect(main.querySelectorAll("span.nowrap")).toHaveLength(4);
   // The card's heading holds the count, and no total over the lines.
   expect(main.textContent).not.toContain("46,988.26");
+
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-35) ----------------
+
+/** What the day's cell of each row of a card holds: each element of the
+ * cell with its class and its text, in order, and the cell's text where
+ * it holds no element at all. */
+function dayCells(card: Element | undefined) {
+  return Array.from(card?.querySelectorAll("tbody tr") ?? []).map((row) => {
+    const cell = row.children[2];
+    return {
+      parts: Array.from(cell?.children ?? []).map((part) => [
+        part.className,
+        part.textContent,
+      ]),
+      text: cell?.textContent,
+    };
+  });
+}
+
+// protects=W1-35: on Work a line of bills says the day its first bill is due, "First due" and the day in words, in the cell of the day, with the amber pill under it where the reader's own day is after that day; the first, the second and the fourth cell of the row are as they were, and the rows stand in the order the server sent;
+// fails_when=a line with a `due` shows no day or another one, writes the day as stored, carries the pill on the day itself or after it or lacks it the day after, the pill's class is written by the page and is not the table's, a count of days or a bill's terms stand in the row, the row gains a cell, its link, its total or its association change, the page sorts the lines again, or a line with no `due` is drawn otherwise than before;
+// no_claim=the answer is stubbed and the day is fixed at 2026-12-15: that the server sends the earliest of a line's due days, and puts the lines by them, is the server's test, `server/work/tests/test_due_first.py`. What two zones do to the mark is `web/src/dueDay.test.tsx`'s.
+test("a line of bills says when its first bill is due, and is marked once that day is past", async () => {
+  const CARTER = {
+    id: "01960000-0000-7000-8000-0000000000a3",
+    name: "Carter Villas",
+  };
+  const DOVER = {
+    id: "01960000-0000-7000-8000-0000000000a4",
+    name: "Dover Lofts",
+  };
+  const bills = (
+    association: typeof ABBOTT,
+    status: "open" | "approved",
+    count: number,
+    total_cents: number,
+    due: string | null,
+  ) =>
+    item({
+      association,
+      date: null,
+      count,
+      total_cents,
+      due,
+      target: target("bills", { association_id: association.id, status }),
+    });
+  const fetched = stubQueue(
+    queue({
+      bill_to_approve: {
+        items: [bills(ABBOTT, "open", 1, 125_000, "2025-04-09")],
+      },
+      bill_to_pay: {
+        count: 34,
+        // In the server's order, which here is not the order of the
+        // names: the line due first stands first, and a line with no day
+        // last.
+        items: [
+          bills(CARTER, "approved", 2, 30_000, "2026-12-14"),
+          bills(BAKER, "approved", 7, 912_340, "2026-12-15"),
+          bills(ABBOTT, "approved", 24, 3_786_486, "2026-12-16"),
+          bills(DOVER, "approved", 1, 5_000, null),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("24 bills to pay");
+
+  // Every row has its four cells, in the answer's order: the count, which
+  // is the link, what the bills come to, the day's cell and the
+  // association.
+  const [toApprove, toPay] = cards(main);
+  expect(cards(main)).toHaveLength(2);
+  expect(toApprove?.rows).toEqual([
+    {
+      cells: [
+        "1 bill to approve",
+        "1,250.00",
+        "First due Apr 9, 2025Overdue",
+        "Abbott Townhomes",
+      ],
+      link: `/associations/${ASSOCIATION_ID}/bills?status=open`,
+    },
+  ]);
+  expect(toPay?.heading).toBe("Bills to pay 34");
+  expect(toPay?.rows).toEqual([
+    {
+      cells: [
+        "2 bills to pay",
+        "300.00",
+        "First due Dec 14, 2026Overdue",
+        "Carter Villas",
+      ],
+      link: `/associations/${CARTER.id}/bills?status=approved`,
+    },
+    {
+      cells: [
+        "7 bills to pay",
+        "9,123.40",
+        "First due Dec 15, 2026",
+        "Baker Condominiums",
+      ],
+      link: `/associations/${OTHER_ID}/bills?status=approved`,
+    },
+    {
+      cells: [
+        "24 bills to pay",
+        "37,864.86",
+        "First due Dec 16, 2026",
+        "Abbott Townhomes",
+      ],
+      link: `/associations/${ASSOCIATION_ID}/bills?status=approved`,
+    },
+    // A line with no day is drawn as it was: its third cell is empty.
+    {
+      cells: ["1 bill to pay", "50.00", "", "Dover Lofts"],
+      link: `/associations/${DOVER.id}/bills?status=approved`,
+    },
+  ]);
+
+  // The day's cell, part by part: the words and the day on one line of
+  // its own, and under it the pill, where the fixed day is after the day.
+  // A line due on the day, and one due after it, carry none.
+  const tables = Array.from(main.querySelectorAll(".table-card"));
+  const overdue = pillClass(DUE.overdue);
+  expect(overdue).toBe("pill amber");
+  expect(dayCells(tables[0])).toEqual([
+    {
+      parts: [
+        ["day-line", "First due Apr 9, 2025"],
+        [overdue, "Overdue"],
+      ],
+      text: "First due Apr 9, 2025Overdue",
+    },
+  ]);
+  expect(dayCells(tables[1])).toEqual([
+    {
+      parts: [
+        ["day-line", "First due Dec 14, 2026"],
+        [overdue, "Overdue"],
+      ],
+      text: "First due Dec 14, 2026Overdue",
+    },
+    {
+      parts: [["day-line", "First due Dec 15, 2026"]],
+      text: "First due Dec 15, 2026",
+    },
+    {
+      parts: [["day-line", "First due Dec 16, 2026"]],
+      text: "First due Dec 16, 2026",
+    },
+    { parts: [], text: "" },
+  ]);
+  // The words and the day each stay whole, with a space between them.
+  const line = tables[1]?.querySelector("tbody tr td:nth-child(3) .day-line");
+  expect(
+    Array.from(line?.children ?? []).map((part) => [
+      part.className,
+      part.textContent,
+    ]),
+  ).toEqual([
+    ["nowrap", "First due"],
+    ["nowrap", "Dec 14, 2026"],
+  ]);
+  // A pill is an element that holds the state and nothing else, and the
+  // page holds two: the two lines whose first bill is overdue.
+  const pills = Array.from(main.querySelectorAll(".pill"));
+  expect(pills.map((pill) => [pill.tagName, pill.textContent])).toEqual([
+    ["SPAN", "Overdue"],
+    ["SPAN", "Overdue"],
+  ]);
+  for (const pill of pills) {
+    expect(pill.children).toHaveLength(0);
+    expect(pill.closest("td")).toBe(pill.parentElement);
+  }
+  // No day is left as stored, no count of days stands in a row, and the
+  // line does not say whether its day is stored or the default.
+  expect(main.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  expect(main.textContent).not.toMatch(/\bdays?\b/i);
+  expect(main.textContent).not.toMatch(/Net \d|default|receipt/);
+  expect(main.querySelector(".terms")).toBeNull();
+  // The link is named by the line's count alone.
+  expect(
+    within(main)
+      .getByRole("link", { name: "2 bills to pay" })
+      .getAttribute("href"),
+  ).toBe(`/associations/${CARTER.id}/bills?status=approved`);
+
+  // The page asks what it asked, and hands no day in.
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
+});
+
+// protects=W1-35: on Work the proposal of a questionnaire's draft says, under the day it was proposed, the day the lender asks for the answers by, "Return by" and the day in words, with the amber pill under it where the reader's own day is after that day; its link holds its phrase and the words of its thing as before, and a proposal with no `due` is drawn as it was;
+// fails_when=a proposal with a `due` loses the day it was proposed or shows it after the return-by day, writes "First due" for it, writes the day as stored, carries the pill on the day itself or lacks it the day after, the link gains the day or the contact or leads elsewhere, the page puts the proposals in another order than the answer's, or a proposal with no `due` gains a line or a pill;
+// no_claim=the answer is stubbed and the day is fixed at 2026-12-15: that the server sends a `due` only for the proposal of a questionnaire that is not finished, and puts those first, is the server's test, `server/work/tests/test_due_first.py`.
+test("a proposal of a questionnaire's draft says when its answers are to go back", async () => {
+  const OTHER_QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e2";
+  const THIRD_QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e3";
+  const draft = (
+    id: string,
+    date: string,
+    due: string | null,
+    lender: string,
+  ) =>
+    item({
+      association: ABBOTT,
+      date,
+      title: "finalize_lender_questionnaire",
+      agent: "Lender questionnaire agent",
+      due,
+      target: target("questionnaire", { questionnaire_id: id }),
+      thing: thing("questionnaire", {
+        name: lender,
+        home: "0001",
+        target: shownAt("questionnaire", { questionnaire_id: id }),
+      }),
+    });
+  const fetched = stubQueue(
+    queue({
+      proposal: {
+        // In the server's order: those with a day first, the earliest
+        // first, though it was proposed last; then those with none.
+        items: [
+          draft(
+            QUESTIONNAIRE_ID,
+            "2026-12-09",
+            "2026-12-14",
+            "Tessway Mortgage",
+          ),
+          draft(
+            OTHER_QUESTIONNAIRE_ID,
+            "2026-12-02",
+            "2026-12-15",
+            "Larkmoor Home Loans",
+          ),
+          draft(
+            THIRD_QUESTIONNAIRE_ID,
+            "2026-12-03",
+            null,
+            "Quillhaven Lending",
+          ),
+          item({
+            association: BAKER,
+            date: "2026-12-01",
+            title: "record_vendor_invoice",
+            agent: "Invoice agent",
+            target: target("invoices", { email_id: EMAIL_ID }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("Proposed by Invoice agent");
+
+  // Four cells to a row, in the answer's order. The first is the link,
+  // with the phrase and the thing, and names neither the day nor a
+  // contact; the second and the fourth are as they were.
+  expect(cards(main)).toEqual([
+    {
+      heading: "Proposals to decide 4",
+      rows: [
+        {
+          cells: [
+            "Finalize a lender questionnaire · Tessway Mortgage · Home 0001",
+            "Proposed by Lender questionnaire agent",
+            "Dec 9, 2026Return by Dec 14, 2026Overdue",
+            "Abbott Townhomes",
+          ],
+          link: `/questionnaires/${QUESTIONNAIRE_ID}`,
+        },
+        {
+          cells: [
+            "Finalize a lender questionnaire · Larkmoor Home Loans · Home 0001",
+            "Proposed by Lender questionnaire agent",
+            "Dec 2, 2026Return by Dec 15, 2026",
+            "Abbott Townhomes",
+          ],
+          link: `/questionnaires/${OTHER_QUESTIONNAIRE_ID}`,
+        },
+        {
+          // No `due`: the day it was proposed, as before.
+          cells: [
+            "Finalize a lender questionnaire · Quillhaven Lending · Home 0001",
+            "Proposed by Lender questionnaire agent",
+            "Dec 3, 2026",
+            "Abbott Townhomes",
+          ],
+          link: `/questionnaires/${THIRD_QUESTIONNAIRE_ID}`,
+        },
+        {
+          cells: [
+            "Record a bill",
+            "Proposed by Invoice agent",
+            "Dec 1, 2026",
+            "Baker Condominiums",
+          ],
+          link: `/invoices/${EMAIL_ID}`,
+        },
+      ],
+    },
+  ]);
+
+  // The day's cell, part by part: the day it was proposed, under it
+  // "Return by" and the day, and under that the pill, where the fixed day
+  // is after the day. A proposal to return on the day carries none.
+  const overdue = pillClass(DUE.overdue);
+  expect(dayCells(main.querySelector(".table-card") ?? undefined)).toEqual([
+    {
+      parts: [
+        ["day-line", "Dec 9, 2026"],
+        ["day-line", "Return by Dec 14, 2026"],
+        [overdue, "Overdue"],
+      ],
+      text: "Dec 9, 2026Return by Dec 14, 2026Overdue",
+    },
+    {
+      parts: [
+        ["day-line", "Dec 2, 2026"],
+        ["day-line", "Return by Dec 15, 2026"],
+      ],
+      text: "Dec 2, 2026Return by Dec 15, 2026",
+    },
+    // A proposal with no `due` holds its day as text, in no element.
+    { parts: [], text: "Dec 3, 2026" },
+    { parts: [], text: "Dec 1, 2026" },
+  ]);
+  expect(main.textContent).not.toContain("First due");
+  // One pill, in the day's cell of the first row, and none in a link.
+  const pills = Array.from(main.querySelectorAll(".pill"));
+  expect(pills.map((pill) => pill.textContent)).toEqual(["Overdue"]);
+  expect(pills[0]?.closest("a")).toBeNull();
+  expect(pills[0]?.closest("td")).toBe(
+    main.querySelector("tbody tr:first-child td:nth-child(3)"),
+  );
+  // The link holds the phrase and the thing, and nothing of the day.
+  const link = within(main).getByRole("link", {
+    name: "Finalize a lender questionnaire · Tessway Mortgage · Home 0001",
+  });
+  expect(link.getAttribute("href")).toBe(`/questionnaires/${QUESTIONNAIRE_ID}`);
+  expect(link.textContent).not.toMatch(/Dec|Return|Overdue/);
+  // No day is left as stored, and no count of days stands in a row.
+  expect(main.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  expect(main.textContent).not.toMatch(/\bdays?\b/i);
 
   expect(fetched.seen()).toEqual([
     "GET /api/auth/csrf",

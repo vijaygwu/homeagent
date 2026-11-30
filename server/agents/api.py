@@ -31,7 +31,10 @@ rows its own table holds and from nothing else
 (docs/specs/n1-names-and-records.md).
 """
 
+import base64
+import binascii
 import datetime
+import json
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -39,8 +42,9 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from django.db import connection
-from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet
 from ninja import Field, Query, Router, Schema, Status
+from ninja.errors import ValidationError
 
 from accounts.auth import StaffRequest, StaffSessionAuth
 from actions.api import ProposedByOut
@@ -80,6 +84,7 @@ from audit.api import (
 )
 from audit.models import AuditEntry
 from documents.models import Document
+from ledger import due
 from ledger.api import AssociationRef, DetailOut, VendorStandingOut, standing_out
 from ledger.models import Account, Fund, Period, VendorBill
 from packets.content import PacketContentError
@@ -702,6 +707,10 @@ class BillOptionVendorOut(Schema):
 class BillOptionsOut(Schema):
     associations: list[BillOptionAssociationOut]
     vendors: list[BillOptionVendorOut]
+    # The days from an invoice day to its due day for a bill nobody gave a
+    # due day: the setting of `ledger/due.py`, sent on so that the form
+    # writes no number of its own (docs/specs/w1-when-it-is-due.md).
+    default_terms_days: int
 
 
 @router.get("/bill-options", auth=StaffSessionAuth(), response=BillOptionsOut)
@@ -719,7 +728,10 @@ def get_bill_options(
     rule of `vendors/standing.py`: it warns and blocks nothing. The
     reading reads no date of today, writes nothing, and asks the database
     two times, or three with a day, whatever the number of associations
-    and vendors."""
+    and vendors.
+
+    `default_terms_days` is the setting of `ledger/due.py`, read on the
+    module when the form's choices are asked: it reads no row."""
     associations: dict[UUID, dict[str, Any]] = {}
     funds: dict[UUID, dict[str, Any]] = {}
     # One statement: every expense account with its fund and its
@@ -757,7 +769,11 @@ def get_bill_options(
         facts = standing.standing_facts(vendor["id"] for vendor in vendors)
         for vendor in vendors:
             vendor["standing"] = standing_out(facts[vendor["id"]], params.on)
-    return {"associations": list(associations.values()), "vendors": vendors}
+    return {
+        "associations": list(associations.values()),
+        "vendors": vendors,
+        "default_terms_days": due.DEFAULT_TERMS_DAYS,
+    }
 
 
 # --- Lender questionnaires -------------------------------------------------------
@@ -792,6 +808,9 @@ class QuestionnaireUnitOut(Schema):
 class QuestionnaireItemOut(Schema):
     id: UUID
     received_date: datetime.date
+    # The day the lender asks for the answers by; null where none came
+    # with the questionnaire (docs/specs/w1-when-it-is-due.md).
+    return_by: datetime.date | None
     lender_name: str
     association: AssociationRef
     unit: QuestionnaireUnitOut
@@ -918,9 +937,23 @@ class QuestionnaireSheetOut(Schema):
     answers: list[SheetAnswerOut]
 
 
+class QuestionnaireContactOut(Schema):
+    """The lender's contact, as it was stored. Each of the three is null
+    where it did not come with the questionnaire. A page shows each as
+    text and never sets one as HTML."""
+
+    name: str | None
+    email: str | None
+    phone: str | None
+
+
 class QuestionnaireDetailOut(Schema):
     id: UUID
     received_date: datetime.date
+    # The day the lender asks for the answers by, or null.
+    return_by: datetime.date | None
+    # Always there, with three nulls where no contact was given.
+    contact: QuestionnaireContactOut
     lender_name: str
     association: AssociationRef
     unit: QuestionnaireUnitOut
@@ -985,24 +1018,118 @@ def _month(period: Period) -> dict[str, Any]:
     return {"label": period.first_day.isoformat()[:7], "last_day": period.last_day}
 
 
+# A time as `iso_utc` writes it into a cursor.
+_CURSOR_TIME = "%Y-%m-%dT%H:%M:%S.%fZ"
+
+
+def encode_due_cursor(
+    return_by: datetime.date | None, moment: datetime.datetime, row_id: UUID
+) -> str:
+    """The unpadded base64url of the compact JSON array
+    [return_by, timestamp, id], the day as text or null."""
+    raw = json.dumps(
+        [
+            None if return_by is None else return_by.isoformat(),
+            iso_utc(moment),
+            str(row_id),
+        ],
+        separators=(",", ":"),
+    )
+    return base64.urlsafe_b64encode(raw.encode()).rstrip(b"=").decode()
+
+
+def decode_due_cursor(
+    cursor: str,
+) -> tuple[datetime.date | None, datetime.datetime, UUID]:
+    """Reverse encode_due_cursor. Raises ValueError for anything it did
+    not make, a cursor of the order by time alone among them."""
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        value = json.loads(base64.b64decode(padded, altchars=b"-_", validate=True))
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("cursor does not decode") from exc
+    if (
+        not isinstance(value, list)
+        or len(value) != 3
+        or not (value[0] is None or isinstance(value[0], str))
+        or not isinstance(value[1], str)
+        or not isinstance(value[2], str)
+    ):
+        raise ValueError("cursor is not a [return_by, timestamp, id] array")
+    return_by = None if value[0] is None else datetime.date.fromisoformat(value[0])
+    moment = datetime.datetime.strptime(value[1], _CURSOR_TIME)
+    return return_by, moment.replace(tzinfo=datetime.UTC), UUID(value[2])
+
+
+def page_due_first(
+    rows: QuerySet[LenderQuestionnaire], cursor: str | None, limit: int
+) -> tuple[list[LenderQuestionnaire], str | None]:
+    """One page of questionnaires by return-by day, the earliest first,
+    those with no such day after all that have one, and the cursor for the
+    next page, or None when this is the last. Two of one day, and those
+    with none, stand as `page_newest_first` puts them: the one taken in
+    last first, and then the largest id. So rows none of which holds a day
+    stand in that function's order. The time a questionnaire was taken in
+    is read only to part two rows the day does not part, and no date of
+    today is read."""
+    rows = rows.order_by(F("return_by").asc(nulls_last=True), "-created_at", "-id")
+    if cursor:
+        try:
+            return_by, moment, row_id = decode_due_cursor(cursor)
+        except ValueError as exc:
+            raise ValidationError(
+                [{"type": "value_error", "loc": ["query", "cursor"], "msg": str(exc)}]
+            ) from exc
+        later = Q(created_at__lt=moment) | Q(created_at=moment, id__lt=row_id)
+        if return_by is None:
+            # After a row with no day: the rows with none that follow it.
+            rows = rows.filter(Q(return_by__isnull=True) & later)
+        else:
+            # After a row with a day: a later day, that day and what
+            # follows by time and id, and every row with none.
+            rows = rows.filter(
+                Q(return_by__gt=return_by)
+                | (Q(return_by=return_by) & later)
+                | Q(return_by__isnull=True)
+            )
+    # One row more than asked for: its presence means another page exists.
+    fetched = list(rows[: limit + 1])
+    page = fetched[:limit]
+    next_cursor = (
+        encode_due_cursor(page[-1].return_by, page[-1].created_at, page[-1].pk)
+        if len(fetched) > limit
+        else None
+    )
+    return page, next_cursor
+
+
 @router.get(
     "/lender-questionnaires", auth=StaffSessionAuth(), response=QuestionnairePage
 )
 def list_lender_questionnaires(
     request: StaffRequest, params: Query[QuestionnaireListParams]
 ) -> dict[str, Any]:
-    """The company's lender questionnaires, newest first, one page at a
-    time: all of them, those of one status, or with `waiting` those that
-    are not finished. Each item's status is worked out, whatever was asked
-    for."""
+    """The company's lender questionnaires, one page at a time: all of
+    them, those of one status, or with `waiting` those that are not
+    finished. Each item's status is worked out, whatever was asked for.
+
+    Under `waiting` and under a status of a questionnaire that is not
+    finished the list stands by return-by day, the earliest first, those
+    with none after them (`page_due_first`). With no status and under
+    `finalized` it stands newest first, as it did: a finished
+    questionnaire is not due. A cursor of the one order given to the
+    other answers 422."""
     questionnaires = LenderQuestionnaire.objects.all()
     if params.status == "waiting":
         questionnaires = questionnaires.filter(questionnaires_not_finished())
     elif params.status is not None:
         questionnaires = questionnaires.filter(_of_status(params.status))
-    page, next_cursor = page_newest_first(
-        questionnaires, "created_at", params.cursor, params.limit
-    )
+    if params.status == "waiting" or params.status in QUESTIONNAIRES_NOT_FINISHED:
+        page, next_cursor = page_due_first(questionnaires, params.cursor, params.limit)
+    else:
+        page, next_cursor = page_newest_first(
+            questionnaires, "created_at", params.cursor, params.limit
+        )
     ids = [questionnaire.id for questionnaire in page]
     finalized = set(
         QuestionnaireAnswerSheet.objects.filter(questionnaire_id__in=ids).values_list(
@@ -1037,6 +1164,7 @@ def list_lender_questionnaires(
             {
                 "id": questionnaire.id,
                 "received_date": questionnaire.received_date,
+                "return_by": questionnaire.return_by,
                 "lender_name": questionnaire.lender_name,
                 "association": {
                     "id": questionnaire.association_id,
@@ -1242,6 +1370,13 @@ def get_lender_questionnaire(
         {
             "id": questionnaire.id,
             "received_date": questionnaire.received_date,
+            "return_by": questionnaire.return_by,
+            # The contact of this questionnaire's own row, as stored.
+            "contact": {
+                "name": questionnaire.contact_name,
+                "email": questionnaire.contact_email,
+                "phone": questionnaire.contact_phone,
+            },
             "lender_name": questionnaire.lender_name,
             "association": association,
             "unit": unit,

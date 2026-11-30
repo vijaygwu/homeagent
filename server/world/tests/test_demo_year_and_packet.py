@@ -64,10 +64,12 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # the two of the drafted board reports
 # (docs/specs/m4-4-board-report-agent.md), and after those the four of the
 # close desk (docs/specs/m4-5-1-close-desk.md), and after those the two of
-# the vendors' records (docs/specs/v2-vendor-records.md), and after those
-# the two of the staff's names (docs/specs/n1-names-and-records.md).
+# the vendors' records (docs/specs/v2-vendor-records.md), and after them
+# the one of the questionnaire with a return-by day
+# (docs/specs/w1-when-it-is-due.md), and after it the two of the staff's
+# names (docs/specs/n1-names-and-records.md).
 BEFORE = 12
-ALL = 63
+ALL = 64
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -75,6 +77,9 @@ QUESTIONNAIRES = 5
 # What the two steps of the board reports execute there: the agent created,
 # and for each of the two months the packet proposed and the draft logged.
 REPORTS = 5
+# What the step of the questionnaire with a return-by day executes there:
+# one questionnaire taken in, and nothing drafted.
+RETURN_BY = 1
 # The seven steps of the month that waits at the close desk, as the
 # proposals that wait name their commands, sorted.
 CLOSE_STEPS = [
@@ -260,8 +265,9 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # execute once more and match nothing; the forty execute, the step of
     # the lender questionnaires after them, the two of the drafted board
     # reports after that, the four of the close desk after those, the two
-    # of the vendors' records after those, and the two of the staff's
-    # names last.
+    # of the vendors' records after them, the one of the questionnaire
+    # with a return-by day after those, and the two of the staff's names
+    # last.
     upgrade = gained(load_demo(folder))
     assert upgrade == (
         4
@@ -271,6 +277,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         + REPORTS
         + close_desk_commands(events)
         + vendor_record_commands(folder)
+        + RETURN_BY
         + staff_name_commands(folder)
     )
     set_company(UUID(ids["company"]))

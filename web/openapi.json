@@ -2066,6 +2066,10 @@
             "title": "Associations",
             "type": "array"
           },
+          "default_terms_days": {
+            "title": "Default Terms Days",
+            "type": "integer"
+          },
           "vendors": {
             "items": {
               "$ref": "#/components/schemas/BillOptionVendorOut"
@@ -2076,7 +2080,8 @@
         },
         "required": [
           "associations",
-          "vendors"
+          "vendors",
+          "default_terms_days"
         ],
         "title": "BillOptionsOut",
         "type": "object"
@@ -2121,6 +2126,15 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "due_stored": {
+            "title": "Due Stored",
+            "type": "boolean"
           },
           "fund": {
             "enum": [
@@ -2172,6 +2186,8 @@
           "vendor",
           "invoice_number",
           "invoice_date",
+          "due_date",
+          "due_stored",
           "description",
           "amount_cents",
           "account",
@@ -2270,6 +2286,16 @@
           "open": {
             "$ref": "#/components/schemas/BillCountOut"
           },
+          "overdue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillCountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting": {
             "$ref": "#/components/schemas/BillCountOut"
           }
@@ -2277,9 +2303,28 @@
         "required": [
           "open",
           "approved",
-          "waiting"
+          "waiting",
+          "overdue"
         ],
         "title": "BillSummaryOut",
+        "type": "object"
+      },
+      "BillSummaryParams": {
+        "properties": {
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "title": "BillSummaryParams",
         "type": "object"
       },
       "BillVendorOut": {
@@ -5178,6 +5223,49 @@
           "result"
         ],
         "title": "Command_record_owner_payment_Response",
+        "type": "object"
+      },
+      "Command_record_vendor_bill_due_day_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordVendorBillDueDayPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_vendor_bill_due_day_Body",
+        "type": "object"
+      },
+      "Command_record_vendor_bill_due_day_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordVendorBillDueDayResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_vendor_bill_due_day_Response",
         "type": "object"
       },
       "Command_record_vendor_insurance_Body": {
@@ -10127,6 +10215,51 @@
         "title": "ProposedByOut",
         "type": "object"
       },
+      "QuestionnaireContactOut": {
+        "description": "The lender's contact, as it was stored. Each of the three is null\nwhere it did not come with the questionnaire. A page shows each as\ntext and never sets one as HTML.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ],
+        "title": "QuestionnaireContactOut",
+        "type": "object"
+      },
       "QuestionnaireDetailOut": {
         "properties": {
           "answer_sheet": {
@@ -10141,6 +10274,9 @@
           },
           "association": {
             "$ref": "#/components/schemas/AssociationRef"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/QuestionnaireContactOut"
           },
           "draft": {
             "anyOf": [
@@ -10173,6 +10309,18 @@
             "title": "Received Date",
             "type": "string"
           },
+          "return_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return By"
+          },
           "status": {
             "enum": [
               "new",
@@ -10190,6 +10338,8 @@
         "required": [
           "id",
           "received_date",
+          "return_by",
+          "contact",
           "lender_name",
           "association",
           "unit",
@@ -10296,6 +10446,18 @@
             "title": "Received Date",
             "type": "string"
           },
+          "return_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return By"
+          },
           "status": {
             "enum": [
               "new",
@@ -10313,6 +10475,7 @@
         "required": [
           "id",
           "received_date",
+          "return_by",
           "lender_name",
           "association",
           "unit",
@@ -10788,6 +10951,45 @@
             "title": "Association Id",
             "type": "string"
           },
+          "contact_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_phone": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Phone"
+          },
           "lender_name": {
             "maxLength": 200,
             "minLength": 1,
@@ -10809,6 +11011,18 @@
             "format": "date",
             "title": "Received Date",
             "type": "string"
+          },
+          "return_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return By"
           },
           "unit_id": {
             "format": "uuid",
@@ -11214,6 +11428,41 @@
           "prepaid_cents"
         ],
         "title": "RecordOwnerPaymentResult",
+        "type": "object"
+      },
+      "RecordVendorBillDueDayPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "bill_id": {
+            "format": "uuid",
+            "title": "Bill Id",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bill_id",
+          "due_date"
+        ],
+        "title": "RecordVendorBillDueDayPayload",
+        "type": "object"
+      },
+      "RecordVendorBillDueDayResult": {
+        "properties": {
+          "due_day_id": {
+            "format": "uuid",
+            "title": "Due Day Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "due_day_id"
+        ],
+        "title": "RecordVendorBillDueDayResult",
         "type": "object"
       },
       "RecordVendorInsurancePayload": {
@@ -14540,6 +14789,18 @@
             ],
             "title": "Date"
           },
+          "due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
           "period": {
             "anyOf": [
               {
@@ -14624,7 +14885,8 @@
           "count",
           "target",
           "thing",
-          "total_cents"
+          "total_cents",
+          "due"
         ],
         "title": "WorkItemOut",
         "type": "object"
@@ -15081,7 +15343,7 @@
     },
     "/api/associations/{association_id}/bills": {
       "get": {
-        "description": "An association's vendor bills, newest invoice date first, each with\nits status, the account it is coded to, its approval and its payment,\none page at a time. `status=waiting` keeps the bills that are open or\napproved. With `on`, each bill's vendor carries its standing on that\nday, which warns and blocks nothing.",
+        "description": "An association's vendor bills, each with its status, its due day,\nthe account it is coded to, its approval and its payment, one page at\na time. `status=waiting` keeps the bills that are open or approved.\n\nUnder `waiting`, `open` and `approved` the bills stand by due day, the\nearliest first, and two of one day by id, the smallest first. With no\nstatus and under `paid` the newest invoice date stands first. A cursor\nof the one order given to the other answers 422. The due day and\nwhether it is stored are asked of `ledger/due.py` when the list is\nasked, and are no matter of the day handed in.\n\nWith `on`, each bill's vendor carries its standing on that day, which\nwarns and blocks nothing.",
         "operationId": "ledger_api_list_bills",
         "parameters": [
           {
@@ -15194,7 +15456,7 @@
     },
     "/api/associations/{association_id}/bills/summary": {
       "get": {
-        "description": "How many of an association's bills wait for a person and what they\ncome to: those to approve, those to pay, and the two together. The\nfigures are of the whole association, whatever a list is filtered by.",
+        "description": "How many of an association's bills wait for a person and what they\ncome to: those to approve, those to pay, and the two together. The\nfigures are of the whole association, whatever a list is filtered by.\n\nWith `on`, also the bills that are overdue on that day and what they\ncome to: the bills that wait whose due day is before it. A bill due on\nthe day is not overdue. Without `on` that figure is null. The reading\nreads no date of today.",
         "operationId": "ledger_api_bill_summary",
         "parameters": [
           {
@@ -15205,6 +15467,23 @@
               "format": "uuid",
               "title": "Association Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
             }
           }
         ],
@@ -16510,7 +16789,7 @@
     },
     "/api/bill-options": {
       "get": {
-        "description": "What the form that records an email's bill by hand offers: the\nassociations that have an expense account, by name and then id, each\nwith its funds in the order of their codes and each fund's expense\naccounts in the order of their codes; and the active vendors, by name\nand then id. An association with no ledger is not among them: the\nledger's command would refuse it. It is not paged.\n\nWith `on`, each vendor carries its standing on that day, by the one\nrule of `vendors/standing.py`: it warns and blocks nothing. The\nreading reads no date of today, writes nothing, and asks the database\ntwo times, or three with a day, whatever the number of associations\nand vendors.",
+        "description": "What the form that records an email's bill by hand offers: the\nassociations that have an expense account, by name and then id, each\nwith its funds in the order of their codes and each fund's expense\naccounts in the order of their codes; and the active vendors, by name\nand then id. An association with no ledger is not among them: the\nledger's command would refuse it. It is not paged.\n\nWith `on`, each vendor carries its standing on that day, by the one\nrule of `vendors/standing.py`: it warns and blocks nothing. The\nreading reads no date of today, writes nothing, and asks the database\ntwo times, or three with a day, whatever the number of associations\nand vendors.\n\n`default_terms_days` is the setting of `ledger/due.py`, read on the\nmodule when the form's choices are asked: it reads no row.",
         "operationId": "agents_api_get_bill_options",
         "parameters": [
           {
@@ -19582,6 +19861,91 @@
         "summary": "Command Record Owner Payment"
       }
     },
+    "/api/commands/record_vendor_bill_due_day": {
+      "post": {
+        "description": "Run the record_vendor_bill_due_day command as the signed-in staff user.",
+        "operationId": "command_record_vendor_bill_due_day",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_vendor_bill_due_day_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_vendor_bill_due_day_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Vendor Bill Due Day"
+      }
+    },
     "/api/commands/record_vendor_insurance": {
       "post": {
         "description": "Run the record_vendor_insurance command as the signed-in staff user.",
@@ -21116,7 +21480,7 @@
     },
     "/api/lender-questionnaires": {
       "get": {
-        "description": "The company's lender questionnaires, newest first, one page at a\ntime: all of them, those of one status, or with `waiting` those that\nare not finished. Each item's status is worked out, whatever was asked\nfor.",
+        "description": "The company's lender questionnaires, one page at a time: all of\nthem, those of one status, or with `waiting` those that are not\nfinished. Each item's status is worked out, whatever was asked for.\n\nUnder `waiting` and under a status of a questionnaire that is not\nfinished the list stands by return-by day, the earliest first, those\nwith none after them (`page_due_first`). With no status and under\n`finalized` it stands newest first, as it did: a finished\nquestionnaire is not due. A cursor of the one order given to the\nother answers 422.",
         "operationId": "agents_api_list_lender_questionnaires",
         "parameters": [
           {

@@ -345,11 +345,14 @@ def test_owner_role_cannot_truncate_the_journal() -> None:
         # 7, which reference journal_line, and the closed years of child 9,
         # which reference journal_entry; and with the inbox's handling,
         # `email_handling`, which references vendor_bill
-        # (docs/specs/i2-a-next-step-in-the-inbox.md).
+        # (docs/specs/i2-a-next-step-in-the-inbox.md); and with the due
+        # days a person gave a bill, `vendor_bill_due_day`, which reference
+        # vendor_bill too (docs/specs/w1-when-it-is-due.md).
         (
             "TRUNCATE journal_entry, journal_line, owner_charge, owner_payment, "
             "owner_application, vendor_bill, vendor_bill_approval, vendor_payment, "
-            "bank_match, ledger_fiscal_year_close, email_handling"
+            "bank_match, ledger_fiscal_year_close, email_handling, "
+            "vendor_bill_due_day"
         ),
         "TRUNCATE journal_entry CASCADE",
         "TRUNCATE ledger_period CASCADE",

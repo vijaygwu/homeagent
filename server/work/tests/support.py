@@ -102,8 +102,10 @@ def item(
     association: tuple[UUID, str] | None, date: str | None, **fields: Any
 ) -> dict[str, Any]:
     """An item as the queue writes one: null for what it has not, and a
-    count of 1. A line of bills has no date, and its own count and total;
-    a proposal has its thing."""
+    count of 1. A line of bills has no date, and its own count and total
+    and its first due day, the day the first of its bills is due; a
+    proposal has its thing, and the proposal of a questionnaire's draft
+    that questionnaire's return-by day as its `due`."""
     return {
         "association": None
         if association is None
@@ -117,6 +119,7 @@ def item(
         "count": 1,
         "thing": None,
         "total_cents": None,
+        "due": None,
         **fields,
     }
 

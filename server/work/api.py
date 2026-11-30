@@ -178,6 +178,13 @@ class WorkItemOut(Schema):
     # the association's bills of that state. Null for an item that is no
     # line of bills.
     total_cents: int | None
+    # The day the item is due by (docs/specs/w1-when-it-is-due.md): for a
+    # line of bills the earliest due day among its bills, by the one rule
+    # of `ledger/due.py`; for the proposal of a questionnaire's draft that
+    # questionnaire's return-by day, while it is not finished and has one.
+    # Null for every other item. The queue takes no day and says nothing
+    # of what is overdue: the page marks that from its own day.
+    due: datetime.date | None
 
 
 class WorkKindOut(Schema):
@@ -185,9 +192,11 @@ class WorkKindOut(Schema):
     # Exact, however many items follow. For the two kinds of bill it is the
     # number of bills, which the counts of the lines add up to.
     count: int
-    # The first 20, oldest date first and then by id. For the two kinds of
+    # The first 20, oldest date first and then by id; of the proposals,
+    # those with a `due` first, the earliest first. For the two kinds of
     # bill, a line for each association that has such bills, every one of
-    # them, by the association's name.
+    # them, by the day its first bill is due and then by the association's
+    # name.
     items: list[WorkItemOut]
 
 
@@ -293,6 +302,7 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
         },
         "thing": None if item.thing is None else item.thing.out(),
         "total_cents": item.total_cents,
+        "due": item.due,
     }
 
 
@@ -300,16 +310,21 @@ def _in_shown_order(
     kind: str, items: Sequence[Item], places: dict[UUID, int]
 ) -> list[Item]:
     """The items of a kind in the order the queue shows them. The lines of
-    bills stand by their association's name, as the board's squares do:
-    `places` is each association's place among the names as the database
-    orders them. A company holds no two associations of one name, so the
-    name alone decides. Every other kind comes in its order already."""
+    bills stand by the day each line holds, the day its first bill is due,
+    the earliest first, and two of one day by their association's name, as
+    the board's squares stand: `places` is each association's place among
+    the names as the database orders them. A company holds no two
+    associations of one name, so the day and the name decide. A line with
+    no day, which the one statement does not give, would stand last. Every
+    other kind comes in its order already."""
     if kind not in LINE_KINDS:
         return list(items)
     return sorted(
         items,
         key=lambda item: (
-            -1 if item.association_id is None else places[item.association_id]
+            item.due is None,
+            item.due or datetime.date.max,
+            -1 if item.association_id is None else places[item.association_id],
         ),
     )
 

@@ -10,8 +10,10 @@
 // and the 2 staff commands of the lender questionnaire agent
 // and the 3 commands of the vendors' records
 // and the 3 commands of the inbox's next step
+// and record_vendor_bill_due_day of the due days
 // and set_staff_name of names and records
-// once with a valid body and once with a wrong payload. If the server's payload types and the generated schema drift
+// once with a valid body and once with a wrong payload, and
+// receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
 // all, a `@ts-expect-error` line finds no error and that fails too.
 import { api } from "./client";
@@ -1017,6 +1019,25 @@ export async function commandBodiesTypeCheck() {
       },
     },
   });
+  // The four it gained (docs/specs/w1-when-it-is-due.md): the day the
+  // lender asks for the answers by, and the lender's contact. Each is
+  // optional: the calls above send none of them.
+  await api.POST("/api/commands/receive_lender_questionnaire", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        unit_id: id,
+        lender_name: "Tessway Mortgage",
+        received_date: "2025-03-12",
+        questions: ["How many units are in the project?"],
+        return_by: "2025-03-26",
+        contact_name: "Marlow Quince",
+        contact_email: "marlow.quince@example.com",
+        contact_phone: "555-0147",
+      },
+    },
+  });
 
   // finalize_lender_questionnaire. An answer has one of three labels, and
   // a source is a section of a document or a figure of the data sheet.
@@ -1202,6 +1223,22 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // record_vendor_bill_due_day. A bill and the day it is due.
+  const dueDay = await api.POST("/api/commands/record_vendor_bill_due_day", {
+    body: {
+      idempotency_key: key,
+      payload: { bill_id: id, due_date: "2025-03-25" },
+    },
+  });
+  const dueDayId: string | undefined = dueDay.data?.result.due_day_id;
+  await api.POST("/api/commands/record_vendor_bill_due_day", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error due_date is required
+      payload: { bill_id: id },
+    },
+  });
+
   // set_staff_name. Both keys are required: a call says what it means, a
   // name or null for a removal.
   const named = await api.POST("/api/commands/set_staff_name", {
@@ -1259,6 +1296,7 @@ export async function commandBodiesTypeCheck() {
     recordedBillId,
     setAsideId,
     differentId,
+    dueDayId,
     nameSet,
   };
 }

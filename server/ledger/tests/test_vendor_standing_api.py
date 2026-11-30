@@ -1014,14 +1014,20 @@ def test_a_bills_vendor_carries_its_standing(world: World) -> None:
         ],
         "next_cursor": None,
     }
-    # A page of one bill, of a status, and a later page: the same number of
-    # statements, and the standing of that bill's vendor.
-    page, sent = read(on=ON, limit=1)
+    # A page of one bill and a later page, both of the bills that wait:
+    # the same number of statements, and the standing of that bill's
+    # vendor. The eighteen bills all wait, so the list under `waiting`
+    # holds the bills `with_day` holds, by due day and then by id: a
+    # cursor of the list with no status would answer 422 there.
+    due_first = sorted(
+        with_day["items"], key=lambda item: (item["due_date"], item["id"])
+    )
+    page, sent = read(on=ON, limit=1, status="waiting")
     assert len(sent) == 2 and len(page["items"]) == 1
-    assert page["items"][0] == with_day["items"][0]
+    assert page["items"][0] == due_first[0]
     second, sent = read(on=ON, limit=7, cursor=page["next_cursor"], status="waiting")
     assert len(sent) == 2
-    assert second["items"] == with_day["items"][1:8]
+    assert second["items"] == due_first[1:8]
     # An association with a ledger and no bill: no vendor's facts are read.
     empty = _books(world, "Unmarked Commons")
     client = world.client("read_only")

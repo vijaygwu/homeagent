@@ -11,6 +11,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { expect, test, vi } from "vitest";
 import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { keyFor } from "../idempotency";
 import { SESSION_KEY } from "../session";
 import { WAITING_KEY } from "../shell/waiting";
 import { EMAIL, pillClass, standingState } from "../states";
@@ -157,6 +158,8 @@ const OPTIONS: Options = {
     },
     { id: vendor(7), name: "Maple Pool Care", standing: null },
   ],
+  // The days of the default terms, the server's setting.
+  default_terms_days: 30,
 };
 
 /** A staff member with `role`, each with an id of their own. */
@@ -452,6 +455,7 @@ const FIELDS = [
   "Vendor",
   "Invoice number",
   "Invoice date",
+  "Due",
   "Amount",
   "Fund",
   "Account",
@@ -462,6 +466,8 @@ const FILLED = {
   Vendor: vendor(1),
   "Invoice number": "GW-77",
   "Invoice date": "2025-03-10",
+  // `fill` leaves it empty: a bill with no due day of its own.
+  Due: "",
   Amount: "1,250.00",
   Fund: "operating",
   Account: account(1),
@@ -618,7 +624,7 @@ test("an opened email offers what its status and the person's role allow", async
 });
 
 // protects=I2-25, look rule 14 and rule 7 of the piece: the form that records a bill by hand stands beside the email's own text, in the place of the list, and starts empty: a person types each field from the email, and no code fills one;
-// fails_when=the form does not take the list's place, or the email's body is not drawn beside it character for character; the address changes; the form's choices are asked before the form opens; the eight fields stand in another order, the keyboard's place is not in the first, or a field holds a choice or a text when the form opens, for a new email or for one that needs a person, also where the body holds every labelled line; Fund holds funds of another association, or Account accounts of another fund; Cancel sends anything, does not bring the list back or leaves the keyboard's place elsewhere than on "Record the bill by hand";
+// fails_when=the form does not take the list's place, or the email's body is not drawn beside it character for character; the address changes; the form's choices are asked before the form opens; the nine fields stand in another order, the keyboard's place is not in the first, or a field holds a choice or a text when the form opens, for a new email or for one that needs a person, also where the body holds every labelled line; Fund holds funds of another association, or Account accounts of another fund; Cancel sends anything, does not bring the list back or leaves the keyboard's place elsewhere than on "Record the bill by hand";
 // no_claim=requests are stubbed; how the two cards stand side by side is the style sheet's, and judged from the photographs.
 test("the form opens in the place of the list, beside the email, with every field empty", async () => {
   for (const item of [NEW, HANDED]) {
@@ -651,7 +657,8 @@ test("the form opens in the place of the list, beside the email, with every fiel
     expect(screen.getByTestId("address").textContent).toBe(address);
     // The choices are asked when the form opens, with the reader's day.
     expect(seen()).toEqual([detailOf(item), `${LIST}?limit=50`, ASKED_OPTIONS]);
-    // The heading, and the eight fields in order.
+    // The heading, and the nine fields in order: "Due" stands after
+    // "Invoice date" (docs/specs/w1-when-it-is-due.md).
     expect(card().querySelector("h2")?.textContent).toBe(
       "Record the bill by hand",
     );
@@ -2056,7 +2063,11 @@ test("the form says when its choices load, fail, or hold no association", async 
           answer = resolve;
         });
       }
-      return json(200, { associations: [], vendors: OPTIONS.vendors });
+      return json(200, {
+        associations: [],
+        vendors: OPTIONS.vendors,
+        default_terms_days: 30,
+      });
     },
   });
   await open(staff("manager"), NEW);
@@ -2274,4 +2285,999 @@ test("an email with a bill recorded by hand offers no Approve, and its proposal 
       queryClient.clear();
     }
   }
+});
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-36) ----------------
+
+const DUE_DAY_PATH = "/api/commands/record_vendor_bill_due_day";
+const DUE_DAY = `POST ${DUE_DAY_PATH}`;
+const DUE_DAY_RESULT = { due_day_id: "01960000-0000-7000-8000-0000000000dd" };
+// The day a person types into **Due**: fifteen days after the invoice day
+// `fill` types.
+const DUE_ON = "2025-03-25";
+// The bill the ledger's command names in its result. It is not the bill
+// the stubbed readings of an email hold, so that a test can tell which of
+// the two a due day was sent for.
+const RESULT_BILL_ID = "01960000-0000-7000-8000-0000000000b7";
+const EMPTY_DUE =
+  "Leave empty for Net 30, the default: due 30 days after the invoice date.";
+const DUE_BEFORE_INVOICE = "The due day cannot be before the invoice date.";
+const DUE_NOT_RECORDED =
+  "The due day was not recorded. The bill reads as due 30 days after its invoice date.";
+const DUE_NOT_KNOWN = "Whether the due day was recorded is not known.";
+const DUE_NOT_SENT =
+  "The due day was not sent. The bill for this email was recorded by another call.";
+
+const typeDue = (day: string) =>
+  fireEvent.change(field("Due"), { target: { value: day } });
+
+/** The due day's own line of the pane, or null. */
+const dueLine = () => pane().querySelector<HTMLElement>("p.due-day-line");
+/** Its words, without its button's. */
+const dueWords = () => dueLine()?.firstChild?.textContent ?? null;
+const tryAgain = () =>
+  within(pane()).queryByRole<HTMLButtonElement>("button", {
+    name: "Try again",
+  });
+const finishButton = () =>
+  within(pane()).queryByRole<HTMLButtonElement>("button", {
+    name: "Finish this email",
+  });
+/** What every alert of the pane says, in the page's order, each without
+ * the words of a button in it. */
+const paneAlerts = () =>
+  within(pane())
+    .queryAllByRole("alert")
+    .map((alert) => alert.firstChild?.textContent ?? "");
+
+/** The key the page gives a due day for a bill: the person, the command
+ * and the bill, and the payload. Asked after the page sent it, it is the
+ * key the page made for exactly that payload. */
+function dueDayKey(user: StaffUser, bill_id: string, due_date: string) {
+  return keyFor(
+    { userId: user.id, command: "record_vendor_bill_due_day", rowId: bill_id },
+    { bill_id, due_date },
+  );
+}
+
+/** The email NEW as its reading gives it: new until its bill is recorded,
+ * then with that bill under its key, and recorded by hand once it names
+ * the bill. */
+function emailOf(state: { billed: boolean; named: boolean }): Detail {
+  return state.named
+    ? detail(email(1, "recorded_by_hand"), {
+        handling: handled("recorded_by_hand"),
+      })
+    : detail(NEW, { unlinked_bill: state.billed ? BILL : null });
+}
+
+// protects=W1-36 and W1-44: the form that records a bill by hand holds the field "Due" after "Invoice date", optional, with one line beside it that says before a day is typed what an empty field means: the bill then has the default terms, and that day is assumed. Every number of that line, and of the due day's own line after a refusal, is the one the server sent with the form's choices, and the page writes none of its own;
+// fails_when=the field is missing, stands elsewhere, is required or is no date field, its line is missing, is part of its label or does not describe it, the line reads otherwise than "Leave empty for Net 30, the default: due 30 days after the invoice date.", an answer of 45 days still reads 30 in the line or in the due day's line after a refusal, or the words "the default" are left off;
+// no_claim=requests are stubbed: that the server sends its own setting is the server's test of the form's choices. How the field and its line stand is judged from photograph `79`.
+test("the form holds Due after Invoice date, and says what an empty Due means in the server's own numbers", async () => {
+  const user = staff("manager");
+  for (const [days, line, refused] of [
+    [30, EMPTY_DUE, DUE_NOT_RECORDED],
+    [
+      45,
+      "Leave empty for Net 45, the default: due 45 days after the invoice date.",
+      "The due day was not recorded. The bill reads as due 45 days after its invoice date.",
+    ],
+  ] as const) {
+    const state = { billed: false, named: false };
+    const { calls } = stubFetch({
+      [LIST]: () => json(200, page([NEW])),
+      [detailOf(NEW)]: () => json(200, emailOf(state)),
+      [`GET ${OPTIONS_PATH}`]: () =>
+        json(200, { ...OPTIONS, default_terms_days: days }),
+      [RECORD]: () => {
+        state.billed = true;
+        return executed(BILL_RESULT);
+      },
+      [RECORDED]: () => {
+        state.named = true;
+        return executed(RECORDED_RESULT);
+      },
+      [DUE_DAY]: () => refusal(409, "due_before_invoice"),
+    });
+    const view = await open(user, NEW);
+    await openForm();
+
+    // The field: after "Invoice date" and before "Amount", a date field
+    // that is empty and not required, named by its label alone.
+    const labels = Array.from(card().querySelectorAll("label")).map(
+      (label) => label.firstChild?.textContent,
+    );
+    expect(labels.slice(3, 6), String(days)).toEqual([
+      "Invoice date",
+      "Due",
+      "Amount",
+    ]);
+    const due = field("Due") as HTMLInputElement;
+    expect(due.type).toBe("date");
+    expect(due.required).toBe(false);
+    expect(due.value).toBe("");
+    expect(within(card()).getAllByLabelText("Due")).toEqual([due]);
+    expect(due.closest("label")?.textContent).toBe("Due");
+    // Its line: in an element of its own directly after the field's
+    // label, which describes the field and is no part of its name. It
+    // stands before a day is typed.
+    const note = card().querySelector("p.field-note") as HTMLElement;
+    expect(card().querySelectorAll("p.field-note")).toHaveLength(1);
+    expect(note.textContent, String(days)).toBe(line);
+    expect(due.closest("label")?.nextElementSibling).toBe(note);
+    expect(note.nextElementSibling).toBe(field("Amount").closest("label"));
+    expect(due.getAttribute("aria-describedby")).toBe(note.id);
+    expect(note.id).not.toBe("");
+    // The line is no alert and holds no pill: it says what an empty
+    // field means, and marks nothing.
+    expect(note.getAttribute("role")).toBeNull();
+    expect(note.querySelector(".pill")).toBeNull();
+
+    // With a day typed, and the bill's own command refused: the due
+    // day's line says what the bill then reads as, with the same number.
+    await fill();
+    typeDue(DUE_ON);
+    await pressRecord();
+    await waitFor(() => expect(dueLine()).not.toBeNull());
+    expect(dueWords(), String(days)).toBe(refused);
+    expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH, DUE_DAY_PATH]);
+    view.unmount();
+    queryClient.clear();
+  }
+});
+
+// protects=W1-36, Bills page rule 1 and due-day rule 11: with "Due" empty the form sends the two commands it sent and no other; with a day it sends a third, `record_vendor_bill_due_day`, for the bill the first command's result names, once the second is answered, under a key of the person, the command and the bill; the ledger's command holds no due day; a day before the invoice day says so and sends nothing; and what waits is said to have changed once for the run;
+// fails_when=an empty "Due" sends a third command or a field more in the ledger's payload; a day is sent in the ledger's payload, before `mark_email_recorded` is answered, for another bill than the one the first result names, under a key that is not the bill's, twice, or not at all; a day before the invoice day is sent, or is refused with other words; the invoice day itself is refused; the email and the list are asked twice for the run or not at all; or `WAITING_KEY` is invalidated more than once, or before the list was asked again;
+// no_claim=requests are stubbed: that the server stores the day for that bill is `server/ledger/tests/test_due_day.py`'s, and the bill's row on the Bills page the inbox's own browser file's.
+test("with a day in Due the form sends a third command for the bill, after the email's, and none with it empty", async () => {
+  const user = staff("accountant");
+
+  // "Due" left empty: the two commands, and nothing to the third's path.
+  {
+    const state = { billed: false, named: false };
+    const { calls, seen } = stubFetch({
+      [LIST]: () => json(200, page([NEW])),
+      [detailOf(NEW)]: () => json(200, emailOf(state)),
+      [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+      [RECORD]: () => {
+        state.billed = true;
+        return executed(BILL_RESULT);
+      },
+      [RECORDED]: () => {
+        state.named = true;
+        return executed(RECORDED_RESULT);
+      },
+      [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+    });
+    const view = await open(user, NEW);
+    await openForm();
+    await fill();
+    expect(field("Due").value).toBe("");
+    const before = seen().length;
+    await pressRecord();
+    await within(pane()).findByText("What a person did");
+    expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH]);
+    expect(seen().slice(before)).toEqual([
+      RECORD,
+      RECORDED,
+      detailOf(NEW),
+      `${LIST}?limit=50`,
+    ]);
+    expect((await sentTo(calls, RECORD_PATH))[0]?.payload).toEqual(PAYLOAD);
+    expect(dueLine()).toBeNull();
+    expect(within(pane()).queryByRole("alert")).toBeNull();
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // A day before the invoice day: the page says so and sends nothing,
+  // and the form stays as it was filled.
+  const state = { billed: false, named: false };
+  let release: (response: Response) => void = () => {};
+  const second = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  const { calls, seen } = stubFetch({
+    [LIST]: () =>
+      json(200, page([state.named ? email(1, "recorded_by_hand") : NEW])),
+    [detailOf(NEW)]: () => json(200, emailOf(state)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      state.billed = true;
+      return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+    },
+    [RECORDED]: () => second,
+    [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+  });
+  await open(user, NEW);
+  const waiting = watchWaiting(seen);
+  await openForm();
+  await fill();
+  typeDue("2025-03-09");
+  await pressRecord();
+  const said = await within(card()).findByRole("alert");
+  expect(said.textContent).toBe(DUE_BEFORE_INVOICE);
+  expect(posts(calls)).toEqual([]);
+  expect(typed()).toEqual({ ...FILLED, Due: "2025-03-09" });
+  expect(waiting.stale()).toBe(false);
+
+  // A day on or after it is sent. The first two go as they went: the
+  // ledger's command with its seven fields and no due day, under the
+  // email's key, and then the command that names the bill.
+  typeDue(DUE_ON);
+  const before = seen().length;
+  await pressRecord();
+  await waitFor(() =>
+    expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH]),
+  );
+  // While the second is on its way the third is not sent.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH]);
+  expect(seen().slice(before)).toEqual([RECORD, RECORDED]);
+  expect(await sentTo(calls, RECORD_PATH)).toEqual([
+    { idempotency_key: `invoice-inbox:bill:${NEW.id}`, payload: PAYLOAD },
+  ]);
+  expect(
+    Object.keys((await sentTo(calls, RECORD_PATH))[0]?.payload ?? {}).sort(),
+  ).toEqual(Object.keys(PAYLOAD).sort());
+
+  // The second is answered: the third goes out, for the bill the first
+  // command's result named and the day that was typed, and then the
+  // email and the list are asked again, once.
+  state.named = true;
+  release(executed(RECORDED_RESULT));
+  await within(pane()).findByText("What a person did");
+  expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH, DUE_DAY_PATH]);
+  expect(seen().slice(before)).toEqual([
+    RECORD,
+    RECORDED,
+    DUE_DAY,
+    detailOf(NEW),
+    `${LIST}?limit=50`,
+  ]);
+  const given = await sentTo(calls, DUE_DAY_PATH);
+  expect(given.map((one) => one.payload)).toEqual([
+    { bill_id: RESULT_BILL_ID, due_date: DUE_ON },
+  ]);
+  // Under the key of the person, the command and the bill.
+  expect(given[0]?.idempotency_key).toBe(
+    dueDayKey(user, RESULT_BILL_ID, DUE_ON),
+  );
+  expect(given[0]?.idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(given[0]?.idempotency_key).not.toBe(
+    (await sentTo(calls, RECORDED_PATH))[0]?.idempotency_key,
+  );
+  // What waits is said to have changed once for the run, after the list
+  // was asked again: the due day adds no saying of its own.
+  await waitFor(() => expect(waiting.stale()).toBe(true));
+  expect(waiting.listsWhenStale).toEqual([waiting.lists()]);
+  waiting.unsubscribe();
+  // All three were carried out: the form is gone, the email is finished,
+  // and the pane says nothing of a due day.
+  expect(card()).toBeNull();
+  expect(dueLine()).toBeNull();
+  expect(within(pane()).queryByRole("alert")).toBeNull();
+  expect(tryAgain()).toBeNull();
+  expect(offered()).toEqual([]);
+  queryClient.clear();
+});
+
+// protects=W1-36: only a day before the invoice day is held back by the page: the invoice day itself is a due day the form sends, as the command takes it;
+// fails_when=a due day that is the invoice day is refused by the page, or is sent as another day;
+// no_claim=requests are stubbed: that the command carries such a day out is the server's test.
+test("a due day that is the invoice day is sent", async () => {
+  const state = { billed: false, named: false };
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([NEW])),
+    [detailOf(NEW)]: () => json(200, emailOf(state)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      state.billed = true;
+      return executed(BILL_RESULT);
+    },
+    [RECORDED]: () => {
+      state.named = true;
+      return executed(RECORDED_RESULT);
+    },
+    [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+  });
+  await open(staff("admin"), NEW);
+  await openForm();
+  await fill();
+  typeDue("2025-03-10");
+  await pressRecord();
+  await within(pane()).findByText("What a person did");
+  expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH, DUE_DAY_PATH]);
+  expect((await sentTo(calls, DUE_DAY_PATH)).map((one) => one.payload)).toEqual(
+    [{ bill_id: BILL.id, due_date: "2025-03-10" }],
+  );
+  expect(within(pane()).queryByRole("alert")).toBeNull();
+  queryClient.clear();
+});
+
+// protects=W1-36 and due-day rule 11: the due day is the bill's, so it is sent whenever the bill was recorded, also when the command that has the email name its bill was refused or brought no answer; after no answer the email is asked again before the third is sent, and is not asked a second time for the run. Where the third is then carried out the page says what it said of the email, with "Finish this email", and nothing of a due day;
+// fails_when=the third command is not sent once `mark_email_recorded` was refused or brought no answer, is sent before that answer, or after no answer is sent before the email was asked again; the email or the list is asked twice for the run; the words "The bill was recorded. The email does not name it yet." or "Finish this email" are missing; a line of the due day stands though the day was recorded; `WAITING_KEY` is invalidated more than once; or, where the email could not be asked again after no answer, the third is sent all the same, or its line and "Try again" are missing;
+// no_claim=requests are stubbed. Where the email could not be asked again the page sends no due day and offers "Try again": the spec leaves that case open, and the build's log of choices says so.
+test("the due day is sent though the email's command failed, after the email was asked again where no answer came", async () => {
+  const user = staff("manager");
+  const failures: [string, () => Response, string[]][] = [
+    [
+      "refused",
+      () => refusal(409, "no_bill"),
+      [RECORD, RECORDED, DUE_DAY, detailOf(NEW), `${LIST}?limit=50`],
+    ],
+    [
+      "refused for the role",
+      () => refusal(403, "forbidden"),
+      [RECORD, RECORDED, DUE_DAY, detailOf(NEW), `${LIST}?limit=50`],
+    ],
+    [
+      // The email is asked again before anything more is sent, and not a
+      // second time after the third.
+      "no answer",
+      noAnswer,
+      [RECORD, RECORDED, detailOf(NEW), `${LIST}?limit=50`, DUE_DAY],
+    ],
+  ];
+  for (const [name, respond, asked] of failures) {
+    const state = { billed: false, named: false };
+    const { calls, seen } = stubFetch({
+      [LIST]: () => json(200, page([NEW])),
+      [detailOf(NEW)]: () => json(200, emailOf(state)),
+      [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+      [RECORD]: () => {
+        state.billed = true;
+        return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+      },
+      [RECORDED]: () => respond(),
+      [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+    });
+    const view = await open(user, NEW);
+    const waiting = watchWaiting(seen);
+    await openForm();
+    await fill();
+    typeDue(DUE_ON);
+    const before = seen().length;
+    await pressRecord();
+    await waitFor(() => expect(finishButton(), name).not.toBeNull());
+
+    // The third was sent all the same, for the bill the first named.
+    expect(posts(calls), name).toEqual([
+      RECORD_PATH,
+      RECORDED_PATH,
+      DUE_DAY_PATH,
+    ]);
+    expect(seen().slice(before), name).toEqual(asked);
+    expect(
+      (await sentTo(calls, DUE_DAY_PATH)).map((one) => one.payload),
+      name,
+    ).toEqual([{ bill_id: RESULT_BILL_ID, due_date: DUE_ON }]);
+    // It was carried out: the page says what it said of the email, with
+    // its one button, and nothing of a due day.
+    expect(paneAlerts(), name).toEqual([NOT_NAMED]);
+    expect(dueLine(), name).toBeNull();
+    expect(tryAgain(), name).toBeNull();
+    expect(offered(), name).toEqual(["Finish this email"]);
+    expect(card(), name).toBeNull();
+    // Said once, after the list was asked again.
+    await waitFor(() => expect(waiting.stale(), name).toBe(true));
+    expect(waiting.listsWhenStale, name).toEqual([waiting.lists()]);
+    waiting.unsubscribe();
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // No answer, and the email cannot be asked again: nothing more is
+  // sent. The due day's line stands with its own way to try again, which
+  // sends the third alone.
+  const state = { billed: false, named: false };
+  let down = false;
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([NEW])),
+    [detailOf(NEW)]: () =>
+      down ? json(500, { detail: "down" }) : json(200, emailOf(state)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      state.billed = true;
+      down = true;
+      return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+    },
+    [RECORDED]: noAnswer,
+    [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+  });
+  await open(user, NEW);
+  await openForm();
+  await fill();
+  typeDue(DUE_ON);
+  await pressRecord();
+  await waitFor(() => expect(dueLine()).not.toBeNull());
+  expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH]);
+  expect(dueWords()).toBe(DUE_NOT_RECORDED);
+  expect(paneAlerts()).toEqual([DUE_NOT_RECORDED, NOT_NAMED]);
+  await userEvent.click(tryAgain() as HTMLElement);
+  await waitFor(() => expect(dueLine()).toBeNull());
+  expect(posts(calls)).toEqual([RECORD_PATH, RECORDED_PATH, DUE_DAY_PATH]);
+  expect((await sentTo(calls, DUE_DAY_PATH)).map((one) => one.payload)).toEqual(
+    [{ bill_id: RESULT_BILL_ID, due_date: DUE_ON }],
+  );
+  expect(paneAlerts()).toEqual([NOT_NAMED]);
+  queryClient.clear();
+});
+
+// protects=W1-36 and due-day rule 11: each of the two says its own failure and has its own way to try again, and neither waits for the other. A third command that was refused or brought no answer leaves a line of its own under the head of the opened email, with "Try again", whatever the email's command came to; "Try again" sends the third alone, with the same payload under the same key, and its line goes when it is carried out; "Finish this email" sends the second alone and leaves the due day's line as it was; while either request is on its way both buttons are disabled;
+// fails_when=the due day's line is missing after a refusal or after no answer, reads the same for the two, is no alert, stands elsewhere than directly under the email's head or lacks "Try again"; with both failed one of the two lines or buttons is missing; "Try again" sends `mark_email_recorded` or the ledger's command as well, another payload, another key or nothing; its line stays once the day was recorded or goes while it was not; "Finish this email" sends a due day, or takes the due day's line away; or a button can be pressed while the other's request is on its way;
+// no_claim=requests are stubbed. The line is held only while the page stays on the email: the test of a page that is left holds that.
+test("a due day that was not recorded says so in a line of its own, and Try again sends it alone", async () => {
+  const user = staff("manager");
+  const thirds: [string, () => Response, string][] = [
+    ["refused", () => refusal(409, "due_before_invoice"), DUE_NOT_RECORDED],
+    ["no answer", noAnswer, DUE_NOT_KNOWN],
+  ];
+  const seconds: [string, (() => Response) | null][] = [
+    ["carried out", null],
+    ["refused", () => refusal(409, "no_bill")],
+  ];
+  for (const [third, failThird, words] of thirds) {
+    for (const [second, failSecond] of seconds) {
+      const where = `the second ${second}, the third ${third}`;
+      const state = { billed: false, named: false };
+      // What the third is answered, press by press: it fails, and then
+      // is carried out.
+      const dueAnswers = [failThird, () => executed(DUE_DAY_RESULT)];
+      let marks = 0;
+      const { calls } = stubFetch({
+        [LIST]: () => json(200, page([NEW])),
+        [detailOf(NEW)]: () => json(200, emailOf(state)),
+        [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+        [RECORD]: () => {
+          state.billed = true;
+          return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+        },
+        [RECORDED]: () => {
+          marks += 1;
+          if (marks === 1 && failSecond !== null) {
+            return failSecond();
+          }
+          state.named = true;
+          return executed(RECORDED_RESULT);
+        },
+        [DUE_DAY]: () => (dueAnswers.shift() ?? noAnswer)(),
+      });
+      const view = await open(user, NEW);
+      await openForm();
+      await fill();
+      typeDue(DUE_ON);
+      await pressRecord();
+      await waitFor(() => expect(dueLine(), where).not.toBeNull());
+
+      // The due day's own line: an alert, directly under the email's
+      // head, with its words and its button.
+      const line = dueLine() as HTMLElement;
+      expect(line.getAttribute("role"), where).toBe("alert");
+      expect(pane().querySelector("dl.email-head")?.nextElementSibling).toBe(
+        line,
+      );
+      expect(dueWords(), where).toBe(words);
+      expect(tryAgain()?.parentElement, where).toBe(line);
+      expect(tryAgain()?.disabled, where).toBe(false);
+      expect(card(), where).toBeNull();
+      expect(posts(calls), where).toEqual([
+        RECORD_PATH,
+        RECORDED_PATH,
+        DUE_DAY_PATH,
+      ]);
+      if (failSecond === null) {
+        // The email is finished, and the due day's line alone stands.
+        expect(within(pane()).getByText("What a person did")).toBeTruthy();
+        expect(paneAlerts(), where).toEqual([words]);
+        expect(finishButton(), where).toBeNull();
+      } else {
+        // Both failed: both lines and both buttons stand.
+        expect(paneAlerts(), where).toEqual([words, NOT_NAMED]);
+        expect(finishButton()?.disabled, where).toBe(false);
+        // "Finish this email" sends the second alone, and the due day's
+        // line stays as it was.
+        await userEvent.click(finishButton() as HTMLElement);
+        await within(pane()).findByText("What a person did");
+        expect(posts(calls), where).toEqual([
+          RECORD_PATH,
+          RECORDED_PATH,
+          DUE_DAY_PATH,
+          RECORDED_PATH,
+        ]);
+        expect(dueLine(), where).not.toBeNull();
+        expect(dueWords(), where).toBe(words);
+        expect(paneAlerts(), where).toEqual([words]);
+        expect(tryAgain()?.disabled, where).toBe(false);
+      }
+
+      // "Try again" sends the third alone, with the same payload under
+      // the same key, and its line goes when it is carried out.
+      const sentBefore = posts(calls);
+      await userEvent.click(tryAgain() as HTMLElement);
+      await waitFor(() => expect(dueLine(), where).toBeNull());
+      expect(posts(calls), where).toEqual([...sentBefore, DUE_DAY_PATH]);
+      const given = await sentTo(calls, DUE_DAY_PATH);
+      expect(given, where).toHaveLength(2);
+      expect(given[1], where).toEqual(given[0]);
+      expect(given[0]?.payload, where).toEqual({
+        bill_id: RESULT_BILL_ID,
+        due_date: DUE_ON,
+      });
+      expect(given[0]?.idempotency_key, where).toBe(
+        dueDayKey(user, RESULT_BILL_ID, DUE_ON),
+      );
+      expect(tryAgain(), where).toBeNull();
+      expect(paneAlerts(), where).toEqual([]);
+      view.unmount();
+      queryClient.clear();
+    }
+  }
+
+  // Both failed, and the due day is tried first: its line goes, and what
+  // the page says of the email, with its button, is as it was. A press
+  // that is refused, and one with no answer, each leave the line with
+  // its own words. While a request is on its way both buttons are
+  // disabled.
+  const state = { billed: false, named: false };
+  let release: (response: Response) => void = () => {};
+  let releaseMark: (response: Response) => void = () => {};
+  const dueAnswers: (() => Response | Promise<Response>)[] = [
+    () => refusal(409, "due_before_invoice"),
+    noAnswer,
+    () => refusal(403, "forbidden"),
+    () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      }),
+  ];
+  let marks = 0;
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([NEW])),
+    [detailOf(NEW)]: () => json(200, emailOf(state)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      state.billed = true;
+      return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+    },
+    [RECORDED]: () => {
+      marks += 1;
+      if (marks === 1) {
+        return refusal(409, "no_bill");
+      }
+      return new Promise<Response>((resolve) => {
+        releaseMark = resolve;
+      });
+    },
+    [DUE_DAY]: () => (dueAnswers.shift() ?? noAnswer)(),
+  });
+  await open(user, NEW);
+  await openForm();
+  await fill();
+  typeDue(DUE_ON);
+  await pressRecord();
+  await waitFor(() => expect(dueLine()).not.toBeNull());
+  expect(paneAlerts()).toEqual([DUE_NOT_RECORDED, NOT_NAMED]);
+
+  // No answer: the line says that it is not known.
+  await userEvent.click(tryAgain() as HTMLElement);
+  await waitFor(() => expect(dueWords()).toBe(DUE_NOT_KNOWN));
+  expect(paneAlerts()).toEqual([DUE_NOT_KNOWN, NOT_NAMED]);
+  // Refused: the line says that the day was not recorded.
+  await userEvent.click(tryAgain() as HTMLElement);
+  await waitFor(() => expect(dueWords()).toBe(DUE_NOT_RECORDED));
+  expect(paneAlerts()).toEqual([DUE_NOT_RECORDED, NOT_NAMED]);
+  expect(posts(calls)).toEqual([
+    RECORD_PATH,
+    RECORDED_PATH,
+    DUE_DAY_PATH,
+    DUE_DAY_PATH,
+    DUE_DAY_PATH,
+  ]);
+  // On its way: both buttons are disabled, and a press of either sends
+  // nothing.
+  await userEvent.click(tryAgain() as HTMLElement);
+  await waitFor(() => expect(tryAgain()?.disabled).toBe(true));
+  await waitFor(() => expect(finishButton()?.disabled).toBe(true));
+  await userEvent.click(finishButton() as HTMLElement);
+  await userEvent.click(tryAgain() as HTMLElement);
+  expect(posts(calls).slice(5)).toEqual([DUE_DAY_PATH]);
+  // Carried out: the line goes, and what stands of the email is as it
+  // was, with its button to press again.
+  release(executed(DUE_DAY_RESULT));
+  await waitFor(() => expect(dueLine()).toBeNull());
+  expect(paneAlerts()).toEqual([NOT_NAMED]);
+  expect(offered()).toEqual(["Finish this email"]);
+  await waitFor(() => expect(finishButton()?.disabled).toBe(false));
+  const given = await sentTo(calls, DUE_DAY_PATH);
+  expect(given).toHaveLength(4);
+  expect(new Set(given.map((one) => one.idempotency_key)).size).toBe(1);
+  expect(new Set(given.map((one) => JSON.stringify(one.payload))).size).toBe(1);
+  expect(posts(calls).filter((path) => path === RECORDED_PATH)).toHaveLength(1);
+  expect(posts(calls).filter((path) => path === RECORD_PATH)).toHaveLength(1);
+
+  // And the other way about: while "Finish this email" is on its way the
+  // due day's button, where one stands, would be disabled too. Here the
+  // line is gone, and the press sends the second alone.
+  await userEvent.click(finishButton() as HTMLElement);
+  await waitFor(() => expect(finishButton()?.disabled).toBe(true));
+  state.named = true;
+  releaseMark(executed(RECORDED_RESULT));
+  await within(pane()).findByText("What a person did");
+  expect(posts(calls).slice(6)).toEqual([RECORDED_PATH]);
+  queryClient.clear();
+});
+
+// protects=W1-36: while "Finish this email" is on its way the due day's "Try again" is disabled, as that one's button is while a due day is on its way, so that the two are sent one at a time;
+// fails_when=with both lines standing, "Try again" can be pressed while `mark_email_recorded` is on its way, or sends a due day then;
+// no_claim=requests are stubbed.
+test("while Finish this email is on its way, Try again waits", async () => {
+  const user = staff("manager");
+  const state = { billed: false, named: false };
+  let releaseMark: (response: Response) => void = () => {};
+  let marks = 0;
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([NEW])),
+    [detailOf(NEW)]: () => json(200, emailOf(state)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      state.billed = true;
+      return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+    },
+    [RECORDED]: () => {
+      marks += 1;
+      if (marks === 1) {
+        return refusal(409, "no_bill");
+      }
+      return new Promise<Response>((resolve) => {
+        releaseMark = resolve;
+      });
+    },
+    [DUE_DAY]: () => refusal(409, "due_before_invoice"),
+  });
+  await open(user, NEW);
+  await openForm();
+  await fill();
+  typeDue(DUE_ON);
+  await pressRecord();
+  await waitFor(() => expect(dueLine()).not.toBeNull());
+  expect(paneAlerts()).toEqual([DUE_NOT_RECORDED, NOT_NAMED]);
+  const sentBefore = posts(calls);
+
+  await userEvent.click(finishButton() as HTMLElement);
+  await waitFor(() => expect(tryAgain()?.disabled).toBe(true));
+  expect(finishButton()?.disabled).toBe(true);
+  await userEvent.click(tryAgain() as HTMLElement);
+  expect(posts(calls)).toEqual([...sentBefore, RECORDED_PATH]);
+  // Answered: the email is finished, and the due day's line stands as it
+  // was, with its button to press again.
+  state.named = true;
+  releaseMark(executed(RECORDED_RESULT));
+  await within(pane()).findByText("What a person did");
+  expect(dueWords()).toBe(DUE_NOT_RECORDED);
+  await waitFor(() => expect(tryAgain()?.disabled).toBe(false));
+  expect(posts(calls)).toEqual([...sentBefore, RECORDED_PATH]);
+  queryClient.clear();
+});
+
+// protects=W1-36 and Bills page rule 5: where the first command brings no answer the page asks the email again and sends nothing more until it has. Where the email then names no bill the form stays open with the day still in its field, and the next press sends it. Where it names one, no due day was sent: the due day's line stands with the words of a refusal, and "Try again" sends the third for the bill the email's reading names, its `unlinked_bill` or the bill of its handling;
+// fails_when=after no answer a due day or `mark_email_recorded` is sent before a person presses anything; the form that stays open has lost the day; the form closes with no line of the due day, or with a line that has no "Try again"; "Try again" sends the day for another bill than the one the reading names, or sends another command with it; or the line stands where no day was typed;
+// no_claim=requests are stubbed. The bill the reading names is the bill the person typed unless another person recorded one from the same email in that moment: the spec's known limits say so.
+test("after no answer to the first command, the due day waits for the email's reading and goes to the bill it names", async () => {
+  const user = staff("manager");
+  const HANDLED_BILL: Bill = {
+    ...BILL,
+    id: "01960000-0000-7000-8000-0000000000b9",
+  };
+  // What the email holds when it is asked again, and the bill a due day
+  // is then for.
+  const then: [string, Detail, string | null][] = [
+    ["a bill under its key", detail(NEW, { unlinked_bill: BILL }), BILL.id],
+    [
+      "what a person did",
+      detail(email(1, "recorded_by_hand"), {
+        handling: handled("recorded_by_hand", { bill: HANDLED_BILL }),
+      }),
+      HANDLED_BILL.id,
+    ],
+    ["neither", detail(NEW), null],
+  ];
+  for (const [holds, after, billId] of then) {
+    let sent = 0;
+    const { calls } = stubFetch({
+      [LIST]: () => json(200, page([NEW])),
+      [detailOf(NEW)]: () => json(200, sent > 0 ? after : detail(NEW)),
+      [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+      [RECORD]: () => {
+        sent += 1;
+        return sent === 1
+          ? noAnswer()
+          : executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+      },
+      [RECORDED]: () => executed(RECORDED_RESULT),
+      [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+    });
+    const view = await open(user, NEW);
+    await openForm();
+    await fill();
+    typeDue(DUE_ON);
+    await pressRecord();
+    await screen.findByText(UNKNOWN);
+    // Nothing was sent after the first command.
+    expect(posts(calls), holds).toEqual([RECORD_PATH]);
+
+    if (billId === null) {
+      // The form stays open, with the day still in its field, and no
+      // line of the due day stands in the pane.
+      expect(card(), holds).not.toBeNull();
+      expect(typed(), holds).toEqual({ ...FILLED, Due: DUE_ON });
+      expect(dueLine(), holds).toBeNull();
+      expect(tryAgain(), holds).toBeNull();
+      // The next press sends the day, after the two.
+      await pressRecord();
+      await waitFor(() =>
+        expect(posts(calls), holds).toEqual([
+          RECORD_PATH,
+          RECORD_PATH,
+          RECORDED_PATH,
+          DUE_DAY_PATH,
+        ]),
+      );
+      expect(
+        (await sentTo(calls, DUE_DAY_PATH)).map((one) => one.payload),
+        holds,
+      ).toEqual([{ bill_id: RESULT_BILL_ID, due_date: DUE_ON }]);
+    } else {
+      // The form is gone, and no due day was sent: its line stands with
+      // the words of a refusal and its button, beside what the page says
+      // of the first command.
+      expect(card(), holds).toBeNull();
+      expect(dueWords(), holds).toBe(DUE_NOT_RECORDED);
+      expect(paneAlerts(), holds).toEqual([DUE_NOT_RECORDED, UNKNOWN]);
+      expect(tryAgain()?.disabled, holds).toBe(false);
+      // "Try again" sends the third alone, for the bill the email's
+      // reading names.
+      await userEvent.click(tryAgain() as HTMLElement);
+      await waitFor(() => expect(dueLine(), holds).toBeNull());
+      expect(posts(calls), holds).toEqual([RECORD_PATH, DUE_DAY_PATH]);
+      const given = await sentTo(calls, DUE_DAY_PATH);
+      expect(
+        given.map((one) => one.payload),
+        holds,
+      ).toEqual([{ bill_id: billId, due_date: DUE_ON }]);
+      expect(given[0]?.idempotency_key, holds).toBe(
+        dueDayKey(user, billId, DUE_ON),
+      );
+      expect(paneAlerts(), holds).toEqual([UNKNOWN]);
+    }
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // With no day typed, no line of a due day stands, whatever the email
+  // then names.
+  let sent = false;
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([NEW])),
+    [detailOf(NEW)]: () =>
+      json(200, sent ? detail(NEW, { unlinked_bill: BILL }) : detail(NEW)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      sent = true;
+      return noAnswer();
+    },
+    [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+  });
+  await open(user, NEW);
+  await openForm();
+  await fill();
+  await pressRecord();
+  await screen.findByText(UNKNOWN);
+  expect(card()).toBeNull();
+  expect(dueLine()).toBeNull();
+  expect(tryAgain()).toBeNull();
+  expect(paneAlerts()).toEqual([UNKNOWN]);
+  expect(posts(calls)).toEqual([RECORD_PATH]);
+  queryClient.clear();
+});
+
+// protects=W1-36: where the first command is refused since the email's key holds another call, the page knows that its own call was not carried out: a bill that then stands under the email's key is another call's, so the typed day is sent to no bill and no "Try again" is offered for one. Where the form closes the page says so in one line under the email's head, which stands while the page stays on that email; where the email names no bill the form stays open with the day in its field;
+// fails_when=after `key_reuse_mismatch` a due day is sent, at once, by a button or by "Finish this email", also where the email asked again names a bill; the line "The due day was not sent. The bill for this email was recorded by another call." is missing where the form closes, is no alert, carries a button, or goes when "Finish this email" is pressed; "Try again" is offered; the form that stays open has lost the day; or the line stands where no day was typed or where the email names no bill;
+// no_claim=requests are stubbed. What the key holds is not known to the page; the line says what the page does know, that its own call was not carried out.
+test("after a key that holds another call no due day is sent, and the page says so where a bill then stands", async () => {
+  const user = staff("manager");
+  const then: [string, Detail, boolean][] = [
+    ["a bill under its key", detail(NEW, { unlinked_bill: BILL }), true],
+    [
+      "what a person did",
+      detail(email(1, "recorded_by_hand"), {
+        handling: handled("recorded_by_hand"),
+      }),
+      true,
+    ],
+    ["neither", detail(NEW), false],
+  ];
+  for (const [holds, after, closes] of then) {
+    let sent = false;
+    const state = { named: false };
+    const { calls } = stubFetch({
+      [LIST]: () => json(200, page([NEW])),
+      [detailOf(NEW)]: () =>
+        json(
+          200,
+          state.named
+            ? detail(email(1, "recorded_by_hand"), {
+                handling: handled("recorded_by_hand"),
+              })
+            : sent
+              ? after
+              : detail(NEW),
+        ),
+      [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+      [RECORD]: () => {
+        sent = true;
+        return refusal(409, "key_reuse_mismatch");
+      },
+      [RECORDED]: () => {
+        state.named = true;
+        return executed(RECORDED_RESULT);
+      },
+      [DUE_DAY]: () => executed(DUE_DAY_RESULT),
+    });
+    const view = await open(user, NEW);
+    await openForm();
+    await fill();
+    typeDue(DUE_ON);
+    await pressRecord();
+    await screen.findByText(KEY_HELD);
+    expect(posts(calls), holds).toEqual([RECORD_PATH]);
+    expect(tryAgain(), holds).toBeNull();
+
+    if (!closes) {
+      // The form stays open with the day in its field, and no line of
+      // the due day stands.
+      expect(card(), holds).not.toBeNull();
+      expect(typed(), holds).toEqual({ ...FILLED, Due: DUE_ON });
+      expect(dueLine(), holds).toBeNull();
+    } else {
+      // The form is gone. One line under the email's head says that the
+      // day was not sent, with no button.
+      expect(card(), holds).toBeNull();
+      const line = dueLine() as HTMLElement;
+      expect(line.textContent, holds).toBe(DUE_NOT_SENT);
+      expect(line.getAttribute("role"), holds).toBe("alert");
+      expect(line.querySelector("button"), holds).toBeNull();
+      expect(pane().querySelector("dl.email-head")?.nextElementSibling).toBe(
+        line,
+      );
+      expect(paneAlerts(), holds).toEqual([DUE_NOT_SENT, KEY_HELD]);
+      if (holds === "a bill under its key") {
+        // "Finish this email" sends the second command alone, and no due
+        // day; the line stands while the page stays on that email.
+        await userEvent.click(finishButton() as HTMLElement);
+        await within(pane()).findByText("What a person did");
+        expect(posts(calls), holds).toEqual([RECORD_PATH, RECORDED_PATH]);
+        expect(dueLine()?.textContent, holds).toBe(DUE_NOT_SENT);
+        expect(paneAlerts(), holds).toEqual([DUE_NOT_SENT]);
+        expect(tryAgain(), holds).toBeNull();
+      }
+    }
+    // Nothing sent a due day.
+    expect(posts(calls).includes(DUE_DAY_PATH), holds).toBe(false);
+    view.unmount();
+    queryClient.clear();
+  }
+
+  // With no day typed nothing is said of a due day.
+  let sent = false;
+  const { calls } = stubFetch({
+    [LIST]: () => json(200, page([NEW])),
+    [detailOf(NEW)]: () =>
+      json(200, sent ? detail(NEW, { unlinked_bill: BILL }) : detail(NEW)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      sent = true;
+      return refusal(409, "key_reuse_mismatch");
+    },
+  });
+  await open(user, NEW);
+  await openForm();
+  await fill();
+  await pressRecord();
+  await screen.findByText(KEY_HELD);
+  expect(dueLine()).toBeNull();
+  expect(paneAlerts()).toEqual([KEY_HELD]);
+  expect(posts(calls)).toEqual([RECORD_PATH]);
+  queryClient.clear();
+});
+
+// protects=W1-36 and Bills page rule 1: the typed day is held only while the page stays on its email, in no address and in no storage. With the page drawn again on that email after a second and a third command that were both refused, "Finish this email" stands and no line of the due day does: that button sends its one command, and nothing sends a due day;
+// fails_when=a page drawn again on the email shows a line of the due day or "Try again", "Finish this email" is missing, a press of it sends a due day or the ledger's command, the day is kept in the address, in `localStorage` or in `sessionStorage`, or the line follows the page to another email;
+// no_claim=requests are stubbed, and the page is drawn again in the same test: the bill then has the default terms, which the Bills page's own test reads as "Net 30, the default".
+test("a page that is left keeps no due day: Finish this email sends its one command", async () => {
+  const user = staff("manager");
+  const state = { billed: false, named: false };
+  const routes = (): Parameters<typeof stubFetch>[0] => ({
+    [LIST]: () => json(200, page([NEW, HANDED])),
+    [detailOf(NEW)]: () => json(200, emailOf(state)),
+    [detailOf(HANDED)]: () => json(200, detail(HANDED)),
+    [`GET ${OPTIONS_PATH}`]: () => json(200, OPTIONS),
+    [RECORD]: () => {
+      state.billed = true;
+      return executed({ ...BILL_RESULT, bill_id: RESULT_BILL_ID });
+    },
+    [RECORDED]: () => refusal(409, "no_bill"),
+    [DUE_DAY]: () => refusal(409, "due_before_invoice"),
+  });
+  const first = stubFetch(routes());
+  const view = await open(user, NEW);
+  await openForm();
+  await fill();
+  typeDue(DUE_ON);
+  await pressRecord();
+  await waitFor(() => expect(dueLine()).not.toBeNull());
+  // Both were refused: both lines and both buttons stand.
+  expect(paneAlerts()).toEqual([DUE_NOT_RECORDED, NOT_NAMED]);
+  expect(posts(first.calls)).toEqual([
+    RECORD_PATH,
+    RECORDED_PATH,
+    DUE_DAY_PATH,
+  ]);
+  // The day is in no address and in no storage.
+  expect(screen.getByTestId("address").textContent).toBe(
+    `/invoices/${NEW.id}?status=all`,
+  );
+  for (const storage of [localStorage, sessionStorage]) {
+    for (let at = 0; at < storage.length; at += 1) {
+      const key = storage.key(at) ?? "";
+      expect(`${key}${storage.getItem(key)}`).not.toContain(DUE_ON);
+    }
+  }
+
+  // Another email of the list is opened, in the same page: the line
+  // does not follow, and coming back does not bring it back.
+  await userEvent.click(
+    within(document.querySelector(".inbox-list") as HTMLElement).getByRole(
+      "link",
+      { name: HANDED.subject },
+    ),
+  );
+  await screen.findByRole("heading", { name: HANDED.subject });
+  expect(dueLine()).toBeNull();
+  expect(tryAgain()).toBeNull();
+  await userEvent.click(
+    within(document.querySelector(".inbox-list") as HTMLElement).getByRole(
+      "link",
+      { name: NEW.subject },
+    ),
+  );
+  await screen.findByRole("heading", { name: NEW.subject });
+  await waitFor(() => expect(finishButton()).not.toBeNull());
+  expect(dueLine()).toBeNull();
+  expect(tryAgain()).toBeNull();
+  view.unmount();
+  queryClient.clear();
+
+  // The page is drawn again on that email: "Finish this email" stands,
+  // and no line of the due day does.
+  const again = stubFetch({
+    ...routes(),
+    [RECORDED]: () => {
+      state.named = true;
+      return executed(RECORDED_RESULT);
+    },
+  });
+  await open(user, NEW);
+  await waitFor(() => expect(offered()).toEqual(["Finish this email"]));
+  expect(dueLine()).toBeNull();
+  expect(tryAgain()).toBeNull();
+  expect(paneAlerts()).toEqual([]);
+  // One press, one command: the second, and nothing sends a due day.
+  await userEvent.click(finishButton() as HTMLElement);
+  await within(pane()).findByText("What a person did");
+  expect(posts(again.calls)).toEqual([RECORDED_PATH]);
+  expect(dueLine()).toBeNull();
+  expect(tryAgain()).toBeNull();
+  queryClient.clear();
 });

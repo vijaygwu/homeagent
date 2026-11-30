@@ -1101,3 +1101,9 @@ The earlier figure of five days counted neither the breaks nor the gates' own ti
 - `docs/specs/d1-look-of-the-screens.md` (the pills, the inbox's cards, the photographs)
 - `docs/specs/g1-server-tests-side-by-side.md` (the gate), `docs/specs/h1-demo-hosting.md` (a release)
 - The research of 2026-11-28, outside the repository: `homeagent-research/reports/Homeagent staff screens improvements.md` and the notes it rests on
+
+## Amended after the merge
+
+Settled by the founder's session on 2026-11-30, with the merge of `docs/specs/w1-when-it-is-due.md`.
+
+1. **Part 10 and I2-37, the step that takes the migration back.** The step of `scripts/check_prod.sh` that took the agents' app back to `0005_close_desk` and forward again was taken out. It ran for the release that carried `0006`, which the hosted copy holds since 2026-11-29, and that release read healthy. Taking one migration of an app back takes every later one back with it, so from `0007` on the step dropped what the demo's later steps stored. The four readings of the inbox in that script stand. Inbox rule 10 of `CLAUDE.md` says the same.

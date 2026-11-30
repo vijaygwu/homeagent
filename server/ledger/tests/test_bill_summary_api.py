@@ -132,6 +132,18 @@ def _newest_first(bills: list[Bill]) -> list[str]:
     ]
 
 
+def _due_first(bills: list[Bill]) -> list[str]:
+    """The ids in the list's order under a status that waits, worked out
+    here: the bill due first, and within a due day the smallest id first.
+    No due day is stored for these bills, so each is due thirty days after
+    its invoice date, and the order by due day is the order by invoice
+    date, the oldest first."""
+    return [
+        str(bill.id)
+        for bill in sorted(bills, key=lambda bill: (bill.invoice_date, bill.id))
+    ]
+
+
 # --- U2-1: the list ---------------------------------------------------------------
 
 
@@ -178,7 +190,7 @@ def test_the_list_gives_each_bills_account_and_the_bills_that_wait(
     ]
     assert len(open_ids) == 2 and len(approved_ids) == 2
     assert sorted(item["id"] for item in waiting) == sorted(open_ids + approved_ids)
-    assert [item["id"] for item in waiting] == _newest_first(
+    assert [item["id"] for item in waiting] == _due_first(
         [bill for bill in bills if bill.status != "paid"]
     )
     assert {item["status"] for item in waiting} == {"open", "approved"}
@@ -187,9 +199,11 @@ def test_the_list_gives_each_bills_account_and_the_bills_that_wait(
         item for item in every if item["status"] == "paid" and item["approval"] is None
     ]
     assert unapproved["id"] not in [item["id"] for item in waiting]
-    assert [item["id"] for item in waiting] == [
+    # The two lists hold the same bills, each once: `every` stands newest
+    # first and `waiting` by due day, whose order is held above.
+    assert sorted(item["id"] for item in waiting) == sorted(
         item["id"] for item in every if item["status"] != "paid"
-    ]
+    )
 
     # One bill to a page: four pages, with none twice or missing, and no
     # cursor after the last.
@@ -251,7 +265,7 @@ def test_the_summary_counts_and_sums_what_the_list_gives(world: World) -> None:
     for books in (first, second):
         association_id = books.association_id
         summary = _get(client, _summary_url(association_id))
-        assert set(summary) == {"open", "approved", "waiting"}
+        assert set(summary) == {"open", "approved", "waiting", "overdue"}
         for status in ("open", "approved"):
             listed = _listed(client, association_id, status=status)
             assert summary[status] == _figures(listed), status
@@ -271,6 +285,8 @@ def test_the_summary_counts_and_sums_what_the_list_gives(world: World) -> None:
         "open": {"count": 2, "amount_cents": 1_001 + 5_005},
         "approved": {"count": 2, "amount_cents": 2_002 + 6_006},
         "waiting": {"count": 4, "amount_cents": 14_014},
+        # No day was asked, so nothing overdue is counted.
+        "overdue": None,
     }
     assert sum(bill.amount_cents for bill in first_bills) == 21_021
     # The second association's bills are seventy times as large, and are
@@ -284,7 +300,12 @@ def test_the_summary_counts_and_sums_what_the_list_gives(world: World) -> None:
     # A ledger with no bill has zeros, and the fixture's association, whose
     # one bill is paid, has them too.
     nothing = {"count": 0, "amount_cents": 0}
-    zeros = {"open": nothing, "approved": nothing, "waiting": nothing}
+    zeros = {
+        "open": nothing,
+        "approved": nothing,
+        "waiting": nothing,
+        "overdue": None,
+    }
     assert _get(client, _summary_url(empty.association_id)) == zeros
     assert _get(client, _summary_url(world.association_id)) == zeros
 
@@ -315,6 +336,7 @@ def test_the_summary_answers_500_for_a_figure_too_large(
         "open": {"count": 1, "amount_cents": 9007199254740991},
         "approved": {"count": 0, "amount_cents": 0},
         "waiting": {"count": 1, "amount_cents": 9007199254740991},
+        "overdue": None,
     }
     for too_large in (
         # One cent more, in either state.
@@ -415,7 +437,7 @@ def test_what_waits_follows_the_one_rule_of_a_bills_state(
     # of `paid`, it lists the paid bills.
     monkeypatch.setattr(ledger_api, "BILL_WAITING_SQL", BILL_STATUS_SQL["paid"])
     waiting = _listed(client, association_id, status="waiting")
-    assert [item["id"] for item in waiting] == _newest_first(paid)
+    assert [item["id"] for item in waiting] == _due_first(paid)
     # The other filters are as they were.
     assert len(_listed(client, association_id, status="open")) == 2
 

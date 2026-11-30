@@ -284,6 +284,10 @@ test("a manager sets one email aside and records another's bill by hand", async 
     await expect(field(label)).toHaveValue("");
   }
   await fill("DEMO-0003", thirdDescription);
+  // The day the bill is due, fifteen days after its invoice day: the
+  // bill's own, sent as a third command once the email names its bill
+  // (docs/specs/w1-when-it-is-due.md, W1-40).
+  await field("Due").fill("2025-03-25");
   await form.getByRole("button", { name: "Record bill", exact: true }).click();
   await expect(paneStatus).toHaveText("Recorded by hand");
   await expect(paneStatus).toHaveClass(/\bpill\b.*\bgreen\b/);
@@ -319,12 +323,14 @@ test("a manager sets one email aside and records another's bill by hand", async 
   await expect(recorded.locator("td:nth-child(5)")).toHaveText(vendor);
   await expect(recorded.locator("td:nth-child(6)")).toHaveText(AMOUNT);
 
-  // 6. The commands that were sent, in order, and no other.
+  // 6. The commands that were sent, in order, and no other: the due day
+  // is the last, after the command that has the email name its bill.
   expect(posted).toEqual([
     "record_vendor_invoice",
     "mark_email_set_aside",
     "record_vendor_invoice",
     "mark_email_recorded",
+    "record_vendor_bill_due_day",
   ]);
 
   // 7. As the inbox opens, no email waits, and Work holds no card of
@@ -380,6 +386,16 @@ test("a manager sets one email aside and records another's bill by hand", async 
     billOf("DEMO-0003").getByRole("cell", { name: AMOUNT, exact: true }),
   ).toBeVisible();
   await expect(billOf("DEMO-0003").locator("td").nth(2)).toContainText(vendor);
+  // Its due day is the one that was typed, fifteen days after its invoice
+  // day, and its terms say that the day is stored: the row holds no "the
+  // default".
+  const days = billOf("DEMO-0003").locator("td").nth(1);
+  await expect(days.locator(".day-line")).toHaveText([
+    DAY_IN_WORDS,
+    "Mar 25, 2025",
+  ]);
+  await expect(days.locator(".terms")).toHaveText("Net 15");
+  await expect(billOf("DEMO-0003")).not.toContainText("the default");
 
   // The trial balance of March 2025: Landscaping opens to its entries, one
   // of which is the bill's, posted by the manager.

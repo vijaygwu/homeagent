@@ -144,12 +144,16 @@ test("Today leads with what waits, and each thing opens in one press", async ({
   await expect(heading(page, "Work")).toBeVisible();
   const cards = main.locator(".table-card");
   await expect(cards.locator("caption")).toHaveText(["Bills to pay 24"]);
-  // The line's second cell holds what the 24 come to, as an amount.
+  // The line's second cell holds what the 24 come to, as an amount, and
+  // its third the day the first of them is due and, under it, the mark:
+  // the cell's text is its two blocks, one after the other. No clock is
+  // set here: the mark is of Mar 4, 2025, which is past on every day this
+  // file can run.
   expect(await rows(cards.first())).toEqual([
     [
       "24 bills to pay",
       expect.stringMatching(/^\d{1,3}(,\d{3})*\.\d\d$/),
-      "",
+      "First due Mar 4, 2025Overdue",
       name,
     ],
   ]);

@@ -2,8 +2,8 @@
 world of seed 1 at the small scale (N1-19 of
 docs/specs/n1-names-and-records.md; hosting rule 4 of CLAUDE.md).
 
-A hosted copy holds what the first 61 steps loaded. Its next release runs
-the whole list on that database: the 61 are found there, and the two steps
+A hosted copy holds what the first 62 steps loaded. Its next release runs
+the whole list on that database: the 62 are found there, and the two steps
 of the staff's names execute: the file is written beside the world and
 each of its names is set as the system actor. Every release after that
 runs the two again, on a database where visitors have changed names, and
@@ -36,10 +36,12 @@ from world.staff_names import REPORT_FILE, STAFF_NAMES_FILE
 from world.tests.loading import Json, Ran, read_id_map, read_json, read_world, run
 from world.tests.test_load_demo import expected_steps
 
-# The steps a hosted copy had run before this piece, and the list's length
-# with it. Written out here, not taken from the code.
-BEFORE = 61
-ALL = 63
+# The steps a hosted copy had run before this piece, the last of them the
+# one of the questionnaire with a return-by day
+# (docs/specs/w1-when-it-is-due.md), and the list's length with it.
+# Written out here, not taken from the code.
+BEFORE = 62
+ALL = 64
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -100,11 +102,12 @@ def names(company_id: UUID, ids: Json) -> dict[str, str | None]:
 
 
 def test_the_two_steps_are_the_demos_last() -> None:
-    """protects=a copy that holds what the first 61 steps loaded gains the
+    """protects=a copy that holds what the first 62 steps loaded gains the
     staff's names at its next load, since the two steps come after;
     fails_when=the two steps are missing, stand before the vendors'
-    records' two or anywhere but last, one of the 61 before them is
-    changed, moved or renumbered, or the second writes no report;
+    records' two or the step of the questionnaire with a return-by day, or
+    anywhere but last, one of the 62 before them is changed, moved or
+    renumbered, or the second writes no report;
     no_claim=the list alone: the test below runs it.
     """
     folder = Path("/repo/var/world/seed-1-full")
@@ -118,14 +121,16 @@ def test_the_two_steps_are_the_demos_last() -> None:
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
     ]
     assert REPORT_FILE == "staff-names-report.json"
-    # The 61 before them are as they were, the vendors' records' two the
-    # 60th and the 61st.
+    # The 62 before them are as they were, the vendors' records' two the
+    # 60th and the 61st, and the step of the questionnaire with a
+    # return-by day the 62nd.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
         expected_steps(folder)[:BEFORE]
     )
-    assert [name for name, _, _ in lines[BEFORE - 2 : BEFORE]] == [
+    assert [name for name, _, _ in lines[BEFORE - 3 : BEFORE]] == [
         "build_vendor_records",
         "load_vendor_records",
+        "seed_lender_return_by",
     ]
     assert not any(step.takes_expect_replay for step in demo.DEMO_STEPS[BEFORE:])
     # Neither step is given an association, a month or a day.
@@ -137,11 +142,11 @@ def test_the_two_steps_are_the_demos_last() -> None:
 def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
     tmp_path: Path, small_demo: None
 ) -> None:
-    """protects=a hosted copy that holds what the first 61 steps loaded
+    """protects=a hosted copy that holds what the first 62 steps loaded
     gains the staff's names at its next load, once; and no release after
     that fails at the two steps, or sets a name, because of what a visitor
     called a staff member;
-    fails_when=the two steps fail on the 61's database, execute another
+    fails_when=the two steps fail on the 62's database, execute another
     number of commands than the file has lines, execute anything at a
     later load, or a whole load exits other than 0 or sets a name where a
     visitor has changed one name, removed one and named the member who had
@@ -154,7 +159,7 @@ def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
     """
     folder = tmp_path / "world"
 
-    # 1. What a hosted copy holds today: the first 61 steps and nothing
+    # 1. What a hosted copy holds today: the first 62 steps and nothing
     # more. No file of the names, and nobody has one.
     ran = load_demo(folder, "--steps", str(BEFORE))
     assert ran.exit_code == 0, ran.output
@@ -173,7 +178,7 @@ def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
     nobody = {"staff-admin": None, "staff-manager-1": None, "staff-readonly": None}
     assert names(company_id, ids) == nobody
 
-    # 2. The next release: the whole list on that database. The 61 are
+    # 2. The next release: the whole list on that database. The 62 are
     # found there, but for the matchings; the two steps execute one
     # command for each line of the file the first of them wrote.
     ran = load_demo(folder)
@@ -188,7 +193,7 @@ def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
     assert gained(ran) == MATCHINGS + len(lines)
     said = ran.output.splitlines()
     assert said[-3:-1] == [
-        f"load_demo: step 62 (build_staff_names) of {ALL}: --dir {folder}",
+        f"load_demo: step 63 (build_staff_names) of {ALL}: --dir {folder}",
         f"load_demo: step {ALL} (load_staff_names) of {ALL}: --dir {folder}",
     ]
     report = read_json(folder / REPORT_FILE)

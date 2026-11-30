@@ -44,12 +44,14 @@ AGENT = "Board report agent"
 MAKE = "make_board_packet"
 # The steps a hosted copy had run before this piece, the places of this
 # piece's two steps, and the list's length today: the four steps of the
-# close desk (docs/specs/m4-5-1-close-desk.md) come after them, the two of
-# the vendors' records (docs/specs/v2-vendor-records.md) after those, and
-# the two of the staff's names (docs/specs/n1-names-and-records.md) last.
+# close desk (docs/specs/m4-5-1-close-desk.md) come after them, the two
+# of the vendors' records (docs/specs/v2-vendor-records.md) after those,
+# the one of the questionnaire with a return-by day
+# (docs/specs/w1-when-it-is-due.md) after those, and the two of the
+# staff's names (docs/specs/n1-names-and-records.md) last.
 BEFORE = 53
 PLACES = (54, 55)
-ALL = 63
+ALL = 64
 STEP = "seed_board_report"
 # What the two steps execute on a database that does not hold them: the
 # agent created, and for each month the packet proposed as the agent and
@@ -58,6 +60,9 @@ SEEDED = 5
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
+# What the list's 62nd step executes on a database that does not hold it:
+# one questionnaire taken in, with its return-by day and its contact.
+RETURN_BY = 1
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -243,20 +248,22 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
     # 2. The next release: the whole list on that database. The 53 are
     # found there, but for the matchings; this piece's two steps execute,
     # the four of the close desk after them, the two of the vendors'
-    # records after those, and the two of the staff's names last, one
-    # command for each line of the file the first of them wrote.
+    # records after those, the one of the questionnaire with a return-by
+    # day after those, and the two of the staff's names last, one command
+    # for each line of the file the first of them wrote.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    assert gained(ran) == MATCHINGS + SEEDED + close_desk + records + names
+    whole = MATCHINGS + SEEDED + close_desk + records + RETURN_BY + names
+    assert gained(ran) == whole
     # The steps are the 54th and the 55th, in this order, the four of the
     # close desk come after them, the two of the vendors' records after
-    # those, the two of the staff's names after those, and the load says
-    # so.
+    # those, the one of the questionnaire with a return-by day after
+    # those, the two of the staff's names last, and the load says so.
     lines = ran.output.splitlines()
-    assert lines[-11:-9] == [
+    assert lines[-12:-10] == [
         (
             f"load_demo: step {PLACES[0]} ({STEP}) of {ALL}: --dir {folder} "
             f"--association {FIRST[0]} --period {FIRST[1]}"
@@ -266,19 +273,19 @@ def test_the_demo_gains_the_two_drafts_and_leaves_them_to_its_visitors(
             f"--association {SECOND[0]} --period {SECOND[1]}"
         ),
     ]
-    assert [line.split(" of ")[0] for line in lines[-9:-1]] == [
+    assert [line.split(" of ")[0] for line in lines[-10:-1]] == [
         "load_demo: step 56 (replay_events)",
         "load_demo: step 57 (adopt_world_budget)",
         "load_demo: step 58 (import_statements)",
         "load_demo: step 59 (seed_close_desk)",
         "load_demo: step 60 (build_vendor_records)",
         "load_demo: step 61 (load_vendor_records)",
-        "load_demo: step 62 (build_staff_names)",
+        "load_demo: step 62 (seed_lender_return_by)",
+        "load_demo: step 63 (build_staff_names)",
         f"load_demo: step {ALL} (load_staff_names)",
     ]
     assert lines[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + SEEDED + close_desk + records + names} audit entries"
+        f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
     )
     first, second = assert_seeded(folder)
     assert sorted(
@@ -405,7 +412,8 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
     # The whole load ends well. The first step executes nothing; the
     # second creates the agent, proposes and logs: three commands. The
     # four steps of the close desk execute after them, the two of the
-    # vendors' records after those, and the two of the staff's names last.
+    # vendors' records after those, the one of the questionnaire with a
+    # return-by day after those, and the two of the staff's names last.
     ran = load_demo(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
@@ -414,6 +422,7 @@ def test_a_packet_made_by_hand_before_the_steps_first_run(
         + 3
         + close_desk_commands(folder)
         + vendor_record_commands(folder)
+        + RETURN_BY
         + names
     )
     set_company(company_id)
