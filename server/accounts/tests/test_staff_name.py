@@ -335,12 +335,21 @@ def test_the_command_sets_changes_and_removes_a_name(world: World) -> None:
         the shaped payload and one stored result, and change no row of
         another table and no other column of the staff member's row."""
         rows = table_rows()
-        entries = AuditEntry.objects.count()
+        counts = table_counts()
+        others = list(StaffUser.objects.exclude(pk=target).order_by("id").values())
         outcome = name_someone(admin, target, name, key)
         assert outcome.outcome == "executed", outcome
         assert not outcome.replayed
-        assert AuditEntry.objects.count() == entries + 1
+        # One audit entry and one stored result, and no row of another
+        # table or of another staff member.
         assert _changed_tables(rows) <= {"staff_user", "audit_entry", "command_result"}
+        after = table_counts()
+        assert after.pop("audit_entry") == counts.pop("audit_entry") + 1
+        assert after.pop("command_result") == counts.pop("command_result") + 1
+        assert after == counts
+        assert others == list(
+            StaffUser.objects.exclude(pk=target).order_by("id").values()
+        )
         entry = audit_entry_of(outcome)
         assert (entry.command_name, entry.outcome) == (COMMAND, "executed")
         assert (entry.actor_type, entry.actor_id) == ("staff", world.staff_ids["admin"])
