@@ -50,7 +50,7 @@ from ninja import Schema
 
 from accounts.models import StaffUser
 from actions.models import Proposal
-from agents.models import InboundEmail, LenderQuestionnaire
+from agents.models import InboundEmail, LenderQuestionnaire, QuestionnaireAnswerSheet
 from documents.models import Document
 from ledger.models import (
     BankAccount,
@@ -400,6 +400,20 @@ def _read_reconciliations(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     }
 
 
+def _read_answer_sheets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The sheet's questionnaire, with its lender's name and its home's
+    # label, is read here, by a join.
+    return {
+        row[0]: row
+        for row in QuestionnaireAnswerSheet.objects.filter(pk__in=ids).values_list(
+            "id",
+            "questionnaire_id",
+            "questionnaire__lender_name",
+            "questionnaire__unit__label",
+        )
+    }
+
+
 # One statement for a table, whatever the number of rows asked for.
 _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "association": _read_associations,
@@ -416,6 +430,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "packet": _read_packets,
     "document": _read_documents,
     "reconciliation": _read_reconciliations,
+    "answer_sheet": _read_answer_sheets,
 }
 
 
@@ -716,6 +731,23 @@ def _a_questionnaire(call: Call, rows: _Rows) -> Thing:
     )
 
 
+def _an_answer_sheet(call: Call, rows: _Rows) -> Thing:
+    """The answer sheet the payload names, read: its questionnaire's
+    lender's name and that questionnaire's home's label
+    (docs/specs/r1-who-checked-and-what-was-sent.md). The target is the
+    sheet's questionnaire, as it was read."""
+    sheet = rows.row("answer_sheet", _id(call.payload, "answer_sheet_id"))
+    if sheet is None:
+        return Thing("questionnaire")
+    _, questionnaire_id, lender_name, label = sheet
+    return Thing(
+        "questionnaire",
+        name=lender_name,
+        home=label,
+        target=Target("questionnaire", questionnaire_id=questionnaire_id),
+    )
+
+
 def _receive_invoice_email(call: Call, rows: _Rows) -> Thing:
     email_id = _id(call.result, "email_id")
     return Thing(
@@ -892,6 +924,7 @@ RULES: dict[str, Rule] = {
     "log_close_preparation": _log_close_preparation,
     "receive_lender_questionnaire": _receive_lender_questionnaire,
     "finalize_lender_questionnaire": _a_questionnaire,
+    "record_answer_sheet_sent": _an_answer_sheet,
     "log_questionnaire_draft": _a_questionnaire,
     "receive_invoice_email": _receive_invoice_email,
     "log_invoice_coding": _an_email,

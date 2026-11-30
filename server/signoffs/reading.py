@@ -24,11 +24,13 @@ from uuid import UUID
 
 from ninja import Schema
 
+from accounts.models import Company
 from audit import api as audit_api
 from audit.api import ActorOut, iso_utc
 from ledger.models import VendorPayment
 from signoffs import standing
 from signoffs.models import (
+    AnswerSheetDelivery,
     PacketDelivery,
     PacketRatification,
     ReconciliationReview,
@@ -69,6 +71,16 @@ class PacketDeliveryOut(Schema):
 class PacketRatificationOut(Schema):
     id: UUID
     ratified_on: datetime.date
+    recorded_by: ActorOut
+    recorded_at: str
+
+
+class AnswerSheetDeliveryOut(Schema):
+    id: UUID
+    sent_on: datetime.date
+    method: Literal["email", "lender_portal", "fax", "mail"]
+    # As a person typed it. A page shows it as text.
+    sent_to: str
     recorded_by: ActorOut
     recorded_at: str
 
@@ -195,3 +207,33 @@ def packet_records(packet_ids: Iterable[UUID]) -> dict[UUID, dict[str, Any]]:
             }
         )
     return records
+
+
+def sheet_records(answer_sheet_id: UUID, company_id: UUID) -> dict[str, Any]:
+    """What an answer sheet's reading gains: the management company's
+    name, read when the sheet is opened, and the sheet's `deliveries`, the
+    row recorded last first. The stored sheet is read and not changed.
+
+    At most three statements: one for the company's name, one for the
+    deliveries, one for the labels of those who recorded them."""
+    company_name = Company.objects.values_list("name", flat=True).get(pk=company_id)
+    deliveries = list(
+        AnswerSheetDelivery.objects.filter(answer_sheet_id=answer_sheet_id).order_by(
+            *standing.ORDER_BY
+        )
+    )
+    labels = _labels({row.recorded_by_id for row in deliveries})
+    return {
+        "company_name": company_name,
+        "deliveries": [
+            {
+                "id": delivery.id,
+                "sent_on": delivery.sent_on,
+                "method": delivery.method,
+                "sent_to": delivery.sent_to,
+                "recorded_by": _staff(delivery.recorded_by_id, labels),
+                "recorded_at": iso_utc(delivery.created_at),
+            }
+            for delivery in deliveries
+        ],
+    }
