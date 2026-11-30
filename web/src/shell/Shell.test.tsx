@@ -56,7 +56,7 @@ function header(): HTMLElement {
   return screen.getByRole("region", { name: "Association in view" });
 }
 
-// The eight links of the side navigation, in order, with their addresses.
+// The nine links of the side navigation, in order, with their addresses.
 const MAIN_LINKS = [
   ["Today", "/today"],
   ["Work", "/work"],
@@ -66,6 +66,7 @@ const MAIN_LINKS = [
   ["Lender questionnaires", "/questionnaires"],
   ["Agents", "/agents"],
   ["Audit log", "/audit"],
+  ["Staff", "/staff"],
 ];
 
 // The eight tabs of an association, in order, with their addresses.
@@ -80,7 +81,7 @@ const TAB_LINKS = [
   ["Documents", `${UNDER}/documents`],
 ];
 
-// The twenty-three routes of the staff app that draw a page inside the shell:
+// The twenty-four routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -134,6 +135,7 @@ const ROUTES: [string, string, string | null, string][] = [
   ["/agents", "Agents", null, "Agents"],
   // A run is under the list's address, and has its place.
   [`/agents/${RUN_ID}`, "Agents", null, "Agents"],
+  ["/staff", "Staff", null, "Staff"],
 ];
 
 /**
@@ -178,7 +180,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its eight links and one of them marked, the eight tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its nine links and one of them marked, the eight tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
@@ -211,7 +213,7 @@ test.each(ROUTES)(
     expect(brand?.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     expect(nav).toBe(screen.getByRole("navigation", { name: "Main" }));
     expect([who?.tagName, who?.className]).toEqual(["SPAN", "who"]);
-    expect(who?.textContent).toBe(ADMIN.email);
+    expect(who?.textContent).toBe(ADMIN.label);
     expect([signOut?.tagName, signOut?.textContent]).toEqual([
       "BUTTON",
       "Sign out",
@@ -239,7 +241,7 @@ test.each(ROUTES)(
 
     // The mark and the icons are decoration: hidden, and with no text.
     const drawings = container.querySelectorAll("header.app-header svg");
-    expect(drawings).toHaveLength(9);
+    expect(drawings).toHaveLength(10);
     for (const drawing of drawings) {
       expect(drawing.getAttribute("aria-hidden")).toBe("true");
       expect(drawing.textContent).toBe("");
@@ -476,7 +478,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(23);
+  expect(ROUTES).toHaveLength(24);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);
@@ -564,7 +566,7 @@ test("the shell scrolls nothing into view and moves no focus", async () => {
 
 // protects=C1-14 and the look's rule for the row: where the links stand in a row that scrolls, the row opens with the marked link wholly in view and moves to it when the address changes, by its own position alone; where they do not, nothing is set;
 // fails_when=the row is left at its start with the marked link out of sight, is not moved when a link or the page leads to another place, is moved when the marked link is in view already, or is moved in a row that does not scroll;
-// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, eight links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, nine links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
 test("in a row that scrolls the shell brings the marked link into view", async () => {
   stubSessionOnly();
   // A layout for the row and its links: each link 100 wide, 4 apart and 4
@@ -578,7 +580,7 @@ test("in a row that scrolls the shell brings the marked link into view", async (
   );
   vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(
     function (this: Element) {
-      return isRow(this) && scrolls ? 836 : isRow(this) ? 366 : 0;
+      return isRow(this) && scrolls ? 940 : isRow(this) ? 366 : 0;
     },
   );
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -604,7 +606,7 @@ test("in a row that scrolls the shell brings the marked link into view", async (
     scrollLeft.set?.call(this, value);
   });
 
-  // First drawn at the audit log, the last of the eight: its link ends at
+  // First drawn at the audit log, the eighth of the nine: its link ends at
   // 832, so the row stands at 832 + 4 - 366.
   renderAt("/audit", <App />);
   await screen.findByRole("main");
@@ -960,7 +962,7 @@ test("three links hold a count that is their description, and a place keeps its 
   await screen.findByRole("main");
   await within(side()).findByText("27");
 
-  // The eight links are found by their eight names, each exact, and each
+  // The nine links are found by their nine names, each exact, and each
   // label stands in an element of its own after the icon.
   for (const [name, address] of MAIN_LINKS) {
     const link = within(side()).getByRole("link", { name });
@@ -974,7 +976,7 @@ test("three links hold a count that is their description, and a place keeps its 
     ]);
     expect(link.querySelectorAll("span.place-label"), name).toHaveLength(1);
   }
-  expect(within(side()).getAllByRole("link")).toHaveLength(8);
+  expect(within(side()).getAllByRole("link")).toHaveLength(9);
   expect(counts()).toEqual([
     ["Today", null],
     ["Work", "27"],
@@ -984,6 +986,7 @@ test("three links hold a count that is their description, and a place keeps its 
     ["Lender questionnaires", "1"],
     ["Agents", null],
     ["Audit log", null],
+    ["Staff", null],
   ]);
 
   // Each count: inside its link after the label, hidden from the link's
@@ -1041,13 +1044,14 @@ test("three links hold a count that is their description, and a place keeps its 
       within(side()).getByRole("link", { name: "Lender questionnaires" }),
     ),
   ).toBe("1 Not finished");
-  // The other five links are described by nothing.
+  // The other six links are described by nothing.
   for (const name of [
     "Today",
     "Associations",
     "Vendors",
     "Agents",
     "Audit log",
+    "Staff",
   ]) {
     const link = within(side()).getByRole("link", { name });
     expect(link.hasAttribute("aria-describedby"), name).toBe(false);
@@ -1074,6 +1078,7 @@ test("three links hold a count that is their description, and a place keeps its 
     ["Lender questionnaires", null],
     ["Agents", null],
     ["Audit log", null],
+    ["Staff", null],
   ]);
   expect(describedBy(within(side()).getByRole("link", { name: "Work" }))).toBe(
     "1 item waiting",
@@ -1106,12 +1111,12 @@ test("with the count on its way or failed no count is drawn, and the links work"
   await vi.waitFor(() => expect(answer).toBeDefined());
   const shellWords = () =>
     document.querySelector("header.app-header")?.textContent;
-  const bare = `homeagent${MAIN_LINKS.map(([name]) => name).join("")}${ADMIN.email}Sign out`;
+  const bare = `homeagent${MAIN_LINKS.map(([name]) => name).join("")}${ADMIN.label}Sign out`;
   const heading = () =>
     within(screen.getByRole("main")).getByRole("heading", { level: 1 })
       .textContent;
 
-  // On its way: the eight labels and nothing else, and no link described.
+  // On its way: the nine labels and nothing else, and no link described.
   expect(shellWords()).toBe(bare);
   expect(document.querySelector("span.place-count")).toBeNull();
   expect(document.querySelector("header.app-header [role='alert']")).toBeNull();
@@ -1148,6 +1153,7 @@ test("with the count on its way or failed no count is drawn, and the links work"
     ["Agents", "", "", "Agents"],
     ["Associations", "", "", "Associations"],
     ["Audit log", "", "", "Audit log"],
+    ["Staff", "", "", "Staff"],
   ] as const) {
     await userEvent.click(within(side()).getByRole("link", { name }));
     expect(heading(), name).toBe(title);
@@ -1263,7 +1269,7 @@ test("the count is asked once, not for a change of page, and once more when its 
 
 // protects=U5-20 and look rule 4: a count makes a link wider, so in a row that scrolls the shell looks at the row once more when the counts first arrive and brings the marked link wholly into view, by the row's own position alone; a row a person has moved since is left where it is, and an answer that comes later moves nothing;
 // fails_when=the row is not looked at when the counts first arrive, so that the marked link is cut; the look scrolls anything into view, scrolls the window or moves the keyboard's place; a row a person moved before the counts arrived is moved by them; or a second answer, after the key was invalidated, moves a row nobody touched, though by then the marked link no longer stands wholly in view;
-// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, eight links of 100 with 4 between them in a row of 366, a link with a count wider by what the test says, which are not the style sheet's; the browser test measures the real row.
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, nine links of 100 with 4 between them in a row of 366, a link with a count wider by what the test says, which are not the style sheet's; the browser test measures the real row.
 test("in a row that scrolls the counts' first arrival brings the marked link into view, once", async () => {
   const { queryClient } = await import("../api/client");
   // How much wider a link with a count is.
@@ -1465,3 +1471,213 @@ test.each(ROUTES)(
     ]);
   },
 );
+
+// --- Names and records (docs/specs/n1-names-and-records.md, N1-41) ---------
+
+// protects=N1-41: the foot of the side navigation shows the signed-in person by the label the server sent: the name of a person who has one, and the email of a person who has none; the shell works no label out;
+// fails_when=`span.who` holds the email of a person who has a name, holds the name and the address both, puts a label together from the session's other values, or is empty for a person with no name;
+// no_claim=the session is stubbed with two people; every other request is answered 500. That the server labels a person by the one rule is the server's tests'.
+test.each([
+  // A person with a name, whose label is not the email.
+  [{ ...ADMIN, name: "Dana Whitcombe", label: "Dana Whitcombe" }],
+  // A person with none: the label is the email, as the rule labels one.
+  [{ ...ADMIN, name: null, label: ADMIN.email }],
+  // The label is shown as it came, also where it is neither of the two.
+  [{ ...ADMIN, name: "Dana Whitcombe", label: "the label the server sent" }],
+])("the foot of the side navigation holds the label of %o", async (person) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const key = `${request.method} ${new URL(request.url).pathname}`;
+      if (key === "GET /api/auth/csrf") {
+        return noContent();
+      }
+      if (key === "GET /api/me") {
+        return json(200, person);
+      }
+      return json(500, { detail: "Server error" });
+    }),
+  );
+  const { container } = renderAt("/audit", <App />);
+  await screen.findByRole("main");
+  const who = container.querySelectorAll("header.app-header span.who");
+  expect(who).toHaveLength(1);
+  expect(who[0]?.textContent).toBe(person.label);
+  // Nothing of the header but that element says who is signed in.
+  expect(document.querySelector("header.app-header")?.textContent).toBe(
+    `homeagent${MAIN_LINKS.map(([name]) => name).join("")}${person.label}Sign out`,
+  );
+});
+
+// protects=N1-41: the ninth place of the side navigation is the staff: a link found by its exact name, to `/staff`, with its words in an element of its own after an icon that is drawn in SVG, hidden and without text; it is marked on `/staff` and nowhere else, and it has no count and no description whatever the three counts are;
+// fails_when=the link is missing, is not the last, leads elsewhere or is named with more than its label, its icon holds text or is not hidden, it is marked at another place or not marked at its own, or a count or a description is drawn on it when the other three have theirs;
+// no_claim=the count's reading is stubbed with three numbers and every other request but the session's is answered 500, so each page shows its failed state. How the link looks is the style sheet's and the photographs'.
+test("the ninth link is Staff, marked on /staff alone, with no count whatever the counts are", async () => {
+  stubWithCounts(() =>
+    json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+  );
+  renderAt("/staff", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("27");
+
+  const links = within(side()).getAllByRole("link");
+  expect(links).toHaveLength(9);
+  const staff = within(side()).getByRole("link", { name: "Staff" });
+  expect(links[8]).toBe(staff);
+  expect(staff.getAttribute("href")).toBe("/staff");
+  // An icon and the label, and nothing else: no count stands in it.
+  const [icon, label, ...more] = Array.from(staff.children);
+  expect(more).toEqual([]);
+  expect(icon?.tagName.toLowerCase()).toBe("svg");
+  expect(icon?.getAttribute("class")).toBe("icon");
+  expect(icon?.getAttribute("aria-hidden")).toBe("true");
+  expect(icon?.textContent).toBe("");
+  expect(icon?.querySelector("title, desc, text")).toBeNull();
+  // The icon is drawn: it holds shapes.
+  expect(icon?.querySelectorAll("path, circle, rect").length).toBeGreaterThan(
+    0,
+  );
+  expect([label?.tagName, label?.className, label?.textContent]).toEqual([
+    "SPAN",
+    "place-label",
+    "Staff",
+  ]);
+  expect(staff.textContent).toBe("Staff");
+  expect(staff.querySelector("span.place-count")).toBeNull();
+  expect(staff.hasAttribute("aria-describedby")).toBe(false);
+  expect(describedBy(staff)).toBeNull();
+  // The other three have their counts, so the reading was answered.
+  expect(counts().filter(([, count]) => count !== null)).toEqual([
+    ["Work", "27"],
+    ["Invoice inbox", "2"],
+    ["Lender questionnaires", "1"],
+  ]);
+
+  // Marked here, and at none of the other eight places. A marked link is
+  // read by its label, since three of the links hold a count as well.
+  const markedLabels = () =>
+    within(side())
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page")
+      .map((link) => link.querySelector("span.place-label")?.textContent);
+  expect(marked(side())).toEqual(["Staff"]);
+  expect(staff.getAttribute("aria-current")).toBe("page");
+  for (const [name] of MAIN_LINKS.slice(0, 8)) {
+    await userEvent.click(
+      within(side()).getByRole("link", { name: name as string }),
+    );
+    expect(markedLabels(), name as string).toEqual([name]);
+    const there = within(side()).getByRole("link", { name: "Staff" });
+    expect(there.hasAttribute("aria-current"), name as string).toBe(false);
+    expect(there.querySelector("span.place-count"), name as string).toBeNull();
+  }
+  // And back by the link itself.
+  await userEvent.click(within(side()).getByRole("link", { name: "Staff" }));
+  expect(marked(side())).toEqual(["Staff"]);
+  expect(
+    within(screen.getByRole("main")).getByRole("heading", { level: 1 })
+      .textContent,
+  ).toBe("Staff");
+});
+
+// protects=N1-41 and look rule 4: on the Staff page the shell still asks its two things and no other: no header of an association, and the count of what waits once; the ninth link has no reading of its own, and the page asks its one;
+// fails_when=the shell asks a third thing for the ninth link, as a count of the staff would, the count of what waits is asked twice or not at all on `/staff`, the header's reading is asked where there is no association, or the page asks more than its list;
+// no_claim=the answers are stubbed, with no staff member in the list; a request the test does not list fails the test by itself, through stubFetch, but for the count, which stubFetch answers with three zeros.
+test("on the Staff page the shell asks the count of what waits and nothing else", async () => {
+  const { seenAll } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, ADMIN),
+    "GET /api/staff": () => json(200, { items: [] }),
+  });
+  renderAt("/staff", <App />);
+  const main = await screen.findByRole("main");
+  expect(
+    await within(main).findByRole("heading", { level: 1, name: "Staff" }),
+  ).toBeTruthy();
+  await vi.waitFor(() =>
+    expect(within(main).queryByText("Loading the staff…")).toBeNull(),
+  );
+  // Long enough for a request that was going to be made to have been made.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(seenAll()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/staff",
+    "GET /api/work/waiting",
+  ]);
+  expect(
+    screen.queryByRole("region", { name: "Association in view" }),
+  ).toBeNull();
+});
+
+// protects=N1-41 and the look's rule for the row: in a row that scrolls, laid out for nine links, the row opens at `/staff` with that link, the last, wholly in view, at the row's very end; from there the Audit log's link is wholly in view already and the row is not moved for it;
+// fails_when=the row is left at its start on `/staff` with the marked link out of sight, stands short of the place that shows the ninth link whole with its room, or is moved when the Audit log's link, which stands wholly in view there, is followed;
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, nine links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
+test("in a row laid out for nine links the row opens at /staff with that link wholly in view", async () => {
+  stubSessionOnly();
+  // Each link 100 wide, 4 apart and 4 from the row's start, in a row that
+  // shows 366 of them: nine links end at 4 + 9 * 104.
+  const isRow = (element: Element) => element.matches('nav[aria-label="Main"]');
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
+    function (this: Element) {
+      return isRow(this) ? 366 : 0;
+    },
+  );
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(
+    function (this: Element) {
+      return isRow(this) ? 4 + this.children.length * 104 : 0;
+    },
+  );
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const row = this.parentElement;
+      if (row !== null && isRow(row)) {
+        const index = Array.from(row.children).indexOf(this);
+        return new DOMRect(12 + 4 + index * 104 - row.scrollLeft, 0, 100, 30);
+      }
+      return new DOMRect(isRow(this) ? 12 : 0, 0, isRow(this) ? 366 : 0, 30);
+    },
+  );
+  const moved: number[] = [];
+  const scrollLeft = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "scrollLeft",
+  ) as PropertyDescriptor;
+  vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (
+    this: Element,
+    value: number,
+  ) {
+    moved.push(value);
+    scrollLeft.set?.call(this, value);
+  });
+
+  // First drawn at the staff, the ninth of the nine: its link stands from
+  // 836 to 936, so the row stands at 936 + 4 - 366, which is its very end.
+  renderAt("/staff", <App />);
+  await screen.findByRole("main");
+  const row = side();
+  expect(row.children).toHaveLength(9);
+  expect(row.scrollWidth).toBe(940);
+  expect(marked(row)).toEqual(["Staff"]);
+  expect(row.scrollLeft).toBe(574);
+  expect(moved).toEqual([574]);
+  expect(row.scrollLeft).toBe(row.scrollWidth - row.clientWidth);
+  // The link is wholly in the row there, with its room on both sides.
+  expect(836 - 4).toBeGreaterThanOrEqual(row.scrollLeft);
+  expect(936 + 4).toBeLessThanOrEqual(row.scrollLeft + 366);
+
+  // The audit log, the eighth, from 732 to 832, is wholly in view there:
+  // nothing is set.
+  await userEvent.click(within(row).getByRole("link", { name: "Audit log" }));
+  expect(marked(row)).toEqual(["Audit log"]);
+  expect(row.scrollLeft).toBe(574);
+  expect(moved).toEqual([574]);
+  // Today, the first: the row goes back to its start, and from there the
+  // staff's link brings it to its end again.
+  await userEvent.click(within(row).getByRole("link", { name: "Today" }));
+  expect(row.scrollLeft).toBe(0);
+  await userEvent.click(within(row).getByRole("link", { name: "Staff" }));
+  expect(marked(row)).toEqual(["Staff"]);
+  expect(row.scrollLeft).toBe(574);
+  expect(moved).toEqual([574, 0, 574]);
+});

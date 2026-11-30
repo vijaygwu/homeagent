@@ -573,7 +573,7 @@ test("a run that could not be loaded says so, and its words are shown as text", 
 
 // protects=W-11: on the agents' list and on a run under it the side navigation marks Agents, and there are no tabs of an association;
 // fails_when=Agents is not the one link marked at /agents or at a run's address, or the tabs are drawn;
-// no_claim=the eight links, their order and their icons are held by the shell's own test.
+// no_claim=the nine links, their order and their icons are held by the shell's own test.
 test.each(["/agents", `/agents/${APPROVED_ID}`])(
   "%s is drawn in the shell with Agents marked",
   async (path) => {
@@ -596,7 +596,7 @@ test.each(["/agents", `/agents/${APPROVED_ID}`])(
         .filter((link) => link.getAttribute("aria-current") === "page")
         .map((link) => link.textContent),
     ).toEqual(["Agents"]);
-    expect(within(side).getAllByRole("link")).toHaveLength(8);
+    expect(within(side).getAllByRole("link")).toHaveLength(9);
     expect(
       screen.queryByRole("navigation", { name: "Association" }),
     ).toBeNull();

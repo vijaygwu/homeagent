@@ -113,6 +113,8 @@ test("from the associations the side navigation leads to the audit log at /audit
     "GET /api/audit": () => json(200, { items: [], next_cursor: null }),
     // The commands the log holds, for its filter: none, as the log is empty.
     "GET /api/audit/commands": () => json(200, { items: [] }),
+    // The actors the log holds, for its filter: none, the same way.
+    "GET /api/audit/actors": () => json(200, { items: [] }),
   });
   renderAt("/associations", <App />);
 
@@ -159,6 +161,84 @@ test("/audit without a session renders sign-in", async () => {
     "GET /api/me": () => json(401, { detail: "Unauthorized" }),
   });
   renderAt("/audit", <App />);
+
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  expect(assign).not.toHaveBeenCalled();
+  expect(seen()).toEqual(["GET /api/auth/csrf", "GET /api/me"]);
+});
+
+// protects=N1-41: the staff have a place of their own: `/staff` is a signed-in page drawn in the shell, the side navigation leads to it from any other place, and the foot of the navigation shows the signed-in person by the label the server sent, a name where one is set;
+// fails_when=the route `/staff` is missing or is drawn outside the shell, the link **Staff** leads elsewhere, the page asks anything but its one reading, the foot shows the email of a person who has a name, or a visitor with no session is shown the page;
+// no_claim=the answers are stubbed, with one staff member; what the page shows and sends is held by `Staff.test.tsx`, and the nine links at every route by the shell's own test.
+test("the side navigation leads to the staff at /staff, a signed-in page, and its foot shows the person's label", async () => {
+  // A person with a name: the label is the name, and is not the email.
+  const named = { ...ADMIN, name: "Morgan Ellery", label: "Morgan Ellery" };
+  const { seen } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, named),
+    "GET /api/work/associations": NO_ASSOCIATIONS,
+    "GET /api/staff": () =>
+      json(200, {
+        items: [
+          {
+            id: named.id,
+            email: named.email,
+            name: named.name,
+            label: named.label,
+            role: named.role,
+          },
+        ],
+      }),
+  });
+  const { container } = renderAt("/associations", <App />);
+
+  await screen.findByText("No associations yet");
+  // The foot of the side navigation holds the label, and no address.
+  const who = container.querySelector("header.app-header span.who");
+  expect(who?.textContent).toBe("Morgan Ellery");
+  expect(screen.queryByText(ADMIN.email)).toBeNull();
+  // The associations have no link to the staff: the side navigation has.
+  expect(
+    within(screen.getByRole("main")).queryByRole("link", { name: "Staff" }),
+  ).toBeNull();
+  const side = screen.getByRole("navigation", { name: "Main" });
+  const link = within(side).getByRole("link", { name: "Staff" });
+  expect(link.getAttribute("href")).toBe("/staff");
+  expect(link.hasAttribute("aria-current")).toBe(false);
+  await userEvent.click(link);
+
+  // The page, in `main`, inside the shell, with its link marked.
+  const main = screen.getByRole("main");
+  expect(
+    await within(main).findByRole("heading", { level: 1, name: "Staff" }),
+  ).toBeTruthy();
+  expect(await within(main).findByText(ADMIN.email)).toBeTruthy();
+  expect(
+    within(screen.getByRole("navigation", { name: "Main" }))
+      .getAllByRole("link")
+      .filter((place) => place.getAttribute("aria-current") === "page")
+      .map((place) => place.textContent),
+  ).toEqual(["Staff"]);
+  expect(screen.queryByRole("navigation", { name: "Association" })).toBeNull();
+  expect(
+    container.querySelector("header.app-header span.who")?.textContent,
+  ).toBe("Morgan Ellery");
+  // The page asked its one reading, once.
+  expect(seen().filter((call) => call.startsWith("GET /api/staff"))).toEqual([
+    "GET /api/staff",
+  ]);
+});
+
+// protects=N1-41: without a session `/staff` leads to sign-in, like every signed-in page, and asks nothing of the staff;
+// fails_when=the Staff page is drawn for a visitor who is not signed in, its reading is asked before the session is known, or the document is reloaded to get there;
+// no_claim=the session's two requests are stubbed; that the server answers `GET /api/staff` 401 with no session is the server's test.
+test("/staff without a session renders sign-in", async () => {
+  const assign = stubLocation("/staff");
+  const { seen } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(401, { detail: "Unauthorized" }),
+  });
+  renderAt("/staff", <App />);
 
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   expect(assign).not.toHaveBeenCalled();
