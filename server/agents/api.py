@@ -24,6 +24,11 @@ And one read endpoint for the board report agent: what it made of an
 association's closed months, each draft with its statements and what they
 rest on, the status of its proposal, whether the month has a packet by
 now, and whether the month's figures have changed since the draft.
+
+And one read endpoint for each agent's record: what became of the
+proposals of each of the four agents in the company, counted from the
+rows its own table holds and from nothing else
+(docs/specs/n1-names-and-records.md).
 """
 
 import datetime
@@ -33,19 +38,22 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from django.db.models import Exists, OuterRef, Q
+from django.db import connection
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from ninja import Field, Query, Router, Schema, Status
 
 from accounts.auth import StaffRequest, StaffSessionAuth
-from accounts.models import StaffUser
 from actions.api import ProposedByOut
 from actions.models import Agent, Proposal
 from actions.registry import IsoDate
 from agents import duplicates, handling, papers
+from agents.close import AGENT_NAME as CLOSE_AGENT_NAME
 from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
+from agents.invoice import AGENT_NAME as INVOICE_AGENT_NAME
 from agents.models import (
     HANDLING_KINDS,
     BoardReportDraft,
+    ClosePreparation,
     EmailHandling,
     InboundEmail,
     InvoiceCoding,
@@ -53,10 +61,17 @@ from agents.models import (
     QuestionnaireAnswerSheet,
     QuestionnaireDraft,
 )
+from agents.questionnaire import AGENT_NAME as LENDER_AGENT_NAME
 from agents.report import AGENT_NAME as REPORT_AGENT_NAME
 from agents.report import month_label
 from agents.report_sheet import report_sheet
+
+# A staff member's label is read through this module at the time a reading
+# is asked, `audit_api.staff_labels`, and never by a name bound when this
+# file is loaded (docs/specs/n1-names-and-records.md, part 3).
+from audit import api as audit_api
 from audit.api import (
+    ActorOut,
     Outcome,
     actor_labels,
     encode_time_cursor,
@@ -220,7 +235,8 @@ class InvoiceHandlingOut(Schema):
     reason: Literal["not_invoice", "duplicate", "wrong_company", "other"] | None
     # Set exactly when the reason is `other`.
     note: str | None
-    # The email address of the staff member who did it.
+    # The label of the staff member who did it: the name where one is set,
+    # and the email where none is.
     by: str
     # ISO 8601 in UTC with six microsecond digits.
     at: str
@@ -564,11 +580,7 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
         if coding is None or coding.proposal_id is None
         else Proposal.objects.get(pk=coding.proposal_id)
     )
-    handled = (
-        EmailHandling.objects.filter(email_id=email.id)
-        .select_related("staff_user")
-        .first()
-    )
+    handled = EmailHandling.objects.filter(email_id=email.id).first()
     # The bill a staff member recorded under the email's key, by the one
     # reading of it. It is sent apart only where no handling names it.
     under_key = handling.bills_under_keys([email.id]).get(email.id)
@@ -607,7 +619,7 @@ def get_invoice_email(request: StaffRequest, email_id: UUID) -> Status[dict[str,
                 "kind": handled.kind,
                 "reason": handled.reason,
                 "note": handled.note,
-                "by": handled.staff_user.email,
+                "by": _staff_label(handled.staff_user_id, None) or "staff",
                 "at": iso_utc(handled.created_at),
                 "bill": _bill_out(handled.bill_id),
             },
@@ -896,17 +908,12 @@ class QuestionnaireDraftOut(Schema):
     proposal: QuestionnaireProposalOut | None
 
 
-class FinalizedByOut(Schema):
-    type: Literal["staff", "agent", "system"]
-    # The staff member's; null for the system actor.
-    id: UUID | None
-    email: str | None
-
-
 class QuestionnaireSheetOut(Schema):
     id: UUID
     finalized_at: str
-    finalized_by: FinalizedByOut
+    # Who finalized: the actor's type, and for a staff member whose row is
+    # found the id and the label. Both are null for the system actor.
+    finalized_by: ActorOut
     as_of: QuestionnaireMonthOut
     answers: list[SheetAnswerOut]
 
@@ -1210,21 +1217,21 @@ def get_lender_questionnaire(
     )
     sheet_out: dict[str, Any] | None = None
     if answer_sheet is not None:
-        staff = (
-            StaffUser.objects.filter(pk=answer_sheet.finalized_by_id)
-            .values("id", "email")
-            .first()
+        # The staff member who finalized, by the label; an id is looked up
+        # as a staff member's only where the sheet's type says it is one.
+        staff_id = (
+            answer_sheet.finalized_by_id
             if answer_sheet.finalized_by_type == "staff"
-            and answer_sheet.finalized_by_id is not None
             else None
         )
+        label = None if staff_id is None else _staff_label(staff_id, None)
         sheet_out = {
             "id": answer_sheet.id,
             "finalized_at": iso_utc(answer_sheet.created_at),
             "finalized_by": {
                 "type": answer_sheet.finalized_by_type,
-                "id": None if staff is None else staff["id"],
-                "email": None if staff is None else staff["email"],
+                "id": None if label is None else staff_id,
+                "label": label,
             },
             "as_of": _month(answer_sheet.as_of_period),
             "answers": _sheet_answers(answer_sheet.answers, sources),
@@ -1294,6 +1301,13 @@ def questionnaire_options(
 # colon and the id of the row it is read from: `invoice-coding:`,
 # `questionnaire-draft:` or `board-report-draft:`, and the row's id.
 RUN_KINDS = ("invoice_coding", "questionnaire_draft", "board_report_draft")
+# The kinds of record, one for each agent, in the order of the cards of the
+# Agents page (docs/specs/n1-names-and-records.md, part 10). The first
+# three are the kinds of run. The fourth is the close agent's, which has no
+# run on that page: its work is shown on the close desk. A `close_preparation`
+# is one ClosePreparation. A new agent's record is one name more here, with
+# the rule of its counts in `agent_records` below.
+RECORD_KINDS = (*RUN_KINDS, "close_preparation")
 
 RunKind = Literal["invoice_coding", "questionnaire_draft", "board_report_draft"]
 # What a run came to, in the words its agent's own endpoint has for that
@@ -1592,23 +1606,21 @@ def list_agent_runs(
             ]
         )
     }
-    # The emails of the staff members who decided a proposal of the page,
+    # The labels of the staff members who decided a proposal of the page,
     # finalized a questionnaire of it or finished an email of it, read with
-    # one statement.
-    staff_emails: dict[UUID, str] = dict(
-        StaffUser.objects.filter(
-            pk__in={
-                proposal.decided_by_staff_id
-                for proposal in proposals.values()
-                if proposal.decided_by_staff_id
-            }
-            | {
-                sheet.finalized_by_id
-                for sheet in sheets.values()
-                if sheet.finalized_by_type == "staff" and sheet.finalized_by_id
-            }
-            | {handled.staff_user_id for handled in handlings.values()}
-        ).values_list("id", "email")
+    # one statement, by the one rule of a label.
+    staff_labels = audit_api.staff_labels(
+        {
+            proposal.decided_by_staff_id
+            for proposal in proposals.values()
+            if proposal.decided_by_staff_id
+        }
+        | {
+            sheet.finalized_by_id
+            for sheet in sheets.values()
+            if sheet.finalized_by_type == "staff" and sheet.finalized_by_id
+        }
+        | {handled.staff_user_id for handled in handlings.values()}
     )
 
     items = []
@@ -1651,7 +1663,7 @@ def list_agent_runs(
                     sheets.get(row.questionnaire_id)
                     if isinstance(row, QuestionnaireDraft)
                     else None,
-                    staff_emails,
+                    staff_labels,
                     handled,
                 ),
             }
@@ -1659,30 +1671,38 @@ def list_agent_runs(
     return {"items": items, "next_cursor": next_cursor}
 
 
-def _staff_email(staff_id: UUID, emails: dict[UUID, str] | None) -> str | None:
-    """A staff member's email: from the emails that were read already,
-    where a caller hands them in, and otherwise read here, by id."""
-    if emails is not None:
-        return emails.get(staff_id)
-    return StaffUser.objects.filter(pk=staff_id).values_list("email", flat=True).first()
+def _staff_label(
+    staff_id: UUID | None, staff_labels: dict[UUID, str] | None
+) -> str | None:
+    """A staff member's label, the name where one is set and the email
+    where none is: from the labels that were read already, where a caller
+    hands them in, and otherwise read here, by id, with one statement. It
+    comes of `staff_labels` of `audit/api.py` either way, reached through
+    that module when it is asked. None for no id and for an id that names
+    no staff member of the company."""
+    if staff_id is None:
+        return None
+    if staff_labels is None:
+        staff_labels = audit_api.staff_labels([staff_id])
+    return staff_labels.get(staff_id)
 
 
 def _decision(
-    proposal: Proposal, emails: dict[UUID, str] | None = None
+    proposal: Proposal, staff_labels: dict[UUID, str] | None = None
 ) -> list[str | int] | None:
-    """Who decided a proposal and on which day, as two values; None where
-    the record does not say."""
+    """Who decided a proposal and on which day, as two values: the staff
+    member's label and the day; None where the record does not say."""
     if proposal.decided_by_staff_id is None or proposal.decided_at is None:
         return None
-    email = _staff_email(proposal.decided_by_staff_id, emails)
-    if email is None:
+    label = _staff_label(proposal.decided_by_staff_id, staff_labels)
+    if label is None:
         return None
     day = proposal.decided_at.astimezone(datetime.UTC).date()
-    return [email, day.isoformat()]
+    return [label, day.isoformat()]
 
 
 def _proposal_step(
-    task: str, proposal: Proposal, emails: dict[UUID, str] | None = None
+    task: str, proposal: Proposal, staff_labels: dict[UUID, str] | None = None
 ) -> dict[str, Any]:
     """The step of a run that is its proposal: it waits while the proposal
     is pending; once the proposal is decided it says who decided and on
@@ -1691,7 +1711,7 @@ def _proposal_step(
         return {"task": task, "result": None, "state": "waiting"}
     return {
         "task": task,
-        "result": _decision(proposal, emails),
+        "result": _decision(proposal, staff_labels),
         "state": "done" if proposal.status == "approved" else "flagged",
     }
 
@@ -1702,19 +1722,19 @@ def _read_email_step(email: InboundEmail) -> dict[str, Any]:
 
 
 def _handling_step(
-    handled: EmailHandling, emails: dict[UUID, str] | None = None
+    handled: EmailHandling, staff_labels: dict[UUID, str] | None = None
 ) -> dict[str, Any]:
     """The last step of a coding whose email a person finished: who did
-    it and on which day, in UTC, as two values, by the email's row of
-    `email_handling`. It says what the record shows, and nothing of why
-    the person did it."""
+    it, by the label, and on which day, in UTC, as two values, by the
+    email's row of `email_handling`. It says what the record shows, and
+    nothing of why the person did it."""
     day = handled.created_at.astimezone(datetime.UTC).date()
     return {
         "task": "record_by_hand"
         if handled.kind == "recorded_by_hand"
         else "set_email_aside",
         "result": [
-            _staff_email(handled.staff_user_id, emails) or "staff",
+            _staff_label(handled.staff_user_id, staff_labels) or "staff",
             day.isoformat(),
         ],
         "state": "done",
@@ -1724,7 +1744,7 @@ def _handling_step(
 def _coding_steps_from_the_invoice(
     coding: InvoiceCoding,
     proposal: Proposal | None,
-    emails: dict[UUID, str] | None = None,
+    staff_labels: dict[UUID, str] | None = None,
     handled: EmailHandling | None = None,
 ) -> list[dict[str, Any]]:
     """The steps of a coding from `read_invoice` on, which need no row but
@@ -1745,14 +1765,14 @@ def _coding_steps_from_the_invoice(
                 ],
                 "state": "done",
             },
-            _proposal_step("propose_bill", proposal, emails),
+            _proposal_step("propose_bill", proposal, staff_labels),
         ]
     if coding.outcome == "needs_person":
         steps.append(
             {"task": "code_invoice", "result": coding.reason, "state": "flagged"}
         )
     if handled is not None:
-        steps.append(_handling_step(handled, emails))
+        steps.append(_handling_step(handled, staff_labels))
     return steps
 
 
@@ -1793,24 +1813,25 @@ def _invoice_coding_steps(
 
 
 def _finalized_by(
-    sheet: QuestionnaireAnswerSheet, emails: dict[UUID, str] | None = None
+    sheet: QuestionnaireAnswerSheet, staff_labels: dict[UUID, str] | None = None
 ) -> list[str | int]:
     """Who finalized a questionnaire and on which day, in UTC, as two
-    values: the email of the staff member who did, or the actor's type
-    when no staff member did. The questionnaire's own endpoint names the
-    same staff member."""
-    email = None
-    if sheet.finalized_by_type == "staff" and sheet.finalized_by_id is not None:
-        email = _staff_email(sheet.finalized_by_id, emails)
+    values: the label of the staff member who did, or the actor's type
+    when no staff member did. A name is never one of the three types
+    (`ACTOR_WORDS` of `accounts/names.py`), so a page tells the two apart.
+    The questionnaire's own endpoint names the same staff member."""
+    label = None
+    if sheet.finalized_by_type == "staff":
+        label = _staff_label(sheet.finalized_by_id, staff_labels)
     day = sheet.created_at.astimezone(datetime.UTC).date()
-    return [email or sheet.finalized_by_type, day.isoformat()]
+    return [label or sheet.finalized_by_type, day.isoformat()]
 
 
 def _questionnaire_draft_steps(
     draft: QuestionnaireDraft,
     proposal: Proposal | None,
     sheet: QuestionnaireAnswerSheet | None,
-    emails: dict[UUID, str] | None = None,
+    staff_labels: dict[UUID, str] | None = None,
 ) -> list[dict[str, Any]]:
     """The steps of one questionnaire's draft, in their fixed order: what
     the record shows was established. The questionnaire and the month are
@@ -1850,7 +1871,7 @@ def _questionnaire_draft_steps(
                 ],
                 "state": "flagged" if draft.unusable else "done",
             },
-            _proposal_step("propose_answers", proposal, emails),
+            _proposal_step("propose_answers", proposal, staff_labels),
         ]
     if draft.outcome == "needs_person":
         steps.append(
@@ -1860,7 +1881,7 @@ def _questionnaire_draft_steps(
         steps.append(
             {
                 "task": "finalize_answers",
-                "result": _finalized_by(sheet, emails),
+                "result": _finalized_by(sheet, staff_labels),
                 "state": "done",
             }
         )
@@ -1870,7 +1891,7 @@ def _questionnaire_draft_steps(
 def _board_report_draft_steps(
     draft: BoardReportDraft,
     proposal: Proposal | None,
-    emails: dict[UUID, str] | None = None,
+    staff_labels: dict[UUID, str] | None = None,
 ) -> list[dict[str, Any]]:
     """The steps of one drafted report, in their fixed order: what the
     record shows was established. The month is the one the row names. No
@@ -1890,7 +1911,7 @@ def _board_report_draft_steps(
             }
         )
     if proposal is not None:
-        steps.append(_proposal_step("propose_packet", proposal, emails))
+        steps.append(_proposal_step("propose_packet", proposal, staff_labels))
     if draft.outcome == "needs_person":
         steps.append(
             {"task": "draft_report", "result": draft.reason, "state": "flagged"}
@@ -1902,14 +1923,14 @@ def run_detail(
     row: _RunRow,
     proposal: Proposal | None,
     sheet: QuestionnaireAnswerSheet | None,
-    emails: dict[UUID, str],
+    staff_labels: dict[UUID, str],
     handled: EmailHandling | None = None,
 ) -> dict[str, Any] | None:
     """The detail of a run in the list: the last of its steps that holds
     a result, as the run's own reading sends that step, or None for a run
     none of whose steps holds one. It is worked out from rows the list has
     read, and reads none: the steps are those the functions above give,
-    handed the proposal, the answer sheet, the staff members' emails and,
+    handed the proposal, the answer sheet, the staff members' labels and,
     for a coding, what a person did with its email.
 
     Of a coding the three steps between the email and the invoice are left
@@ -1919,12 +1940,12 @@ def run_detail(
     if isinstance(row, InvoiceCoding):
         steps = [
             _read_email_step(row.email),
-            *_coding_steps_from_the_invoice(row, proposal, emails, handled),
+            *_coding_steps_from_the_invoice(row, proposal, staff_labels, handled),
         ]
     elif isinstance(row, QuestionnaireDraft):
-        steps = _questionnaire_draft_steps(row, proposal, sheet, emails)
+        steps = _questionnaire_draft_steps(row, proposal, sheet, staff_labels)
     else:
-        steps = _board_report_draft_steps(row, proposal, emails)
+        steps = _board_report_draft_steps(row, proposal, staff_labels)
     return next((step for step in reversed(steps) if step["result"] is not None), None)
 
 
@@ -2106,6 +2127,255 @@ def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
     if run is None:
         return Status(404, _NOT_FOUND)
     return Status(200, run)
+
+
+# --- Each agent's record --------------------------------------------------------------
+
+# What became of each agent's proposals in the company
+# (docs/specs/n1-names-and-records.md, part 10). A record counts decisions
+# people made, from the rows the agent's own table holds, from the
+# proposals those rows name and, for the invoice agent, from what a person
+# did with an email the agent stopped on. It reads no audit entry, no time
+# and no clock. It says nothing of what a model read or did, nothing of
+# whether a decision was right, and holds no figure of an eval. A proposal
+# that no row of the four tables names is in no record.
+
+RecordKind = Literal[
+    "invoice_coding", "questionnaire_draft", "board_report_draft", "close_preparation"
+]
+
+# The name each runner gives its agent, by the kind of its record: a record
+# is named before its agent has run in the company.
+RECORD_AGENT_NAMES = {
+    "invoice_coding": INVOICE_AGENT_NAME,
+    "questionnaire_draft": LENDER_AGENT_NAME,
+    "board_report_draft": REPORT_AGENT_NAME,
+    "close_preparation": CLOSE_AGENT_NAME,
+}
+
+# The proposals that the steps of the close agent's preparations name, by
+# their status, read from the steps' list inside the one statement: a step
+# names its proposal in that list and by no key of the database. It runs
+# inside the company's fence, as every statement of a reading does, and
+# filters by nothing of its own.
+_CLOSE_STEPS_SQL = """
+SELECT proposal.status, count(*)
+  FROM close_preparation AS preparation
+ CROSS JOIN LATERAL jsonb_array_elements(preparation.steps) AS step (named)
+  JOIN proposal ON proposal.id = (step.named ->> 'proposal_id')::uuid
+ GROUP BY proposal.status
+"""
+
+
+class AgentRecordOut(Schema):
+    """What became of one agent's proposals. A proposal is counted once,
+    under the first of `waiting`, `as_proposed`, `changed` and `rejected`
+    that applies. A count the stored rows cannot tell apart is null."""
+
+    kind: RecordKind
+    # The runner's own name for its agent.
+    name: str
+    # Proposals whose status is `pending`: they wait for a person.
+    waiting: int
+    # Proposals a person carried out as they stood: approved ones, and for
+    # the lender questionnaire agent a rejected one whose questionnaire was
+    # finalized with the draft's own answers.
+    as_proposed: int
+    # Proposals a person carried out after a change. A whole number for
+    # the lender questionnaire agent, whose draft and whose answer sheet
+    # are both stored; null for the other three, whose record cannot tell
+    # a change from a rejection, or has no way to change one.
+    changed: int | None
+    # Proposals a person rejected, and not counted under the two above.
+    rejected: int
+    # Rows of the agent's own table whose outcome is `needs_person`: the
+    # times the agent stopped and a person was needed. Such a row has no
+    # proposal.
+    needs_person: int
+    # For the invoice agent alone, of the codings that need a person:
+    # those whose email a person then recorded the bill of by hand, and
+    # those whose email a person then set aside. Null for the other three.
+    then_by_hand: int | None
+    then_set_aside: int | None
+
+
+class AgentRecordsOut(Schema):
+    # One item for each kind of RECORD_KINDS, in that order.
+    items: list[AgentRecordOut]
+
+
+def answers_changed(
+    drafted: list[dict[str, Any]], finalized: list[dict[str, Any]]
+) -> bool:
+    """Whether what a person finalized for a questionnaire is not what the
+    agent drafted for it: for at least one question the label, the
+    sentence or the value is not the draft's, or one of the two holds a
+    question the other lacks. That is the rule by which the
+    questionnaire's own page calls an answer changed. The sources are not
+    compared: an answer sheet stores a figure's text with it, so they
+    differ in form by design. It reads the two lists and nothing else, and
+    no text of an answer leaves it."""
+
+    def told(answers: list[dict[str, Any]]) -> dict[Any, tuple[Any, Any, Any]]:
+        return {
+            answer["question"]: (answer["label"], answer["answer"], answer["value"])
+            for answer in answers
+        }
+
+    return told(drafted) != told(finalized)
+
+
+def _proposals_and_stops(
+    rows: QuerySet[QuestionnaireDraft] | QuerySet[BoardReportDraft],
+) -> tuple[Counter[str], int]:
+    """The rows of one agent's table as a record counts them, with one
+    statement: the proposals they name, by status, and how many of the
+    rows need a person."""
+    proposals: Counter[str] = Counter()
+    needs_person = 0
+    for outcome, status, count in (
+        rows.order_by()
+        .values_list("outcome", "proposal__status")
+        .annotate(count=Count("id"))
+    ):
+        if status is not None:
+            proposals[status] += count
+        if outcome == "needs_person":
+            needs_person += count
+    return proposals, needs_person
+
+
+def _record(
+    proposals: Counter[str],
+    needs_person: int,
+    *,
+    changed: int | None = None,
+    as_drafted: int = 0,
+    then_by_hand: int | None = None,
+    then_set_aside: int | None = None,
+) -> dict[str, int | None]:
+    """The counts of one record, from its proposals by status. A proposal
+    is counted once: a rejected one that was carried out after a change,
+    or carried out with the draft's own answers, is not counted as
+    rejected as well."""
+    return {
+        "waiting": proposals["pending"],
+        "as_proposed": proposals["approved"] + as_drafted,
+        "changed": changed,
+        "rejected": proposals["rejected"] - (changed or 0) - as_drafted,
+        "needs_person": needs_person,
+        "then_by_hand": then_by_hand,
+        "then_set_aside": then_set_aside,
+    }
+
+
+def _coding_record() -> dict[str, int | None]:
+    """The invoice agent's record, with one statement: the codings by
+    their outcome, by the status of their proposal and by the kind of
+    their email's handling. A person approves a coding or rejects it and
+    nothing changes one, so `changed` is null. A coding that was proposed
+    is counted by its proposal, whatever a person did with its email
+    beside; the two last counts are of the codings that need a person, by
+    what a person then did with the email. No reason of a setting aside,
+    no bill and no person is read."""
+    proposals: Counter[str] = Counter()
+    stopped: Counter[str | None] = Counter()
+    for outcome, status, handled, count in (
+        InvoiceCoding.objects.order_by()
+        .values_list("outcome", "proposal__status", "email__emailhandling__kind")
+        .annotate(count=Count("id"))
+    ):
+        if status is not None:
+            proposals[status] += count
+        if outcome == "needs_person":
+            stopped[handled] += count
+    return _record(
+        proposals,
+        sum(stopped.values()),
+        then_by_hand=stopped["recorded_by_hand"],
+        then_set_aside=stopped["set_aside"],
+    )
+
+
+def _questionnaire_record() -> dict[str, int | None]:
+    """The lender questionnaire agent's record, with two statements: the
+    drafts by their outcome and by the status of their proposal; and the
+    drafted and the finalized answers of the drafts whose proposal is
+    rejected and whose questionnaire has an answer sheet. A questionnaire
+    has one draft and at most one sheet, so what was drafted and what was
+    finalized are both stored: a rejected proposal with no sheet is
+    rejected, one with a sheet that is not the draft's was carried out
+    after a change, and one with a sheet whose every answer is the draft's
+    was carried out as proposed. An approved proposal is carried out as
+    proposed with no comparison, and a pending one waits, also where a
+    sheet stands beside it. The second statement is sent whatever the
+    first found, so that the reading sends one number of statements."""
+    proposals, needs_person = _proposals_and_stops(QuestionnaireDraft.objects.all())
+    changed = as_drafted = 0
+    for drafted, finalized in QuestionnaireDraft.objects.filter(
+        proposal__status="rejected",
+        questionnaire__questionnaireanswersheet__isnull=False,
+    ).values_list(
+        "proposal__payload__answers",
+        "questionnaire__questionnaireanswersheet__answers",
+    ):
+        if answers_changed(drafted, finalized):
+            changed += 1
+        else:
+            as_drafted += 1
+    return _record(proposals, needs_person, changed=changed, as_drafted=as_drafted)
+
+
+def _report_record() -> dict[str, int | None]:
+    """The board report agent's record, with one statement. A manager who
+    changes the report makes the packet with a call of their own and
+    rejects the proposal, and a packet names its month and no draft: the
+    record holds a rejected proposal either way, so `changed` is null and
+    `rejected` holds both."""
+    return _record(*_proposals_and_stops(BoardReportDraft.objects.all()))
+
+
+def _close_record() -> dict[str, int | None]:
+    """The close agent's record, with two statements: the proposals the
+    steps of its preparations name, by status, and the preparations that
+    need a person. A step is approved as it stands or rejected and nothing
+    changes one, so `changed` is null. The first three counts are of
+    steps, and the last of months."""
+    with connection.cursor() as cursor:
+        cursor.execute(_CLOSE_STEPS_SQL)
+        proposals = Counter(
+            {str(status): int(count) for status, count in cursor.fetchall()}
+        )
+    return _record(
+        proposals, ClosePreparation.objects.filter(outcome="needs_person").count()
+    )
+
+
+def agent_records() -> list[dict[str, Any]]:
+    """What became of each agent's proposals in the company: for each kind
+    of RECORD_KINDS, in that order, the name its runner gives its agent
+    and its counts. It is the one rule of an agent's record, and it is
+    counted from the stored rows and from nothing else: at most six
+    statements name a table of an agent or `proposal`, whatever the
+    associations and the rows."""
+    counts = {
+        "invoice_coding": _coding_record,
+        "questionnaire_draft": _questionnaire_record,
+        "board_report_draft": _report_record,
+        "close_preparation": _close_record,
+    }
+    return [
+        {"kind": kind, "name": RECORD_AGENT_NAMES[kind], **counts[kind]()}
+        for kind in RECORD_KINDS
+    ]
+
+
+@router.get("/agent-records", auth=StaffSessionAuth(), response=AgentRecordsOut)
+def list_agent_records(request: StaffRequest) -> dict[str, Any]:
+    """Each agent's record: what became of its proposals in the company.
+    It needs a staff session and no role, runs inside the company's fence,
+    and writes no row and no audit entry."""
+    return {"items": agent_records()}
 
 
 # --- The board report agent ---------------------------------------------------------

@@ -891,7 +891,7 @@ def test_a_questionnaire_drafts_run_shows_what_the_record_holds(desk: Desk) -> N
         else:
             by = sheet["finalized_by"]
             assert [step["result"] for step in finalize] == [
-                [by["email"] or by["type"], sheet["finalized_at"][:10]]
+                [by["label"] or by["type"], sheet["finalized_at"][:10]]
             ], state
         # No step holds a word of a question or of an answer.
         for word in (*NOT_IN_A_STEP, PLACEHOLDER_ANSWER):

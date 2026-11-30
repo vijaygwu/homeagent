@@ -437,7 +437,7 @@ def test_a_finalized_sheet_reads_the_same_afterwards(desk: Desk) -> None:
         "finalized_by": {
             "type": "staff",
             "id": str(manager.id),
-            "email": desk.world.emails["manager"],
+            "label": desk.world.emails["manager"],
         },
         "as_of": {"label": "2025-01", "last_day": "2025-01-31"},
         "answers": [
@@ -522,7 +522,7 @@ def test_a_finalized_sheet_reads_the_same_afterwards(desk: Desk) -> None:
     assert detail(client, by_system)["answer_sheet"]["finalized_by"] == {
         "type": "system",
         "id": None,
-        "email": None,
+        "label": None,
     }
     # The fixture's questionnaire: a draft that needs a person, and the
     # sheet the admin finalized, side by side.
@@ -534,7 +534,7 @@ def test_a_finalized_sheet_reads_the_same_afterwards(desk: Desk) -> None:
         fixture["draft"]["reason"],
         fixture["draft"]["proposal"],
     ) == ("needs_person", "refused", "the model declined to answer", None)
-    assert fixture["answer_sheet"]["finalized_by"]["email"] == (
+    assert fixture["answer_sheet"]["finalized_by"]["label"] == (
         desk.world.company.admin_email
     )
     assert [one["label"] for one in fixture["answer_sheet"]["answers"]] == [
