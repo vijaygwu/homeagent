@@ -2029,6 +2029,156 @@ p.vendor-status + .vendor-figures {
   color: var(--ink);
 }
 
+/* What a person recorded of a packet or of an answer sheet
+   (docs/specs/r1-who-checked-and-what-was-sent.md): that a packet was
+   given to the board and its review ratified, on the Board packets page,
+   and that a sheet was sent to the lender, on the Lender questionnaires
+   page. The rules of these eight classes are the same in both places and
+   name no page. The record that stands is lines that are each a block of
+   their own, the day first. No state here is a pill: a record is a fact
+   with its day, and "Not given" asks nothing of anyone. */
+.signoff-record > p,
+.signoff-none,
+.signoff-earlier,
+.signoff-note {
+  margin: 0;
+}
+
+/* How and to whom, and who recorded it on which day: smaller than the
+   day they stand under, the second of them quiet. */
+.signoff-how,
+.signoff-by {
+  font-size: 13px;
+}
+
+.signoff-by,
+.signoff-none,
+.signoff-note {
+  color: var(--muted);
+}
+
+/* An earlier record: one quiet line under the record that stands. */
+.signoff-earlier {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* That a record is a person's word: plain words in the quiet colour of
+   the note of the list of what boards commonly review. No pill and no
+   alert. */
+.signoff-note {
+  font-size: 13px;
+}
+
+/* The form of a record: its heading, the fields and the buttons one
+   under the other. */
+.signoff-form {
+  display: grid;
+  gap: 12px;
+}
+
+/* A day, a way and a text that stand in one row are fields of one
+   height, so that their labels stand in one line (look rule 15): the
+   height `.vendor-field` has. */
+.signoff-form input,
+.signoff-form select {
+  height: 38px;
+}
+
+/* The Board packets page alone, from here to the rule of the line
+   "Recorded.". A packet's row can now be several lines tall, so every
+   cell of the table starts at the row's top. The table is named in its
+   card, as closely as the rules of a cell that stand before this one. */
+.table-card .packets td {
+  vertical-align: top;
+}
+
+/* A month stays on one line, as the day a packet was made does, now that
+   the two new columns take room. (A rule of its own: the rule that keeps
+   a date on one line is not touched, since it names a packet's table of
+   payments, which a digest holds.) */
+.packets td:first-child {
+  white-space: nowrap;
+}
+
+/* The two cells of what was recorded (look rule 15: a column widens
+   nothing). Each asks for a fifth of the table and wraps its words, a
+   text with no space in it among them, so that at 1440px the table is no
+   wider than its card with a text of 200 characters in a cell. Nothing in
+   them is held on one line. Below the width where a fifth is too little
+   the table scrolls inside its card, as every table does. */
+.signoff-cell {
+  width: 21%;
+  min-width: 13rem;
+  overflow-wrap: anywhere;
+}
+
+/* A row's button stands under the cell's record. It is the button a row
+   of a table offers (`td button.primary`): on the surface, with a border
+   and words in the primary value, and no pill. */
+.signoff-cell button {
+  margin-top: 8px;
+}
+
+/* In the table's card, under the table: the line on what a record is,
+   and under it the form of a record while one is open. Each stands off
+   from what is above it by a line, and in line with the card's head. */
+.table-card > .signoff-note {
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.table-card > .signoff-form {
+  padding: 16px 22px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The form's heading stands inside the card, as the heading of the form
+   that makes a packet does. */
+.signoff-form-heading {
+  font-size: 15px;
+}
+
+/* Which packet the record is of, close under the heading. */
+.signoff-form-of {
+  margin: -6px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* The fields stand in one row while there is room and wrap where there
+   is none, so that the form's own box stays inside a window of 390px: a
+   field is never wider than the form (`input, select` have `max-width:
+   100%`). */
+.signoff-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+
+/* To whom takes the room that is left, up to a line a person can read. */
+.signoff-to {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 32rem;
+}
+
+.signoff-to input {
+  width: 100%;
+}
+
+/* That a record was made: a quiet line at the card's foot, as a vendor's
+   card has. */
+.table-card > .signoff-message {
+  margin: 0;
+  padding: 0 22px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .board-packet > .page-links {
   margin: 0 0 14px;
 }
@@ -3452,6 +3602,65 @@ h1 + .list-note {
   padding: 16px 22px;
 }
 
+/* Who reconciled, after the day in the paragraph of the state
+   (docs/specs/r1-who-checked-and-what-was-sent.md): quiet, as the day is.
+   The paragraph lays its parts out in one row, so a label that is a long
+   address breaks where it must, and the sum's card does not scroll in a
+   small window. */
+.bank-page .reconciled-by {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Under the verdict, inside the sum's card: who reviewed the
+   reconciliation, in plain words and no pill. It stands in line with the
+   verdict above it, and its lines wrap. */
+.bank-page .review {
+  padding: 0 22px 16px;
+}
+
+.bank-page .review-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* How many payments of the month the reviewer made: a quiet line under the
+   reviewer. */
+.bank-page .review-payments {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* What speaks to the person who is signed in, one under the other: the
+   sentence for the person who reconciled, or the button, or the
+   confirmation in the button's place, and the line that follows an
+   answer. Nothing in it is stretched to the card's width. */
+.bank-page .review-action {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bank-page .review-action p {
+  margin: 0;
+}
+
+/* The confirmation: its question on a line of its own, and its two buttons
+   side by side under it, which wrap where the window is narrow. */
+.bank-page .review-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bank-page .review-confirm p {
+  flex-basis: 100%;
+}
+
 /* How many items a list holds, under its heading. */
 .bank-page .list-count {
   margin: 0;
@@ -3821,6 +4030,112 @@ h1 + .list-note {
   color: var(--muted);
 }
 
+/* --- An answer sheet: who prepared it, and that it was sent
+   (docs/specs/r1-who-checked-and-what-was-sent.md) ------------------------ */
+
+/* These name a paragraph, a label and a button more closely than the
+   rules of the pages before them do, so they stand after them. A record's
+   own lines are drawn by the rules of `signoff-record` and its kin, which
+   stand with the Board packets page's and name no page: only what an
+   answer sheet's place needs beyond them stands here. */
+
+/* The sheet ends in the block that names who prepared it: a heading and
+   three lines, the label of the person who finalized, the management
+   company's name and the day the sheet was completed. It stands under the
+   last answer, off from it by the line every answer has above it. A label
+   and a company's name are text, shown as they came, and wrap anywhere. */
+.answer-sheet .preparer {
+  display: grid;
+  gap: 2px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+.answer-sheet .preparer h3 {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.answer-sheet .preparer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What was recorded of the sheet as sent to the lender: a heading, the
+   sentence that says a record is a person's word, the record that stands
+   or "Not sent", each earlier record in a quiet line, and for two roles
+   the button that opens the form in its place. It stands in the pane as
+   the head and the answers do, under the button "Print" and off from it
+   by a line. */
+.questionnaire-detail .sheet-sent {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px 22px 20px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+.questionnaire-detail .sheet-sent h3 {
+  font-size: 14px;
+}
+
+/* A text a person typed, the lender's name among it, wraps anywhere, so
+   that a text of 200 characters with no space widens nothing. */
+.questionnaire-detail .sheet-sent p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The line that says a record was just made: quiet words, and no alert. */
+.questionnaire-detail .sheet-sent .signoff-done {
+  color: var(--muted);
+}
+
+/* The button that opens the form, and the form in its place, stand off
+   from the record by a little. */
+.questionnaire-detail .sheet-sent > button,
+.questionnaire-detail .sheet-sent .signoff-form {
+  margin-top: 6px;
+}
+
+/* The form of the record, in the pane: its three fields in one row that
+   wraps, the day and the way as wide as their words and the text taking
+   what is left, the two buttons under them, and a line that says why
+   nothing was recorded under those. The pane is half the page beside the
+   list and the whole window at 390 by 844: there each field stands on a
+   line of its own, and the document is no wider than the window, since a
+   field is never wider than the form (`max-width: 100%` of every field). */
+.questionnaire-detail .sheet-sent .signoff-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 14px;
+  width: 100%;
+}
+
+.questionnaire-detail .sheet-sent .signoff-form label {
+  min-width: 0;
+}
+
+/* **Sent to**, the last of the three labels: the text takes the row's
+   rest, and a line of its own where the row has no room for it. */
+.questionnaire-detail .sheet-sent .signoff-form label:last-of-type {
+  flex: 1 1 16rem;
+}
+
+.questionnaire-detail .sheet-sent .signoff-form label:last-of-type input {
+  width: 100%;
+}
+
+/* What is no field of the form, its two buttons and the line after an
+   answer, takes a row of its own. The rule names neither: the row of a
+   form's buttons keeps its one rule. */
+.questionnaire-detail .sheet-sent .signoff-form > :not(label) {
+  flex-basis: 100%;
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -4173,6 +4488,16 @@ h1 + .list-note {
     display: none;
   }
 
+  /* The record that the sheet was sent stands outside the sheet and is on
+     no paper (docs/specs/r1-who-checked-and-what-was-sent.md): not its
+     heading, its sentence, the record, an earlier record, the button, an
+     open form or the line after an answer. The sheet is printed to be
+     sent. Named as closely as the rule that lays it out on a screen, and
+     after it, so that this one is not outranked (look rule 7). */
+  .questionnaire-detail .sheet-sent {
+    display: none;
+  }
+
   .questionnaires .questionnaire-columns {
     display: block;
   }
@@ -4186,6 +4511,15 @@ h1 + .list-note {
   }
 
   .answer-sheet .answer {
+    break-inside: avoid;
+  }
+
+  /* The preparer's block is printed with the sheet, at the edge of the
+     paper as the sheet's other parts are, and is kept whole where it
+     fits: its heading is not cut from its three lines. */
+  .answer-sheet .preparer {
+    padding-right: 0;
+    padding-left: 0;
     break-inside: avoid;
   }
 
@@ -4226,6 +4560,15 @@ h1 + .list-note {
     padding-right: 0;
     padding-left: 0;
     border-bottom: 0;
+  }
+
+  /* What speaks to the person who is signed in is not printed: the
+     sentence for the person who reconciled, the button "Record my review",
+     the confirmation and the line that follows an answer. Who reconciled,
+     the review and the reviewer's payments are
+     (docs/specs/r1-who-checked-and-what-was-sent.md). */
+  .bank-page .review-action {
+    display: none;
   }
 
   /* The card of the form that records a bill by hand is no card on paper,

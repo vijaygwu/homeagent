@@ -1217,13 +1217,24 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         day="2025-01-31",
         target=_bank(desk.association_id, desk.operating_account, "2025-01"),
     )
-    did("reconcile_bank_account", {"statement_id": str(desk.operating_statement)})
+    reconciliation_id = did(
+        "reconcile_bank_account", {"statement_id": str(desk.operating_statement)}
+    )["reconciliation_id"]
     expected["match_bank_statement"] = expected["reconcile_bank_account"] = thing(
         "bank_month",
         name="Operating account",
         period="2025-01",
         target=_bank(desk.association_id, desk.operating_account, "2025-01"),
     )
+    # A review of that reconciliation, by the world's accountant, since
+    # the admin reconciled: its entry names what the reconciliation's own
+    # names, the bank account and the month.
+    did(
+        "review_bank_reconciliation",
+        {"reconciliation_id": reconciliation_id},
+        world.actors["accountant"],
+    )
+    expected["review_bank_reconciliation"] = expected["reconcile_bank_account"]
     # The reserve account, which is not looked at here, and the close.
     executed(
         "match_bank_statement", {"statement_id": str(desk.reserve_statement)}, admin
@@ -1290,6 +1301,36 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             packet_id=packet["board_packet_id"],
         ),
     )
+
+    def stored_on(table: str, row_id: str) -> str:
+        """The UTC day of the time a row was stored, read from the row."""
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT created_at FROM {table} WHERE id = %s", [row_id])
+            row = cursor.fetchone()
+        assert row is not None
+        stored_at: datetime.datetime = row[0]
+        return stored_at.astimezone(datetime.UTC).date().isoformat()
+
+    # That packet recorded as given to the board and its review as
+    # ratified, each on the UTC day its row holds: both entries name the
+    # packet, as the entry that made it does.
+    made_on = stored_on("board_packet", packet["board_packet_id"])
+    did(
+        "record_packet_given",
+        {
+            "board_packet_id": packet["board_packet_id"],
+            "given_on": made_on,
+            "method": "email",
+            "given_to": "The five directors",
+        },
+    )
+    did(
+        "record_packet_ratified",
+        {"board_packet_id": packet["board_packet_id"], "ratified_on": made_on},
+    )
+    expected["record_packet_given"] = expected["record_packet_ratified"] = expected[
+        "make_board_packet"
+    ]
     did(
         "log_board_report_draft",
         {
@@ -1381,7 +1422,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         },
         system,
     )
-    did(
+    answer_sheet_id = did(
         "finalize_lender_questionnaire",
         {
             "questionnaire_id": questionnaire_id,
@@ -1396,7 +1437,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
                 }
             ],
         },
-    )
+    )["answer_sheet_id"]
     for name in (
         "receive_lender_questionnaire",
         "log_questionnaire_draft",
@@ -1408,6 +1449,19 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
             home="D-9",
             target=thing_target("questionnaire", questionnaire_id=questionnaire_id),
         )
+    # That sheet recorded as sent to the lender, on the UTC day its row
+    # holds: the entry names the sheet's questionnaire, as the entry that
+    # finalized it does.
+    did(
+        "record_answer_sheet_sent",
+        {
+            "answer_sheet_id": answer_sheet_id,
+            "sent_on": stored_on("questionnaire_answer_sheet", answer_sheet_id),
+            "method": "email",
+            "sent_to": "Thornfield Lending",
+        },
+    )
+    expected["record_answer_sheet_sent"] = expected["finalize_lender_questionnaire"]
     email_id = did(
         "receive_invoice_email",
         {

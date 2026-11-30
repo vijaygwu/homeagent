@@ -57,11 +57,12 @@ FINALIZE = "finalize_lender_questionnaire"
 # (docs/specs/m4-5-1-close-desk.md), after those the two of the vendors'
 # records (docs/specs/v2-vendor-records.md), after those the one of the
 # questionnaire with a return-by day (docs/specs/w1-when-it-is-due.md),
-# and last the two of the staff's names
-# (docs/specs/n1-names-and-records.md).
+# after it the two of the staff's names
+# (docs/specs/n1-names-and-records.md), and last the two of who checked
+# and what was sent (docs/specs/r1-who-checked-and-what-was-sent.md).
 BEFORE = 52
 PLACE = 53
-ALL = 64
+ALL = 66
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -333,24 +334,27 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # found there, but for the matchings; this piece's step executes, the
     # two steps of the drafted board reports after it, the four of the
     # close desk after those, the two of the vendors' records after them,
-    # the one of the questionnaire with a return-by day after those, and
-    # the two of the staff's names last, one command for each line of the
-    # file the first of them wrote.
+    # the one of the questionnaire with a return-by day after those, the
+    # two of the staff's names after it, one command for each line of the
+    # file the first of them wrote, and the two of who checked and what
+    # was sent last, three commands: the packet recorded as given, its
+    # review as ratified, and one reconciliation as reviewed.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    whole = MATCHINGS + SEEDED + REPORTS + close_desk + records + RETURN_BY + names
+    whole = MATCHINGS + SEEDED + REPORTS + close_desk + records + RETURN_BY + names + 3
     assert gained(ran) == whole
     # The step is the 53rd, the two after it are the board reports', the
     # four after those the close desk's, the two after those the vendors'
     # records', the one after those the questionnaire's with a return-by
-    # day, the two after that the staff's names', and the load says so.
-    assert ran.output.splitlines()[-13] == (
+    # day, the two after that the staff's names', the two after those the
+    # ones of who checked and what was sent, and the load says so.
+    assert ran.output.splitlines()[-15] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-12:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-14:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
@@ -361,7 +365,9 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 8} (load_vendor_records)",
         f"load_demo: step {PLACE + 9} (seed_lender_return_by)",
         f"load_demo: step {PLACE + 10} (build_staff_names)",
-        f"load_demo: step {ALL} (load_staff_names)",
+        f"load_demo: step {PLACE + 11} (load_staff_names)",
+        f"load_demo: step {PLACE + 12} (seed_packet_signoffs)",
+        f"load_demo: step {ALL} (seed_reconciliation_review)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"

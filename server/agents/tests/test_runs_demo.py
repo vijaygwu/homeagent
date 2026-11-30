@@ -35,9 +35,10 @@ LENDER = "Larkmoor Home Loans"
 # the month at the close desk after them, whose agent has no run here, the
 # two of the vendors' records after those, which no agent runs, the one
 # of the questionnaire with a return-by day, which nothing drafts and so
-# leaves no run, and the two of the staff's names last, which no agent
-# runs either.
-ALL = 64
+# leaves no run, the two of the staff's names after it, which no agent
+# runs either, and the two of who checked and what was sent last, which a
+# person's commands carry out and no agent runs.
+ALL = 66
 RUNS = "/api/agent-runs"
 QUEUE = "/api/work/queue"
 

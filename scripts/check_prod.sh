@@ -37,11 +37,20 @@
 # the two drafted board reports, the open January 2025
 # of assoc-003 with its one preparation at the close desk, and as many rows
 # of the three tables of the vendors' records as the file beside the world
-# has lines of each kind, and the staff's names, which the demo's two last
-# steps leave: the file of the names is written beside the world, which
+# has lines of each kind, and the staff's names, which the demo's 63rd and
+# 64th steps leave: the file of the names is written beside the world, which
 # fails unless it is the pinned one, and each name is set as the system
 # actor, so that nine of the ten staff members hold a name, as many as the
-# file has lines, and the read-only member holds none; the probe asks the
+# file has lines, and the read-only member holds none; and the records of
+# who checked and what was sent, which the demo's two last steps leave
+# (docs/specs/r1-who-checked-and-what-was-sent.md): as the manager the
+# world assigns assoc-001, and never as the system actor, the demo's
+# packet is recorded as given to the board, by email, to "The board of
+# directors", and its review as ratified, each on the UTC day the packet
+# was made, and the earliest reconciliation of the operating account's
+# statement of February 2025 of assoc-001 is recorded as reviewed, so that
+# the company holds one delivery and one ratification of that packet, one
+# review, and no delivery of an answer sheet; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
@@ -57,7 +66,9 @@
 # waits at the close desk with nothing of it carried out, and every
 # vendor's records, once, and one lender questionnaire more, new, with
 # the return-by day and the contact it was taken in with, and nine of its
-# ten staff members named, once, serves the
+# ten staff members named, once, and its packet recorded as given to the
+# board and ratified and one reconciliation as reviewed, each once, by
+# the manager the world assigns, serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
@@ -68,7 +79,12 @@
 # vendors' records are not what its 60th and 61st leave, once, or the
 # questionnaire with a return-by day and a contact is not what its 62nd
 # leaves, or a questionnaire of its 53rd holds one of the four, or the
-# staff's names are not what its 63rd and 64th leave, once;
+# staff's names are not what its 63rd and 64th leave, once, or the records
+# of who checked and what was sent are not what its 65th and 66th leave,
+# once: another number of deliveries, ratifications or reviews than one
+# each, one of another packet, another day, another way, another text of
+# to whom or another reconciliation, one recorded by anyone but that
+# manager, or a delivery of an answer sheet;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -89,7 +105,11 @@
 # server/agents/tests/test_return_by_demo.py's; that of one that holds the
 # first 62, and of one where a visitor changed a name, removed one or
 # named the member who had none, is
-# server/world/tests/test_staff_names_demo.py's;
+# server/world/tests/test_staff_names_demo.py's; that of one that holds
+# the first 64, and of one where a visitor recorded a delivery, a
+# ratification or a review of their own, reconciled the account again or
+# made a second version of the packet, is
+# server/signoffs/tests/test_demo.py's;
 # the eleven proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -178,7 +198,12 @@ $C up -d --wait prod-app
 # steps of the drafted board reports, five between them
 # (docs/progress/m4-agent-4.md), and the four of the close desk, which at
 # a later load find the replay, the budget and the two statements as
-# replays and the month's steps waiting (docs/progress/m4-agent-5.md).
+# replays and the month's steps waiting (docs/progress/m4-agent-5.md). And
+# so do the two steps of who checked and what was sent, which execute
+# three commands at the first load and at a later one find a delivery and
+# a ratification of the packet and a review of the reconciliation there,
+# and send nothing: not a replay either, so they add no entry
+# (docs/progress/r1-who-checked-and-what-was-sent.md).
 #
 # Then, in the same container: the books and the statements of the two
 # closed months of assoc-001, the documents, the books and the statements
@@ -219,7 +244,16 @@ $C up -d --wait prod-app
 # steps leave: the staff's names, which `verify_staff_names` holds to the
 # file, staff member by staff member, and of which the company holds nine,
 # as many as the file has lines, with the read-only member, whom the file
-# gives none, holding none. And the inbox, as the demo's steps
+# gives none, holding none. And what the demo's 65th and 66th steps leave
+# (docs/specs/r1-who-checked-and-what-was-sent.md, part 10), each recorded
+# by the staff member the world assigns assoc-001: exactly one delivery,
+# of the demo's packet, by `email`, to "The board of directors", on the
+# UTC day that packet was made, read from the packet's own row; exactly
+# one ratification, of that packet, on that day; exactly one review, of
+# the earliest reconciliation, by id, of the statement of February 2025 of
+# the bank account of assoc-001 named "Operating account", so the reserve
+# account's has none; and no delivery of an answer sheet, since the demo
+# holds no answer sheet. And the inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
 # emails read by the one rule of a status, `demo:1` proposed and the two
 # others needing a person; by the one rule of the mark exactly one pair of
@@ -251,7 +285,7 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && echo \"\$made\" \
   && [ \"\$made\" = 'assoc-001 2025-02: make_board_packet ended executed (replayed)' ] \
   && python manage.py shell -c \"
-import json, sys
+import datetime, json, sys
 from uuid import UUID
 from django.db import transaction
 from accounts.models import StaffUser
@@ -261,6 +295,7 @@ from agents.api import email_status
 from agents.models import BoardReportDraft, ClosePreparation, DifferentInvoices, EmailHandling, InboundEmail, InvoiceCoding, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
 from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
 from packets.models import BoardPacket
+from signoffs.models import AnswerSheetDelivery, PacketDelivery, PacketRatification, ReconciliationReview
 from tenancy.context import set_company
 from vendors.models import VendorInsuranceCertificate, VendorLicense, VendorTaxForm
 
@@ -316,7 +351,21 @@ with transaction.atomic():
     marked = [(first, second) for first, one in named for second, other in named if first < second and duplicates.is_pair(one, other)]
     finished = EmailHandling.objects.count()
     different = DifferentInvoices.objects.count()
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out}
+    made_on = [str(packet.created_at.astimezone(datetime.UTC).date()) for packet in BoardPacket.objects.all()]
+    deliveries = [
+        (str(one.packet.association_id), str(one.packet.period.first_day), one.packet.version, str(one.given_on), one.method, one.given_to, str(one.recorded_by_id))
+        for one in PacketDelivery.objects.select_related('packet__period')
+    ]
+    ratifications = [
+        (str(one.packet.association_id), str(one.packet.period.first_day), one.packet.version, str(one.ratified_on), str(one.recorded_by_id))
+        for one in PacketRatification.objects.select_related('packet__period')
+    ]
+    operating = [str(one) for one in BankReconciliation.objects.filter(association_id=association, statement__bank_account__name='Operating account', statement__period__first_day='2025-02-01').order_by('id').values_list('id', flat=True)]
+    reviews = [(str(one.reconciliation_id), str(one.reviewed_by_id)) for one in ReconciliationReview.objects.all()]
+    sheets_sent = AnswerSheetDelivery.objects.count()
+made = made_on[0] if len(made_on) == 1 else None
+manager = ids['staff'][assigned[0]] if assigned else None
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -342,10 +391,14 @@ wanted = {
     'january of assoc-003': ['open'],
     'preparations of a close': [(third, '2025-01-01', 1, 'prepared', None, [(command, command, 'pending') for command in seven])],
     'matches, reconciliations and bank items of assoc-003': (0, 0, 0),
+    'deliveries of a packet': [(association, '2025-02-01', 1, made, 'email', 'The board of directors', manager)],
+    'ratifications of a packet': [(association, '2025-02-01', 1, made, manager)],
+    'reviews of a reconciliation': [(operating[0] if operating else None, manager)],
+    'answer sheets sent': 0,
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
-sys.exit(0 if len(assigned) == 1 and len(records) > 600 and len(staff_names) == 9 and 'staff-readonly' not in staff_names and found == wanted else 1)
+sys.exit(0 if len(assigned) == 1 and made is not None and len(operating) > 0 and len(records) > 600 and len(staff_names) == 9 and 'staff-readonly' not in staff_names and found == wanted else 1)
 \""
 
 # Inside the running app.

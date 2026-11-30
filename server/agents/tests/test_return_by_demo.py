@@ -48,10 +48,12 @@ from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, and the list's length
 # today: the two steps of the staff's names
-# (docs/specs/n1-names-and-records.md) come after this piece's one.
-# Written out here, not taken from the code.
+# (docs/specs/n1-names-and-records.md) come after this piece's one, and
+# the two of who checked and what was sent
+# (docs/specs/r1-who-checked-and-what-was-sent.md) after those. Written
+# out here, not taken from the code.
 BEFORE = 61
-ALL = 64
+ALL = 66
 STEP = "seed_lender_return_by"
 # The key the step takes its questionnaire in under.
 KEY = "demo:lender:3"
@@ -133,14 +135,15 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     """protects=W1-24: a copy that holds what the first 61 steps loaded
     gains the questionnaire with a return-by day at its next load, since
     the step comes after them;
-    fails_when=the list holds another number of steps than 64, the step is
+    fails_when=the list holds another number of steps than 66, the step is
     missing or stands anywhere but directly after the 61, as the 62nd, as
     before the two of the vendors' records, one of the 61 before it is
     changed, moved or renumbered, the step is given anything but the
     folder, or `manage.py` has no such command;
     no_claim=the list alone: the test below runs it. The two steps after
     this one, of the staff's names, are held by
-    world/tests/test_staff_names_demo.py.
+    world/tests/test_staff_names_demo.py, and the two after those, of who
+    checked and what was sent, by signoffs/tests/test_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -148,9 +151,9 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The one after the 61, and before the two steps that follow it.
+    # The one after the 61, and before the four steps that follow it.
     assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
-    assert len(lines[BEFORE + 1 :]) == 2
+    assert len(lines[BEFORE + 1 :]) == 4
     # The 61 before it are as they were, the two of the vendors' records
     # the 60th and the 61st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
@@ -220,17 +223,19 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
 
     # 2. The next release: the whole list on that database. The 61 are
     # found there, but for the matchings; the step executes one command,
-    # and the two steps of the staff's names after it one for each line of
-    # the file the first of them wrote.
+    # the two steps of the staff's names after it one for each line of
+    # the file the first of them wrote, and the two of who checked and
+    # what was sent after those three: the packet recorded as given, its
+    # review as ratified, and one reconciliation as reviewed.
     ran = load_demo(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    assert gained(ran) == MATCHINGS + 1 + names
+    assert gained(ran) == MATCHINGS + 1 + names + 3
     said = ran.output.splitlines()
-    assert said[-4] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
+    assert said[-6] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
     assert said[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + 1 + names} audit entries"
+        f"{MATCHINGS + 1 + names + 3} audit entries"
     )
     # The two earlier questionnaires are as they were, and after them the
     # one the step left, held to its fields.

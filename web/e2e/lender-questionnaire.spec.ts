@@ -199,7 +199,14 @@ test("a manager finalizes a drafted questionnaire and takes another in", async (
   await expect(
     sheet.getByText("Figures as of Feb 28, 2025", { exact: true }),
   ).toBeVisible();
-  await expect(detail.getByRole("button")).toHaveText(["Print"]);
+  // Beside the sheet: "Print", and for this manager the button that
+  // records that the sheet was sent
+  // (docs/specs/r1-who-checked-and-what-was-sent.md). It is not pressed
+  // here.
+  await expect(detail.getByRole("button")).toHaveText([
+    "Print",
+    "Record that it was sent",
+  ]);
   await expect(detail.locator("select, textarea, input")).toHaveCount(0);
   // The list holds what is not finished: the finalized questionnaire has
   // left it, and the new one is left.

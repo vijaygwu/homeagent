@@ -1174,6 +1174,16 @@ const RECONCILIATION: Reconciliation = {
     by: { type: "staff", id: ADMIN.id, email: ADMIN.email },
     current: true,
   },
+  // Who checked (docs/specs/r1-who-checked-and-what-was-sent.md): the
+  // admin, who is signed in, made that reconciliation, and nobody has
+  // reviewed it.
+  review: {
+    reconciliation_id: "01960000-0000-7000-8000-0000000000c1",
+    reconciled_by: { type: "staff", id: ADMIN.id, label: ADMIN.label },
+    reviewed_at: null,
+    reviewed_by: null,
+    reviewer_payments: null,
+  },
 };
 
 // protects=U6-16 and look rule 8: the Bank reconciliation page says the words docs/specs/u6-money-pages.md gives it, and no other: the month in words between its two links, the reconciliation as a sum under its heading, its day in full and the currency, the state and the verdict, the three lists that explain the sum, each with its count, its days and its total, and the statement with its counts, its totals and the line that it adds up;
@@ -1243,7 +1253,11 @@ test("the bank reconciliation page says what the money pages give it", async () 
       "Reconciled",
       " ",
       "on Dec 1, 2026",
+      " ",
+      `by ${ADMIN.label}`,
       "In balance",
+      "Not reviewed",
+      "You reconciled this account. Another person records the review.",
       // What explains the sum.
       "Deposits in transit",
       "1 item",

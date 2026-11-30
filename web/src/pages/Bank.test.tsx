@@ -4,8 +4,12 @@ import type { ReactNode } from "react";
 import { Route, Routes } from "react-router";
 import { expect, test, vi } from "vitest";
 import { App } from "../App";
-import { queryClient } from "../api/client";
+import { queryClient, type StaffUser } from "../api/client";
 import type { components } from "../api/schema";
+import { keyFor } from "../idempotency";
+import { SESSION_KEY } from "../session";
+import { associationHeaderKey } from "../shell/AssociationHeader";
+import { WAITING_KEY } from "../shell/waiting";
 import {
   ADMIN,
   associationRow,
@@ -13,6 +17,7 @@ import {
   noContent,
   renderAt,
   stubFetch,
+  zoneForThisTest,
 } from "../test/helpers";
 import { Associations } from "./Associations";
 import { Bank } from "./Bank";
@@ -31,6 +36,8 @@ type Line = components["schemas"]["BankLineOut"];
 const ASSOCIATION_ID = "01960000-0000-7000-8000-0000000000a1";
 const OPERATING_ID = "01960000-0000-7000-8000-0000000000b1";
 const RESERVE_ID = "01960000-0000-7000-8000-0000000000b2";
+// The statement's latest reconciliation: what a review names.
+const RECONCILIATION_ID = "01960000-0000-7000-8000-0000000000c1";
 const PAGE = `/associations/${ASSOCIATION_ID}/bank`;
 const ACCOUNTS_ROUTE = `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`;
 const PERIODS_ROUTE = `GET /api/associations/${ASSOCIATION_ID}/periods`;
@@ -141,6 +148,13 @@ function january(): Reconciliation {
         email: ADMIN.email,
       },
       current: true,
+    },
+    review: {
+      reconciliation_id: RECONCILIATION_ID,
+      reconciled_by: { type: "staff", id: ADMIN.id, label: ADMIN.label },
+      reviewed_at: null,
+      reviewed_by: null,
+      reviewer_payments: null,
     },
   };
 }
@@ -1561,4 +1575,765 @@ test("no figure of the Bank page has a minus sign or a dollar sign, and none is 
     "140.00",
   ]);
   expect(footTexts("Statement")[0]?.slice(4)).toEqual(["300.00", "140.00"]);
+});
+
+// --- Who reconciled and who reviewed (docs/specs/r1-who-checked-and-what-was-sent.md) ---
+
+type Review = NonNullable<Reconciliation["review"]>;
+type Actor = Review["reconciled_by"];
+
+const REVIEW_PATH = "/api/commands/review_bank_reconciliation";
+const REVIEW_ROUTE = `POST ${REVIEW_PATH}`;
+const HEADER_ROUTE = `GET /api/work/associations/${ASSOCIATION_ID}`;
+// January of the operating account, as the page asks for it.
+const JANUARY = `${PAGE}?period=2025-01`;
+const JANUARY_READING = `GET /api/bank-accounts/${OPERATING_ID}/reconciliation?period=2025-01`;
+const REVIEW_ID = "01960000-0000-7000-8000-0000000000d1";
+const AUDIT_ID = "01960000-0000-7000-8000-0000000000e1";
+
+// Made-up people, each with a name, so that a label is no email address.
+const ODALYS: Actor = {
+  type: "staff",
+  id: "01960000-0000-7000-8000-0000000000f1",
+  label: "Odalys Brenner",
+};
+const TOBIN: Actor = {
+  type: "staff",
+  id: "01960000-0000-7000-8000-0000000000f2",
+  label: "Tobin Achterberg",
+};
+const THE_SYSTEM: Actor = { type: "system", id: null, label: null };
+const AN_AGENT: Actor = {
+  type: "agent",
+  id: "01960000-0000-7000-8000-0000000000f3",
+  label: null,
+};
+
+// A time late in its UTC day: for a reader east of UTC it is the next day
+// already.
+const LATE = "2026-12-02T23:59:59.999999Z";
+
+const YOU_RECONCILED =
+  "You reconciled this account. Another person records the review.";
+const CONFIRM_WORDS =
+  "Record that you reviewed this reconciliation? A review cannot be changed or taken back.";
+const MOVED =
+  "The account was reconciled again, or the books have moved. The page has been read again.";
+const NOT_KNOWN = "The result is not known. The page has been read again.";
+
+// A staff member of each role, each with an id of their own. The admin is
+// the one the file's answers name.
+const STAFF_IDS: Record<StaffUser["role"], string> = {
+  admin: ADMIN.id,
+  manager: "01960000-0000-7000-8000-000000000002",
+  accountant: "01960000-0000-7000-8000-000000000003",
+  read_only: "01960000-0000-7000-8000-000000000004",
+};
+
+function staff(role: StaffUser["role"]): StaffUser {
+  const email = `${role}@alder.example.com`;
+  return { ...ADMIN, id: STAFF_IDS[role], role, email, label: email };
+}
+
+/** That staff member as the one who reconciled. */
+function asActor(user: StaffUser): Actor {
+  return { type: "staff", id: user.id, label: user.label };
+}
+
+/** January of the file, reconciled by one actor, with no review but for
+ * what a test gives it. */
+function reconciledBy(by: Actor, given: Partial<Review> = {}): Reconciliation {
+  const answer = january();
+  answer.review = {
+    reconciliation_id: RECONCILIATION_ID,
+    reconciled_by: by,
+    reviewed_at: null,
+    reviewed_by: null,
+    reviewer_payments: null,
+    ...given,
+  };
+  return answer;
+}
+
+/** A review late in its UTC day, by one person, who made that many
+ * payments of the association dated in the month. */
+function reviewed(payments: number, by: Actor = TOBIN): Partial<Review> {
+  return { reviewed_at: LATE, reviewed_by: by, reviewer_payments: payments };
+}
+
+/** The page as a signed-in user sees it: the session the app fills is
+ * set, as it is before any page is drawn. */
+function renderAs(user: StaffUser | null, path = JANUARY) {
+  queryClient.setQueryData(SESSION_KEY, user);
+  return renderPage(path);
+}
+
+/** The page's three readings, and the command where a test answers it. */
+function stubReview(
+  reconciliation: () => Response,
+  command?: (request: Request) => Response | Promise<Response>,
+) {
+  return stubFetch({
+    [ACCOUNTS_ROUTE]: () => json(200, { items: ACCOUNTS }),
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [OPERATING_ROUTE]: reconciliation,
+    ...(command ? { [REVIEW_ROUTE]: command } : {}),
+  });
+}
+
+function carriedOut(): Response {
+  return json(200, {
+    outcome: "executed",
+    result: { review_id: REVIEW_ID },
+    audit_id: AUDIT_ID,
+  });
+}
+
+function refusal(status: number, code: string): Response {
+  return json(status, {
+    outcome: status === 403 ? "denied_permission" : "rejected_invalid",
+    error_code: code,
+    detail: code,
+    audit_id: AUDIT_ID,
+  });
+}
+
+/** The part of the sum's card that says who reviewed, or null. */
+function reviewPart(): HTMLElement | null {
+  return sumCard().querySelector<HTMLElement>("div.review");
+}
+
+/** What speaks to the person who is signed in, or null. */
+function reviewAction(): HTMLElement | null {
+  return sumCard().querySelector<HTMLElement>("div.review-action");
+}
+
+/** The elements an element holds, in order: each one's tag, its classes
+ * and its whole text. */
+function parts(of: Element | null | undefined): (string | null)[][] {
+  return Array.from(of?.children ?? []).map((part) => [
+    part.tagName,
+    part.className,
+    part.textContent,
+  ]);
+}
+
+function button(name: string): HTMLButtonElement {
+  return screen.getByRole("button", { name }) as HTMLButtonElement;
+}
+
+/** The bodies of the commands sent so far, in order. */
+function bodiesSent(calls: Request[]): Promise<unknown[]> {
+  return Promise.all(
+    calls
+      .filter((request) => request.method === "POST")
+      .map((request) => request.clone().json()),
+  );
+}
+
+// protects=R1-24: where a month is reconciled the page says who reconciled it, in a span of its own after the day: a staff member by the label the reading sent, as it came, the system and an agent in the words every page has for them; the pill "Reconciled" stays alone in its paragraph; and a month that is not reconciled, one that needs reconciling again and one with no statement show nobody and nothing of a review;
+// fails_when=the one who reconciled is missing, stands before the day or outside the paragraph, is worked out from the email address of the reconciliation's `by` and not taken from `review.reconciled_by`, is set as HTML, the system or an agent reads as an id or as nothing, a second pill stands in the paragraph, or a name, "Not reviewed" or a review is drawn under "Not reconciled", "Needs reconciling again" or "No statement for this month.";
+// no_claim=requests are stubbed; the label is the server's and is not held to any staff member; that the server sends a label and no address in `review` is held by the server's tests.
+test("who reconciled stands in a span of its own after the day, and only for a month that is reconciled", async () => {
+  const state = () => parts(sumCard().querySelector("p.reconciliation-state"));
+  const RECONCILED = ["SPAN", "pill green", "Reconciled"];
+  const ON = ["SPAN", "reconciled-on", "on Dec 1, 2026"];
+
+  // A staff member, by the label as it came: a name, and not the address
+  // the reconciliation's own `by` still holds.
+  expect(january().reconciliation?.by.email).toBe(ADMIN.email);
+  for (const [by, words] of [
+    [ODALYS, "by Odalys Brenner"],
+    [THE_SYSTEM, "by The system"],
+    [AN_AGENT, "by An agent"],
+    // A label is text, whatever it holds.
+    [{ ...ODALYS, label: "<b>Odalys</b> & co" }, "by <b>Odalys</b> & co"],
+  ] as const) {
+    stubReview(() => json(200, reconciledBy(by)));
+    const page = renderPage(JANUARY);
+    await screen.findByText("In balance");
+    expect(state(), words).toEqual([
+      RECONCILED,
+      ON,
+      ["SPAN", "reconciled-by", words],
+    ]);
+    expect(sumCard().querySelector(".reconciled-by *"), words).toBeNull();
+    expect(document.body.textContent, words).not.toContain(ADMIN.email);
+    expect(
+      sumCard().querySelectorAll(".reconciliation-state .pill"),
+    ).toHaveLength(1);
+    away(page);
+  }
+  expect(bankSource).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
+
+  // The two other states name nobody and show nothing of a review, though
+  // the answer holds the one who reconciled and a review: such a
+  // reconciliation does not count.
+  for (const text of ["Needs reconciling again", "Not reconciled"]) {
+    const answer = reconciledBy(ODALYS, reviewed(21));
+    if (text === "Not reconciled") {
+      answer.reconciliation = null;
+    } else if (answer.reconciliation) {
+      answer.reconciliation.current = false;
+    }
+    stubReview(() => json(200, answer));
+    const page = renderAs(staff("accountant"));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(
+      document.querySelector(".reconciled-by, .review, .review-action"),
+      text,
+    ).toBeNull();
+    expect(document.body.textContent, text).not.toMatch(
+      /Odalys|Tobin|Not reviewed|Reviewed by|The reviewer|review/i,
+    );
+    expect(screen.queryAllByRole("button"), text).toEqual([]);
+    away(page);
+  }
+
+  // A month with no statement is as it was.
+  const none = reconciledBy(ODALYS);
+  none.statement = null;
+  none.difference_cents = null;
+  none.reconciliation = null;
+  none.review = null;
+  stubReview(() => json(200, none));
+  renderAs(staff("accountant"));
+  expect(await screen.findByText("No statement for this month.")).toBeTruthy();
+  expect(document.querySelector(".reconciled-by, .review")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+// protects=R1-24: under the verdict, inside the sum's card, the page says "Not reviewed" in plain words, or who reviewed, by the label as it came, on the UTC day of the review in words, and how many payments of the association dated in the page's month the reviewer made, as a sentence with its noun;
+// fails_when="Not reviewed" has a pill's class or stands outside the sum's card or above the verdict, the reviewer is missing or an address, the day is as stored, is the reader's day and not the UTC day, or is written with a time, the sentence of the payments is missing, says "1 payments" or "0 payments", names another month than the page's, or stands beside "Not reviewed";
+// no_claim=requests are stubbed; the count is the server's and is not worked out here; the page is read in the zone of Kolkata, where a time late in a UTC day is the next day already.
+test("under the verdict the page says Not reviewed in plain words, or who reviewed, on which UTC day, with the reviewer's payments", async () => {
+  zoneForThisTest("Asia/Kolkata");
+
+  // No review: the words alone, in a paragraph with no pill's class.
+  stubReview(() => json(200, reconciledBy(THE_SYSTEM)));
+  const first = renderPage(JANUARY);
+  await screen.findByText("In balance");
+  expect(sumCard().querySelector(".sum-verdict")?.nextElementSibling).toBe(
+    reviewPart(),
+  );
+  expect(sumCard().lastElementChild).toBe(reviewPart());
+  expect(parts(reviewPart())).toEqual([["P", "review-line", "Not reviewed"]]);
+  expect(reviewPart()?.querySelector("[class*='pill']")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  away(first);
+
+  // A review: the reviewer, the UTC day, and the sentence of the payments
+  // in its three forms.
+  for (const [payments, made] of [
+    [21, "21 payments"],
+    [1, "1 payment"],
+    [0, "no payment"],
+  ] as const) {
+    stubReview(() => json(200, reconciledBy(THE_SYSTEM, reviewed(payments))));
+    const page = renderPage(JANUARY);
+    await screen.findByText("In balance");
+    expect(parts(reviewPart()), made).toEqual([
+      ["P", "review-line", "Reviewed by Tobin Achterberg on Dec 2, 2026"],
+      [
+        "P",
+        "review-payments",
+        `The reviewer made ${made} of this association dated in January 2025.`,
+      ],
+    ]);
+    expect(reviewPart()?.querySelector("[class*='pill']"), made).toBeNull();
+    // No day is left as stored, none is the reader's own, and no time of
+    // day is shown.
+    expect(document.body.textContent, made).not.toMatch(
+      /2026-12-0|Dec 3, 2026|23:59|\d:\d\d/,
+    );
+    expect(screen.queryByText("Not reviewed"), made).toBeNull();
+    away(page);
+  }
+
+  // The month of the sentence is the page's own.
+  const february = reconciledBy(THE_SYSTEM, reviewed(38));
+  february.period = period("2025-02", true);
+  stubReview(() => json(200, february));
+  renderPage(`${PAGE}?period=2025-02`);
+  await screen.findByText("In balance");
+  expect(reviewPart()?.querySelector(".review-payments")?.textContent).toBe(
+    "The reviewer made 38 payments of this association dated in February 2025.",
+  );
+});
+
+// protects=R1-24: the page asks the three things it asked and never who is signed in: it reads the session the app holds, so a page drawn with no session asks no fourth thing and offers no button, and one drawn with a session asks no more than one drawn without;
+// fails_when=the page asks `/api/me`, `/api/auth/csrf` or anything else beside the bank accounts, the periods and the reconciliation, with or without a session, or a page drawn with no session draws a button or the element that speaks to the person who is signed in;
+// no_claim=requests are stubbed, and a request with no route fails the reading it was made for; that the app fills the session before a page is drawn is the app's own test.
+test("the page asks its three readings and never who is signed in, and with no session it offers no button", async () => {
+  const READINGS = [
+    `GET /api/associations/${ASSOCIATION_ID}/bank-accounts`,
+    `GET /api/associations/${ASSOCIATION_ID}/periods`,
+    JANUARY_READING,
+  ];
+  // No session: the lines, and nothing to press.
+  const none = stubReview(() => json(200, reconciledBy(THE_SYSTEM)));
+  const first = renderPage(JANUARY);
+  expect(await screen.findByText("Not reviewed")).toBeTruthy();
+  expect(none.seenAll()).toEqual(READINGS);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(reviewAction()).toBeNull();
+  expect(parts(reviewPart())).toEqual([["P", "review-line", "Not reviewed"]]);
+  away(first);
+
+  // With a session the page asks the same three, and is offered the
+  // button.
+  const signedIn = stubReview(() => json(200, reconciledBy(THE_SYSTEM)));
+  renderAs(staff("accountant"));
+  expect(await screen.findByText("Not reviewed")).toBeTruthy();
+  expect(signedIn.seenAll()).toEqual(READINGS);
+  expect(button("Record my review")).toBeTruthy();
+});
+
+// protects=R1-25: the button "Record my review" is offered to an admin, a manager and an accountant who did not reconcile, whoever did, a person, the system or an agent; the person who reconciled reads that another person records the review, and has no button; a read-only member, nobody signed in and a reader of a reconciliation that is reviewed have neither; and what speaks to the person who is signed in stands in one element, the last of the review's part, which is not drawn where it would hold nothing;
+// fails_when=the button is offered to the person who reconciled, to a read-only member, with nobody signed in or beside a review, is not offered to one of the three roles, is not offered where an agent that holds the person's own id reconciled, the sentence for the person who reconciled is missing or is shown to another person, the sentence or the button stands outside `div.review-action`, that element is not the last of `div.review`, or it is drawn empty;
+// no_claim=requests are stubbed; the server decides who may review, and the page only chooses who is offered the button; a person whose role is read-only and who reconciled under an earlier role is shown nothing.
+test("the button is offered to the three roles that did not reconcile, the sentence to the person who did, and nothing to anyone else", async () => {
+  // Each of the three roles, with a person, the system and an agent as
+  // the one who reconciled.
+  for (const [role, by] of [
+    ["admin", ODALYS],
+    ["manager", THE_SYSTEM],
+    ["accountant", AN_AGENT],
+    // An agent's id is no person's, whatever it equals.
+    ["accountant", { ...AN_AGENT, id: STAFF_IDS.accountant }],
+  ] as const) {
+    stubReview(() => json(200, reconciledBy(by)));
+    const page = renderAs(staff(role));
+    await screen.findByText("In balance");
+    expect(reviewPart()?.lastElementChild, role).toBe(reviewAction());
+    expect(parts(reviewAction()), role).toEqual([
+      ["BUTTON", "", "Record my review"],
+    ]);
+    expect(
+      screen.getAllByRole("button").map((each) => each.textContent),
+      role,
+    ).toEqual(["Record my review"]);
+    expect(document.body.textContent, role).not.toContain(YOU_RECONCILED);
+    away(page);
+  }
+
+  // The person who reconciled: the sentence, and no button.
+  for (const role of ["admin", "accountant"] as const) {
+    stubReview(() => json(200, reconciledBy(asActor(staff(role)))));
+    const page = renderAs(staff(role));
+    await screen.findByText("In balance");
+    expect(reviewPart()?.lastElementChild, role).toBe(reviewAction());
+    expect(parts(reviewAction()), role).toEqual([["P", "", YOU_RECONCILED]]);
+    expect(screen.queryAllByRole("button"), role).toEqual([]);
+    expect(screen.queryByRole("alert"), role).toBeNull();
+    away(page);
+  }
+
+  // A read-only member and nobody signed in: the lines, and nothing that
+  // speaks to them.
+  for (const user of [staff("read_only"), null]) {
+    stubReview(() => json(200, reconciledBy(ODALYS)));
+    const page = renderAs(user);
+    await screen.findByText("In balance");
+    expect(parts(reviewPart()), user?.role).toEqual([
+      ["P", "review-line", "Not reviewed"],
+    ]);
+    expect(reviewAction(), user?.role).toBeNull();
+    expect(screen.queryAllByRole("button"), user?.role).toEqual([]);
+    away(page);
+  }
+
+  // A review is there: no button for anyone, the person who reconciled
+  // reads no sentence, and the element is not drawn.
+  for (const user of [staff("admin"), staff("accountant")]) {
+    stubReview(() =>
+      json(200, reconciledBy(asActor(staff("accountant")), reviewed(21))),
+    );
+    const page = renderAs(user);
+    await screen.findByText("In balance");
+    expect(
+      parts(reviewPart()).map((part) => part[1]),
+      user.role,
+    ).toEqual(["review-line", "review-payments"]);
+    expect(reviewAction(), user.role).toBeNull();
+    expect(screen.queryAllByRole("button"), user.role).toEqual([]);
+    expect(document.body.textContent, user.role).not.toContain(YOU_RECONCILED);
+    away(page);
+  }
+});
+
+// protects=R1-25: nothing is recorded by one press: the button opens a confirmation in its place, with the keyboard's place on "Record review"; Cancel sends nothing and puts the keyboard's place back on the button; "Record review" sends the one command, with the reconciliation the answer named and nothing else; while it sends both buttons are disabled; and when it is carried out the reconciliation is asked again and one line says "Review recorded.", as a status and no alert;
+// fails_when=the first press sends the command, the confirmation is not drawn or the button stays beside it, the keyboard's place is elsewhere after the press or after Cancel, Cancel sends anything, the command is sent to another address, with another reconciliation, with another name in its payload or with no key, a button can be pressed while the command is on its way, the reconciliation is not asked again, the line is missing or is an alert, or the confirmation, the button or the line stands outside `div.review-action`;
+// no_claim=requests are stubbed: the answer after the command is the stub's, with the review in it; the key is held to be a text, and that a second press of the same review sends the same key is held by the test of the six answers.
+test("a press opens a confirmation, Cancel sends nothing, and Record review sends the one command and reads the page again", async () => {
+  const accountant = staff("accountant");
+  let held = reconciledBy(THE_SYSTEM);
+  let answerCommand: ((response: Response) => void) | undefined;
+  const { seen, calls } = stubReview(
+    () => json(200, held),
+    () =>
+      new Promise<Response>((resolve) => {
+        answerCommand = resolve;
+      }),
+  );
+  renderAs(accountant);
+  await screen.findByText("In balance");
+  const before = seen();
+  expect(before).toHaveLength(3);
+
+  // One press: nothing is sent, and the confirmation stands in the
+  // button's place, with the keyboard's place on "Record review".
+  await userEvent.click(button("Record my review"));
+  expect(seen()).toEqual(before);
+  expect(screen.queryByRole("button", { name: "Record my review" })).toBeNull();
+  expect(reviewPart()?.lastElementChild).toBe(reviewAction());
+  expect(parts(reviewAction())).toEqual([
+    ["DIV", "review-confirm", `${CONFIRM_WORDS}Record reviewCancel`],
+  ]);
+  expect(parts(reviewAction()?.querySelector(".review-confirm"))).toEqual([
+    ["P", "", CONFIRM_WORDS],
+    ["BUTTON", "primary", "Record review"],
+    ["BUTTON", "", "Cancel"],
+  ]);
+  expect(document.activeElement).toBe(button("Record review"));
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  // Cancel: nothing is sent, the button is back, and the keyboard's place
+  // is on it.
+  await userEvent.click(button("Cancel"));
+  expect(seen()).toEqual(before);
+  expect(document.querySelector(".review-confirm")).toBeNull();
+  expect(parts(reviewAction())).toEqual([["BUTTON", "", "Record my review"]]);
+  expect(document.activeElement).toBe(button("Record my review"));
+
+  // Pressed again and confirmed: the one command, and while it is on its
+  // way neither button can be pressed.
+  await userEvent.click(button("Record my review"));
+  await userEvent.click(button("Record review"));
+  await vi.waitFor(() => expect(answerCommand).toBeDefined());
+  expect(seen()).toEqual([...before, REVIEW_ROUTE]);
+  expect(button("Record review").disabled).toBe(true);
+  expect(button("Cancel").disabled).toBe(true);
+  await userEvent.click(button("Record review"));
+  await userEvent.click(button("Cancel"));
+  expect(seen()).toEqual([...before, REVIEW_ROUTE]);
+  expect(document.querySelector(".review-confirm")).not.toBeNull();
+
+  // Carried out: the reconciliation is asked again, and holds the review.
+  held = reconciledBy(THE_SYSTEM, reviewed(21, asActor(accountant)));
+  answerCommand?.(carriedOut());
+  const line = await screen.findByText("Review recorded.");
+  expect(line.getAttribute("role")).toBe("status");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(seen()).toEqual([...before, REVIEW_ROUTE, JANUARY_READING]);
+  const bodies = await bodiesSent(calls);
+  expect(bodies).toEqual([
+    {
+      idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      payload: { reconciliation_id: RECONCILIATION_ID },
+    },
+  ]);
+  // The key is the one of the user, the command and that reconciliation:
+  // the page made it for exactly that payload, so asking for it again
+  // gives the same one. A key made for no reconciliation, or for
+  // another's, is not it.
+  expect((bodies[0] as { idempotency_key: string }).idempotency_key).toBe(
+    keyFor(
+      {
+        userId: accountant.id,
+        command: "review_bank_reconciliation",
+        rowId: RECONCILIATION_ID,
+      },
+      { reconciliation_id: RECONCILIATION_ID },
+    ),
+  );
+  expect(parts(reviewPart())).toEqual([
+    [
+      "P",
+      "review-line",
+      "Reviewed by accountant@alder.example.com on Dec 2, 2026",
+    ],
+    [
+      "P",
+      "review-payments",
+      "The reviewer made 21 payments of this association dated in January 2025.",
+    ],
+    ["DIV", "review-action", "Review recorded."],
+  ]);
+  expect(parts(reviewAction())).toEqual([["P", "", "Review recorded."]]);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+// protects=R1-25: a review that was not recorded closes the confirmation and says why in one line, as an alert, in the words of each answer: a 403, `same_person`, `already_reviewed`, `superseded` and `not_current`, any other refusal, and no answer; after every answer but a 403 the reconciliation is read again; a second press of the same review goes out under the same key; and no answer says that anything that waits has changed;
+// fails_when=an answer shows another answer's words or none, the line is no alert or stands outside `div.review-action`, the confirmation stays open, "Review recorded." is shown for a review that was not, the reconciliation is read again after a 403 or is not read again after another answer, a gateway's answer with no code is taken for a refusal, a second press of the same review sends another key, or the key of the shell's count or of the header is invalidated;
+// no_claim=requests are stubbed; no shell is drawn here, so an invalidated key would ask nothing: the next test draws the shell; the words are the page's and are not the server's `detail`.
+test("each answer that is not a review says why, as an alert, and all but a 403 read the page again", async () => {
+  const stillWaits = () => [
+    queryClient.getQueryState(WAITING_KEY)?.isInvalidated,
+    queryClient.getQueryState(associationHeaderKey(ASSOCIATION_ID))
+      ?.isInvalidated,
+  ];
+  const cases: {
+    name: string;
+    command: () => Response;
+    words: string;
+    readAgain: boolean;
+    // What the reconciliation holds once it is read again, where that is
+    // another answer.
+    after?: Reconciliation;
+  }[] = [
+    {
+      name: "403",
+      command: () => refusal(403, "forbidden"),
+      words: "Your role cannot do this.",
+      readAgain: false,
+    },
+    {
+      name: "same_person",
+      command: () => refusal(409, "same_person"),
+      words: YOU_RECONCILED,
+      readAgain: true,
+    },
+    {
+      name: "already_reviewed",
+      command: () => refusal(409, "already_reviewed"),
+      words: "This reconciliation is already reviewed.",
+      readAgain: true,
+      after: reconciledBy(THE_SYSTEM, reviewed(3, ODALYS)),
+    },
+    {
+      name: "superseded",
+      command: () => refusal(409, "superseded"),
+      words: MOVED,
+      readAgain: true,
+    },
+    {
+      name: "not_current",
+      command: () => refusal(409, "not_current"),
+      words: MOVED,
+      readAgain: true,
+    },
+    {
+      name: "not_found",
+      command: () => refusal(404, "not_found"),
+      words: "Could not record the review. Try again.",
+      readAgain: true,
+    },
+    {
+      name: "validation_error",
+      command: () => refusal(422, "validation_error"),
+      words: "Could not record the review. Try again.",
+      readAgain: true,
+    },
+    {
+      name: "a call that failed",
+      command: () =>
+        json(500, {
+          outcome: "failed",
+          error_code: "internal_error",
+          detail: "internal error",
+          audit_id: AUDIT_ID,
+        }),
+      words: "Could not record the review. Try again.",
+      readAgain: true,
+    },
+    {
+      name: "no answer",
+      command: () => {
+        throw new TypeError("Failed to fetch");
+      },
+      words: NOT_KNOWN,
+      readAgain: true,
+    },
+    {
+      name: "a gateway's answer",
+      command: () => new Response("Bad gateway", { status: 502 }),
+      words: NOT_KNOWN,
+      readAgain: true,
+    },
+  ];
+  for (const each of cases) {
+    let held = reconciledBy(THE_SYSTEM);
+    const { seen, calls } = stubReview(() => json(200, held), each.command);
+    queryClient.setQueryData(WAITING_KEY, {
+      work: 3,
+      invoice_emails: 0,
+      questionnaires: 0,
+    });
+    queryClient.setQueryData(associationHeaderKey(ASSOCIATION_ID), null);
+    const page = renderAs(staff("accountant"));
+    await screen.findByText("In balance");
+    await userEvent.click(button("Record my review"));
+    if (each.after) {
+      held = each.after;
+    }
+    await userEvent.click(button("Record review"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent, each.name).toBe(each.words);
+    expect(alert.parentElement, each.name).toBe(reviewAction());
+    expect(reviewPart()?.lastElementChild, each.name).toBe(reviewAction());
+    expect(screen.getAllByRole("alert"), each.name).toHaveLength(1);
+    expect(document.querySelector(".review-confirm"), each.name).toBeNull();
+    expect(screen.queryByText("Review recorded."), each.name).toBeNull();
+    expect(
+      seen().filter((request) => request.startsWith("POST")),
+      each.name,
+    ).toEqual([REVIEW_ROUTE]);
+    expect(
+      seen().filter((request) => request === JANUARY_READING),
+      each.name,
+    ).toHaveLength(each.readAgain ? 2 : 1);
+    expect(stillWaits(), each.name).toEqual([false, false]);
+
+    if (each.after) {
+      // Somebody else's review is there now: the line of it, the alert,
+      // and no button.
+      expect(parts(reviewPart()), each.name).toEqual([
+        ["P", "review-line", "Reviewed by Odalys Brenner on Dec 2, 2026"],
+        [
+          "P",
+          "review-payments",
+          "The reviewer made 3 payments of this association dated in January 2025.",
+        ],
+        ["DIV", "review-action", each.words],
+      ]);
+      expect(screen.queryAllByRole("button"), each.name).toEqual([]);
+    } else {
+      // The button is back before the line, with the keyboard's place on
+      // it, and a second press of the same review goes out under the key
+      // the first had.
+      expect(parts(reviewAction()), each.name).toEqual([
+        ["BUTTON", "", "Record my review"],
+        ["P", "error", each.words],
+      ]);
+      expect(document.activeElement, each.name).toBe(
+        button("Record my review"),
+      );
+      await userEvent.click(button("Record my review"));
+      expect(screen.queryByRole("alert"), each.name).toBeNull();
+      await userEvent.click(button("Record review"));
+      expect((await screen.findByRole("alert")).textContent, each.name).toBe(
+        each.words,
+      );
+      const bodies = (await bodiesSent(calls)) as {
+        idempotency_key: string;
+      }[];
+      expect(bodies, each.name).toHaveLength(2);
+      expect(bodies[1], each.name).toEqual(bodies[0]);
+      expect(bodies[0]?.idempotency_key, each.name).toMatch(/^[0-9a-f-]{36}$/);
+      expect(stillWaits(), each.name).toEqual([false, false]);
+    }
+    away(page);
+  }
+});
+
+// protects=R1-25: where the command has no answer and the reading after it fails too, the page shows its own failure in the place of its content, as it did for any reading in error, and nothing of the review;
+// fails_when=the page then shows "The result is not known." or any line of the review, keeps the sum or the button, or shows no way to read again;
+// no_claim=requests are stubbed: the command's request fails, and the reconciliation answers 500 when it is asked again.
+test("where the reading after no answer fails too, the page shows its own failure and nothing of the review", async () => {
+  let asked = 0;
+  const { seen } = stubReview(
+    () => {
+      asked += 1;
+      return asked === 1
+        ? json(200, reconciledBy(THE_SYSTEM))
+        : json(500, { detail: "figure too large" });
+    },
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+  );
+  renderAs(staff("accountant"));
+  await screen.findByText("In balance");
+  await userEvent.click(button("Record my review"));
+  await userEvent.click(button("Record review"));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe(
+    "Could not load the reconciliation. Try again",
+  );
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual(
+    ["Try again"],
+  );
+  expect(
+    document.querySelector(".review, .review-action, .review-confirm"),
+  ).toBeNull();
+  expect(document.body.textContent).not.toMatch(
+    /The result is not known|Not reviewed|Review recorded|Record my review/,
+  );
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(seen().slice(3)).toEqual([REVIEW_ROUTE, JANUARY_READING]);
+});
+
+// protects=R1-31: a review changes nothing that waits and closes no month: after one is recorded from the page, inside the app's shell, the count beside the side links is not asked again and the header's reading is not asked again, and neither of their keys is invalidated;
+// fails_when=after a review the page invalidates `WAITING_KEY` or the header's key, so that `GET /api/work/waiting` or the header's reading is asked a second time;
+// no_claim=requests are stubbed; the app is drawn whole, signed in as an accountant, so the shell asks its count once and the header its reading once, when they are drawn.
+test("a review that was recorded asks neither the shell's count nor the header again", async () => {
+  const accountant = staff("accountant");
+  let held = reconciledBy(THE_SYSTEM);
+  const { seenAll } = stubFetch({
+    "GET /api/auth/csrf": () => noContent(),
+    "GET /api/me": () => json(200, accountant),
+    "GET /api/work/waiting": () =>
+      json(200, { work: 3, invoice_emails: 1, questionnaires: 2 }),
+    [HEADER_ROUTE]: () =>
+      json(200, {
+        id: ASSOCIATION_ID,
+        name: "Abbott Townhomes",
+        kind: "townhome",
+        unit_count: 84,
+        closed_through: "2025-02",
+        open_from: "2025-03",
+      }),
+    [ACCOUNTS_ROUTE]: () => json(200, { items: ACCOUNTS }),
+    [PERIODS_ROUTE]: () => json(200, { items: PERIODS }),
+    [OPERATING_ROUTE]: () => json(200, held),
+    [REVIEW_ROUTE]: () => {
+      held = reconciledBy(THE_SYSTEM, reviewed(0, asActor(accountant)));
+      return carriedOut();
+    },
+  });
+  renderAt(JANUARY, <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByText("In balance");
+  // The header has its reading, and the shell its count.
+  expect(
+    await within(
+      screen.getByRole("region", { name: "Association in view" }),
+    ).findByRole("heading", { name: "Abbott Townhomes" }),
+  ).toBeTruthy();
+  const asked = (request: string) =>
+    seenAll().filter((each) => each === request);
+  await vi.waitFor(() =>
+    expect(asked("GET /api/work/waiting")).toHaveLength(1),
+  );
+  expect(asked(HEADER_ROUTE)).toHaveLength(1);
+
+  await userEvent.click(
+    within(main).getByRole("button", { name: "Record my review" }),
+  );
+  await userEvent.click(
+    within(main).getByRole("button", { name: "Record review" }),
+  );
+  expect(await within(main).findByText("Review recorded.")).toBeTruthy();
+  expect(
+    within(main).getByText(
+      "The reviewer made no payment of this association dated in January 2025.",
+    ),
+  ).toBeTruthy();
+
+  // The command and the page's own reading, and nothing of what waits or
+  // of the header.
+  expect(asked(REVIEW_ROUTE)).toHaveLength(1);
+  expect(asked(JANUARY_READING)).toHaveLength(2);
+  expect(asked("GET /api/work/waiting")).toHaveLength(1);
+  expect(asked(HEADER_ROUTE)).toHaveLength(1);
+  expect(queryClient.getQueryState(WAITING_KEY)?.isInvalidated).toBe(false);
+  expect(
+    queryClient.getQueryState(associationHeaderKey(ASSOCIATION_ID))
+      ?.isInvalidated,
+  ).toBe(false);
 });

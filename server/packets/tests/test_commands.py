@@ -122,8 +122,9 @@ def _reconciliations(
 ) -> list[dict[str, Any]]:
     """What a packet's `bank_accounts` must be, read from the two bank
     endpoints: each account of the bank accounts endpoint, in its order,
-    with the reconciliation endpoint's answer for the month less the three
-    keys a packet leaves out."""
+    with the reconciliation endpoint's answer for the month less the four
+    keys a packet leaves out: the association, the month, the statement's
+    lines and `review`, which is no part of what a packet saves."""
     listed = client.get(f"/api/associations/{association_id}/bank-accounts")
     assert listed.status_code == 200, listed.content
     items = []
@@ -133,7 +134,12 @@ def _reconciliations(
         )
         assert answered.status_code == 200, answered.content
         body = answered.json()
-        del body["association"], body["period"], body["statement"]["lines"]
+        del (
+            body["association"],
+            body["period"],
+            body["statement"]["lines"],
+            body["review"],
+        )
         items.append({**body, "account": account["account"], "fund": account["fund"]})
     return items
 

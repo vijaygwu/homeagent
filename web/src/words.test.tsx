@@ -113,10 +113,46 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 56 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 60 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(56);
+  expect(COMMAND_NAMES).toHaveLength(60);
+  // The four commands of who checked and what was sent
+  // (docs/specs/r1-who-checked-and-what-was-sent.md, R1-32), each with
+  // its two phrases written out: a proposal, a trail entry and an audit
+  // entry of each is held to them below.
+  const signoffs = (
+    [
+      [
+        "record_answer_sheet_sent",
+        "Record an answer sheet sent",
+        "Recorded an answer sheet sent",
+      ],
+      [
+        "record_packet_given",
+        "Record a packet given to the board",
+        "Recorded a packet given to the board",
+      ],
+      [
+        "record_packet_ratified",
+        "Record a board's ratification",
+        "Recorded a board's ratification",
+      ],
+      [
+        "review_bank_reconciliation",
+        "Review a bank reconciliation",
+        "Reviewed a bank reconciliation",
+      ],
+    ] as const
+  ).map(([name, proposed, done]) => ({
+    place: COMMAND_NAMES.indexOf(name),
+    name,
+    proposed,
+    done,
+  }));
+  for (const { place, name } of signoffs) {
+    expect(place, name).toBeGreaterThanOrEqual(0);
+  }
 
   // Work, with a proposal of every command.
   const queue: Schemas["QueueOut"] = {
@@ -165,7 +201,15 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(56);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(60);
+  // A proposal of each of the four reads as its phrase for a thing asked
+  // for.
+  for (const { place, name, proposed } of signoffs) {
+    expect(
+      main.querySelectorAll("th.work-what")[place]?.textContent,
+      name,
+    ).toBe(proposed);
+  }
   // The command that gives a bill its due day among them, by its phrase.
   const dueDay = COMMAND_NAMES.indexOf("record_vendor_bill_due_day");
   expect(dueDay).toBeGreaterThanOrEqual(0);
@@ -211,7 +255,14 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(56);
+  expect(trail).toHaveLength(60);
+  // A trail entry of each of the four reads as one of its two phrases, by
+  // how the call ended.
+  for (const { place, name, proposed, done } of signoffs) {
+    expect(trail[place]?.children[2]?.textContent, name).toBe(
+      OUTCOMES[place % OUTCOMES.length] === "executed" ? done : proposed,
+    );
+  }
   expect(trail.map((row) => row.children[2]?.textContent)).toEqual(
     COMMAND_NAMES.map(
       (name, place) =>
@@ -263,7 +314,23 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(112);
+  expect(rows).toHaveLength(120);
+  // An audit entry of each of the four, carried out and failed: its two
+  // phrases, each with the name as stored under it.
+  for (const { place, name, proposed, done } of signoffs) {
+    expect(
+      rows
+        .slice(place * 2, place * 2 + 2)
+        .map((row) => [
+          row.querySelector("span.command-phrase")?.textContent,
+          row.querySelector("span.command-name")?.textContent,
+        ]),
+      name,
+    ).toEqual([
+      [done, name],
+      [proposed, name],
+    ]);
+  }
   // Under each phrase stands the name as stored, in its own element.
   expect(
     rows.map((row) => [
@@ -276,7 +343,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(112);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(120);
   // An entry of the command that gives a bill its due day, carried out
   // and failed: its two phrases, each with the name as stored under it.
   expect(
@@ -292,7 +359,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   ]);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 57 + 1);
+  expect(main.querySelectorAll("option").length).toBe(8 + 61 + 1);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -611,6 +678,31 @@ const FINALIZED: Schemas["QuestionnaireDetailOut"] = {
             heading: "Pets",
           },
         ],
+      },
+    ],
+    // The preparer's block and the record that the sheet was sent
+    // (docs/specs/r1-who-checked-and-what-was-sent.md). The record that
+    // stands was recorded at a time early in a UTC day and the earlier
+    // one late in one: a page that took either day through a calendar
+    // object would move it for one of the two readers. Neither text a
+    // person typed holds a digit.
+    company_name: "Alder Management",
+    deliveries: [
+      {
+        id: id(24),
+        sent_on: "2026-11-30",
+        method: "email",
+        sent_to: "Larkmoor Home Loans",
+        recorded_by: { type: "staff", id: ADMIN.id, label: EMAIL },
+        recorded_at: EARLY,
+      },
+      {
+        id: id(25),
+        sent_on: "2026-11-28",
+        method: "mail",
+        sent_to: "The lender's office",
+        recorded_by: { type: "staff", id: ADMIN.id, label: EMAIL },
+        recorded_at: LATE,
       },
     ],
   },
@@ -977,6 +1069,17 @@ const RECONCILED: Schemas["ReconciliationOut"] = {
     reconciled_at: EARLY,
     by: { type: "staff", id: ADMIN.id, email: ADMIN.email },
     current: true,
+  },
+  // Who checked (docs/specs/r1-who-checked-and-what-was-sent.md): the
+  // admin reconciled, and a second person reviewed that, at the same time
+  // early in a UTC day: the Bank page takes the review's day with `utcDay`
+  // too, so no reader sees another.
+  review: {
+    reconciliation_id: id(4),
+    reconciled_by: { type: "staff", id: ADMIN.id, label: ADMIN.label },
+    reviewed_at: EARLY,
+    reviewed_by: { type: "staff", id: id(5), label: EMAIL },
+    reviewer_payments: 3,
   },
 };
 const OWNERS_BY_AGE: Schemas["ReceivablesAgingOut"] = (() => {
@@ -1475,6 +1578,15 @@ const PAGES: Page[] = [
       "Mar 1, 2025",
       `Finalized Nov 27, 2026 by ${EMAIL}`,
       "Figures as of Jan 31, 2025",
+      // The preparer's block: the UTC day of a time that is Nov 28 in
+      // Kolkata.
+      "Completed on Nov 27, 2026",
+      // The record that stands, recorded at a time that is Nov 30 in Los
+      // Angeles, and the earlier one, at a time that is Nov 28 in Kolkata.
+      "Nov 30, 2026",
+      "By email, to Larkmoor Home Loans",
+      `Recorded by ${EMAIL} on Dec 1, 2026`,
+      `Earlier record: Nov 28, 2026 · By mail, to The lender's office · Recorded by ${EMAIL} on Nov 27, 2026`,
     ],
     times: 0,
   },
@@ -1496,6 +1608,10 @@ const PAGES: Page[] = [
               first_day: "2025-02-01",
               last_day: "2025-02-28",
             },
+            // Nobody recorded anything of February's packet
+            // (docs/specs/r1-who-checked-and-what-was-sent.md).
+            deliveries: [],
+            ratifications: [],
           },
           {
             id: id(82),
@@ -1508,6 +1624,36 @@ const PAGES: Page[] = [
               first_day: "2025-01-01",
               last_day: "2025-01-31",
             },
+            // January's was recorded as given twice and as ratified once.
+            // The record that stands was recorded at a time early in a
+            // UTC day and the earlier one late in one, and no text a
+            // person typed holds a digit.
+            deliveries: [
+              {
+                id: id(83),
+                given_on: "2026-11-30",
+                method: "meeting",
+                given_to: "The five directors",
+                recorded_by: { type: "staff", id: ADMIN.id, label: EMAIL },
+                recorded_at: EARLY,
+              },
+              {
+                id: id(84),
+                given_on: "2026-11-28",
+                method: "email",
+                given_to: "The board",
+                recorded_by: { type: "staff", id: ADMIN.id, label: EMAIL },
+                recorded_at: LATE,
+              },
+            ],
+            ratifications: [
+              {
+                id: id(85),
+                ratified_on: "2026-12-10",
+                recorded_by: { type: "staff", id: ADMIN.id, label: EMAIL },
+                recorded_at: EARLY,
+              },
+            ],
           },
         ],
         // A drafted report of January waits for a decision: the page
@@ -1542,6 +1688,14 @@ const PAGES: Page[] = [
       "January 2025",
       "Nov 27, 2026",
       "Latest packet: February 2025, version 1",
+      // What was recorded of January's packet: the record that stands,
+      // recorded at a time that is Nov 30 in Los Angeles; the earlier one,
+      // at a time that is Nov 28 in Kolkata; and the ratification.
+      "Nov 30, 2026",
+      "At a meeting, to The five directors",
+      `Recorded by ${EMAIL} on Dec 1, 2026`,
+      `Earlier record: Nov 28, 2026 · By email, to The board · Recorded by ${EMAIL} on Nov 27, 2026`,
+      "Dec 10, 2026",
     ],
     times: 0,
   },
@@ -1786,6 +1940,10 @@ const PAGES: Page[] = [
       "As of February 28, 2025",
       // The UTC day of a time that is Nov 30 in Los Angeles.
       "on Dec 1, 2026",
+      // The review's day, the UTC day of that same time, and the month of
+      // the reviewer's payments.
+      `Reviewed by ${EMAIL} on Dec 1, 2026`,
+      "dated in February 2025.",
       "Feb 11, 2025",
       "Feb 24, 2025",
       "Feb 27, 2025",

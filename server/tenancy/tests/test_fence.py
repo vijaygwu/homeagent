@@ -31,7 +31,7 @@ FENCED_TABLES = {
     "board_seat": ("company_id", 2),
     "vendor": ("company_id", 1),
     "staff_assignment": ("company_id", 2),
-    # Child 2. The fixture runs 53 commands per company: each leaves a stored
+    # Child 2. The fixture runs 57 commands per company: each leaves a stored
     # result and an audit entry, and the bootstrap call adds one more entry.
     # M3 piece 1 added the 36th command, `invite_owner`, and one more entry:
     # the owner's password is set outside the action layer, by
@@ -65,12 +65,20 @@ FENCED_TABLES = {
     # `record_vendor_bill_due_day` for the first association's one bill,
     # with a stored result and an audit entry. `main` had 52 and 54 before
     # it.
+    # Who checked and what was sent added the 54th to the 57th, the
+    # fixture's last: `review_bank_reconciliation` for the reconciliation
+    # of the second association's one statement, which the system actor
+    # now makes where the admin made it, `record_packet_given` and
+    # `record_packet_ratified` for the fixture's packet and
+    # `record_answer_sheet_sent` for its answer sheet, each with a stored
+    # result and an audit entry. `main` had 53 and 55 before them. The
+    # fixture gained no staff member.
     "agent": ("company_id", 1),
     "autonomy_setting": ("company_id", 1),
     "spend_cap": ("company_id", 1),
     "proposal": ("company_id", 1),
-    "command_result": ("company_id", 53),
-    "audit_entry": ("company_id", 55),
+    "command_result": ("company_id", 57),
+    "audit_entry": ("company_id", 59),
     # M1 child 2. Three of those commands are the ledger's: set_up_ledger on
     # the first association (2 funds, 26 accounts, 12 periods and an opening
     # entry of 4 lines), one general entry of 2 lines, and its reversal.
@@ -171,6 +179,14 @@ FENCED_TABLES = {
     # The due days. One more command, the fixture's last: the admin gives
     # the first association's one bill a due day.
     "vendor_bill_due_day": ("company_id", 1),
+    # Who checked and what was sent. Four more commands, the fixture's
+    # last: the admin reviews the reconciliation the system made, records
+    # that the fixture's packet was given to the board and that its review
+    # was ratified, and records that the fixture's answer sheet was sent.
+    "reconciliation_review": ("company_id", 1),
+    "packet_delivery": ("company_id", 1),
+    "packet_ratification": ("company_id", 1),
+    "answer_sheet_delivery": ("company_id", 1),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -300,6 +316,17 @@ SAME_COMPANY_REFERENCES = {
     # association and its bill.
     ("vendor_bill_due_day", "association_id", "association"),
     ("vendor_bill_due_day", "bill_id", "vendor_bill"),
+    # Who checked and what was sent: the two references each of the four
+    # tables makes, to what the record is of and to the person who
+    # recorded it.
+    ("reconciliation_review", "reconciliation_id", "bank_reconciliation"),
+    ("reconciliation_review", "reviewed_by_id", "staff_user"),
+    ("packet_delivery", "packet_id", "board_packet"),
+    ("packet_delivery", "recorded_by_id", "staff_user"),
+    ("packet_ratification", "packet_id", "board_packet"),
+    ("packet_ratification", "recorded_by_id", "staff_user"),
+    ("answer_sheet_delivery", "answer_sheet_id", "questionnaire_answer_sheet"),
+    ("answer_sheet_delivery", "recorded_by_id", "staff_user"),
 }
 
 

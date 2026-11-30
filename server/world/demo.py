@@ -3,8 +3,9 @@
 and one board packet, then two lender questionnaires, then two drafted
 board reports, then a month of a third association that waits at the close
 desk, then what is on file for every vendor, then one lender questionnaire
-with a return-by day and a contact, then the names of its staff, and how a
-load on a new disk finds its company again.
+with a return-by day and a contact, then the names of its staff, then a
+packet recorded as given and ratified and a reconciliation as reviewed,
+and how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -45,6 +46,14 @@ the world, a made-up name for each staff member but the read-only one,
 which fails unless the file is the pinned one, and each name is set with
 `set_staff_name` as the system actor. The staff are still made with no
 name, by the loader's step, as they were.
+And after them two commands of who checked and what was sent
+(docs/specs/r1-who-checked-and-what-was-sent.md), each as the manager the
+world assigns the first association, and never as the system actor: the
+board packet of its February, version 1, is recorded as given to the
+board, by email, and its review as ratified, each on the UTC day the
+packet was made; and the reconciliation of its operating account for
+February is recorded as reviewed. The reserve account's is left with no
+review. Nothing is sent to anyone, and neither posts into any books.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -57,7 +66,9 @@ replays, the adoptions of the budgets, the opening and the closing of the
 year, the making of the packet, the recording of the documents and of the
 vendors' records, the setting of the staff's names and the taking in of
 the questionnaires is a replay, whatever a visitor has recorded for a
-vendor or called a staff member since, and a questionnaire that has
+vendor or called a staff member since, and a packet that has a delivery
+or a ratification and a reconciliation that has a review, the demo's own
+or a visitor's, are sent nothing more, and a questionnaire that has
 a draft or an answer sheet is not drafted again, whatever a visitor has
 done with it; and a month that has a draft of its report is left as it is,
 as is one a visitor has made a packet of; and a month whose prepared steps
@@ -266,6 +277,16 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # system actor. A name a visitor has changed since is left as it is.
     DemoStep("build_staff_names"),
     DemoStep("load_staff_names", report=STAFF_NAMES_REPORT_FILE),
+    # Who checked and what was sent, each as the manager the world assigns
+    # the first association, after the staff are named: the packet of its
+    # February, version 1, is recorded as given to the board and its
+    # review as ratified, on the UTC day the packet was made; and the
+    # reconciliation of its operating account for February is recorded as
+    # reviewed, while the reserve account's is left with no review. A
+    # record that is there, the demo's own or a visitor's, is sent nothing
+    # more.
+    _month("seed_packet_signoffs", ASSOCIATION, "2025-02"),
+    _month("seed_reconciliation_review", ASSOCIATION, "2025-02"),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

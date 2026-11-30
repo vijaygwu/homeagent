@@ -54,6 +54,8 @@ from ledger.status import (
     reconciliation_is_current,
 )
 from ledger.types import Month
+from signoffs import reading as signoffs_reading
+from signoffs.reading import ReconciliationReviewOut
 from tenancy.api import decode_cursor, encode_cursor
 from vendors import settings as vendor_settings
 from vendors import standing
@@ -1004,6 +1006,11 @@ class ReconciliationOut(Schema):
     difference_cents: int | None
     # The latest reconciliation of the statement, or null.
     reconciliation: ReconciliationStateOut | None
+    # Who made the statement's latest reconciliation and who reviewed that
+    # (docs/specs/r1-who-checked-and-what-was-sent.md), or null: where the
+    # statement has no reconciliation, and where the month has no
+    # statement. The endpoint sets it, outside what a board packet stores.
+    review: ReconciliationReviewOut | None
 
 
 @dataclass(frozen=True)
@@ -1017,6 +1024,9 @@ class StoredReconciliation:
     # (statement closing, ledger balance, deposits in transit, outstanding
     # payments), as stored.
     figures: tuple[int, int, int, int]
+    # The reconciliation's own id: what a review names. A last name with a
+    # default, and no part of what `reconciliation_body` builds.
+    id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -1181,6 +1191,7 @@ def reconciliation_view(account: BankAccount, period: Period) -> ReconciliationV
                     latest.deposits_in_transit_cents,
                     latest.outstanding_payments_cents,
                 ),
+                id=latest.id,
             )
     return ReconciliationView(
         bank_account_id=account.id,
@@ -1232,9 +1243,26 @@ def reconciliation(
 
     view = reconciliation_view(account, period)
     try:
-        return Status(200, build_reconciliation(view))
+        body = build_reconciliation(view)
     except FigureTooLarge:
         return Status(500, {"detail": "figure too large"})
+    # Who reconciled and who reviewed that is set here, after the body is
+    # built, and not in `reconciliation_body`: a board packet stores that
+    # body, and a review is no part of what a packet holds.
+    stored = view.reconciliation
+    body["review"] = (
+        None
+        if stored is None or stored.id is None
+        else signoffs_reading.reconciliation_review(
+            stored.id,
+            stored.by_type,
+            stored.by_id,
+            view.association_id,
+            view.first_day,
+            view.last_day,
+        )
+    )
+    return Status(200, body)
 
 
 # --- What the cash accounts hold on a day -----------------------------------------

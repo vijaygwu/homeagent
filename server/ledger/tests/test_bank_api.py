@@ -70,6 +70,7 @@ def _reconciliation(
         "outstanding_payments",
         "difference_cents",
         "reconciliation",
+        "review",
     }
     return body
 
@@ -225,6 +226,7 @@ def test_reconciliation_shows_the_figures_of_both_months(world: World) -> None:
         # 116,000 less (130,500 - 50,000 + 19,500).
         "difference_cents": 16_000,
         "reconciliation": None,
+        "review": None,
     }
     assert all(
         item["memo"].startswith("Payment of invoice INV-")
@@ -293,7 +295,11 @@ def test_reconciliation_shows_the_figures_of_both_months(world: World) -> None:
     set_company(world.company.id)
     reconcile_february(system_actor(world.company.id), months)
     february = _reconciliation(client, account, "2025-02")
-    assert {key: february[key] for key in february if key != "reconciliation"} == {
+    assert {
+        key: february[key]
+        for key in february
+        if key not in ("reconciliation", "review")
+    } == {
         **names,
         "period": _period("2025-02", 28),
         "statement": {
@@ -331,6 +337,20 @@ def test_reconciliation_shows_the_figures_of_both_months(world: World) -> None:
         february["reconciliation"]["by"],
         february["reconciliation"]["current"],
     ) == ({"type": "system", "id": None, "email": None}, True)
+    # Who checked: February's reconciliation, the system as the one who
+    # made it, and no review.
+    assert february["review"] == {
+        "reconciliation_id": str(
+            BankReconciliation.objects.values_list("id", flat=True).get(
+                statement__bank_account_id=account,
+                statement__period__first_day=datetime.date(2025, 2, 1),
+            )
+        ),
+        "reconciled_by": {"type": "system", "id": None, "label": None},
+        "reviewed_at": None,
+        "reviewed_by": None,
+        "reviewer_payments": None,
+    }
     # January is as it was: what reached the bank in February was still in
     # transit and outstanding at the end of January.
     again = _reconciliation(client, account, "2025-01")

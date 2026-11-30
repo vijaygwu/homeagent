@@ -89,6 +89,8 @@ from ledger.api import AssociationRef, DetailOut, VendorStandingOut, standing_ou
 from ledger.models import Account, Fund, Period, VendorBill
 from packets.content import PacketContentError
 from packets.models import BoardPacket
+from signoffs import reading as signoffs_reading
+from signoffs.reading import AnswerSheetDeliveryOut
 from tenancy.models import Association, Unit, Vendor
 from vendors import standing
 
@@ -935,6 +937,13 @@ class QuestionnaireSheetOut(Schema):
     finalized_by: ActorOut
     as_of: QuestionnaireMonthOut
     answers: list[SheetAnswerOut]
+    # The management company's name, read when the sheet is opened, for
+    # the preparer's block
+    # (docs/specs/r1-who-checked-and-what-was-sent.md).
+    company_name: str
+    # What people recorded of the sheet as sent to the lender. The row
+    # recorded last is first, and stands.
+    deliveries: list[AnswerSheetDeliveryOut]
 
 
 class QuestionnaireContactOut(Schema):
@@ -1363,6 +1372,9 @@ def get_lender_questionnaire(
             },
             "as_of": _month(answer_sheet.as_of_period),
             "answers": _sheet_answers(answer_sheet.answers, sources),
+            # The company's name and what was recorded of the sheet as
+            # sent. The stored sheet is read and not changed.
+            **signoffs_reading.sheet_records(answer_sheet.id, answer_sheet.company_id),
         }
 
     return Status(

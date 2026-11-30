@@ -14,10 +14,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// eighty-three screens, sixteen of them in a window of 390 by 844 (`26`,
+// ninety screens, seventeen of them in a window of 390 by 844 (`26`,
 // `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`,
-// `78`, `84` and `85`), two
-// under print media (`45` and `64`) and the others at 1440 by 960, written
+// `78`, `84`, `85` and `92`), three
+// under print media (`45`, `64` and `91`) and the others at 1440 by 960, written
 // to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
 // the close desk's, which its own file writes; `30` to `33` are those of
@@ -48,7 +48,15 @@ import { needingAttention } from "./zz-vendor-records-file";
 // it is taken on. And `80` to `85` are those of names and records
 // (docs/specs/n1-names-and-records.md, N1-44): the Staff page, the same
 // with its form open, the Audit log by one actor, the Agents page with
-// its four cards, and the cards and the Staff page on a telephone. Every
+// its four cards, and the cards and the Staff page on a telephone. And
+// `86` to `92` are those of who checked and what was sent
+// (docs/specs/r1-who-checked-and-what-was-sent.md, R1-35): the Bank page
+// of a reconciliation that is reviewed, the same page of one that is not
+// with its confirmation open, the Board packets page with its two columns
+// and an earlier record, the same with the form of a record open, the
+// finalized questionnaire with the preparer's block and the record that it
+// was sent, the same under print media, and the first of them on a
+// telephone. Every
 // photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
@@ -151,6 +159,13 @@ const NAMES = [
   "83-agents-records",
   "84-agents-records-small",
   "85-staff-small",
+  "86-bank-reviewed",
+  "87-bank-review-confirm",
+  "88-packets-given-ratified",
+  "89-packet-given-form",
+  "90-answer-sheet-preparer",
+  "91-answer-sheet-paper",
+  "92-bank-reviewed-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -1231,6 +1246,9 @@ const UNRECONCILED_MONTH = {
   },
   difference_cents: -130_950,
   reconciliation: null,
+  // No reconciliation, so nobody to name and no review
+  // (docs/specs/r1-who-checked-and-what-was-sent.md).
+  review: null,
 };
 
 // protects=U6-25: the founder can look at the two money pages as they are drawn, with the world's data in them: the Bank page whole, with its sum, its lists and its statement; the same page for a month that does not reconcile, with every list filled and a difference below zero; the income statement whole; the balance sheet as it prints; and both pages on a telephone;
@@ -1779,6 +1797,11 @@ test("photographs rows that name the thing: Work's proposals, the inbox's rows, 
     has_note,
     made_at: `2025-03-${10 + number}T17:05:00.000000Z`,
     made_by: madeBy,
+    // Nothing is recorded of a made-up packet: the page reads both lists
+    // of every item
+    // (docs/specs/r1-who-checked-and-what-was-sent.md).
+    deliveries: [],
+    ratifications: [],
   });
   const december = stubMonth("2024-12", "31");
   const january = stubMonth("2025-01", "31");
@@ -2468,6 +2491,165 @@ test("photographs names and records: the staff, the name's form, the log by an a
   expect(staffWidths.document).toBeLessThanOrEqual(staffWidths.window);
   await expect(counts).toHaveCount(3);
   await photograph(page, "85-staff-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// protects=R1-35 of docs/specs/r1-who-checked-and-what-was-sent.md: the founder can look at who checked and what was sent as it is drawn, with the world's data in it: the Bank page of the operating account for January 2025, with who reconciled, the review and the reviewer's payments; the same page for February, which nobody reviewed, with the confirmation open; the Board packets page with its two columns, a record that stands and an earlier one under it; the same with the form "Given to the board" open on version 2; the finalized questionnaire with the preparer's block and the record that it was sent, on a screen and under print media; and the first of them on a telephone;
+// fails_when=a page does not show its heading or what it is photographed for; January's page of the operating account does not read "by The system", "Reviewed by" the first accountant's label and the sentence of the payments; February's page does not read "Not reviewed", which holds that the browser file before this one recorded its review for January, or does not open the confirmation with the keyboard's place on "Record review"; the table of the packets does not hold its seven columns, two records that stand and one earlier record; the form "Given to the board" does not open with the keyboard's place in its first field; the finalized questionnaire does not show the block inside its sheet and the record after it; under print media the block is hidden or the record is shown; at 390 by 844 the document is wider than the window; a photograph cannot be written; or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. The seven are the world's own pages, as `who-checked.spec.ts` left them. Nothing is sent: the confirmation and the form are cancelled. `86`, `87` and `92` are photographed as the window shows them, with the review brought into it, and `88` to `91` whole.
+test("photographs who checked and what was sent: a review and its confirmation, a packet's records and their form, and the answer sheet's block", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  const side = page.getByRole("navigation", { name: "Main", exact: true });
+  // The three counts beside the side links arrive after the page: each
+  // photograph waits for them, so that a run's pictures are a run's.
+  const counts = side.locator(".place-count");
+  const sumCard = main.locator(".bank-page .sum-card");
+  const review = sumCard.locator(".review");
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // The Bank page of the operating account for January 2025: who
+  // reconciled, who reviewed, and the reviewer's payments. The admin did
+  // not review it and is offered nothing.
+  await page.goto(`${under}/bank?period=2025-01`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await expect(sumCard.locator(".reconciled-by")).toHaveText("by The system");
+  await expect(review.locator(".review-line")).toContainText(
+    `Reviewed by ${labelOf("accountant1@example.com")} on `,
+  );
+  await expect(review.locator(".review-payments")).toHaveText(
+    /^The reviewer made \d+ payments of this association dated in January 2025\.$/,
+  );
+  await expect(review.locator(".review-action")).toHaveCount(0);
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await review.scrollIntoViewIfNeeded();
+  await photograph(page, "86-bank-reviewed");
+
+  // The same page for February 2025, which nobody reviewed, with the
+  // confirmation open. It is cancelled: nothing is sent, and February
+  // stays not reviewed.
+  await page.goto(`${under}/bank?period=2025-02`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await expect(sumCard.locator(".reconciled-by")).toHaveText("by The system");
+  await expect(review.locator(".review-line")).toHaveText("Not reviewed");
+  await review
+    .getByRole("button", { name: "Record my review", exact: true })
+    .click();
+  await expect(
+    review.getByRole("button", { name: "Record review", exact: true }),
+  ).toBeFocused();
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await review.scrollIntoViewIfNeeded();
+  await photograph(page, "87-bank-review-confirm");
+  await review.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(review.locator(".review-confirm")).toHaveCount(0);
+  await expect(review.locator(".review-line")).toHaveText("Not reviewed");
+
+  // The Board packets page: the two columns, the record that stands of
+  // the latest packet with an earlier one under it, and its ratification.
+  await page.goto(`${under}/board-packets`);
+  await expect(heading("Board packets")).toBeVisible();
+  const packets = main.getByRole("table", {
+    name: "Board packets",
+    exact: true,
+  });
+  await expect(packets.getByRole("columnheader")).toHaveText([
+    "Month",
+    "Version",
+    "Made",
+    "By",
+    "Note",
+    "Given to the board",
+    "Ratified",
+  ]);
+  await expect(packets.locator(".signoff-record")).toHaveCount(2);
+  await expect(packets.locator(".signoff-earlier")).toHaveCount(1);
+  await expect(main.locator("p.signoff-note")).toBeVisible();
+  // The list under the table is drawn whole, and not loading.
+  await main
+    .getByRole("table", { name: "What boards commonly review", exact: true })
+    .waitFor();
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "88-packets-given-ratified");
+
+  // The same page with the form "Given to the board" open on version 2,
+  // in the table's card, under the table and its line. It is cancelled.
+  await packets
+    .getByRole("button", {
+      name: "Record given, February 2025, version 2",
+      exact: true,
+    })
+    .click();
+  const form = main.locator("form.signoff-form");
+  await expect(form.getByRole("heading", { level: 2 })).toHaveText(
+    "Given to the board",
+  );
+  await expect(form.getByLabel("Given on", { exact: true })).toBeFocused();
+  // The keyboard's place in the form's first field has scrolled the page:
+  // it is brought to its top again, so that the side navigation stands
+  // where it does in every photograph of a whole page.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, "89-packet-given-form");
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  // The finalized questionnaire, under "All": the sheet ends in the block
+  // that names who prepared it, and after the button "Print" stands the
+  // record that it was sent.
+  await page.goto("/questionnaires?status=all");
+  await page
+    .locator(".questionnaire-table tbody tr")
+    .filter({ has: page.getByRole("cell", { name: "Finalized", exact: true }) })
+    .first()
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(/\/questionnaires\/[0-9a-f-]{36}\?status=all$/);
+  const detail = page.locator(".questionnaire-detail");
+  const block = detail.locator(".answer-sheet div.preparer");
+  const sent = detail.locator("div.sheet-sent");
+  await expect(block).toBeVisible();
+  await expect(sent.locator(".signoff-record")).toBeVisible();
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "90-answer-sheet-preparer");
+
+  // The same under print media: the sheet with its block, and nothing of
+  // the record.
+  await page.emulateMedia({ media: "print" });
+  await expect(block).toBeVisible();
+  await expect(sent).toBeHidden();
+  await photographWhole(page, "91-answer-sheet-paper");
+  await page.emulateMedia({ media: "screen" });
+  await expect(sent).toBeVisible();
+
+  // January's page of the operating account on a telephone: the document
+  // is no wider than the window, and the sum's card is brought to the
+  // window's top, so that who reconciled and the review are in it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${under}/bank?period=2025-01`);
+  await expect(heading("Bank reconciliation")).toBeVisible();
+  await expect(review.locator(".review-line")).toContainText("Reviewed by ");
+  await expect(review.locator(".review-payments")).toBeVisible();
+  await headerShows(page, name);
+  const bankWidths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(bankWidths.window).toBe(390);
+  expect(bankWidths.document).toBeLessThanOrEqual(bankWidths.window);
+  await sumCard.evaluate((card) => card.scrollIntoView({ block: "start" }));
+  await photograph(page, "92-bank-reviewed-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.

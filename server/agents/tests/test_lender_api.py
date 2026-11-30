@@ -491,6 +491,8 @@ def test_a_finalized_sheet_reads_the_same_afterwards(desk: Desk) -> None:
                 ],
             },
         ],
+        "company_name": desk.world.company.name,
+        "deliveries": [],
     }
     assert body["answer_sheet"] == expected
     assert (body["status"], body["draft"]) == ("finalized", None)

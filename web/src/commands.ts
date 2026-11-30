@@ -148,6 +148,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Reconcile a bank account",
     done: "Reconciled a bank account",
   },
+  record_answer_sheet_sent: {
+    proposed: "Record an answer sheet sent",
+    done: "Recorded an answer sheet sent",
+  },
   record_bank_item: {
     proposed: "Record a bank fee or interest",
     done: "Recorded a bank fee or interest",
@@ -159,6 +163,14 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   record_owner_payment: {
     proposed: "Record an owner's payment",
     done: "Recorded an owner's payment",
+  },
+  record_packet_given: {
+    proposed: "Record a packet given to the board",
+    done: "Recorded a packet given to the board",
+  },
+  record_packet_ratified: {
+    proposed: "Record a board's ratification",
+    done: "Recorded a board's ratification",
   },
   record_vendor_bill_due_day: {
     proposed: "Record a bill's due day",
@@ -184,6 +196,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   reverse_journal_entry: {
     proposed: "Reverse a journal entry",
     done: "Reversed a journal entry",
+  },
+  review_bank_reconciliation: {
+    proposed: "Review a bank reconciliation",
+    done: "Reviewed a bank reconciliation",
   },
   set_autonomy_level: {
     proposed: "Change what an agent may do",

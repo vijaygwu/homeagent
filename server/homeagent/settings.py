@@ -154,6 +154,7 @@ INSTALLED_APPS = [
     "packets",
     "documents",
     "vendors",
+    "signoffs",
     "work",
     "world",
 ]
