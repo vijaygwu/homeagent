@@ -2217,3 +2217,213 @@ test("the form's card, the marks of a possible duplicate and a recorded bill are
   expect(NAMES_A_WAITS_FIRST_CLASS.test(".next-step .form-buttons")).toBe(true);
   expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
 });
+
+// --- When it is due (docs/specs/w1-when-it-is-due.md, W1-33 and W1-37) ------
+
+// The classes that piece adds to the screens, each of which a rule of the
+// style sheet names: a day's own line in a cell, the second line of a
+// column's heading, a bill's terms, the element of a questionnaire's
+// return-by day and contact with a line of the contact, a form's quiet
+// line, the line beside a field, and the due day's own line in the inbox.
+const DUE_CLASSES = [
+  "day-line",
+  "heading-second",
+  "terms",
+  "questionnaire-return",
+  "contact-line",
+  "form-note",
+  "field-note",
+  "due-day-line",
+];
+const NAMES_A_DUE_CLASS = new RegExp(`\\.(${DUE_CLASSES.join("|")})(?![\\w-])`);
+
+// protects=W1-33, W1-37 and look rules 1, 5, 7 and 15: on paper the element of a questionnaire's return-by day and of the lender's contact is not displayed, by a rule that names it more closely than any rule that displays it on a screen, so that an answer sheet prints as it did; a due day, a return-by day and their mark are blocks of their own under the day they follow, and a bill's terms alone may break between their words, so that no cell asks for more width than a day; and the rules the piece adds write no colour, add no value to the first block, make nothing scroll sideways, stand in no block for a small window, and name no class a digest holds or a money page's;
+// fails_when=the block for paper holds no rule that hides `.questionnaire-return`, or a rule for a screen that displays it names it as closely; `.day-line`, `.heading-second` or `span.terms` is no block; `span.terms` is kept on one line or is not in the quiet ink; the mark that follows a day or the terms is set beside it and not under it; a rule of the piece writes a colour, names a value the first block lacks, defines a value, makes an element scroll or stands in a block for a small window; a rule of the piece names a class a digest holds, one of the money pages', of the vendors' records, of what waits first or of rows that name the thing; a class of the piece has no rule; the first block holds another value than it held; the selectors that scroll sideways are other than the five; a digest of the four differs; or the rules that count a bill's cells from the row's end are changed;
+// no_claim=the style sheet is read as text: how the days, the terms, the mark and the contact look, and that the Bills table is no wider than its card at 1440px, are the browser file's and the photographs `72` to `79`; that the element is hidden under print media in a browser is `web/e2e/lender-questionnaire.spec.ts`'s. The four digests, the five selectors that scroll sideways, the values of the first block and the rule against a colour outside it are each held by their own tests above, which are unchanged: they are read here once more for this piece's rules alone.
+test("the return-by day and the contact are on no paper, and the rules of the due days write no colour and widen nothing", () => {
+  // On paper: the element is not displayed.
+  const paper = printRules();
+  const hidden = ".questionnaires .questionnaire-return";
+  expect(ruleOf(hidden, paper).get("display")).toBe("none");
+  // On a screen it is laid out by rules that name it less closely, so
+  // that the rule for paper is not outranked: no selector of a screen
+  // whose last part is the element holds as many classes.
+  const classes = (selector: string) => (selector.match(/\./g) ?? []).length;
+  const onScreen = selectorsOf(screenRules()).filter(([selector]) =>
+    /\.questionnaire-return$/.test(selector),
+  );
+  expect(onScreen.map(([selector]) => selector).sort()).toEqual([
+    ".questionnaire-head + .questionnaire-return",
+    ".questionnaire-return",
+  ]);
+  for (const [selector, body] of onScreen) {
+    if (/(^|;)\s*display\s*:/.test(body)) {
+      expect(classes(selector), selector).toBeLessThan(classes(hidden));
+    }
+    // None of them is an id or carries `!important`.
+    expect(selector).not.toContain("#");
+    expect(body, selector).not.toContain("!important");
+  }
+  expect(ruleOf(".questionnaire-return").get("display")).toBe("grid");
+  // The block for paper names it once, and no block for a small window
+  // names it at all.
+  const everywhere = everyBlock().flatMap((block) =>
+    selectorsOf(block.rules).map(([selector, body]) => ({
+      query: block.query,
+      selector,
+      body,
+    })),
+  );
+  expect(
+    everywhere
+      .filter(
+        ({ query, selector }) =>
+          query !== "" && /\.questionnaire-return(?![\w-])/.test(selector),
+      )
+      .map(({ query, selector }) => `${query} ${selector}`),
+  ).toEqual([`print ${hidden}`]);
+  // It is drawn as the head is: two columns, names and values.
+  expect(ruleOf(".questionnaire-return").get("grid-template-columns")).toBe(
+    ruleOf(".questionnaire-head").get("grid-template-columns"),
+  );
+  expect(ruleOf(".questionnaire-return dt").get("color")).toBe("var(--muted)");
+  expect(ruleOf(".questionnaire-return dd").get("overflow-wrap")).toBe(
+    "anywhere",
+  );
+  // Each part of a contact stands on a line of its own.
+  expect(ruleOf(".contact-line").get("display")).toBe("block");
+
+  // A day, the second line of a heading and the terms are blocks of
+  // their own, and the terms alone may break between their words, in the
+  // quiet ink: the cell asks for no more width than its widest day.
+  expect(ruleOf(".day-line").get("display")).toBe("block");
+  expect(ruleOf(".heading-second").get("display")).toBe("block");
+  const terms = ruleOf("span.terms");
+  expect(terms.get("display")).toBe("block");
+  expect(terms.get("white-space")).toBe("normal");
+  expect(terms.get("color")).toBe("var(--muted)");
+  expect(
+    [...terms.keys()].filter((property) => property.startsWith("background")),
+  ).toEqual([]);
+  // The mark stands under the day it is about, in a line of its own, and
+  // not beside it.
+  for (const selector of [".day-line + .pill", ".terms + .pill"]) {
+    expect(ruleOf(selector).get("display"), selector).toBe("flex");
+  }
+  // The rules that count a bill's cells from the row's end are as they
+  // were: no cell was added to a bill's row.
+  expect(ruleOf(".bills td:nth-last-child(9)").get("white-space")).toBe(
+    "nowrap",
+  );
+  expect(ruleOf(".bills td:nth-last-child(5)").get("white-space")).toBe(
+    "nowrap",
+  );
+  expect(ruleOf(".bills td:nth-last-child(6)").get("min-width")).toBe("9rem");
+  // A form's quiet line, and the line beside a field: in the quiet ink,
+  // with no ground.
+  for (const selector of [".form-note", ".field-note"]) {
+    const rule = ruleOf(selector);
+    expect(rule.get("color"), selector).toBe("var(--muted)");
+    expect(
+      [...rule.keys()].filter((property) => property.startsWith("background")),
+      selector,
+    ).toEqual([]);
+  }
+
+  // The two pairs the piece stands on are held by the test of contrast:
+  // the mark's, and the quiet ink of the terms and of the two lines.
+  const pairs = PAIRS.map(([text, ground]) => `${text} on ${ground}`);
+  for (const pair of ["amber-ink on amber-tint", "muted on surface"]) {
+    expect(pairs, pair).toContain(pair);
+  }
+
+  // The rules of the piece, in every block.
+  const ofThePiece = everywhere.filter(({ selector }) =>
+    NAMES_A_DUE_CLASS.test(selector),
+  );
+  expect(ofThePiece.length).toBeGreaterThanOrEqual(14);
+  for (const name of DUE_CLASSES) {
+    expect(
+      ofThePiece.some(({ selector }) =>
+        new RegExp(`\\.${name}(?![\\w-])`).test(selector),
+      ),
+      `.${name} has a rule`,
+    ).toBe(true);
+  }
+  const values = named();
+  for (const { query, selector, body } of ofThePiece) {
+    const where = `${query} ${selector}`;
+    // No colour is written, and every value named is one of the first
+    // block's. The property `white-space` is no colour.
+    expect(body, where).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(body, where).not.toMatch(/\b(rgba?|hsla?)\s*\(/i);
+    expect(body, where).not.toMatch(/:\s*(white|black|gr[ae]y)\b/i);
+    for (const [, name] of body.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      expect(values.has(name ?? ""), `${where} names --${name}`).toBe(true);
+    }
+    // None defines a value.
+    expect(body, where).not.toMatch(/--[a-z-]+\s*:/);
+    // None names a class a digest holds, none begins with a money page's
+    // class, and none names a class of the money pages, of the vendors'
+    // records, of what waits first or of rows that name the thing.
+    for (const [group, names] of HELD) {
+      expect(names.test(selector), `${where} names ${group}`).toBe(false);
+    }
+    expect(MONEY_PAGES.test(selector), where).toBe(false);
+    for (const names of [
+      NAMES_A_MONEY_CLASS,
+      NAMES_A_RECORD_CLASS,
+      NAMES_A_WAITS_FIRST_CLASS,
+      NAMES_A_ROWS_CLASS,
+    ]) {
+      expect(names.test(selector), `${where} names ${names.source}`).toBe(
+        false,
+      );
+    }
+    // On a screen of any width none makes an element scroll, and none
+    // stands in a block for a small window; the one rule for paper is the
+    // one that hides the element.
+    if (query === "") {
+      expect(body, where).not.toMatch(/overflow(-[xy])?\s*:/);
+    } else {
+      expect(where).toBe(`print ${hidden}`);
+    }
+  }
+
+  // The first block names the values it named before the piece, and
+  // nothing after it writes a colour.
+  expect([...values.keys()].sort()).toEqual(
+    Object.keys({ ...VALUES, ...ADDED }).sort(),
+  );
+  expect(parts().rest.match(/#[0-9a-f]/gi)).toBeNull();
+  // The selectors that scroll sideways on a screen are the five they
+  // were: nothing of this piece scrolls.
+  const scrolling = selectorsOf(screenRules())
+    .filter(([, body]) => /overflow(-x)?\s*:\s*(auto|scroll)/.test(body))
+    .map(([selector]) => selector);
+  expect([...new Set(scrolling)].sort()).toEqual([
+    ".inbox-list",
+    ".packet-section",
+    ".statement-fund",
+    ".table-card",
+    ".tabs",
+  ]);
+  // The four digests are as they were: no rule a board packet or the
+  // close desk is drawn by was changed, added or taken out.
+  for (const [group, names, count, digest] of HELD) {
+    const held = heldRules(names);
+    expect(held.length, group).toBe(count);
+    expect(digestOf(held.join("\n")), group).toBe(digest);
+  }
+
+  // The checks see what they look for.
+  expect(
+    NAMES_A_DUE_CLASS.test(".questionnaire-head + .questionnaire-return"),
+  ).toBe(true);
+  expect(NAMES_A_DUE_CLASS.test("span.terms")).toBe(true);
+  expect(NAMES_A_DUE_CLASS.test(".questionnaire-head dd.pill")).toBe(false);
+  expect(NAMES_A_DUE_CLASS.test(".day-lines")).toBe(false);
+  expect("color: #8a5a0c").toMatch(/#[0-9a-f]{3,8}\b/i);
+  expect("overflow-x: auto").toMatch(/overflow(-[xy])?\s*:/);
+  expect("overflow-wrap: anywhere").not.toMatch(/overflow(-[xy])?\s*:/);
+});
