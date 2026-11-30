@@ -212,44 +212,14 @@ $C up -d --wait prod-app
 # one sender and one invoice number, `demo:1` and `demo:2`; and nothing a
 # person did: no row of `email_handling` and no row of `different_invoices`.
 #
-# Last in that container, the inbox's migration on a database that holds
-# data. Every run of this script starts from an empty database, so none
-# brings a copy that holds the demo from the agents' `0005` to `0006`: this
-# step does. As the owner, who alone may change a table, the agents' app is
-# taken back to `0005_close_desk`, which is what a hosted copy holds before
-# the release that carries the inbox's next step. Every row and every
-# column of `inbound_email`, `invoice_coding` and `proposal` is read there,
-# in the order of the ids, by a plain statement for each table, as the app
-# role with the company set. Then `0006` is applied, as the owner, and the
-# three are read again. The two readings must be the same, column for
-# column, row for row and value for value: a migration that changed a row
-# of one of the three, or gave one a column, fails here.
-#
-# Taking `0006` back drops the inbox's two tables with every row they
-# hold. The triggers do not stop that: they refuse UPDATE, DELETE and
-# TRUNCATE, not DROP. Here both tables are empty, which the reading before
-# the step has just held, so nothing is lost. The step is for this script's
-# own throwaway stack alone. It is never run on a hosted copy, and it is no
-# way to roll one back: a copy is rolled back by reverting the code, and
-# keeps the tables.
-ROWS="
-import json, sys
-from uuid import UUID
-from django.db import connection, transaction
-from tenancy.context import set_company
-
-ids = json.load(open('$W/id-map.json'))
-read = {}
-with transaction.atomic():
-    set_company(UUID(ids['company']))
-    with connection.cursor() as cursor:
-        for table in ('inbound_email', 'invoice_coding', 'proposal'):
-            cursor.execute('SELECT * FROM ' + table + ' ORDER BY id')
-            read[table] = {'columns': [column.name for column in cursor.description], 'rows': cursor.fetchall()}
-print('check_prod: read', {table: (len(found['rows']), len(found['columns'])) for table, found in read.items()}, 'as (rows, columns)', file=sys.stderr)
-print(json.dumps(read, default=str, sort_keys=True))
-sys.exit(0 if len(read['inbound_email']['rows']) == 3 and len(read['invoice_coding']['rows']) == 3 and len(read['proposal']['rows']) >= 11 else 1)
-"
+# A step stood here until the due days came: as the owner it took the
+# agents' app back to `0005_close_desk` and forward again, to show that the
+# inbox's migration left the emails, the codings and the proposals as they
+# were on a database that holds data. It was for the one release that
+# carried that migration, which the hosted copy now holds. Taking one
+# migration of an app back takes every later one back with it, so with a
+# later migration the step dropped what the demo's later steps stored. It
+# was taken out (docs/specs/w1-when-it-is-due.md, "Amended at the merge").
 $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py load_demo --expect-replay --expect-entries 28 \
   && python manage.py load_demo --expect-replay --expect-entries 0 \
@@ -355,14 +325,7 @@ wanted = {
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
 sys.exit(0 if len(assigned) == 1 and len(records) > 600 and found == wanted else 1)
-\" \
-  && python manage.py migrate agents 0005_close_desk --database owner \
-  && before=\$(python manage.py shell -c \"$ROWS\") \
-  && python manage.py migrate agents --database owner \
-  && after=\$(python manage.py shell -c \"$ROWS\") \
-  && [ -n \"\$before\" ] \
-  && [ \"\$before\" = \"\$after\" ] \
-  && echo 'check_prod: the emails, the codings and the proposals read the same before and after the migration'"
+\""
 
 # Inside the running app.
 $C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'
