@@ -168,7 +168,11 @@ async function openOwners(browser: Browser, name: string): Promise<Page> {
     .getByRole("link", { name: "Owners", exact: true })
     .click();
   await expect(page).toHaveURL(/\/associations\/[0-9a-f-]{36}\/owners$/);
-  await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();
+  // By its exact name: the header above the tabs holds a heading of the
+  // association's name, and "Taylor Homeowners Association" holds the word.
+  await expect(
+    page.getByRole("heading", { name: "Owners", exact: true }),
+  ).toBeVisible();
   return page;
 }
 
@@ -357,7 +361,9 @@ test("a manager invites two owners, who set a password and read their balance", 
 
   // Back as the manager, with the list fetched anew: both have a login.
   await manager.reload();
-  await expect(manager.getByRole("heading", { name: "Owners" })).toBeVisible();
+  await expect(
+    manager.getByRole("heading", { name: "Owners", exact: true }),
+  ).toBeVisible();
   for (const home of [owes, inCredit]) {
     const row = await ownerRow(manager, home);
     await expect(row.locator("td").nth(ACCESS_COLUMN)).toHaveText("Active");
