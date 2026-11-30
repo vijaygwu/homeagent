@@ -10,6 +10,7 @@ from uuid import UUID
 
 import pytest
 from django.db import IntegrityError, NotSupportedError, ProgrammingError, transaction
+from django.db.models import ProtectedError
 
 from agents.models import (
     LenderQuestionnaire,
@@ -178,11 +179,13 @@ def test_questionnaire_tables_refuse_changes(two_companies: TwoCompanies) -> Non
         QuestionnaireDraft.objects.update(reason="changed")
     with pytest.raises(ProgrammingError), transaction.atomic():
         QuestionnaireAnswerSheet.objects.update(answers=[])
-    # Nothing references a draft or a sheet, so the ORM gets as far as the
-    # database.
+    # Nothing references a draft, so the ORM gets as far as the database.
     with pytest.raises(ProgrammingError), transaction.atomic():
         QuestionnaireDraft.objects.all().delete()
-    with pytest.raises(ProgrammingError), transaction.atomic():
+    # The fixture's record that the sheet was sent references the fixture's
+    # sheet (docs/specs/r1-who-checked-and-what-was-sent.md), so the ORM
+    # refuses the delete before the database is asked.
+    with pytest.raises(ProtectedError), transaction.atomic():
         QuestionnaireAnswerSheet.objects.all().delete()
     assert _rows() == stored
     # A row outside the rules is refused as well: a second answer sheet for
@@ -316,12 +319,15 @@ def test_owner_role_cannot_truncate_a_questionnaire_table() -> None:
     fails earlier, on pending trigger events."""
     by_trigger = [
         ("questionnaire_draft", "TRUNCATE questionnaire_draft"),
-        ("questionnaire_answer_sheet", "TRUNCATE questionnaire_answer_sheet"),
+        (
+            "questionnaire_answer_sheet",
+            "TRUNCATE questionnaire_answer_sheet, answer_sheet_delivery",
+        ),
         (
             "lender_questionnaire",
             (
                 "TRUNCATE lender_questionnaire, questionnaire_draft, "
-                "questionnaire_answer_sheet"
+                "questionnaire_answer_sheet, answer_sheet_delivery"
             ),
         ),
         ("lender_questionnaire", "TRUNCATE lender_questionnaire CASCADE"),
@@ -340,6 +346,13 @@ def test_owner_role_cannot_truncate_a_questionnaire_table() -> None:
         transaction.atomic(using="owner"),
     ):
         run_sql("TRUNCATE lender_questionnaire", using="owner")
+    # And an answer sheet is referenced by the record that it was sent, so
+    # the sheets alone are refused in the same way.
+    with (
+        pytest.raises(NotSupportedError, match="foreign key"),
+        transaction.atomic(using="owner"),
+    ):
+        run_sql("TRUNCATE questionnaire_answer_sheet", using="owner")
 
 
 @pytest.mark.django_db

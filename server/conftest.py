@@ -40,6 +40,7 @@ from accounts.models import StaffUser
 from actions.actor import Actor
 from actions.execute import CommandOutcome, execute
 from actions.models import Agent
+from agents.models import QuestionnaireAnswerSheet
 from ledger.models import Account, BankLine, BankMatch, Period
 from ledger.tests.actors import system_actor
 from packets.models import BoardPacket
@@ -249,6 +250,7 @@ class CompanyData:
     review_id: UUID
     packet_delivery_id: UUID
     packet_ratification_id: UUID
+    sheet_delivery_id: UUID
 
 
 @dataclass(frozen=True)
@@ -877,6 +879,23 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         {"board_packet_id": board_packet_id, "ratified_on": packet_made_on},
         admin,
     )["ratification_id"]
+    sheet_finalized_on = (
+        QuestionnaireAnswerSheet.objects.values_list("created_at", flat=True)
+        .get(pk=answer_sheet_id)
+        .astimezone(datetime.UTC)
+        .date()
+        .isoformat()
+    )
+    sheet_delivery_id = executed(
+        "record_answer_sheet_sent",
+        {
+            "answer_sheet_id": answer_sheet_id,
+            "sent_on": sheet_finalized_on,
+            "method": "email",
+            "sent_to": "Larkmoor Home Loans",
+        },
+        admin,
+    )["delivery_id"]
     return CompanyData(
         id=company_id,
         name=name,
@@ -911,6 +930,7 @@ def build_company(name: str, admin_email: str, prefix: str) -> CompanyData:
         review_id=UUID(review_id),
         packet_delivery_id=UUID(packet_delivery_id),
         packet_ratification_id=UUID(packet_ratification_id),
+        sheet_delivery_id=UUID(sheet_delivery_id),
     )
 
 
