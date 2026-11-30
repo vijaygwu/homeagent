@@ -26,9 +26,11 @@ The number of statements does not grow with the calls. The rows of each
 table are read once for all the calls together: at most one statement for
 each of the proposals, the associations, the vendors, the bills, the bank
 accounts, the statements, the bank lines, the units, the people, the staff,
-the questionnaires, the emails, the packets and the documents. A
-statement's month and a bank line's statement are read in the statement
-that reads the row, by a join.
+the questionnaires, the emails, the packets, the documents, the
+reconciliations and the answer sheets. A statement's month and a bank
+line's statement are read in the statement that reads the row, by a join,
+and so are a reconciliation's bank account and month, a packet's month and
+an answer sheet's questionnaire with its lender and its home.
 
 This module reads. At its head it imports models and nothing of an API;
 its reader of the staff imports `audit.api` inside the function, since that
@@ -50,7 +52,13 @@ from accounts.models import StaffUser
 from actions.models import Proposal
 from agents.models import InboundEmail, LenderQuestionnaire
 from documents.models import Document
-from ledger.models import BankAccount, BankLine, BankStatement, VendorBill
+from ledger.models import (
+    BankAccount,
+    BankLine,
+    BankReconciliation,
+    BankStatement,
+    VendorBill,
+)
 from packets.models import BoardPacket
 from tenancy.models import Association, Person, Unit, Vendor
 
@@ -359,10 +367,11 @@ def _read_emails(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
 
 
 def _read_packets(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The month's first day is read here, by a join.
     return {
         row[0]: row
         for row in BoardPacket.objects.filter(pk__in=ids).values_list(
-            "id", "association_id", "version"
+            "id", "association_id", "version", "period__first_day"
         )
     }
 
@@ -372,6 +381,21 @@ def _read_documents(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
         row[0]: row
         for row in Document.objects.filter(pk__in=ids).values_list(
             "id", "association_id"
+        )
+    }
+
+
+def _read_reconciliations(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The reconciliation's statement's bank account, with its name, and the
+    # statement's month are read here, by a join.
+    return {
+        row[0]: row
+        for row in BankReconciliation.objects.filter(pk__in=ids).values_list(
+            "id",
+            "statement__bank_account__name",
+            "statement__bank_account_id",
+            "association_id",
+            "statement__period__first_day",
         )
     }
 
@@ -391,6 +415,7 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "email": _read_emails,
     "packet": _read_packets,
     "document": _read_documents,
+    "reconciliation": _read_reconciliations,
 }
 
 
@@ -513,6 +538,30 @@ def _a_statement(call: Call, rows: _Rows) -> Thing:
     )
 
 
+def _a_reconciliation(call: Call, rows: _Rows) -> Thing:
+    """The reconciliation the payload names, read: its statement's bank
+    account's name and its statement's month
+    (docs/specs/r1-who-checked-and-what-was-sent.md). So a review reads as
+    the entry of the reconciliation itself reads, and the two are told
+    apart by their phrase."""
+    reconciliation = rows.row("reconciliation", _id(call.payload, "reconciliation_id"))
+    if reconciliation is None:
+        return Thing("bank_month")
+    _, name, account_id, association_id, first_day = reconciliation
+    period = _month_of(first_day)
+    return Thing(
+        "bank_month",
+        name=name,
+        period=period,
+        target=Target(
+            "bank",
+            association_id=association_id,
+            bank_account_id=account_id,
+            period=period,
+        ),
+    )
+
+
 def _a_bank_line(call: Call, rows: _Rows) -> Thing:
     """The line the payload names, read: its statement's bank account's
     name, and the line's day and amount."""
@@ -584,7 +633,7 @@ def _make_board_packet(call: Call, rows: _Rows) -> Thing:
     if packet is None:
         return Thing("packet", period=period)
     # The version is the one of the packet the result names, as it was read.
-    _, association_id, version = packet
+    _, association_id, version, _ = packet
     return Thing(
         "packet",
         period=period,
@@ -807,6 +856,7 @@ RULES: dict[str, Rule] = {
     "import_bank_statement": _import_bank_statement,
     "match_bank_statement": _a_statement,
     "reconcile_bank_account": _a_statement,
+    "review_bank_reconciliation": _a_reconciliation,
     "match_bank_line": _a_bank_line,
     "record_bank_item": _a_bank_line,
     "open_bank_account": _open_bank_account,
