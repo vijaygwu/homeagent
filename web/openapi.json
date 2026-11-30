@@ -216,6 +216,69 @@
         "title": "ActorOut",
         "type": "object"
       },
+      "AddInspectionPhotographPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_count": {
+            "maximum": 1500000,
+            "minimum": 1,
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "round_id",
+          "unit_id",
+          "sha256",
+          "byte_count"
+        ],
+        "title": "AddInspectionPhotographPayload",
+        "type": "object"
+      },
+      "AddInspectionPhotographResult": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photograph_id",
+          "content_type",
+          "width",
+          "height"
+        ],
+        "title": "AddInspectionPhotographResult",
+        "type": "object"
+      },
       "AdoptBudgetLinePayload": {
         "additionalProperties": false,
         "description": "One account's amounts for the year: the first is for the fiscal\nyear's first month and the twelfth for the eleventh month after it.",
@@ -2432,7 +2495,8 @@
                 "bill_to_pay",
                 "bank_to_reconcile",
                 "month_to_close",
-                "packet_to_make"
+                "packet_to_make",
+                "violation_to_notice"
               ]
             },
             "title": "Kinds",
@@ -2501,7 +2565,8 @@
                 "bill_to_pay",
                 "bank_to_reconcile",
                 "month_to_close",
-                "packet_to_make"
+                "packet_to_make",
+                "violation_to_notice"
               ]
             },
             "title": "Totals",
@@ -3728,6 +3793,62 @@
         "title": "CloseStepPayload",
         "type": "object"
       },
+      "CloseViolationPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "photograph_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photograph Id"
+          },
+          "reason": {
+            "enum": [
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "violation_id": {
+            "format": "uuid",
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "violation_id",
+          "reason"
+        ],
+        "title": "CloseViolationPayload",
+        "type": "object"
+      },
+      "CloseViolationResult": {
+        "properties": {
+          "closing_id": {
+            "format": "uuid",
+            "title": "Closing Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closing_id"
+        ],
+        "title": "CloseViolationResult",
+        "type": "object"
+      },
       "CodeAndNameOut": {
         "properties": {
           "code": {
@@ -3779,6 +3900,49 @@
           "audit_id"
         ],
         "title": "CommandErrorOut",
+        "type": "object"
+      },
+      "Command_add_inspection_photograph_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AddInspectionPhotographPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_add_inspection_photograph_Body",
+        "type": "object"
+      },
+      "Command_add_inspection_photograph_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AddInspectionPhotographResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_add_inspection_photograph_Response",
         "type": "object"
       },
       "Command_adopt_budget_Body": {
@@ -4080,6 +4244,49 @@
           "result"
         ],
         "title": "Command_close_period_Response",
+        "type": "object"
+      },
+      "Command_close_violation_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CloseViolationPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_close_violation_Body",
+        "type": "object"
+      },
+      "Command_close_violation_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CloseViolationResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_close_violation_Response",
         "type": "object"
       },
       "Command_create_agent_Body": {
@@ -4639,6 +4846,49 @@
           "result"
         ],
         "title": "Command_make_board_packet_Response",
+        "type": "object"
+      },
+      "Command_make_violation_notice_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MakeViolationNoticePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_make_violation_notice_Body",
+        "type": "object"
+      },
+      "Command_make_violation_notice_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MakeViolationNoticeResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_make_violation_notice_Response",
         "type": "object"
       },
       "Command_mark_email_recorded_Body": {
@@ -5284,6 +5534,92 @@
           "result"
         ],
         "title": "Command_record_document_Response",
+        "type": "object"
+      },
+      "Command_record_inspection_finding_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordInspectionFindingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_inspection_finding_Body",
+        "type": "object"
+      },
+      "Command_record_inspection_finding_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordInspectionFindingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_inspection_finding_Response",
+        "type": "object"
+      },
+      "Command_record_inspection_rule_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordInspectionRulePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_inspection_rule_Body",
+        "type": "object"
+      },
+      "Command_record_inspection_rule_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordInspectionRuleResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_inspection_rule_Response",
         "type": "object"
       },
       "Command_record_owner_payment_Body": {
@@ -6103,6 +6439,49 @@
         "title": "Command_set_up_ledger_Response",
         "type": "object"
       },
+      "Command_start_inspection_round_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/StartInspectionRoundPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_start_inspection_round_Body",
+        "type": "object"
+      },
+      "Command_start_inspection_round_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/StartInspectionRoundResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_start_inspection_round_Response",
+        "type": "object"
+      },
       "Command_transfer_between_funds_Body": {
         "properties": {
           "idempotency_key": {
@@ -6187,6 +6566,49 @@
           "result"
         ],
         "title": "Command_update_vendor_Response",
+        "type": "object"
+      },
+      "Command_withdraw_inspection_photograph_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/WithdrawInspectionPhotographPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_withdraw_inspection_photograph_Body",
+        "type": "object"
+      },
+      "Command_withdraw_inspection_photograph_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/WithdrawInspectionPhotographResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_withdraw_inspection_photograph_Response",
         "type": "object"
       },
       "CompanyOut": {
@@ -7606,6 +8028,501 @@
         "title": "IncomeStatementOut",
         "type": "object"
       },
+      "InspectionDocumentOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionSectionRefOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "sections"
+        ],
+        "title": "InspectionDocumentOut",
+        "type": "object"
+      },
+      "InspectionDocumentRefOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "InspectionDocumentRefOut",
+        "type": "object"
+      },
+      "InspectionDocumentsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionDocumentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InspectionDocumentsOut",
+        "type": "object"
+      },
+      "InspectionHomeOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "street": {
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "street"
+        ],
+        "title": "InspectionHomeOut",
+        "type": "object"
+      },
+      "InspectionHomesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionHomeOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InspectionHomesOut",
+        "type": "object"
+      },
+      "InspectionPhotographOut": {
+        "properties": {
+          "added_at": {
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by": {
+            "title": "Added By",
+            "type": "string"
+          },
+          "byte_count": {
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/PhotographFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_withdraw": {
+            "title": "May Withdraw",
+            "type": "boolean"
+          },
+          "open_violations": {
+            "items": {
+              "$ref": "#/components/schemas/PhotographOpenViolationOut"
+            },
+            "title": "Open Violations",
+            "type": "array"
+          },
+          "round": {
+            "$ref": "#/components/schemas/InspectionRoundRefOut"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/InspectionHomeOut"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "round",
+          "unit",
+          "width",
+          "height",
+          "byte_count",
+          "added_by",
+          "added_at",
+          "findings",
+          "rules",
+          "open_violations",
+          "may_withdraw"
+        ],
+        "title": "InspectionPhotographOut",
+        "type": "object"
+      },
+      "InspectionPhotographUploadIn": {
+        "additionalProperties": false,
+        "description": "What the page sends with a file. It has no `payload` object, and\ntakes no other name: a body with one more is not valid.",
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "image_base64": {
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Image Base64",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "round_id",
+          "unit_id",
+          "image_base64"
+        ],
+        "title": "InspectionPhotographUploadIn",
+        "type": "object"
+      },
+      "InspectionPhotographUploadOut": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AddInspectionPhotographResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "InspectionPhotographUploadOut",
+        "type": "object"
+      },
+      "InspectionPictureOut": {
+        "description": "What a page needs to show a photograph: its id, its round and the\nday it was walked, and the stored width and height.",
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "walked_on": {
+            "format": "date",
+            "title": "Walked On",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "round_id",
+          "walked_on",
+          "width",
+          "height"
+        ],
+        "title": "InspectionPictureOut",
+        "type": "object"
+      },
+      "InspectionReplacedByOut": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title"
+        ],
+        "title": "InspectionReplacedByOut",
+        "type": "object"
+      },
+      "InspectionRoundOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "photographs": {
+            "title": "Photographs",
+            "type": "integer"
+          },
+          "walked_on": {
+            "format": "date",
+            "title": "Walked On",
+            "type": "string"
+          },
+          "with_finding": {
+            "title": "With Finding",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "walked_on",
+          "photographs",
+          "with_finding"
+        ],
+        "title": "InspectionRoundOut",
+        "type": "object"
+      },
+      "InspectionRoundRefOut": {
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "walked_on": {
+            "format": "date",
+            "title": "Walked On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "association_id",
+          "walked_on"
+        ],
+        "title": "InspectionRoundRefOut",
+        "type": "object"
+      },
+      "InspectionRuleOut": {
+        "description": "A rule line that stands, with its words as `rule_text` gives them.",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/InspectionDocumentRefOut"
+          },
+          "in_force": {
+            "title": "In Force",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pickup_weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Weekday"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "rule_id": {
+            "format": "uuid",
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "section": {
+            "$ref": "#/components/schemas/InspectionSectionOut"
+          }
+        },
+        "required": [
+          "kind",
+          "rule_id",
+          "in_force",
+          "pickup_weekday",
+          "document",
+          "section",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "InspectionRuleOut",
+        "type": "object"
+      },
+      "InspectionSectionOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "replaced_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionReplacedByOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "heading",
+          "body",
+          "replaced_by"
+        ],
+        "title": "InspectionSectionOut",
+        "type": "object"
+      },
+      "InspectionSectionRefOut": {
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "heading"
+        ],
+        "title": "InspectionSectionRefOut",
+        "type": "object"
+      },
+      "InspectionsOut": {
+        "properties": {
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "uploads": {
+            "title": "Uploads",
+            "type": "boolean"
+          },
+          "violations": {
+            "$ref": "#/components/schemas/ViolationCountsOut"
+          }
+        },
+        "required": [
+          "uploads",
+          "rules",
+          "rounds",
+          "violations"
+        ],
+        "title": "InspectionsOut",
+        "type": "object"
+      },
       "InviteDetailsOut": {
         "properties": {
           "email": {
@@ -8206,6 +9123,47 @@
           "description"
         ],
         "title": "InvoiceProposalOut",
+        "type": "object"
+      },
+      "LaterPhotographOut": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pickup_day": {
+            "title": "Pickup Day",
+            "type": "boolean"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "walked_on": {
+            "format": "date",
+            "title": "Walked On",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "round_id",
+          "walked_on",
+          "width",
+          "height",
+          "pickup_day"
+        ],
+        "title": "LaterPhotographOut",
         "type": "object"
       },
       "LinkOut": {
@@ -8822,6 +9780,64 @@
         "title": "MakeBoardPacketResult",
         "type": "object"
       },
+      "MakeViolationNoticePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "cure_by": {
+            "format": "date",
+            "title": "Cure By",
+            "type": "string"
+          },
+          "letter_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter Sha256"
+          },
+          "notice_date": {
+            "format": "date",
+            "title": "Notice Date",
+            "type": "string"
+          },
+          "violation_id": {
+            "format": "uuid",
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "violation_id",
+          "notice_date",
+          "cure_by"
+        ],
+        "title": "MakeViolationNoticePayload",
+        "type": "object"
+      },
+      "MakeViolationNoticeResult": {
+        "properties": {
+          "notice_id": {
+            "format": "uuid",
+            "title": "Notice Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notice_id",
+          "number"
+        ],
+        "title": "MakeViolationNoticeResult",
+        "type": "object"
+      },
       "MarkEmailRecordedPayload": {
         "additionalProperties": false,
         "properties": {
@@ -9015,6 +10031,68 @@
           "unmatched"
         ],
         "title": "MatchBankStatementResult",
+        "type": "object"
+      },
+      "NoticeDraftOut": {
+        "properties": {
+          "letter": {
+            "title": "Letter",
+            "type": "string"
+          },
+          "letter_sha256": {
+            "title": "Letter Sha256",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "letter",
+          "letter_sha256",
+          "photograph_id"
+        ],
+        "title": "NoticeDraftOut",
+        "type": "object"
+      },
+      "NoticeDraftParams": {
+        "properties": {
+          "cure_by": {
+            "format": "date",
+            "title": "Cure By",
+            "type": "string"
+          },
+          "notice_date": {
+            "format": "date",
+            "title": "Notice Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notice_date",
+          "cure_by"
+        ],
+        "title": "NoticeDraftParams",
+        "type": "object"
+      },
+      "NoticeRefusedOut": {
+        "properties": {
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error_code"
+        ],
+        "title": "NoticeRefusedOut",
         "type": "object"
       },
       "OpenBankAccountPayload": {
@@ -10069,6 +11147,120 @@
           "closed_at"
         ],
         "title": "PeriodOut",
+        "type": "object"
+      },
+      "PhotographCountsOut": {
+        "properties": {
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "finding_recorded": {
+            "title": "Finding Recorded",
+            "type": "integer"
+          },
+          "no_finding": {
+            "title": "No Finding",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "finding_recorded",
+          "no_finding"
+        ],
+        "title": "PhotographCountsOut",
+        "type": "object"
+      },
+      "PhotographFindingOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "taken_back": {
+            "title": "Taken Back",
+            "type": "boolean"
+          },
+          "violation_id": {
+            "format": "uuid",
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "observation",
+          "violation_id",
+          "taken_back",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "PhotographFindingOut",
+        "type": "object"
+      },
+      "PhotographOpenViolationOut": {
+        "properties": {
+          "first_seen": {
+            "format": "date",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "to_notice",
+              "noticed",
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "first_seen"
+        ],
+        "title": "PhotographOpenViolationOut",
         "type": "object"
       },
       "PortalAssociationRef": {
@@ -11787,6 +12979,133 @@
         "title": "RecordDocumentSectionPayload",
         "type": "object"
       },
+      "RecordInspectionFindingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observation": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Observation",
+            "type": "string"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photograph_id",
+          "kind",
+          "observation"
+        ],
+        "title": "RecordInspectionFindingPayload",
+        "type": "object"
+      },
+      "RecordInspectionFindingResult": {
+        "properties": {
+          "finding_id": {
+            "format": "uuid",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "boolean"
+          },
+          "violation_id": {
+            "format": "uuid",
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "violation_id",
+          "opened"
+        ],
+        "title": "RecordInspectionFindingResult",
+        "type": "object"
+      },
+      "RecordInspectionRulePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "in_force": {
+            "title": "In Force",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pickup_weekday": {
+            "anyOf": [
+              {
+                "maximum": 6,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Weekday"
+          },
+          "section_number": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Section Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "kind",
+          "document_id",
+          "section_number",
+          "in_force"
+        ],
+        "title": "RecordInspectionRulePayload",
+        "type": "object"
+      },
+      "RecordInspectionRuleResult": {
+        "properties": {
+          "rule_id": {
+            "format": "uuid",
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id"
+        ],
+        "title": "RecordInspectionRuleResult",
+        "type": "object"
+      },
       "RecordOwnerPaymentPayload": {
         "additionalProperties": false,
         "properties": {
@@ -12587,6 +13906,156 @@
           "review_id"
         ],
         "title": "ReviewBankReconciliationResult",
+        "type": "object"
+      },
+      "RoundFindingOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "taken_back": {
+            "title": "Taken Back",
+            "type": "boolean"
+          },
+          "violation_id": {
+            "format": "uuid",
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "observation",
+          "violation_id",
+          "taken_back"
+        ],
+        "title": "RoundFindingOut",
+        "type": "object"
+      },
+      "RoundPhotographOut": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/RoundFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "finding_recorded",
+              "no_finding"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/InspectionHomeOut"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "state",
+          "findings"
+        ],
+        "title": "RoundPhotographOut",
+        "type": "object"
+      },
+      "RoundPhotographsOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/PhotographCountsOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoundPhotographOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "round": {
+            "$ref": "#/components/schemas/InspectionRoundRefOut"
+          }
+        },
+        "required": [
+          "round",
+          "counts",
+          "items",
+          "next_cursor"
+        ],
+        "title": "RoundPhotographsOut",
+        "type": "object"
+      },
+      "RoundPhotographsParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "finding_recorded",
+                  "no_finding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "title": "RoundPhotographsParams",
         "type": "object"
       },
       "RunAgentOut": {
@@ -13510,6 +14979,41 @@
         "title": "StaffUserOut",
         "type": "object"
       },
+      "StartInspectionRoundPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "walked_on": {
+            "format": "date",
+            "title": "Walked On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "walked_on"
+        ],
+        "title": "StartInspectionRoundPayload",
+        "type": "object"
+      },
+      "StartInspectionRoundResult": {
+        "properties": {
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "round_id"
+        ],
+        "title": "StartInspectionRoundResult",
+        "type": "object"
+      },
       "StatementParams": {
         "properties": {
           "period": {
@@ -13611,7 +15115,8 @@
               "board-packets",
               "questionnaire",
               "board-reports",
-              "close"
+              "close",
+              "inspections"
             ],
             "title": "Page",
             "type": "string"
@@ -13644,7 +15149,8 @@
               {
                 "enum": [
                   "open",
-                  "approved"
+                  "approved",
+                  "to_notice"
                 ],
                 "type": "string"
               },
@@ -13742,7 +15248,11 @@
               "home",
               "entry",
               "transfer",
-              "command"
+              "command",
+              "inspection_rule",
+              "inspection_round",
+              "inspection_photograph",
+              "violation"
             ],
             "title": "Kind",
             "type": "string"
@@ -13779,6 +15289,22 @@
               }
             ],
             "title": "Period"
+          },
+          "rule_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lawn",
+                  "trash_containers",
+                  "vehicles"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Kind"
           },
           "target": {
             "anyOf": [
@@ -13890,7 +15416,8 @@
               "questionnaire",
               "invoices",
               "vendor",
-              "document"
+              "document",
+              "inspections"
             ],
             "title": "Page",
             "type": "string"
@@ -13906,6 +15433,18 @@
             ],
             "title": "Period"
           },
+          "photograph_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photograph Id"
+          },
           "questionnaire_id": {
             "anyOf": [
               {
@@ -13918,6 +15457,18 @@
             ],
             "title": "Questionnaire Id"
           },
+          "round_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
           "vendor_id": {
             "anyOf": [
               {
@@ -13929,6 +15480,18 @@
               }
             ],
             "title": "Vendor Id"
+          },
+          "violation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violation Id"
           }
         },
         "required": [
@@ -13940,7 +15503,10 @@
           "questionnaire_id",
           "email_id",
           "vendor_id",
-          "document_id"
+          "document_id",
+          "round_id",
+          "photograph_id",
+          "violation_id"
         ],
         "title": "ThingTargetOut",
         "type": "object"
@@ -15239,6 +16805,435 @@
         "title": "VendorYearOut",
         "type": "object"
       },
+      "ViolationClosedOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "at"
+        ],
+        "title": "ViolationClosedOut",
+        "type": "object"
+      },
+      "ViolationClosingOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "closed_by": {
+            "title": "Closed By",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "photograph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionPictureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "enum": [
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "photograph",
+          "note",
+          "closed_by",
+          "at"
+        ],
+        "title": "ViolationClosingOut",
+        "type": "object"
+      },
+      "ViolationCountsOut": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "noticed": {
+            "title": "Noticed",
+            "type": "integer"
+          },
+          "to_notice": {
+            "title": "To Notice",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to_notice",
+          "noticed",
+          "closed"
+        ],
+        "title": "ViolationCountsOut",
+        "type": "object"
+      },
+      "ViolationItemOut": {
+        "properties": {
+          "closed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViolationClosedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_seen": {
+            "format": "date",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViolationNoticeRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sightings": {
+            "title": "Sightings",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "to_notice",
+              "noticed",
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/InspectionHomeOut"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "kind",
+          "status",
+          "first_seen",
+          "last_seen",
+          "sightings",
+          "notice",
+          "closed"
+        ],
+        "title": "ViolationItemOut",
+        "type": "object"
+      },
+      "ViolationNoticeOut": {
+        "properties": {
+          "cure_by": {
+            "format": "date",
+            "title": "Cure By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "letter": {
+            "title": "Letter",
+            "type": "string"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "made_by": {
+            "title": "Made By",
+            "type": "string"
+          },
+          "notice_date": {
+            "format": "date",
+            "title": "Notice Date",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "photograph": {
+            "$ref": "#/components/schemas/InspectionPictureOut"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "notice_date",
+          "cure_by",
+          "letter",
+          "photograph",
+          "made_by",
+          "made_at"
+        ],
+        "title": "ViolationNoticeOut",
+        "type": "object"
+      },
+      "ViolationNoticeRefOut": {
+        "properties": {
+          "cure_by": {
+            "format": "date",
+            "title": "Cure By",
+            "type": "string"
+          },
+          "notice_date": {
+            "format": "date",
+            "title": "Notice Date",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "notice_date",
+          "cure_by"
+        ],
+        "title": "ViolationNoticeRefOut",
+        "type": "object"
+      },
+      "ViolationOut": {
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViolationClosingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "later_photographs": {
+            "items": {
+              "$ref": "#/components/schemas/LaterPhotographOut"
+            },
+            "title": "Later Photographs",
+            "type": "array"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/ViolationNoticeOut"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionRuleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sightings": {
+            "items": {
+              "$ref": "#/components/schemas/ViolationSightingOut"
+            },
+            "title": "Sightings",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "to_notice",
+              "noticed",
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/InspectionHomeOut"
+          }
+        },
+        "required": [
+          "id",
+          "association_id",
+          "unit",
+          "kind",
+          "status",
+          "rule",
+          "sightings",
+          "notices",
+          "closing",
+          "later_photographs"
+        ],
+        "title": "ViolationOut",
+        "type": "object"
+      },
+      "ViolationSightingOut": {
+        "properties": {
+          "finding_id": {
+            "format": "uuid",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "photograph": {
+            "$ref": "#/components/schemas/InspectionPictureOut"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "photograph",
+          "observation",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "ViolationSightingOut",
+        "type": "object"
+      },
+      "ViolationsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ViolationItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ViolationsOut",
+        "type": "object"
+      },
+      "ViolationsParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "default": "open",
+            "enum": [
+              "open",
+              "to_notice",
+              "noticed",
+              "closed",
+              "all"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "ViolationsParams",
+        "type": "object"
+      },
       "WaitingOut": {
         "description": "How many things wait beside three links of the side navigation.\nEach is the number its own page counts, and has no rule of its own.",
         "properties": {
@@ -15283,6 +17278,42 @@
           "messages"
         ],
         "title": "WeakPasswordOut",
+        "type": "object"
+      },
+      "WithdrawInspectionPhotographPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          },
+          "why": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photograph_id",
+          "why"
+        ],
+        "title": "WithdrawInspectionPhotographPayload",
+        "type": "object"
+      },
+      "WithdrawInspectionPhotographResult": {
+        "properties": {
+          "withdrawal_id": {
+            "format": "uuid",
+            "title": "Withdrawal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "withdrawal_id"
+        ],
+        "title": "WithdrawInspectionPhotographResult",
         "type": "object"
       },
       "WorkAssociationOut": {
@@ -15467,7 +17498,8 @@
               "bill_to_pay",
               "bank_to_reconcile",
               "month_to_close",
-              "packet_to_make"
+              "packet_to_make",
+              "violation_to_notice"
             ],
             "title": "Kind",
             "type": "string"
@@ -16597,6 +18629,144 @@
         "summary": "Income Statement"
       }
     },
+    "/api/associations/{association_id}/inspection-documents": {
+      "get": {
+        "description": "Every document of an association with the numbers and the headings\nof its sections, for the form that records a rule line. Which\ndocuments there are and their order are asked of the documents piece,\nas its own list has them.",
+        "operationId": "inspections_api_list_inspection_documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionDocumentsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Inspection Documents"
+      }
+    },
+    "/api/associations/{association_id}/inspection-homes": {
+      "get": {
+        "description": "Every home of an association, by label, for the form that adds a\nphotograph.",
+        "operationId": "inspections_api_list_inspection_homes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionHomesOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Inspection Homes"
+      }
+    },
+    "/api/associations/{association_id}/inspections": {
+      "get": {
+        "description": "What the Inspections page of an association opens on: whether a\nperson may add a photograph here, the rule lines that stand, the\nrounds, and how many violations there are of each state.",
+        "operationId": "inspections_api_read_inspections",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Inspections"
+      }
+    },
     "/api/associations/{association_id}/owners": {
       "get": {
         "description": "An association's units and who owns each today, with the state of\neach person's portal access: by unit label, then unit, then person, one\npage at a time.",
@@ -16959,6 +19129,97 @@
           }
         ],
         "summary": "Trial Balance"
+      }
+    },
+    "/api/associations/{association_id}/violations": {
+      "get": {
+        "description": "The violations of one association, a page at a time: those that are\nnot closed first, then the closed. One statement, whatever the page's\nsize.",
+        "operationId": "inspections_api_list_violations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "association_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Association Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "to_notice",
+                "noticed",
+                "closed",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViolationsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Violations"
       }
     },
     "/api/audit": {
@@ -17439,6 +19700,91 @@
           }
         ],
         "summary": "Board Packet"
+      }
+    },
+    "/api/commands/add_inspection_photograph": {
+      "post": {
+        "description": "Run the add_inspection_photograph command as the signed-in staff user.",
+        "operationId": "command_add_inspection_photograph",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_add_inspection_photograph_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_add_inspection_photograph_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Add Inspection Photograph"
       }
     },
     "/api/commands/adopt_budget": {
@@ -18034,6 +20380,91 @@
           }
         ],
         "summary": "Command Close Period"
+      }
+    },
+    "/api/commands/close_violation": {
+      "post": {
+        "description": "Run the close_violation command as the signed-in staff user.",
+        "operationId": "command_close_violation",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_close_violation_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_close_violation_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Close Violation"
       }
     },
     "/api/commands/create_agent": {
@@ -19139,6 +21570,91 @@
           }
         ],
         "summary": "Command Make Board Packet"
+      }
+    },
+    "/api/commands/make_violation_notice": {
+      "post": {
+        "description": "Run the make_violation_notice command as the signed-in staff user.",
+        "operationId": "command_make_violation_notice",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_make_violation_notice_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_make_violation_notice_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Make Violation Notice"
       }
     },
     "/api/commands/mark_email_recorded": {
@@ -20414,6 +22930,176 @@
           }
         ],
         "summary": "Command Record Document"
+      }
+    },
+    "/api/commands/record_inspection_finding": {
+      "post": {
+        "description": "Run the record_inspection_finding command as the signed-in staff user.",
+        "operationId": "command_record_inspection_finding",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_inspection_finding_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_inspection_finding_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Inspection Finding"
+      }
+    },
+    "/api/commands/record_inspection_rule": {
+      "post": {
+        "description": "Run the record_inspection_rule command as the signed-in staff user.",
+        "operationId": "command_record_inspection_rule",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_inspection_rule_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_inspection_rule_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Inspection Rule"
       }
     },
     "/api/commands/record_owner_payment": {
@@ -22031,6 +24717,91 @@
         "summary": "Command Set Up Ledger"
       }
     },
+    "/api/commands/start_inspection_round": {
+      "post": {
+        "description": "Run the start_inspection_round command as the signed-in staff user.",
+        "operationId": "command_start_inspection_round",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_start_inspection_round_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_start_inspection_round_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Start Inspection Round"
+      }
+    },
     "/api/commands/transfer_between_funds": {
       "post": {
         "description": "Run the transfer_between_funds command as the signed-in staff user.",
@@ -22201,6 +24972,91 @@
         "summary": "Command Update Vendor"
       }
     },
+    "/api/commands/withdraw_inspection_photograph": {
+      "post": {
+        "description": "Run the withdraw_inspection_photograph command as the signed-in staff user.",
+        "operationId": "command_withdraw_inspection_photograph",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_withdraw_inspection_photograph_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_withdraw_inspection_photograph_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Withdraw Inspection Photograph"
+      }
+    },
     "/api/documents/{document_id}": {
       "get": {
         "description": "One document with its sections in order, each with the amendment\nthat now stands in its place, if one does.",
@@ -22245,6 +25101,267 @@
           }
         ],
         "summary": "Read Document"
+      }
+    },
+    "/api/inspection-photographs": {
+      "post": {
+        "description": "Run `add_inspection_photograph` as the signed-in staff user, with\nthe file's bytes beside the call. The digest and the count are worked\nout here, from the bytes: the page sends neither. The answer is the\ncommand's own, as `/api/commands/<name>` gives it.",
+        "operationId": "inspections_api_inspection_photograph_upload",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectionPhotographUploadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionPhotographUploadOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Inspection Photograph Upload"
+      }
+    },
+    "/api/inspection-photographs/{photograph_id}": {
+      "get": {
+        "description": "One photograph: its round, its home, its findings, the rules in\nforce it can be held to, the home's open violations, and whether it\nmay be withdrawn. Its bytes are the image endpoint's.",
+        "operationId": "inspections_api_read_photograph",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photograph_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photograph Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionPhotographOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Photograph"
+      }
+    },
+    "/api/inspection-photographs/{photograph_id}/image": {
+      "get": {
+        "description": "A photograph's bytes, as the type its own bytes gave: the one answer\nof this piece that is not JSON. A request that names the bytes' tag is\nanswered 304, with no byte read.",
+        "operationId": "inspections_api_read_photograph_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photograph_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photograph Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Photograph Image"
+      }
+    },
+    "/api/inspection-rounds/{round_id}/photographs": {
+      "get": {
+        "description": "The photographs of one round, a page at a time, with what was found\non each. No byte of a photograph is read.",
+        "operationId": "inspections_api_list_round_photographs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "finding_recorded",
+                    "no_finding"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundPhotographsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Round Photographs"
       }
     },
     "/api/invoice-emails": {
@@ -23256,6 +26373,128 @@
         "summary": "List Vendor Bills"
       }
     },
+    "/api/violations/{violation_id}": {
+      "get": {
+        "description": "One violation: its home, its rule as a letter would read it now, its\nsightings, its notices, its closing, and the later photographs of the\nhome that could show it put right.",
+        "operationId": "inspections_api_read_violation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "violation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Violation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViolationOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Violation"
+      }
+    },
+    "/api/violations/{violation_id}/notice-draft": {
+      "get": {
+        "description": "The notice `make_violation_notice` would make for two days, by the\nsame functions, or the code the command would refuse with. A day to\nput it right by that is before the notice's day is not valid, as it is\nnot in the command's payload.",
+        "operationId": "inspections_api_read_notice_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "violation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Violation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "notice_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Notice Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cure_by",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Cure By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeDraftOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeRefusedOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Notice Draft"
+      }
+    },
     "/api/work/associations": {
       "get": {
         "description": "Every association of the company, by name and then id, in one\nanswer: what it is, what waits there, where its books stand and what\nits two cash accounts closed its latest closed month with.",
@@ -23468,7 +26707,7 @@
     },
     "/api/work/waiting": {
       "get": {
-        "description": "The three counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's seven counts under no scope,\nand the sum of the board's `totals`. The two lists are counted by the\ncondition each gives `status=waiting`. The three rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
+        "description": "The three counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's eight counts under no scope,\nand the sum of the board's `totals`. The two lists are counted by the\ncondition each gives `status=waiting`. The three rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
         "operationId": "work_api_waiting",
         "parameters": [],
         "responses": {

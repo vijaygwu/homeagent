@@ -23,6 +23,16 @@ router = Router()
 
 _COMMAND_URL_PREFIX = "command_"
 
+# The operations that stand for a command and are not its own: the name of
+# the operation's URL, and the command. Such an operation takes what a
+# payload must not hold, a file's bytes, and calls the command itself. A
+# body of it that is refused as not valid is audited as that command's,
+# with the payload `{}`: the body has no `payload` object, and nothing
+# else of it is kept.
+OPERATIONS_FOR_A_COMMAND = {
+    "inspection_photograph_upload": "add_inspection_photograph",
+}
+
 # rejected_invalid codes with a status of their own. Every other code a
 # handler raises is a conflict with the current state: 409.
 _REJECTED_STATUS = {"validation_error": 422, "not_found": 404}
@@ -60,7 +70,9 @@ def http_status(outcome: CommandOutcome) -> int:
     raise RuntimeError(f"a staff call cannot end as {outcome.outcome}")
 
 
-def _response_body(outcome: CommandOutcome) -> dict[str, Any]:
+def response_body(outcome: CommandOutcome) -> dict[str, Any]:
+    """The body of a command's response, for the way the call ended. An
+    operation that stands for a command answers with it too."""
     if outcome.outcome == "executed":
         return {
             "outcome": outcome.outcome,
@@ -89,7 +101,7 @@ def _command_view(command: type[Command]) -> Callable[..., Status[dict[str, Any]
         outcome = execute(
             name, body.payload, body.idempotency_key, Actor.for_staff(request.auth)
         )
-        return Status(http_status(outcome), _response_body(outcome))
+        return Status(http_status(outcome), response_body(outcome))
 
     # Ninja reads the body type from the annotation and names the URL after
     # the function, which is how the validation handler below knows a command.
@@ -154,17 +166,26 @@ def on_validation_error(
     match = request.resolver_match
     url_name = (match.url_name if match else None) or ""
     staff = getattr(request, "auth", None)
-    if not url_name.startswith(_COMMAND_URL_PREFIX) or not isinstance(staff, StaffUser):
+    command_name: str | None = None
+    keeps_payload = False
+    if url_name.startswith(_COMMAND_URL_PREFIX):
+        command_name = url_name.removeprefix(_COMMAND_URL_PREFIX)
+        keeps_payload = True
+    elif url_name in OPERATIONS_FOR_A_COMMAND:
+        command_name = OPERATIONS_FOR_A_COMMAND[url_name]
+    if command_name is None or not isinstance(staff, StaffUser):
         return api.create_response(request, {"detail": exc.errors}, status=422)
     payload, idempotency_key = _rejected_request(request)
     outcome = record_rejected(
-        url_name.removeprefix(_COMMAND_URL_PREFIX),
-        payload,
+        command_name,
+        # Of the body of an operation that stands for a command nothing is
+        # copied but its idempotency key, whatever names it holds.
+        payload if keeps_payload else {},
         idempotency_key,
         Actor.for_staff(staff),
         exc.errors,
     )
-    return api.create_response(request, _response_body(outcome), status=422)
+    return api.create_response(request, response_body(outcome), status=422)
 
 
 class ProposalListParams(Schema):

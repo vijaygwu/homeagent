@@ -1,7 +1,7 @@
 """The work items: the things that wait for a person, each worked out from
 rows that exist (docs/specs/m2-2-work-in-view.md).
 
-There are seven kinds:
+There are eight kinds:
 
     proposal           a proposal whose status is `pending`
     invoice_email      an invoice email whose status is `new` or
@@ -16,13 +16,16 @@ There are seven kinds:
                        reconciliation is current
     packet_to_make     an association's latest closed month, when no packet
                        exists for it
+    violation_to_notice  a violation that is not closed and has no notice
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
 (docs/specs/u4-what-waits-first.md) and what they come to, `total_cents`
 (docs/specs/u5-rows-that-name-the-thing.md), and the day the first of them
 is due, `due`, by the one rule of `ledger/due.py`
-(docs/specs/w1-when-it-is-due.md). The proposal of a questionnaire's draft
+(docs/specs/w1-when-it-is-due.md). The violations of one association that
+wait for a notice are one line too, which holds their count and nothing
+else (docs/specs/m4-7-1-inspections.md). The proposal of a questionnaire's draft
 holds a `due` too: the questionnaire's return-by day, while the
 questionnaire is not finished. An item's target holds what
 the address of its page needs: ids, a month and a status, and nothing else.
@@ -32,11 +35,11 @@ name, by the one rule of `audit/things.py`.
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
-The three statuses an item rests on are each worked out by the app that
+The four statuses an item rests on are each worked out by the app that
 owns them, and by nothing here: a bill's by `ledger/status.py`, whether a
 reconciliation is current by the same module, an email's by
-`agents/api.py`. `month_to_close` says a month looks ready; `close_period`
-still decides.
+`agents/api.py`, a violation's by `inspections/status.py`.
+`month_to_close` says a month looks ready; `close_period` still decides.
 
 Every query runs inside the company's fence and filters by nothing of its
 own to keep companies apart. The number of queries does not grow with the
@@ -67,6 +70,11 @@ from agents.models import (
     QuestionnaireDraft,
 )
 from audit.things import Call, Thing, things_of
+from inspections.status import (
+    TO_NOTICE,
+    VIOLATION_STATUS_JOINS,
+    VIOLATION_WAITING_SQL,
+)
 from ledger import bank, due
 from ledger.models import BankAccount, BankReconciliation, BankStatement, Period
 from ledger.status import (
@@ -76,7 +84,10 @@ from ledger.status import (
 )
 from packets.models import BoardPacket
 
-# The seven kinds, in the order the queue gives them.
+# The violations that wait for a notice.
+VIOLATION_TO_NOTICE = "violation_to_notice"
+
+# The eight kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -85,6 +96,7 @@ KINDS = (
     "bank_to_reconcile",
     "month_to_close",
     "packet_to_make",
+    VIOLATION_TO_NOTICE,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -93,9 +105,11 @@ QUEUE_LIMIT = 20
 # The status of a bill that each of the two kinds of bill is.
 _BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 # The kinds whose items are lines: one for each association that has a bill
-# of the kind's state, with how many. The queue's endpoint puts the lines of
-# these in the order of their associations' names.
-LINE_KINDS = tuple(_BILL_KINDS)
+# of the kind's state, or a violation that waits for a notice, with how
+# many. The queue's endpoint puts the lines of the bills by the day their
+# first bill is due and then by their associations' names; a line of
+# violations has no day, and stands by its association's name.
+LINE_KINDS = (*_BILL_KINDS, VIOLATION_TO_NOTICE)
 # The email statuses that wait for a person. An email whose coding has a
 # pending proposal is `proposed`: it is the item of that proposal and not
 # an item of its own.
@@ -456,6 +470,67 @@ def _bill_lines(kind: str, rows: Sequence[BillRow]) -> list[Item]:
     ]
 
 
+# --- The violations that wait for a notice -------------------------------------
+
+# How many violations of each association wait for a notice: one statement,
+# which counts by the one rule of `inspections/status.py` and by no
+# condition of its own.
+_VIOLATION_COUNTS_SQL = """
+SELECT v.association_id, count(*)
+FROM violation v
+{joins}
+WHERE TRUE{waiting}{scope}
+GROUP BY v.association_id
+"""
+
+_VIOLATION_SCOPE_SQL = " AND v.association_id = ANY(%s::uuid[])"
+
+# One row of the statement above: an association, and how many of its
+# violations wait for a notice.
+ViolationRow = tuple[UUID, int]
+
+
+def violation_rows(scope: Scope) -> list[ViolationRow]:
+    """The violations that wait for a notice, by association: how many
+    they are. It is the one statement above, and the one place its rows
+    are read."""
+    params: list[Any] = []
+    kept = ""
+    if scope.association_ids is not None:
+        kept = _VIOLATION_SCOPE_SQL
+        params.append(sorted(scope.association_ids))
+    statement = _VIOLATION_COUNTS_SQL.format(
+        joins=VIOLATION_STATUS_JOINS, waiting=VIOLATION_WAITING_SQL, scope=kept
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(statement, params)
+        return [
+            (association_id, int(waiting))
+            for association_id, waiting in cursor.fetchall()
+        ]
+
+
+def _violation_lines(rows: Sequence[ViolationRow]) -> list[Item]:
+    """The violations that wait for a notice as lines: one for each
+    association that has any, with how many, as the one statement counted
+    them. A line names no violation and holds its count and nothing else:
+    it has no title, no date, no day it is due by and no total. Its target
+    is the association's violations of that status."""
+    return [
+        Item(
+            kind=VIOLATION_TO_NOTICE,
+            date=None,
+            row_id=association_id,
+            association_id=association_id,
+            title=None,
+            page="inspections",
+            count=waiting,
+            status=TO_NOTICE,
+        )
+        for association_id, waiting in rows
+    ]
+
+
 # --- The bank, the months and the packets --------------------------------------
 
 
@@ -671,12 +746,13 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The seven kinds in order, each with its exact count and its first
+    """The eight kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
     of that state, every one of them, in the order the one statement
-    counted them, which is no order to show them in."""
+    counted them, which is no order to show them in. The violations that
+    wait for a notice are lines the same way."""
     books = _books(scope)
     of_books = {
         "bank_to_reconcile": _in_order(_bank_items(books)),
@@ -697,6 +773,12 @@ def queue(scope: Scope) -> list[KindItems]:
             rows = bill_rows(kind, scope)
             count = sum(waiting for _, waiting, _, _ in rows)
             items = _bill_lines(kind, rows)
+        elif kind == VIOLATION_TO_NOTICE:
+            # The kind's count is the number of violations, and its items
+            # are the lines, as the bills' are.
+            waiting_rows = violation_rows(scope)
+            count = sum(waiting for _, waiting in waiting_rows)
+            items = _violation_lines(waiting_rows)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -726,6 +808,8 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
     for kind in _BILL_KINDS:
         for association_id, waiting in _bill_counts(kind, scope).items():
             add(kind, association_id, waiting)
+    for association_id, waiting in violation_rows(scope):
+        add(VIOLATION_TO_NOTICE, association_id, waiting)
     books = _books(scope, months)
     for item in (*_bank_items(books), *_month_items(books), *_packet_items(books)):
         if item.association_id is not None:

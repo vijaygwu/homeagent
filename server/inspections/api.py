@@ -1,0 +1,1307 @@
+"""The inspections' endpoints (docs/specs/m4-7-1-inspections.md): nine
+readings, and the one endpoint that takes a file.
+
+A staff session is needed and every role may read. No reading writes a
+row or an audit entry, and none reads a clock. A row of another company
+and an unknown id answer 404, and so does a withdrawn photograph: it is in
+no reading.
+
+The readings ask the one rule of each thing where it is written: which
+rule line stands and what its words are in `standing.py`, a violation's
+status and a photograph's state in `status.py`, and what stops a notice
+in `rules.py`. A person's label is `audit.api`'s.
+
+The image endpoint is the one place that reads a photograph's bytes for a
+page. No list reads `inspection_photograph_image`.
+
+The endpoint that takes a file has no `payload` object in its body, on
+purpose: what the action layer keeps of a refused body is its `payload`
+object, and with none it keeps `{}`. So no audit entry of a call made
+through it holds a character of a file.
+"""
+
+import base64
+import binascii
+import datetime
+import hashlib
+import json
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from django.conf import settings
+from django.db import connection
+from django.http import HttpResponse
+from ninja import Field, Query, Router, Schema, Status
+from ninja.errors import ValidationError
+from pydantic import ConfigDict, create_model
+
+from accounts.auth import StaffRequest, StaffSessionAuth
+from actions.actor import Actor
+from actions.api import (
+    CommandErrorOut,
+    CommandSuccessOut,
+    http_status,
+    response_body,
+)
+from actions.execute import execute, record_rejected
+from audit import api as audit_api
+from documents import api as documents_api
+from documents.models import DocumentSection
+from inspections import rules, standing
+from inspections.bytes_beside import beside
+from inspections.commands.add_inspection_photograph import (
+    AddInspectionPhotographResult,
+)
+from inspections.kinds import RULE_KINDS, TRASH_CONTAINERS
+from inspections.models import (
+    CURED,
+    MAX_BYTES,
+    WITHDRAWN,
+    InspectionPhotograph,
+    InspectionPhotographImage,
+    InspectionRound,
+    InspectionRule,
+    Violation,
+    ViolationClosing,
+    ViolationNotice,
+)
+from inspections.status import (
+    FINDING_RECORDED,
+    NO_FINDING,
+    NOTICED,
+    PHOTOGRAPH_STATE_SQL,
+    TO_NOTICE,
+    VIOLATION_STATUS_JOINS,
+    VIOLATION_STATUS_SQL,
+    not_withdrawn_sql,
+    photograph_state,
+    taken_back,
+    violation_status,
+)
+from ledger.api import DetailOut
+from tenancy.models import Association, Unit
+
+router = Router()
+
+_NOT_FOUND = {"detail": "not found"}
+
+# The command the endpoint that takes a file stands for.
+ADD = "add_inspection_photograph"
+# A file's bytes in base64 are at most this many characters: 1,500,000
+# bytes are 2,000,000 of them, and the whole body is then under what the
+# server takes.
+MAX_BASE64_LENGTH = MAX_BYTES // 3 * 4
+
+RuleKindOut = Literal["lawn", "trash_containers", "vehicles"]
+ViolationStatusOut = Literal["to_notice", "noticed", "cured", "withdrawn"]
+PhotographStateOut = Literal["finding_recorded", "no_finding"]
+CloseReasonOut = Literal["cured", "withdrawn"]
+
+
+# --- What several readings send ------------------------------------------------
+
+
+class InspectionHomeOut(Schema):
+    id: UUID
+    label: str
+    street: str
+
+
+class InspectionDocumentRefOut(Schema):
+    id: UUID
+    title: str
+
+
+class InspectionReplacedByOut(Schema):
+    document_id: UUID
+    title: str
+
+
+class InspectionSectionOut(Schema):
+    number: str
+    # The words that stand: the amendment's where one has replaced the
+    # cited section.
+    heading: str
+    body: str
+    replaced_by: InspectionReplacedByOut | None
+
+
+class InspectionRuleOut(Schema):
+    """A rule line that stands, with its words as `rule_text` gives them."""
+
+    kind: RuleKindOut
+    rule_id: UUID
+    in_force: bool
+    # 0 for Monday to 6 for Sunday; null but for trash containers.
+    pickup_weekday: int | None
+    # The document the line cites.
+    document: InspectionDocumentRefOut
+    section: InspectionSectionOut
+    # The label of who recorded the line, and when, in UTC.
+    recorded_by: str
+    recorded_at: str
+
+
+class InspectionPictureOut(Schema):
+    """What a page needs to show a photograph: its id, its round and the
+    day it was walked, and the stored width and height."""
+
+    id: UUID
+    round_id: UUID
+    walked_on: datetime.date
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class _Recorded:
+    """A row and the actor that recorded it, as `audit.api` names one."""
+
+    id: UUID
+    actor_type: str
+    actor_id: UUID | None
+
+
+def _labels(rows: Iterable[_Recorded]) -> dict[UUID, str]:
+    """What each row calls the actor that recorded it, by the row's id."""
+    return audit_api.actor_labels(rows)
+
+
+def _rule_out(rule: InspectionRule, label: str) -> dict[str, Any]:
+    words = standing.rule_text(rule)
+    return {
+        "kind": rule.kind,
+        "rule_id": rule.id,
+        "in_force": rule.in_force,
+        "pickup_weekday": rule.pickup_weekday,
+        "document": {"id": words.document_id, "title": words.document_title},
+        "section": {
+            "number": words.number,
+            "heading": words.heading,
+            "body": words.body,
+            "replaced_by": (
+                None
+                if words.replaced_by_id is None
+                else {
+                    "document_id": words.replaced_by_id,
+                    "title": words.replaced_by_title,
+                }
+            ),
+        },
+        "recorded_by": label,
+        "recorded_at": audit_api.iso_utc(rule.created_at),
+    }
+
+
+def _rules_out(rules_by_kind: dict[str, InspectionRule]) -> list[dict[str, Any]]:
+    """Rule lines in the order of the kinds, each with its words and with
+    the label of who recorded it."""
+    lines = [rules_by_kind[kind] for kind in RULE_KINDS if kind in rules_by_kind]
+    labels = _labels(
+        _Recorded(rule.id, rule.recorded_by_type, rule.recorded_by_id) for rule in lines
+    )
+    return [_rule_out(rule, labels[rule.id]) for rule in lines]
+
+
+def _picture(photograph: InspectionPhotograph) -> dict[str, Any]:
+    """A photograph for a page to show. It comes with its round."""
+    return {
+        "id": photograph.id,
+        "round_id": photograph.round_id,
+        "walked_on": photograph.round.walked_on,
+        "width": photograph.width,
+        "height": photograph.height,
+    }
+
+
+def _rows(sql: str, params: Sequence[Any]) -> list[tuple[Any, ...]]:
+    with connection.cursor() as cursor:
+        cursor.execute(sql, list(params))
+        return list(cursor.fetchall())
+
+
+def _bad_cursor(reason: str) -> ValidationError:
+    return ValidationError(
+        [{"type": "value_error", "loc": ["query", "cursor"], "msg": reason}]
+    )
+
+
+def _encode(values: list[Any]) -> str:
+    """The unpadded base64url of a compact JSON array."""
+    raw = json.dumps(values, separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw.encode()).rstrip(b"=").decode()
+
+
+def _decode(cursor: str, length: int) -> list[Any]:
+    """Reverse `_encode`. Raises ValueError for anything it did not make."""
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        value = json.loads(base64.b64decode(padded, altchars=b"-_", validate=True))
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("cursor does not decode") from exc
+    if not isinstance(value, list) or len(value) != length:
+        raise ValueError(f"cursor is not an array of {length}")
+    return value
+
+
+# --- 1. What the page opens on ---------------------------------------------------
+
+
+class InspectionRoundOut(Schema):
+    id: UUID
+    walked_on: datetime.date
+    # The photographs of the round, and those of them that hold a finding
+    # that was not taken back. Neither counts a withdrawn photograph.
+    photographs: int
+    with_finding: int
+
+
+class ViolationCountsOut(Schema):
+    to_notice: int
+    noticed: int
+    closed: int
+
+
+class InspectionsOut(Schema):
+    # Whether this copy takes in a photograph from a person.
+    uploads: bool
+    # One for each kind that has a line, in the order of the kinds.
+    rules: list[InspectionRuleOut]
+    # The latest day first.
+    rounds: list[InspectionRoundOut]
+    violations: ViolationCountsOut
+
+
+_ROUNDS_SQL = f"""
+SELECT r.id, r.walked_on,
+       count(p.id) FILTER (WHERE {not_withdrawn_sql("p")}) AS photographs,
+       count(p.id) FILTER (
+           WHERE {not_withdrawn_sql("p")}{PHOTOGRAPH_STATE_SQL[FINDING_RECORDED]}
+       ) AS with_finding
+FROM inspection_round r
+LEFT JOIN inspection_photograph p ON p.round_id = r.id
+WHERE r.association_id = %s
+GROUP BY r.id, r.walked_on
+ORDER BY r.walked_on DESC
+"""
+
+_VIOLATION_COUNTS_SQL = f"""
+SELECT count(*) FILTER (WHERE TRUE{VIOLATION_STATUS_SQL[TO_NOTICE]}),
+       count(*) FILTER (WHERE TRUE{VIOLATION_STATUS_SQL[NOTICED]}),
+       count(*) FILTER (
+           WHERE (TRUE{VIOLATION_STATUS_SQL[CURED]})
+              OR (TRUE{VIOLATION_STATUS_SQL[WITHDRAWN]})
+       )
+FROM violation v
+{VIOLATION_STATUS_JOINS}
+WHERE v.association_id = %s
+"""
+
+
+@router.get(
+    "/associations/{association_id}/inspections",
+    auth=StaffSessionAuth(),
+    response={200: InspectionsOut, 404: DetailOut},
+)
+def read_inspections(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """What the Inspections page of an association opens on: whether a
+    person may add a photograph here, the rule lines that stand, the
+    rounds, and how many violations there are of each state."""
+    if not Association.objects.filter(pk=association_id).exists():
+        return Status(404, _NOT_FOUND)
+    to_notice, noticed, closed = _rows(_VIOLATION_COUNTS_SQL, [association_id])[0]
+    return Status(
+        200,
+        {
+            "uploads": settings.PHOTOGRAPH_UPLOADS,
+            "rules": _rules_out(standing.standing_rules(association_id)),
+            "rounds": [
+                {
+                    "id": round_id,
+                    "walked_on": walked_on,
+                    "photographs": photographs,
+                    "with_finding": with_finding,
+                }
+                for round_id, walked_on, photographs, with_finding in _rows(
+                    _ROUNDS_SQL, [association_id]
+                )
+            ],
+            "violations": {
+                "to_notice": to_notice,
+                "noticed": noticed,
+                "closed": closed,
+            },
+        },
+    )
+
+
+# --- 2. A round's photographs ----------------------------------------------------
+
+
+class RoundPhotographsParams(Schema):
+    state: PhotographStateOut | None = None
+    cursor: str | None = None
+    limit: int = Field(50, ge=1, le=200)
+
+
+class InspectionRoundRefOut(Schema):
+    id: UUID
+    association_id: UUID
+    walked_on: datetime.date
+
+
+class PhotographCountsOut(Schema):
+    all: int
+    finding_recorded: int
+    no_finding: int
+
+
+class RoundFindingOut(Schema):
+    id: UUID
+    kind: RuleKindOut
+    observation: str
+    violation_id: UUID
+    # Whether the finding's violation was closed as withdrawn.
+    taken_back: bool
+
+
+class RoundPhotographOut(Schema):
+    id: UUID
+    unit: InspectionHomeOut
+    state: PhotographStateOut
+    findings: list[RoundFindingOut]
+
+
+class RoundPhotographsOut(Schema):
+    round: InspectionRoundRefOut
+    counts: PhotographCountsOut
+    # By the home's label and then the id.
+    items: list[RoundPhotographOut]
+    next_cursor: str | None
+
+
+_PHOTOGRAPH_COUNTS_SQL = f"""
+SELECT count(*),
+       count(*) FILTER (WHERE TRUE{PHOTOGRAPH_STATE_SQL[FINDING_RECORDED]}),
+       count(*) FILTER (WHERE TRUE{PHOTOGRAPH_STATE_SQL[NO_FINDING]})
+FROM inspection_photograph p
+WHERE p.round_id = %s AND {not_withdrawn_sql("p")}
+"""
+
+_FINDINGS_OF_SQL = """
+SELECT f.photograph_id, f.id, f.kind, f.observation, f.violation_id,
+       closing.reason, f.recorded_by_type, f.recorded_by_id, f.created_at
+FROM inspection_finding f
+LEFT JOIN violation_closing closing ON closing.violation_id = f.violation_id
+WHERE f.photograph_id = ANY(%s)
+ORDER BY f.id
+"""
+
+
+@dataclass(frozen=True)
+class _Finding:
+    """A finding of a photograph, with the reason its violation was closed
+    with, or None while it is not closed."""
+
+    photograph_id: UUID
+    id: UUID
+    kind: str
+    observation: str
+    violation_id: UUID
+    closed_as: str | None
+    recorded_by_type: str
+    recorded_by_id: UUID | None
+    created_at: datetime.datetime
+
+    @property
+    def taken_back(self) -> bool:
+        return taken_back(self.closed_as)
+
+
+def _findings_of(photograph_ids: list[UUID]) -> dict[UUID, list[_Finding]]:
+    """The findings of some photographs, by photograph, in the order they
+    were recorded. One statement for any number of photographs, and none
+    for none."""
+    found: dict[UUID, list[_Finding]] = {}
+    if not photograph_ids:
+        return found
+    for row in _rows(_FINDINGS_OF_SQL, [photograph_ids]):
+        finding = _Finding(*row)
+        found.setdefault(finding.photograph_id, []).append(finding)
+    return found
+
+
+def _state(findings: list[_Finding]) -> str:
+    return photograph_state(sum(1 for finding in findings if not finding.taken_back))
+
+
+@router.get(
+    "/inspection-rounds/{round_id}/photographs",
+    auth=StaffSessionAuth(),
+    response={200: RoundPhotographsOut, 404: DetailOut},
+)
+def list_round_photographs(
+    request: StaffRequest, round_id: UUID, params: Query[RoundPhotographsParams]
+) -> Status[dict[str, Any]]:
+    """The photographs of one round, a page at a time, with what was found
+    on each. No byte of a photograph is read."""
+    walked = InspectionRound.objects.filter(pk=round_id).first()
+    if walked is None:
+        return Status(404, _NOT_FOUND)
+    sql_params: list[Any] = [round_id]
+    after = ""
+    if params.cursor:
+        try:
+            label, photograph_id = _decode(params.cursor, 2)
+            sql_params += [str(label), UUID(str(photograph_id))]
+        except ValueError as exc:
+            raise _bad_cursor(str(exc)) from exc
+        after = " AND (u.label, p.id) > (%s, %s)"
+    state = "" if params.state is None else PHOTOGRAPH_STATE_SQL[params.state]
+    rows = _rows(
+        f"""
+        SELECT p.id, u.id, u.label, u.street
+        FROM inspection_photograph p
+        JOIN unit u ON u.id = p.unit_id
+        WHERE p.round_id = %s AND {not_withdrawn_sql("p")}{state}{after}
+        ORDER BY u.label, p.id
+        LIMIT %s
+        """,
+        [*sql_params, params.limit + 1],
+    )
+    page = rows[: params.limit]
+    findings = _findings_of([row[0] for row in page])
+    everything, with_finding, without = _rows(_PHOTOGRAPH_COUNTS_SQL, [round_id])[0]
+    return Status(
+        200,
+        {
+            "round": {
+                "id": walked.id,
+                "association_id": walked.association_id,
+                "walked_on": walked.walked_on,
+            },
+            "counts": {
+                "all": everything,
+                "finding_recorded": with_finding,
+                "no_finding": without,
+            },
+            "items": [
+                {
+                    "id": photograph_id,
+                    "unit": {"id": unit_id, "label": label, "street": street},
+                    "state": _state(findings.get(photograph_id, [])),
+                    "findings": [
+                        {
+                            "id": finding.id,
+                            "kind": finding.kind,
+                            "observation": finding.observation,
+                            "violation_id": finding.violation_id,
+                            "taken_back": finding.taken_back,
+                        }
+                        for finding in findings.get(photograph_id, [])
+                    ],
+                }
+                for photograph_id, unit_id, label, street in page
+            ],
+            "next_cursor": (
+                _encode([page[-1][2], str(page[-1][0])])
+                if len(rows) > params.limit
+                else None
+            ),
+        },
+    )
+
+
+# --- 3. One photograph -----------------------------------------------------------
+
+
+class PhotographFindingOut(Schema):
+    id: UUID
+    kind: RuleKindOut
+    observation: str
+    violation_id: UUID
+    taken_back: bool
+    recorded_by: str
+    recorded_at: str
+
+
+class PhotographOpenViolationOut(Schema):
+    id: UUID
+    kind: RuleKindOut
+    status: ViolationStatusOut
+    first_seen: datetime.date
+
+
+class InspectionPhotographOut(Schema):
+    id: UUID
+    round: InspectionRoundRefOut
+    unit: InspectionHomeOut
+    width: int
+    height: int
+    byte_count: int
+    # The label of who added it, and when, in UTC.
+    added_by: str
+    added_at: str
+    findings: list[PhotographFindingOut]
+    # The kinds whose rule is in force for the association, each with its
+    # rule's words, in the order of the kinds.
+    rules: list[InspectionRuleOut]
+    # The home's violations that are not closed.
+    open_violations: list[PhotographOpenViolationOut]
+    # Whether nothing keeps the photograph from being withdrawn: it holds
+    # no finding, taken back or not, and no notice or closing names it.
+    may_withdraw: bool
+
+
+def _photograph(photograph_id: UUID) -> InspectionPhotograph | None:
+    """A photograph of the company with its round, or None for an unknown
+    id and for one that was withdrawn."""
+    photograph = (
+        InspectionPhotograph.objects.select_related("round")
+        .filter(pk=photograph_id)
+        .first()
+    )
+    if photograph is None or rules.is_withdrawn(photograph.id):
+        return None
+    return photograph
+
+
+def _open_violations(unit_id: UUID) -> list[dict[str, Any]]:
+    """The home's violations that are not closed, in the order of the
+    kinds, each with its status and the day it was first seen."""
+    place = {kind: number for number, kind in enumerate(RULE_KINDS)}
+    rows = _rows(
+        f"""
+        SELECT v.id, v.kind, latest.id IS NOT NULL,
+               (SELECT min(r.walked_on)
+                FROM inspection_finding f
+                JOIN inspection_photograph p ON p.id = f.photograph_id
+                JOIN inspection_round r ON r.id = p.round_id
+                WHERE f.violation_id = v.id)
+        FROM violation v
+        {VIOLATION_STATUS_JOINS}
+        WHERE v.unit_id = %s AND closing.id IS NULL
+        """,
+        [unit_id],
+    )
+    return [
+        {
+            "id": violation_id,
+            "kind": kind,
+            "status": violation_status(None, 1 if noticed else 0),
+            "first_seen": first_seen,
+        }
+        for violation_id, kind, noticed, first_seen in sorted(
+            rows, key=lambda row: place[row[1]]
+        )
+    ]
+
+
+@router.get(
+    "/inspection-photographs/{photograph_id}",
+    auth=StaffSessionAuth(),
+    response={200: InspectionPhotographOut, 404: DetailOut},
+)
+def read_photograph(
+    request: StaffRequest, photograph_id: UUID
+) -> Status[dict[str, Any]]:
+    """One photograph: its round, its home, its findings, the rules in
+    force it can be held to, the home's open violations, and whether it
+    may be withdrawn. Its bytes are the image endpoint's."""
+    photograph = _photograph(photograph_id)
+    if photograph is None:
+        return Status(404, _NOT_FOUND)
+    unit = Unit.objects.get(pk=photograph.unit_id)
+    findings = _findings_of([photograph.id]).get(photograph.id, [])
+    labels = _labels(
+        [
+            _Recorded(photograph.id, photograph.added_by_type, photograph.added_by_id),
+            *(
+                _Recorded(finding.id, finding.recorded_by_type, finding.recorded_by_id)
+                for finding in findings
+            ),
+        ]
+    )
+    in_use = (
+        bool(findings)
+        or ViolationNotice.objects.filter(photograph_id=photograph.id).exists()
+        or ViolationClosing.objects.filter(photograph_id=photograph.id).exists()
+    )
+    return Status(
+        200,
+        {
+            "id": photograph.id,
+            "round": {
+                "id": photograph.round.id,
+                "association_id": photograph.round.association_id,
+                "walked_on": photograph.round.walked_on,
+            },
+            "unit": {"id": unit.id, "label": unit.label, "street": unit.street},
+            "width": photograph.width,
+            "height": photograph.height,
+            "byte_count": photograph.byte_count,
+            "added_by": labels[photograph.id],
+            "added_at": audit_api.iso_utc(photograph.created_at),
+            "findings": [
+                {
+                    "id": finding.id,
+                    "kind": finding.kind,
+                    "observation": finding.observation,
+                    "violation_id": finding.violation_id,
+                    "taken_back": finding.taken_back,
+                    "recorded_by": labels[finding.id],
+                    "recorded_at": audit_api.iso_utc(finding.created_at),
+                }
+                for finding in findings
+            ],
+            "rules": _rules_out(
+                standing.rules_in_force(photograph.round.association_id)
+            ),
+            "open_violations": _open_violations(photograph.unit_id),
+            "may_withdraw": not in_use,
+        },
+    )
+
+
+# --- 4. A photograph's bytes -----------------------------------------------------
+
+# What every answer of the image endpoint says of itself. A browser asks
+# the server at every showing, so that a withdrawn photograph is gone at
+# once; the bytes are shown in place and run nothing; and no other origin
+# may use them.
+_IMAGE_HEADERS = {
+    "Cache-Control": "private, no-cache",
+    "Content-Disposition": "inline",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+@router.get(
+    "/inspection-photographs/{photograph_id}/image",
+    auth=StaffSessionAuth(),
+    response={404: DetailOut},
+)
+def read_photograph_image(
+    request: StaffRequest, photograph_id: UUID
+) -> HttpResponse | Status[dict[str, Any]]:
+    """A photograph's bytes, as the type its own bytes gave: the one answer
+    of this piece that is not JSON. A request that names the bytes' tag is
+    answered 304, with no byte read."""
+    photograph = _photograph(photograph_id)
+    if photograph is None:
+        return Status(404, _NOT_FOUND)
+    tag = f'"{photograph.sha256}"'
+    asked = [
+        value.strip() for value in request.headers.get("If-None-Match", "").split(",")
+    ]
+    if tag in asked:
+        answer = HttpResponse(status=304)
+    else:
+        content = InspectionPhotographImage.objects.values_list(
+            "content", flat=True
+        ).get(photograph_id=photograph.id)
+        answer = HttpResponse(bytes(content), content_type=photograph.content_type)
+        answer["Content-Length"] = str(photograph.byte_count)
+    answer["ETag"] = tag
+    for name, value in _IMAGE_HEADERS.items():
+        answer[name] = value
+    return answer
+
+
+# --- 5 and 6. What the two forms choose from -------------------------------------
+
+
+class InspectionHomesOut(Schema):
+    # By label.
+    items: list[InspectionHomeOut]
+
+
+@router.get(
+    "/associations/{association_id}/inspection-homes",
+    auth=StaffSessionAuth(),
+    response={200: InspectionHomesOut, 404: DetailOut},
+)
+def list_inspection_homes(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """Every home of an association, by label, for the form that adds a
+    photograph."""
+    if not Association.objects.filter(pk=association_id).exists():
+        return Status(404, _NOT_FOUND)
+    return Status(
+        200,
+        {
+            "items": [
+                {"id": unit_id, "label": label, "street": street}
+                for unit_id, label, street in Unit.objects.filter(
+                    association_id=association_id
+                )
+                .order_by("label", "id")
+                .values_list("id", "label", "street")
+            ]
+        },
+    )
+
+
+class InspectionSectionRefOut(Schema):
+    number: str
+    heading: str
+
+
+class InspectionDocumentOut(Schema):
+    id: UUID
+    title: str
+    sections: list[InspectionSectionRefOut]
+
+
+class InspectionDocumentsOut(Schema):
+    items: list[InspectionDocumentOut]
+
+
+@router.get(
+    "/associations/{association_id}/inspection-documents",
+    auth=StaffSessionAuth(),
+    response={200: InspectionDocumentsOut, 404: DetailOut},
+)
+def list_inspection_documents(
+    request: StaffRequest, association_id: UUID
+) -> Status[dict[str, Any]]:
+    """Every document of an association with the numbers and the headings
+    of its sections, for the form that records a rule line. Which
+    documents there are and their order are asked of the documents piece,
+    as its own list has them."""
+    listed = documents_api.list_documents(request, association_id)
+    if listed.status_code != 200:
+        return Status(404, _NOT_FOUND)
+    sections: dict[UUID, list[dict[str, str]]] = {}
+    for document_id, number, heading in (
+        DocumentSection.objects.filter(association_id=association_id)
+        .order_by("document_id", "position")
+        .values_list("document_id", "number", "heading")
+    ):
+        sections.setdefault(document_id, []).append(
+            {"number": number, "heading": heading}
+        )
+    return Status(
+        200,
+        {
+            "items": [
+                {
+                    "id": document["id"],
+                    "title": document["title"],
+                    "sections": sections.get(document["id"], []),
+                }
+                for document in listed.value["items"]
+            ]
+        },
+    )
+
+
+# --- 7. An association's violations ----------------------------------------------
+
+
+class ViolationsParams(Schema):
+    status: Literal["open", "to_notice", "noticed", "closed", "all"] = "open"
+    cursor: str | None = None
+    limit: int = Field(50, ge=1, le=200)
+
+
+class ViolationNoticeRefOut(Schema):
+    number: int
+    notice_date: datetime.date
+    cure_by: datetime.date
+
+
+class ViolationClosedOut(Schema):
+    reason: CloseReasonOut
+    # When the closing was recorded, in UTC.
+    at: str
+
+
+class ViolationItemOut(Schema):
+    id: UUID
+    unit: InspectionHomeOut
+    kind: RuleKindOut
+    status: ViolationStatusOut
+    # The days of the first and of the last sighting, and how many there
+    # are.
+    first_seen: datetime.date
+    last_seen: datetime.date
+    sightings: int
+    # The violation's latest notice.
+    notice: ViolationNoticeRefOut | None
+    closed: ViolationClosedOut | None
+
+
+class ViolationsOut(Schema):
+    items: list[ViolationItemOut]
+    next_cursor: str | None
+
+
+def _any_of(*statuses: str) -> str:
+    """The condition that a violation has one of these statuses, made of
+    the one rule's fragments and of nothing of its own."""
+    return (
+        " AND ("
+        + " OR ".join(f"(TRUE{VIOLATION_STATUS_SQL[status]})" for status in statuses)
+        + ")"
+    )
+
+
+_STATUS_FILTER = {
+    "open": _any_of(TO_NOTICE, NOTICED),
+    "to_notice": _any_of(TO_NOTICE),
+    "noticed": _any_of(NOTICED),
+    "closed": _any_of(CURED, WITHDRAWN),
+    "all": "",
+}
+
+# The violations of an association in the order a page lists them. Those
+# that are not closed come first: those with no notice by the day first
+# seen, then those with one by the day to put it right by, the earliest
+# first, and of two with one day the home's label and then the id decide.
+# The closed come after them, the closing recorded last first. `place` is
+# 0, 1 or 2 for the three, and `day` the day the first two are ordered by.
+_VIOLATIONS_SQL = f"""
+SELECT * FROM (
+    SELECT v.id, v.kind, u.id AS unit_id, u.label, u.street,
+           seen.first_seen, seen.last_seen, seen.sightings,
+           latest.number, latest.notice_date, latest.cure_by,
+           closing.id AS closing_id, closing.reason, closing.created_at,
+           CASE WHEN closing.id IS NOT NULL THEN 2
+                WHEN latest.id IS NOT NULL THEN 1
+                ELSE 0 END AS place,
+           CASE WHEN closing.id IS NOT NULL THEN NULL
+                WHEN latest.id IS NOT NULL THEN latest.cure_by
+                ELSE seen.first_seen END AS day
+    FROM violation v
+    JOIN unit u ON u.id = v.unit_id
+    {VIOLATION_STATUS_JOINS}
+    JOIN LATERAL (
+        SELECT min(r.walked_on) AS first_seen, max(r.walked_on) AS last_seen,
+               count(*) AS sightings
+        FROM inspection_finding f
+        JOIN inspection_photograph p ON p.id = f.photograph_id
+        JOIN inspection_round r ON r.id = p.round_id
+        WHERE f.violation_id = v.id
+    ) seen ON TRUE
+    WHERE v.association_id = %s{{status}}
+) listed
+WHERE TRUE{{after}}
+ORDER BY place, day, closing_id DESC, label, id
+LIMIT %s
+"""
+_AFTER_SQL = """
+ AND (
+    place > %s
+    OR (place = %s AND place < 2 AND (day, label, id) > (%s::date, %s, %s::uuid))
+    OR (place = 2 AND %s = 2 AND closing_id < %s::uuid)
+ )"""
+
+
+@router.get(
+    "/associations/{association_id}/violations",
+    auth=StaffSessionAuth(),
+    response={200: ViolationsOut, 404: DetailOut},
+)
+def list_violations(
+    request: StaffRequest, association_id: UUID, params: Query[ViolationsParams]
+) -> Status[dict[str, Any]]:
+    """The violations of one association, a page at a time: those that are
+    not closed first, then the closed. One statement, whatever the page's
+    size."""
+    if not Association.objects.filter(pk=association_id).exists():
+        return Status(404, _NOT_FOUND)
+    sql_params: list[Any] = [association_id]
+    after = ""
+    if params.cursor:
+        try:
+            place, day, closing_id, label, violation_id = _decode(params.cursor, 5)
+            if place not in (0, 1, 2):
+                raise ValueError("cursor names no place")
+            sql_params += [
+                place,
+                place,
+                None if day is None else datetime.date.fromisoformat(str(day)),
+                str(label),
+                str(UUID(str(violation_id))),
+                place,
+                None if closing_id is None else str(UUID(str(closing_id))),
+            ]
+        except ValueError as exc:
+            raise _bad_cursor(str(exc)) from exc
+        after = _AFTER_SQL
+    rows = _rows(
+        _VIOLATIONS_SQL.format(status=_STATUS_FILTER[params.status], after=after),
+        [*sql_params, params.limit + 1],
+    )
+    page = rows[: params.limit]
+    items = []
+    for (
+        violation_id,
+        kind,
+        unit_id,
+        label,
+        street,
+        first_seen,
+        last_seen,
+        sightings,
+        number,
+        notice_date,
+        cure_by,
+        _closing_id,
+        reason,
+        closed_at,
+        _place,
+        _day,
+    ) in page:
+        items.append(
+            {
+                "id": violation_id,
+                "unit": {"id": unit_id, "label": label, "street": street},
+                "kind": kind,
+                "status": violation_status(reason, 0 if number is None else 1),
+                "first_seen": first_seen,
+                "last_seen": last_seen,
+                "sightings": sightings,
+                "notice": (
+                    None
+                    if number is None
+                    else {
+                        "number": number,
+                        "notice_date": notice_date,
+                        "cure_by": cure_by,
+                    }
+                ),
+                "closed": (
+                    None
+                    if reason is None
+                    else {"reason": reason, "at": audit_api.iso_utc(closed_at)}
+                ),
+            }
+        )
+    next_cursor = None
+    if len(rows) > params.limit:
+        last = page[-1]
+        next_cursor = _encode(
+            [
+                last[14],
+                None if last[15] is None else last[15].isoformat(),
+                None if last[11] is None else str(last[11]),
+                last[3],
+                str(last[0]),
+            ]
+        )
+    return Status(200, {"items": items, "next_cursor": next_cursor})
+
+
+# --- 8. One violation ------------------------------------------------------------
+
+
+class ViolationSightingOut(Schema):
+    finding_id: UUID
+    photograph: InspectionPictureOut
+    observation: str
+    recorded_by: str
+    recorded_at: str
+
+
+class ViolationNoticeOut(Schema):
+    id: UUID
+    number: int
+    notice_date: datetime.date
+    cure_by: datetime.date
+    # The letter as it was made.
+    letter: str
+    photograph: InspectionPictureOut
+    made_by: str
+    made_at: str
+
+
+class ViolationClosingOut(Schema):
+    reason: CloseReasonOut
+    # The photograph that shows it put right, for a cure.
+    photograph: InspectionPictureOut | None
+    note: str
+    closed_by: str
+    at: str
+
+
+class LaterPhotographOut(Schema):
+    id: UUID
+    round_id: UUID
+    walked_on: datetime.date
+    width: int
+    height: int
+    # For trash containers: whether the round was walked on the pickup
+    # weekday or on the day before it. False for the other kinds.
+    pickup_day: bool
+
+
+class ViolationOut(Schema):
+    id: UUID
+    association_id: UUID
+    unit: InspectionHomeOut
+    kind: RuleKindOut
+    status: ViolationStatusOut
+    # The rule line that stands for the kind, as a letter would read it
+    # now, in force or not.
+    rule: InspectionRuleOut | None
+    # In the order of their rounds' days and then of their ids.
+    sightings: list[ViolationSightingOut]
+    # In the order of their numbers.
+    notices: list[ViolationNoticeOut]
+    closing: ViolationClosingOut | None
+    # The photographs of the home in rounds walked after the last
+    # sighting's, the latest first; none once the violation is closed.
+    later_photographs: list[LaterPhotographOut]
+
+
+def _violation(violation_id: UUID) -> Violation | None:
+    return Violation.objects.filter(pk=violation_id).first()
+
+
+@router.get(
+    "/violations/{violation_id}",
+    auth=StaffSessionAuth(),
+    response={200: ViolationOut, 404: DetailOut},
+)
+def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str, Any]]:
+    """One violation: its home, its rule as a letter would read it now, its
+    sightings, its notices, its closing, and the later photographs of the
+    home that could show it put right."""
+    violation = _violation(violation_id)
+    if violation is None:
+        return Status(404, _NOT_FOUND)
+    unit = Unit.objects.get(pk=violation.unit_id)
+    sightings = rules.sightings_of(violation.id)
+    notices = list(
+        ViolationNotice.objects.filter(violation_id=violation.id)
+        .select_related("photograph__round")
+        .order_by("number")
+    )
+    closing = (
+        ViolationClosing.objects.filter(violation_id=violation.id)
+        .select_related("photograph__round")
+        .first()
+    )
+    rule = rules.standing_rule(violation)
+    recorded = [
+        *(
+            _Recorded(finding.id, finding.recorded_by_type, finding.recorded_by_id)
+            for finding in sightings
+        ),
+        *(
+            _Recorded(notice.id, notice.made_by_type, notice.made_by_id)
+            for notice in notices
+        ),
+    ]
+    if closing is not None:
+        recorded.append(
+            _Recorded(closing.id, closing.closed_by_type, closing.closed_by_id)
+        )
+    labels = _labels(recorded)
+    return Status(
+        200,
+        {
+            "id": violation.id,
+            "association_id": violation.association_id,
+            "unit": {"id": unit.id, "label": unit.label, "street": unit.street},
+            "kind": violation.kind,
+            "status": violation_status(
+                None if closing is None else closing.reason, len(notices)
+            ),
+            "rule": None if rule is None else _rules_out({rule.kind: rule})[0],
+            "sightings": [
+                {
+                    "finding_id": finding.id,
+                    "photograph": _picture(finding.photograph),
+                    "observation": finding.observation,
+                    "recorded_by": labels[finding.id],
+                    "recorded_at": audit_api.iso_utc(finding.created_at),
+                }
+                for finding in sightings
+            ],
+            "notices": [
+                {
+                    "id": notice.id,
+                    "number": notice.number,
+                    "notice_date": notice.notice_date,
+                    "cure_by": notice.cure_by,
+                    "letter": notice.letter,
+                    "photograph": _picture(notice.photograph),
+                    "made_by": labels[notice.id],
+                    "made_at": audit_api.iso_utc(notice.created_at),
+                }
+                for notice in notices
+            ],
+            "closing": (
+                None
+                if closing is None
+                else {
+                    "reason": closing.reason,
+                    "photograph": (
+                        None
+                        if closing.photograph is None
+                        else _picture(closing.photograph)
+                    ),
+                    "note": closing.note,
+                    "closed_by": labels[closing.id],
+                    "at": audit_api.iso_utc(closing.created_at),
+                }
+            ),
+            "later_photographs": (
+                []
+                if closing is not None
+                else [
+                    {
+                        **_picture(photograph),
+                        "pickup_day": (
+                            violation.kind == TRASH_CONTAINERS
+                            and rule is not None
+                            and rule.pickup_weekday is not None
+                            and rules.collected_then(
+                                photograph.round.walked_on, rule.pickup_weekday
+                            )
+                        ),
+                    }
+                    for photograph in rules.later_photographs(
+                        violation, sightings[-1].photograph.round.walked_on
+                    )
+                ]
+            ),
+        },
+    )
+
+
+# --- 9. The draft of a notice ----------------------------------------------------
+
+
+class NoticeDraftParams(Schema):
+    notice_date: datetime.date
+    cure_by: datetime.date
+
+
+class NoticeDraftOut(Schema):
+    number: int
+    letter: str
+    # What the page hands back with the command: the digest of the letter
+    # and of its photograph's id.
+    letter_sha256: str
+    photograph_id: UUID
+
+
+class NoticeRefusedOut(Schema):
+    # The code `make_violation_notice` would refuse with.
+    error_code: str
+
+
+@router.get(
+    "/violations/{violation_id}/notice-draft",
+    auth=StaffSessionAuth(),
+    response={200: NoticeDraftOut, 404: DetailOut, 409: NoticeRefusedOut},
+)
+def read_notice_draft(
+    request: StaffRequest, violation_id: UUID, params: Query[NoticeDraftParams]
+) -> Status[dict[str, Any]]:
+    """The notice `make_violation_notice` would make for two days, by the
+    same functions, or the code the command would refuse with. A day to
+    put it right by that is before the notice's day is not valid, as it is
+    not in the command's payload."""
+    if params.cure_by < params.notice_date:
+        raise ValidationError(
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["query", "cure_by"],
+                    "msg": "the day to put it right by is not before the notice's day",
+                }
+            ]
+        )
+    violation = _violation(violation_id)
+    if violation is None:
+        return Status(404, _NOT_FOUND)
+    refusal = rules.why_no_notice(violation, params.notice_date, params.cure_by)
+    if refusal is not None:
+        return Status(409, {"error_code": refusal})
+    draft = rules.notice_draft(violation, params.notice_date, params.cure_by)
+    return Status(
+        200,
+        {
+            "number": draft.number,
+            "letter": draft.letter,
+            "letter_sha256": draft.letter_sha256,
+            "photograph_id": draft.photograph_id,
+        },
+    )
+
+
+# --- The endpoint that takes a file ----------------------------------------------
+
+
+class InspectionPhotographUploadIn(Schema):
+    """What the page sends with a file. It has no `payload` object, and
+    takes no other name: a body with one more is not valid."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    idempotency_key: Annotated[str, Field(min_length=1, max_length=200)]
+    round_id: UUID
+    unit_id: UUID
+    # The file's bytes in standard base64.
+    image_base64: Annotated[str, Field(min_length=1, max_length=MAX_BASE64_LENGTH)]
+
+
+InspectionPhotographUploadOut = create_model(
+    "InspectionPhotographUploadOut",
+    __base__=CommandSuccessOut,
+    result=(AddInspectionPhotographResult, ...),
+)
+
+
+@router.post(
+    "/inspection-photographs",
+    auth=StaffSessionAuth(),
+    response={
+        200: InspectionPhotographUploadOut,
+        403: CommandErrorOut,
+        404: CommandErrorOut,
+        409: CommandErrorOut,
+        422: CommandErrorOut,
+        500: CommandErrorOut,
+    },
+)
+def inspection_photograph_upload(
+    request: StaffRequest, body: InspectionPhotographUploadIn
+) -> Status[dict[str, Any]]:
+    """Run `add_inspection_photograph` as the signed-in staff user, with
+    the file's bytes beside the call. The digest and the count are worked
+    out here, from the bytes: the page sends neither. The answer is the
+    command's own, as `/api/commands/<name>` gives it."""
+    actor = Actor.for_staff(request.auth)
+    try:
+        content = base64.b64decode(body.image_base64, validate=True)
+    except binascii.Error:
+        # No character of the text is kept: the entry holds `{}`.
+        outcome = record_rejected(
+            ADD,
+            {},
+            body.idempotency_key,
+            actor,
+            [{"loc": ["body", "image_base64"], "type": "not_base64"}],
+        )
+        return Status(422, response_body(outcome))
+    payload = {
+        "round_id": str(body.round_id),
+        "unit_id": str(body.unit_id),
+        "sha256": hashlib.sha256(content).hexdigest(),
+        "byte_count": len(content),
+    }
+    with beside(content):
+        outcome = execute(ADD, payload, body.idempotency_key, actor)
+    return Status(http_status(outcome), response_body(outcome))
