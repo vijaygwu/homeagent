@@ -183,6 +183,10 @@ def expected_counts(world: Json) -> dict[str, int]:
         "vendor_tax_form": 0,
         "vendor_insurance_certificate": 0,
         "vendor_license": 0,
+        # The loader finishes no email and calls no two emails different:
+        # both are a person's to do.
+        "email_handling": 0,
+        "different_invoices": 0,
     }
 
 

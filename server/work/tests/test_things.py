@@ -28,6 +28,7 @@ from actions.execute import CommandOutcome
 from actions.models import Proposal
 from actions.registry import registered_commands
 from actions.tests.world import ROLES, World, table_counts, table_rows
+from agents.handling import bill_key
 from agents.invoice import code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import BoardReportDraft, InvoiceCoding, QuestionnaireDraft
@@ -1433,6 +1434,65 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         world.agent,
     )
     assert waiting.outcome == "proposed"
+
+    # --- The inbox's next step --------------------------------------------------------
+    # Each of its three commands names the email of its payload's
+    # `email_id`. The rows they need are made through `_call`, since `did`
+    # takes a command's name once: two emails of one sender and one
+    # invoice number, which the rule of a possible duplicate gives as a
+    # pair, and a third with a bill under its key.
+    def another_email(source_key: str, subject: str, number: str) -> str:
+        taken = _call(
+            "receive_invoice_email",
+            {
+                "source_key": source_key,
+                "received_date": "2025-03-02",
+                "from_address": "Thing Plumbing <billing@example.com>",
+                "subject": subject,
+                "body": f"Invoice number: {number}\nFor work done.",
+            },
+            admin,
+        )
+        assert taken.result is not None
+        email: str = taken.result["email_id"]
+        return email
+
+    opened = another_email("things:2", "Invoice TH-21", "TH-21")
+    other = another_email("things:3", "Invoice TH-21, sent again", "TH-21")
+    # It names the email that was open, and not the other.
+    did("mark_emails_different", {"email_id": opened, "other_email_id": other})
+    expected["mark_emails_different"] = thing(
+        "email",
+        name="Invoice TH-21",
+        target=thing_target("invoices", email_id=opened),
+    )
+    did("mark_email_set_aside", {"email_id": other, "reason": "duplicate"})
+    expected["mark_email_set_aside"] = thing(
+        "email",
+        name="Invoice TH-21, sent again",
+        target=thing_target("invoices", email_id=other),
+    )
+    by_hand = another_email("things:4", "Invoice TH-0003", "TH-0003")
+    _call(
+        "record_vendor_invoice",
+        {
+            "association_id": court,
+            "vendor_id": vendor_id,
+            "invoice_number": "TH-0003",
+            "invoice_date": "2025-02-21",
+            "amount_cents": 4_321,
+            "expense_account_id": books.account_id("expense_plumbing"),
+            "description": "Things plumbing, recorded by hand",
+        },
+        admin,
+        bill_key(UUID(by_hand)),
+    )
+    did("mark_email_recorded", {"email_id": by_hand})
+    expected["mark_email_recorded"] = thing(
+        "email",
+        name="Invoice TH-0003",
+        target=thing_target("invoices", email_id=by_hand),
+    )
 
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.

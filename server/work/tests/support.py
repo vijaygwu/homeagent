@@ -8,8 +8,10 @@ from typing import Any
 from uuid import UUID
 
 from actions.actor import Actor
+from actions.execute import execute
 from actions.models import Proposal
 from actions.tests.world import World
+from agents.handling import bill_key
 from agents.invoice import code_emails
 from agents.model import StandInInvoiceModel
 from agents.models import InvoiceCoding
@@ -193,6 +195,41 @@ def emails_in_every_state(inbox: Inbox) -> dict[str, UUID]:
         inbox.world.actors["manager"],
     )
     return emails
+
+
+def emails_a_person_finished(inbox: Inbox) -> dict[str, UUID]:
+    """An email in each of the two states of what a person did with it
+    (docs/specs/i2-a-next-step-in-the-inbox.md), neither of them coded:
+    one whose bill the manager recorded by hand, as the page does, with
+    the ledger's own command under the email's key and then
+    `mark_email_recorded`; and one the manager set aside as no invoice.
+    The bill is 430.00 of landscaping for the inbox's association and its
+    vendor, dated 2025-03-10, under the number `GW-B`."""
+    manager = inbox.world.actors["manager"]
+    by_hand = inbox.take_in(number="GW-B")
+    recorded = execute(
+        "record_vendor_invoice",
+        {
+            "association_id": str(inbox.association_id),
+            "vendor_id": str(inbox.vendor_id),
+            "invoice_number": "GW-B",
+            "invoice_date": "2025-03-10",
+            "amount_cents": 43_000,
+            "expense_account_id": str(inbox.account_id("expense_landscaping")),
+            "description": "Mowing, recorded by hand",
+        },
+        bill_key(by_hand),
+        manager,
+    )
+    assert recorded.outcome == "executed", recorded
+    executed("mark_email_recorded", {"email_id": str(by_hand)}, manager)
+    set_aside = inbox.take_in(number="GW-S")
+    executed(
+        "mark_email_set_aside",
+        {"email_id": str(set_aside), "reason": "not_invoice", "note": None},
+        manager,
+    )
+    return {"recorded_by_hand": by_hand, "set_aside": set_aside}
 
 
 def banked_books(world: World, *roles: str) -> tuple[Books, dict[str, UUID]]:

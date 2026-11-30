@@ -15,7 +15,7 @@ from actions.models import Proposal
 from actions.tests.world import World
 from agents import api as agents_api
 from agents.api import email_status, emails_with_status
-from agents.models import InboundEmail, InvoiceCoding
+from agents.models import EmailHandling, InboundEmail, InvoiceCoding
 from agents.tests.support import Inbox
 from audit import api as audit_api
 from conftest import ApiClient
@@ -35,6 +35,7 @@ from ledger.tests.payments import approve, new_bill, pay_bill, raw_vendor_paymen
 from work.tests.support import (
     OPENING,
     banked_books,
+    emails_a_person_finished,
     emails_in_every_state,
     items_of,
     late_entry,
@@ -43,7 +44,15 @@ from work.tests.support import (
 )
 
 BILL_STATUSES = ("open", "approved", "paid")
-EMAIL_STATUSES = ("new", "proposed", "needs_person", "approved", "rejected")
+EMAIL_STATUSES = (
+    "new",
+    "proposed",
+    "needs_person",
+    "approved",
+    "rejected",
+    "recorded_by_hand",
+    "set_aside",
+)
 
 
 def _bills_in_every_state(world: World) -> tuple[Books, dict[str, UUID]]:
@@ -169,15 +178,16 @@ def test_the_work_items_and_the_inbox_agree_on_every_email(inbox: Inbox) -> None
     query selects the emails the rule as a function names;
     fails_when=for an email in any state the work items and the inbox's
     endpoint disagree, or `emails_with_status` and `email_status` do;
-    no_claim=six emails, one in each of the five states and the fixture's;
-    the stand-in model codes them.
+    no_claim=nine emails, one in each of the seven states and the
+    fixture's two; the stand-in model codes five of them, and a manager
+    records the bill of one by hand and sets one aside.
     """
-    emails = emails_in_every_state(inbox)
+    emails = {**emails_in_every_state(inbox), **emails_a_person_finished(inbox)}
     client = inbox.world.client("read_only")
     response = client.get("/api/invoice-emails")
     assert response.status_code == 200
     listed = {item["subject"]: item["status"] for item in response.json()["items"]}
-    assert len(listed) == 6
+    assert len(listed) == 9
     assert set(listed.values()) == set(EMAIL_STATUSES)
 
     body = queue(client, scope="all")
@@ -198,7 +208,8 @@ def test_the_work_items_and_the_inbox_agree_on_every_email(inbox: Inbox) -> None
 
     # The function and the query, on the rows themselves: each email is
     # selected by the condition of exactly the status the function gives
-    # it, from its coding and that coding's proposal.
+    # it, from what a person did with it, its coding and that coding's
+    # proposal.
     selected = {
         status: set(
             InboundEmail.objects.filter(emails_with_status(status)).values_list(
@@ -214,11 +225,15 @@ def test_the_work_items_and_the_inbox_agree_on_every_email(inbox: Inbox) -> None
         )
     }
     proposals = dict(Proposal.objects.values_list("id", "status"))
+    # The kind of each email's handling, read from `email_handling`.
+    handlings = dict(EmailHandling.objects.values_list("email_id", "kind"))
     named_states = set()
     for email_id in InboundEmail.objects.values_list("id", flat=True):
         outcome, proposal_id = codings.get(email_id, (None, None))
         named = email_status(
-            outcome, None if proposal_id is None else proposals[proposal_id]
+            handlings.get(email_id),
+            outcome,
+            None if proposal_id is None else proposals[proposal_id],
         )
         named_states.add(named)
         assert [
@@ -355,7 +370,7 @@ def test_the_existing_endpoints_call_the_lifted_functions(
 
     # An email's status, in the list, in one email, and as the filter.
     monkeypatch.setattr(
-        agents_api, "email_status", lambda outcome, proposal: "rejected"
+        agents_api, "email_status", lambda handling, outcome, proposal: "rejected"
     )
     listed = client.get("/api/invoice-emails").json()["items"]
     assert {item["status"] for item in listed} == {"rejected"}

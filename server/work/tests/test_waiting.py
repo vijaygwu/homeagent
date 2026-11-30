@@ -256,7 +256,7 @@ def test_each_count_is_the_number_its_page_counts(
         "needs_person",
         "new",
     ]
-    for path, finished in ((EMAILS, 2), (QUESTIONNAIRES, 2)):
+    for path, finished in ((EMAILS, 3), (QUESTIONNAIRES, 2)):
         every = reader.get(path, {"limit": 200}).json()["items"]
         assert len(every) - len(_paged(reader, path)) == finished, path
 
