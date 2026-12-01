@@ -59,16 +59,11 @@ NAMED = {
     # The subject and the received day, for Work and for the Audit log.
     "work/items.py",
     "audit/things.py",
-}
-# The world's loader and its verifier, by the names the spec gives them.
-# They are not written yet: one that is not there, or does not name the
-# model, does not fail this test, and one that does is expected. Whoever
-# lands the world's part moves each that names the model into NAMED and
-# takes the others out.
-TO_COME = {
+    # The world's loader and its verifier, which are one module: the look
+    # at an email before a line is sent, and every row held to the file.
+    # The two management commands that run them name neither the model
+    # nor the table.
     "world/owner_mail_load.py",
-    "world/management/commands/load_owner_emails.py",
-    "world/management/commands/verify_owner_emails.py",
 }
 
 
@@ -174,17 +169,16 @@ def test_the_files_that_name_an_owners_email_are_written_out() -> None:
     """protects=criterion 20 and owner email rule 7: the files of the
     server that name the model of an owner's email or its table are those
     of its own app, `work/api.py` for the shell's count, `work/items.py`
-    and `audit/things.py` for the subject, and, once they are written,
-    the world's loader and verifier; a file that comes to name one is
-    added here by a person who has looked at what it reads;
+    and `audit/things.py` for the subject, and the world's loader and
+    verifier, `world/owner_mail_load.py`; a file that comes to name one
+    is added here by a person who has looked at what it reads;
     fails_when=a file of the server outside its tests and its migrations
     names the model or the table and is not in the list, as a new module
     that imports `OwnerEmail` or reads `owner_email` in a statement; or
     a file of the list no longer names either, or is gone;
-    no_claim=the world's three files are not written yet: each may be
-    missing, and is allowed and not required to name the model, until
-    the world's part lands and the list is made exact. The files are read
-    as text, by the patterns the two tests above hold.
+    no_claim=the files are read as text, by the patterns the two tests
+    above hold: a file that reaches an email through a reply's or a
+    handling's `email` names neither and is not held.
     """
     found = set()
     scanned = 0
@@ -196,9 +190,8 @@ def test_the_files_that_name_an_owners_email_are_written_out() -> None:
         if names_an_owner_email(path.read_text(encoding="utf-8")):
             found.add(relative.as_posix())
     assert scanned > 250, scanned
-    assert not NAMED & TO_COME
 
-    not_listed = found - NAMED - TO_COME
+    not_listed = found - NAMED
     assert not_listed == set(), (
         "these files name the model of an owner's email or its table and "
         f"are not in the list: {sorted(not_listed)}"

@@ -217,6 +217,10 @@ picture-samples: build
 owner-emails: build
 	$(COMPOSE) run --rm server uv run manage.py build_owner_emails --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
+.PHONY: load-owner-emails
+load-owner-emails: build
+	$(COMPOSE) run --rm server uv run manage.py load_owner_emails --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds
 # two images and loads the world a second time. It runs under a Compose
