@@ -30,6 +30,7 @@ from actions.tests.world import (
 )
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
+from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
 from inspections.tests.raw_rows import one_of_each
 from ledger import statements
 from ledger.api import (
@@ -1426,6 +1427,14 @@ def test_making_a_packet_changes_no_books(
         world.company.association_ids[0],
         world.company.unit_ids[0],
         world.company.document_id,
+    )
+    # Nor of the three tables of owners' emails
+    # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): it is given one of
+    # each.
+    one_of_each_of_owner_mail(
+        world.company.id,
+        world.company.association_ids[0],
+        world.company.unit_ids[0],
     )
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before

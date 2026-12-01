@@ -16,6 +16,7 @@ from actions.tests.world import (
 )
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
+from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
 from inspections.tests.raw_rows import one_of_each
 from tenancy.context import set_company
 from tenancy.models import Vendor
@@ -170,6 +171,9 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # The fixture holds no row of the inspections' ten tables
     # (docs/specs/m4-7-1-inspections.md, "Fixture"): B is given one of each.
     one_of_each(b.id, b.association_ids[0], b.unit_ids[0], b.document_id)
+    # Nor of the three tables of owners' emails
+    # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of each.
+    one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
     b_before = table_rows()
     assert all(b_before.values())
 

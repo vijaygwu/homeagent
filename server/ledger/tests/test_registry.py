@@ -15,6 +15,7 @@ from actions.registry import CONTROL_COMMANDS, registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
 from audit.models import AuditEntry
 from conftest import CompanyData, TwoCompanies, executed, staff_actor
+from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
 from inspections.tests.raw_rows import one_of_each
 from ledger.commands import ADMIN_ACCOUNTANT
 from ledger.models import Fund, JournalEntry
@@ -133,7 +134,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
-    # Nothing outside the ten command packages is registered.
+    # Nothing outside the eleven command packages is registered.
     assert all(
         command.__module__.startswith(
             (
@@ -147,6 +148,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
                 "accounts.commands.",
                 "signoffs.commands.",
                 "inspections.commands.",
+                "correspondence.commands.",
             )
         )
         for command in registered_commands().values()
@@ -504,6 +506,9 @@ def test_cross_company_ledger_commands(
     # The fixture holds no row of the inspections' ten tables
     # (docs/specs/m4-7-1-inspections.md, "Fixture"): B is given one of each.
     one_of_each(b.id, b.association_ids[0], b.unit_ids[0], b.document_id)
+    # Nor of the three tables of owners' emails
+    # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of each.
+    one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
     b_before = table_rows()
     assert all(b_before.values())
 

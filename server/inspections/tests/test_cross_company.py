@@ -28,6 +28,7 @@ from actions.registry import registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
 from audit.models import AuditEntry
 from conftest import CompanyData, TwoCompanies
+from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_mail
 from inspections.tests.raw_rows import a_proposal, one_of_each
 from inspections.tests.support import (
     ADD,
@@ -311,6 +312,10 @@ def test_no_command_of_the_inspections_reaches_another_company(
     theirs = one_of_each(b.id, b.association_ids[0], b.unit_ids[0], b.document_id)
     # The proposal B's rows of the five name: the one the fixture gave B.
     theirs["proposal"] = a_proposal(b.id)
+    # The fixture holds no row of the three tables of owners' emails
+    # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of
+    # each, so that every fenced table holds a row of B.
+    one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
     b_before = table_rows()
     assert all(b_before.values())
 

@@ -211,6 +211,14 @@ FENCED_TABLES = {
     "photograph_reading_proposal": ("company_id", 0),
     "violation_closing_proposal": ("company_id", 0),
     "photograph_look": ("company_id", 0),
+    # Owners' emails, answered by hand. The fixture gains nothing: no
+    # command of the three is among its 57, so a company holds no row of
+    # the three tables. correspondence/tests/test_fence.py holds a row of
+    # each for each of two companies and shows that neither reads the
+    # other's.
+    "owner_email": ("company_id", 0),
+    "owner_reply": ("company_id", 0),
+    "owner_email_handling": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -391,6 +399,19 @@ SAME_COMPANY_REFERENCES = {
     ("violation_closing_proposal", "proposal_id", "proposal"),
     ("photograph_look", "photograph_id", "inspection_photograph"),
     ("photograph_look", "staff_user_id", "staff_user"),
+    # Owners' emails, answered by hand: every reference its three tables
+    # make, each of one column. A reply names its email, the association
+    # whose documents it may cite, the home whose account it may cite and
+    # the person who finalized it; what finished an email names the
+    # email, the reply where there is one, and the person. An email names
+    # no row.
+    ("owner_reply", "email_id", "owner_email"),
+    ("owner_reply", "association_id", "association"),
+    ("owner_reply", "unit_id", "unit"),
+    ("owner_reply", "staff_user_id", "staff_user"),
+    ("owner_email_handling", "email_id", "owner_email"),
+    ("owner_email_handling", "reply_id", "owner_reply"),
+    ("owner_email_handling", "staff_user_id", "staff_user"),
 }
 
 
