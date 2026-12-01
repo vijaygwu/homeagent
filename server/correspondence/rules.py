@@ -101,7 +101,8 @@ def reply_draft(
     home: sender.SenderHome | None = None
     if unit_id is not None:
         # 2. The home is a home of the association whose documents the
-        # reply cites. The database does not hold it.
+        # reply cites. The database holds it too, by a key of the reply's
+        # row; this refusal comes first, with a code a page can word.
         if not Unit.objects.filter(pk=unit_id, association_id=association_id).exists():
             return _refusal("wrong_association")
         # 3. The home is one the sender owns today, by the address on that

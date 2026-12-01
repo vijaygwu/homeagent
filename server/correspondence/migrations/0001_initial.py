@@ -70,6 +70,20 @@ ALTER TABLE {table} DROP CONSTRAINT {table}_{name}_check;
     for table, name, _ in reversed(CHECKS)
 )
 
+# A reply's home is a home of its association. `unit` has a key of the
+# company, the association and the id (tenancy's second migration), and a
+# reply names it whole, as the ledger's documents name their unit, on top
+# of the two-column same-company constraint. A reply with no home names no
+# unit: a key with a null in it is not checked.
+SAME_ASSOCIATION_SQL = """
+ALTER TABLE owner_reply ADD CONSTRAINT owner_reply_unit_id_same_association
+  FOREIGN KEY (company_id, association_id, unit_id)
+  REFERENCES unit (company_id, association_id, id);
+"""
+SAME_ASSOCIATION_REVERSE_SQL = """
+ALTER TABLE owner_reply DROP CONSTRAINT owner_reply_unit_id_same_association;
+"""
+
 # All three tables are append-only, for every role, the owner role
 # included, by a function of this migration's own, as the inspections' is.
 APPEND_ONLY_SQL = """
@@ -272,6 +286,9 @@ class Migration(migrations.Migration):
         *same_company_fk("owner_email_handling", "email_id", "owner_email"),
         *same_company_fk("owner_email_handling", "reply_id", "owner_reply"),
         *same_company_fk("owner_email_handling", "staff_user_id", "staff_user"),
+        migrations.RunSQL(
+            sql=SAME_ASSOCIATION_SQL, reverse_sql=SAME_ASSOCIATION_REVERSE_SQL
+        ),
         migrations.RunSQL(sql=CHECKS_SQL, reverse_sql=CHECKS_REVERSE_SQL),
         migrations.RunSQL(sql=APPEND_ONLY_SQL, reverse_sql=APPEND_ONLY_REVERSE_SQL),
         migrations.RunSQL(sql=GRANTS_SQL, reverse_sql=GRANTS_REVERSE_SQL),

@@ -182,8 +182,9 @@ def one_of_each(
 
     An email, the reply to it, which names the association and the home,
     and the handling that says the email was replied to by that reply. The
-    database does not hold that the home is the association's, nor that
-    the sender owns it: the command does.
+    home is a home of the association, which the database holds: a caller
+    hands in an association and a home of it. That the sender owns the
+    home is the command's alone to hold.
 
     The staff member the reply and the handling name is the one given, or
     the company's own of the lowest id, and is written here, by raw SQL,

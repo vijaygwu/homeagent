@@ -232,6 +232,10 @@ CONSTRAINTS: dict[str, dict[str, str]] = {
         "owner_reply_unit_id_same_company": (
             "FOREIGN KEY (company_id, unit_id) REFERENCES unit(company_id, id)"
         ),
+        "owner_reply_unit_id_same_association": (
+            "FOREIGN KEY (company_id, association_id, unit_id) "
+            "REFERENCES unit(company_id, association_id, id)"
+        ),
         "owner_reply_staff_user_id_same_company": (
             "FOREIGN KEY (company_id, staff_user_id) "
             "REFERENCES staff_user(company_id, id)"
@@ -790,7 +794,7 @@ def test_triggers_privileges_and_constraints_exist() -> None:
     for table in tables:
         assert sorted(constraints[table]) == sorted(CONSTRAINTS[table]), table
     assert constraints == CONSTRAINTS
-    assert [len(CONSTRAINTS[table]) for table in tables] == [10, 14, 16]
+    assert [len(CONSTRAINTS[table]) for table in tables] == [10, 15, 16]
     # The seven references to a row of the same company are among them,
     # each under the name of its column, and each beside the reference
     # Django makes for that column alone.
@@ -1471,3 +1475,84 @@ def test_the_owner_role_is_held_to_the_checks_and_the_keys_too() -> None:
     _refused_as_owner(
         "owner_email_handling_email_uniq", "owner_email_handling", handling(waiting)
     )
+
+
+@pytest.mark.django_db(databases=["default", "owner"])
+def test_the_database_holds_a_replys_home_to_its_association(world: World) -> None:
+    """protects=the founder's decision of 2026-12-01: a reply's home is a
+    home of the reply's association, and the database holds it for every
+    role, by the key `unit` has of the company, the association and the
+    id, as the command holds it with `wrong_association`; a reply with no
+    home names no unit and is taken;
+    fails_when=the database accepts a reply that names an association of
+    the company and a home of another association of the same company,
+    written as the app role or as the owner role, either way round; or
+    refuses a reply that names a home with the home's own association, or
+    a reply that names no home, with either association;
+    no_claim=rows written by raw SQL, around the command: the fixture's
+    two associations with a home each as the app role, and a company of
+    this test's own with two associations as the owner role. That the
+    command refuses first is the test of the second refusal in
+    test_refusals.py; that the home is the sender's is the command's
+    alone.
+    """
+    a = world.company
+    assert _current_user() == "homeagent_app"
+    staff = world.staff_ids["manager"]
+    first, second = a.association_ids
+    of_the_first, of_the_second = a.unit_ids
+    key = "owner_reply_unit_id_same_association"
+
+    # As the app role: a home of the other association, either way round.
+    for association_id, unit_id in ((second, of_the_first), (first, of_the_second)):
+        _refused(
+            key,
+            "owner_reply",
+            reply_row(a.id, insert_email(a.id), association_id, unit_id, staff),
+        )
+    # A home with its own association is taken, and so is no home, with
+    # either association.
+    insert_reply(a.id, insert_email(a.id), first, of_the_first, staff)
+    insert_reply(a.id, insert_email(a.id), second, of_the_second, staff)
+    insert_reply(a.id, insert_email(a.id), first, None, staff)
+    insert_reply(a.id, insert_email(a.id), second, None, staff)
+    assert OwnerReply.objects.count() == 4
+
+    # As the owner role, which no grant and no fence stops.
+    ids = _owner_rows()
+    assert _current_user("owner") == "homeagent_owner"
+    ((association_id, unit_id, owner_staff),) = run_sql(
+        "SELECT association_id, unit_id, staff_user_id FROM owner_reply WHERE id = %s",
+        [ids["owner_reply"]],
+        using="owner",
+    )
+    other = insert(
+        "association",
+        {
+            "company_id": OWNER_COMPANY,
+            "name": "Owner Mail Association Two",
+            "kind": "hoa",
+            "state": "TX",
+        },
+        "owner",
+    )
+
+    def waiting() -> UUID:
+        return insert_email(OWNER_COMPANY, using="owner")
+
+    _refused_as_owner(
+        key,
+        "owner_reply",
+        reply_row(OWNER_COMPANY, waiting(), other, unit_id, owner_staff),
+    )
+    insert_reply(
+        OWNER_COMPANY, waiting(), association_id, unit_id, owner_staff, using="owner"
+    )
+    insert_reply(OWNER_COMPANY, waiting(), other, None, owner_staff, using="owner")
+    assert run_sql(
+        "SELECT association_id, unit_id FROM owner_reply ORDER BY id", using="owner"
+    ) == [
+        (association_id, unit_id),
+        (association_id, unit_id),
+        (other, None),
+    ]

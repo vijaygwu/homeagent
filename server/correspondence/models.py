@@ -7,7 +7,7 @@ the same migration leaves the app role SELECT and INSERT, and adds triggers
 that refuse UPDATE, DELETE and TRUNCATE for every role. It also holds the
 checks written in SQL: the length of each text, that a reply's digest is
 the SHA-256 of its letter, and which of a handling's columns go with which
-kind.
+kind; and the key that holds a reply's home to the reply's association.
 
 An owner's email is no row of `inbound_email`: the invoice agent's runner
 takes up every email of that table nobody has finished, and an owner's
@@ -99,8 +99,11 @@ class OwnerReply(models.Model):
     sent, and the letter code wrote from them. An email has one reply or
     none. Never edited or deleted.
 
-    The database does not hold that the home is a home of the association:
-    `unit` has no key of the two together. The command holds it.
+    The database holds that the home is a home of the association, by the
+    key `unit` has of the company, the association and the id, which the
+    migration has a reply name whole. The command holds it too, and
+    refuses first, as `wrong_association`. A reply with no home names no
+    unit.
     """
 
     id = models.UUIDField(primary_key=True, db_default=UUID7())
