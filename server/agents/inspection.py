@@ -38,6 +38,7 @@ records what the agent did, through `log_photograph_reading` and
 import datetime
 import re
 import time
+import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -266,9 +267,27 @@ def _stripped(text: object) -> str:
     return text.strip() if isinstance(text, str) else ""
 
 
+# The two classes of character a reply's text may not hold: the control
+# characters, a line break and the NUL character among them, and the
+# surrogates, which are no characters by themselves.
+_NOT_STORED = ("Cc", "Cs")
+
+
+def _can_be_stored(text: str) -> bool:
+    """Whether a text of a reply can be stored and shown as it is. The
+    database takes no NUL character in a text or in a payload, a text with
+    half of a surrogate pair cannot be written as UTF-8 at all, and a
+    control character is no part of a sentence. A call that stores such a
+    text fails outside any handler, after the model was paid for, so a
+    reply that holds one is refused here, where every other rule of an
+    answer is."""
+    return not any(unicodedata.category(character) in _NOT_STORED for character in text)
+
+
 def _one_line(text: str, most: int) -> bool:
-    """Whether a text is 1 to `most` characters on one line."""
-    return 1 <= len(text) <= most and "\n" not in text and "\r" not in text
+    """Whether a text is 1 to `most` characters on one line, each of which
+    can be stored. A line break is a control character."""
+    return 1 <= len(text) <= most and _can_be_stored(text)
 
 
 def check_answer(
@@ -284,7 +303,10 @@ def check_answer(
     500 characters on one line; a kind that was not sent as in force; a
     kind that stands twice; an observation that is not 1 to 300 characters
     on one line; a `number_seen` that holds anything but 1 to 20 of the
-    digits 0 to 9. What a `needs_person` answer holds in `found` is
+    digits 0 to 9. A reason or an observation that holds a control
+    character or half of a surrogate pair is not on one line of text the
+    database can take, and is the same fault: nothing of such a reply is
+    stored. What a `needs_person` answer holds in `found` is
     ignored, and so is a reason on a `read`. A `number_seen` that is none,
     empty or white space alone is none. `words_seen` is not looked at.
 

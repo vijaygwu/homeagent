@@ -589,6 +589,150 @@ def test_check_answer_on_a_table_of_answers() -> None:
     )
 
 
+# Characters a reply's text may not hold, each written by its number, so
+# that this file holds none of them: the control characters, and the two
+# halves of a surrogate pair, each alone.
+NUL = chr(0)
+HALF_A_PAIR = chr(0xD83D)
+NOT_STORED: tuple[tuple[str, str], ...] = (
+    ("the NUL character", NUL),
+    ("a tab", chr(9)),
+    ("a line feed", chr(10)),
+    ("a carriage return", chr(13)),
+    ("an escape", chr(27)),
+    ("a delete", chr(127)),
+    ("a control character of the second set", chr(0x85)),
+    ("the first half of a surrogate pair", HALF_A_PAIR),
+    ("the second half of a surrogate pair", chr(0xDE00)),
+)
+# Characters a sentence may hold: a letter with an accent, a long dash, a
+# space that does not break, and a character outside the first plane.
+STORED: tuple[tuple[str, str], ...] = (
+    ("a letter with an accent", chr(0xE9)),
+    ("a long dash", chr(0x2014)),
+    ("a space that does not break", chr(0xA0)),
+    ("a character outside the first plane", chr(0x1F33F)),
+)
+
+
+def test_a_text_the_database_cannot_take_is_no_answer() -> None:
+    """protects=nothing of a reply is stored that the database cannot
+    take: an observation, a decline's reason or the digits that hold a
+    control character or half of a surrogate pair make the answer
+    `invalid_answer`, in the one place the runner and the eval both ask, so
+    that the photograph goes to a person with a reading and is not read
+    again by every later run;
+    fails_when=such a text passes as an observation, as a reason or as
+    the digits, with the character anywhere inside it; it is named with
+    another fault than its field's; or a text with an accent, a long dash,
+    a space that does not break or a character outside the first plane is
+    refused;
+    no_claim=the characters written out here, by their numbers: the
+    control characters are held by their class and not one by one. White
+    space at a text's two ends is removed before it is judged, a line
+    feed among it, as the table above holds. `words_seen` is stored
+    nowhere and is not judged.
+    """
+    request = a_request()
+    # What the check keeps out is what would fail later: half a pair
+    # cannot be written as UTF-8 at all.
+    with pytest.raises(UnicodeEncodeError):
+        HALF_A_PAIR.encode("utf-8")
+    for name, character in NOT_STORED:
+        sentence = f"Tall grass{character}covers the front yard."
+        assert check_answer(
+            answer(found=[found(LAWN, sentence)]), request, NUMBER
+        ) == bad("observation"), name
+        # The second of two observations is judged as the first is.
+        assert check_answer(
+            answer(found=[found(LAWN, SEEN), found(VEHICLES, sentence)]),
+            request,
+            NUMBER,
+        ) == bad("observation"), name
+        assert check_answer(declines(sentence), request, NUMBER) == bad("reason"), name
+        assert check_answer(
+            answer(number_seen=f"9{character}61"), request, NUMBER
+        ) == bad("number_seen"), name
+        # A decline's digits are judged as a read's are.
+        assert check_answer(
+            answer(outcome="needs_person", reason=SEEN, number_seen=f"9{character}61"),
+            request,
+            NUMBER,
+        ) == bad("number_seen"), name
+        # What is ignored stays ignored, whatever it holds: a reason on a
+        # read, what a decline found, and the words seen.
+        assert check_answer(answer(reason=sentence), request, NUMBER) == NOTHING, name
+        assert check_answer(
+            answer(
+                outcome="needs_person",
+                reason=SEEN,
+                number_seen=None,
+                found=[found(LAWN, sentence)],
+            ),
+            request,
+            NUMBER,
+        ) == Checked("declined", SEEN, None), name
+        assert check_answer(answer(words_seen=sentence), request, NUMBER) == NOTHING
+    for name, character in STORED:
+        sentence = f"Tall grass{character}covers the front yard."
+        assert check_answer(
+            answer(found=[found(LAWN, sentence)]), request, NUMBER
+        ) == Checked("read_findings", None, NUMBER, (Found(LAWN, sentence),)), name
+        assert check_answer(declines(sentence), request, NUMBER) == Checked(
+            "declined", sentence, None
+        ), name
+        # The digits are the ten of ASCII and nothing else.
+        assert check_answer(
+            answer(number_seen=f"9{character}61"), request, NUMBER
+        ) == bad("number_seen"), name
+
+
+@pytest.mark.django_db
+def test_a_reply_with_a_text_that_cannot_be_stored_goes_to_a_person() -> None:
+    """protects=a reply whose observation holds a NUL character, or whose
+    reason holds half of a surrogate pair, ends as a reading that hands
+    the photograph to a person, with the system's own reason and nothing
+    of the reply's text, and the run goes on to the next photograph;
+    fails_when=the runner raises on such a reply, proposes a finding with
+    it, leaves the photograph with no reading so that a later run reads it
+    again, stores a character of the text, or stops the run;
+    no_claim=two replies, scripted; that the database refuses a NUL in a
+    text is the reason for the check and is not tried here.
+    """
+    walk = build_walk()
+    first, second, third = more_homes(walk, 96, 3)
+    done = walk.read(
+        ScriptedInspectionModel(
+            answer(
+                number_seen="960",
+                found=[found(LAWN, f"Tall grass{NUL}covers the front yard.")],
+            ),
+            declines(f"The yard{HALF_A_PAIR}is behind a van."),
+            answer(number_seen="962"),
+        ),
+        first,
+        second,
+        third,
+    )
+    assert [(one.photograph_id, one.state) for one in done] == [
+        (first, "read"),
+        (second, "read"),
+        (third, "read"),
+    ]
+    for photograph_id in (first, second):
+        row = row_of(photograph_id)
+        assert (row["disposition"], row["outcome"], row["number_seen"]) == (
+            "invalid_answer",
+            "needs_person",
+            None,
+        )
+        assert row["reason"] == INVALID
+        assert pending(photograph_id) == []
+        assert proposals_of(reading_of(photograph_id).id) == []
+    assert row_of(third)["disposition"] == "read_nothing"
+    assert not InspectionFinding.objects.exists()
+
+
 # --- The twelve dispositions, and the row each writes ------------------------------
 
 
