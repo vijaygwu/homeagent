@@ -2464,7 +2464,8 @@ export interface paths {
          * @description The company's owners' emails, newest first, one page at a time: all
          *     of them, those of one status, or with `waiting` those that are not
          *     finished. Four statements for a page of any size: the page, its
-         *     handlings, and the two of the sender's rule.
+         *     handlings, and the two of the sender's rule. A row holds no text of an
+         *     email, and the page's statement reads none.
          */
         get: operations["correspondence_api_list_owner_emails"];
         put?: never;
