@@ -174,7 +174,29 @@ Counted in tests, with every statement a request sends, as the invoice emails' t
 
 ## The migration
 
-`makemigrations --check --dry-run` says "No changes detected" of the tree with the app's models and its one migration.
+`makemigrations --check --dry-run` says "No changes detected" of the tree with the app's models and its one migration, also with the key of a reply's home to its association in it (decision 1 of the founder's session).
+
+**Applied, taken back and applied again, once, as the owner role, on the builder's development database with the demo loaded**, and with that key in the migration. The database was started from nothing (`make reset`, `make up`, which applied the migration), and `manage.py load_demo` loaded the whole demo: "all 71 steps ran; the company gained 27008 audit entries", in 96 seconds, its last step saying "22 lines: issued 22 commands, executed 22, replayed 0, refused 0". That was also the first whole load of the demo at full scale with the two new steps.
+
+The rows of the tables the piece's tables reference, and of those the spec's rollback plan names, were counted and hashed as the owner role inside the company's fence, one digest of every row of a table in the order of its ids, three times:
+
+| Table | Rows | Digest, before, after it was taken back, and after it was applied again |
+|---|---|---|
+| `company` | 1 | `8dae5a1739dc0520ef29d4db80bc617b`, three times |
+| `staff_user` | 10 | `81b953192c43aa5f914fceca9d52d633`, three times |
+| `association` | 50 | `8a7e447a5f558aa312b8fdb29518acd4`, three times |
+| `unit` | 4,878 | `bc58416102f3c8a5025c567abffe5edc`, three times |
+| `person` | 7,183 | `90f0404895c76e5a4d7f29a8492121b6`, three times |
+| `ownership` | 5,853 | `b0b78ca06d557da24943566d79a5d44d`, three times |
+| `document` | 268 | `6c0cf79ed3ca59d83961180d9ba51e17`, three times |
+| `document_section` | 3,083 | `0a20c5ce82501ba59e3e197baedef802`, three times |
+
+- **Before**: the three tables held 17 emails, 4 replies and 5 handlings; the function `correspondence_append_only` was there; the key read `FOREIGN KEY (company_id, association_id, unit_id) REFERENCES unit(company_id, association_id, id)`; the company held 27,008 audit entries, 22 of them of the three commands, and 26,998 stored results.
+- **Taken back**, `manage.py migrate correspondence zero --database owner`: "Unapplying correspondence.0001_initial... OK". The three tables were gone with every row they held, which the triggers do not stop, and so were the function and the migration's record. The audit entries, 27,008 and 22, and the stored results, 26,998, were as they were.
+- **Applied again**, `manage.py migrate --database owner`: "Applying correspondence.0001_initial... OK". The three tables were there with no row, the function was there, and the key read as before.
+- **A load after it stores nothing.** `load_owner_emails` then exited 0 and said "22 lines: issued 22 commands, executed 0, replayed 22, refused 0; held 0 lines and passed over 0": each call was answered from the result the action layer had stored at the first load, and no handler ran. The three tables still held no row, and the audit entries and the stored results were as they were. `verify_owner_emails` then exited 1 with "22 problems", the first "owner-mail-001: the database holds no row of the line with its id". So taking this migration back loses the emails, the replies and what finished them for good on that database, as inspection rule 15 says of the inspections' tables, and it is never done on a hosted copy (inbox rule 10): a copy is rolled back by reverting the code, and keeps the tables.
+
+The builder's development database was left in that state and was discarded by the gate's own `make reset`.
 
 ## The gates
 
