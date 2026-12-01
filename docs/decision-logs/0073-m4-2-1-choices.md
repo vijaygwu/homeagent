@@ -48,6 +48,13 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 22c. **The wordings are read by a reader of the module's own**, `load_wordings` of `server/world/owner_mail.py`, from eighteen files named in a tuple. A line is its subject and then a field for each paragraph, with ` | ` between them.
 22d. **An email that finds no sender or no fact is left out alone**, takes no draw and no key, and leaves its would-be sender free; a reply or a setting aside of an email that was left out is left out and said in the summary.
 
+22e. **The loader's idempotency keys are `world:<seed>:<scale>:<command>:<email key>`**, for all three commands: a reply and a setting aside have no key of their own in the file, and an email has at most one of each.
+22f. **A line is held where the email's handling is by the line's staff member and, for a reply, the reply names no home and its stored parts are the line's as a row stores them; for the setting aside, where the handling's reason is the line's.** The association is not compared apart, since the parts name each cited document by its id and the command takes a section of the reply's own association alone; nor is the note, which the world never writes. A person signed in as that staff member who made exactly that reply is held too: the row is the one the line would make.
+22g. **A line of an email that was passed over passes over every later line that names it**, with the reason `email_passed_over`, and leaves a visitor's email as it is.
+22h. **The loader reads each cited section twice**: before its first command, where a document or a section the database lacks is an error that names `load_documents` and nothing is sent, and just before the reply is sent, where a replaced section passes the line over. It writes the letter with no home and no day of its own, since a reply of the world cites no figure.
+22i. **`verify_owner_emails` holds the database to the file as it stands**, as `verify_staff_names` does, and only the loader holds the file to the world's files. It names what differs by the name of a field and prints no text of an email.
+22j. **The report is one object written anew by each load**: the lines, the commands issued, executed, replayed and refused, the lines held, the lines passed over each with its place, its type, its email and its reason, and the ids of the emails, the replies and the setting aside by the email's key. No report is written where a load fails.
+
 ### Work and the audit log
 
 22. **The page of the target and of the thing is named `owner_email`**, in `TargetPage` and in `ThingPage`, and an item holds its email in `email_id`, the name an invoice email's item has.
