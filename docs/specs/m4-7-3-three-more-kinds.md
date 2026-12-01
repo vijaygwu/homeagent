@@ -57,7 +57,7 @@ Read in code on 2026-12-01, at `67b89cb`.
 
 ## Decisions proposed by the founder's session on 2026-12-01
 
-The founder chose the three kinds. These are the session's, for the founder to confirm.
+The founder chose the three kinds. These are the session's, for the founder to confirm. Two were confirmed on 2026-12-01: that the piece is built at the size "Effort Estimate" gives, and the row on weeds beside the lawn's rule.
 
 | Question | Choice | Why |
 |---|---|---|
