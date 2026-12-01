@@ -27,10 +27,27 @@ from agents.tests.test_inbox_by_hand import record_by_hand, set_email_aside
 from audit.api import iso_utc
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
+from inspections.tests.readings_support import log_reading, read_with_findings
+from inspections.tests.support import LAWN, added, png, record_rule, start_round, system
 from ledger.tests.books import run_sql
 from tenancy.context import set_company
 
 LIST = "/api/agent-runs"
+
+
+def _two_readings(inbox: Inbox) -> tuple[str, str]:
+    """Two runs of the fourth kind, a photograph's reading
+    (docs/specs/m4-7-2-photograph-reading.md), logged as the runner logs
+    them: first one that handed its photograph to a person, then one that
+    proposed a finding. Returns the two runs' ids, in that order."""
+    world = inbox.world
+    record_rule(world, LAWN)
+    walked = start_round(world, "2025-03-12")
+    first = added(system(world), walked, world.fresh_unit(), png(tail=b"first"))
+    second = added(system(world), walked, world.fresh_unit(), png(tail=b"second"))
+    handed = log_reading(world, first, "declined")
+    proposed, _ = read_with_findings(world, second)
+    return f"photograph-reading:{handed}", f"photograph-reading:{proposed}"
 
 
 def _runs_in_every_state(inbox: Inbox) -> dict[str, UUID]:
@@ -119,10 +136,15 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
     first, an outcome is not the email's status, an email with no subject
     has one, a page holds more than its limit, or a cursor skips or
     repeats a run;
-    no_claim=seven runs: four codings made by the runner with the stand-in
-    model, and the fixture's three, one of each kind; the runs of the two
-    newer kinds are held by test_runs_kinds.py.
+    no_claim=nine runs: four codings made by the runner with the stand-in
+    model, two readings of photographs logged as the runner logs them, and
+    the fixture's three, one of each of the three older kinds; the runs of
+    the newer kinds are held by test_runs_kinds.py and
+    test_inspection_runs.py.
     """
+    # The two readings first, so that they are older than the four
+    # codings and newer than the fixture's three.
+    handed_over, with_a_finding = _two_readings(inbox)
     emails = _runs_in_every_state(inbox)
     company = inbox.world.company
     invoice_agent = Agent.objects.get(name=AGENT_NAME)
@@ -135,14 +157,24 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
     body = _listed(client)
 
     # Newest first: the four in the opposite of the order they were coded
-    # in, then the fixture's three, which are older than all of them: its
-    # board report draft, its questionnaire's draft and its coding.
+    # in, then the two readings, the one that proposed before the one that
+    # was handed over, then the fixture's three, which are older than all
+    # of them: its board report draft, its questionnaire's draft and its
+    # coding.
     order = ["rejected", "approved", "needs_person", "proposed"]
     assert [item["id"] for item in body["items"]] == [
         _run_id(emails[state]) for state in order
-    ] + [fixture_report, fixture_answers, _run_id(company.email_id)]
+    ] + [
+        with_a_finding,
+        handed_over,
+        fixture_report,
+        fixture_answers,
+        _run_id(company.email_id),
+    ]
     assert [item["outcome"] for item in body["items"]] == [
         *order,
+        "finding_proposed",
+        "needs_person",
         "needs_person",
         "finalized",
         "needs_person",
@@ -165,7 +197,7 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         },
     }
     # The fixture's coding was logged for the fixture's own agent.
-    assert body["items"][6] == {
+    assert body["items"][8] == {
         "id": _run_id(company.email_id),
         "kind": "invoice_coding",
         "agent": {"id": str(company.agent_id), "name": "Alder Agent"},
@@ -179,10 +211,9 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
             "state": "flagged",
         },
     }
-    # The kinds the list can hold are the kinds the code names.
-    # The fourth, a photograph's reading, has no row in this world: its runs
-    # are held by `test_inspection_runs.py`.
-    assert {item["kind"] for item in body["items"]} == set(RUN_KINDS[:3])
+    # The kinds the list can hold are the kinds the code names, and this
+    # world holds a run of each of the four.
+    assert {item["kind"] for item in body["items"]} == set(RUN_KINDS)
     assert set(RUN_KINDS) == set(get_args(RunKind))
 
     # An email with no subject: null, and not an empty text.
@@ -191,13 +222,13 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
     newest = _listed(client)["items"][0]
     assert (newest["id"], newest["subject"]) == (_run_id(bare), None)
 
-    # Paged: eight runs, two to a page, each once and in the same order.
+    # Paged: ten runs, two to a page, each once and in the same order.
     everything = [item["id"] for item in _listed(client)["items"]]
-    assert len(everything) == 8
+    assert len(everything) == 10
     seen: list[str] = []
     cursor = None
     pages = 0
-    while pages < 5:
+    while pages < 6:
         query: dict[str, Any] = {"limit": 2}
         if cursor is not None:
             query["cursor"] = cursor
@@ -208,7 +239,7 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         cursor = page["next_cursor"]
         if cursor is None:
             break
-    assert (seen, pages) == (everything, 4)
+    assert (seen, pages) == (everything, 5)
     assert len(_listed(client, limit=5)["items"]) == 5
     assert _listed(client, limit=200)["next_cursor"] is None
     for refused in ({"limit": 0}, {"limit": 201}, {"cursor": "not-a-cursor"}):
