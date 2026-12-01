@@ -88,11 +88,12 @@ function countId(to: string): string {
 }
 
 /**
- * The eight pages of an association, in the order of the tabs. `segment`
+ * The nine pages of an association, in the order of the tabs. `segment`
  * is the part of a page's address after the association's id. A packet is
  * under `board-packets` and a document under `documents`, so each has the
- * tab of its list. The list of the associations reads them, to open the
- * tab a person came from.
+ * tab of its list, and a round, a violation and the rule lines are under
+ * `inspections` (docs/specs/m4-7-1-inspections.md). The list of the
+ * associations reads them, to open the tab a person came from.
  */
 export const TABS = [
   { segment: "trial-balance", label: "Trial balance" },
@@ -103,6 +104,7 @@ export const TABS = [
   { segment: "board-packets", label: "Board packets" },
   { segment: "owners", label: "Owners" },
   { segment: "documents", label: "Documents" },
+  { segment: "inspections", label: "Inspections" },
 ];
 
 // The room the row of links keeps around a link, in pixels, as the style

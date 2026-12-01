@@ -1519,6 +1519,7 @@ const LOG_COLUMNS = [
   "Day",
   "Month",
   "Version",
+  "Rule kind",
 ];
 
 const DANA_ID = "01960000-0000-7000-8000-0000000000d2";
@@ -1693,6 +1694,7 @@ test("the log's file is data: an amount as a plain number, a day and a month as 
     "2025-03-10",
     "2025-02",
     "2",
+    "",
   ]);
   const file = textOfFile(table);
   for (const words of ["1,250.00", "Mar 10", "February", "version", "$"]) {
@@ -1701,7 +1703,7 @@ test("the log's file is data: an amount as a plain number, a day and a month as 
   // A thing of no cents, and one with no amount.
   expect(row(free)[9]).toBe("0.00");
   expect(row(bare)[9]).toBe("");
-  expect(row(bare).slice(8)).toEqual(["", "", "", "", ""]);
+  expect(row(bare).slice(8)).toEqual(["", "", "", "", "", ""]);
 
   // What is the words of the thing's names, as the page begins the thing's
   // words, and nothing where an entry names nothing.
@@ -1971,11 +1973,12 @@ test("with an actor and both days chosen, a file is asked for under them and hol
       "",
       "",
       "",
+      "",
     ],
-    ["", "", "", "", "2025-02", "3"],
-    ["manager1@example.com · Dana Whitcombe", "", "", "", "", ""],
-    ["Green Lawn Co", "DEMO-0002", "0.00", "2026-11-02", "", ""],
-    ["", "", "", "", "", ""],
+    ["", "", "", "", "2025-02", "3", ""],
+    ["manager1@example.com · Dana Whitcombe", "", "", "", "", "", ""],
+    ["Green Lawn Co", "DEMO-0002", "0.00", "2026-11-02", "", "", ""],
+    ["", "", "", "", "", "", ""],
   ]);
 });
 
@@ -2037,5 +2040,114 @@ test("the file the page hands over holds a text a sheet would run with its apost
   expect(lines).toHaveLength(entries.length + 2);
   for (const line of lines) {
     expect(line, line).not.toMatch(/(^|,)"?[=+\-@]/);
+  }
+});
+
+// --- Inspections by hand (docs/specs/m4-7-1-inspections.md) ----------------
+
+// protects=Audit log rule 3, as inspections by hand lengthen it: the file gives the kind of rule a thing of an inspection is of a column of its own, "Rule kind", after the last value the file had, and its cell holds the kind as stored, as the file's other values are data; an entry whose thing has no kind, and an entry that names nothing, has an empty field there; and the column What holds the thing's names and not the kind;
+// fails_when=the column is missing, is named otherwise or stands anywhere but last, its cell holds the kind's name as a page words it, as "Trash containers", a thing with no kind or a thing written before the value came has anything but an empty field, an entry that names nothing has a field more or fewer than the columns, or the kind is written into What a second time;
+// no_claim=the entries are written by the test, a thing of each of the four kinds this piece adds among them; that the server sends the kind for the five commands whose rule reads one is `server/work/tests/test_things.py`'s.
+test("the log's file holds the kind of rule as stored, in a column of its own after the others", () => {
+  const rule = logEntry({
+    id: "01960000-0000-7000-8000-00000000e901",
+    command_name: "record_inspection_rule",
+    thing: logThing("inspection_rule", {
+      name: "Rules and Regulations of Taylor Homeowners Association",
+      rule_kind: "trash_containers",
+    }),
+  });
+  const round = logEntry({
+    id: "01960000-0000-7000-8000-00000000e902",
+    command_name: "start_inspection_round",
+    thing: logThing("inspection_round", { day: "2025-02-12" }),
+  });
+  const photograph = logEntry({
+    id: "01960000-0000-7000-8000-00000000e903",
+    command_name: "add_inspection_photograph",
+    thing: logThing("inspection_photograph", {
+      home: "0042",
+      day: "2025-02-12",
+    }),
+  });
+  const finding = logEntry({
+    id: "01960000-0000-7000-8000-00000000e904",
+    command_name: "record_inspection_finding",
+    thing: logThing("violation", {
+      home: "0042",
+      day: "2025-02-12",
+      rule_kind: "lawn",
+    }),
+  });
+  const closing = logEntry({
+    id: "01960000-0000-7000-8000-00000000e905",
+    command_name: "close_violation",
+    thing: logThing("violation", { home: "0042", rule_kind: "vehicles" }),
+  });
+  // A thing with the kind null, one written before the value came, and an
+  // entry that names nothing.
+  const without = logEntry({
+    id: "01960000-0000-7000-8000-00000000e906",
+    thing: logThing("named", { name: "Green Lawn Co", rule_kind: null }),
+  });
+  const before = logEntry({
+    id: "01960000-0000-7000-8000-00000000e907",
+    thing: logThing("named", { name: "Green Lawn Co" }),
+  });
+  expect(Object.hasOwn(before.thing ?? {}, "rule_kind")).toBe(false);
+  const nothing = logEntry({ id: "01960000-0000-7000-8000-00000000e908" });
+  const entries = [
+    rule,
+    round,
+    photograph,
+    finding,
+    closing,
+    without,
+    before,
+    nothing,
+  ];
+  const table = auditLogCsv(entries);
+  const { header, rows } = parse(table);
+
+  // The last column, after Version.
+  expect(header.at(-1)).toBe("Rule kind");
+  expect(header.at(-2)).toBe("Version");
+  expect(header).toHaveLength(14);
+  for (const line of rows) {
+    expect(line).toHaveLength(header.length);
+  }
+  // What, then the thing's values each in its column: the kind as stored.
+  expect(rows.map((line) => [line[3], ...line.slice(7)])).toEqual([
+    [
+      "Recorded an inspection rule",
+      "Rules and Regulations of Taylor Homeowners Association",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "trash_containers",
+    ],
+    ["Started an inspection round", "", "", "", "2025-02-12", "", "", ""],
+    [
+      "Added an inspection photograph",
+      "Home 0042",
+      "",
+      "",
+      "2025-02-12",
+      "",
+      "",
+      "",
+    ],
+    ["Recorded a finding", "Home 0042", "", "", "2025-02-12", "", "", "lawn"],
+    ["Closed a violation", "Home 0042", "", "", "", "", "", "vehicles"],
+    ["Added a vendor", "Green Lawn Co", "", "", "", "", "", ""],
+    ["Added a vendor", "Green Lawn Co", "", "", "", "", "", ""],
+    ["Added a vendor", "", "", "", "", "", "", ""],
+  ]);
+  // The kind's name as a page words it is nowhere in the file.
+  const file = textOfFile(table);
+  for (const words of ["Trash containers", "Vehicles", "Lawn ·"]) {
+    expect(file.includes(words), words).toBe(false);
   }
 });

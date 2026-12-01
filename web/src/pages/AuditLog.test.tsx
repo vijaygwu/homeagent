@@ -62,6 +62,9 @@ const VENDOR_CREATED: AuditEntry = {
       email_id: null,
       vendor_id: VENDOR_ID,
       document_id: null,
+      round_id: null,
+      photograph_id: null,
+      violation_id: null,
     },
   },
 };
@@ -689,6 +692,9 @@ function shownAt(
     email_id: null,
     vendor_id: null,
     document_id: null,
+    round_id: null,
+    photograph_id: null,
+    violation_id: null,
     ...fields,
   };
 }
@@ -1178,6 +1184,7 @@ const FILE_COLUMNS = [
   "Day",
   "Month",
   "Version",
+  "Rule kind",
 ];
 
 /** The name of each field of the row of the filters, in the row's order:
@@ -1856,11 +1863,12 @@ test("a file holds every entry the list has, entry for entry as the page lists t
       "",
       "",
       "",
+      "",
     ],
-    ["", "", "", "", "2025-02", "3"],
-    ["Home 101", "", "", "", "", ""],
-    ["Accrual", "", "", "2025-01-31", "", ""],
-    ["", "", "", "", "", ""],
+    ["", "", "", "", "2025-02", "3", ""],
+    ["Home 101", "", "", "", "", "", ""],
+    ["Accrual", "", "", "2025-01-31", "", "", ""],
+    ["", "", "", "", "", "", ""],
   ]);
   expect(first.rows.map((line) => line.slice(1, 3))).toEqual([
     ["Dana Whitcombe", "manager1@example.com"],
@@ -2182,6 +2190,7 @@ test("a file holds no payload and no id, is named by the filters' days, and a pr
       "Failed",
       "Abbott Townhomes",
       "Green Lawn Co",
+      "",
       "",
       "",
       "",

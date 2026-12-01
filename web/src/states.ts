@@ -352,6 +352,101 @@ export const DUE: Record<"overdue", State> = {
  * came, in upper case by the style sheet. */
 export const ASSOCIATION_KIND: Colour = "grey";
 
+// --- Inspections (docs/specs/m4-7-1-inspections.md) --------------------------
+
+type RuleKind = Schemas["InspectionRuleOut"]["kind"];
+
+/**
+ * The three kinds of rule an inspection holds a home to: the name a page
+ * shows for each, and the product's words under it. The words say what a
+ * kind is about and state no rule: the rule is the section a rule line
+ * cites. They are no states and have no pill.
+ */
+export const RULE_KIND: Record<RuleKind, { name: string; words: string }> = {
+  lawn: {
+    name: "Lawn",
+    words: "The lawn and the planting of a home, where the owner keeps them.",
+  },
+  trash_containers: {
+    name: "Trash containers",
+    words:
+      "Trash and recycling containers, bags and bulky items, and when they may be out.",
+  },
+  vehicles: {
+    name: "Vehicles",
+    words: "Where a vehicle may stand, and what may not be kept at a home.",
+  },
+};
+
+/**
+ * A violation, in the list of an association's violations and on its own
+ * pane. One with no notice waits for a person, who makes the notice; one
+ * with a notice waits for the owner, so nothing is for a person yet.
+ */
+export const VIOLATION: Record<Schemas["ViolationItemOut"]["status"], State> = {
+  to_notice: { text: "Needs a notice", colour: "amber" },
+  noticed: { text: "Notice made", colour: "blue" },
+  cured: { text: "Put right", colour: "green" },
+  withdrawn: { text: "Withdrawn", colour: "grey" },
+};
+
+/**
+ * A photograph of a round. "No finding recorded" says only that nobody
+ * recorded one: it is neutral, and no verdict on the home.
+ */
+export const PHOTOGRAPH: Record<Schemas["RoundPhotographOut"]["state"], State> =
+  {
+    finding_recorded: { text: "Finding recorded", colour: "blue" },
+    no_finding: { text: "No finding recorded", colour: "grey" },
+  };
+
+/** Why a violation is closed, as the form that closes one offers the two:
+ * plain words with no pill. Each is the word of the state the closing
+ * leaves the violation in. */
+export const CLOSE_REASON: Record<
+  Schemas["CloseViolationPayload"]["reason"],
+  string
+> = {
+  cured: VIOLATION.cured.text,
+  withdrawn: VIOLATION.withdrawn.text,
+};
+
+/** A rule line that is not in force, on the card of its kind: the word of
+ * a thing that was withdrawn, as plain words with no pill. */
+export const RULE_WITHDRAWN = VIOLATION.withdrawn.text;
+
+/** The violations that are not closed, those that need a notice and those
+ * that have one: a choice of the list's filter. It stands for two states
+ * and is no state of one violation, so it has no pill and no page writes
+ * it. */
+export const VIOLATIONS_OPEN = "Open";
+
+/** The violations that are closed, as put right and as withdrawn: a choice
+ * of the list's filter, for two states as well. */
+export const VIOLATIONS_CLOSED = "Closed";
+
+/** The days of a week by the number a rule line stores for the day trash
+ * is collected: 0 for Monday to 6 for Sunday. */
+export const WEEKDAY: Record<0 | 1 | 2 | 3 | 4 | 5 | 6, string> = {
+  0: "Monday",
+  1: "Tuesday",
+  2: "Wednesday",
+  3: "Thursday",
+  4: "Friday",
+  5: "Saturday",
+  6: "Sunday",
+};
+
+/** A weekday in words by its stored number; an empty text for a number
+ * that is none of the seven, and for none. */
+export function weekdayInWords(weekday: number | null | undefined): string {
+  return weekday !== null &&
+    weekday !== undefined &&
+    Object.hasOwn(WEEKDAY, weekday)
+    ? WEEKDAY[weekday as keyof typeof WEEKDAY]
+    : "";
+}
+
 /** Every table of states that holds words, by a name for each. */
 export const STATES = {
   bill: BILL,
@@ -374,6 +469,8 @@ export const STATES = {
   vendorRecord: VENDOR_RECORD,
   outcome: OUTCOME,
   due: DUE,
+  violation: VIOLATION,
+  photograph: PHOTOGRAPH,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */

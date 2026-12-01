@@ -12,6 +12,7 @@ import { BoardPackets } from "./pages/BoardPackets";
 import { BoardReports } from "./pages/BoardReports";
 import { CloseDesk } from "./pages/CloseDesk";
 import { Documents } from "./pages/Documents";
+import { Inspections } from "./pages/Inspections";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
 import { Questionnaires } from "./pages/Questionnaires";
@@ -118,6 +119,33 @@ export function App() {
       <Route
         path="/associations/:associationId/documents/:documentId"
         element={signedInPage(<Documents />)}
+      />
+      {/* The six addresses of the inspections, all drawn by one page,
+          which reads the view from its address
+          (docs/specs/m4-7-1-inspections.md). */}
+      <Route
+        path="/associations/:associationId/inspections"
+        element={signedInPage(<Inspections />)}
+      />
+      <Route
+        path="/associations/:associationId/inspections/rounds/:roundId"
+        element={signedInPage(<Inspections />)}
+      />
+      <Route
+        path="/associations/:associationId/inspections/violations"
+        element={signedInPage(<Inspections />)}
+      />
+      <Route
+        path="/associations/:associationId/inspections/violations/:violationId"
+        element={signedInPage(<Inspections />)}
+      />
+      <Route
+        path="/associations/:associationId/inspections/violations/:violationId/notices/:number"
+        element={signedInPage(<Inspections />)}
+      />
+      <Route
+        path="/associations/:associationId/inspections/rules"
+        element={signedInPage(<Inspections />)}
       />
       <Route path="/audit" element={signedInPage(<AuditLog />)} />
       <Route path="/invoices" element={signedInPage(<InvoiceInbox />)} />

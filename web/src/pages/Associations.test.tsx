@@ -722,6 +722,7 @@ test("with a tab in the address each name leads to that tab, and any other tab i
     ["board-packets", "Board packets"],
     ["owners", "Owners"],
     ["documents", "Documents"],
+    ["inspections", "Inspections"],
   ]) {
     queryClient.clear();
     const drawn = draw(`/associations?tab=${segment}`);

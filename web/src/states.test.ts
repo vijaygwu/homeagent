@@ -180,6 +180,19 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
   due: {
     overdue: ["Overdue", "amber"],
   },
+  // A violation, in the list of an association's violations and on its
+  // own pane (docs/specs/m4-7-1-inspections.md).
+  violation: {
+    to_notice: ["Needs a notice", "amber"],
+    noticed: ["Notice made", "blue"],
+    cured: ["Put right", "green"],
+    withdrawn: ["Withdrawn", "grey"],
+  },
+  // A photograph of a round.
+  photograph: {
+    finding_recorded: ["Finding recorded", "blue"],
+    no_finding: ["No finding recorded", "grey"],
+  },
 };
 
 /** Every state of the table: where it stands, its words and its colour. */
@@ -213,7 +226,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(62);
+  expect(all).toHaveLength(68);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -590,8 +603,9 @@ test("the words of a card's counts, of a role and of no name are this file's, an
   expect(NO_NAME).toBe("No name set");
 
   // They are plain words: a text each, with no colour, and none of the
-  // three is a table of `STATES`, which holds the nineteen it held and
-  // the one that when a thing is due gave it, `due`.
+  // three is a table of `STATES`, which holds the nineteen it held, the
+  // one that when a thing is due gave it, `due`, and the two of the
+  // inspections, `violation` and `photograph`.
   for (const words of [
     ...Object.values(AGENT_RECORD),
     ...Object.values(STAFF_ROLE),
@@ -620,6 +634,8 @@ test("the words of a card's counts, of a role and of no name are this file's, an
     "vendorRecord",
     "outcome",
     "due",
+    "violation",
+    "photograph",
   ]);
   const tables: unknown[] = Object.values(STATES);
   for (const words of [AGENT_RECORD, STAFF_ROLE]) {
@@ -770,7 +786,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(62);
+  expect(ofTheTable).toHaveLength(68);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),
@@ -800,4 +816,165 @@ test("the words of who checked and what was sent are this file's, plain words an
   }
   expect(code("src/pages/BoardPackets.tsx")).toMatch(/\bGIVEN_HOW\b/);
   expect(code("src/pages/Questionnaires.tsx")).toMatch(/\bSENT_HOW\b/);
+});
+
+// --- Inspections by hand (docs/specs/m4-7-1-inspections.md) ----------------
+
+/** The files of the Inspections page that are no test: the frame, and the
+ * files it is divided into. */
+function inspectionSources(): string[] {
+  return [
+    "src/pages/Inspections.tsx",
+    ...files
+      .readdirSync(`${WEB}/src/pages/inspections`)
+      .filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
+      .map((name) => `src/pages/inspections/${name}`),
+  ];
+}
+
+// protects=the words of inspections by hand stand in this file and nowhere else: the three kinds of rule with the name a page shows for each and the product's words, which say what a kind is about and state no rule; a violation's four states and a photograph's two, each with the colour that says who must act; the two reasons a violation is closed for and the word of a rule line that was withdrawn, which are the words of the states a closing leaves; and the seven days of a week by the number a rule line stores, Monday for 0 to Sunday for 6;
+// fails_when=a kind's name or the product's words differ from the spec's table by a letter, a kind is missing or one more is there, a violation that waits for a notice is anything but amber or one with a notice anything but blue, "Put right" is not green or "Withdrawn" not grey, a photograph with no finding is drawn as if a person must act, a reason's word is written a second time and can drift from its state's, a weekday stands under another number or Sunday under 0, a number that is no day is given a day's name, one of the plain words is put into `STATES` and so gets a pill, or a file of the page writes a state's words, a kind's name or the class of a pill of a colour itself;
+// no_claim=the words are held to the spec's as written out here, and the page's sources are read as text, without their comments: a word put together another way would not be seen. Whether amber is the right colour for a violation that needs a notice is the spec's to say. That each view shows what the table holds is the views' own tests'.
+test("the kinds of rule, a violation's and a photograph's states, the reasons of a closing and the weekdays are this file's", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const {
+    CLOSE_REASON,
+    PHOTOGRAPH,
+    RULE_KIND,
+    RULE_WITHDRAWN,
+    VIOLATION,
+    VIOLATIONS_CLOSED,
+    VIOLATIONS_OPEN,
+    WEEKDAY,
+    weekdayInWords,
+  } = await import("./states");
+
+  // The two words of the violations' filter that stand for two states
+  // each: plain words of this file, with no pill, that the view takes
+  // from here and does not write.
+  expect(VIOLATIONS_OPEN).toBe("Open");
+  expect(VIOLATIONS_CLOSED).toBe("Closed");
+  const violations = code("src/pages/inspections/Violations.tsx");
+  expect(violations).toMatch(/\bVIOLATIONS_OPEN\b/);
+  expect(violations).toMatch(/\bVIOLATIONS_CLOSED\b/);
+  expect(violations).not.toMatch(/"Open"|"Closed"/);
+
+  // The three kinds, in the server's order, with the spec's words.
+  expect(Object.entries(RULE_KIND)).toEqual([
+    [
+      "lawn",
+      {
+        name: "Lawn",
+        words:
+          "The lawn and the planting of a home, where the owner keeps them.",
+      },
+    ],
+    [
+      "trash_containers",
+      {
+        name: "Trash containers",
+        words:
+          "Trash and recycling containers, bags and bulky items, and when they may be out.",
+      },
+    ],
+    [
+      "vehicles",
+      {
+        name: "Vehicles",
+        words: "Where a vehicle may stand, and what may not be kept at a home.",
+      },
+    ],
+  ]);
+  // A kind holds its name and its words and nothing else: no colour, so
+  // no pill.
+  for (const [kind, words] of Object.entries(RULE_KIND)) {
+    expect(Object.keys(words).sort(), kind).toEqual(["name", "words"]);
+  }
+
+  // The two tables of states are the one table's, with their colours.
+  expect(STATES.violation).toBe(VIOLATION);
+  expect(STATES.photograph).toBe(PHOTOGRAPH);
+  expect(Object.entries(VIOLATION)).toEqual([
+    ["to_notice", { text: "Needs a notice", colour: "amber" }],
+    ["noticed", { text: "Notice made", colour: "blue" }],
+    ["cured", { text: "Put right", colour: "green" }],
+    ["withdrawn", { text: "Withdrawn", colour: "grey" }],
+  ]);
+  expect(Object.entries(PHOTOGRAPH)).toEqual([
+    ["finding_recorded", { text: "Finding recorded", colour: "blue" }],
+    ["no_finding", { text: "No finding recorded", colour: "grey" }],
+  ]);
+  expect(pillClass(VIOLATION.to_notice)).toBe("pill amber");
+  expect(pillClass(PHOTOGRAPH.no_finding)).toBe("pill grey");
+
+  // The reasons of a closing, and a rule line that was withdrawn: plain
+  // words, each the word of the state it leaves, written once.
+  expect(Object.entries(CLOSE_REASON)).toEqual([
+    ["cured", "Put right"],
+    ["withdrawn", "Withdrawn"],
+  ]);
+  expect(CLOSE_REASON.cured).toBe(VIOLATION.cured.text);
+  expect(CLOSE_REASON.withdrawn).toBe(VIOLATION.withdrawn.text);
+  expect(RULE_WITHDRAWN).toBe("Withdrawn");
+  expect(code("src/states.ts").match(/"Withdrawn"/g)).toHaveLength(1);
+  expect(code("src/states.ts").match(/"Put right"/g)).toHaveLength(1);
+
+  // The seven days, Monday first.
+  expect(Object.entries(WEEKDAY)).toEqual([
+    ["0", "Monday"],
+    ["1", "Tuesday"],
+    ["2", "Wednesday"],
+    ["3", "Thursday"],
+    ["4", "Friday"],
+    ["5", "Saturday"],
+    ["6", "Sunday"],
+  ]);
+  expect([0, 1, 2, 3, 4, 5, 6].map(weekdayInWords)).toEqual(
+    Object.values(WEEKDAY),
+  );
+  for (const none of [null, undefined, -1, 7, 9, 1.5, Number.NaN]) {
+    expect(weekdayInWords(none), String(none)).toBe("");
+  }
+
+  // None of the plain words is a table of `STATES`.
+  const tables: unknown[] = Object.values(STATES);
+  for (const words of [RULE_KIND, CLOSE_REASON, WEEKDAY]) {
+    expect(tables).not.toContain(words);
+  }
+
+  // No file of the page writes one of these words as a text of its own,
+  // in quotation marks or between two tags, and none writes the class of
+  // a pill of a colour: each asks this file. The words of a refusal that
+  // hold "put right" inside a sentence are no state's words.
+  const sources = inspectionSources();
+  for (const name of [
+    "Inspections.tsx",
+    "inspections/Rounds.tsx",
+    "inspections/Rules.tsx",
+    "inspections/Round.tsx",
+    "inspections/Violations.tsx",
+    "inspections/Letter.tsx",
+  ]) {
+    expect(sources).toContain(`src/pages/${name}`);
+  }
+  const written =
+    /["'`>]\s*(Needs a notice|Notice made|Put right|Withdrawn|Finding recorded|No finding recorded|Lawn|Trash containers|Vehicles|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*["'`<]/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  const pillOfAColour = /pill (blue|green|amber|grey|red)\b/;
+  expect(sources.filter((path) => pillOfAColour.test(read(path)))).toEqual([]);
+  // The scans see what they look for.
+  expect(written.test('<span className="state">Withdrawn</span>')).toBe(true);
+  expect(written.test('const DAY = "Tuesday";')).toBe(true);
+  expect(written.test("<option>Trash containers</option>")).toBe(true);
+  expect(
+    written.test(
+      '"This photograph was used to close a violation of this kind as put right."',
+    ),
+  ).toBe(false);
+  // The view of the rules does ask this file for a kind's words, for the
+  // word of a withdrawn line and for a weekday.
+  const rules = code("src/pages/inspections/Rules.tsx");
+  expect(rules).toMatch(/\bRULE_KIND\b/);
+  expect(rules).toMatch(/\bRULE_WITHDRAWN\b/);
+  expect(rules).toMatch(/\bweekdayInWords\b/);
 });

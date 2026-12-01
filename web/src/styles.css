@@ -4136,6 +4136,605 @@ h1 + .list-note {
   flex-basis: 100%;
 }
 
+/* --- The inspections of an association: its views as links, a form behind
+   a button, a list with what is open beside it, a picture, the rule lines
+   (docs/specs/m4-7-1-inspections.md) -------------------------------------- */
+
+/* Every rule of the page begins with the class of its section, so that
+   none reaches another page, and names a class of the page's own. A table
+   stands in a card that scrolls, which has the rules every such card has. */
+
+/* The views as links side by side on the surface in a border, the one in
+   use filled, as the tabs of the statements are drawn. They wrap where the
+   window is narrow, and do not scroll. */
+.inspections-page .inspection-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.inspections-page .inspection-views a {
+  padding: 5px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.inspections-page .inspection-views a:hover {
+  background: var(--line-soft);
+  text-decoration: none;
+}
+
+.inspections-page .inspection-views a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The row of a view's tools, above what the view lists: its filter, where
+   it has one, and the button that opens a form. */
+.inspections-page .inspection-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+/* The three cards of the page that hold no table and do not scroll: a
+   form that is open, what is open beside a list, and a kind's rule. */
+.inspections-page .inspection-form,
+.inspections-page .inspection-pane,
+.inspections-page .inspection-rule {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* A form that stands behind a button, open in the button's place: its
+   fields, under them its own button and "Cancel", and under those the
+   line that says why nothing was done. */
+.inspections-page .inspection-form {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 18px 22px 20px;
+}
+
+/* The fields stand in one row that wraps. A field is never wider than the
+   form: a long title in a list of choices is cut by its field, and the
+   page is not widened. */
+.inspections-page .inspection-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  max-width: 100%;
+}
+
+.inspections-page .inspection-form .inspection-fields label {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The fields that stand in one row have one height, so that their labels
+   stand in one line. */
+.inspections-page .inspection-fields select,
+.inspections-page .inspection-fields input:not([type="checkbox"]) {
+  height: 38px;
+}
+
+/* A box to tick stands beside its words, in the line of the fields. */
+.inspections-page .inspection-fields .inspection-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* A form that is open inside a pane is a part of that card, and no card
+   of its own: it stands off from what is above it by a line. */
+.inspections-page .inspection-pane .inspection-form {
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* A list stands alone, at the full width, until a thing of it is open at
+   its own address: the pane then stands beside it, in two columns, as the
+   lender questionnaires lay theirs out. */
+.inspections-page .inspection-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.inspections-page .inspection-columns:has(> .inspection-pane) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.inspections-page .inspection-list {
+  min-width: 0;
+}
+
+/* What is open beside the list. A text a person typed wraps anywhere, so
+   that a long text with no space widens nothing. */
+.inspections-page .inspection-pane {
+  min-width: 0;
+  padding: 14px 22px 20px;
+  overflow-wrap: anywhere;
+}
+
+/* "Close": the link a pane begins with, which leads back to the list. */
+.inspections-page .inspection-pane-close {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-align: right;
+}
+
+/* The row of the thing that is open beside the list. */
+.inspections-page .inspection-list tbody tr.chosen td {
+  background: var(--primary-tint);
+}
+
+.inspections-page .inspection-list tbody tr.chosen td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* A pill of the tint's own value would not show on the chosen row. */
+.inspections-page .inspection-list tbody tr.chosen .pill.blue {
+  background: var(--surface);
+}
+
+/* A photograph is drawn no wider than what holds it, and keeps its shape:
+   its element has the stored width and height, so that nothing moves when
+   the bytes arrive. */
+.inspections-page .inspection-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+/* A quiet sentence of a view: what a list or a kind's words do not say. */
+.inspections-page .inspection-note {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A kind's card on the view of the rules: its name, the product's words
+   for it, and the line that stands or that none is recorded. */
+.inspections-page .inspection-rule {
+  margin-bottom: 22px;
+  padding: 16px 22px 18px;
+  overflow-wrap: anywhere;
+}
+
+/* The product's words say what a kind is about and are no rule: quiet,
+   under the kind's name. */
+.inspections-page .inspection-rule-words {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* That a kind has no line: a quiet line of the card. */
+.inspections-page .inspection-rule-none {
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+
+/* That the line that stands was withdrawn: plain words, and no pill. */
+.inspections-page .inspection-rule-withdrawn {
+  margin: 12px 0 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* A rule as a person holds a picture to it: the document and the section
+   it cites, where an amendment stands in the section's place its title,
+   and the section's own text, shown as it was recorded. */
+.inspections-page .inspection-rule-text {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.inspections-page .inspection-rule-text p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspections-page .inspection-rule-source {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.inspections-page .inspection-rule-replaced {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.inspections-page .inspection-rule-body {
+  white-space: pre-line;
+}
+
+/* The day trash is collected, and who recorded the line and when. */
+.inspections-page .inspection-rule-pickup {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.inspections-page .inspection-rule-recorded {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* inspections: a round (w1) */
+
+/* A rule that names a class the views share, a quiet sentence, the row of
+   the tools, an open form or a table's card, names the round's own view
+   as well, so that it reaches no other view. */
+
+/* The heading of a round, above the row of its tools. */
+.inspections-page .inspection-round-heading {
+  margin: 0 0 14px;
+}
+
+/* The two cells of a row begin at its top: a home with several findings
+   is taller than its label and its street. */
+.inspections-page .inspection-top {
+  vertical-align: top;
+}
+
+/* The street of a home, under its label: a block of its own, so that the
+   cell is no wider than the longer of the two. */
+.inspections-page .inspection-street {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A finding, in a row of the list and in a photograph's pane: its kind,
+   with the mark of one that was taken back beside it, and under them
+   what was seen, which wraps anywhere, since a person typed it. A second
+   finding stands off from the first. */
+.inspections-page .inspection-finding + .inspection-finding {
+  margin-top: 10px;
+}
+
+.inspections-page .inspection-finding-kind {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.inspections-page .inspection-finding-seen {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* A photograph open beside the list. Under the picture the home, and
+   under it two quiet lines: the day walked, and who added it and when. */
+.inspections-page .inspection-photograph-home {
+  margin: 14px 0 4px;
+}
+
+.inspections-page .inspection-photograph-fact {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The heading of a part of the pane: its findings. */
+.inspections-page .inspection-photograph-part {
+  margin: 18px 0 8px;
+}
+
+/* The findings of the photograph, one under the other, with no mark of a
+   list. Under what was seen stand who recorded it and the link to its
+   violation. */
+.inspections-page .inspection-findings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inspections-page .inspection-finding-by {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.inspections-page .inspection-finding-violation {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+/* What follows the findings in the pane, the sentence that no rule is
+   recorded and the buttons that open a form, stands off from them. */
+.inspections-page .inspection-photograph .inspection-note {
+  margin: 16px 0 0;
+}
+
+.inspections-page .inspection-photograph .inspection-tools {
+  margin: 16px 0 0;
+}
+
+/* The sentence that stands where the button that adds a photograph would
+   stand: in the row of the tools, in line with the filter's field. */
+.inspections-page.inspections-round .inspection-tools .inspection-note {
+  margin: 0 0 9px;
+}
+
+/* The sentence under the table, in the table's card: it stands off from
+   the table by a line, in line with the card's head. */
+.inspections-page.inspections-round .table-card > .inspection-note {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A sentence of a form: the form's own gap stands around it. */
+.inspections-page.inspections-round .inspection-form .inspection-note {
+  margin: 0;
+}
+
+.inspections-page .inspection-finding-pickup,
+.inspections-page .inspection-finding-open {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* A field that holds a sentence takes the width of its form, and grows
+   downward only. */
+.inspections-page .inspection-sentence {
+  justify-self: stretch;
+}
+
+.inspections-page .inspection-sentence textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* end of w1 */
+
+/* inspections: violations and a letter (w2) */
+
+/* The table of the violations keeps its width and scrolls inside its card
+   where the list stands beside a pane or in a narrow window. */
+.inspections-page .inspection-violations {
+  min-width: 38rem;
+}
+
+/* The street of a home, under its label: a block of its own, so that the
+   cell is no wider than the longer of the two. */
+.inspections-page .inspection-violation-street {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A violation open beside the list: the kind and the home as its heading,
+   and under it its state. */
+.inspections-page .inspection-violation-heading {
+  margin: 0 0 8px;
+}
+
+.inspections-page .inspection-violation-state {
+  margin: 0;
+}
+
+/* The heading of a part of the pane: its sightings, its notices, its
+   closing. */
+.inspections-page .inspection-violation-part {
+  margin: 18px 0 8px;
+}
+
+/* The sightings and the notices, one under the other, with no mark of a
+   list. */
+.inspections-page .inspection-sightings,
+.inspections-page .inspection-notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A sighting: its day, under it what was seen, which wraps anywhere,
+   since a person typed it, and under that who recorded it, with the link
+   to its photograph beside. A second sighting stands off from the first. */
+.inspections-page .inspection-sighting + .inspection-sighting {
+  margin-top: 10px;
+}
+
+.inspections-page .inspection-sighting-day {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.inspections-page .inspection-sighting-observation {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.inspections-page .inspection-sighting-by {
+  margin-right: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The picture of the latest sighting, under the sightings. */
+.inspections-page .inspection-violation-picture {
+  margin-top: 12px;
+}
+
+/* A notice is one line, with the link to its letter after it. */
+.inspections-page .inspection-notice + .inspection-notice {
+  margin-top: 6px;
+}
+
+/* A closing: the reason, the note as it was typed, with its line breaks,
+   who closed it and when, and the way to the photograph that shows it. */
+.inspections-page .inspection-closing-reason {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.inspections-page .inspection-closing-note {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.inspections-page .inspection-closing-by {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.inspections-page .inspection-closing-photograph {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+/* The buttons of a violation that is not closed, and the form of the one
+   that was pressed, stand off from what is above them. */
+.inspections-page .inspection-violation-acts {
+  margin-top: 18px;
+}
+
+/* A letter as text: each paragraph of the text is a paragraph of the
+   page, a line break inside one is kept, and a long word a person typed
+   wraps anywhere. A line is no longer than is read with ease. */
+.inspections-page .inspection-letter-text {
+  max-width: 44rem;
+}
+
+.inspections-page .inspection-letter-paragraph {
+  margin: 0 0 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* The draft of a letter, under the fields of the form that makes a
+   notice: it takes the form's width and stands off from the fields by a
+   rule at its side. */
+.inspections-page .inspection-form .inspection-letter-text {
+  justify-self: stretch;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+/* The two reasons a violation is closed for: a group of the form with its
+   name above it, as a field has its label, and no frame of its own. */
+.inspections-page .inspection-close-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.inspections-page .inspection-close-reason-name {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* A reason is chosen by a round button beside its words, which is given
+   no field's height: named more closely than the rule that gives the
+   fields of one row one height. */
+.inspections-page
+  .inspection-form
+  .inspection-fields
+  .inspection-reason-choice {
+  height: auto;
+}
+
+/* Why a violation is withdrawn: a sentence, in a field that takes a row
+   of its own and grows downward only. */
+.inspections-page .inspection-close-why-field {
+  flex: 1 1 100%;
+}
+
+.inspections-page .inspection-close-why {
+  width: 100%;
+  resize: vertical;
+}
+
+/* The picture of the last sighting and the later one a person chose, side
+   by side under their words, so that the two are compared before the
+   violation is closed. Each is drawn no wider than its half. */
+.inspections-page .inspection-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  justify-self: stretch;
+}
+
+.inspections-page .inspection-compared {
+  min-width: 0;
+  margin: 0;
+}
+
+.inspections-page .inspection-compared-words {
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* One letter, on its own page: the button that prints it, and under it
+   the letter as a sheet on the surface, with its photograph under its
+   text. The sheet does not scroll: a long word wraps. */
+.inspections-page.inspections-letter .inspection-letter-print {
+  margin-bottom: 18px;
+}
+
+.inspections-page.inspections-letter .inspection-letter {
+  max-width: 48rem;
+  padding: 28px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.inspections-page.inspections-letter .inspection-letter-picture {
+  margin-top: 20px;
+}
+
+/* end of w2 */
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -4156,6 +4755,17 @@ h1 + .list-note {
      with the thing under it. The page's source keeps the list first. */
   .inbox-detail,
   .questionnaire-detail {
+    order: -1;
+  }
+
+  /* The inspections lay a list and its pane out the same way: one column,
+     named with the pane as well, and the pane before its list. */
+  .inspections-page .inspection-columns,
+  .inspections-page .inspection-columns:has(> .inspection-pane) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inspections-page .inspection-pane {
     order: -1;
   }
 }
@@ -4600,4 +5210,65 @@ h1 + .list-note {
     background: none;
     box-shadow: none;
   }
+
+  /* Of the inspections (docs/specs/m4-7-1-inspections.md) the links of
+     the views, the row of a view's tools and a form that is open are not
+     printed: each is named as closely as the rule that lays it out on a
+     screen. A pane and a kind's card do not scroll, so they are named
+     here: on paper neither is a card, as no card is, and their words
+     stand at the edge of the paper. */
+  .inspections-page .inspection-views,
+  .inspections-page .inspection-tools,
+  .inspections-page .inspection-form {
+    display: none;
+  }
+
+  .inspections-page .inspection-pane,
+  .inspections-page .inspection-rule {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* inspections: a letter on paper (w2) */
+
+  /* On paper a letter and its photograph stand alone
+     (docs/specs/m4-7-1-inspections.md): the letter is printed to be given
+     to an owner. Of the header of an association nothing is printed on a
+     letter's page, as on a board packet's. */
+  .shell-content:has(.inspections-page.inspections-letter)
+    > .association-header {
+    display: none;
+  }
+
+  /* Nor the page's title and the button that prints: each is named with
+     the class of the letter's view, more closely than the rule that lays
+     it out on a screen. The links of the views are not printed on any
+     view of the page. */
+  .inspections-page.inspections-letter > h1,
+  .inspections-page.inspections-letter .inspection-letter-print {
+    display: none;
+  }
+
+  /* The sheet of a letter does not scroll, so it is named here: on paper
+     it is no card, as no card is, and its words stand at the edge of the
+     paper, as wide as the paper is. */
+  .inspections-page.inspections-letter .inspection-letter {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The photograph is not cut in two by the end of a page. */
+  .inspections-page.inspections-letter .inspection-letter-picture {
+    break-inside: avoid;
+  }
+
+  /* end of w2 on paper */
 }

@@ -59,6 +59,9 @@ function shownAt(
     email_id: null,
     vendor_id: null,
     document_id: null,
+    round_id: null,
+    photograph_id: null,
+    violation_id: null,
     ...fields,
   };
 }
@@ -556,4 +559,154 @@ test("thingNames gives a thing's phrase, name, name_set and home as thingText gi
     ["transfer", ""],
     ["command", "Pay a bill"],
   ]);
+});
+
+// --- Inspections by hand (docs/specs/m4-7-1-inspections.md) ----------------
+
+// A thing of each of the four kinds inspections by hand add, as the rule of
+// its commands gives one, and the words it reads by, written out.
+const OF_AN_INSPECTION: [Thing, string][] = [
+  [
+    thing("inspection_rule", {
+      rule_kind: "trash_containers",
+      name: "Rules and Regulations of Taylor Homeowners Association",
+    }),
+    "Trash containers · Rules and Regulations of Taylor Homeowners Association",
+  ],
+  [thing("inspection_round", { day: "2025-02-12" }), "Feb 12, 2025"],
+  [
+    thing("inspection_photograph", { home: "0042", day: "2025-02-12" }),
+    "Home 0042 · Feb 12, 2025",
+  ],
+  [
+    thing("violation", { rule_kind: "lawn", home: "0042", day: "2025-02-14" }),
+    "Lawn · Home 0042 · Feb 14, 2025",
+  ],
+];
+
+// protects=the four kinds of thing inspections by hand add read on Work and in the Audit log by their values, as every thing does: the kind of rule by the name the one table gives it, before what the thing is called, then the document's title, the home and the day; a thing with no kind of rule, and every thing written before the value came, reads as it read; and a file's column What holds a thing's names and not its kind, which has a column of its own;
+// fails_when=a kind of rule is printed as stored, as `trash_containers`, is left out, stands after the home or the day, or is joined otherwise than " · "; a round reads otherwise than by its day or a photograph than by its home and its day; a closing, which has no day, gains one; a thing of the fifteen earlier kinds reads otherwise with the kind null or absent; `thingNames` holds the kind; or the kind is drawn in an element that does not break, as a number is;
+// no_claim=the things are written by the test, as the spec's table "Things" gives each command its values; that the server sends them so is `server/work/tests/test_things.py`'s.
+test("a thing of an inspection reads by its kind of rule, its name, its home and its day", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { thingNames } = await import("./things");
+
+  expect(new Set(OF_AN_INSPECTION.map(([one]) => one.kind)).size).toBe(4);
+  for (const [one, words] of OF_AN_INSPECTION) {
+    expect(thingText(one), one.kind).toBe(words);
+    const { container, unmount } = render(<ThingWords thing={one} />);
+    expect(container.textContent, one.kind).toBe(words);
+    // Neither a kind, a home nor a day is a number or an amount.
+    expect(container.children, one.kind).toHaveLength(0);
+    unmount();
+  }
+  // Each of the three kinds, by the table's name for it.
+  expect(
+    (["lawn", "trash_containers", "vehicles"] as const).map((kind) =>
+      thingText(thing("violation", { rule_kind: kind, home: "0042" })),
+    ),
+  ).toEqual([
+    "Lawn · Home 0042",
+    "Trash containers · Home 0042",
+    "Vehicles · Home 0042",
+  ]);
+  // A proposal of a finding, as the second piece's agent will make one:
+  // the phrase first, then the kind.
+  expect(
+    thingText(
+      thing("violation", {
+        command_name: "record_inspection_finding",
+        rule_kind: "vehicles",
+        home: "0042",
+        day: "2025-03-12",
+      }),
+    ),
+  ).toBe("Record a finding · Vehicles · Home 0042 · Mar 12, 2025");
+  // Its place among the values, with every one of them there: after the
+  // command and before the name.
+  expect(
+    thingText(
+      thing("violation", {
+        command_name: "close_violation",
+        rule_kind: "lawn",
+        name: "A name",
+        name_set: "A name set",
+        home: "0042",
+        invoice_number: "DEMO-0001",
+        amount_cents: 100,
+        day: "2025-03-12",
+        period: "2025-03",
+        version: 1,
+      }),
+    ),
+  ).toBe(
+    "Close a violation · Lawn · A name · A name set · Home 0042 · DEMO-0001 · 1.00 · Mar 12, 2025 · March 2025 · version 1",
+  );
+
+  // A thing with no kind reads as it read: each of the fifteen, with the
+  // value absent and with it null.
+  for (const [one, words] of OF_EVERY_KIND) {
+    expect(Object.hasOwn(one, "rule_kind"), one.kind).toBe(false);
+    expect(thingText(one), one.kind).toBe(words);
+    expect(thingText({ ...one, rule_kind: null }), one.kind).toBe(words);
+  }
+
+  // The names of a thing, for a file: what it is called and its home, and
+  // not the kind of rule, which the file holds in a column of its own.
+  expect(OF_AN_INSPECTION.map(([one]) => [one.kind, thingNames(one)])).toEqual([
+    [
+      "inspection_rule",
+      "Rules and Regulations of Taylor Homeowners Association",
+    ],
+    ["inspection_round", ""],
+    ["inspection_photograph", "Home 0042"],
+    ["violation", "Home 0042"],
+  ]);
+});
+
+// protects=an entry of the Audit log and a proposal on Work that name a thing of an inspection lead to the thing itself: a violation to its own address, a round to the round, a photograph to the round with that photograph open beside its list, and a rule line to the rule lines; and a thing with no target, as a photograph that was withdrawn, is given no address at all;
+// fails_when=the address of a violation, a round, a photograph in its round or the rule lines is written otherwise than the spec's table of addresses writes it, a photograph's address loses its round or its photograph, a violation's is given where the target names a round as well, an address holds `null` or `undefined`, or the address is not the one the page's own file writes;
+// no_claim=the targets are written by the test; that a target holds only ids of rows the reading found, and none once a photograph is withdrawn, is the server's test, and that each address opens its view is `pages/Inspections.test.tsx`'s. A thing whose target is null is drawn as text by the two pages, which their own tests hold.
+test("thingAddress gives a thing of an inspection the address of the thing itself", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { roundAddress, rulesAddress, violationAddress } = await import(
+    "./pages/inspections/reading"
+  );
+  const ROUND_ID = "01960000-0000-7000-8000-0000000000f1";
+  const PHOTOGRAPH_ID = "01960000-0000-7000-8000-0000000000f5";
+  const VIOLATION_ID = "01960000-0000-7000-8000-0000000000f3";
+  const at = (fields: Partial<ThingTarget>) =>
+    thingAddress(
+      shownAt("inspections", { association_id: ASSOCIATION_ID, ...fields }),
+    );
+
+  // A violation.
+  expect(at({ violation_id: VIOLATION_ID })).toBe(
+    `${UNDER}/inspections/violations/${VIOLATION_ID}`,
+  );
+  // A round, and a photograph open in its round.
+  expect(at({ round_id: ROUND_ID })).toBe(
+    `${UNDER}/inspections/rounds/${ROUND_ID}`,
+  );
+  expect(at({ round_id: ROUND_ID, photograph_id: PHOTOGRAPH_ID })).toBe(
+    `${UNDER}/inspections/rounds/${ROUND_ID}?photograph=${PHOTOGRAPH_ID}`,
+  );
+  // None of the three: the rule lines.
+  expect(at({})).toBe(`${UNDER}/inspections/rules`);
+  for (const fields of [
+    { violation_id: VIOLATION_ID },
+    { round_id: ROUND_ID },
+    { round_id: ROUND_ID, photograph_id: PHOTOGRAPH_ID },
+    {},
+  ]) {
+    expect(at(fields)).not.toMatch(/null|undefined/);
+  }
+  // They are the addresses the page's own file writes.
+  expect(at({ violation_id: VIOLATION_ID })).toBe(
+    violationAddress(ASSOCIATION_ID, VIOLATION_ID),
+  );
+  expect(at({ round_id: ROUND_ID, photograph_id: PHOTOGRAPH_ID })).toBe(
+    roundAddress(ASSOCIATION_ID, ROUND_ID, { photograph: PHOTOGRAPH_ID }),
+  );
+  expect(at({})).toBe(rulesAddress(ASSOCIATION_ID));
 });

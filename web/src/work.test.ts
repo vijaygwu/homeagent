@@ -19,7 +19,8 @@ const node = globalThis as unknown as {
 const files = node.process.getBuiltinModule("node:fs");
 
 // The table of part 2 of the spec with the seven headings of Work, written
-// out here and not taken from the file.
+// out here and not taken from the file, and the eighth, which inspections
+// by hand gave it (docs/specs/m4-7-1-inspections.md).
 const TABLE: [Kind, string, string, string][] = [
   [
     "proposal",
@@ -53,6 +54,12 @@ const TABLE: [Kind, string, string, string][] = [
     "months ready to close",
   ],
   ["packet_to_make", "Packets to make", "packet to make", "packets to make"],
+  [
+    "violation_to_notice",
+    "Violations that need a notice",
+    "violation needs a notice",
+    "violations need a notice",
+  ],
 ];
 
 // protects=U4-12: a kind of work reads the same on Today and on Work: its card's heading, and a count of its items with its noun, in the singular for one;
@@ -192,6 +199,7 @@ test("the generated schema holds the shapes this piece sends", () => {
     "questionnaire",
     "board-reports",
     "close",
+    "inspections",
   ]);
   expect(Object.keys(of("BoardOut").properties).sort()).toEqual([
     "items",
