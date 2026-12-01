@@ -8,10 +8,14 @@ docs/specs/v2-vendor-records.md, which write and record what is on file
 for every vendor, the one of docs/specs/w1-when-it-is-due.md, which takes
 in one lender questionnaire with a return-by day and a lender's contact,
 the two of docs/specs/n1-names-and-records.md, which write and set the
-names of the staff, and the two of
+names of the staff, the two of
 docs/specs/r1-who-checked-and-what-was-sent.md, which record that the
 demo's board packet was given to the board and its review ratified, and
-that one reconciliation was reviewed).
+that one reconciliation was reviewed, and the two of
+docs/specs/m4-7-1-inspections.md, which write and record the world's
+inspections: a rule line of each kind for every association, and two
+rounds of drawn photographs of assoc-001 with their findings, notices and
+closings).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -22,8 +26,9 @@ steps there are is the length of that list and is written nowhere else.
 `--steps N` runs the first N and no more: it is how a test and a person
 load what an earlier list loaded. `--steps 61` loads what the demo held
 before it gained its questionnaire with a return-by day, `--steps 62`
-what it held before it gained its staff's names, and `--steps 64` what it
-held before it gained its records of who checked and what was sent.
+what it held before it gained its staff's names, `--steps 64` what it
+held before it gained its records of who checked and what was sent, and
+`--steps 66` what it held before it gained its inspections.
 """
 
 from argparse import ArgumentParser
@@ -80,7 +85,11 @@ class Command(BaseCommand):
         "packet of February 2025 of assoc-001, version 1, was given to "
         "the board, by email, and that its review was ratified, and the "
         "record that the reconciliation of that month's operating account "
-        "was reviewed. On a database that "
+        "was reviewed. Then the world's inspections, written beside the "
+        "world and recorded as the system actor: a rule line of each kind "
+        "for every association, and two rounds of a hundred drawn "
+        "photographs of assoc-001 with sixteen findings, fifteen notices "
+        "and two closings. On a database that "
         "holds the demo it loads nothing, and leaves a name a visitor has "
         "changed and a record a visitor has made as they are. Exits 1 at "
         "the first step that fails, with one "
@@ -88,11 +97,13 @@ class Command(BaseCommand):
         "entries its company gained. --steps N runs the first N steps and "
         "no more: --steps 61 loads what the demo held before it gained its "
         "questionnaire with a return-by day, --steps 62 what it held "
-        "before it gained its staff's names, and --steps 64 what it held "
-        "before it gained its records of who checked and what was sent. "
+        "before it gained its staff's names, --steps 64 what it held "
+        "before it gained its records of who checked and what was sent, "
+        "and --steps 66 what it held before it gained its inspections. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets, the "
-        "documents, the vendors' records and the staff's names executed "
+        "documents, the vendors' records, the staff's names and the "
+        "inspections executed "
         "no command. --expect-entries N also exits 1 unless the company "
         "gained exactly N audit entries."
     )

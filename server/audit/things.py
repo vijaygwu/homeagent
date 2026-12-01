@@ -27,10 +27,13 @@ table are read once for all the calls together: at most one statement for
 each of the proposals, the associations, the vendors, the bills, the bank
 accounts, the statements, the bank lines, the units, the people, the staff,
 the questionnaires, the emails, the packets, the documents, the
-reconciliations and the answer sheets. A statement's month and a bank
-line's statement are read in the statement that reads the row, by a join,
-and so are a reconciliation's bank account and month, a packet's month and
-an answer sheet's questionnaire with its lender and its home.
+reconciliations, the answer sheets, the inspection rounds, the inspection
+photographs and the violations. A statement's month and a bank line's
+statement are read in the statement that reads the row, by a join, and so
+are a reconciliation's bank account and month, a packet's month, an answer
+sheet's questionnaire with its lender and its home, a photograph's round
+with its day, its home and whether it was withdrawn, and a violation's
+home.
 
 This module reads. At its head it imports models and nothing of an API;
 its reader of the staff imports `audit.api` inside the function, since that
@@ -46,12 +49,20 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
+from django.db.models import Exists, OuterRef
 from ninja import Schema
 
 from accounts.models import StaffUser
 from actions.models import Proposal
 from agents.models import InboundEmail, LenderQuestionnaire, QuestionnaireAnswerSheet
 from documents.models import Document
+from inspections.kinds import RULE_KINDS
+from inspections.models import (
+    InspectionPhotograph,
+    InspectionPhotographWithdrawal,
+    InspectionRound,
+    Violation,
+)
 from ledger.models import (
     BankAccount,
     BankLine,
@@ -78,6 +89,10 @@ ThingKind = Literal[
     "entry",
     "transfer",
     "command",
+    "inspection_rule",
+    "inspection_round",
+    "inspection_photograph",
+    "violation",
 ]
 # The pages a thing is shown on by itself, or as the one subject of the
 # page.
@@ -91,7 +106,11 @@ ThingPage = Literal[
     "invoices",
     "vendor",
     "document",
+    "inspections",
 ]
+# The kinds of rule an inspection holds a home to
+# (docs/specs/m4-7-1-inspections.md), as `inspections/kinds.py` has them.
+RuleKind = Literal["lawn", "trash_containers", "vehicles"]
 
 
 class ThingTargetOut(Schema):
@@ -108,6 +127,12 @@ class ThingTargetOut(Schema):
     email_id: UUID | None
     vendor_id: UUID | None
     document_id: UUID | None
+    # For the page `inspections`: a round, a photograph in its round, or a
+    # violation. With none of the three the target is the association's
+    # rule lines.
+    round_id: UUID | None
+    photograph_id: UUID | None
+    violation_id: UUID | None
 
 
 class ThingOut(Schema):
@@ -135,6 +160,9 @@ class ThingOut(Schema):
     period: str | None
     # A packet's version.
     version: int | None
+    # The kind of rule a rule line, a finding, a notice or a closing is
+    # of, and null for every other thing.
+    rule_kind: RuleKind | None = None
     # Where the thing is shown, or null: a thing that is one row among many
     # on its page has none.
     target: ThingTargetOut | None
@@ -153,6 +181,9 @@ class Target:
     email_id: UUID | None = None
     vendor_id: UUID | None = None
     document_id: UUID | None = None
+    round_id: UUID | None = None
+    photograph_id: UUID | None = None
+    violation_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +200,7 @@ class Thing:
     day: datetime.date | None = None
     period: str | None = None
     version: int | None = None
+    rule_kind: str | None = None
     target: Target | None = None
 
     def out(self) -> dict[str, Any]:
@@ -380,7 +412,48 @@ def _read_documents(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
     return {
         row[0]: row
         for row in Document.objects.filter(pk__in=ids).values_list(
-            "id", "association_id"
+            "id", "association_id", "title"
+        )
+    }
+
+
+def _read_rounds(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    return {
+        row[0]: row
+        for row in InspectionRound.objects.filter(pk__in=ids).values_list(
+            "id", "association_id", "walked_on"
+        )
+    }
+
+
+def _read_photographs(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The photograph's round, with its association and the day it was
+    # walked, and its home's label are read here, by a join, and so is
+    # whether the photograph was withdrawn.
+    withdrawn = InspectionPhotographWithdrawal.objects.filter(
+        photograph_id=OuterRef("pk")
+    )
+    return {
+        row[0]: row
+        for row in InspectionPhotograph.objects.filter(pk__in=ids)
+        .annotate(withdrawn=Exists(withdrawn))
+        .values_list(
+            "id",
+            "round_id",
+            "round__association_id",
+            "round__walked_on",
+            "unit__label",
+            "withdrawn",
+        )
+    }
+
+
+def _read_violations(ids: set[UUID]) -> dict[UUID, tuple[Any, ...]]:
+    # The home's label is read here, by a join.
+    return {
+        row[0]: row
+        for row in Violation.objects.filter(pk__in=ids).values_list(
+            "id", "association_id", "kind", "unit__label"
         )
     }
 
@@ -431,6 +504,9 @@ _TABLES: dict[str, Callable[[set[UUID]], dict[UUID, tuple[Any, ...]]]] = {
     "document": _read_documents,
     "reconciliation": _read_reconciliations,
     "answer_sheet": _read_answer_sheets,
+    "round": _read_rounds,
+    "photograph": _read_photographs,
+    "violation": _read_violations,
 }
 
 
@@ -880,6 +956,143 @@ def _transfer_between_funds(call: Call, rows: _Rows) -> Thing:
     )
 
 
+def _rule_kind(held: Any) -> str | None:
+    """A kind of rule as a payload stores one, and None for anything
+    else."""
+    value = _text(held, "kind")
+    return value if value in RULE_KINDS else None
+
+
+def _an_inspection_target(photograph: tuple[Any, ...]) -> Target | None:
+    """Where a photograph that was read is shown: in its round. A
+    photograph that was withdrawn is shown nowhere."""
+    photograph_id, round_id, association_id, _, _, withdrawn = photograph
+    if withdrawn:
+        return None
+    return Target(
+        "inspections",
+        association_id=association_id,
+        round_id=round_id,
+        photograph_id=photograph_id,
+    )
+
+
+def _record_inspection_rule(call: Call, rows: _Rows) -> Thing:
+    """The kind the payload names and the title of the document it cites,
+    read (docs/specs/m4-7-1-inspections.md). The target is the
+    association's rule lines: a line is one row among them, and two lines
+    of one kind and one document read alike."""
+    document = rows.row("document", _id(call.payload, "document_id"))
+    association_id = _association_of(call, rows)
+    return Thing(
+        "inspection_rule",
+        rule_kind=_rule_kind(call.payload),
+        name=None if document is None else document[2],
+        target=None
+        if association_id is None
+        else Target("inspections", association_id=association_id),
+    )
+
+
+def _start_inspection_round(call: Call, rows: _Rows) -> Thing:
+    round_id = _id(call.result, "round_id")
+    walked = rows.row("round", round_id)
+    return Thing(
+        "inspection_round",
+        day=_day(call.payload, "walked_on"),
+        # The round the result names, as it was read.
+        target=None
+        if walked is None
+        else Target("inspections", association_id=walked[1], round_id=round_id),
+    )
+
+
+def _add_inspection_photograph(call: Call, rows: _Rows) -> Thing:
+    """The home and the round the payload names, read: the home's label
+    and the day the round was walked. The target is the photograph the
+    result names, in its round, and nothing once that photograph was
+    withdrawn; for a call with no result, one the handler refused, it is
+    the round."""
+    unit = rows.row("unit", _id(call.payload, "unit_id"))
+    round_id = _id(call.payload, "round_id")
+    walked = rows.row("round", round_id)
+    photograph_id = _id(call.result, "photograph_id")
+    photograph = rows.row("photograph", photograph_id)
+    target = None
+    if photograph is not None:
+        target = _an_inspection_target(photograph)
+    elif photograph_id is None and walked is not None:
+        target = Target("inspections", association_id=walked[1], round_id=round_id)
+    return Thing(
+        "inspection_photograph",
+        home=None if unit is None else unit[1],
+        day=None if walked is None else walked[2],
+        target=target,
+    )
+
+
+def _withdraw_inspection_photograph(call: Call, rows: _Rows) -> Thing:
+    """The photograph the payload names, read: its home's label and the
+    day its round was walked. A photograph that is withdrawn, or is to be,
+    is shown nowhere: the thing has no target."""
+    photograph = rows.row("photograph", _id(call.payload, "photograph_id"))
+    if photograph is None:
+        return Thing("inspection_photograph")
+    return Thing("inspection_photograph", home=photograph[4], day=photograph[3])
+
+
+def _record_inspection_finding(call: Call, rows: _Rows) -> Thing:
+    """The kind the payload names, and the photograph it names, read: its
+    home's label and the day its round was walked. The target is the
+    violation the result names, for an entry that was carried out, and
+    the photograph in its round for a call with no result: a proposal,
+    which is decided there."""
+    photograph = rows.row("photograph", _id(call.payload, "photograph_id"))
+    violation_id = _id(call.result, "violation_id")
+    violation = rows.row("violation", violation_id)
+    target = None
+    if violation is not None:
+        target = Target(
+            "inspections", association_id=violation[1], violation_id=violation_id
+        )
+    elif violation_id is None and photograph is not None:
+        target = _an_inspection_target(photograph)
+    return Thing(
+        "violation",
+        rule_kind=_rule_kind(call.payload),
+        home=None if photograph is None else photograph[4],
+        day=None if photograph is None else photograph[3],
+        target=target,
+    )
+
+
+def _a_violation(call: Call, rows: _Rows) -> Thing:
+    """The violation the payload names, read: its kind and its home's
+    label. A closing names it so, and is told apart from a notice by its
+    phrase."""
+    violation_id = _id(call.payload, "violation_id")
+    violation = rows.row("violation", violation_id)
+    if violation is None:
+        return Thing("violation")
+    _, association_id, kind, label = violation
+    return Thing(
+        "violation",
+        rule_kind=kind,
+        home=label,
+        target=Target(
+            "inspections", association_id=association_id, violation_id=violation_id
+        ),
+    )
+
+
+def _make_violation_notice(call: Call, rows: _Rows) -> Thing:
+    """The violation the payload names, read as `_a_violation` reads it,
+    and the day the notice carries, the payload's `notice_date`. So two
+    notices of one violation read apart, by their days."""
+    thing = _a_violation(call, rows)
+    return dataclasses.replace(thing, day=_day(call.payload, "notice_date"))
+
+
 def _set_autonomy_level(call: Call, rows: _Rows) -> Thing:
     return Thing("command", command_name=_text(call.payload, "command_name"))
 
@@ -959,6 +1172,13 @@ RULES: dict[str, Rule] = {
     "transfer_between_funds": _transfer_between_funds,
     "set_autonomy_level": _set_autonomy_level,
     "set_spend_cap": _set_spend_cap,
+    "record_inspection_rule": _record_inspection_rule,
+    "start_inspection_round": _start_inspection_round,
+    "add_inspection_photograph": _add_inspection_photograph,
+    "withdraw_inspection_photograph": _withdraw_inspection_photograph,
+    "record_inspection_finding": _record_inspection_finding,
+    "make_violation_notice": _make_violation_notice,
+    "close_violation": _a_violation,
 }
 
 # The commands whose call names nothing: a row of such a call shows its

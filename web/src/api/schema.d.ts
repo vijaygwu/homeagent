@@ -414,6 +414,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/associations/{association_id}/inspection-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inspection Documents
+         * @description Every document of an association with the numbers and the headings
+         *     of its sections, for the form that records a rule line. Which
+         *     documents there are and their order are asked of the documents piece,
+         *     as its own list has them.
+         */
+        get: operations["inspections_api_list_inspection_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/inspection-homes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inspection Homes
+         * @description Every home of an association, by label, for the form that adds a
+         *     photograph.
+         */
+        get: operations["inspections_api_list_inspection_homes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Inspections
+         * @description What the Inspections page of an association opens on: whether a
+         *     person may add a photograph here, the rule lines that stand, the
+         *     rounds, and how many violations there are of each state.
+         */
+        get: operations["inspections_api_read_inspections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/associations/{association_id}/owners": {
         parameters: {
             query?: never;
@@ -534,6 +600,28 @@ export interface paths {
          *     from the journal lines for open and closed months alike.
          */
         get: operations["ledger_api_trial_balance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/associations/{association_id}/violations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Violations
+         * @description The violations of one association, a page at a time: those that are
+         *     not closed first, then the closed. One statement, whatever the page's
+         *     size.
+         */
+        get: operations["inspections_api_list_violations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -749,6 +837,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/add_inspection_photograph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Add Inspection Photograph
+         * @description Run the add_inspection_photograph command as the signed-in staff user.
+         */
+        post: operations["command_add_inspection_photograph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/adopt_budget": {
         parameters: {
             query?: never;
@@ -883,6 +991,26 @@ export interface paths {
          * @description Run the close_period command as the signed-in staff user.
          */
         post: operations["command_close_period"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/close_violation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Close Violation
+         * @description Run the close_violation command as the signed-in staff user.
+         */
+        post: operations["command_close_violation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1143,6 +1271,26 @@ export interface paths {
          * @description Run the make_board_packet command as the signed-in staff user.
          */
         post: operations["command_make_board_packet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/make_violation_notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Make Violation Notice
+         * @description Run the make_violation_notice command as the signed-in staff user.
+         */
+        post: operations["command_make_violation_notice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1443,6 +1591,46 @@ export interface paths {
          * @description Run the record_document command as the signed-in staff user.
          */
         post: operations["command_record_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_inspection_finding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Inspection Finding
+         * @description Run the record_inspection_finding command as the signed-in staff user.
+         */
+        post: operations["command_record_inspection_finding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/record_inspection_rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Inspection Rule
+         * @description Run the record_inspection_rule command as the signed-in staff user.
+         */
+        post: operations["command_record_inspection_rule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1829,6 +2017,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/start_inspection_round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Start Inspection Round
+         * @description Run the start_inspection_round command as the signed-in staff user.
+         */
+        post: operations["command_start_inspection_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/transfer_between_funds": {
         parameters: {
             query?: never;
@@ -1869,6 +2077,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/withdraw_inspection_photograph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Withdraw Inspection Photograph
+         * @description Run the withdraw_inspection_photograph command as the signed-in staff user.
+         */
+        post: operations["command_withdraw_inspection_photograph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -1882,6 +2110,95 @@ export interface paths {
          *     that now stands in its place, if one does.
          */
         get: operations["documents_api_read_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspection-photographs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspection Photograph Upload
+         * @description Run `add_inspection_photograph` as the signed-in staff user, with
+         *     the file's bytes beside the call. The digest and the count are worked
+         *     out here, from the bytes: the page sends neither. The answer is the
+         *     command's own, as `/api/commands/<name>` gives it.
+         */
+        post: operations["inspections_api_inspection_photograph_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspection-photographs/{photograph_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Photograph
+         * @description One photograph: its round, its home, its findings, the rules in
+         *     force it can be held to, the home's open violations, and whether it
+         *     may be withdrawn. Its bytes are the image endpoint's.
+         */
+        get: operations["inspections_api_read_photograph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspection-photographs/{photograph_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Photograph Image
+         * @description A photograph's bytes, as the type its own bytes gave: the one answer
+         *     of this piece that is not JSON. A request that names the bytes' tag is
+         *     answered 304, with no byte read and no type stated: a browser keeps the
+         *     type the bytes were first answered with.
+         */
+        get: operations["inspections_api_read_photograph_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspection-rounds/{round_id}/photographs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Round Photographs
+         * @description The photographs of one round, a page at a time, with what was found
+         *     on each. No byte of a photograph is read.
+         */
+        get: operations["inspections_api_list_round_photographs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2292,6 +2609,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/violations/{violation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Violation
+         * @description One violation: its home, its rule as a letter would read it now, its
+         *     sightings, its notices, its closing, and the later photographs of the
+         *     home that could show it put right.
+         */
+        get: operations["inspections_api_read_violation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/violations/{violation_id}/notice-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Notice Draft
+         * @description The notice `make_violation_notice` would make for two days, by the
+         *     same functions, or the code the command would refuse with. A day to
+         *     put it right by that is before the notice's day is not valid, as it is
+         *     not in the command's payload.
+         */
+        get: operations["inspections_api_read_notice_draft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work/associations": {
         parameters: {
             query?: never;
@@ -2390,7 +2752,7 @@ export interface paths {
         /**
          * Waiting
          * @description The three counts of the shell. `work` is a whole count of the
-         *     board, by `tally`: the sum of the queue's seven counts under no scope,
+         *     board, by `tally`: the sum of the queue's eight counts under no scope,
          *     and the sum of the board's `totals`. The two lists are counted by the
          *     condition each gives `status=waiting`. The three rules are read by
          *     their names when this is asked. It reads, and it reads no name.
@@ -2487,6 +2849,37 @@ export interface components {
              * @enum {string}
              */
             type: "staff" | "agent" | "system";
+        };
+        /** AddInspectionPhotographPayload */
+        AddInspectionPhotographPayload: {
+            /** Byte Count */
+            byte_count: number;
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** AddInspectionPhotographResult */
+        AddInspectionPhotographResult: {
+            /** Content Type */
+            content_type: string;
+            /** Height */
+            height: number;
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+            /** Width */
+            width: number;
         };
         /**
          * AdoptBudgetLinePayload
@@ -3750,6 +4143,34 @@ export interface components {
              */
             proposal_id: string;
         };
+        /** CloseViolationPayload */
+        CloseViolationPayload: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Photograph Id */
+            photograph_id?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "cured" | "withdrawn";
+            /**
+             * Violation Id
+             * Format: uuid
+             */
+            violation_id: string;
+        };
+        /** CloseViolationResult */
+        CloseViolationResult: {
+            /**
+             * Closing Id
+             * Format: uuid
+             */
+            closing_id: string;
+        };
         /** CodeAndNameOut */
         CodeAndNameOut: {
             /** Code */
@@ -3776,6 +4197,26 @@ export interface components {
              * @enum {string}
              */
             outcome: "rejected_invalid" | "denied_permission" | "failed";
+        };
+        /** Command_add_inspection_photograph_Body */
+        Command_add_inspection_photograph_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["AddInspectionPhotographPayload"];
+        };
+        /** Command_add_inspection_photograph_Response */
+        Command_add_inspection_photograph_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["AddInspectionPhotographResult"];
         };
         /** Command_adopt_budget_Body */
         Command_adopt_budget_Body: {
@@ -3916,6 +4357,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["ClosePeriodResult"];
+        };
+        /** Command_close_violation_Body */
+        Command_close_violation_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["CloseViolationPayload"];
+        };
+        /** Command_close_violation_Response */
+        Command_close_violation_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["CloseViolationResult"];
         };
         /** Command_create_agent_Body */
         Command_create_agent_Body: {
@@ -4176,6 +4637,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["MakeBoardPacketResult"];
+        };
+        /** Command_make_violation_notice_Body */
+        Command_make_violation_notice_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["MakeViolationNoticePayload"];
+        };
+        /** Command_make_violation_notice_Response */
+        Command_make_violation_notice_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["MakeViolationNoticeResult"];
         };
         /** Command_mark_email_recorded_Body */
         Command_mark_email_recorded_Body: {
@@ -4476,6 +4957,46 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["RecordDocumentResult"];
+        };
+        /** Command_record_inspection_finding_Body */
+        Command_record_inspection_finding_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordInspectionFindingPayload"];
+        };
+        /** Command_record_inspection_finding_Response */
+        Command_record_inspection_finding_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordInspectionFindingResult"];
+        };
+        /** Command_record_inspection_rule_Body */
+        Command_record_inspection_rule_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordInspectionRulePayload"];
+        };
+        /** Command_record_inspection_rule_Response */
+        Command_record_inspection_rule_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordInspectionRuleResult"];
         };
         /** Command_record_owner_payment_Body */
         Command_record_owner_payment_Body: {
@@ -4857,6 +5378,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["SetUpLedgerResult"];
         };
+        /** Command_start_inspection_round_Body */
+        Command_start_inspection_round_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["StartInspectionRoundPayload"];
+        };
+        /** Command_start_inspection_round_Response */
+        Command_start_inspection_round_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["StartInspectionRoundResult"];
+        };
         /** Command_transfer_between_funds_Body */
         Command_transfer_between_funds_Body: {
             /** Idempotency Key */
@@ -4896,6 +5437,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["UpdateVendorResult"];
+        };
+        /** Command_withdraw_inspection_photograph_Body */
+        Command_withdraw_inspection_photograph_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["WithdrawInspectionPhotographPayload"];
+        };
+        /** Command_withdraw_inspection_photograph_Response */
+        Command_withdraw_inspection_photograph_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["WithdrawInspectionPhotographResult"];
         };
         /** CompanyOut */
         CompanyOut: {
@@ -5441,6 +6002,237 @@ export interface components {
             funds: components["schemas"]["IncomeFundOut"][];
             period: components["schemas"]["PeriodOut"];
         };
+        /** InspectionDocumentOut */
+        InspectionDocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sections */
+            sections: components["schemas"]["InspectionSectionRefOut"][];
+            /** Title */
+            title: string;
+        };
+        /** InspectionDocumentRefOut */
+        InspectionDocumentRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** InspectionDocumentsOut */
+        InspectionDocumentsOut: {
+            /** Items */
+            items: components["schemas"]["InspectionDocumentOut"][];
+        };
+        /** InspectionHomeOut */
+        InspectionHomeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Street */
+            street: string;
+        };
+        /** InspectionHomesOut */
+        InspectionHomesOut: {
+            /** Items */
+            items: components["schemas"]["InspectionHomeOut"][];
+        };
+        /** InspectionPhotographOut */
+        InspectionPhotographOut: {
+            /** Added At */
+            added_at: string;
+            /** Added By */
+            added_by: string;
+            /** Byte Count */
+            byte_count: number;
+            /** Findings */
+            findings: components["schemas"]["PhotographFindingOut"][];
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Withdraw */
+            may_withdraw: boolean;
+            /** Open Violations */
+            open_violations: components["schemas"]["PhotographOpenViolationOut"][];
+            round: components["schemas"]["InspectionRoundRefOut"];
+            /** Rules */
+            rules: components["schemas"]["InspectionRuleOut"][];
+            unit: components["schemas"]["InspectionHomeOut"];
+            /** Width */
+            width: number;
+        };
+        /**
+         * InspectionPhotographUploadIn
+         * @description What the page sends with a file. It has no `payload` object, and
+         *     takes no other name: a body with one more is not valid.
+         */
+        InspectionPhotographUploadIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Image Base64 */
+            image_base64: string;
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            /**
+             * Unit Id
+             * Format: uuid
+             */
+            unit_id: string;
+        };
+        /** InspectionPhotographUploadOut */
+        InspectionPhotographUploadOut: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["AddInspectionPhotographResult"];
+        };
+        /**
+         * InspectionPictureOut
+         * @description What a page needs to show a photograph: its id, its round and the
+         *     day it was walked, and the stored width and height.
+         */
+        InspectionPictureOut: {
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            /**
+             * Walked On
+             * Format: date
+             */
+            walked_on: string;
+            /** Width */
+            width: number;
+        };
+        /** InspectionReplacedByOut */
+        InspectionReplacedByOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Title */
+            title: string;
+        };
+        /** InspectionRoundOut */
+        InspectionRoundOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Photographs */
+            photographs: number;
+            /**
+             * Walked On
+             * Format: date
+             */
+            walked_on: string;
+            /** With Finding */
+            with_finding: number;
+        };
+        /** InspectionRoundRefOut */
+        InspectionRoundRefOut: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Walked On
+             * Format: date
+             */
+            walked_on: string;
+        };
+        /**
+         * InspectionRuleOut
+         * @description A rule line that stands, with its words as `rule_text` gives them.
+         */
+        InspectionRuleOut: {
+            document: components["schemas"]["InspectionDocumentRefOut"];
+            /** In Force */
+            in_force: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Pickup Weekday */
+            pickup_weekday: number | null;
+            /** Recorded At */
+            recorded_at: string;
+            /** Recorded By */
+            recorded_by: string;
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            section: components["schemas"]["InspectionSectionOut"];
+        };
+        /** InspectionSectionOut */
+        InspectionSectionOut: {
+            /** Body */
+            body: string;
+            /** Heading */
+            heading: string;
+            /** Number */
+            number: string;
+            replaced_by: components["schemas"]["InspectionReplacedByOut"] | null;
+        };
+        /** InspectionSectionRefOut */
+        InspectionSectionRefOut: {
+            /** Heading */
+            heading: string;
+            /** Number */
+            number: string;
+        };
+        /** InspectionsOut */
+        InspectionsOut: {
+            /** Rounds */
+            rounds: components["schemas"]["InspectionRoundOut"][];
+            /** Rules */
+            rules: components["schemas"]["InspectionRuleOut"][];
+            /** Uploads */
+            uploads: boolean;
+            violations: components["schemas"]["ViolationCountsOut"];
+        };
         /** InviteDetailsOut */
         InviteDetailsOut: {
             /** Email */
@@ -5666,6 +6458,30 @@ export interface components {
             status: "pending" | "approved" | "rejected";
             vendor: components["schemas"]["InvoiceNamedOut"];
         };
+        /** LaterPhotographOut */
+        LaterPhotographOut: {
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Pickup Day */
+            pickup_day: boolean;
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            /**
+             * Walked On
+             * Format: date
+             */
+            walked_on: string;
+            /** Width */
+            width: number;
+        };
         /** LinkOut */
         LinkOut: {
             /** Path */
@@ -5888,6 +6704,36 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** MakeViolationNoticePayload */
+        MakeViolationNoticePayload: {
+            /**
+             * Cure By
+             * Format: date
+             */
+            cure_by: string;
+            /** Letter Sha256 */
+            letter_sha256?: string | null;
+            /**
+             * Notice Date
+             * Format: date
+             */
+            notice_date: string;
+            /**
+             * Violation Id
+             * Format: uuid
+             */
+            violation_id: string;
+        };
+        /** MakeViolationNoticeResult */
+        MakeViolationNoticeResult: {
+            /**
+             * Notice Id
+             * Format: uuid
+             */
+            notice_id: string;
+            /** Number */
+            number: number;
+        };
         /** MarkEmailRecordedPayload */
         MarkEmailRecordedPayload: {
             /**
@@ -5982,6 +6828,38 @@ export interface components {
             matched: number;
             /** Unmatched */
             unmatched: number;
+        };
+        /** NoticeDraftOut */
+        NoticeDraftOut: {
+            /** Letter */
+            letter: string;
+            /** Letter Sha256 */
+            letter_sha256: string;
+            /** Number */
+            number: number;
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+        };
+        /** NoticeDraftParams */
+        NoticeDraftParams: {
+            /**
+             * Cure By
+             * Format: date
+             */
+            cure_by: string;
+            /**
+             * Notice Date
+             * Format: date
+             */
+            notice_date: string;
+        };
+        /** NoticeRefusedOut */
+        NoticeRefusedOut: {
+            /** Error Code */
+            error_code: string;
         };
         /** OpenBankAccountPayload */
         OpenBankAccountPayload: {
@@ -6407,6 +7285,64 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "closed";
+        };
+        /** PhotographCountsOut */
+        PhotographCountsOut: {
+            /** All */
+            all: number;
+            /** Finding Recorded */
+            finding_recorded: number;
+            /** No Finding */
+            no_finding: number;
+        };
+        /** PhotographFindingOut */
+        PhotographFindingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Observation */
+            observation: string;
+            /** Recorded At */
+            recorded_at: string;
+            /** Recorded By */
+            recorded_by: string;
+            /** Taken Back */
+            taken_back: boolean;
+            /**
+             * Violation Id
+             * Format: uuid
+             */
+            violation_id: string;
+        };
+        /** PhotographOpenViolationOut */
+        PhotographOpenViolationOut: {
+            /**
+             * First Seen
+             * Format: date
+             */
+            first_seen: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "to_notice" | "noticed" | "cured" | "withdrawn";
         };
         /** PortalAssociationRef */
         PortalAssociationRef: {
@@ -7079,6 +8015,68 @@ export interface components {
             /** Number */
             number: string;
         };
+        /** RecordInspectionFindingPayload */
+        RecordInspectionFindingPayload: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Observation */
+            observation: string;
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+        };
+        /** RecordInspectionFindingResult */
+        RecordInspectionFindingResult: {
+            /**
+             * Finding Id
+             * Format: uuid
+             */
+            finding_id: string;
+            /** Opened */
+            opened: boolean;
+            /**
+             * Violation Id
+             * Format: uuid
+             */
+            violation_id: string;
+        };
+        /** RecordInspectionRulePayload */
+        RecordInspectionRulePayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** In Force */
+            in_force: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Pickup Weekday */
+            pickup_weekday?: number | null;
+            /** Section Number */
+            section_number: string;
+        };
+        /** RecordInspectionRuleResult */
+        RecordInspectionRuleResult: {
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+        };
         /** RecordOwnerPaymentPayload */
         RecordOwnerPaymentPayload: {
             /** Amount Cents */
@@ -7483,6 +8481,65 @@ export interface components {
              */
             review_id: string;
         };
+        /** RoundFindingOut */
+        RoundFindingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Observation */
+            observation: string;
+            /** Taken Back */
+            taken_back: boolean;
+            /**
+             * Violation Id
+             * Format: uuid
+             */
+            violation_id: string;
+        };
+        /** RoundPhotographOut */
+        RoundPhotographOut: {
+            /** Findings */
+            findings: components["schemas"]["RoundFindingOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "finding_recorded" | "no_finding";
+            unit: components["schemas"]["InspectionHomeOut"];
+        };
+        /** RoundPhotographsOut */
+        RoundPhotographsOut: {
+            counts: components["schemas"]["PhotographCountsOut"];
+            /** Items */
+            items: components["schemas"]["RoundPhotographOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            round: components["schemas"]["InspectionRoundRefOut"];
+        };
+        /** RoundPhotographsParams */
+        RoundPhotographsParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** State */
+            state?: ("finding_recorded" | "no_finding") | null;
+        };
         /** RunAgentOut */
         RunAgentOut: {
             /**
@@ -7876,6 +8933,27 @@ export interface components {
              */
             role: "admin" | "manager" | "accountant" | "read_only";
         };
+        /** StartInspectionRoundPayload */
+        StartInspectionRoundPayload: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            /**
+             * Walked On
+             * Format: date
+             */
+            walked_on: string;
+        };
+        /** StartInspectionRoundResult */
+        StartInspectionRoundResult: {
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+        };
         /** StatementParams */
         StatementParams: {
             /** Period */
@@ -7917,13 +8995,13 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close";
+            page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections";
             /** Period */
             period: string | null;
             /** Questionnaire Id */
             questionnaire_id: string | null;
             /** Status */
-            status: ("open" | "approved") | null;
+            status: ("open" | "approved" | "to_notice") | null;
         };
         /**
          * ThingOut
@@ -7945,13 +9023,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command";
+            kind: "bill" | "bank_month" | "bank_line" | "named" | "month" | "year" | "packet" | "report" | "close" | "questionnaire" | "email" | "home" | "entry" | "transfer" | "command" | "inspection_rule" | "inspection_round" | "inspection_photograph" | "violation";
             /** Name */
             name: string | null;
             /** Name Set */
             name_set?: string | null;
             /** Period */
             period: string | null;
+            /** Rule Kind */
+            rule_kind?: ("lawn" | "trash_containers" | "vehicles") | null;
             target: components["schemas"]["ThingTargetOut"] | null;
             /** Version */
             version: number | null;
@@ -7976,13 +9056,19 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document";
+            page: "bank" | "trial-balance" | "board-packet" | "board-reports" | "close" | "questionnaire" | "invoices" | "vendor" | "document" | "inspections";
             /** Period */
             period: string | null;
+            /** Photograph Id */
+            photograph_id: string | null;
             /** Questionnaire Id */
             questionnaire_id: string | null;
+            /** Round Id */
+            round_id: string | null;
             /** Vendor Id */
             vendor_id: string | null;
+            /** Violation Id */
+            violation_id: string | null;
         };
         /** TokenIn */
         TokenIn: {
@@ -8447,6 +9533,185 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** ViolationClosedOut */
+        ViolationClosedOut: {
+            /** At */
+            at: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "cured" | "withdrawn";
+        };
+        /** ViolationClosingOut */
+        ViolationClosingOut: {
+            /** At */
+            at: string;
+            /** Closed By */
+            closed_by: string;
+            /** Note */
+            note: string;
+            photograph: components["schemas"]["InspectionPictureOut"] | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "cured" | "withdrawn";
+        };
+        /** ViolationCountsOut */
+        ViolationCountsOut: {
+            /** Closed */
+            closed: number;
+            /** Noticed */
+            noticed: number;
+            /** To Notice */
+            to_notice: number;
+        };
+        /** ViolationItemOut */
+        ViolationItemOut: {
+            closed: components["schemas"]["ViolationClosedOut"] | null;
+            /**
+             * First Seen
+             * Format: date
+             */
+            first_seen: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /**
+             * Last Seen
+             * Format: date
+             */
+            last_seen: string;
+            notice: components["schemas"]["ViolationNoticeRefOut"] | null;
+            /** Sightings */
+            sightings: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "to_notice" | "noticed" | "cured" | "withdrawn";
+            unit: components["schemas"]["InspectionHomeOut"];
+        };
+        /** ViolationNoticeOut */
+        ViolationNoticeOut: {
+            /**
+             * Cure By
+             * Format: date
+             */
+            cure_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Letter */
+            letter: string;
+            /** Made At */
+            made_at: string;
+            /** Made By */
+            made_by: string;
+            /**
+             * Notice Date
+             * Format: date
+             */
+            notice_date: string;
+            /** Number */
+            number: number;
+            photograph: components["schemas"]["InspectionPictureOut"];
+        };
+        /** ViolationNoticeRefOut */
+        ViolationNoticeRefOut: {
+            /**
+             * Cure By
+             * Format: date
+             */
+            cure_by: string;
+            /**
+             * Notice Date
+             * Format: date
+             */
+            notice_date: string;
+            /** Number */
+            number: number;
+        };
+        /** ViolationOut */
+        ViolationOut: {
+            /**
+             * Association Id
+             * Format: uuid
+             */
+            association_id: string;
+            closing: components["schemas"]["ViolationClosingOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Later Photographs */
+            later_photographs: components["schemas"]["LaterPhotographOut"][];
+            /** Notices */
+            notices: components["schemas"]["ViolationNoticeOut"][];
+            rule: components["schemas"]["InspectionRuleOut"] | null;
+            /** Sightings */
+            sightings: components["schemas"]["ViolationSightingOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "to_notice" | "noticed" | "cured" | "withdrawn";
+            unit: components["schemas"]["InspectionHomeOut"];
+        };
+        /** ViolationSightingOut */
+        ViolationSightingOut: {
+            /**
+             * Finding Id
+             * Format: uuid
+             */
+            finding_id: string;
+            /** Observation */
+            observation: string;
+            photograph: components["schemas"]["InspectionPictureOut"];
+            /** Recorded At */
+            recorded_at: string;
+            /** Recorded By */
+            recorded_by: string;
+        };
+        /** ViolationsOut */
+        ViolationsOut: {
+            /** Items */
+            items: components["schemas"]["ViolationItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ViolationsParams */
+        ViolationsParams: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "to_notice" | "noticed" | "closed" | "all";
+        };
         /**
          * WaitingOut
          * @description How many things wait beside three links of the side navigation.
@@ -8469,6 +9734,24 @@ export interface components {
             error: "weak_password";
             /** Messages */
             messages: string[];
+        };
+        /** WithdrawInspectionPhotographPayload */
+        WithdrawInspectionPhotographPayload: {
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+            /** Why */
+            why: string;
+        };
+        /** WithdrawInspectionPhotographResult */
+        WithdrawInspectionPhotographResult: {
+            /**
+             * Withdrawal Id
+             * Format: uuid
+             */
+            withdrawal_id: string;
         };
         /** WorkAssociationOut */
         WorkAssociationOut: {
@@ -8518,7 +9801,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make";
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice";
         };
     };
     responses: never;
@@ -9156,6 +10439,99 @@ export interface operations {
             };
         };
     };
+    inspections_api_list_inspection_documents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionDocumentsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_list_inspection_homes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionHomesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_read_inspections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
     portal_api_list_owners: {
         parameters: {
             query?: {
@@ -9369,6 +10745,41 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_list_violations: {
+        parameters: {
+            query?: {
+                status?: "open" | "to_notice" | "noticed" | "closed" | "all";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                association_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViolationsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9626,6 +11037,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    command_add_inspection_photograph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_add_inspection_photograph_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_add_inspection_photograph_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
                 };
             };
         };
@@ -10064,6 +11544,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_close_period_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_close_violation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_close_violation_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_close_violation_Response"];
                 };
             };
             /** @description Forbidden */
@@ -10961,6 +12510,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_make_board_packet_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_make_violation_notice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_make_violation_notice_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_make_violation_notice_Response"];
                 };
             };
             /** @description Forbidden */
@@ -11996,6 +13614,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_record_document_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_inspection_finding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_inspection_finding_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_inspection_finding_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_record_inspection_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_inspection_rule_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_inspection_rule_Response"];
                 };
             };
             /** @description Forbidden */
@@ -13356,6 +15112,75 @@ export interface operations {
             };
         };
     };
+    command_start_inspection_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_start_inspection_round_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_start_inspection_round_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_transfer_between_funds: {
         parameters: {
             query?: never;
@@ -13494,6 +15319,75 @@ export interface operations {
             };
         };
     };
+    command_withdraw_inspection_photograph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_withdraw_inspection_photograph_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_withdraw_inspection_photograph_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     documents_api_read_document: {
         parameters: {
             query?: never;
@@ -13512,6 +15406,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_inspection_photograph_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectionPhotographUploadIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionPhotographUploadOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    inspections_api_read_photograph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photograph_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionPhotographOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_read_photograph_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photograph_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_list_round_photographs: {
+        parameters: {
+            query?: {
+                state?: ("finding_recorded" | "no_finding") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundPhotographsOut"];
                 };
             };
             /** @description Not Found */
@@ -14074,6 +16125,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_read_violation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                violation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViolationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+        };
+    };
+    inspections_api_read_notice_draft: {
+        parameters: {
+            query: {
+                notice_date: string;
+                cure_by: string;
+            };
+            header?: never;
+            path: {
+                violation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeDraftOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeRefusedOut"];
                 };
             };
         };

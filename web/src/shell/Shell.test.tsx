@@ -30,6 +30,9 @@ const EMAIL_ID = "01960000-0000-7000-8000-0000000000e2";
 const VENDOR_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up run's id: its kind, a colon and the id of the row it is read from.
 const RUN_ID = "invoice-coding:01960000-0000-7000-8000-0000000000f1";
+// A made-up round's id and a made-up violation's.
+const ROUND_ID = "01960000-0000-7000-8000-0000000000f2";
+const VIOLATION_ID = "01960000-0000-7000-8000-0000000000f3";
 const UNDER = `/associations/${ASSOCIATION_ID}`;
 
 // The header's one request for the association, and what answers it.
@@ -69,7 +72,7 @@ const MAIN_LINKS = [
   ["Staff", "/staff"],
 ];
 
-// The eight tabs of an association, in order, with their addresses.
+// The nine tabs of an association, in order, with their addresses.
 const TAB_LINKS = [
   ["Trial balance", `${UNDER}/trial-balance`],
   ["Bills", `${UNDER}/bills`],
@@ -79,9 +82,10 @@ const TAB_LINKS = [
   ["Board packets", `${UNDER}/board-packets`],
   ["Owners", `${UNDER}/owners`],
   ["Documents", `${UNDER}/documents`],
+  ["Inspections", `${UNDER}/inspections`],
 ];
 
-// The twenty-four routes of the staff app that draw a page inside the shell:
+// The thirty routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -116,6 +120,35 @@ const ROUTES: [string, string, string | null, string][] = [
     "Documents",
     "Documents",
   ],
+  // The six addresses of the inspections, all one page with one tab
+  // (docs/specs/m4-7-1-inspections.md): the rounds, a round, the
+  // violations, a violation, a letter and the rule lines.
+  [`${UNDER}/inspections`, "Associations", "Inspections", "Inspections"],
+  [
+    `${UNDER}/inspections/rounds/${ROUND_ID}`,
+    "Associations",
+    "Inspections",
+    "Inspections",
+  ],
+  [
+    `${UNDER}/inspections/violations`,
+    "Associations",
+    "Inspections",
+    "Inspections",
+  ],
+  [
+    `${UNDER}/inspections/violations/${VIOLATION_ID}`,
+    "Associations",
+    "Inspections",
+    "Inspections",
+  ],
+  [
+    `${UNDER}/inspections/violations/${VIOLATION_ID}/notices/1`,
+    "Associations",
+    "Inspections",
+    "Inspections",
+  ],
+  [`${UNDER}/inspections/rules`, "Associations", "Inspections", "Inspections"],
   ["/audit", "Audit log", null, "Audit log"],
   ["/invoices", "Invoice inbox", null, "Invoice inbox"],
   // An email is under the inbox's address, and has its place.
@@ -180,7 +213,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its nine links and one of them marked, the eight tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its nine links and one of them marked, the nine tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
@@ -478,7 +511,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(24);
+  expect(ROUTES).toHaveLength(30);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);

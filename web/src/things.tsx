@@ -11,6 +11,12 @@ import { commandPhrase } from "./commands";
 
 import { dayInWords, monthInWords } from "./dates";
 import { formatCents } from "./money";
+import {
+  roundAddress,
+  rulesAddress,
+  violationAddress,
+} from "./pages/inspections/reading";
+import { RULE_KIND } from "./states";
 
 export type Thing = components["schemas"]["ThingOut"];
 export type ThingTarget = components["schemas"]["ThingTargetOut"];
@@ -40,6 +46,14 @@ function partsOf(thing: Thing): Part[] {
     // A command is named by its phrase, as a thing proposed, and never by
     // its name as stored.
     add("command_name", commandPhrase(thing.command_name, "proposed"));
+  }
+  // The kind of rule a rule line, a finding, a notice or a closing is of
+  // (docs/specs/m4-7-1-inspections.md), by the name the one table gives
+  // the kind: it says what the thing is, so it stands before what the
+  // thing is called. Every other thing has none, and a thing written
+  // before the value came holds no such name.
+  if (thing.rule_kind !== null && thing.rule_kind !== undefined) {
+    add("rule_kind", RULE_KIND[thing.rule_kind].name);
   }
   if (thing.name !== null) {
     add("name", thing.name);
@@ -148,5 +162,21 @@ export function thingAddress(target: ThingTarget): string {
       return `/vendors/${target.vendor_id}`;
     case "document":
       return `${association}/documents/${target.document_id}`;
+    case "inspections": {
+      // A violation; a round, with a photograph open in it where the
+      // target names one; and with none of the three ids the rule lines
+      // (docs/specs/m4-7-1-inspections.md). The addresses are written in
+      // the page's own file.
+      const associationId = String(target.association_id);
+      if (target.violation_id !== null) {
+        return violationAddress(associationId, target.violation_id);
+      }
+      if (target.round_id !== null) {
+        return roundAddress(associationId, target.round_id, {
+          photograph: target.photograph_id,
+        });
+      }
+      return rulesAddress(associationId);
+    }
   }
 }

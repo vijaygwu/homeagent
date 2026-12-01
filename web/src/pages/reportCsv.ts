@@ -448,6 +448,8 @@ export const MAX_LOG_FILE_ENTRIES = 10_000;
  * stored. An entry's thing is data: the words of its names in one column,
  * and its number, its amount, its day, its month and its version each in
  * a column of their own, as stored, empty where the thing has none. The
+ * kind of rule a thing of an inspection is of
+ * (docs/specs/m4-7-1-inspections.md) is the last of them, as stored. The
  * file holds no payload, no id, no proposal, no key, no target and no
  * detail of an error. An entry whose time is no time is refused.
  */
@@ -467,6 +469,7 @@ export function auditLogCsv(entries: AuditEntry[]): CsvTable {
       "Day",
       "Month",
       "Version",
+      "Rule kind",
     ],
     rows: entries.map((entry) => {
       const time = utcTitle(entry.occurred_at);
@@ -492,6 +495,7 @@ export function auditLogCsv(entries: AuditEntry[]): CsvTable {
         thing === null || thing.version === null
           ? NOTHING
           : text(String(thing.version)),
+        textOrNothing(thing?.rule_kind),
       ];
     }),
   };

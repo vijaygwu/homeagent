@@ -44,6 +44,10 @@ export type PhraseForm = keyof Phrases;
 // A phrase begins with a capital letter, ends with no full stop, holds no
 // underscore and names no object: "Make a board packet", not which month.
 export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
+  add_inspection_photograph: {
+    proposed: "Add an inspection photograph",
+    done: "Added an inspection photograph",
+  },
   adopt_budget: { proposed: "Adopt a budget", done: "Adopted a budget" },
   approve_proposal: {
     proposed: "Approve a proposal",
@@ -63,6 +67,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Closed a fiscal year",
   },
   close_period: { proposed: "Close a month", done: "Closed a month" },
+  close_violation: {
+    proposed: "Close a violation",
+    done: "Closed a violation",
+  },
   create_agent: { proposed: "Add an agent", done: "Added an agent" },
   create_association: {
     proposed: "Add an association",
@@ -102,6 +110,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   make_board_packet: {
     proposed: "Make a board packet",
     done: "Made a board packet",
+  },
+  make_violation_notice: {
+    proposed: "Make a violation notice",
+    done: "Made a violation notice",
   },
   mark_email_recorded: {
     proposed: "Mark an invoice email as recorded by hand",
@@ -159,6 +171,14 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   record_document: {
     proposed: "Record a governing document",
     done: "Recorded a governing document",
+  },
+  record_inspection_finding: {
+    proposed: "Record a finding",
+    done: "Recorded a finding",
+  },
+  record_inspection_rule: {
+    proposed: "Record an inspection rule",
+    done: "Recorded an inspection rule",
   },
   record_owner_payment: {
     proposed: "Record an owner's payment",
@@ -230,11 +250,19 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     done: "Changed a staff member's name",
   },
   set_up_ledger: { proposed: "Start the books", done: "Started the books" },
+  start_inspection_round: {
+    proposed: "Start an inspection round",
+    done: "Started an inspection round",
+  },
   transfer_between_funds: {
     proposed: "Transfer between funds",
     done: "Transferred between funds",
   },
   update_vendor: { proposed: "Change a vendor", done: "Changed a vendor" },
+  withdraw_inspection_photograph: {
+    proposed: "Withdraw an inspection photograph",
+    done: "Withdrew an inspection photograph",
+  },
   bootstrap_company: {
     proposed: "Start the company",
     done: "Started the company",

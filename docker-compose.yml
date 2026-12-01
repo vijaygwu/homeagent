@@ -44,6 +44,9 @@ services:
       # the eval targets run here, and the tests run in `tools`.
       BRAINTRUST_API_KEY: ${BRAINTRUST_API_KEY:-}
       HA_BRAINTRUST_PROJECT: ${HA_BRAINTRUST_PROJECT:-}
+      # Inspection photographs: 1 lets a staff member add and withdraw one.
+      # Empty is off. The production stack is never given it.
+      HA_PHOTOGRAPH_UPLOADS: ${HA_PHOTOGRAPH_UPLOADS:-}
     ports:
       - "127.0.0.1:${HA_API_PORT:?copy .env.example to .env}:8000"
     volumes:
@@ -78,6 +81,7 @@ services:
       HA_LENDER_AGENT_MODEL: ${HA_LENDER_AGENT_MODEL:-}
       HA_REPORT_AGENT_MODEL: ${HA_REPORT_AGENT_MODEL:-}
       HA_MODEL_SPEND_LIMIT_USD: ${HA_MODEL_SPEND_LIMIT_USD:-}
+      HA_PHOTOGRAPH_UPLOADS: ${HA_PHOTOGRAPH_UPLOADS:-}
     volumes:
       - .:/repo
     depends_on:

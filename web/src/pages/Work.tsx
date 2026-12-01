@@ -23,6 +23,7 @@ import { dueState, EMAIL, pillClass, RECONCILIATION } from "../states";
 import { amountInWords, BETWEEN, ThingWords } from "../things";
 import { today } from "../today";
 import { KIND_WORDS, type Kind, kindCount, kindOf } from "../work";
+import { violationsAddress } from "./inspections/reading";
 import { ScopeLinks, scopeOf } from "./Today";
 
 type Queue = components["schemas"]["QueueOut"];
@@ -34,10 +35,10 @@ type Target = components["schemas"]["TargetOut"];
  * The address of the page an item is worked on, which holds what that page
  * reads and nothing more: an email's own address, a questionnaire's, the
  * drafted report of a month, the close desk of an association, the bills
- * of a state, a bank account and a month, a month's trial balance, and the
- * form that makes a packet, open on a month. A name the target lacks is no
- * part of the address. A proposal no page decides has none: the audit log
- * is not where it is decided.
+ * of a state, a bank account and a month, a month's trial balance, the
+ * form that makes a packet, open on a month, and the violations of a
+ * state. A name the target lacks is no part of the address. A proposal no
+ * page decides has none: the audit log is not where it is decided.
  */
 export function addressOf(target: Target): string | null {
   const association = `/associations/${target.association_id}`;
@@ -66,20 +67,33 @@ export function addressOf(target: Target): string | null {
         : `${association}/board-packets/reports?period=${target.period}`;
     case "close":
       return `${association}/close`;
+    case "inspections":
+      // The violations of the association under the filter the target
+      // names (docs/specs/m4-7-1-inspections.md), and under the one the
+      // page opens on where it names none.
+      return violationsAddress(String(target.association_id), {
+        status: target.status,
+      });
   }
 }
 
 /** Whether a kind's items are lines: the bills of one state of one
- * association each, with how many. */
+ * association each, or its violations that wait for a notice, with how
+ * many. */
 function isLine(kind: Kind): boolean {
-  return kind === "bill_to_approve" || kind === "bill_to_pay";
+  return (
+    kind === "bill_to_approve" ||
+    kind === "bill_to_pay" ||
+    kind === "violation_to_notice"
+  );
 }
 
 /** The name of the thing that waits, but for what a proposal is about,
  * which `What` draws after it. */
 function what(kind: Kind, item: Item): string {
   if (isLine(kind)) {
-    // A line of bills is named by its count: "24 bills to pay".
+    // A line is named by its count: "24 bills to pay", "3 violations need
+    // a notice".
     return kindCount(kind, item.count);
   }
   if (kind === "month_to_close" || kind === "packet_to_make") {
@@ -117,7 +131,8 @@ function What({ kind, item }: { kind: Kind; item: Item }) {
 }
 
 /** What is to be known of an item beside what it is. A line of bills says
- * what its bills come to, and nothing more: no vendor and no day. */
+ * what its bills come to, and nothing more: no vendor and no day. A line
+ * of violations says nothing more than its count. */
 function Detail({ kind, item }: { kind: Kind; item: Item }) {
   switch (kind) {
     case "proposal":
@@ -155,6 +170,10 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
       return <>Every bank account is reconciled</>;
     case "packet_to_make":
       return <>Closed, with no packet</>;
+    case "violation_to_notice":
+      // A line of violations holds its count, which names it, and nothing
+      // else: no total and no day.
+      return null;
   }
 }
 

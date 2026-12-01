@@ -16,6 +16,7 @@ from actions.tests.world import (
 )
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
+from inspections.tests.raw_rows import one_of_each
 from tenancy.context import set_company
 from tenancy.models import Vendor
 
@@ -166,6 +167,9 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     assert set(CROSS_COMPANY) == _commands_that_take_an_id()
     b = two_companies.b
     set_company(b.id)
+    # The fixture holds no row of the inspections' ten tables
+    # (docs/specs/m4-7-1-inspections.md, "Fixture"): B is given one of each.
+    one_of_each(b.id, b.association_ids[0], b.unit_ids[0], b.document_id)
     b_before = table_rows()
     assert all(b_before.values())
 
@@ -346,3 +350,125 @@ def test_proposals_list_pages_and_validates(world: World) -> None:
         assert isinstance(response.json()["detail"], list)
 
     assert ApiClient().get("/api/proposals").status_code == 401
+
+
+# --- An operation that stands for a command ---------------------------------
+
+
+@pytest.mark.django_db
+def test_a_refused_body_of_an_operation_that_stands_for_a_command(
+    world: World,
+) -> None:
+    """protects=a body Ninja refuses leaves the trace of the command it
+    was for, and of an operation that takes what a payload must not hold,
+    a file's bytes, nothing of the body is kept but its idempotency key
+    (docs/specs/m4-7-1-inspections.md, "Where the bytes travel");
+    fails_when=`OPERATIONS_FOR_A_COMMAND` holds anything but the one
+    entry, `inspection_photograph_upload` for `add_inspection_photograph`;
+    a refused body of that operation is answered anything but 422 in a
+    command's body, or leaves another trace than one audit entry of that
+    command, `rejected_invalid`, `validation_error`, by the person who
+    sent it, with the body's idempotency key and the payload `{}`,
+    though the body held a text and a `payload` object written in by
+    hand; a refused body of the command's own operation no longer keeps
+    its `payload` object as it came; or a request Ninja refuses for an
+    operation that is in neither table, the staff's or one that needs no
+    session, is answered anything but Ninja's own `{"detail": [...]}`,
+    or writes a row;
+    no_claim=one refused body of each kind, sent by a manager; what the
+    operation does with a body that is valid is the inspections' own
+    tests'.
+    """
+    from actions.api import OPERATIONS_FOR_A_COMMAND
+
+    assert OPERATIONS_FOR_A_COMMAND == {
+        "inspection_photograph_upload": "add_inspection_photograph"
+    }
+    client = world.client("manager")
+    manager_id = world.staff_ids["manager"]
+    # A made-up text in base64, where a file's would stand.
+    text = "QSBtYWRlLXVwIHRleHQsIHdoZXJlIGEgZmlsZSdzIHdvdWxkIHN0YW5kLg=="
+    by_hand = {"image_base64": text, "note": "written in by hand"}
+    set_company(world.company.id)
+    before = table_counts()
+
+    # The operation that stands for the command: its body is not valid,
+    # since its round is no id and it holds one name more.
+    refused = client.post(
+        "/api/inspection-photographs",
+        {
+            "idempotency_key": "refused-upload",
+            "round_id": "not-an-id",
+            "unit_id": str(world.company.unit_ids[0]),
+            "image_base64": text,
+            "payload": by_hand,
+        },
+    )
+    assert refused.status_code == 422, refused.content
+    answer = refused.json()
+    assert set(answer) == {"outcome", "error_code", "detail", "audit_id"}
+    assert (answer["outcome"], answer["error_code"]) == (
+        "rejected_invalid",
+        "validation_error",
+    )
+    assert text not in refused.content.decode()
+    set_company(world.company.id)
+    assert table_counts() == {**before, "audit_entry": before["audit_entry"] + 1}
+    entry = AuditEntry.objects.get(pk=answer["audit_id"])
+    assert (
+        entry.command_name,
+        entry.outcome,
+        entry.error_code,
+        entry.payload,
+        entry.idempotency_key,
+        entry.actor_type,
+        entry.actor_id,
+        entry.association_id,
+    ) == (
+        "add_inspection_photograph",
+        "rejected_invalid",
+        "validation_error",
+        {},
+        "refused-upload",
+        "staff",
+        manager_id,
+        None,
+    )
+    assert text not in (entry.error_detail or "")
+
+    # The command's own operation is as it was: a refused body's
+    # `payload` object is kept as it came.
+    kept = post_command(client, "add_inspection_photograph", by_hand, "refused-command")
+    assert kept.status_code == 422, kept.content
+    set_company(world.company.id)
+    entry = AuditEntry.objects.get(pk=kept.json()["audit_id"])
+    assert (
+        entry.command_name,
+        entry.outcome,
+        entry.error_code,
+        entry.payload,
+        entry.idempotency_key,
+    ) == (
+        "add_inspection_photograph",
+        "rejected_invalid",
+        "validation_error",
+        by_hand,
+        "refused-command",
+    )
+
+    # An operation that is in neither table: Ninja's own answer, and
+    # nothing written. The first two have a staff session behind them,
+    # the third needs none and is sent a body with a payload object.
+    before = table_counts()
+    for response in (
+        client.client.get("/api/proposals?limit=0"),
+        client.client.get("/api/audit?outcome=unknown"),
+        client.post(
+            "/api/auth/login", {"idempotency_key": "refused-login", "payload": by_hand}
+        ),
+    ):
+        assert response.status_code == 422, response.content
+        assert set(response.json()) == {"detail"}
+        assert isinstance(response.json()["detail"], list)
+    set_company(world.company.id)
+    assert table_counts() == before

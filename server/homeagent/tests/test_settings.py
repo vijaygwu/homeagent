@@ -3,10 +3,11 @@
 Each case runs settings.py afresh under the environment it names, as
 `load_settings` of accounts/tests/test_settings.py does. The tests run in
 `tools`, whose environment holds `HA_TESTING=1` and the four secrets of
-`.env`, which begin `dev-only-`, and may hold a model key: so every case
-with `HA_HTTPS=1` starts from `hosted`, which sets the four secrets to
-values of its own and takes the other two out, and then puts back the one
-thing it shows refused.
+`.env`, which begin `dev-only-`, and may hold a model key and the switch
+that takes in a photograph from a person, `HA_PHOTOGRAPH_UPLOADS`: so
+every case with `HA_HTTPS=1` starts from `hosted`, which sets the four
+secrets to values of its own and takes the others out, and then puts back
+the one thing it shows refused.
 """
 
 import importlib.util
@@ -98,13 +99,14 @@ def laptop(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
 def hosted(laptop: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """An environment the settings load under with `HA_HTTPS=1`: the four
     secrets have values of the test's own, which do not begin `dev-only-`,
-    and neither the testing switch nor a model key nor a Braintrust key is
-    set."""
+    and neither the testing switch nor a model key nor a Braintrust key
+    nor the switch that takes in a photograph from a person is set."""
     for name in SECRETS:
         laptop.setenv(name, f"made-up-for-this-test-{name.lower()}")
     laptop.delenv("HA_TESTING", raising=False)
     laptop.delenv("ANTHROPIC_API_KEY", raising=False)
     laptop.delenv("BRAINTRUST_API_KEY", raising=False)
+    laptop.delenv("HA_PHOTOGRAPH_UPLOADS", raising=False)
     laptop.setenv("HA_HTTPS", "1")
     return laptop
 

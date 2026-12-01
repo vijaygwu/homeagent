@@ -5,6 +5,8 @@ Not a test module. Everything here is built through the two bootstrap
 functions and through commands, as the fixtures are.
 """
 
+import datetime
+import hashlib
 import itertools
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -349,6 +351,27 @@ class World:
                 "outcome": "needs_person",
                 "reason": "not_tied",
                 "steps": [],
+            }
+        if name == "add_inspection_photograph":
+            # A control command of the inspections app: a photograph for a
+            # round started just now, on a day no earlier call took, of the
+            # home of the fixture's first association. The payload names
+            # the bytes, one byte here, and never holds them: they come
+            # beside a call.
+            walked_on = datetime.date(2025, 1, 1) + datetime.timedelta(days=number)
+            started = executed(
+                "start_inspection_round",
+                {
+                    "association_id": str(self.association_id),
+                    "walked_on": walked_on.isoformat(),
+                },
+                self.admin,
+            )
+            return {
+                "round_id": started["round_id"],
+                "unit_id": str(company.unit_ids[0]),
+                "sha256": hashlib.sha256(b"x").hexdigest(),
+                "byte_count": 1,
             }
         raise KeyError(name)
 

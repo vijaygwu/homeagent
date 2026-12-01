@@ -336,12 +336,24 @@ def test_owner_role_cannot_truncate_the_document_tables() -> None:
     # of an insert fails earlier, on pending trigger events.
     assert _current_user("owner") == "homeagent_owner"
     for sql, table in (
-        ("TRUNCATE document, document_section", "document"),
+        (
+            (
+                "TRUNCATE document, document_section, inspection_rule, "
+                "inspection_finding, violation_notice, violation_notice_sighting"
+            ),
+            "document",
+        ),
         ("TRUNCATE document, document_section CASCADE", "document"),
         ("TRUNCATE document CASCADE", "document"),
         ("TRUNCATE document_section", "document_section"),
         ("TRUNCATE document_section CASCADE", "document_section"),
-        ("TRUNCATE document_section, document", "document_section"),
+        (
+            (
+                "TRUNCATE document_section, document, inspection_rule, "
+                "inspection_finding, violation_notice, violation_notice_sighting"
+            ),
+            "document_section",
+        ),
     ):
         with (
             pytest.raises(ProgrammingError, match=f"{table} is append-only"),

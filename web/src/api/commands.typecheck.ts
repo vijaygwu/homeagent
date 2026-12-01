@@ -13,6 +13,8 @@
 // and record_vendor_bill_due_day of the due days
 // and set_staff_name of names and records
 // and the 4 commands of who checked and what was sent
+// and the 7 commands of inspections by hand, with the endpoint that takes
+// a photograph's file in the place of its command
 // once with a valid body and once with a wrong payload, and
 // receive_lender_questionnaire once more with the four fields it gained. If the server's payload types and the generated schema drift
 // apart, a valid call stops compiling; if the types stop being checked at
@@ -1342,6 +1344,201 @@ export async function commandBodiesTypeCheck() {
     },
   });
 
+  // record_inspection_rule, of inspections by hand: one section of one
+  // document as the rule of one kind. The pickup weekday has a default of
+  // null, and the screens always send it: a number for trash containers,
+  // and null otherwise.
+  const ruleLine = await api.POST("/api/commands/record_inspection_rule", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        kind: "trash_containers",
+        document_id: id,
+        section_number: "4.2",
+        pickup_weekday: 1,
+        in_force: true,
+      },
+    },
+  });
+  const ruleId: string | undefined = ruleLine.data?.result.rule_id;
+  await api.POST("/api/commands/record_inspection_rule", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        association_id: id,
+        // @ts-expect-error kind is lawn, trash_containers or vehicles
+        kind: "fences",
+        document_id: id,
+        section_number: "4.2",
+        pickup_weekday: null,
+        in_force: true,
+      },
+    },
+  });
+
+  // start_inspection_round: the association and the day it was walked.
+  const round = await api.POST("/api/commands/start_inspection_round", {
+    body: {
+      idempotency_key: key,
+      payload: { association_id: id, walked_on: "2025-02-12" },
+    },
+  });
+  const roundId: string | undefined = round.data?.result.round_id;
+  await api.POST("/api/commands/start_inspection_round", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error walked_on is required
+      payload: { association_id: id },
+    },
+  });
+
+  // add_inspection_photograph: the bytes are named by their SHA-256 and
+  // their count, and never stand in the payload. The page does not call
+  // this operation: it sends a file to the endpoint below.
+  const added = await api.POST("/api/commands/add_inspection_photograph", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        round_id: id,
+        unit_id: id,
+        sha256:
+          "0000000000000000000000000000000000000000000000000000000000000000",
+        byte_count: 1,
+      },
+    },
+  });
+  const addedPhotographId: string | undefined =
+    added.data?.result.photograph_id;
+  await api.POST("/api/commands/add_inspection_photograph", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        round_id: id,
+        unit_id: id,
+        sha256:
+          "0000000000000000000000000000000000000000000000000000000000000000",
+        // @ts-expect-error byte_count is a number
+        byte_count: "1",
+      },
+    },
+  });
+
+  // The endpoint that takes a file: a round, a home and the file as text,
+  // with no `payload` object. It answers as the command does.
+  const uploaded = await api.POST("/api/inspection-photographs", {
+    body: {
+      idempotency_key: key,
+      round_id: id,
+      unit_id: id,
+      image_base64: "iVBORw0KGgo=",
+    },
+  });
+  const uploadedWidth: number | undefined = uploaded.data?.result.width;
+  const uploadErrorCode: string | undefined = uploaded.error?.error_code;
+  await api.POST("/api/inspection-photographs", {
+    // @ts-expect-error image_base64 is required
+    body: { idempotency_key: key, round_id: id, unit_id: id },
+  });
+
+  // withdraw_inspection_photograph: the photograph and why.
+  const withdrawn = await api.POST(
+    "/api/commands/withdraw_inspection_photograph",
+    {
+      body: {
+        idempotency_key: key,
+        payload: { photograph_id: id, why: "Added to the wrong home" },
+      },
+    },
+  );
+  const withdrawalId: string | undefined = withdrawn.data?.result.withdrawal_id;
+  await api.POST("/api/commands/withdraw_inspection_photograph", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error why is required
+      payload: { photograph_id: id },
+    },
+  });
+
+  // record_inspection_finding: the photograph, one of three kinds and what
+  // is seen.
+  const finding = await api.POST("/api/commands/record_inspection_finding", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        photograph_id: id,
+        kind: "lawn",
+        observation: "The front lawn has not been mowed.",
+      },
+    },
+  });
+  const findingViolationId: string | undefined =
+    finding.data?.result.violation_id;
+  const findingOpened: boolean | undefined = finding.data?.result.opened;
+  await api.POST("/api/commands/record_inspection_finding", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        photograph_id: id,
+        // @ts-expect-error kind is lawn, trash_containers or vehicles
+        kind: "paint",
+        observation: "The front lawn has not been mowed.",
+      },
+    },
+  });
+
+  // make_violation_notice: the violation, the two days and the digest of
+  // the draft the person read. The digest has a default of null, and the
+  // screens always send the draft's.
+  const notice = await api.POST("/api/commands/make_violation_notice", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        violation_id: id,
+        notice_date: "2025-02-14",
+        cure_by: "2025-02-28",
+        letter_sha256:
+          "0000000000000000000000000000000000000000000000000000000000000000",
+      },
+    },
+  });
+  const noticeNumber: number | undefined = notice.data?.result.number;
+  await api.POST("/api/commands/make_violation_notice", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error cure_by is required
+      payload: { violation_id: id, notice_date: "2025-02-14" },
+    },
+  });
+
+  // close_violation: the violation, one of two reasons, the photograph
+  // that shows it put right, or null, and a note. The note has a default
+  // of an empty text, and the screens always send it.
+  const closing = await api.POST("/api/commands/close_violation", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        violation_id: id,
+        reason: "cured",
+        photograph_id: id,
+        note: "",
+      },
+    },
+  });
+  const closingId: string | undefined = closing.data?.result.closing_id;
+  await api.POST("/api/commands/close_violation", {
+    body: {
+      idempotency_key: key,
+      payload: {
+        violation_id: id,
+        // @ts-expect-error reason is cured or withdrawn
+        reason: "paid",
+        photograph_id: null,
+        note: "Recorded by mistake",
+      },
+    },
+  });
+
   return {
     associationId,
     errorCode,
@@ -1388,5 +1585,15 @@ export async function commandBodiesTypeCheck() {
     packetDeliveryId,
     ratificationId,
     sheetDeliveryId,
+    ruleId,
+    roundId,
+    addedPhotographId,
+    uploadedWidth,
+    uploadErrorCode,
+    withdrawalId,
+    findingViolationId,
+    findingOpened,
+    noticeNumber,
+    closingId,
   };
 }

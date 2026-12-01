@@ -19,7 +19,8 @@ const node = globalThis as unknown as {
 const files = node.process.getBuiltinModule("node:fs");
 
 // The table of part 2 of the spec with the seven headings of Work, written
-// out here and not taken from the file.
+// out here and not taken from the file, and the eighth, which inspections
+// by hand gave it (docs/specs/m4-7-1-inspections.md).
 const TABLE: [Kind, string, string, string][] = [
   [
     "proposal",
@@ -53,12 +54,18 @@ const TABLE: [Kind, string, string, string][] = [
     "months ready to close",
   ],
   ["packet_to_make", "Packets to make", "packet to make", "packets to make"],
+  [
+    "violation_to_notice",
+    "Violations that need a notice",
+    "violation needs a notice",
+    "violations need a notice",
+  ],
 ];
 
 // protects=U4-12: a kind of work reads the same on Today and on Work: its card's heading, and a count of its items with its noun, in the singular for one;
 // fails_when=the table lacks a kind or holds another, a heading or a count's words differ from the spec's, the kinds stand in another order than the queue gives them, a count of one reads with the plural or any other number with the singular, or a value that is no kind is read as one;
 // no_claim=the words alone; that the two pages draw them is held by the pages' own tests. That no kind is left out is also the type check's, which refuses a table that lacks a key.
-test("the words of the seven kinds are the spec's, and a count carries its noun", () => {
+test("the words of the eight kinds are the spec's, and a count carries its noun", () => {
   expect(KINDS).toEqual(TABLE.map(([kind]) => kind));
   expect(Object.keys(KIND_WORDS)).toEqual(TABLE.map(([kind]) => kind));
   expect(KIND_WORDS).toEqual(
@@ -192,6 +199,7 @@ test("the generated schema holds the shapes this piece sends", () => {
     "questionnaire",
     "board-reports",
     "close",
+    "inspections",
   ]);
   expect(Object.keys(of("BoardOut").properties).sort()).toEqual([
     "items",

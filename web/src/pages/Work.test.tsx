@@ -34,7 +34,8 @@ const SESSION = {
   "GET /api/me": () => json(200, ADMIN),
 };
 
-// The seven kinds, in the order the server gives them.
+// The eight kinds, in the order the server gives them: the seven, and the
+// one inspections by hand gave the work (docs/specs/m4-7-1-inspections.md).
 const KINDS: Kind[] = [
   "proposal",
   "invoice_email",
@@ -43,6 +44,7 @@ const KINDS: Kind[] = [
   "bank_to_reconcile",
   "month_to_close",
   "packet_to_make",
+  "violation_to_notice",
 ];
 
 // Two emails, by the ids their addresses hold.
@@ -570,10 +572,10 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
   expect(main.querySelector("b, script")).toBeNull();
 });
 
-// protects=U4-17: a target is turned into the one address of the nine that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
+// protects=U4-17: a target is turned into the one address of the ten that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
 // fails_when=an address lacks the association, the status, the month, the bank account, the questionnaire or the email its page reads, holds one it does not, or ends in `null`; an email's row leads to the list of the inbox, a drafted report's to every draft of its association or a packet's to the list of packets where the target names the thing; a step of a close leads elsewhere than to the close desk of its association; or a target `audit` is given an address;
 // no_claim=the function alone; the browser test follows an email's link and a line of bills against the real pages, and no browser test meets a proposal that waits.
-test("a target is one of nine pages, eight of them with an address", () => {
+test("a target is one of ten pages, nine of them with an address", () => {
   const all: Partial<Target> = {
     association_id: ASSOCIATION_ID,
     period: "2025-03",
@@ -643,6 +645,7 @@ test("a target is one of nine pages, eight of them with an address", () => {
     "questionnaire",
     "board-reports",
     "close",
+    "inspections",
   ];
   const reads: Record<Target["page"], string[]> = {
     invoices: [EMAIL_ID],
@@ -654,6 +657,7 @@ test("a target is one of nine pages, eight of them with an address", () => {
     questionnaire: [QUESTIONNAIRE_ID],
     "board-reports": [ASSOCIATION_ID, "2025-03"],
     close: [ASSOCIATION_ID],
+    inspections: [ASSOCIATION_ID, "approved"],
   };
   const values = [
     ASSOCIATION_ID,
@@ -1449,6 +1453,9 @@ function shownAt(
     email_id: null,
     vendor_id: null,
     document_id: null,
+    round_id: null,
+    photograph_id: null,
+    violation_id: null,
     ...fields,
   };
 }
@@ -2156,6 +2163,124 @@ test("a proposal of a questionnaire's draft says when its answers are to go back
   // No day is left as stored, and no count of days stands in a row.
   expect(main.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   expect(main.textContent).not.toMatch(/\bdays?\b/i);
+
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
+});
+
+// --- Inspections by hand (docs/specs/m4-7-1-inspections.md) ----------------
+
+// protects=the violations of an association that wait for a notice are one line on Work, as the bills of a state are: headed "Violations that need a notice" with the kind's count, named by its own count with its noun, in the singular for one, with no total and no day, its association beside it as text, and its name the link to the violations of that association under the filter of those that need a notice;
+// fails_when=the kind has no card or another heading, the card stands before a kind of the seven, a line is named otherwise than by its count, one violation reads with the plural, a line shows a total, a day, "First due" or a mark, the association is a link, the link leads to another page, another association or another filter, the heading's count is the number of lines and not of violations, or `addressOf` gives the page another address;
+// no_claim=the answer is stubbed with two lines; that the server counts the line by the one rule of a violation's status is `server/work/tests/`'s, and that the address opens the violations under that filter is the part of the page that draws them.
+test("the violations that need a notice are one line for each association, with its count and no total and no day", async () => {
+  const under = `/associations/${ASSOCIATION_ID}`;
+  // The address alone.
+  expect(
+    addressOf(
+      target("inspections", {
+        association_id: ASSOCIATION_ID,
+        status: "to_notice",
+      }),
+    ),
+  ).toBe(`${under}/inspections/violations?status=to_notice`);
+  // A target that names no filter leads to the violations as they open.
+  expect(addressOf(target("inspections", { association_id: OTHER_ID }))).toBe(
+    `/associations/${OTHER_ID}/inspections/violations`,
+  );
+
+  const fetched = stubQueue(
+    queue({
+      packet_to_make: {
+        items: [
+          item({
+            association: ABBOTT,
+            date: "2025-02-01",
+            period: "2025-02",
+            target: target("board-packets", {
+              association_id: ASSOCIATION_ID,
+              period: "2025-02",
+            }),
+          }),
+        ],
+      },
+      violation_to_notice: {
+        // The kind's count is the number of violations: the sum of its
+        // lines.
+        count: 4,
+        items: [
+          item({
+            association: ABBOTT,
+            date: null,
+            count: 3,
+            target: target("inspections", {
+              association_id: ASSOCIATION_ID,
+              status: "to_notice",
+            }),
+          }),
+          item({
+            association: BAKER,
+            date: null,
+            count: 1,
+            target: target("inspections", {
+              association_id: OTHER_ID,
+              status: "to_notice",
+            }),
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  expect(
+    await within(main).findByText("3 violations need a notice"),
+  ).toBeTruthy();
+
+  // The kind is the last card, after the seven.
+  expect(cards(main)).toEqual([
+    {
+      heading: "Packets to make 1",
+      rows: [
+        {
+          cells: [
+            "February 2025",
+            "Closed, with no packet",
+            "Feb 1, 2025",
+            "Abbott Townhomes",
+          ],
+          link: `${under}/board-packets?make=2025-02`,
+        },
+      ],
+    },
+    {
+      // The kind's count, and one row for each line: no "and N more".
+      heading: "Violations that need a notice 4",
+      rows: [
+        {
+          cells: ["3 violations need a notice", "", "", "Abbott Townhomes"],
+          link: `${under}/inspections/violations?status=to_notice`,
+        },
+        {
+          cells: ["1 violation needs a notice", "", "", "Baker Condominiums"],
+          link: `/associations/${OTHER_ID}/inspections/violations?status=to_notice`,
+        },
+      ],
+    },
+  ]);
+  // The name is the link, and the association is text.
+  const card = main.querySelectorAll(".table-card")[1] as HTMLElement;
+  const links = within(card).getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    "3 violations need a notice",
+    "1 violation needs a notice",
+  ]);
+  // Nothing of a day, a total or a mark stands in a line.
+  expect(card.querySelector(".day-line, .pill, .nowrap")).toBeNull();
+  expect(card.textContent).not.toMatch(/First due|Return by|Overdue/);
 
   expect(fetched.seen()).toEqual([
     "GET /api/auth/csrf",

@@ -30,6 +30,7 @@ from actions.tests.world import (
 )
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, run_command
+from inspections.tests.raw_rows import one_of_each
 from ledger import statements
 from ledger.api import (
     MAX_SAFE_CENTS,
@@ -1418,6 +1419,14 @@ def test_making_a_packet_changes_no_books(
     """
     made = packet_books(world)
     payload = packet_payload(made.association_id, "2025-02", "Nothing moves.")
+    # The fixture holds no row of the inspections' ten tables
+    # (docs/specs/m4-7-1-inspections.md, "Fixture"): it is given one of each.
+    one_of_each(
+        world.company.id,
+        world.company.association_ids[0],
+        world.company.unit_ids[0],
+        world.company.document_id,
+    )
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before
     assert all(count > 0 for count, _ in before.values())

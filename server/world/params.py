@@ -302,6 +302,17 @@ LENDERS = (
 # documents stay what they were.
 REPORTS_SEED_OFFSET = 6_000_003
 
+# The inspections of the world: a rule line of each kind for every
+# association, and two rounds of photographs of one association with what
+# the made-up company found (world/inspections.py). Every draw there comes
+# from a ninth stream, random.Random(seed + INSPECTIONS_SEED_OFFSET), so
+# that no draw of the first eight streams moves, and world.json,
+# events.jsonl, the three agents' golden sets, the governing documents and
+# the vendors' records stay what they were. It stands above the eighth
+# stream's offset and not under it: a test of the vendors' records holds
+# that offset to the last line of this file.
+INSPECTIONS_SEED_OFFSET = 8_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw

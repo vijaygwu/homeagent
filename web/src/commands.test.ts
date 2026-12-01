@@ -102,6 +102,11 @@ function nameOf(call: string): string | undefined {
 // The table of part 1 of the spec, written out: a name, its phrase for a
 // thing proposed or asked for, and its phrase for a thing done.
 const TABLE: [string, string, string][] = [
+  [
+    "add_inspection_photograph",
+    "Add an inspection photograph",
+    "Added an inspection photograph",
+  ],
   ["adopt_budget", "Adopt a budget", "Adopted a budget"],
   ["approve_proposal", "Approve a proposal", "Approved a proposal"],
   ["approve_vendor_bill", "Approve a bill", "Approved a bill"],
@@ -113,6 +118,7 @@ const TABLE: [string, string, string][] = [
   ["bill_assessment", "Bill an assessment", "Billed an assessment"],
   ["close_fiscal_year", "Close a fiscal year", "Closed a fiscal year"],
   ["close_period", "Close a month", "Closed a month"],
+  ["close_violation", "Close a violation", "Closed a violation"],
   ["create_agent", "Add an agent", "Added an agent"],
   ["create_association", "Add an association", "Added an association"],
   ["create_person", "Add a person", "Added a person"],
@@ -154,6 +160,11 @@ const TABLE: [string, string, string][] = [
     "Recorded a drafted questionnaire",
   ],
   ["make_board_packet", "Make a board packet", "Made a board packet"],
+  [
+    "make_violation_notice",
+    "Make a violation notice",
+    "Made a violation notice",
+  ],
   [
     "mark_email_recorded",
     "Mark an invoice email as recorded by hand",
@@ -216,6 +227,12 @@ const TABLE: [string, string, string][] = [
     "record_document",
     "Record a governing document",
     "Recorded a governing document",
+  ],
+  ["record_inspection_finding", "Record a finding", "Recorded a finding"],
+  [
+    "record_inspection_rule",
+    "Record an inspection rule",
+    "Recorded an inspection rule",
   ],
   [
     "record_owner_payment",
@@ -289,11 +306,21 @@ const TABLE: [string, string, string][] = [
   ],
   ["set_up_ledger", "Start the books", "Started the books"],
   [
+    "start_inspection_round",
+    "Start an inspection round",
+    "Started an inspection round",
+  ],
+  [
     "transfer_between_funds",
     "Transfer between funds",
     "Transferred between funds",
   ],
   ["update_vendor", "Change a vendor", "Changed a vendor"],
+  [
+    "withdraw_inspection_photograph",
+    "Withdraw an inspection photograph",
+    "Withdrew an inspection photograph",
+  ],
   ["bootstrap_company", "Start the company", "Started the company"],
   ["create_staff", "Add a staff member", "Added a staff member"],
   [
@@ -318,7 +345,7 @@ test("the table holds every command of the product, and no other", () => {
   const registered = Object.keys(schema.paths)
     .filter((path) => path.startsWith("/api/commands/"))
     .map((path) => path.slice("/api/commands/".length));
-  expect(registered).toHaveLength(56);
+  expect(registered).toHaveLength(63);
   for (const name of registered) {
     expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   }
@@ -352,9 +379,9 @@ test("the table holds every command of the product, and no other", () => {
     expect(registered).not.toContain(name);
   }
 
-  // The table: those 56 and those four, none missing and none more.
+  // The table: those 63 and those four, none missing and none more.
   expect([...COMMAND_NAMES].sort()).toEqual([...registered, ...outside].sort());
-  expect(COMMAND_NAMES).toHaveLength(60);
+  expect(COMMAND_NAMES).toHaveLength(67);
 
   // No other file of the server writes an audit entry: the action layer's
   // own, the approval's second entry, and the two files above.
@@ -382,7 +409,7 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
       COMMAND_PHRASES[name].done,
     ]),
   ).toEqual(TABLE);
-  expect(TABLE).toHaveLength(60);
+  expect(TABLE).toHaveLength(67);
 
   for (const [name, proposed, done] of TABLE) {
     for (const phrase of [proposed, done]) {
@@ -413,9 +440,9 @@ test("the phrases are the spec's, each of a form, and no two alike", () => {
   // No two commands share a phrase of either form, or one across the two.
   const proposed = TABLE.map(([, phrase]) => phrase);
   const done = TABLE.map(([, , phrase]) => phrase);
-  expect(new Set(proposed).size).toBe(60);
-  expect(new Set(done).size).toBe(60);
-  expect(new Set([...proposed, ...done]).size).toBe(120);
+  expect(new Set(proposed).size).toBe(67);
+  expect(new Set(done).size).toBe(67);
+  expect(new Set([...proposed, ...done]).size).toBe(134);
 
   // A name the table does not hold is never printed as stored.
   expect(commandPhrase("some_new_thing", "proposed")).toBe("Some new thing");

@@ -53,9 +53,16 @@ export const KIND_WORDS: Record<Kind, KindWords> = {
     one: "packet to make",
     several: "packets to make",
   },
+  // The violations of one association that wait for a notice, as one line
+  // with their count (docs/specs/m4-7-1-inspections.md).
+  violation_to_notice: {
+    heading: "Violations that need a notice",
+    one: "violation needs a notice",
+    several: "violations need a notice",
+  },
 };
 
-/** The seven kinds, in the order the queue gives them. */
+/** The eight kinds, in the order the queue gives them. */
 export const KINDS = Object.keys(KIND_WORDS) as Kind[];
 
 /** The kind an address names; undefined when it names none, or one there

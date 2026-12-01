@@ -52,6 +52,7 @@ check:
 	scripts/check_board_report.sh
 	scripts/check_vendor_records.sh
 	scripts/check_staff_names.sh
+	scripts/check_inspections.sh
 	$(COMPOSE) --profile e2e run --rm e2e
 	scripts/check_close_desk.sh
 	$(COMPOSE) --profile e2e run --rm e2e npx playwright test --config playwright.close.config.ts
@@ -163,6 +164,27 @@ staff-names: build
 .PHONY: load-staff-names
 load-staff-names: build
 	$(COMPOSE) run --rm server uv run manage.py load_staff_names --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes the inspections of the world beside world.json: a rule line of
+# each kind for every association, two rounds of drawn photographs of
+# assoc-001, and the findings, notices and closings of the made-up company
+# (docs/specs/m4-7-1-inspections.md). It reads documents.jsonl and
+# document-facts.jsonl there as well. Calls no model.
+.PHONY: inspections
+inspections: build
+	$(COMPOSE) run --rm server uv run manage.py build_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+.PHONY: load-inspections
+load-inspections: build
+	$(COMPOSE) run --rm server uv run manage.py load_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes a picture for each named scene of the world's drawing, one sheet
+# that sets them side by side and what each scene holds, to var/pictures/,
+# for a person to look at (docs/specs/m4-7-1-inspections.md). It reads no
+# world and no database, and calls no model.
+.PHONY: picture-samples
+picture-samples: build
+	$(COMPOSE) run --rm server uv run manage.py draw_picture_samples --out /repo/var/pictures
 
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds

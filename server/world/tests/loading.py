@@ -196,6 +196,19 @@ def expected_counts(world: Json) -> dict[str, int]:
         "packet_delivery": 0,
         "packet_ratification": 0,
         "answer_sheet_delivery": 0,
+        # The loader records no rule line, starts no round, adds no
+        # photograph and records no finding, notice or closing: loading the
+        # world's inspections is a step of its own.
+        "inspection_rule": 0,
+        "inspection_round": 0,
+        "inspection_photograph": 0,
+        "inspection_photograph_image": 0,
+        "inspection_photograph_withdrawal": 0,
+        "violation": 0,
+        "violation_closing": 0,
+        "inspection_finding": 0,
+        "violation_notice": 0,
+        "violation_notice_sighting": 0,
     }
 
 

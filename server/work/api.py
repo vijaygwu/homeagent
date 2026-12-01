@@ -65,6 +65,7 @@ WorkKind = Literal[
     "bank_to_reconcile",
     "month_to_close",
     "packet_to_make",
+    "violation_to_notice",
 ]
 TargetPage = Literal[
     "invoices",
@@ -76,6 +77,7 @@ TargetPage = Literal[
     "questionnaire",
     "board-reports",
     "close",
+    "inspections",
 ]
 # The pages of an association: a target of one of these names it. A
 # questionnaire's page is a page of the company, as the inbox is.
@@ -86,6 +88,7 @@ _ASSOCIATION_PAGES = (
     "board-packets",
     "board-reports",
     "close",
+    "inspections",
 )
 
 
@@ -144,7 +147,9 @@ class TargetOut(Schema):
     # Written YYYY-MM.
     period: str | None
     bank_account_id: UUID | None
-    status: Literal["open", "approved"] | None
+    # The status the page opens on: of the bills, for the page `bills`, and
+    # of the violations, for the page `inspections`.
+    status: Literal["open", "approved", "to_notice"] | None
     # The questionnaire whose page it is, for the page `questionnaire`.
     questionnaire_id: UUID | None
     # The email it opens, for the page `invoices`.
@@ -190,13 +195,15 @@ class WorkItemOut(Schema):
 class WorkKindOut(Schema):
     kind: WorkKind
     # Exact, however many items follow. For the two kinds of bill it is the
-    # number of bills, which the counts of the lines add up to.
+    # number of bills, which the counts of the lines add up to, and for the
+    # violations that wait for a notice the number of violations.
     count: int
     # The first 20, oldest date first and then by id; of the proposals,
     # those with a `due` first, the earliest first. For the two kinds of
     # bill, a line for each association that has such bills, every one of
     # them, by the day its first bill is due and then by the association's
-    # name.
+    # name. For the violations that wait for a notice, a line for each
+    # association that has any, by the association's name.
     items: list[WorkItemOut]
 
 
@@ -205,7 +212,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The seven kinds, in order.
+    # The eight kinds, in order.
     kinds: list[WorkKindOut]
 
 
@@ -420,7 +427,7 @@ class WaitingOut(Schema):
 @router.get("/work/waiting", auth=StaffSessionAuth(), response=WaitingOut)
 def waiting(request: StaffRequest) -> dict[str, Any]:
     """The three counts of the shell. `work` is a whole count of the
-    board, by `tally`: the sum of the queue's seven counts under no scope,
+    board, by `tally`: the sum of the queue's eight counts under no scope,
     and the sum of the board's `totals`. The two lists are counted by the
     condition each gives `status=waiting`. The three rules are read by
     their names when this is asked. It reads, and it reads no name."""

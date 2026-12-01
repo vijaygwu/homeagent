@@ -56,7 +56,9 @@ const NEVER_CHANGED =
 const DAYS_IN_UTC =
   "From and To are days in UTC. A time in the table is in your own time zone, and a file holds it in UTC.";
 
-// The thirteen columns of the log's file.
+// The fourteen columns of the log's file. The last holds the kind of rule
+// a thing of an inspection is of, as stored
+// (docs/specs/m4-7-1-inspections.md).
 const COLUMNS = [
   "Time (UTC)",
   "Actor",
@@ -71,6 +73,7 @@ const COLUMNS = [
   "Day",
   "Month",
   "Version",
+  "Rule kind",
 ];
 
 // What stands between two values of a thing in the column What.
@@ -133,6 +136,7 @@ type Thing = {
   day: string | null;
   period: string | null;
   version: number | null;
+  rule_kind: string | null;
 };
 
 /** An entry of the log, as its reading sends it: the names this file
@@ -279,7 +283,10 @@ function plainAmount(cents: number): string {
 
 /** The words of a thing's names, as the file's column What holds them:
  * what the page's cell What holds, less the values that have a column of
- * their own, which the page writes after the names. */
+ * their own. The page writes five of them after the names. The sixth, the
+ * kind of rule, it writes by the kind's name before what the thing is
+ * called, after a command's phrase where the thing holds one
+ * (docs/specs/m4-7-1-inspections.md). */
 function namesOf(what: string, thing: Thing | null): string {
   if (thing === null) {
     return "";
@@ -292,7 +299,11 @@ function namesOf(what: string, thing: Thing | null): string {
     thing.version,
   ].filter((value) => value !== null).length;
   const parts = what === "" ? [] : what.split(BETWEEN);
-  return parts.slice(0, parts.length - own).join(BETWEEN);
+  const names = parts.slice(0, parts.length - own);
+  if (thing.rule_kind !== null) {
+    names.splice(thing.command_name === null ? 0 : 1, 1);
+  }
+  return names.join(BETWEEN);
 }
 
 /** A text as a field of the file, by this file's own writer: one
@@ -701,7 +712,7 @@ function rank(type: string): number {
   return ["staff", "agent", "system"].indexOf(type);
 }
 
-// protects=N1-43: the log is taken away as a file the page makes itself: under the first manager's filter a press on "Download CSV" raises one download, `audit-log.csv`, asks nothing but the list's own reading with that filter, and the file's bytes are a header of thirteen columns and one row for each entry the page lists when everything is loaded, with the time in UTC, the address in a column of its own and a thing's values as data;
+// protects=N1-43: the log is taken away as a file the page makes itself: under the first manager's filter a press on "Download CSV" raises one download, `audit-log.csv`, asks nothing but the list's own reading with that filter, and the file's bytes are a header of fourteen columns and one row for each entry the page lists when everything is loaded, with the time in UTC, the address in a column of its own and a thing's values as data;
 // fails_when=a press raises no download or two, asks anything that is no GET of the list with `limit=200` and the manager's filter, suggests another name, or the file's bytes differ from the bytes this file writes with its own writer from the entries the reading gives and the rows the page draws: a row more or fewer than the page lists, another order, a time that is not the title of the row's time, a missing address, a thing written as the page words it, an amount with a separator or a month in words;
 // no_claim=Chromium only, which raises a download for the link the page presses: where a person's browser saves a file and how a sheet opens it are not tried; the phrase, the outcome's words, the association and the names of a thing are taken from the row the page draws, so a word that is wrong on the page is wrong the same way in what this file writes; the limit of 10,000 entries is the page tests' and the build's own measurement.
 test("a press on Download CSV saves the manager's entries of the log, made in the page", async ({
@@ -760,6 +771,7 @@ test("a press on Download CSV saves the manager's entries of the log, made in th
       thing?.day ?? "",
       thing?.period ?? "",
       thing === null || thing.version === null ? "" : String(thing.version),
+      thing?.rule_kind ?? "",
     ]);
   }
 
@@ -838,6 +850,14 @@ test("a press on Download CSV saves the manager's entries of the log, made in th
   for (const packet of packets) {
     expect(packet[11]).toMatch(/^[0-9]{4}-[0-9]{2}$/);
     expect(packet[12]).toMatch(/^[0-9]+$/);
+  }
+  // The kind of rule of an inspection's thing stands in the last column,
+  // as stored: the manager recorded findings, a notice, a closing and a
+  // rule line in `inspections.spec.ts`.
+  const ofAKind = wanted.filter((row) => row[13] !== "");
+  expect(ofAKind.length).toBeGreaterThan(0);
+  for (const row of ofAKind) {
+    expect(row[13]).toMatch(/^(lawn|trash_containers|vehicles)$/);
   }
   const text = bytes.toString("utf8");
   expect(text).not.toContain("1,250.00");
