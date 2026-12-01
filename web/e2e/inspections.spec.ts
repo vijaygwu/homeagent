@@ -12,6 +12,7 @@ import {
   type RuleOfFile,
   rounds,
   ruleOf,
+  untouched,
   weekdayInWords,
   weekdayOf,
 } from "./inspections-rows";
@@ -19,8 +20,8 @@ import { actorCell, inPattern, labelOf } from "./zz-names-file";
 import { associationPath } from "./zz-staff";
 
 // The inspections of an association, by hand, in a real browser
-// (docs/specs/m4-7-1-inspections.md, acceptance criterion 23), in the
-// world as `scripts/check_inspections.sh` leaves it: `assoc-001` with two
+// (docs/specs/m4-7-1-inspections.md, acceptance criteria 23 and 24), in
+// the world as `scripts/check_inspections.sh` leaves it: `assoc-001` with two
 // rounds of a hundred photographs each, sixteen findings, fourteen
 // violations, fifteen notices and two closings, twelve violations open
 // and none waiting for a notice.
@@ -41,7 +42,11 @@ import { associationPath } from "./zz-staff";
 // tests rest on each other in the order they are written. A second run
 // fails at its first test, since the home then holds its finding. The
 // eighth test sends nothing: it holds a list's table to its card beside
-// what is open, in a wide window.
+// what is open, in a wide window. Nor does the ninth, which is criterion
+// 24: under print media a letter's page shows the letter and its
+// photograph and nothing else. It reads the first notice of a violation
+// that no test of this file changes, which the world's company made, so
+// it reads the same after the tests before it as it would before them.
 //
 // Which rows it changes is `inspections-rows.ts`'s to say, from the
 // world's files alone; what a page should say is taken from those files
@@ -718,7 +723,7 @@ test("a manager reads the two rounds against the world's file and records a find
 
 // protects=criterion 23, its second part: a manager opens the violation that needs a notice, reads the draft of its letter under the form's two days, makes the notice, and opens the letter, which is the draft, character by character, and the text the spec writes out for a first notice, from the world's own files; the violation then reads "Notice made" and nothing of this piece waits on Work;
 // fails_when=the violation does not open beside the list in the address, with its kind and home as its heading, its state, its rule's section, its one sighting and the picture of that sighting decoded to 800 by 600; the browser's Back does not return to the list as it stood under its filter; the form does not open with the keyboard's place in Notice date, offers Make notice before a draft is shown, does not close on Cancel or once the notice was made, or does not return the keyboard's place to its button; the draft's paragraphs differ by a character from the letter written out here; the page sends anything but one command, or the command is not carried out; the pane does not then hold "Notice 1" with its two days and the link to its letter, or still reads "Needs a notice"; the list under "Needs a notice" still holds the violation; the stored letter or the letter's page differs by a character from the draft, the letter's page lacks the notice's photograph decoded to 800 by 600 or its button Print; or Work still holds a card of this piece;
-// no_claim=Chromium only, at 1440 by 960; one notice, the first of a violation with one sighting: a second notice's added sentence, a replaced section and `draft_changed` are the server's tests and the page tests'; the letter on paper is `zz-print.spec.ts`'s.
+// no_claim=Chromium only, at 1440 by 960; one notice, the first of a violation with one sighting: a second notice's added sentence, a replaced section and `draft_changed` are the server's tests and the page tests'; the letter on paper is this file's ninth test's.
 test("a manager reads the draft of a notice, makes it, and opens a letter that is the draft, character by character", async ({
   page,
 }) => {
@@ -1660,6 +1665,183 @@ test("at 1440 by 960 a list's table stays inside its card beside the photograph 
   expect(violations.table).toBeLessThanOrEqual(violations.card);
   expect(violations.scrolls).toBe(false);
   expect(violations.pillPastTheEdge).toBe(0);
+
+  expect(sent).toEqual([]);
+});
+
+/** What a browser makes of a sheet: how it overflows, and what it is
+ * drawn with. `zz-print.spec.ts` reads a packet's cards the same way. */
+type SheetStyle = {
+  overflowX: string;
+  boxShadow: string;
+  background: string;
+  borderTop: string;
+  radius: string;
+};
+
+function sheetStyleOf(sheet: Locator): Promise<SheetStyle> {
+  return sheet.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      overflowX: style.overflowX,
+      boxShadow: style.boxShadow,
+      background: style.backgroundColor,
+      borderTop: style.borderTopWidth,
+      radius: style.borderTopLeftRadius,
+    };
+  });
+}
+
+// A sheet that is no card: nothing scrolls, and it has no shadow, no
+// ground, no border and no corners.
+const NO_CARD: SheetStyle = {
+  overflowX: "visible",
+  boxShadow: "none",
+  background: "rgba(0, 0, 0, 0)",
+  borderTop: "0px",
+  radius: "0px",
+};
+
+/** Where `main` begins and how wide it is, how wide the page is, and the
+ * width `main` is held to. */
+function mainOnThePage(page: Page) {
+  return page.getByRole("main").evaluate((main) => {
+    const box = main.getBoundingClientRect();
+    return {
+      left: box.left,
+      width: box.width,
+      page: document.documentElement.clientWidth,
+      held: getComputedStyle(main).maxWidth,
+    };
+  });
+}
+
+/**
+ * Every element of the page that is drawn and is neither a part of the
+ * letter nor around it, each by its tag and its classes: what a sheet of
+ * paper would hold beside the letter. An element is drawn when a browser
+ * gives it a box with a width and a height and does not hide it.
+ */
+function drawnBesideTheLetter(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const letter = document.querySelector(".inspection-letter");
+    if (letter === null) {
+      return ["no letter"];
+    }
+    const drawn: string[] = [];
+    for (const element of document.body.querySelectorAll("*")) {
+      if (letter.contains(element) || element.contains(letter)) {
+        continue;
+      }
+      const box = element.getBoundingClientRect();
+      if (
+        box.width > 0 &&
+        box.height > 0 &&
+        getComputedStyle(element).visibility !== "hidden"
+      ) {
+        const classes = element.getAttribute("class") ?? "";
+        drawn.push(
+          [element.tagName.toLowerCase(), ...classes.split(/\s+/)]
+            .filter((part) => part !== "")
+            .join("."),
+        );
+      }
+    }
+    return drawn;
+  });
+}
+
+// protects=criterion 24 of docs/specs/m4-7-1-inspections.md: a letter that is printed to be given to an owner holds the letter and its photograph and nothing else: no navigation, no header of the association, no tabs, no links of the page's views, no title and no button; the letter's words are the ones the screen shows, its photograph is there, and the sheet is no card and as wide as the paper;
+// fails_when=under print media, on the page of a letter, the side navigation, the header of the association, the tabs, the `nav` of the page, the page's title or the button Print is shown; any element beside the letter and what stands around it is drawn; a paragraph of the letter is hidden or reads otherwise than on the screen; the photograph is hidden or not decoded to 800 by 600; the sheet keeps its border, its ground, its shadow or its corners; or `main` does not begin at the paper's edge and fill its width; or, on a screen, one of those parts is missing, so that the test would hold nothing;
+// no_claim=Chromium only; print is checked by what a browser shows and computes under print media, not on paper: where a page of paper ends is not seen, and whether the photograph is kept whole on one page is the style sheet's test. One letter, of one sighting: the first notice of a violation that no test of this file changes, which `untouched` of `inspections-rows.ts` names from the world's files. It sends nothing.
+test("on paper a letter's page shows the letter and its photograph, and nothing else", async ({
+  page,
+}) => {
+  const sent = watchSent(page);
+  const { home, kind } = untouched().putRight;
+  await signIn(page, managerEmail());
+  const under = await associationPath(page);
+  const main = page.getByRole("main");
+
+  // The first notice of a violation the world's company wrote up, by the
+  // violation's row and the link of its notice.
+  await page.goto(`${under}/inspections/violations`);
+  await violationRow(page, home, kind)
+    .getByRole("link", { name: home.label, exact: true })
+    .click();
+  await paneOf(page)
+    .getByRole("link", { name: "Open letter", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`${under}/inspections/violations/[0-9a-f-]{36}/notices/1$`),
+  );
+  const letter = main.locator(".inspection-letter");
+  const paragraphs = letter.locator(".inspection-letter-text p");
+  const picture = letter.locator(".inspection-letter-picture img");
+  // The nine paragraphs of a first notice.
+  await expect(paragraphs).toHaveCount(9);
+  await expectDecoded(picture, "the letter's photograph on a screen");
+  const words = await paragraphs.allTextContents();
+
+  // What a screen shows beside the letter, part by part.
+  const beside = [
+    page.locator("header.app-header"),
+    page.locator("section.association-header"),
+    page.locator('nav[aria-label="Association"]'),
+    main.locator('nav[aria-label="Inspections"]'),
+    main.locator("h1"),
+    main.getByRole("button", { name: "Print", exact: true }),
+  ];
+  for (const part of beside) {
+    await expect(part).toHaveCount(1);
+    await expect(part).toBeVisible();
+  }
+  // On a screen the sheet is a card, and much is drawn beside it.
+  const onScreen = await sheetStyleOf(letter);
+  expect(onScreen.boxShadow).not.toBe("none");
+  expect(onScreen.borderTop).toBe("1px");
+  expect((await drawnBesideTheLetter(page)).length).toBeGreaterThan(10);
+
+  // On paper: none of those parts, no navigation, no heading and no
+  // button at all, and nothing drawn beside the letter.
+  await page.emulateMedia({ media: "print" });
+  for (const part of beside) {
+    await expect(part).toBeHidden();
+  }
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByRole("heading")).toHaveCount(0);
+  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("link")).toHaveCount(0);
+  expect(await drawnBesideTheLetter(page)).toEqual([]);
+
+  // The letter is there, word for word, and its photograph under it.
+  await expect(paragraphs).toHaveCount(9);
+  for (let place = 0; place < 9; place += 1) {
+    await expect(paragraphs.nth(place)).toBeVisible();
+  }
+  expect(await paragraphs.allTextContents()).toEqual(words);
+  await expect(picture).toBeVisible();
+  await expectDecoded(picture, "the letter's photograph on paper");
+  const [text, shown] = [
+    await letter.locator(".inspection-letter-text").boundingBox(),
+    await picture.boundingBox(),
+  ];
+  expect((text?.y ?? 0) + (text?.height ?? 0)).toBeLessThanOrEqual(
+    shown?.y ?? 0,
+  );
+  // The sheet is no card, and `main` is as wide as the paper.
+  expect(await sheetStyleOf(letter)).toEqual(NO_CARD);
+  const paper = await mainOnThePage(page);
+  expect(paper.held).toBe("none");
+  expect(paper.left).toBe(0);
+  expect(paper.width).toBe(paper.page);
+
+  // On a screen again, everything is back.
+  await page.emulateMedia({ media: "screen" });
+  for (const part of beside) {
+    await expect(part).toBeVisible();
+  }
 
   expect(sent).toEqual([]);
 });

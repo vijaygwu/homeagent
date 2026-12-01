@@ -39,8 +39,10 @@
 // 2 holds 4 photographs with a finding where the world's file has 2.
 //
 // Every other row of the two rounds is as the world's file has it. A
-// `zz-` file that reads this page reads a home and a violation that are
-// none of the four above: `untouched()` names them.
+// test that only reads this page reads a home and a violation that are
+// none of the four above, which `untouched()` names: the `zz-` files
+// that photograph the page and open it in a small window, and the test
+// of `inspections.spec.ts` that holds a letter's page under print media.
 //
 // What a scene shows is read here by this file's own rule, written out
 // again on purpose: an overgrown lawn, containers anywhere, and a vehicle
@@ -527,7 +529,7 @@ export function chooseRows(): ChosenRows {
 
 /**
  * Two homes the browser file does not change, each with its violation,
- * for a file that only reads: the second by label of the homes whose
+ * for a test that only reads: the second by label of the homes whose
  * condition is still there in round 2 with no finding of round 2, and the
  * second by label of the homes whose one condition is gone and whose
  * violation the world's file does not close. The first of each is the
