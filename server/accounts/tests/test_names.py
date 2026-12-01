@@ -1,8 +1,8 @@
 """The rules of a staff member's name, with no database (N1-2 of
 docs/specs/n1-names-and-records.md): one form and one fold, the two tuples
-held to the runners and to the migration's ten words, the migration's class
-of characters held to `accounts/names.py` character by character, and the
-bytes of the five files that are written in ASCII alone.
+held to the runners and to the migrations' eleven words, the migration's
+class of characters held to `accounts/names.py` character by character, and
+the bytes of the six files that are written in ASCII alone.
 
 This file is written in ASCII alone too: a character it needs is written
 as an escape, or worked out from its number. No test here asks for a
@@ -29,14 +29,18 @@ from accounts.names import (
     never_stored,
     shape_name,
 )
-from agents import close, invoice, questionnaire, report
+from agents import close, inspection, invoice, questionnaire, report
 
 SERVER = Path(__file__).resolve().parents[2]
 NAMES_MODULE = SERVER / "accounts" / "names.py"
 MIGRATION = SERVER / "accounts" / "migrations" / "0003_staff_name.py"
-# The five files that hold no byte above 127.
+# The migration that made the check on the folded column again, with the
+# fifth runner's name (docs/specs/m4-7-2-photograph-reading.md).
+FOLDED_MIGRATION = SERVER / "accounts" / "migrations" / "0004_inspection_agent_name.py"
+# The six files that hold no byte above 127.
 ASCII_FILES = (
     MIGRATION,
+    FOLDED_MIGRATION,
     NAMES_MODULE,
     SERVER / "accounts" / "tests" / "test_names.py",
     SERVER / "accounts" / "tests" / "test_staff_name.py",
@@ -345,16 +349,18 @@ def test_a_name_has_one_fold() -> None:
             assert fold_name(once) == once, hex(number)
 
 
-def test_the_two_tuples_and_the_migrations_ten_words() -> None:
+def test_the_two_tuples_and_the_migrations_eleven_words() -> None:
     """protects=N1-2: the words a name may not be are written once in the
     code and once in the database, and the two agree with each other and
-    with the four runners;
-    fails_when=`RUNNER_AGENT_NAMES` is not the four runners' `AGENT_NAME`,
+    with the five runners;
+    fails_when=`RUNNER_AGENT_NAMES` is not the five runners' `AGENT_NAME`,
     in the order of the cards; a word of `ACTOR_WORDS` is not its own fold,
     or the tuple is not the six words the pages and the log say of an actor
-    that is no named person; or the list of the migration's check on the
-    folded column is not `ACTOR_WORDS` and then the folds of
-    `RUNNER_AGENT_NAMES`;
+    that is no named person; or the list of the check on the folded column,
+    as the migration that made it last writes it, is not `ACTOR_WORDS` and
+    then the folds of `RUNNER_AGENT_NAMES`; or the list that migration puts
+    back when it is taken back, or the third migration's own, is not those
+    words less the fifth runner's;
     no_claim=the pages' words are held to `ACTOR_WORDS` by
     web/src/names.test.ts, which reads this module as text.
     """
@@ -363,6 +369,7 @@ def test_the_two_tuples_and_the_migrations_ten_words() -> None:
         questionnaire.AGENT_NAME,
         report.AGENT_NAME,
         close.AGENT_NAME,
+        inspection.AGENT_NAME,
     )
     assert ACTOR_WORDS == (
         "system",
@@ -378,16 +385,27 @@ def test_the_two_tuples_and_the_migrations_ten_words() -> None:
     # No runner's name folds to a word of an actor.
     assert not {fold_name(name) for name in RUNNER_AGENT_NAMES} & set(ACTOR_WORDS)
 
-    # The ten words of the migration, read from its text.
-    text = MIGRATION.read_text(encoding="ascii")
+    # The eleven words of the check as it stands, read from the text of the
+    # migration that made it again: its first list is the check it makes,
+    # and its second the check it puts back when it is taken back.
+    text = FOLDED_MIGRATION.read_text(encoding="ascii")
     lists = re.findall(r"name_folded NOT IN \(([^)]*)\)", text)
-    assert len(lists) == 1, lists
+    assert len(lists) == 2, lists
     words = re.findall(r"'([^']*)'", lists[0])
     assert words == [*ACTOR_WORDS, *(fold_name(name) for name in RUNNER_AGENT_NAMES)]
-    assert len(words) == 10
-    # Nothing but the quoted words, commas and white space stands in the
+    assert len(words) == 11
+    # The ten words of the third migration, read from its text, are those
+    # eleven less the fifth runner's name, and so is the list put back.
+    third = re.findall(
+        r"name_folded NOT IN \(([^)]*)\)", MIGRATION.read_text(encoding="ascii")
+    )
+    assert len(third) == 1, third
+    assert re.findall(r"'([^']*)'", third[0]) == words[:10]
+    assert re.findall(r"'([^']*)'", lists[1]) == words[:10]
+    # Nothing but the quoted words, commas and white space stands in a
     # list.
-    assert re.sub(r"'[^']*'|[,\s]", "", lists[0]) == ""
+    for held in (*lists, *third):
+        assert re.sub(r"'[^']*'|[,\s]", "", held) == ""
 
 
 def test_the_module_imports_nothing_of_the_project() -> None:
@@ -484,9 +502,9 @@ def test_the_five_files_are_written_in_ascii_alone() -> None:
     and typed, in the module, in the migration and in the tests of both: a
     character that is not drawn, or one that turns a line round, is never
     in a file as itself;
-    fails_when=one of the five files holds a byte above 127, as a character
+    fails_when=one of the six files holds a byte above 127, as a character
     of the migration's class written as itself and not as an escape;
-    no_claim=the five files by their paths; an escape is not held to name
+    no_claim=the six files by their paths; an escape is not held to name
     the character its comment says.
     """
     for path in ASCII_FILES:
