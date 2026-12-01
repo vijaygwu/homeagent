@@ -26,6 +26,15 @@ from agents.models import InboundEmail
 from agents.tests.support import Inbox
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, staff_actor
+from inspections.tests.support import (
+    LAWN,
+    added,
+    png,
+    record_finding,
+    record_rule,
+    start_round,
+    system,
+)
 from ledger.status import BILL_STATUS_SQL
 from ledger.tests.books import (
     Books,
@@ -159,6 +168,9 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
     `unreconciled`: a bank statement that is not reconciled.
     `ready`: its one bank account is reconciled, so January is ready.
     `closed`: January is closed and has no packet.
+
+    And in the fixture's first association, which is the admin's: one
+    violation that waits for a notice.
     """
     world = inbox.world
     admin = world.admin
@@ -180,6 +192,14 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
     reconciled_statement(admin, accounts["operating_cash"], "operating_cash")
     closed = new_books(admin)
     close(admin, closed.association_id, "2025-01")
+    # A violation that waits for a notice, in the fixture's first
+    # association: a lawn rule line, a round, a photograph of its home,
+    # which the system actor adds, and a finding on it.
+    record_rule(world, LAWN)
+    walked = start_round(world, "2025-02-12")
+    record_finding(
+        world, added(system(world), walked, world.company.unit_ids[0], png())
+    )
     return {
         "admins": admins.association_id,
         "managers": managers.association_id,
@@ -229,6 +249,8 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "bank_to_reconcile": 1,
         "month_to_close": 1,
         "packet_to_make": 1,
+        # The one violation of the fixture's first association.
+        "violation_to_notice": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
@@ -257,6 +279,8 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         # The one open bill of the admin's three, and the inbox's.
         "bill_to_approve": 2,
         "bill_to_pay": 2,
+        # The fixture's first association is the admin's.
+        "violation_to_notice": 1,
     }
     assert mine["unplaced"] == 4
     assert sum(mine["totals"].values()) == (
@@ -582,8 +606,9 @@ def test_an_item_holds_twelve_names_a_count_and_a_date_but_for_a_line(
     fails_when=an item of any kind holds another name than the twelve, as
     `invoice_number` or `amount_cents` sent as null; `count` is not 1 for a
     proposal, an email, a bank account, a month or a packet; a line of
-    bills has a date or another item has none; or for a kind that shows all
-    it has the counts of its items do not add up to the kind's count;
+    bills or of violations has a date or another item has none; or for a
+    kind that shows all it has the counts of its items do not add up to
+    the kind's count;
     no_claim=one company with an item of every kind, each kind showing all
     it has.
     """
@@ -596,7 +621,7 @@ def test_an_item_holds_twelve_names_a_count_and_a_date_but_for_a_line(
         assert kind["items"], kind["kind"]
         for entry in kind["items"]:
             assert set(entry) == ITEM_NAMES, (kind["kind"], set(entry))
-            if kind["kind"] in BILL_KINDS:
+            if kind["kind"] in (*BILL_KINDS, "violation_to_notice"):
                 assert entry["date"] is None, entry
                 assert entry["title"] is None, entry
             else:

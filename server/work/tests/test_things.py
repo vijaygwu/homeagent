@@ -51,6 +51,14 @@ from conftest import (
     executed,
     run_command,
 )
+from inspections.tests.support import (
+    LAWN,
+    add_photograph,
+    png,
+    record_finding,
+    record_rule,
+    start_round,
+)
 from ledger.models import JournalLine, VendorPayment
 from ledger.tests.banking import statement_payload
 from ledger.tests.books import books_of, new_books
@@ -239,9 +247,10 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     office = build_office(world, name="Thing Office")
     desk = build_close_desk(world, name="Thing Close Desk")
     # Work of every other kind: an open bill and an approved one, a month
-    # that is ready to close, and, with the desk's two statements that are
-    # not reconciled, the office's closed January that has no packet and
-    # the fixture's email, an item of each of the six.
+    # that is ready to close, a violation that waits for a notice, and,
+    # with the desk's two statements that are not reconciled, the office's
+    # closed January that has no packet and the fixture's email, an item
+    # of each of the seven.
     billed = new_books(admin, operating=100_000)
     new_bill(admin, billed, company.vendor_id, 1_100, "2025-03-10")
     approve(
@@ -251,6 +260,18 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     )
     _, ready = banked_books(world, "operating_cash")
     reconciled_statement(admin, ready["operating_cash"], "operating_cash")
+    # The violation, in the fixture's first association: a lawn rule line,
+    # a round, a photograph of its home, which the system actor adds, and
+    # a finding on it.
+    record_rule(world, LAWN)
+    pictured = add_photograph(
+        Actor.system(company.id),
+        start_round(world, "2025-02-12"),
+        company.unit_ids[0],
+        png(),
+    )
+    assert pictured.outcome == "executed" and pictured.result is not None
+    record_finding(world, UUID(pictured.result["photograph_id"]))
     # A second vendor with an address, made after the inbox's: the newest
     # vendor with an address is never the one the first email is from.
     executed(
@@ -423,6 +444,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
         "day": None,
         "period": None,
         "version": None,
+        "rule_kind": None,
         "target": {
             "page": "questionnaire",
             "association_id": None,
@@ -433,6 +455,9 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "email_id": None,
             "vendor_id": None,
             "document_id": None,
+            "round_id": None,
+            "photograph_id": None,
+            "violation_id": None,
         },
     }
     assert shown[5]["thing"] == {
@@ -446,6 +471,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
         "day": "2025-01-31",
         "period": None,
         "version": None,
+        "rule_kind": None,
         "target": {
             "page": "bank",
             "association_id": str(desk.association_id),
@@ -456,10 +482,13 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
             "email_id": None,
             "vendor_id": None,
             "document_id": None,
+            "round_id": None,
+            "photograph_id": None,
+            "violation_id": None,
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
-    # An item of every other kind has no thing, and each of the six kinds
+    # An item of every other kind has no thing, and each of the seven kinds
     # has an item here.
     for kind in body["kinds"]:
         if kind["kind"] != "proposal":
@@ -1181,6 +1210,132 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         target=thing_target("document", association_id=court, document_id=document_id),
     )
 
+    # --- The inspections of Things Court ------------------------------------------
+    # A rule line for the lawn, which cites the one section of that
+    # declaration: the kind, the document's title, and the association's
+    # rule lines as the target.
+    did(
+        "record_inspection_rule",
+        {
+            "association_id": court,
+            "kind": "lawn",
+            "document_id": document_id,
+            "section_number": "1",
+            "pickup_weekday": None,
+            "in_force": True,
+        },
+    )
+    expected["record_inspection_rule"] = thing(
+        "inspection_rule",
+        name="Declaration of Things Court",
+        rule_kind="lawn",
+        target=thing_target("inspections", association_id=court),
+    )
+    walked = did(
+        "start_inspection_round", {"association_id": court, "walked_on": "2025-02-12"}
+    )["round_id"]
+    # The day walked, and the round itself.
+    expected["start_inspection_round"] = thing(
+        "inspection_round",
+        day="2025-02-12",
+        target=thing_target("inspections", association_id=court, round_id=walked),
+    )
+    # A photograph of T-7. Its bytes come beside the call and are in no
+    # payload, so the call is made by the inspections' own helper and not
+    # by `did`, as the system actor, which alone adds a file the company
+    # does not hold.
+    pictured = add_photograph(system, walked, unit_id, png(tail=b"Things, February"))
+    assert pictured.outcome == "executed", pictured
+    assert pictured.audit_id is not None and pictured.result is not None
+    assert "add_inspection_photograph" not in ids
+    ids["add_inspection_photograph"] = str(pictured.audit_id)
+    photograph_id = pictured.result["photograph_id"]
+    # The home, the round's day, and the photograph in its round.
+    expected["add_inspection_photograph"] = thing(
+        "inspection_photograph",
+        home="T-7",
+        day="2025-02-12",
+        target=thing_target(
+            "inspections",
+            association_id=court,
+            round_id=walked,
+            photograph_id=photograph_id,
+        ),
+    )
+    violation_id = did(
+        "record_inspection_finding",
+        {
+            "photograph_id": photograph_id,
+            "kind": "lawn",
+            "observation": "The front lawn has not been mowed.",
+        },
+    )["violation_id"]
+    of_violation = thing_target(
+        "inspections", association_id=court, violation_id=violation_id
+    )
+    # The kind, the home, the round's day, and the violation it opened.
+    expected["record_inspection_finding"] = thing(
+        "violation",
+        rule_kind="lawn",
+        home="T-7",
+        day="2025-02-12",
+        target=of_violation,
+    )
+    # A notice, made by the system actor, which is held to no draft: the
+    # notice's own day.
+    did(
+        "make_violation_notice",
+        {
+            "violation_id": violation_id,
+            "notice_date": "2025-02-14",
+            "cure_by": "2025-02-28",
+        },
+        system,
+    )
+    expected["make_violation_notice"] = thing(
+        "violation",
+        rule_kind="lawn",
+        home="T-7",
+        day="2025-02-14",
+        target=of_violation,
+    )
+    # A round of March, with a photograph that shows the lawn put right
+    # and one added by mistake. The closing names the violation and no
+    # day, and the withdrawal the home and its round's day and no target.
+    later = executed(
+        "start_inspection_round",
+        {"association_id": court, "walked_on": "2025-03-12"},
+        admin,
+    )["round_id"]
+    put_right = add_photograph(system, later, unit_id, png(tail=b"Things, March"))
+    mistaken = add_photograph(system, later, unit_id, png(tail=b"Things, a mistake"))
+    for outcome in (put_right, mistaken):
+        assert outcome.outcome == "executed", outcome
+    assert put_right.result is not None and mistaken.result is not None
+    did(
+        "close_violation",
+        {
+            "violation_id": violation_id,
+            "reason": "cured",
+            "photograph_id": put_right.result["photograph_id"],
+            "note": "",
+        },
+    )
+    expected["close_violation"] = thing(
+        "violation", rule_kind="lawn", home="T-7", target=of_violation
+    )
+    did(
+        "withdraw_inspection_photograph",
+        {
+            "photograph_id": mistaken.result["photograph_id"],
+            "why": "Added to the wrong round.",
+        },
+        system,
+    )
+    expected["withdraw_inspection_photograph"] = thing(
+        "inspection_photograph", home="T-7", day="2025-03-12"
+    )
+
     # --- The bank and the close, at the desk -------------------------------------
     # The desk's January: the check of 125.00 the bank shows on the 24th is
     # matched by hand to the payment's line of the books, the rest by rule,
@@ -1611,7 +1766,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The fifteen kinds, each held by an entry here.
+    # The nineteen kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -1628,6 +1783,10 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "entry",
         "transfer",
         "command",
+        "inspection_rule",
+        "inspection_round",
+        "inspection_photograph",
+        "violation",
     }
 
     # The entry the approval wrote for the stored command has no key: it

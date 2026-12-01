@@ -92,6 +92,11 @@ KINDS = (
     "entry",
     "transfer",
     "command",
+    # The four the inspections added (docs/specs/m4-7-1-inspections.md).
+    "inspection_rule",
+    "inspection_round",
+    "inspection_photograph",
+    "violation",
 )
 PAGES = (
     "bank",
@@ -103,6 +108,8 @@ PAGES = (
     "invoices",
     "vendor",
     "document",
+    # The one the inspections added.
+    "inspections",
 )
 
 
@@ -212,7 +219,7 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
     a rule of the four is the rule of the command its entry reads as,
     which names another id; the kinds, the pages or the names of a thing
     or of a target are others than the fifteen, the nine, the eleven and
-    the nine written out here;
+    the nine written out here, with what the inspections added to each;
     no_claim=the table and the types are read, and no call is made: what a
     rule gives is in the tests below and in the test of every command's
     thing. That the table holds every registered command is that test
@@ -245,6 +252,7 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
         "day",
         "period",
         "version",
+        "rule_kind",
         "target",
     ]
     assert list(things.ThingTargetOut.model_fields) == [
@@ -257,6 +265,9 @@ def test_the_table_holds_the_four_commands_and_no_new_kind() -> None:
         "email_id",
         "vendor_id",
         "document_id",
+        "round_id",
+        "photograph_id",
+        "violation_id",
     ]
 
 
@@ -298,6 +309,7 @@ def test_an_entry_of_each_of_the_four_names_its_thing(world: World) -> None:
         "day": None,
         "period": "2025-01",
         "version": None,
+        "rule_kind": None,
         "target": {
             "page": "bank",
             "association_id": str(company.association_ids[1]),
@@ -308,6 +320,9 @@ def test_an_entry_of_each_of_the_four_names_its_thing(world: World) -> None:
             "email_id": None,
             "vendor_id": None,
             "document_id": None,
+            "round_id": None,
+            "photograph_id": None,
+            "violation_id": None,
         },
     }
 

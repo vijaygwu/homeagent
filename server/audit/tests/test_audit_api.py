@@ -181,6 +181,7 @@ def test_audit_list_is_scoped_to_the_company_and_newest_first(
             "day": None,
             "period": None,
             "version": None,
+            "rule_kind": None,
             "target": None,
         },
     }
