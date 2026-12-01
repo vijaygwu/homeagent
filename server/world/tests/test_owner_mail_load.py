@@ -630,12 +630,14 @@ def test_load_owner_emails_stops_at_a_call_that_is_refused_otherwise(
 
 
 @pytest.mark.django_db
-def test_a_reply_refused_for_anything_but_a_finished_email_stops_the_load(
+def test_a_reply_refused_for_another_reason_stops_the_load(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """protects=only three endings of a call are no failure of a load,
-    `duplicate`, `already_finished` and `key_reuse_mismatch`: a reply the
-    command refuses for any other reason is not passed over in silence;
+    """protects=only four endings of a call are no failure of a load,
+    `duplicate`, `already_finished`, `key_reuse_mismatch` and, of a reply
+    whose section an amendment replaced after the load looked,
+    `replaced_source`: a reply the command refuses for any other reason is
+    not passed over in silence;
     fails_when=a load whose reply is refused as `another_letter` exits 0,
     names the line as passed over, writes a report or goes on to the
     next line;
