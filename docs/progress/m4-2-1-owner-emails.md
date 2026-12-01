@@ -48,6 +48,8 @@ One place is left that says what is no longer so, and the builder did not change
 
 3. **The spec names no test for "sent to no model and to no other service", nor for "the product sends nothing" on the server's side.** The page's sentence is held by a page test. For the server the builder added `server/correspondence/tests/test_sends_nothing.py`, which reads the imports of every file of the app that is no test and no migration: none imports a module that sends something out of the process or asks a model, of a list written out there (`anthropic`, `smtplib`, `requests`, `django.core.mail`, the agents' runners and their model modules among them), and the one thing taken from the model client's module is `sender_address`, in `sender.py` alone. Two breaks in a copy, one at a time, each caught: `import smtplib` in `letter.py`, and `sender_address` imported by `rules.py` as well. Its limit is its own to say: it reads imports and follows none, so a helper of another app that came to send would not be seen, and a library that is not on its list is not held. The loader of the world's file is not a file of the app and is not read by that test. The builder read its imports: the standard library, Django's transaction, the staff's model, the action layer's actor and `execute`, `agents/papers.py`, the app's models and its letter, the fence's `set_company` and the world's own modules, and nothing that sends.
 
+4. **The builder changed a reading's docstring and did not write the generated files again; the gate's own check said so.** When the list stopped reading an email's text (`f96105c`), a sentence was added to the docstring of `list_owner_emails`. An endpoint's docstring is its operation's description in `web/openapi.json` and in `web/src/api/schema.d.ts`, and the two had been written by `make types` before that sentence. The first run of `make check` in its own order ended in 7 seconds at its second step, `git diff --exit-code` of the two files, with exit 2: one description differed in each, and no type. `make types` had written both as the gate's first step; the builder committed what it wrote (`4ac4767`) and started the gate again. The job's rule 17 says to run `make types` and commit what it wrote before a gate; the builder had run it, and then changed the docstring. Nothing else of the schema had moved: the founder's decisions changed a migration, a loader, comments and tests, and none of them a reading or a payload.
+
 ## Where a brief could not be done as written, and what stands in its place
 
 These are the builder's briefs to its parts, not the spec.
@@ -152,7 +154,103 @@ The builder wrote the production code of the server in its own session: the app,
 
 ## Edits to existing tests
 
-(Filled as the build goes.)
+No existing test was skipped or deleted, no assertion was taken out or made looser, and no check was silenced. The builder read every line the parts removed or replaced in an existing test, in the diff, before it was committed. Lines are as the files have them at the head: they are the parts' own, written as each part ended, and the builder held 23 of them, across the tables, to the files at the head, where each stood as written; it did not hold every one. The first table holds counts and exact lists that moved only because of what this piece adds. The second holds every edit that goes beyond a count or a list, each with why nothing is lost. The third holds the seven edits the founder's session asked for.
+
+### 1. A count or an exact list
+
+| File | Lines | Was, and is | Why |
+|---|---|---|---|
+| `server/tenancy/tests/test_fence.py` | 214-221 | `FENCED_TABLES` gains `owner_email`, `owner_reply` and `owner_email_handling`, each `("company_id", 0)` | three tables; the fixture gains no row |
+| `server/tenancy/tests/test_fence.py` | 402-414 | `SAME_COMPANY_REFERENCES` gains the seven references of the two tables that name a row | three tables |
+| `server/ledger/tests/test_registry.py` | 137, 151 | "the ten command packages" is "eleven"; the tuple gains `"correspondence.commands."` | the app's commands |
+| `server/signoffs/tests/test_things.py` | 100-101, 115-116, 226-227 | `KINDS` and `PAGES` each gain `"owner_email"` last, and the docstring's words say so | a thing's kind and its page |
+| `server/signoffs/tests/test_does_not_block.py` | 160-161, 179 | the kinds of work written out gain `"owner_email"` last, and the docstring's words say so | a kind of work |
+| `server/world/tests/test_inspection_cases.py` | 1463 | `len(offsets) == 9` is `== 10` | one more stream's offset in `server/world/params.py` |
+| `server/work/tests/support.py` | 26, 38, 58 | `KINDS` gains `"owner_email"` last; "nine" is "ten" in a comment and a docstring | a kind of work; 47 tests read this list |
+| `server/work/tests/test_due_first.py` | 400, 450, 461-466 | the set of the shell's keys gains `"owner_emails"`; "three counts" is "four" in a docstring and a comment | the shell's fourth count |
+| `server/work/tests/test_photographs_line.py` | 91, 102, 331 | `NINE_KINDS` gains `"owner_email"` last, under its old name; `len(get_args(work_api.TargetPage)) == 10` is `== 11`; "nine" is "ten" in a comment | a kind of work; a target's page |
+| `server/work/tests/test_things.py` | 518, 1899, 1920 | the set of a thing's kinds gains `"owner_email"`; "eight" is "nine" and "nineteen" is "twenty" in two comments | a kind of work; a thing's kind |
+| `server/work/tests/test_totals_and_lines.py` | 279-280, 284, 288, 312, 314, 324 | three written-out totals gain `"owner_email": 1`; `of_none` gains it; `unplaced` is 5 where it was 4, twice | the one owner's email the test now makes (second table) |
+| `server/work/tests/test_violations_line.py` | 57, 68, 241, 270 | `NINE_KINDS` gains `"owner_email"` last; the tuple held against `TargetPage` gains `"owner_email"`; "nine" is "ten" in a comment and a docstring | a kind of work; a target's page |
+| `server/work/tests/test_waiting.py` | 1, 4, 58, 62, 178-179, 182, 198, 208, 229-234, 238-243, 247-252, 281-286, 312-317, 328-333, 339-344, 402, 445, 448, 478, 481 | the set of keys gains `"owner_emails"`; seven written-out answers gain `"owner_emails": 0`; `len(counts) == 9` is `== 10`; `- 1 + 2` is `- 1 + 3`, twice; "three" is "four", "nine" is "ten" and "two lists" is "three" in docstrings and comments | the shell's fourth count; a kind of work; the count asks one list more |
+| `server/world/tests/test_load_demo.py` | 65, 103, 215-216, 428, 529, 943-944, 974, 977, 1020, 1022, 1024, 1034, 1040, 1046, 1052-1053, 1090, 1127, 1159-1160, 1213 | `STEPS = 69` is 71; the lists of the steps, of those that write a report, of the reports removed between runs and of the steps' names gain the two; "of 69" is "of 71" in the lines `load_demo` prints; the values of `--steps` gain 71, the refused one is 72 where it was 70, and the steps a failure is tried at gain 70 and 71 | two steps of the demo |
+| `server/world/tests/test_vendor_records_demo.py` | 50, 153, 230-239, 242, 253, 256-257 | `ALL = 69` is 71; 8 lines after the piece's own are 10; the sum of entries gains `OWNER_EMAILS`; a slice from the end moves by two; the list of printed lines gains the two steps | two steps of the demo |
+| `server/world/tests/test_staff_names_demo.py` | 51, 157, 237-239, 241 | the same: 71, 5 is 7, the sum, the slice | two steps of the demo |
+| `server/world/tests/test_demo_year_and_packet.py` | 78, 315 | 71; the sum gains `OWNER_EMAILS` | two steps of the demo |
+| `server/world/tests/test_inspections_demo.py` | 76, 126, 138, 165, 293, 397-410, 415, 421-426, 674 | 71, also in a pattern; the reports and the steps that executed nothing gain the load's; 1 is 3; the printed lines and the counter of commands gain the two steps; `len(EXECUTED_NOTHING) == 20` is 21 | two steps of the demo |
+| `server/agents/tests/test_lender_demo.py` | 70, 383, 394, 397, 413-415 | 71; the sum; two slices move by two; the printed lines gain the two steps | two steps of the demo |
+| `server/agents/tests/test_return_by_demo.py` | 60, 184, 266-268, 270, 273-274 | 71; 7 is 9; the sum, twice; a place from the end moves by two | two steps of the demo |
+| `server/agents/tests/test_report_demo.py` | 60, 297, 308, 318, 332-334, 491 | 71; the sum, twice; two slices move by two; the printed lines gain the two steps | two steps of the demo |
+| `server/agents/tests/test_close_demo.py` | 69, 218-228, 231, 237, 248, 251-252 | 71; the sum; two slices move by two; the printed lines gain the two steps | two steps of the demo |
+| `server/agents/tests/test_runs_demo.py` | 50 | 71 | two steps of the demo |
+| `server/agents/tests/test_photograph_readings_demo.py` | 83, 571-575, 666-677, 680, 770 | 71; the steps after the 68 gain the two; `MATCHINGS + READINGS == 146` and `gained(ran) == 146` are `MATCHINGS + READINGS + OWNER_EMAILS == 167` and `== 167`, with `READINGS == 118` as it was; the last printed lines are four where they were two; two counters of commands gain the piece's | two steps of the demo |
+| `server/signoffs/tests/test_demo.py` | 63, 329, 413, 416, 422, 567, 593, 627 | 71; 3 is 5; the sum, five times; a slice moves by two | two steps of the demo |
+| `web/src/inboxFiles.test.ts` | 104-115, 119 | the last eight lines of `make check` are ten, with the script and this piece's browser run before the inbox's; four runs are five | the end of the gate |
+| `web/src/closeDeskFiles.test.ts` | 79-90, 92 | the same | the end of the gate |
+| `web/src/inspectionFiles.test.ts` | 135-146, 151 | the same; the file's own run is still the third | the end of the gate |
+| `web/src/commands.test.ts` | 132-139, 232, 317-321, 380, 416, 444, 475-477 | the table gains the three commands' rows; 66 is 69; 70 is 73, four times; 140 is 146 | three commands and their six phrases |
+| `web/src/work.test.ts` | 71-78, 84, 228 | the table gains `owner_email`; "nine" is "ten" in a title; the pages gain `owner_email` | a kind of work; a target's page |
+| `web/src/states.test.ts` | 200-206, 240, 651, 802 | the table gains `ownerEmail`; 71 is 74, twice; the keys gain `ownerEmail` | three states |
+| `web/src/words.test.tsx` | 119, 207, 261, 320, 349, 365, 523-531 | 70 is 73, three times; 140 is 146, twice; `8 + 71 + 1` is `8 + 74 + 1`; the record of work gains `owner_email` | three commands, three states, a kind of work |
+| `web/src/stubFetch.test.tsx` | 18, 26, 35 | two exact answers gain `owner_emails: 0`; "three zeros" is "four" in a title | the shell's fourth count |
+| `web/src/test/helpers.tsx` | 85-90 | the count `stubFetch` answers gains `owner_emails: 0` | the shell's fourth count |
+| `web/src/pages/Work.test.tsx` | 584, 655, 668, 787, 803 | two lists gain `owner_email`; 9 is 10; "ten/nine" is "eleven/ten" in a title; "nine links" is "ten" in a comment | a kind of work; a place of the navigation |
+| `web/src/pages/Today.test.tsx` | 418, 420, 439 | the links gain "Owner emails"; "nine links" is "ten" in two comments | a place of the navigation |
+| `web/src/pages/AgentRuns.test.tsx` | 585, 609 | 9 is 10; "nine links" is "ten" in a comment | a place of the navigation |
+| `web/src/App.test.tsx` | 172 | "nine links" is "ten" in a comment | a place of the navigation |
+| `web/src/shell/Shell.test.tsx` | 72, 167-170, 284, 521, 1019, 1027, 1120, 1193, 1558-1608 | the links gain the seventh; the routes gain two; 10 drawings are 11; 30 routes are 32; 9 links are 10; two lists of counts and a loop of places gain Owner emails; Staff is `links[9]` where it was `links[8]`, and "the other eight places" are nine; "ninth" is "tenth" in a title | a place of the navigation; two routes |
+| `web/e2e/zz-work.spec.ts` | 310, 311, 313, 333, 335 | `toHaveCount(9)` is 10; "nine" is "ten" in comments and in the test's title | a place of the navigation |
+| `web/e2e/zz-navigation.spec.ts` | 30 | "nine" is "ten" in a comment | a place of the navigation |
+| `web/e2e/zz-rows.spec.ts` | 540, 548 | the links' names gain "Owner emails"; "nine" is "ten" in a comment | a place of the navigation |
+| `web/e2e/zz-names-and-records.spec.ts` | 335, 336, 371, 372, 374, 375, 378, 1077, 1078, 1095 | `toHaveCount(9)` is 10; Staff is `nth(9)` and the Audit log `nth(8)`; "ninth" is "tenth" in comments | a place of the navigation |
+| `web/e2e/zz-small-window.spec.ts` | 30, 48, 62 | the names written out gain "Owner emails"; "nine" is "ten" in comments | a place of the navigation |
+
+`web/src/styles.css`, line 5290, is no test: its comment's "nine links" is "ten".
+
+### 2. Edits that go beyond a count or a list
+
+| File | Lines | What | Why nothing is lost |
+|---|---|---|---|
+| `server/actions/tests/test_api.py`; `server/ledger/tests/test_registry.py`; `server/packets/tests/test_commands.py`; `server/inspections/tests/test_cross_company.py` | 19 and 176; 18 and 511; 33 and 1434; 31 and 318 | each imports this app's `one_of_each` and calls it once, beside the inspections' own, for the company the test asks a row of every fenced table of | the spec's row "Existing tests" names it: "A test that asks a row of every fenced table gains this app's `one_of_each`". The spec's section "Fixture" names one such test; the code has four |
+| `server/work/tests/test_photographs_line.py` | 318, with the docstring at 304-309 | `KINDS[-1] == KIND` is `KINDS[8] == KIND` | the kind is still held to its place, the ninth, and to its constant; the line before holds the whole list of ten, and `LINE_KINDS[-1] == KIND` is as it was. The piece before did the same for `violation_to_notice` |
+| `server/work/tests/test_inspection_things.py` | 304, 305, with the docstring at 281-285 | `ThingKind[-4:]` is `[15:19]` and `ThingPage[-1]` is `[9]` | the four kinds and the page are held to the places they had and have; a kind put before or among them still fails |
+| `server/work/tests/test_violations_line.py` | 237-239 | words of a docstring: "and the owners' emails" came after it too | no assertion there is about the last place |
+| `server/work/tests/test_totals_and_lines.py` | 213-225, with the docstring at 162-166 | `_work_of_every_kind` takes one owner's email in, as the admin | four tests hold that every kind has an item; the spec's section "Work" has the test of the board's totals gain the kind. The piece before added its photograph there the same way |
+| `server/work/tests/test_things.py` | 289-301, with the comment at 256-259 | the set-up of `test_a_proposal_says_what_it_is_about` takes one owner's email in | the test asserts that every kind but `proposal` has an item with no thing |
+| `server/work/tests/test_things.py` | 1825-1887 | an entry of each of the three commands in `test_an_entry_of_every_command_names_what_the_table_states`, with its row of the table | the test holds that every command of `RULES` has an entry; the reply's digest is read from the letter's reading, and the setting aside has an email of its own, since an email is finished once |
+| `server/work/tests/test_waiting.py` | 51, 187 | `_of_the_pages` reads the fourth count from the list under `status=waiting`, as it reads its two neighbours | the test compares whole dictionaries; the count is read from its page and not written as a 0 |
+| `server/world/tests/test_load_demo.py` | 52, 76, 333-340, 349, 571-572 | the stub of the 71st step writes its report, as the stubs of the 61st, 64th and 68th do, and the older report is removed for it in the test of an older run | the 71st step writes a report that `load_demo` reads under `--expect-replay`; without the stub every test under that flag would stop at it |
+| `server/world/tests/test_load_demo.py` | 953-954 | `len(lines[INSPECTION_STEPS:]) == 1` is two assertions: one step from the inspections' to the readings', and two after it | the one step is still held to one |
+| `server/agents/tests/test_photograph_readings_demo.py` | 589-598 | `last = demo.DEMO_STEPS[-1]` is `the_step = demo.DEMO_STEPS[BEFORE]`, with one assertion more, that it is the seed, and the three assertions that were there | the step is held where it stands, with all that was held of it |
+| `server/world/tests/test_inspections_demo.py` | 599 | the test's name holds 71 where it held 69 | the number is the count of the steps; the piece before moved it from 68 |
+| `server/world/tests/test_inspections_demo.py`; `server/agents/tests/test_photograph_readings_demo.py` | 112-121, 393-394, 428; 102-111, 683 | constants `OWNER_EMAILS_BY_COMMAND` and `OWNER_EMAILS`, and assertions that hold them to each other and to the sums written out | what the counters and the sums above gain, written out |
+| eight files of the demo's tests | `test_vendor_records_demo.py` 67-71; `test_staff_names_demo.py` 65-69; `test_demo_year_and_packet.py` 100-104; `test_lender_demo.py` 103-107; `test_return_by_demo.py` 90-94; `test_report_demo.py` 82-86; `test_close_demo.py` 93-97; `signoffs/tests/test_demo.py` 97-101 | a constant `OWNER_EMAILS = 16 + 4 + 1` | what the sums above gain, as `INSPECTIONS` and `READINGS` are written |
+| `web/src/shell/Shell.test.tsx` | 623-687, 1656-1726 | fourteen positions in a row laid out by the test, of links 100 wide with 4 between them: the row is 1,044 wide where it was 940, and opens at 574 on the Audit log and at 678 on Staff where it opened at 470 and 574; two titles and the comments say ten | each moved by 104, one link with its room, where its link stands after the seventh place; the position of a link before it, 262, is as it was. The builder worked each out again |
+| `web/src/shell/Shell.test.tsx` | 1729 on | a new test: the seventh link, its address, its mark and its count | new |
+| `web/e2e/zz-navigation.spec.ts` | 39 | the list of the places gains a row, the label, the address and the page's title of Owner emails | the list of the ten labels fails without it; the file's walk then follows the link as it follows the other nine |
+
+Comments and docstrings of the demo's twelve test files that list the steps or count them were brought with their numbers: "the list's last step" is "the list's 69th step" where the agent's reading is meant, "another number of steps than 69" is 71, and "the twenty steps that write a report" are twenty-one.
+
+Two edits a part made were taken back by the builder and are in no table: "The five browser files brought to ten links".
+
+### 3. By the founder's sixth decision
+
+| File | Line | Was | Is |
+|---|---|---|---|
+| `scripts/check_photograph_readings.sh` | 35 | "The same command is the last step" | "The same command is the 69th step" |
+| `server/agents/tests/test_photograph_readings_demo.py` | 546 | `def test_the_step_is_the_demos_last` | `def test_the_step_is_the_demos_69th` |
+| `server/world/tests/test_vendor_records_demo.py` | 131 | the old name, cited | the new name |
+| `server/world/tests/test_staff_names_demo.py` | 141 | the old name, cited | the new name |
+| `server/world/tests/test_inspections_demo.py` | 277 | the old name, cited | the new name |
+| `server/agents/tests/test_return_by_demo.py` | 171 | the old name, cited | the new name |
+| `server/signoffs/tests/test_demo.py` | 312 | the old name, cited | the new name |
+
+### Left as they are, and what they now say
+
+- `server/correspondence/tests/test_refusals.py`, line 145: "Stops, first".
+- `server/agents/tests/test_lender_demo.py`, lines 214, 239 and 509, say "the list's last step" of the demo's 62nd, the questionnaire with a return-by day. It was not the last before this piece either.
+- `server/work/tests/test_waiting.py`, lines 4-8 and 195-197: the docstrings say four numbers and name three of the links. `server/work/tests/test_photographs_line.py`, line 329: the comment "no page is added" stands above `== 11`; it is true of the photographs' kind.
+- The constant's name `NINE_KINDS`, in two files of `server/work/tests/`, holds ten names.
 
 ## The acceptance criteria, each with its test
 
