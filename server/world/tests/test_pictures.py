@@ -342,6 +342,87 @@ def test_the_same_scene_gives_the_same_bytes_in_every_process() -> None:
     assert len(set(here.values())) == len(SAMPLES)
 
 
+# Three scenes, each with the SHA-256 of its picture, pinned once the
+# founder had agreed to the drawings. Each digest is that of the sample of
+# its scene which the founder's session looked at, as `make picture-samples`
+# wrote it at commit 1d403e7: `01-clean.png`,
+# `24-dusk-boat-beside-garage.png` and `33-everything.png`. The scenes are
+# written out here and not taken from the samples, so that a sample that is
+# renamed or changed moves no pin.
+PINNED_SCENES = (
+    (
+        Scene(
+            drawing=1,
+            number="0616",
+            house=(0, 0, 0),
+            light="day",
+            lawn="kept",
+            containers="none",
+            vehicles=(),
+            covered=False,
+            sign="",
+            garden=0,
+        ),
+        "0014f99c77eb7dcf060c378b2d914a81303b655300978b90a0f6a3fde91584c7",
+    ),
+    (
+        Scene(
+            drawing=1,
+            number="6628",
+            house=(1, 0, 2),
+            light="dusk",
+            lawn="kept",
+            containers="beside_garage",
+            vehicles=("boat",),
+            covered=False,
+            sign="",
+            garden=2,
+        ),
+        "43feec27479968a72f7d22c9a2f285427b6a62a2c76ead73a2fd52e1d895dcff",
+    ),
+    (
+        Scene(
+            drawing=1,
+            number="90817",
+            house=(3, 5, 3),
+            light="dusk",
+            lawn="overgrown",
+            containers="bags",
+            vehicles=(
+                "car_on_driveway",
+                "car_on_lawn",
+                "car_across_walk",
+                "trailer",
+                "boat",
+            ),
+            covered=False,
+            sign="GARAGE SALE 8 TO 4",
+            garden=2,
+        ),
+        "ddd38f58b145301deb24416866fd4b0c94e88073a10af0769439d181c9b0c3c3",
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("scene", "digest"),
+    PINNED_SCENES,
+    ids=("clean by day", "at dusk with a boat and bins", "everything at once"),
+)
+def test_the_digests_of_three_scenes_are_pinned(scene: Scene, digest: str) -> None:
+    """protects=what drawing 1 draws is never changed: a copy that holds
+    its pictures can be loaded again, and the world's file, which names
+    every picture by its SHA-256, stays the pinned one;
+    fails_when=one of three scenes written out here, a clean home by day,
+    a home at dusk with a boat and bins beside its garage, and a home with
+    everything at once and a sign, is drawn to other bytes than the sample
+    the founder's session looked at;
+    no_claim=three scenes of the many: the 200 pictures of the world's file
+    are held by that file's own hash, and every other scene by nothing.
+    """
+    assert hashlib.sha256(draw(scene)).hexdigest() == digest
+
+
 def test_draw_remembers_what_it_drew(monkeypatch: pytest.MonkeyPatch) -> None:
     """protects=a process that needs a picture twice, a load after a build,
     draws it once;

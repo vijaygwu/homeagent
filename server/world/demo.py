@@ -5,7 +5,8 @@ board reports, then a month of a third association that waits at the close
 desk, then what is on file for every vendor, then one lender questionnaire
 with a return-by day and a contact, then the names of its staff, then a
 packet recorded as given and ratified and a reconciliation as reviewed,
-and how a load on a new disk finds its company again.
+then the inspections of one association with a rule line for each, and
+how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -54,6 +55,15 @@ board, by email, and its review as ratified, each on the UTC day the
 packet was made; and the reconciliation of its operating account for
 February is recorded as reviewed. The reserve account's is left with no
 review. Nothing is sent to anyone, and neither posts into any books.
+And after them the two commands of scripts/check_inspections.sh
+(docs/specs/m4-7-1-inspections.md): the world's inspections are written
+beside the world, which fails unless the file is the pinned one, and each
+line is recorded as the system actor: a rule line of each kind for every
+association, and for the first association two rounds of a hundred drawn
+photographs each, sixteen findings, fourteen violations, fifteen notices
+and two closings. Every picture is a drawing made by this project's code,
+drawn as its command is carried out; the letters are made and nothing is
+sent to anyone.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -64,9 +74,11 @@ closed month.
 that holds the demo they load nothing: every command of the loader, the
 replays, the adoptions of the budgets, the opening and the closing of the
 year, the making of the packet, the recording of the documents and of the
-vendors' records, the setting of the staff's names and the taking in of
-the questionnaires is a replay, whatever a visitor has recorded for a
-vendor or called a staff member since, and a packet that has a delivery
+vendors' records, the setting of the staff's names, the recording of the
+inspections and the taking in of the questionnaires is a replay, whatever
+a visitor has recorded for a vendor, called a staff member, or found,
+written or closed at a home since, and no picture is drawn again; and a
+packet that has a delivery
 or a ratification and a reconciliation that has a review, the demo's own
 or a visitor's, are sent nothing more, and a questionnaire that has
 a draft or an answer sheet is not drafted again, whatever a visitor has
@@ -104,6 +116,7 @@ from audit.models import AuditEntry
 from tenancy.context import set_company
 from tenancy.models import Association
 from world.documents import REPORT_FILE as DOCUMENTS_REPORT_FILE
+from world.inspections import REPORT_FILE as INSPECTIONS_REPORT_FILE
 from world.loader import (
     ID_MAP_FILE,
     LOAD_REPORT_FILE,
@@ -287,6 +300,15 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # more.
     _month("seed_packet_signoffs", ASSOCIATION, "2025-02"),
     _month("seed_reconciliation_review", ASSOCIATION, "2025-02"),
+    # The inspections: a rule line of each kind for every association, and
+    # two rounds of drawn photographs of the first association with what
+    # the made-up company found, wrote and closed, written beside the
+    # world, which fails unless the file is the pinned one, and recorded
+    # line by line as the system actor. What a visitor has found, written
+    # or closed since is left as it is, and no picture is drawn a second
+    # time.
+    DemoStep("build_inspections"),
+    DemoStep("load_inspections", report=INSPECTIONS_REPORT_FILE),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

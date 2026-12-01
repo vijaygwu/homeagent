@@ -50,9 +50,19 @@
 # was made, and the earliest reconciliation of the operating account's
 # statement of February 2025 of assoc-001 is recorded as reviewed, so that
 # the company holds one delivery and one ratification of that packet, one
-# review, and no delivery of an answer sheet; the probe asks the
+# review, and no delivery of an answer sheet; and the inspections, which
+# the demo's 67th and 68th steps leave (docs/specs/m4-7-1-inspections.md):
+# the file is written beside the world, which fails unless it is the
+# pinned one, and each line is recorded as the system actor, each
+# photograph's picture drawn as its command is carried out, so that
+# `verify_inspections` finds every row as written and the last load a
+# replay, and the company holds as many rule lines as the file has, 2
+# rounds, 200 photographs with their bytes, none withdrawn, 16 findings,
+# 14 violations, 15 notices and 2 closings, and no violation that waits
+# for a notice; the settings a host's services load take in no photograph
+# from a person; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
-# browser. `KEEP=1` leaves the stack up at
+# browser and opens one photograph. `KEEP=1` leaves the stack up at
 # the end, at http://localhost:<HA_PROD_PORT>;
 # `docker compose -p <name>-prod -f docker-compose.prod.yml --profile release --profile e2e down -v`
 # removes it.
@@ -68,7 +78,9 @@
 # the return-by day and the contact it was taken in with, and nine of its
 # ten staff members named, once, and its packet recorded as given to the
 # board and ratified and one reconciliation as reviewed, each once, by
-# the manager the world assigns, serves the
+# the manager the world assigns, and the world's inspections, once, each
+# picture held to its SHA-256, with no photograph taken in from a person,
+# serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
 # `https` origin past the forgery check and one from no other, and the
@@ -84,7 +96,11 @@
 # once: another number of deliveries, ratifications or reviews than one
 # each, one of another packet, another day, another way, another text of
 # to whom or another reconciliation, one recorded by anyone but that
-# manager, or a delivery of an answer sheet;
+# manager, or a delivery of an answer sheet, or the inspections are not
+# what its 67th and 68th leave, once: a row missing, altered or one too
+# many, a letter that is not the one the file gives, a violation that
+# waits for a notice, or settings of a host that take in a photograph
+# from a person;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -109,7 +125,10 @@
 # the first 64, and of one where a visitor recorded a delivery, a
 # ratification or a review of their own, reconciled the account again or
 # made a second version of the packet, is
-# server/signoffs/tests/test_demo.py's;
+# server/signoffs/tests/test_demo.py's; that of one that holds the first
+# 66, and of one where a visitor recorded a finding, made a notice, closed
+# a violation or recorded a rule line again, is
+# server/world/tests/test_inspections_demo.py's;
 # the eleven proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
@@ -158,10 +177,17 @@ $C run --rm --no-deps prod-app sh -c 'test -f /repo/web/dist/index.html && ls /r
 # HA_HTTPS=1, which this Compose file turns off, and the variables a host
 # gives each service: the app, the app at its first deploy, before its
 # address exists, and the release. The values are made up and protect
-# nothing: `check` opens no connection.
+# nothing: `check` opens no connection. Each service's settings, loaded
+# so, take in no photograph from a person
+# (docs/specs/m4-7-1-inspections.md): a host is given no
+# HA_PHOTOGRAPH_UPLOADS, and the settings refuse to load with it set.
+UPLOADS_OFF='import sys; from django.conf import settings; sys.exit(0 if settings.PHOTOGRAPH_UPLOADS is False else 1)'
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=demo.example.com,healthcheck.railway.app -e HA_PUBLIC_ORIGINS=https://demo.example.com prod-app python manage.py check
+$C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=demo.example.com,healthcheck.railway.app -e HA_PUBLIC_ORIGINS=https://demo.example.com prod-app python manage.py shell -c "$UPLOADS_OFF"
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=healthcheck.railway.app -e HA_PUBLIC_ORIGINS= prod-app python manage.py check
+$C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_PUBLIC_HOSTS=healthcheck.railway.app -e HA_PUBLIC_ORIGINS= prod-app python manage.py shell -c "$UPLOADS_OFF"
 $C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_DB_OWNER_PASSWORD=check-prod-owner -e HA_STAFF_PASSWORD=check-prod-staff -e HA_DEMO_DATA=1 prod-release python manage.py check
+$C run --rm --no-deps -e HA_HTTPS=1 -e HA_SECRET_KEY=check-prod-not-a-secret -e HA_DB_APP_PASSWORD=check-prod-app -e HA_DB_OWNER_PASSWORD=check-prod-owner -e HA_STAFF_PASSWORD=check-prod-staff -e HA_DEMO_DATA=1 prod-release python manage.py shell -c "$UPLOADS_OFF"
 
 # The app is started before anything is migrated, and must wait.
 $C up -d --wait prod-db
@@ -253,7 +279,16 @@ $C up -d --wait prod-app
 # the earliest reconciliation, by id, of the statement of February 2025 of
 # the bank account of assoc-001 named "Operating account", so the reserve
 # account's has none; and no delivery of an answer sheet, since the demo
-# holds no answer sheet. And the inbox, as the demo's steps
+# holds no answer sheet. And what the demo's 67th and 68th steps leave
+# (docs/specs/m4-7-1-inspections.md): the inspections, which
+# `verify_inspections` holds to the file row by row, each letter by its
+# SHA-256, and of which the company holds as many rule lines as the file
+# has, 2 rounds, 200 photographs, each with its bytes and none withdrawn,
+# 16 findings, 14 violations, 15 notices and 2 closings; and no violation
+# waits for a notice, by the one rule of a violation's status. Those two
+# steps execute 370 commands at the first load and none after it, and a
+# replay writes no entry, so the 28 and the 0 are what they were. And the
+# inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
 # emails read by the one rule of a status, `demo:1` proposed and the two
 # others needing a person; by the one rule of the mark exactly one pair of
@@ -278,6 +313,7 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py verify_documents --dir $W --expect-replay \
   && python manage.py verify_vendor_records --dir $W --expect-replay \
   && python manage.py verify_staff_names --dir $W --expect-replay \
+  && python manage.py verify_inspections --dir $W --expect-replay \
   && python manage.py verify_ledger --dir $W --association assoc-002 --period 2025-12 --expect-replay \
   && python manage.py verify_statements --dir $W --association assoc-002 --period 2025-12 \
   && python manage.py verify_year_end --dir $W --association assoc-002 --year 2025 \
@@ -287,12 +323,14 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && python manage.py shell -c \"
 import datetime, json, sys
 from uuid import UUID
-from django.db import transaction
+from django.db import connection, transaction
 from accounts.models import StaffUser
 from actions.models import Proposal
 from agents import duplicates
 from agents.api import email_status
 from agents.models import BoardReportDraft, ClosePreparation, DifferentInvoices, EmailHandling, InboundEmail, InvoiceCoding, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
+from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, Violation, ViolationClosing, ViolationNotice
+from inspections.status import VIOLATION_STATUS_JOINS, VIOLATION_WAITING_SQL
 from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
 from packets.models import BoardPacket
 from signoffs.models import AnswerSheetDelivery, PacketDelivery, PacketRatification, ReconciliationReview
@@ -303,6 +341,7 @@ world = json.load(open('$W/world.json'))
 ids = json.load(open('$W/id-map.json'))
 records = [json.loads(line)['record'] for line in open('$W/vendor-records.jsonl')]
 staff_names = [json.loads(line)['key'] for line in open('$W/staff-names.jsonl')]
+inspection_lines = [json.loads(line)['type'] for line in open('$W/inspections.jsonl')]
 association = ids['associations']['assoc-001']
 second = ids['associations']['assoc-002']
 third = ids['associations']['assoc-003']
@@ -363,9 +402,13 @@ with transaction.atomic():
     operating = [str(one) for one in BankReconciliation.objects.filter(association_id=association, statement__bank_account__name='Operating account', statement__period__first_day='2025-02-01').order_by('id').values_list('id', flat=True)]
     reviews = [(str(one.reconciliation_id), str(one.reviewed_by_id)) for one in ReconciliationReview.objects.all()]
     sheets_sent = AnswerSheetDelivery.objects.count()
+    inspections = (InspectionRule.objects.count(), InspectionRound.objects.count(), InspectionPhotograph.objects.count(), InspectionPhotographImage.objects.count(), InspectionPhotographWithdrawal.objects.count(), InspectionFinding.objects.count(), Violation.objects.count(), ViolationNotice.objects.count(), ViolationClosing.objects.count())
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT count(*) FROM violation v ' + VIOLATION_STATUS_JOINS + ' WHERE TRUE' + VIOLATION_WAITING_SQL)
+        to_notice = cursor.fetchone()[0]
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent}
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -395,14 +438,16 @@ wanted = {
     'ratifications of a packet': [(association, '2025-02-01', 1, made, manager)],
     'reviews of a reconciliation': [(operating[0] if operating else None, manager)],
     'answer sheets sent': 0,
+    'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': (inspection_lines.count('rule'), 2, 200, 200, 0, 16, 14, 15, 2),
+    'violations that wait for a notice': 0,
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)
-sys.exit(0 if len(assigned) == 1 and made is not None and len(operating) > 0 and len(records) > 600 and len(staff_names) == 9 and 'staff-readonly' not in staff_names and found == wanted else 1)
+sys.exit(0 if len(assigned) == 1 and made is not None and len(operating) > 0 and len(records) > 600 and len(staff_names) == 9 and 'staff-readonly' not in staff_names and inspection_lines.count('rule') > 100 and found == wanted else 1)
 \""
 
 # Inside the running app.
-$C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'
+$C exec -T prod-app sh -c '[ "$(id -u)" = 10001 ] && [ -z "${HA_DB_OWNER_PASSWORD:-}" ] && [ -z "${HA_STAFF_PASSWORD:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && python manage.py shell -c "from django.conf import settings; import sys; sys.exit(0 if \"owner\" not in settings.DATABASES and settings.DEBUG is False and settings.TESTING is False and settings.PHOTOGRAPH_UPLOADS is False else 1)" && python -m homeagent.probe --port 8080 --closed-port 8000 --host prod-app --origin https://prod-app'
 
 # A person signs in through a real browser.
 $C --profile e2e run --rm prod-e2e

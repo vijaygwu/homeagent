@@ -36,9 +36,11 @@ LENDER = "Larkmoor Home Loans"
 # two of the vendors' records after those, which no agent runs, the one
 # of the questionnaire with a return-by day, which nothing drafts and so
 # leaves no run, the two of the staff's names after it, which no agent
-# runs either, and the two of who checked and what was sent last, which a
-# person's commands carry out and no agent runs.
-ALL = 66
+# runs either, the two of who checked and what was sent after those,
+# which a person's commands carry out and no agent runs, and the two of
+# the inspections last, which the system actor's commands carry out and
+# no agent runs.
+ALL = 68
 RUNS = "/api/agent-runs"
 QUEUE = "/api/work/queue"
 
@@ -326,6 +328,7 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
             "day": None,
             "period": None,
             "version": None,
+            "rule_kind": None,
             "target": None,
             **values,
         }
@@ -352,6 +355,9 @@ def test_the_demo_shows_six_runs_and_leads_each_draft_to_its_page(
                 "email_id": None,
                 "vendor_id": None,
                 "document_id": None,
+                "round_id": None,
+                "photograph_id": None,
+                "violation_id": None,
             },
         ),
         # A packet that is not made has no version and no page.
