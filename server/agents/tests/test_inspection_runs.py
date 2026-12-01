@@ -375,7 +375,7 @@ def test_a_reading_that_proposed_or_needs_a_person_is_a_run_and_a_clean_one_is_n
             "photograph_id": str(two),
         },
         "model": "scripted",
-        "prompt_version": "v1",
+        "prompt_version": "v2",
         "started_at": iso_utc(readings[proposed.reading_id].created_at),
         "steps": [
             _step("read_photograph", [LAWN, VEHICLES], "done"),

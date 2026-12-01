@@ -800,7 +800,7 @@ def test_a_run_under_limit_writes_no_closing_line_and_opens_no_set(
         first["id"],
         second["id"],
     ]
-    assert "2 cases of dev, model claude-opus-5-5, fixed text v1, under --limit 2" in (
+    assert "2 cases of dev, model claude-opus-5-5, fixed text v2, under --limit 2" in (
         ran.output
     )
     assert "on dev: 2 cases, 2 reached" in ran.output

@@ -213,10 +213,55 @@ Do not guess. A finding the picture does not show is worse than handing the \
 photograph to a person, and handing over a photograph that can be read is \
 worse than reading it."""
 
+
+def _replaced(text: str, old: str, new: str) -> str:
+    """`text` with `old`, which it must hold exactly once, replaced by
+    `new`: a later version of the instructions is an earlier one with
+    named places changed, and a place that is not there is an error."""
+    if text.count(old) != 1:
+        raise ValueError(f"the instructions hold {old!r} {text.count(old)} times")
+    return text.replace(old, new)
+
+
+# Version 2, of 2026-12-01, after the first live run of `dev` with version
+# 1, which had 50 of the 60 cases right. All ten that were not right were
+# one thing: a lawn that was plainly not kept and was not found, in every
+# case of the kind and beside another finding in two. The rule a lawn is
+# held to lays the upkeep of a lot on someone and forbids nothing by name,
+# and version 1 asked for what a rule's text forbids. Three places now say
+# that a text may lay a duty of upkeep, and what breaks one. Nothing else
+# is changed, and no place names a condition a picture is drawn with.
+_SAYS_V1 = "it says what is forbidden,"
+_SAYS_V2 = "it says what is forbidden or what must be kept up,"
+_TEXT_V1 = (
+    "- The rule's own text forbids it, as that text is worded. Read the text for "
+    "what it forbids and where. Two associations word one rule differently, and "
+    "what one wording forbids another allows. Something the text does not speak "
+    "of is not found."
+)
+_TEXT_V2 = (
+    "- The rule's own text is broken by it, as that text is worded. A text may "
+    "forbid a thing: read it for what it forbids and where. A text may instead "
+    "lay a duty of upkeep on someone, to keep or maintain a part of the home: "
+    "such a text is broken where the picture shows that part plainly left "
+    "without upkeep, and it is not broken where the part is kept. Two "
+    "associations word one rule differently, and what one wording forbids "
+    "another allows. Something the text neither forbids nor asks to be kept is "
+    "not found."
+)
+_DAY_V1 = "- The text forbids it on the day the photograph was taken."
+_DAY_V2 = "- The text is broken on the day the photograph was taken."
+INSTRUCTIONS_V2 = _replaced(
+    _replaced(_replaced(INSTRUCTIONS_V1, _SAYS_V1, _SAYS_V2), _TEXT_V1, _TEXT_V2),
+    _DAY_V1,
+    _DAY_V2,
+)
+
 INSPECTION_PROMPTS: dict[str, InspectionPrompt] = {
     "v1": InspectionPrompt(version="v1", effort="medium", instructions=INSTRUCTIONS_V1),
+    "v2": InspectionPrompt(version="v2", effort="medium", instructions=INSTRUCTIONS_V2),
 }
-CURRENT_INSPECTION_PROMPT = INSPECTION_PROMPTS["v1"]
+CURRENT_INSPECTION_PROMPT = INSPECTION_PROMPTS["v2"]
 
 
 # --- The request ---------------------------------------------------------------------

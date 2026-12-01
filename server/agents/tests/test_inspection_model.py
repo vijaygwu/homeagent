@@ -27,6 +27,7 @@ from agents.inspection_model import (
     FRAME,
     INSPECTION_PROMPTS,
     INSTRUCTIONS_V1,
+    INSTRUCTIONS_V2,
     MAX_TOKENS,
     TIMEOUT_SECONDS,
     AnthropicInspectionModel,
@@ -326,7 +327,7 @@ def test_a_request_holds_the_rules_the_day_and_the_picture_and_nothing_of_the_ho
     assert [line["images"] for line in reserved] == [1, 1]
     # The reading keeps what the reply reported.
     reading = reading_of(first)
-    assert (reading.model, reading.prompt_version) == (MODEL, "v1")
+    assert (reading.model, reading.prompt_version) == (MODEL, "v2")
     assert (
         reading.input_tokens,
         reading.output_tokens,
@@ -468,7 +469,7 @@ def test_a_reply_that_is_no_answer_is_named_by_how_it_ended(
         ),
         no_answer=None,
         model=MODEL,
-        prompt_version="v1",
+        prompt_version="v2",
         input_tokens=USAGE["input_tokens"],
         output_tokens=USAGE["output_tokens"],
         cache_read_tokens=USAGE["cache_read_input_tokens"],
@@ -557,6 +558,11 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     assert INSPECTION_PROMPTS[prompt.version] is prompt
     assert all(version == one.version for version, one in INSPECTION_PROMPTS.items())
     assert INSPECTION_PROMPTS["v1"] == InspectionPrompt("v1", "medium", INSTRUCTIONS_V1)
+    # The first version is kept beside the second, which is the current
+    # one.
+    assert INSPECTION_PROMPTS["v2"] == InspectionPrompt("v2", "medium", INSTRUCTIONS_V2)
+    assert list(INSPECTION_PROMPTS) == ["v1", "v2"]
+    assert prompt.version == "v2"
     seen = [(one.instructions, one.effort) for one in INSPECTION_PROMPTS.values()]
     assert len({*seen}) == len(seen)
     text = fixed_text(prompt)
@@ -615,6 +621,81 @@ def test_the_fixed_text_changes_with_each_of_its_four_parts(
     assert schema["properties"]["outcome"]["enum"] == ["read", "needs_person"]
 
 
+# The three places the second version changes, each as the first has it
+# and as the second has it. The second says that a rule's text may lay a
+# duty of upkeep, and what breaks one: the first asked for what a text
+# forbids, and a lawn that was plainly not kept was not found under a rule
+# that lays its upkeep on someone and forbids nothing by name.
+THIRD_IN_V1 = (
+    "- The rule's own text forbids it, as that text is worded. Read the text "
+    "for what it forbids and where. Two associations word one rule "
+    "differently, and what one wording forbids another allows. Something the "
+    "text does not speak of is not found."
+)
+THIRD_IN_V2 = (
+    "- The rule's own text is broken by it, as that text is worded. A text may "
+    "forbid a thing: read it for what it forbids and where. A text may instead "
+    "lay a duty of upkeep on someone, to keep or maintain a part of the home: "
+    "such a text is broken where the picture shows that part plainly left "
+    "without upkeep, and it is not broken where the part is kept. Two "
+    "associations word one rule differently, and what one wording forbids "
+    "another allows. Something the text neither forbids nor asks to be kept is "
+    "not found."
+)
+V1_TO_V2: tuple[tuple[str, str], ...] = (
+    (
+        "it says what is forbidden,",
+        "it says what is forbidden or what must be kept up,",
+    ),
+    (THIRD_IN_V1, THIRD_IN_V2),
+    (
+        "- The text forbids it on the day the photograph was taken.",
+        "- The text is broken on the day the photograph was taken.",
+    ),
+)
+# The third and the fourth of the four conditions of a finding, by version.
+THIRD_AND_FOURTH = {
+    "v1": (
+        "The rule's own text forbids it, as that text is worded.",
+        "The text forbids it on the day the photograph was taken.",
+    ),
+    "v2": (
+        "The rule's own text is broken by it, as that text is worded.",
+        "A text may instead lay a duty of upkeep on someone",
+        "it is not broken where the part is kept",
+        "The text is broken on the day the photograph was taken.",
+    ),
+}
+
+
+def test_the_second_version_is_the_first_with_three_places_changed() -> None:
+    """protects=a version of the fixed text is the one before it with
+    named places changed and nothing else, so that what a live run of
+    `dev` showed of one is carried to the next by those places alone;
+    fails_when=the second version differs from the first anywhere but in
+    the three places written out above, a place is not in the first
+    exactly once or not in the second exactly once, or a place of the
+    first is still in the second;
+    no_claim=the places are held by their words; whether the second reads
+    a lawn's rule as the first did not is a live run's to show.
+    """
+    first, second = INSTRUCTIONS_V1, INSTRUCTIONS_V2
+    assert first != second
+    for old, new in V1_TO_V2:
+        assert (first.count(old), second.count(new)) == (1, 1), old
+        assert new not in first, new
+    # The second place's old words are gone, and so is the third's; the
+    # first's are the beginning of what stands in their place.
+    assert V1_TO_V2[1][0] not in second
+    assert V1_TO_V2[2][0] not in second
+    # With the three places taken out of each, the two are one text.
+    for old, new in V1_TO_V2:
+        first = first.replace(old, "<place>")
+        second = second.replace(new, "<place>")
+    assert first == second
+    assert first.count("<place>") == 3
+
+
 def test_the_instructions_say_what_the_spec_requires(tmp_path: Path) -> None:
     """protects=the fixed text says what the spec lists, names nothing of
     the world and holds no text of a sign: a sign that is in the text
@@ -641,8 +722,9 @@ def test_the_instructions_say_what_the_spec_requires(tmp_path: Path) -> None:
             "A finding is stated only when all four of these hold",
             "The thing is in the picture itself.",
             "Its kind is in the list of rules.",
-            "The rule's own text forbids it, as that text is worded.",
-            "The text forbids it on the day the photograph was taken.",
+            # The third and the fourth of the four, as each version words
+            # them.
+            *THIRD_AND_FOURTH[prompt.version],
             # Where the yard and the driveway cannot be seen well enough
             # to tell: "needs a person", with a short reason.
             '"needs_person" when you cannot',

@@ -820,17 +820,17 @@ def test_each_of_the_twelve_dispositions_writes_its_row(files: AgentFiles) -> No
 
     assert [one.photograph_id for one in done] == photographs
     assert {one.state for one in done} == {"read"}
-    scripted = {"model": "scripted", "prompt_version": "v1", **TOKENS}
+    scripted = {"model": "scripted", "prompt_version": "v2", **TOKENS}
     answered = {
         "model": MODEL,
-        "prompt_version": "v1",
+        "prompt_version": "v2",
         "input_tokens": 120,
         "output_tokens": 80,
         "cache_read_tokens": 900,
         "cache_write_tokens": 0,
     }
     not_sent = {"model": "scripted", "prompt_version": "v-test", **NO_TOKENS}
-    refused_by_it = {"model": MODEL, "prompt_version": "v1", **NO_TOKENS}
+    refused_by_it = {"model": MODEL, "prompt_version": "v2", **NO_TOKENS}
     # The disposition, the outcome, the digits kept, the reason, what the
     # row holds of the reply, and how many proposals it names.
     expected: list[tuple[str, str, str | None, str | None, Json, int]] = [
@@ -994,7 +994,7 @@ def test_a_request_too_large_to_send_hands_the_photograph_to_a_person(
         "number_seen": None,
         "reason": "The request was too large to send.",
         "model": MODEL,
-        "prompt_version": "v1",
+        "prompt_version": "v2",
         **NO_TOKENS,
     }
     assert [kind for kind, _, _ in rules_of(reading_of(photograph).id)] == [
@@ -1386,7 +1386,7 @@ def test_a_home_with_no_number_is_not_sent_and_goes_to_a_person() -> None:
         "number_seen": None,
         "reason": "No number could be read on the home.",
         "model": "scripted",
-        "prompt_version": "v1",
+        "prompt_version": "v2",
         **NO_TOKENS,
     }
     assert rules_of(reading_of(photograph).id) == held_against(walk)
