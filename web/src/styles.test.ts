@@ -3505,6 +3505,24 @@ test("the rules of the inspections begin with the page's class, write no colour,
   expect(ruleOf(withPane).get("grid-template-columns")).toBe(
     "minmax(0, 1.35fr) minmax(0, 1fr)",
   );
+  // The violations' table has six columns: its list is given more of the
+  // row, so that the table stays inside its card beside an open violation
+  // at 1440px, which a browser file holds.
+  const wideWithPane =
+    ".inspections-page .inspection-columns-wide:has(> .inspection-pane)";
+  expect(ruleOf(wideWithPane).get("grid-template-columns")).toBe(
+    "minmax(0, 1.7fr) minmax(0, 1fr)",
+  );
+  // It stands after the rule of every list and before the small window's
+  // block, and names the columns no more closely than either: so it
+  // outranks the first and the one column of a small window outranks it.
+  expect(SHEET.indexOf(`${withPane} {`)).toBeGreaterThan(0);
+  expect(SHEET.indexOf(`${withPane} {`)).toBeLessThan(
+    SHEET.indexOf(`${wideWithPane} {`),
+  );
+  expect(SHEET.indexOf(`${wideWithPane} {`)).toBeLessThan(
+    SHEET.indexOf("@media (max-width: 1100px)"),
+  );
   expect(ruleOf(".inspections-page .inspection-list").get("min-width")).toBe(
     "0",
   );

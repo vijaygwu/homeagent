@@ -150,7 +150,9 @@ export function Violations(props: ViolationsProps) {
           </select>
         </label>
       </div>
-      <div className="inspection-columns">
+      {/* The table has six columns: its list is given more of the row
+          beside an open violation than a round's is. */}
+      <div className="inspection-columns inspection-columns-wide">
         <div className="inspection-list">{list()}</div>
         {/* The pane stands only while the address names a violation. In
             the page it follows the list; where the two stand one under the
