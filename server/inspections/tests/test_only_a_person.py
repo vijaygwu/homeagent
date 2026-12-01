@@ -38,6 +38,7 @@ from inspections.tests.support import (
     LAWN,
     NOTICE,
     PROPOSED_ONLY,
+    READING_COMMANDS,
     ROUND,
     RULE,
     VEHICLES,
@@ -61,6 +62,14 @@ SEVEN = (
     "record_inspection_rule",
     "start_inspection_round",
     "withdraw_inspection_photograph",
+)
+# The three the package gained with the agent that reads the photographs
+# (docs/specs/m4-7-2-photograph-reading.md), written out the same way: the
+# two records only the system actor writes, and a person's look.
+THREE_MORE = (
+    "log_closing_proposal",
+    "log_photograph_reading",
+    "record_photograph_looked_at",
 )
 # The picture of the world in these tests: a file the company holds from
 # the system actor, which a staff member may then add again.
@@ -230,18 +239,25 @@ def test_the_registry_holds_the_seven_commands() -> None:
     it; one allows another role than admin and manager; one moves money;
     one of the six an agent may propose is open to agents at `auto` or is
     a control command; or `add_inspection_photograph` is no control
-    command;
+    command; or, of the three the package gained since, a record has a
+    staff role or is no control command, or a person's look allows another
+    role than admin and manager, is open to agents at `auto` or is a
+    control command;
     no_claim=what the registry says; what a call does is in the tests
-    below.
+    below, and for the three that came since in the tests of the piece
+    that added them.
     """
     from_the_package = {
         name: command
         for name, command in registered_commands().items()
         if command.__module__.startswith("inspections.commands.")
     }
-    assert tuple(from_the_package) == SEVEN
+    assert tuple(from_the_package) == tuple(sorted(SEVEN + THREE_MORE))
+    assert len(from_the_package) == 10
     assert set(COMMANDS) == set(SEVEN) and set(PROPOSED_ONLY) == set(SEVEN) - {ADD}
-    for name, command in from_the_package.items():
+    assert set(READING_COMMANDS) == set(THREE_MORE)
+    for name in SEVEN:
+        command = from_the_package[name]
         assert command.name == name
         assert command.__module__ == f"inspections.commands.{name}"
         assert command.permission_roles == {"admin", "manager"}, name
@@ -251,6 +267,20 @@ def test_the_registry_holds_the_seven_commands() -> None:
         else:
             assert command.agent_may_execute is False, name
             assert name not in CONTROL_COMMANDS
+    for name in THREE_MORE:
+        command = from_the_package[name]
+        assert command.name == name
+        assert command.__module__ == f"inspections.commands.{name}"
+        assert command.moves_money is False, name
+        if name == "record_photograph_looked_at":
+            assert command.permission_roles == {"admin", "manager"}
+            assert command.agent_may_execute is False
+            assert name not in CONTROL_COMMANDS
+        else:
+            # A record of what the agent did: no staff role, and closed to
+            # every agent at every level.
+            assert command.permission_roles == frozenset(), name
+            assert name in CONTROL_COMMANDS
 
 
 @pytest.mark.django_db

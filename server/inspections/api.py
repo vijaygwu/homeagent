@@ -58,27 +58,43 @@ from inspections.kinds import RULE_KINDS, TRASH_CONTAINERS
 from inspections.models import (
     CURED,
     MAX_BYTES,
+    READ_FINDINGS,
+    READ_NOTHING,
     WITHDRAWN,
     InspectionPhotograph,
     InspectionPhotographImage,
     InspectionRound,
     InspectionRule,
+    PhotographLook,
+    PhotographReading,
+    PhotographReadingRule,
     Violation,
     ViolationClosing,
     ViolationNotice,
 )
 from inspections.status import (
-    FINDING_RECORDED,
-    NO_FINDING,
+    CLOSING_COMMAND,
+    FINDING_COMMAND,
     NOTICED,
+    PHOTOGRAPH_HOLDS_A_FINDING_SQL,
     PHOTOGRAPH_STATE_SQL,
+    PHOTOGRAPH_STATES,
+    PHOTOGRAPH_UNFINISHED_SQL,
     TO_NOTICE,
     VIOLATION_STATUS_JOINS,
     VIOLATION_STATUS_SQL,
+    HeldAgainst,
+    LineInForce,
+    WaitingProposal,
+    findings_proposed,
     not_withdrawn_sql,
     photograph_state,
+    reading_stands,
     taken_back,
     violation_status,
+    waiting_count_sql,
+    waiting_on,
+    waiting_proposals,
 )
 from ledger.api import DetailOut
 from tenancy.models import Association, Unit
@@ -96,8 +112,39 @@ MAX_BASE64_LENGTH = MAX_BYTES // 3 * 4
 
 RuleKindOut = Literal["lawn", "trash_containers", "vehicles"]
 ViolationStatusOut = Literal["to_notice", "noticed", "cured", "withdrawn"]
-PhotographStateOut = Literal["finding_recorded", "no_finding"]
+PhotographStateOut = Literal[
+    "finding_proposed", "finding_recorded", "needs_person", "nothing_found", "not_read"
+]
 CloseReasonOut = Literal["cured", "withdrawn"]
+ReadingOutcomeOut = Literal["nothing_found", "proposed", "needs_person"]
+ReadingDispositionOut = Literal[
+    "read_nothing",
+    "read_findings",
+    "declined",
+    "no_number",
+    "wrong_number",
+    "invalid_answer",
+    "refused",
+    "truncated",
+    "unparsed",
+    "too_large",
+    "rejected_picture",
+    "blocked",
+]
+# What a round's list is filtered by: the three states of a photograph
+# that is not finished together, one of the five states, or every
+# photograph.
+UNFINISHED = "unfinished"
+ALL = "all"
+PhotographFilterOut = Literal[
+    "unfinished",
+    "needs_person",
+    "finding_proposed",
+    "not_read",
+    "nothing_found",
+    "finding_recorded",
+    "all",
+]
 
 
 # --- What several readings send ------------------------------------------------
@@ -169,8 +216,36 @@ def _labels(rows: Iterable[_Recorded]) -> dict[UUID, str]:
     return audit_api.actor_labels(rows)
 
 
-def _rule_out(rule: InspectionRule, label: str) -> dict[str, Any]:
-    words = standing.rule_text(rule)
+def _words_of(
+    rules_by_kind: dict[str, InspectionRule],
+) -> dict[str, standing.RuleText]:
+    """The words of each of some rule lines as they stand, by kind. The
+    documents piece is asked once for each line."""
+    return {kind: standing.rule_text(rule) for kind, rule in rules_by_kind.items()}
+
+
+def _lines_in_force(
+    in_force: dict[str, InspectionRule], words: dict[str, standing.RuleText]
+) -> dict[str, LineInForce]:
+    """The rule lines in force with the digest of their words as they
+    stand, by kind, in the order of the kinds, from words that were read
+    already: what `reading_stands` holds a reading to. Three at most,
+    whatever the photographs."""
+    return {
+        kind: LineInForce(
+            rule=in_force[kind],
+            text_sha256=standing.words_sha256(
+                words[kind].number, words[kind].heading, words[kind].body
+            ),
+        )
+        for kind in RULE_KINDS
+        if kind in in_force
+    }
+
+
+def _rule_out(
+    rule: InspectionRule, words: standing.RuleText, label: str
+) -> dict[str, Any]:
     return {
         "kind": rule.kind,
         "rule_id": rule.id,
@@ -195,14 +270,20 @@ def _rule_out(rule: InspectionRule, label: str) -> dict[str, Any]:
     }
 
 
-def _rules_out(rules_by_kind: dict[str, InspectionRule]) -> list[dict[str, Any]]:
+def _rules_out(
+    rules_by_kind: dict[str, InspectionRule],
+    words: dict[str, standing.RuleText] | None = None,
+) -> list[dict[str, Any]]:
     """Rule lines in the order of the kinds, each with its words and with
-    the label of who recorded it."""
+    the label of who recorded it. `words` are the lines' words where they
+    were read already; left out, they are read here."""
     lines = [rules_by_kind[kind] for kind in RULE_KINDS if kind in rules_by_kind]
     labels = _labels(
         _Recorded(rule.id, rule.recorded_by_type, rule.recorded_by_id) for rule in lines
     )
-    return [_rule_out(rule, labels[rule.id]) for rule in lines]
+    if words is None:
+        words = _words_of(rules_by_kind)
+    return [_rule_out(rule, words[rule.kind], labels[rule.id]) for rule in lines]
 
 
 def _picture(photograph: InspectionPhotograph) -> dict[str, Any]:
@@ -278,7 +359,7 @@ _ROUNDS_SQL = f"""
 SELECT r.id, r.walked_on,
        count(p.id) FILTER (WHERE {not_withdrawn_sql("p")}) AS photographs,
        count(p.id) FILTER (
-           WHERE {not_withdrawn_sql("p")}{PHOTOGRAPH_STATE_SQL[FINDING_RECORDED]}
+           WHERE {not_withdrawn_sql("p")}{PHOTOGRAPH_HOLDS_A_FINDING_SQL}
        ) AS with_finding
 FROM inspection_round r
 LEFT JOIN inspection_photograph p ON p.round_id = r.id
@@ -343,7 +424,10 @@ def read_inspections(
 
 
 class RoundPhotographsParams(Schema):
-    state: PhotographStateOut | None = None
+    # `unfinished` is the three states of a photograph that is not
+    # finished together, which is what the page opens on; one of the five
+    # states; or `all`, as with none given.
+    state: PhotographFilterOut | None = None
     cursor: str | None = None
     limit: int = Field(50, ge=1, le=200)
 
@@ -356,8 +440,12 @@ class InspectionRoundRefOut(Schema):
 
 class PhotographCountsOut(Schema):
     all: int
+    # One for each of the five states, which add up to `all`.
+    finding_proposed: int
     finding_recorded: int
-    no_finding: int
+    needs_person: int
+    nothing_found: int
+    not_read: int
 
 
 class RoundFindingOut(Schema):
@@ -369,28 +457,58 @@ class RoundFindingOut(Schema):
     taken_back: bool
 
 
+class RoundReadingOut(Schema):
+    """What the agent made of a photograph, as a list shows it: how the
+    reading ended and, where it handed the photograph to a person, the
+    stored reason and the digits it read."""
+
+    disposition: ReadingDispositionOut
+    reason: str | None
+    number_seen: str | None
+
+
 class RoundPhotographOut(Schema):
     id: UUID
     unit: InspectionHomeOut
     state: PhotographStateOut
     findings: list[RoundFindingOut]
+    # The agent's reading, or null for a photograph it has not read.
+    reading: RoundReadingOut | None
+    # Whether a person has marked the photograph as looked at.
+    looked_at: bool
+
+
+class NotReadAgainstOut(Schema):
+    """A kind in force and how many of a round's photographs have a
+    reading that read them, nothing found or proposed, and was not held
+    against that kind's rule line and words as they stand."""
+
+    kind: RuleKindOut
+    photographs: int
 
 
 class RoundPhotographsOut(Schema):
     round: InspectionRoundRefOut
     counts: PhotographCountsOut
+    # One for each kind in force, in the order of the kinds: the round says
+    # so above its list where one is more than none.
+    not_read_against: list[NotReadAgainstOut]
     # By the home's label and then the id.
     items: list[RoundPhotographOut]
     next_cursor: str | None
 
 
-_PHOTOGRAPH_COUNTS_SQL = f"""
-SELECT count(*),
-       count(*) FILTER (WHERE TRUE{PHOTOGRAPH_STATE_SQL[FINDING_RECORDED]}),
-       count(*) FILTER (WHERE TRUE{PHOTOGRAPH_STATE_SQL[NO_FINDING]})
+_PHOTOGRAPH_COUNTS_SQL = (
+    "SELECT count(*)"
+    + "".join(
+        f",\n       count(*) FILTER (WHERE TRUE{PHOTOGRAPH_STATE_SQL[state]})"
+        for state in PHOTOGRAPH_STATES
+    )
+    + f"""
 FROM inspection_photograph p
 WHERE p.round_id = %s AND {not_withdrawn_sql("p")}
 """
+)
 
 _FINDINGS_OF_SQL = """
 SELECT f.photograph_id, f.id, f.kind, f.observation, f.violation_id,
@@ -435,8 +553,90 @@ def _findings_of(photograph_ids: list[UUID]) -> dict[UUID, list[_Finding]]:
     return found
 
 
-def _state(findings: list[_Finding]) -> str:
-    return photograph_state(sum(1 for finding in findings if not finding.taken_back))
+def _state(
+    findings: list[_Finding],
+    proposals_waiting: int,
+    reading_outcome: str | None,
+    looked_at: bool,
+) -> str:
+    """A photograph's state, by the one rule: from its findings, how many
+    proposals of a finding on it wait, the outcome of its reading, or None
+    where it has none, and whether a person has marked it as looked at."""
+    return photograph_state(
+        proposals_waiting=proposals_waiting,
+        findings_that_stand=sum(1 for finding in findings if not finding.taken_back),
+        findings_taken_back=sum(1 for finding in findings if finding.taken_back),
+        reading_outcome=reading_outcome,
+        looked_at=looked_at,
+    )
+
+
+# What a photograph's state is worked out from beside its findings, for a
+# statement that reads `inspection_photograph p`: three columns, and the
+# two joins they read; and after them what a list shows of a reading.
+_STATE_COLUMNS = (
+    f"{waiting_count_sql(FINDING_COMMAND, photograph_id='p.id::text')}, "
+    "reading.outcome, look.id IS NOT NULL, "
+    "reading.disposition, reading.reason, reading.number_seen"
+)
+_STATE_JOINS = """
+LEFT JOIN photograph_reading reading ON reading.photograph_id = p.id
+LEFT JOIN photograph_look look ON look.photograph_id = p.id
+"""
+
+# The condition of each choice of a round's filter, made of the one rule's
+# fragments and of nothing of its own.
+_PHOTOGRAPH_FILTER = {
+    UNFINISHED: PHOTOGRAPH_UNFINISHED_SQL,
+    ALL: "",
+    **PHOTOGRAPH_STATE_SQL,
+}
+
+# The rule lines the readings of a round were held against: for each
+# photograph of the round that is not withdrawn and has a reading that
+# read it, nothing found or proposed, the reading's id and its rows of
+# `photograph_reading_rule`; a reading with no row is one line of nulls.
+# One statement, whatever the photographs.
+_HELD_AGAINST_SQL = f"""
+SELECT reading.id, held.kind, held.rule_id, held.text_sha256
+FROM inspection_photograph p
+JOIN photograph_reading reading ON reading.photograph_id = p.id
+LEFT JOIN photograph_reading_rule held ON held.reading_id = reading.id
+WHERE p.round_id = %s AND {not_withdrawn_sql("p")}
+  AND reading.disposition IN ('{READ_NOTHING}', '{READ_FINDINGS}')
+"""
+
+
+def _not_read_against(round_id: UUID, association_id: UUID) -> list[dict[str, Any]]:
+    """For each kind in force for a round's association, how many of the
+    round's photographs have a reading that read them and was not held
+    against that kind's line and words as they stand, by `reading_stands`.
+    The lines in force and their digests are worked out once, three at
+    most, and the readings' rows are one statement, whatever the
+    photographs."""
+    lines = standing.rules_in_force(association_id)
+    kinds = [kind for kind in RULE_KINDS if kind in lines]
+    rows_read = _rows(_HELD_AGAINST_SQL, [round_id])
+    if not rows_read:
+        # No photograph of the round was read: no line's words are asked.
+        return [{"kind": kind, "photographs": 0} for kind in kinds]
+    in_force = _lines_in_force(lines, _words_of(lines))
+    held: dict[UUID, dict[str, HeldAgainst]] = {}
+    for reading_id, kind, rule_id, text_sha256 in rows_read:
+        rows = held.setdefault(reading_id, {})
+        if kind is not None:
+            rows[kind] = HeldAgainst(
+                kind=kind, rule_id=rule_id, text_sha256=text_sha256
+            )
+    return [
+        {
+            "kind": kind,
+            "photographs": sum(
+                1 for rows in held.values() if not reading_stands(rows, in_force, kind)
+            ),
+        }
+        for kind in in_force
+    ]
 
 
 @router.get(
@@ -461,12 +661,13 @@ def list_round_photographs(
         except ValueError as exc:
             raise _bad_cursor(str(exc)) from exc
         after = " AND (u.label, p.id) > (%s, %s)"
-    state = "" if params.state is None else PHOTOGRAPH_STATE_SQL[params.state]
+    state = "" if params.state is None else _PHOTOGRAPH_FILTER[params.state]
     rows = _rows(
         f"""
-        SELECT p.id, u.id, u.label, u.street
+        SELECT p.id, u.id, u.label, u.street, {_STATE_COLUMNS}
         FROM inspection_photograph p
         JOIN unit u ON u.id = p.unit_id
+        {_STATE_JOINS}
         WHERE p.round_id = %s AND {not_withdrawn_sql("p")}{state}{after}
         ORDER BY u.label, p.id
         LIMIT %s
@@ -475,7 +676,7 @@ def list_round_photographs(
     )
     page = rows[: params.limit]
     findings = _findings_of([row[0] for row in page])
-    everything, with_finding, without = _rows(_PHOTOGRAPH_COUNTS_SQL, [round_id])[0]
+    everything, *by_state = _rows(_PHOTOGRAPH_COUNTS_SQL, [round_id])[0]
     return Status(
         200,
         {
@@ -486,14 +687,26 @@ def list_round_photographs(
             },
             "counts": {
                 "all": everything,
-                "finding_recorded": with_finding,
-                "no_finding": without,
+                **dict(zip(PHOTOGRAPH_STATES, by_state, strict=True)),
             },
+            "not_read_against": _not_read_against(walked.id, walked.association_id),
             "items": [
                 {
                     "id": photograph_id,
                     "unit": {"id": unit_id, "label": label, "street": street},
-                    "state": _state(findings.get(photograph_id, [])),
+                    "state": _state(
+                        findings.get(photograph_id, []), waiting, outcome, looked_at
+                    ),
+                    "reading": (
+                        None
+                        if disposition is None
+                        else {
+                            "disposition": disposition,
+                            "reason": reason,
+                            "number_seen": number_seen,
+                        }
+                    ),
+                    "looked_at": looked_at,
                     "findings": [
                         {
                             "id": finding.id,
@@ -505,7 +718,18 @@ def list_round_photographs(
                         for finding in findings.get(photograph_id, [])
                     ],
                 }
-                for photograph_id, unit_id, label, street in page
+                for (
+                    photograph_id,
+                    unit_id,
+                    label,
+                    street,
+                    waiting,
+                    outcome,
+                    looked_at,
+                    disposition,
+                    reason,
+                    number_seen,
+                ) in page
             ],
             "next_cursor": (
                 _encode([page[-1][2], str(page[-1][0])])
@@ -536,6 +760,65 @@ class PhotographOpenViolationOut(Schema):
     first_seen: datetime.date
 
 
+class ReadingRuleOut(Schema):
+    """One kind a reading was held against: the number of the section the
+    line it was held against cites, and whether that line and its words
+    are the ones that stand and are in force when the reading is read."""
+
+    kind: RuleKindOut
+    section_number: str
+    stands: bool
+
+
+class PhotographReadingOut(Schema):
+    """What the agent made of a photograph: the agent's record that it
+    looked, kept apart from any person's word."""
+
+    disposition: ReadingDispositionOut
+    outcome: ReadingOutcomeOut
+    # Set exactly where the photograph was handed to a person. Text the
+    # system wrote, or the model's own checked reason: shown as text.
+    reason: str | None
+    # The digits the model read on the home, where it read any.
+    number_seen: str | None
+    model: str
+    # When the reading was recorded, in UTC.
+    read_at: str
+    # The kinds it was held against, in the order of the kinds.
+    rules: list[ReadingRuleOut]
+    # The kinds in force now that the reading has no row for: their rule
+    # was recorded after this was read.
+    recorded_after: list[RuleKindOut]
+
+
+class ProposedFindingOut(Schema):
+    """A proposal of a finding on the photograph that waits, whoever made
+    it: what a person approves or rejects beside the picture."""
+
+    proposal_id: UUID
+    kind: RuleKindOut
+    # The proposer's sentence, stored in the proposal: shown as text.
+    observation: str
+    proposed_by: str
+    proposed_at: str
+
+
+class RejectedFindingOut(Schema):
+    """A proposal of a finding on the photograph that a person rejected."""
+
+    kind: RuleKindOut
+    rejected_by: str
+    rejected_at: str
+
+
+class PhotographLookOut(Schema):
+    """A person's word that they looked at the photograph."""
+
+    by: str
+    at: str
+    note: str
+
+
 class InspectionPhotographOut(Schema):
     id: UUID
     round: InspectionRoundRefOut
@@ -546,6 +829,15 @@ class InspectionPhotographOut(Schema):
     # The label of who added it, and when, in UTC.
     added_by: str
     added_at: str
+    state: PhotographStateOut
+    # The agent's reading, or null for a photograph it has not read.
+    reading: PhotographReadingOut | None
+    # The proposals of a finding on it that wait, the earliest first.
+    proposals: list[ProposedFindingOut]
+    # The proposals of a finding on it that were rejected.
+    rejected: list[RejectedFindingOut]
+    # A person's look, or null.
+    look: PhotographLookOut | None
     findings: list[PhotographFindingOut]
     # The kinds whose rule is in force for the association, each with its
     # rule's words, in the order of the kinds.
@@ -553,7 +845,8 @@ class InspectionPhotographOut(Schema):
     # The home's violations that are not closed.
     open_violations: list[PhotographOpenViolationOut]
     # Whether nothing keeps the photograph from being withdrawn: it holds
-    # no finding, taken back or not, and no notice or closing names it.
+    # no finding, taken back or not, no notice or closing names it, and no
+    # proposal that names it waits.
     may_withdraw: bool
 
 
@@ -609,28 +902,50 @@ def _open_violations(unit_id: UUID) -> list[dict[str, Any]]:
 def read_photograph(
     request: StaffRequest, photograph_id: UUID
 ) -> Status[dict[str, Any]]:
-    """One photograph: its round, its home, its findings, the rules in
-    force it can be held to, the home's open violations, and whether it
-    may be withdrawn. Its bytes are the image endpoint's."""
+    """One photograph: its round, its home, its state, the agent's reading
+    with the rule lines it was held against, the proposals of a finding on
+    it that wait and those that were rejected, a person's look, its
+    findings, the rules in force it can be held to, the home's open
+    violations, and whether it may be withdrawn. Its bytes are the image
+    endpoint's."""
     photograph = _photograph(photograph_id)
     if photograph is None:
         return Status(404, _NOT_FOUND)
     unit = Unit.objects.get(pk=photograph.unit_id)
     findings = _findings_of([photograph.id]).get(photograph.id, [])
-    labels = _labels(
-        [
-            _Recorded(photograph.id, photograph.added_by_type, photograph.added_by_id),
-            *(
-                _Recorded(finding.id, finding.recorded_by_type, finding.recorded_by_id)
-                for finding in findings
-            ),
-        ]
-    )
-    in_use = (
-        bool(findings)
-        or ViolationNotice.objects.filter(photograph_id=photograph.id).exists()
-        or ViolationClosing.objects.filter(photograph_id=photograph.id).exists()
-    )
+    reading = PhotographReading.objects.filter(photograph_id=photograph.id).first()
+    look = PhotographLook.objects.filter(photograph_id=photograph.id).first()
+    # Every proposal of a finding the photograph has had, with one
+    # statement: those that wait are shown to be decided, and those that
+    # were rejected say who rejected them.
+    proposed = findings_proposed(photograph.id)
+    waiting = [proposal for proposal in proposed if proposal.status == "pending"]
+    rejected = [
+        proposal
+        for proposal in proposed
+        if proposal.status == "rejected" and proposal.decided_by_staff_id is not None
+    ]
+    # The rules in force, each with its words, read once: for the list of
+    # rules and for what the reading is held to.
+    in_force = standing.rules_in_force(photograph.round.association_id)
+    words = _words_of(in_force)
+    recorded = [
+        _Recorded(photograph.id, photograph.added_by_type, photograph.added_by_id),
+        *(
+            _Recorded(finding.id, finding.recorded_by_type, finding.recorded_by_id)
+            for finding in findings
+        ),
+        *(_Recorded(proposal.id, "agent", proposal.agent_id) for proposal in waiting),
+        *(
+            _Recorded(proposal.id, "staff", proposal.decided_by_staff_id)
+            for proposal in rejected
+        ),
+    ]
+    if look is not None:
+        recorded.append(_Recorded(look.id, "staff", look.staff_user_id))
+    labels = _labels(recorded)
+    # The one function the command asks too.
+    in_use = rules.photograph_in_use(photograph.id)
     return Status(
         200,
         {
@@ -646,6 +961,46 @@ def read_photograph(
             "byte_count": photograph.byte_count,
             "added_by": labels[photograph.id],
             "added_at": audit_api.iso_utc(photograph.created_at),
+            "state": _state(
+                findings,
+                len(waiting),
+                None if reading is None else reading.outcome,
+                look is not None,
+            ),
+            "reading": (
+                None
+                if reading is None
+                else _reading_out(reading, _lines_in_force(in_force, words))
+            ),
+            "proposals": [
+                {
+                    "proposal_id": proposal.id,
+                    "kind": proposal.payload.get("kind"),
+                    "observation": proposal.payload.get("observation"),
+                    "proposed_by": labels[proposal.id],
+                    "proposed_at": audit_api.iso_utc(proposal.created_at),
+                }
+                for proposal in waiting
+            ],
+            "rejected": [
+                {
+                    "kind": proposal.payload.get("kind"),
+                    "rejected_by": labels[proposal.id],
+                    "rejected_at": audit_api.iso_utc(
+                        proposal.decided_at or proposal.created_at
+                    ),
+                }
+                for proposal in rejected
+            ],
+            "look": (
+                None
+                if look is None
+                else {
+                    "by": labels[look.id],
+                    "at": audit_api.iso_utc(look.created_at),
+                    "note": look.note,
+                }
+            ),
             "findings": [
                 {
                     "id": finding.id,
@@ -658,13 +1013,46 @@ def read_photograph(
                 }
                 for finding in findings
             ],
-            "rules": _rules_out(
-                standing.rules_in_force(photograph.round.association_id)
-            ),
+            "rules": _rules_out(in_force, words),
             "open_violations": _open_violations(photograph.unit_id),
             "may_withdraw": not in_use,
         },
     )
+
+
+def _reading_out(
+    reading: PhotographReading, in_force: dict[str, LineInForce]
+) -> dict[str, Any]:
+    """A photograph's reading for its pane, with the rule lines it was
+    held against and whether each still stands, by `reading_stands`."""
+    place = {kind: number for number, kind in enumerate(RULE_KINDS)}
+    rows = sorted(
+        PhotographReadingRule.objects.filter(reading_id=reading.id).values_list(
+            "kind", "rule_id", "text_sha256", "rule__section_number"
+        ),
+        key=lambda row: place[row[0]],
+    )
+    held = {
+        kind: HeldAgainst(kind=kind, rule_id=rule_id, text_sha256=text_sha256)
+        for kind, rule_id, text_sha256, _ in rows
+    }
+    return {
+        "disposition": reading.disposition,
+        "outcome": reading.outcome,
+        "reason": reading.reason,
+        "number_seen": reading.number_seen,
+        "model": reading.model,
+        "read_at": audit_api.iso_utc(reading.created_at),
+        "rules": [
+            {
+                "kind": kind,
+                "section_number": section_number,
+                "stands": reading_stands(held, in_force, kind),
+            }
+            for kind, _, _, section_number in rows
+        ],
+        "recorded_after": [kind for kind in in_force if kind not in held],
+    }
 
 
 # --- 4. A photograph's bytes -----------------------------------------------------
@@ -1047,6 +1435,24 @@ class LaterPhotographOut(Schema):
     pickup_day: bool
 
 
+class ProposedClosingOut(Schema):
+    """A proposal to close the violation that waits. One that holds
+    `from_readings` is the runner's: it rests on the readings of the
+    home's later photographs, and an approval is held to what it rested
+    on."""
+
+    proposal_id: UUID
+    from_readings: bool
+    reason: CloseReasonOut
+    # The proposer's note, stored in the proposal: shown as text.
+    note: str
+    # The photograph the proposal names, for a cure; null where it names
+    # none, or one that is not there to show.
+    photograph: InspectionPictureOut | None
+    proposed_by: str
+    proposed_at: str
+
+
 class ViolationOut(Schema):
     id: UUID
     association_id: UUID
@@ -1062,8 +1468,17 @@ class ViolationOut(Schema):
     notices: list[ViolationNoticeOut]
     closing: ViolationClosingOut | None
     # The photographs of the home in rounds walked after the last
-    # sighting's, the latest first; none once the violation is closed.
+    # sighting's, the latest first; none once the violation is closed. One
+    # on which a proposed finding of the violation's kind waits is left
+    # out: it cannot show the violation put right until that is decided.
     later_photographs: list[LaterPhotographOut]
+    # The proposals to close the violation that wait, whoever made them,
+    # the earliest first.
+    closing_proposals: list[ProposedClosingOut]
+    # The latest later photograph of the home on which a proposed finding
+    # of the violation's kind waits, to be decided first, or null. While
+    # there is one, a cure is refused as `finding_waits`.
+    finding_waits_on: InspectionPictureOut | None
 
 
 def _violation(violation_id: UUID) -> Violation | None:
@@ -1095,6 +1510,36 @@ def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str
         .first()
     )
     rule = rules.standing_rule(violation)
+    # What a closing by hand and a proposed one need, read while the
+    # violation is not closed: the later photographs of the home, those of
+    # them on which a proposed finding of the kind waits, and the
+    # proposals to close it that wait, whoever made them.
+    later: list[InspectionPhotograph] = []
+    waits_on: list[UUID] = []
+    closings: list[WaitingProposal] = []
+    proposed_from: dict[UUID, InspectionPhotograph] = {}
+    if closing is None:
+        later = rules.later_photographs(
+            violation, sightings[-1].photograph.round.walked_on
+        )
+        waits_on = waiting_on([photograph.id for photograph in later], violation.kind)
+        closings = waiting_proposals(CLOSING_COMMAND, violation_id=violation.id)
+        named = _ids_named(closings, "photograph_id")
+        proposed_from = {
+            photograph.id: photograph for photograph in later if photograph.id in named
+        }
+        # A proposal may name a photograph that is no later one of the
+        # home: it is read by its id, inside the fence, and shown where it
+        # is there and was not withdrawn.
+        others = [one for one in named if one not in proposed_from]
+        if others:
+            for photograph in (
+                InspectionPhotograph.objects.select_related("round")
+                .filter(pk__in=others)
+                .order_by("id")
+            ):
+                if not rules.is_withdrawn(photograph.id):
+                    proposed_from[photograph.id] = photograph
     recorded = [
         *(
             _Recorded(finding.id, finding.recorded_by_type, finding.recorded_by_id)
@@ -1104,6 +1549,7 @@ def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str
             _Recorded(notice.id, notice.made_by_type, notice.made_by_id)
             for notice in notices
         ),
+        *(_Recorded(proposal.id, "agent", proposal.agent_id) for proposal in closings),
     ]
     if closing is not None:
         recorded.append(
@@ -1159,28 +1605,68 @@ def read_violation(request: StaffRequest, violation_id: UUID) -> Status[dict[str
                     "at": audit_api.iso_utc(closing.created_at),
                 }
             ),
-            "later_photographs": (
-                []
-                if closing is not None
-                else [
-                    {
-                        **_picture(photograph),
-                        "pickup_day": (
-                            violation.kind == TRASH_CONTAINERS
-                            and rule is not None
-                            and rule.pickup_weekday is not None
-                            and rules.collected_then(
-                                photograph.round.walked_on, rule.pickup_weekday
-                            )
-                        ),
-                    }
-                    for photograph in rules.later_photographs(
-                        violation, sightings[-1].photograph.round.walked_on
-                    )
-                ]
+            "later_photographs": [
+                {
+                    **_picture(photograph),
+                    "pickup_day": (
+                        violation.kind == TRASH_CONTAINERS
+                        and rule is not None
+                        and rule.pickup_weekday is not None
+                        and rules.collected_then(
+                            photograph.round.walked_on, rule.pickup_weekday
+                        )
+                    ),
+                }
+                for photograph in later
+                if photograph.id not in waits_on
+            ],
+            "closing_proposals": [
+                {
+                    "proposal_id": proposal.id,
+                    "from_readings": proposal.payload.get("from_readings") is True,
+                    "reason": proposal.payload.get("reason"),
+                    "note": proposal.payload.get("note") or "",
+                    "photograph": (
+                        _picture(proposed_from[photograph_id])
+                        if (photograph_id := _id_named(proposal, "photograph_id"))
+                        in proposed_from
+                        else None
+                    ),
+                    "proposed_by": labels[proposal.id],
+                    "proposed_at": audit_api.iso_utc(proposal.created_at),
+                }
+                for proposal in closings
+            ],
+            # The latest of them: the later photographs come latest first.
+            "finding_waits_on": next(
+                (
+                    _picture(photograph)
+                    for photograph in later
+                    if photograph.id in waits_on
+                ),
+                None,
             ),
         },
     )
+
+
+def _id_named(proposal: WaitingProposal, name: str) -> UUID | None:
+    """The id a proposal's stored payload holds under a name, or None
+    where it holds none that is an id."""
+    held = proposal.payload.get(name)
+    try:
+        return UUID(held) if isinstance(held, str) else None
+    except ValueError:
+        return None
+
+
+def _ids_named(proposals: Sequence[WaitingProposal], name: str) -> list[UUID]:
+    """The ids some proposals' stored payloads hold under a name."""
+    return [
+        named
+        for proposal in proposals
+        if (named := _id_named(proposal, name)) is not None
+    ]
 
 
 # --- 9. The draft of a notice ----------------------------------------------------

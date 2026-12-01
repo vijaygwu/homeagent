@@ -1093,6 +1093,23 @@ def _make_violation_notice(call: Call, rows: _Rows) -> Thing:
     return dataclasses.replace(thing, day=_day(call.payload, "notice_date"))
 
 
+def _a_photograph(call: Call, rows: _Rows) -> Thing:
+    """The photograph the payload names, read: its home's label and the
+    day its round was walked (docs/specs/m4-7-2-photograph-reading.md).
+    The record of a reading and a person's look name it so, and are told
+    apart by their phrases. The target is the photograph in its round, and
+    nothing once that photograph was withdrawn."""
+    photograph = rows.row("photograph", _id(call.payload, "photograph_id"))
+    if photograph is None:
+        return Thing("inspection_photograph")
+    return Thing(
+        "inspection_photograph",
+        home=photograph[4],
+        day=photograph[3],
+        target=_an_inspection_target(photograph),
+    )
+
+
 def _set_autonomy_level(call: Call, rows: _Rows) -> Thing:
     return Thing("command", command_name=_text(call.payload, "command_name"))
 
@@ -1179,6 +1196,9 @@ RULES: dict[str, Rule] = {
     "record_inspection_finding": _record_inspection_finding,
     "make_violation_notice": _make_violation_notice,
     "close_violation": _a_violation,
+    "log_photograph_reading": _a_photograph,
+    "log_closing_proposal": _a_violation,
+    "record_photograph_looked_at": _a_photograph,
 }
 
 # The commands whose call names nothing: a row of such a call shows its

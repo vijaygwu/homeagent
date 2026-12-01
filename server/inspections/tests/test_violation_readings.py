@@ -534,6 +534,11 @@ def test_one_violation(world: World, clients: dict[str, ApiClient]) -> None:
             "unit": _unit(listed, label),
             "kind": kind,
             "status": status,
+            # No agent has proposed anything on this ground: no closing
+            # waits for a violation, and no finding on a later photograph
+            # (docs/specs/m4-7-2-photograph-reading.md).
+            "closing_proposals": [],
+            "finding_waits_on": None,
         }
 
     def notices(name: str) -> list[ViolationNotice]:

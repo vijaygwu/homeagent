@@ -27,6 +27,8 @@ from conftest import (
     run_command,
     staff_actor,
 )
+from inspections.bytes_beside import beside
+from ledger.tests.actors import system_actor
 from tenancy.context import set_company
 
 ROLES = ("admin", "manager", "accountant", "read_only")
@@ -373,7 +375,107 @@ class World:
                 "sha256": hashlib.sha256(b"x").hexdigest(),
                 "byte_count": 1,
             }
+        if name == "log_photograph_reading":
+            # A control command of the inspections app: the reading of a
+            # photograph added just now, which has none yet, by the
+            # company's agent. It was held against no rule line and needs
+            # a person.
+            return {
+                "photograph_id": self._photograph(company.unit_ids[0], number),
+                "agent_id": str(company.agent_id),
+                "outcome": "needs_person",
+                "disposition": "declined",
+                "rules_sent": 0,
+                "reason": "The yard and the driveway cannot be seen.",
+                "model": "stand-in",
+                "prompt_version": "stand-in",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "rules": [],
+                "proposals": [],
+            }
+        if name == "log_closing_proposal":
+            # A control command of the inspections app: the record of a
+            # closing the company's agent proposed just now, for a
+            # violation of a home made just now. A rule line for the lawn,
+            # a finding on a photograph of the home, a later photograph of
+            # it, and the agent's proposal to close the violation from
+            # that one, which nothing records yet.
+            home = self.fresh_unit()
+            executed(
+                "record_inspection_rule",
+                {
+                    "association_id": str(self.association_id),
+                    "kind": "lawn",
+                    "document_id": str(company.document_id),
+                    "section_number": "1",
+                    "pickup_weekday": None,
+                    "in_force": True,
+                },
+                self.admin,
+            )
+            found = executed(
+                "record_inspection_finding",
+                {
+                    "photograph_id": self._photograph(home, number),
+                    "kind": "lawn",
+                    "observation": "The front lawn has not been mowed.",
+                },
+                self.admin,
+            )
+            later = self._photograph(home, self.number())
+            proposal_id = self.propose(
+                "close_violation",
+                {
+                    "violation_id": found["violation_id"],
+                    "reason": "cured",
+                    "photograph_id": later,
+                    "note": "",
+                    "from_readings": True,
+                },
+            )
+            return {
+                "violation_id": found["violation_id"],
+                "photograph_id": later,
+                "agent_id": str(company.agent_id),
+                "proposal_id": str(proposal_id),
+            }
         raise KeyError(name)
+
+    def _photograph(self, unit_id: UUID, number: int) -> str:
+        """A photograph of a home of the fixture's first association, in a
+        round started just now, on a day no earlier call took: its id. It
+        is added as the system actor, as the world's loader adds one, with
+        its bytes beside the call: a file of its own that begins as a PNG
+        does."""
+        # Not at the top of the file: that module imports this one.
+        from inspections.tests.support import png
+
+        walked_on = datetime.date(2025, 1, 1) + datetime.timedelta(days=number)
+        started = executed(
+            "start_inspection_round",
+            {
+                "association_id": str(self.association_id),
+                "walked_on": walked_on.isoformat(),
+            },
+            self.admin,
+        )
+        content = png(tail=str(number).encode())
+        with beside(content):
+            added = executed(
+                "add_inspection_photograph",
+                {
+                    "round_id": started["round_id"],
+                    "unit_id": str(unit_id),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                    "byte_count": len(content),
+                },
+                system_actor(self.company.id),
+            )
+        photograph_id: str = added["photograph_id"]
+        return photograph_id
 
 
 def build_world(company: CompanyData) -> World:

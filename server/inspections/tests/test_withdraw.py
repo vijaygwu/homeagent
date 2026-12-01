@@ -5,7 +5,9 @@ reason. It is then usable for nothing, and its row and its bytes stay.
 
 The refusals, in the order the spec gives them: `uploads_off`,
 `already_withdrawn`, and `in_use` when the photograph holds a finding,
-taken back or not, or a notice or a closing names it. That a withdrawn
+taken back or not, or a notice or a closing names it, or, since the agent
+reads the photographs (docs/specs/m4-7-2-photograph-reading.md), a
+proposal that names it waits. That a withdrawn
 photograph is in no list and no count, and what the Audit log says of it,
 is another part's; who may call the command is in test_only_a_person.py.
 """
@@ -32,7 +34,18 @@ from inspections.models import (
     ViolationClosing,
     ViolationNotice,
 )
+from inspections.rules import photograph_in_use
 from inspections.tests import files
+from inspections.tests.reading import read
+from inspections.tests.readings_support import (
+    approved,
+    log_reading,
+    look,
+    propose_closing,
+    propose_finding,
+    rejected,
+    second_agent,
+)
 from inspections.tests.support import (
     CLOSE,
     FINDING,
@@ -291,6 +304,103 @@ def test_a_notice_alone_keeps_the_photograph_it_names(world: World) -> None:
     before = _state()
     _is_refused(_withdraw(world.admin, beside_it), "in_use", before)
     assert not _withdrawn(beside_it)
+
+
+@pytest.mark.django_db
+def test_a_photograph_that_a_waiting_proposal_names_stays(world: World) -> None:
+    """protects=criterion 8 of docs/specs/m4-7-2-photograph-reading.md: a
+    photograph that a waiting proposal names cannot be withdrawn, so that
+    no proposal waits for good on a photograph nobody can open, and the
+    photograph's reading says so by the same rule as the command;
+    fails_when=the withdrawal of a photograph on which a proposed finding
+    waits, the runner's or another agent's, or from which a proposed
+    closing waits, ends as anything but `rejected_invalid` with `in_use`,
+    or stores anything but its audit entry; the withdrawal is still
+    refused once that proposal was rejected, and nothing else uses the
+    photograph; a proposal that names another photograph, a reading or a
+    person's look keeps a photograph; a photograph whose proposed finding
+    was approved, which then holds the finding, or whose proposed closing
+    was approved, which the closing then names, can be withdrawn; or, in
+    any of these, the reading's `may_withdraw` or `photograph_in_use`
+    says another thing than the command does;
+    no_claim=photographs of homes of their own, withdrawn by the admin
+    on a copy that takes one in; the words of `in_use` are the page's.
+    """
+    record_rule(world, LAWN)
+    february = start_round(world, FEBRUARY)
+    march = start_round(world, MARCH)
+    client = world.client("read_only")
+    set_company(world.company.id)
+
+    def photograph(round_id: UUID = february, home: UUID | None = None) -> UUID:
+        content = _file(f"photograph {world.number()}")
+        return added(system(world), round_id, home or world.fresh_unit(), content)
+
+    def stays(photograph_id: UUID) -> None:
+        """The command refuses, and the reading says so beforehand."""
+        assert photograph_in_use(photograph_id) is True
+        shown = read(client, f"/api/inspection-photographs/{photograph_id}")
+        assert shown["may_withdraw"] is False
+        set_company(world.company.id)
+        before = _state()
+        _is_refused(_withdraw(world.admin, photograph_id), "in_use", before)
+        assert not _withdrawn(photograph_id)
+
+    def goes(photograph_id: UUID) -> None:
+        """The reading says it may be withdrawn, and the command does."""
+        assert photograph_in_use(photograph_id) is False
+        shown = read(client, f"/api/inspection-photographs/{photograph_id}")
+        assert shown["may_withdraw"] is True
+        set_company(world.company.id)
+        assert _withdraw(world.admin, photograph_id).outcome == "executed"
+        assert _withdrawn(photograph_id)
+
+    # A proposed finding that waits, the fixture's agent's or another's;
+    # once it was rejected nothing keeps the photograph.
+    for agent in (world.agent, second_agent(world)):
+        on_it = photograph()
+        proposal_id = propose_finding(world, on_it, agent=agent)
+        stays(on_it)
+        rejected(world, proposal_id)
+        goes(on_it)
+    # Approved, the finding itself keeps it.
+    on_it = photograph()
+    approved(world, propose_finding(world, on_it))
+    assert InspectionFinding.objects.filter(photograph_id=on_it).exists()
+    stays(on_it)
+
+    # A proposed closing that waits from it, with the field the runner
+    # sets and without; once rejected nothing keeps it, and once approved
+    # the closing names it.
+    for from_readings, decide in ((True, "reject"), (False, "reject"), (True, "ok")):
+        home = world.fresh_unit()
+        violation_id = record_finding(world, photograph(february, home))["violation_id"]
+        later = photograph(march, home)
+        log_reading(world, later)
+        proposal_id = propose_closing(world, violation_id, later, from_readings)
+        # A photograph of the same round that the proposal does not name.
+        beside_it = photograph(march, home)
+        stays(later)
+        if decide == "reject":
+            rejected(world, proposal_id)
+            goes(later)
+            goes(beside_it)
+        else:
+            goes(beside_it)
+            approved(world, proposal_id)
+            assert ViolationClosing.objects.filter(photograph_id=later).exists()
+            stays(later)
+
+    # A reading and a person's look keep nothing, and neither does a
+    # proposal that names another photograph.
+    read_clean, handed_over, looked_at, other = (photograph() for _ in range(4))
+    log_reading(world, read_clean)
+    log_reading(world, handed_over, "declined")
+    look(world, looked_at)
+    propose_finding(world, other)
+    for photograph_id in (read_clean, handed_over, looked_at):
+        goes(photograph_id)
+    stays(other)
 
 
 @pytest.mark.django_db

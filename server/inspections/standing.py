@@ -13,11 +13,14 @@ never worked out here. The letter, the readings and the forms all ask
 then quotes.
 """
 
+import hashlib
 from dataclasses import dataclass
 from uuid import UUID
 
 from agents import papers
+from inspections.kinds import RULE_KINDS
 from inspections.models import InspectionRule
+from inspections.status import LineInForce
 
 
 def stands_sql(rule: str) -> str:
@@ -105,3 +108,38 @@ def rule_text(rule: InspectionRule) -> RuleText:
         replaced_by_id=section.replaced_by_id,
         replaced_by_title=section.replaced_by_title,
     )
+
+
+def words_sha256(number: str, heading: str, body: str) -> str:
+    """The digest of a rule's words: the SHA-256 of the section's number,
+    its heading and its body, each on a line of its own, and of nothing
+    else. The document's title is not in it."""
+    return hashlib.sha256(f"{number}\n{heading}\n{body}".encode()).hexdigest()
+
+
+def rule_words_sha256(rule: InspectionRule) -> str:
+    """The digest of a rule line's words as they stand, as `rule_text`
+    gives them: the one maker of the digest a reading holds beside the
+    line it was held against
+    (docs/specs/m4-7-2-photograph-reading.md, "Tables"). A rule line's id
+    does not say which words stood: an amendment can replace the cited
+    section and leave the line as it is. The request's builder sends
+    exactly the three texts the digest is of, and the closing rule asks
+    here."""
+    words = rule_text(rule)
+    return words_sha256(words.number, words.heading, words.body)
+
+
+def lines_in_force(association_id: UUID) -> dict[str, LineInForce]:
+    """The rule line of each kind whose rule is in force for an
+    association, with the digest of its words as they stand, by kind, in
+    the order of the kinds: what `reading_stands` holds a reading to.
+    Three lines at most, whatever is asked of them afterwards."""
+    in_force = rules_in_force(association_id)
+    return {
+        kind: LineInForce(
+            rule=in_force[kind], text_sha256=rule_words_sha256(in_force[kind])
+        )
+        for kind in RULE_KINDS
+        if kind in in_force
+    }
