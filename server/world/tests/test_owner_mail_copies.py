@@ -11,6 +11,7 @@ visitor does and the loads after it run inside a savepoint that is
 rolled back. Every test here is rolled back.
 """
 
+import dataclasses
 from pathlib import Path
 from uuid import UUID
 
@@ -281,6 +282,120 @@ def test_an_amendment_before_the_first_load_leaves_its_email_not_finished(
     assert checked.exit_code == 1
     assert f": a reply {NO_LINE_NAMES}" in checked.output
     assert "2 problems" in checked.output
+
+
+@pytest.mark.django_db
+def test_an_amendment_between_the_look_and_the_call_is_no_failure_of_the_load(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """protects=the founder's decision of 2026-12-01: a release still ends
+    well where a person records an amendment in the moment between the
+    load's look at a reply's sections and its call: the call ends
+    `rejected_invalid` with `replaced_source`, which is the fourth code
+    that is no failure of the load, the line is named as passed over
+    exactly as where the load saw the section replaced when it looked,
+    and its email is left for a person;
+    fails_when=the load exits otherwise than 0 on the refused call, writes
+    no report, does not name the line as passed over with the reason
+    `replaced_source` in its report and its output, counts no call as
+    refused, finishes the email, makes another of the replies less or
+    does not set the thanks aside, the check fails on the line passed
+    over, or a second load, which sees the section replaced when it
+    looks, sends a call for that line, writes an audit entry or does not
+    name the line again;
+    no_claim=seed 1, small scale. No second thread stands between the
+    look and the call: the load's look, `_recorded`, is replaced for the
+    first load by a stand-in that reads the sections as the load does and
+    says that none is replaced, while an amendment has replaced section
+    5.3 of the declaration of `assoc-001`, which the first of the four
+    replies cites. So the call is sent as it would be had the amendment
+    been recorded a moment after the look, and the command refuses it.
+    """
+    ids = read_id_map(folder)
+    set_company(ids["company"])
+    cites = [
+        (line["email"], source["document"], source["section"])
+        for line in of_type(written(folder), "reply")
+        for part in line["parts"]
+        for source in part["sources"]
+    ]
+    assert cites[0] == ("owner-mail-001", "assoc-001:declaration", "5.3")
+    amend(folder, ids, "assoc-001:declaration", "5.3")
+    audits = audit_count()
+    over = passed(17, "reply", "owner-mail-001", REPLACED)
+
+    looked = owner_mail_load._recorded
+    asked: list[bool] = []
+
+    def as_a_moment_before(
+        line: Json, named: owner_mail_load._Named, where: Path
+    ) -> owner_mail_load._Sections:
+        """What the look saw before the amendment: every section stands."""
+        seen = looked(line, named, where)
+        asked.append(seen.replaced)
+        return dataclasses.replace(seen, replaced=False)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(owner_mail_load, "_recorded", as_a_moment_before)
+        first = load(folder)
+    # The stand-in was asked, and the section was replaced when it was.
+    assert True in asked
+    ended_well(
+        first,
+        "issued 21 commands, executed 20, replayed 0, refused 1; held 0 lines and "
+        "passed over 1",
+        over,
+    )
+    report = report_of(folder)
+    assert report["passed_over"] == [over]
+    assert report["commands_refused"] == 1
+    assert sorted(report["replies"]) == REPLIED[1:]
+    assert sorted(report["set_aside"]) == [SET_ASIDE_EMAIL]
+    assert len(report["emails"]) == 16
+    # The call was sent and refused by the command, with the command's own
+    # code and the source at fault, and its entry is in the log.
+    assert [
+        (entry.outcome, entry.error_code, entry.error_detail)
+        for entry in entries(FINALIZE)
+    ] == [
+        ("rejected_invalid", REPLACED, "part 1, source 1"),
+        ("executed", None, None),
+        ("executed", None, None),
+        ("executed", None, None),
+    ]
+    assert audit_count() == audits + 21
+    # The email is taken in and is not finished: three replies were made.
+    email_id = report["emails"]["owner-mail-001"]
+    assert not OwnerEmailHandling.objects.filter(email_id=email_id).exists()
+    assert row_counts() == {
+        "owner_email": 16,
+        "owner_reply": 3,
+        "owner_email_handling": 4,
+    }
+    # The check takes the line as it finds it.
+    checked = verify(folder)
+    assert checked.exit_code == 0, checked.output
+    assert (
+        "16 emails, 3 replies and 1 set aside are in the database as written, "
+        "and 1 lines were passed over"
+    ) in checked.output
+    assert verify(folder, "--expect-replay").exit_code == 1
+
+    # A second load, with the load's own look: it sees the section
+    # replaced, sends nothing for the line and names it again.
+    assert owner_mail_load._recorded is looked
+    second = load(folder)
+    ended_well(
+        second,
+        "issued 16 commands, executed 0, replayed 16, refused 0; held 4 lines and "
+        "passed over 1",
+        over,
+    )
+    assert report_of(folder)["passed_over"] == [over]
+    assert audit_count() == audits + 21
+    assert len(entries(FINALIZE)) == 4
+    assert not OwnerEmailHandling.objects.filter(email_id=email_id).exists()
+    assert verify(folder, "--expect-replay").exit_code == 0
 
 
 @pytest.mark.django_db

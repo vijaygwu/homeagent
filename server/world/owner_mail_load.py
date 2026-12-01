@@ -25,9 +25,13 @@ setting aside's line the load looks at the email first:
 
 A call that all the same ends `duplicate`, `already_finished` or
 `key_reuse_mismatch` is no failure of the load: its line is passed over,
-and so is every later line that names its email. Any other ending stops
-the load. A second load executes nothing: an email's call is a replay,
-and a reply and a setting aside are held.
+and so is every later line that names its email. Nor is a reply's call
+that ends `replaced_source`, where a person recorded an amendment between
+the look and the call: the line is passed over and its email stays not
+finished, as where the load saw the section replaced when it looked. A
+release must still end well where a person recorded an amendment. Any
+other ending stops the load. A second load executes nothing: an email's
+call is a replay, and a reply and a setting aside are held.
 
 A reply of the world cites sections alone. Its letter is written by
 `reply_letter` from the cited sections as the documents are recorded, and
@@ -104,9 +108,6 @@ VERIFY_FILES = (
 # The most problems verify_owner_emails names before it stops listing them.
 MAX_PROBLEMS = 20
 
-# How a call may end that is no failure of the load: its line is passed
-# over, with every later line that names its email.
-NO_FAILURE = ("duplicate", "already_finished", "key_reuse_mismatch")
 # Why a line was passed over without a call: its email is finished by
 # another row than the line's own; a section its reply cites is replaced
 # on the copy; or the call of an earlier line that names its email ended
@@ -114,6 +115,14 @@ NO_FAILURE = ("duplicate", "already_finished", "key_reuse_mismatch")
 FINISHED_OTHERWISE = "finished_otherwise"
 REPLACED_SOURCE = "replaced_source"
 EMAIL_PASSED_OVER = "email_passed_over"
+# How a call may end that is no failure of the load: its line is passed
+# over, with every later line that names its email. The first three are of
+# an email that was taken in or finished meanwhile. The fourth is the
+# command's own code for a section an amendment has replaced, which a
+# reply's call ends with where the amendment was recorded after the load
+# looked: the line reads in the report as where the load saw it replaced,
+# and its email stays not finished.
+NO_FAILURE = ("duplicate", "already_finished", "key_reuse_mismatch", REPLACED_SOURCE)
 
 # A reply of the world cites sections alone, so its letter writes no day:
 # `reply_letter` reads the day it is handed for a figure's line and for
