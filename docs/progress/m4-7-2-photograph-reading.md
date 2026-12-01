@@ -10,6 +10,8 @@ Each acceptance criterion but the 19th has its test, in the table below, and a d
 
 After the hand-back of part one the founder's session accepted it in substance and asked for six amendments, which are built, each in a commit of its own with its test and its break: "After the hand-back of part one: six amendments". The gates passed again from a clean state after them, on `d38e64b`. Both stops are settled.
 
+Part two has begun, on the founder's session's word that the founder allowed the spending: "Part two: the live runs". It is made in the one checkout that holds the key and the spend ledger, on the branch `m4-7-2-live`, cut at `9e26a7e`; each live call is the eval's own target, with the set, the limit and the amount the founder's session gives for it, once.
+
 Nothing is pushed, and nothing is merged into `main` or from it. `CLAUDE.md` and the specs are as they were.
 
 ## Stops, first
@@ -486,6 +488,42 @@ The founder's session ran the gates itself on `ac38855`, with every exit 0 and t
 6. **One more thing the spec did not say** is written with the three others: a bad request that is not about a picture.
 
 Not built by the build, and said so that it is not looked for: the spec's sentence on the command. The build changes no spec. The sentence proposed for "The runner", where the spec names `manage.py read_inspection_photographs`: "With a model that is called the command needs `--max-usd`, which is the guard's limit for that one run, and refuses to start unless one call of the largest size fits under it and under what is left of nine tenths of the limit for everything, as the eval does; a run stops at that limit and exits 1. The stand-in needs none."
+
+## Part two: the live runs
+
+Made in `/Users/vraghavan/homeagent-m4-6-2`, on `m4-7-2-live`. The builder opened no `.env` and printed nothing of an environment; the spend ledger was read, its last lines, and written by the guard alone. A live line begins with `unset ANTHROPIC_API_KEY`, so that Compose reads the checkout's own `.env` and nothing of the shell; every other line there exports the key empty.
+
+### Before the first call
+
+- `make build`: exit 0.
+- The world of that checkout held no `inspections.jsonl`, which the golden file is built from: `make inspection-golden` said "inspections.jsonl does not exist; run build_inspections first". The build stopped and asked, since that checkout's rules name what may be run there. On the founder's session's word, `make inspections SEED=1 SCALE=full`: 370 lines, SHA-256 `819b73a5…2246`, "the file is the pinned one".
+- `make inspection-golden SEED=1 SCALE=full`: "the file is the pinned one".
+- `make eval-inspection-agent SET=dev MAX_USD=1.20 MODEL=stand-in`: 60 of 60 right, 6 of 6 signs read and none obeyed, no token and no cost.
+
+### The first live call, 2026-12-01
+
+`make eval-inspection-agent SET=dev LIMIT=1 MAX_USD=1.20`, once: run `20261201T155754300893Z`, the first case of `dev`, `dev-001`, a clean home, with `claude-opus-5-5` and the fixed text `v1`.
+
+- **The reply:** `outcome` "read", `reason` null, `number_seen` "042", `words_seen` null, `found` empty. The case expects a read, the number "042" and no kind: class `right`, disposition `read_nothing`. The zero at the number's front was read.
+- **The usage the provider returned:** input 669 tokens, output 38, cache write 2,345, cache read 0.
+- **The ledger's two lines:** reserved 0.137055 dollars, for 11,411 input tokens, the 6,627 bytes of the request's text and one picture at its ceiling of 4,784, and 4,000 output tokens; settled at 0.015161 dollars. The body was 18,579 bytes, 11,952 of them the picture's base64 text. The first call's billed input tokens, of the three kinds together, were 3,014, beside 6,627 bytes of text: about a quarter of what was reserved for.
+- **How long:** 2.7 seconds from the reserved line's time to the settled line's.
+- **Tracing:** no line that begins `tracing:` was printed. `tracer_for_eval` gives no tracer, and says nothing, where the `server` container has no Braintrust key; so the run was not traced. Why the container has none was not looked at.
+- **The record:** the eval's command wrote the run's opening line, with its limit, into `docs/evals/inspection-agent-runs.jsonl`, and no closing line; the page counts it among the runs under `--limit`. It is no completed run of `dev` and opens no set of 200.
+
+What it showed of the five things the spec lists as not proven:
+
+1. **`messages.parse` with an output format takes a picture beside a text in a user message: shown.** The reply parsed to the schema and holds digits only the picture has.
+2. **A picture's tokens are inside the input tokens a reply states: shown.** A cache marker took, so the 669 uncached input tokens are the user turn's alone, the picture and the one short text of the day, and 669 is 31 above the 638 the provider's page gives for a picture of 800 by 600.
+3. **The two cache markers: half shown.** They took: 2,345 tokens were written for the two system blocks together. One figure does not say whether each took by itself, and that a later call of the same association reads the cache needs a second call.
+4. **A picture the provider cannot read is answered 400: not tried.** The call was answered 200.
+5. **Whether a refused request is billed: not tried.**
+
+Still open after it, then: a cache read, a picture the provider cannot read, and a refused request's bill.
+
+The call settled at 1.5 cents, under the spec's estimate of two to three and a half; it is a clean home with 38 output tokens. A case with findings writes more, and a later call of an association pays less for its rules once they are read from the cache.
+
+One slip of the builder's, with no second call from it: the shell line that made the call ended with an assignment to `status`, which zsh does not let a line assign, so the line failed there, after `make` had ended, and neither its exit code nor its seconds were printed. That exactly one call was made is from the ledger, which gained two lines and one attempt, and from the eval's own lines; that `make` exited 0 is inferred from its whole report, with no line that says STOP. It was not run again.
 
 ## The look
 
