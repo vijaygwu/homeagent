@@ -543,7 +543,7 @@ def start_a_round_with_a_picture(copy: Copy, home: str) -> tuple[str, str]:
     return started["round_id"], added["photograph_id"]
 
 
-def test_the_step_is_the_demos_last() -> None:
+def test_the_step_is_the_demos_69th() -> None:
     """protects=a copy that holds what the first 68 steps loaded gains the
     agent's readings at its next load, after its inspections are loaded,
     since the step comes after them;

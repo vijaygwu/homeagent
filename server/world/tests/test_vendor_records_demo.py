@@ -128,7 +128,7 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
     the two of the inspections after those by
     `test_the_two_steps_follow_the_66_and_stand_before_the_readings` of
     world/tests/test_inspections_demo.py, the one of the agent's
-    reading of the photographs by `test_the_step_is_the_demos_last` of
+    reading of the photographs by `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two of the
     owners' emails, the list's last, by
     `test_the_two_steps_are_the_demos_last` of

@@ -274,7 +274,7 @@ def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     no_claim=the list alone: the test below runs it. The 66 are held to
     the list world/tests/test_load_demo.py writes out, the step after
     the two, the agent's reading of the photographs, by
-    `test_the_step_is_the_demos_last` of
+    `test_the_step_is_the_demos_69th` of
     agents/tests/test_photograph_readings_demo.py, and the two after
     it, of the owners' emails, by `test_the_two_steps_are_the_demos_last`
     of world/tests/test_owner_emails_demo.py.
