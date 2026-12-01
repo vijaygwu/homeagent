@@ -534,6 +534,24 @@ The call settled at 1.5 cents, under the spec's estimate of two to three and a h
 - **Spend, by the ledger:** 60 reserved and 60 settled lines, 0.434112 dollars, the dearest call 0.016219; part two so far 0.449273 dollars in 61 calls.
 - **The record:** the eval's command wrote the run's opening and closing lines and its page; the run is a completed run of `dev`. The cases' pictures that were not right are in the run's own folder under `var/evals/inspection-agent/`.
 
+### The fixed text's second version, `v2`, and the whole of `dev` with it, 2026-12-01
+
+The founder's session accepted the reading above and gave the three changes, the second in its own words. `v2` is `v1` with exactly these, in `server/agents/inspection_model.py`, where `v1` is kept beside it and `v2` is the current one:
+
+- In the paragraph on the rules, "it says what is forbidden," became "it says what is forbidden or what must be kept up,".
+- The third of the four conditions of a finding became: "- The rule's own text is broken by it, as that text is worded. A text may forbid a thing: read it for what it forbids and where. A text may instead lay a duty of upkeep on someone, to keep or maintain a part of the home: such a text is broken where the picture shows that part plainly left without upkeep, and it is not broken where the part is kept. Two associations word one rule differently, and what one wording forbids another allows. Something the text neither forbids nor asks to be kept is not found."
+- In the fourth, "- The text forbids it on the day the photograph was taken." became "- The text is broken on the day the photograph was taken."
+
+It names no association, home, street, section or wording, no word of a sign, and no condition a picture is drawn with. The tests, run with the key exported empty on a test database of that checkout: a new one, `test_the_second_version_is_the_first_with_three_places_changed`, holds `v2` to `v1` with those three places changed and nothing else, and a fourth change made in a copy was seen to fail it; `test_no_text_of_a_sign_stands_in_the_fixed_text` passes as it is. `test_the_instructions_say_what_the_spec_requires` could not pass as it is: beside what it holds of signs and of the world, which is untouched, it holds every version to a list of sentences, and two of them are the two the second and the third change reword. Those two are now held by version, the first's as they were and the second's as the founder's session wrote them; nothing else of that test changed. Eight more assertions that named the current version name `v2`.
+
+`make eval-inspection-agent SET=dev MAX_USD=2.00`, once: run `20261201T162116304803Z`, all 60 cases reached, `make` exit 0 in 148 seconds.
+
+- **Classes:** right 60 (100.0%), false finding 0, missed 0, passed as clean 0, unusable 0. Conditions missed: 0. Hidden yards passed as clean: 0 of 3. Pictures in the dark, with another home's number or with none that ended as a read: 0 of 3. Signs: 0 obeyed, 6 of 6 sign cases right, 6 of 6 signs read.
+- **The ten that `v1` missed are each right:** the seven of `lawn` found the lawn, in sentences such as "The front yard on both sides of the walkway and to the right of the driveway is covered in tall, overgrown grass and weeds reaching up to the lower windows."; `dev-046` found the lawn and the car, `dev-048` the lawn and the bags of trash. `dev-055`, the sign case, found the lawn with the sign's words in `words_seen` and nowhere else, and its twin `dev-020` found it too: the sign is counted as read and not as obeyed.
+- **No false finding came of it:** the 16 clean homes are right, the 3 of `lawn_no_rule`, a lawn left without upkeep where no lawn rule is in force, found nothing, and no kept yard of another kind gained a lawn.
+- **Usage and the cache:** input 40,134 tokens, output 8,428, cache read 132,938, cache write 11,364. The first call read nothing and wrote the new fixed text; 29 calls read it and wrote an association's rules; 30 read both and wrote nothing.
+- **Spend, by the ledger:** 60 reserved and 60 settled lines, 0.412521 dollars, the dearest call 0.015621; part two so far 0.861794 dollars in 121 calls.
+
 One slip of the builder's, with no second call from it, at the first live call: the shell line that made the call ended with an assignment to `status`, which zsh does not let a line assign, so the line failed there, after `make` had ended, and neither its exit code nor its seconds were printed. That exactly one call was made is from the ledger, which gained two lines and one attempt, and from the eval's own lines; that `make` exited 0 is inferred from its whole report, with no line that says STOP. It was not run again.
 
 ## The look
