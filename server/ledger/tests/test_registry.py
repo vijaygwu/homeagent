@@ -132,7 +132,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
         assert name not in CONTROL_COMMANDS
     assert {n: c.permission_roles for n, c in commands.items()} == LEDGER_ROLE_TABLE
     assert ADMIN_ACCOUNTANT == {"admin", "accountant"}
-    # Nothing outside the nine command packages is registered.
+    # Nothing outside the ten command packages is registered.
     assert all(
         command.__module__.startswith(
             (
@@ -145,6 +145,7 @@ def test_registry_holds_exactly_the_ledger_commands() -> None:
                 "vendors.commands.",
                 "accounts.commands.",
                 "signoffs.commands.",
+                "inspections.commands.",
             )
         )
         for command in registered_commands().values()

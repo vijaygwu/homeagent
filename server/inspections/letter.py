@@ -11,13 +11,29 @@ Nothing here reads a clock or a database. A caller hands in every word and
 every day, and the letter is stored and shown as text.
 """
 
-import datetime
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from inspections.kinds import ABOUT
+
+
+class Dated(Protocol):
+    """A day, as far as a letter asks one: its year, its month and its day
+    of the month. A date is one; so is the day the world's file holds as
+    text, which is why no calendar type is named here."""
+
+    @property
+    def year(self) -> int: ...
+
+    @property
+    def month(self) -> int: ...
+
+    @property
+    def day(self) -> int: ...
+
 
 MONTHS = (
     "January",
@@ -35,7 +51,7 @@ MONTHS = (
 )
 
 
-def day_in_words(day: datetime.date) -> str:
+def day_in_words(day: Dated) -> str:
     """A day as a letter writes it: the month's English name, the day with
     no zero before it, a comma and the year."""
     return f"{MONTHS[day.month - 1]} {day.day}, {day.year}"
@@ -46,7 +62,7 @@ class Seen:
     """One sighting a letter reports: the day its round was walked, and
     what was seen."""
 
-    day: datetime.date
+    day: Dated
     observation: str
 
 
@@ -78,8 +94,8 @@ def notice_letter(
     home: Home,
     number: int,
     kind: str,
-    notice_date: datetime.date,
-    cure_by: datetime.date,
+    notice_date: Dated,
+    cure_by: Dated,
     sightings: Sequence[Seen],
     rule: Quoted,
 ) -> str:
