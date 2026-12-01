@@ -27,6 +27,8 @@ const DOCUMENT_ID = "01960000-0000-7000-8000-0000000000d1";
 const QUESTIONNAIRE_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up invoice email's id.
 const EMAIL_ID = "01960000-0000-7000-8000-0000000000e2";
+// A made-up owner's email's id.
+const OWNER_EMAIL_ID = "01960000-0000-7000-8000-0000000000e3";
 const VENDOR_ID = "01960000-0000-7000-8000-0000000000e1";
 // A made-up run's id: its kind, a colon and the id of the row it is read from.
 const RUN_ID = "invoice-coding:01960000-0000-7000-8000-0000000000f1";
@@ -59,7 +61,7 @@ function header(): HTMLElement {
   return screen.getByRole("region", { name: "Association in view" });
 }
 
-// The nine links of the side navigation, in order, with their addresses.
+// The ten links of the side navigation, in order, with their addresses.
 const MAIN_LINKS = [
   ["Today", "/today"],
   ["Work", "/work"],
@@ -67,6 +69,7 @@ const MAIN_LINKS = [
   ["Vendors", "/vendors"],
   ["Invoice inbox", "/invoices"],
   ["Lender questionnaires", "/questionnaires"],
+  ["Owner emails", "/owner-emails"],
   ["Agents", "/agents"],
   ["Audit log", "/audit"],
   ["Staff", "/staff"],
@@ -85,7 +88,7 @@ const TAB_LINKS = [
   ["Inspections", `${UNDER}/inspections`],
 ];
 
-// The thirty routes of the staff app that draw a page inside the shell:
+// The thirty-two routes of the staff app that draw a page inside the shell:
 // every route of App.tsx but /signin and the one that only leads on from
 // `/`. For each: its address, the link of the side navigation that is
 // marked there, the tab that is marked there, or null where there are no
@@ -161,6 +164,10 @@ const ROUTES: [string, string, string | null, string][] = [
     null,
     "Lender questionnaires",
   ],
+  // The owners' emails, and an email under the list's address, which has
+  // its place (docs/specs/m4-2-1-owner-emails.md).
+  ["/owner-emails", "Owner emails", null, "Owner emails"],
+  [`/owner-emails/${OWNER_EMAIL_ID}`, "Owner emails", null, "Owner emails"],
   ["/vendors", "Vendors", null, "Vendors"],
   [`/vendors/${VENDOR_ID}`, "Vendors", null, "Vendor"],
   ["/today", "Today", null, "Today"],
@@ -213,7 +220,7 @@ function marked(nav: HTMLElement): (string | null)[] {
     });
 }
 
-// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its nine links and one of them marked, the nine tabs of the association with the page's own marked, and the page in `main`;
+// protects=at every route of the staff app a person sees where they are and can go to every other place: the side navigation with its ten links and one of them marked, the nine tabs of the association with the page's own marked, and the page in `main`;
 // fails_when=a route is drawn without the shell, a link is missing, out of order or has a wrong address, no link or two are marked, the wrong one is, the tabs show where there is no association or are inside `main`, or an icon holds text or is not hidden;
 // no_claim=every request but the session's is answered 500, so each page shows its failed state; how any of it looks is not checked here.
 test.each(ROUTES)(
@@ -274,7 +281,7 @@ test.each(ROUTES)(
 
     // The mark and the icons are decoration: hidden, and with no text.
     const drawings = container.querySelectorAll("header.app-header svg");
-    expect(drawings).toHaveLength(10);
+    expect(drawings).toHaveLength(11);
     for (const drawing of drawings) {
       expect(drawing.getAttribute("aria-hidden")).toBe("true");
       expect(drawing.textContent).toBe("");
@@ -365,7 +372,7 @@ test("the links of both navigations lead to their pages, and the marks follow", 
 
 // protects=the shell asks the server two things and no other: the header's one request on a page of an association, and the count of what waits, once when it is drawn; a page makes the requests it made before, and no other is made around it;
 // fails_when=the shell, its navigation or its tabs make another request, the header asks more than its one reading or asks where there is no association, the count of what waits is asked twice or not at all, or a page's own requests change;
-// no_claim=two pages, the associations and a trial balance; a request the test does not list fails the test by itself, through stubFetch, but for the count, which stubFetch answers with three zeros.
+// no_claim=two pages, the associations and a trial balance; a request the test does not list fails the test by itself, through stubFetch, but for the count, which stubFetch answers with four zeros.
 test("the shell asks the server nothing but the header's one request and the count of what waits", async () => {
   // The associations page: the session's two requests, and the list.
   const first = stubFetch({
@@ -511,7 +518,7 @@ test("ROUTES holds every route of App.tsx that draws a page in the shell", () =>
   // One row for each route, and the count the comment above gives.
   expect(new Set(addresses).size).toBe(addresses.length);
   expect(ROUTES).toHaveLength(inShell.length);
-  expect(ROUTES).toHaveLength(30);
+  expect(ROUTES).toHaveLength(32);
 
   // The matching itself: a `:name` part stands for one part, and no more.
   expect(matches("/agents/:runId", `/agents/${RUN_ID}`)).toBe(true);
@@ -599,7 +606,7 @@ test("the shell scrolls nothing into view and moves no focus", async () => {
 
 // protects=C1-14 and the look's rule for the row: where the links stand in a row that scrolls, the row opens with the marked link wholly in view and moves to it when the address changes, by its own position alone; where they do not, nothing is set;
 // fails_when=the row is left at its start with the marked link out of sight, is not moved when a link or the page leads to another place, is moved when the marked link is in view already, or is moved in a row that does not scroll;
-// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, nine links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, ten links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
 test("in a row that scrolls the shell brings the marked link into view", async () => {
   stubSessionOnly();
   // A layout for the row and its links: each link 100 wide, 4 apart and 4
@@ -613,7 +620,7 @@ test("in a row that scrolls the shell brings the marked link into view", async (
   );
   vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(
     function (this: Element) {
-      return isRow(this) && scrolls ? 940 : isRow(this) ? 366 : 0;
+      return isRow(this) && scrolls ? 1044 : isRow(this) ? 366 : 0;
     },
   );
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -639,18 +646,18 @@ test("in a row that scrolls the shell brings the marked link into view", async (
     scrollLeft.set?.call(this, value);
   });
 
-  // First drawn at the audit log, the eighth of the nine: its link ends at
-  // 832, so the row stands at 832 + 4 - 366.
+  // First drawn at the audit log, the ninth of the ten: its link ends at
+  // 936, so the row stands at 936 + 4 - 366.
   renderAt("/audit", <App />);
   await screen.findByRole("main");
   const side = screen.getByRole("navigation", { name: "Main" });
-  expect(side.scrollLeft).toBe(470);
-  expect(moved).toEqual([470]);
+  expect(side.scrollLeft).toBe(574);
+  expect(moved).toEqual([574]);
 
-  // Agents, the seventh, is wholly in view there: nothing is set.
+  // Agents, the eighth, is wholly in view there: nothing is set.
   await userEvent.click(within(side).getByRole("link", { name: "Agents" }));
   expect(marked(side)).toEqual(["Agents"]);
-  expect(moved).toEqual([470]);
+  expect(moved).toEqual([574]);
   // Today, the first: the row goes back to its start.
   await userEvent.click(within(side).getByRole("link", { name: "Today" }));
   expect(marked(side)).toEqual(["Today"]);
@@ -660,7 +667,7 @@ test("in a row that scrolls the shell brings the marked link into view", async (
     within(side).getByRole("link", { name: "Lender questionnaires" }),
   );
   expect(side.scrollLeft).toBe(262);
-  expect(moved).toEqual([470, 0, 262]);
+  expect(moved).toEqual([574, 0, 262]);
 
   // A row a person has moved is left alone until the path changes: the
   // page is drawn again for the same path, and nothing is set.
@@ -670,14 +677,14 @@ test("in a row that scrolls the shell brings the marked link into view", async (
     within(side).getByRole("link", { name: "Lender questionnaires" }),
   );
   expect(side.scrollLeft).toBe(30);
-  expect(moved).toEqual([470, 0, 262]);
+  expect(moved).toEqual([574, 0, 262]);
 
   // Where the row does not scroll, as in a wide window, nothing is set.
   scrolls = false;
   await userEvent.click(within(side).getByRole("link", { name: "Audit log" }));
   expect(marked(side)).toEqual(["Audit log"]);
   expect(side.scrollLeft).toBe(30);
-  expect(moved).toEqual([470, 0, 262]);
+  expect(moved).toEqual([574, 0, 262]);
 });
 
 // --- The header of an association (docs/specs/u1-the-association-in-view.md) ---
@@ -995,7 +1002,7 @@ test("three links hold a count that is their description, and a place keeps its 
   await screen.findByRole("main");
   await within(side()).findByText("27");
 
-  // The nine links are found by their nine names, each exact, and each
+  // The ten links are found by their ten names, each exact, and each
   // label stands in an element of its own after the icon.
   for (const [name, address] of MAIN_LINKS) {
     const link = within(side()).getByRole("link", { name });
@@ -1009,7 +1016,7 @@ test("three links hold a count that is their description, and a place keeps its 
     ]);
     expect(link.querySelectorAll("span.place-label"), name).toHaveLength(1);
   }
-  expect(within(side()).getAllByRole("link")).toHaveLength(9);
+  expect(within(side()).getAllByRole("link")).toHaveLength(10);
   expect(counts()).toEqual([
     ["Today", null],
     ["Work", "27"],
@@ -1017,6 +1024,7 @@ test("three links hold a count that is their description, and a place keeps its 
     ["Vendors", null],
     ["Invoice inbox", "2"],
     ["Lender questionnaires", "1"],
+    ["Owner emails", null],
     ["Agents", null],
     ["Audit log", null],
     ["Staff", null],
@@ -1109,6 +1117,7 @@ test("three links hold a count that is their description, and a place keeps its 
     ["Vendors", null],
     ["Invoice inbox", "12"],
     ["Lender questionnaires", null],
+    ["Owner emails", null],
     ["Agents", null],
     ["Audit log", null],
     ["Staff", null],
@@ -1149,7 +1158,7 @@ test("with the count on its way or failed no count is drawn, and the links work"
     within(screen.getByRole("main")).getByRole("heading", { level: 1 })
       .textContent;
 
-  // On its way: the nine labels and nothing else, and no link described.
+  // On its way: the ten labels and nothing else, and no link described.
   expect(shellWords()).toBe(bare);
   expect(document.querySelector("span.place-count")).toBeNull();
   expect(document.querySelector("header.app-header [role='alert']")).toBeNull();
@@ -1181,6 +1190,7 @@ test("with the count on its way or failed no count is drawn, and the links work"
     ["Work", "", "", "Work"],
     ["Invoice inbox", "", "", "Invoice inbox"],
     ["Lender questionnaires", "", "", "Lender questionnaires"],
+    ["Owner emails", "", "", "Owner emails"],
     ["Today", "", "", "Today"],
     ["Vendors", "", "", "Vendors"],
     ["Agents", "", "", "Agents"],
@@ -1302,7 +1312,7 @@ test("the count is asked once, not for a change of page, and once more when its 
 
 // protects=U5-20 and look rule 4: a count makes a link wider, so in a row that scrolls the shell looks at the row once more when the counts first arrive and brings the marked link wholly into view, by the row's own position alone; a row a person has moved since is left where it is, and an answer that comes later moves nothing;
 // fails_when=the row is not looked at when the counts first arrive, so that the marked link is cut; the look scrolls anything into view, scrolls the window or moves the keyboard's place; a row a person moved before the counts arrived is moved by them; or a second answer, after the key was invalidated, moves a row nobody touched, though by then the marked link no longer stands wholly in view;
-// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, nine links of 100 with 4 between them in a row of 366, a link with a count wider by what the test says, which are not the style sheet's; the browser test measures the real row.
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, ten links of 100 with 4 between them in a row of 366, a link with a count wider by what the test says, which are not the style sheet's; the browser test measures the real row.
 test("in a row that scrolls the counts' first arrival brings the marked link into view, once", async () => {
   const { queryClient } = await import("../api/client");
   // How much wider a link with a count is.
@@ -1542,10 +1552,10 @@ test.each([
   );
 });
 
-// protects=N1-41: the ninth place of the side navigation is the staff: a link found by its exact name, to `/staff`, with its words in an element of its own after an icon that is drawn in SVG, hidden and without text; it is marked on `/staff` and nowhere else, and it has no count and no description whatever the three counts are;
+// protects=N1-41: the tenth place of the side navigation is the staff: a link found by its exact name, to `/staff`, with its words in an element of its own after an icon that is drawn in SVG, hidden and without text; it is marked on `/staff` and nowhere else, and it has no count and no description whatever the three counts are;
 // fails_when=the link is missing, is not the last, leads elsewhere or is named with more than its label, its icon holds text or is not hidden, it is marked at another place or not marked at its own, or a count or a description is drawn on it when the other three have theirs;
 // no_claim=the count's reading is stubbed with three numbers and every other request but the session's is answered 500, so each page shows its failed state. How the link looks is the style sheet's and the photographs'.
-test("the ninth link is Staff, marked on /staff alone, with no count whatever the counts are", async () => {
+test("the tenth link is Staff, marked on /staff alone, with no count whatever the counts are", async () => {
   stubWithCounts(() =>
     json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
   );
@@ -1554,9 +1564,9 @@ test("the ninth link is Staff, marked on /staff alone, with no count whatever th
   await within(side()).findByText("27");
 
   const links = within(side()).getAllByRole("link");
-  expect(links).toHaveLength(9);
+  expect(links).toHaveLength(10);
   const staff = within(side()).getByRole("link", { name: "Staff" });
-  expect(links[8]).toBe(staff);
+  expect(links[9]).toBe(staff);
   expect(staff.getAttribute("href")).toBe("/staff");
   // An icon and the label, and nothing else: no count stands in it.
   const [icon, label, ...more] = Array.from(staff.children);
@@ -1586,7 +1596,7 @@ test("the ninth link is Staff, marked on /staff alone, with no count whatever th
     ["Lender questionnaires", "1"],
   ]);
 
-  // Marked here, and at none of the other eight places. A marked link is
+  // Marked here, and at none of the other nine places. A marked link is
   // read by its label, since three of the links hold a count as well.
   const markedLabels = () =>
     within(side())
@@ -1595,7 +1605,7 @@ test("the ninth link is Staff, marked on /staff alone, with no count whatever th
       .map((link) => link.querySelector("span.place-label")?.textContent);
   expect(marked(side())).toEqual(["Staff"]);
   expect(staff.getAttribute("aria-current")).toBe("page");
-  for (const [name] of MAIN_LINKS.slice(0, 8)) {
+  for (const [name] of MAIN_LINKS.slice(0, 9)) {
     await userEvent.click(
       within(side()).getByRole("link", { name: name as string }),
     );
@@ -1613,9 +1623,9 @@ test("the ninth link is Staff, marked on /staff alone, with no count whatever th
   ).toBe("Staff");
 });
 
-// protects=N1-41 and look rule 4: on the Staff page the shell still asks its two things and no other: no header of an association, and the count of what waits once; the ninth link has no reading of its own, and the page asks its one;
-// fails_when=the shell asks a third thing for the ninth link, as a count of the staff would, the count of what waits is asked twice or not at all on `/staff`, the header's reading is asked where there is no association, or the page asks more than its list;
-// no_claim=the answers are stubbed, with no staff member in the list; a request the test does not list fails the test by itself, through stubFetch, but for the count, which stubFetch answers with three zeros.
+// protects=N1-41 and look rule 4: on the Staff page the shell still asks its two things and no other: no header of an association, and the count of what waits once; the tenth link has no reading of its own, and the page asks its one;
+// fails_when=the shell asks a third thing for the tenth link, as a count of the staff would, the count of what waits is asked twice or not at all on `/staff`, the header's reading is asked where there is no association, or the page asks more than its list;
+// no_claim=the answers are stubbed, with no staff member in the list; a request the test does not list fails the test by itself, through stubFetch, but for the count, which stubFetch answers with four zeros.
 test("on the Staff page the shell asks the count of what waits and nothing else", async () => {
   const { seenAll } = stubFetch({
     "GET /api/auth/csrf": () => noContent(),
@@ -1643,13 +1653,13 @@ test("on the Staff page the shell asks the count of what waits and nothing else"
   ).toBeNull();
 });
 
-// protects=N1-41 and the look's rule for the row: in a row that scrolls, laid out for nine links, the row opens at `/staff` with that link, the last, wholly in view, at the row's very end; from there the Audit log's link is wholly in view already and the row is not moved for it;
-// fails_when=the row is left at its start on `/staff` with the marked link out of sight, stands short of the place that shows the ninth link whole with its room, or is moved when the Audit log's link, which stands wholly in view there, is followed;
-// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, nine links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
-test("in a row laid out for nine links the row opens at /staff with that link wholly in view", async () => {
+// protects=N1-41 and the look's rule for the row: in a row that scrolls, laid out for ten links, the row opens at `/staff` with that link, the last, wholly in view, at the row's very end; from there the Audit log's link is wholly in view already and the row is not moved for it;
+// fails_when=the row is left at its start on `/staff` with the marked link out of sight, stands short of the place that shows the tenth link whole with its room, or is moved when the Audit log's link, which stands wholly in view there, is followed;
+// no_claim=jsdom lays nothing out: the row's and the links' sizes are given here, ten links of 100 with 4 between them in a row of 366, which are not the style sheet's; the browser test measures the real row.
+test("in a row laid out for ten links the row opens at /staff with that link wholly in view", async () => {
   stubSessionOnly();
   // Each link 100 wide, 4 apart and 4 from the row's start, in a row that
-  // shows 366 of them: nine links end at 4 + 9 * 104.
+  // shows 366 of them: ten links end at 4 + 10 * 104.
   const isRow = (element: Element) => element.matches('nav[aria-label="Main"]');
   vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(
     function (this: Element) {
@@ -1684,33 +1694,142 @@ test("in a row laid out for nine links the row opens at /staff with that link wh
     scrollLeft.set?.call(this, value);
   });
 
-  // First drawn at the staff, the ninth of the nine: its link stands from
-  // 836 to 936, so the row stands at 936 + 4 - 366, which is its very end.
+  // First drawn at the staff, the tenth of the ten: its link stands from
+  // 940 to 1040, so the row stands at 1040 + 4 - 366, which is its very
+  // end.
   renderAt("/staff", <App />);
   await screen.findByRole("main");
   const row = side();
-  expect(row.children).toHaveLength(9);
-  expect(row.scrollWidth).toBe(940);
+  expect(row.children).toHaveLength(10);
+  expect(row.scrollWidth).toBe(1044);
   expect(marked(row)).toEqual(["Staff"]);
-  expect(row.scrollLeft).toBe(574);
-  expect(moved).toEqual([574]);
+  expect(row.scrollLeft).toBe(678);
+  expect(moved).toEqual([678]);
   expect(row.scrollLeft).toBe(row.scrollWidth - row.clientWidth);
   // The link is wholly in the row there, with its room on both sides.
-  expect(836 - 4).toBeGreaterThanOrEqual(row.scrollLeft);
-  expect(936 + 4).toBeLessThanOrEqual(row.scrollLeft + 366);
+  expect(940 - 4).toBeGreaterThanOrEqual(row.scrollLeft);
+  expect(1040 + 4).toBeLessThanOrEqual(row.scrollLeft + 366);
 
-  // The audit log, the eighth, from 732 to 832, is wholly in view there:
+  // The audit log, the ninth, from 836 to 936, is wholly in view there:
   // nothing is set.
   await userEvent.click(within(row).getByRole("link", { name: "Audit log" }));
   expect(marked(row)).toEqual(["Audit log"]);
-  expect(row.scrollLeft).toBe(574);
-  expect(moved).toEqual([574]);
+  expect(row.scrollLeft).toBe(678);
+  expect(moved).toEqual([678]);
   // Today, the first: the row goes back to its start, and from there the
   // staff's link brings it to its end again.
   await userEvent.click(within(row).getByRole("link", { name: "Today" }));
   expect(row.scrollLeft).toBe(0);
   await userEvent.click(within(row).getByRole("link", { name: "Staff" }));
   expect(marked(row)).toEqual(["Staff"]);
-  expect(row.scrollLeft).toBe(574);
-  expect(moved).toEqual([574, 0, 574]);
+  expect(row.scrollLeft).toBe(678);
+  expect(moved).toEqual([678, 0, 678]);
+});
+
+// --- Owner emails (docs/specs/m4-2-1-owner-emails.md, "The page") ----------
+
+// protects=M4-2-1, "The page", and look rules 3 and 4: the seventh place of the side navigation is Owner emails, after Lender questionnaires and before Agents: a link found by its exact name, to `/owner-emails`, with its words in an element of its own after an icon that is drawn in SVG, hidden and without text; beside it stands how many owners' emails are not finished, the fourth number of the shell's one reading, as the link's description and no part of its name, in the word the lists open on; a zero is not drawn, and a reading that holds no fourth number draws none; the link is marked on its list;
+// fails_when=the link is missing, stands at another place, leads elsewhere or is named with more than its label, its icon holds text or is not hidden, its count is missing, is another of the reading's numbers, is written into the link's name or is not what the link's `aria-describedby` names, the count is not described as "12 Not finished", a zero is drawn, the link is not marked on `/owner-emails`, or the shell asks more than its one reading for the fourth count;
+// no_claim=the count's reading is stubbed with four numbers and every other request but the session's is answered 500, so the page shows its failed state. That the link is marked on an email under the list is held by the test of every route above; that the number is the one the page shows under "Not finished" is the server's test; how the link looks is the style sheet's and the photographs'.
+test("the seventh link is Owner emails, with the count of what is not finished as its description", async () => {
+  const { queryClient } = await import("../api/client");
+  const seen = stubWithCounts(() =>
+    json(200, {
+      work: 27,
+      invoice_emails: 2,
+      questionnaires: 1,
+      owner_emails: 12,
+    }),
+  );
+  const first = renderAt("/owner-emails", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("12");
+
+  const links = within(side()).getAllByRole("link");
+  expect(links).toHaveLength(10);
+  const link = within(side()).getByRole("link", { name: "Owner emails" });
+  expect(links[6]).toBe(link);
+  expect(
+    links.map((one) => one.querySelector("span.place-label")?.textContent),
+  ).toEqual(MAIN_LINKS.map(([name]) => name));
+  expect(link.getAttribute("href")).toBe("/owner-emails");
+  // An icon, the label and the count, in that order, and nothing else.
+  const [icon, label, count, ...more] = Array.from(link.children);
+  expect(more).toEqual([]);
+  expect(icon?.tagName.toLowerCase()).toBe("svg");
+  expect(icon?.getAttribute("class")).toBe("icon");
+  expect(icon?.getAttribute("aria-hidden")).toBe("true");
+  expect(icon?.textContent).toBe("");
+  expect(icon?.querySelector("title, desc, text")).toBeNull();
+  // The icon is drawn: it holds shapes.
+  expect(icon?.querySelectorAll("path, circle, rect").length).toBeGreaterThan(
+    0,
+  );
+  expect([label?.tagName, label?.className, label?.textContent]).toEqual([
+    "SPAN",
+    "place-label",
+    "Owner emails",
+  ]);
+  // The count: hidden from the link's name, and what the link names as
+  // its description, in the word the lists open on.
+  expect([count?.tagName, count?.className]).toEqual(["SPAN", "place-count"]);
+  expect(count?.getAttribute("aria-hidden")).toBe("true");
+  expect(count?.firstChild?.textContent).toBe("12");
+  expect(link.getAttribute("aria-describedby")).toBe(count?.id);
+  expect(count?.id).toBe("place-count-owner-emails");
+  expect(describedBy(link)).toBe("12 Not finished");
+  // The four counts, each beside its own link.
+  expect(counts().filter(([, number]) => number !== null)).toEqual([
+    ["Work", "27"],
+    ["Invoice inbox", "2"],
+    ["Lender questionnaires", "1"],
+    ["Owner emails", "12"],
+  ]);
+  expect(document.querySelectorAll("span.place-count")).toHaveLength(4);
+  // Marked on its list, and the page is in `main`. A marked link is read
+  // by its label, since the link holds its count as well.
+  expect(
+    links
+      .filter((one) => one.getAttribute("aria-current") === "page")
+      .map((one) => one.querySelector("span.place-label")?.textContent),
+  ).toEqual(["Owner emails"]);
+  expect(
+    within(screen.getByRole("main")).getByRole("heading", { level: 1 })
+      .textContent,
+  ).toBe("Owner emails");
+  // The fourth count came with the shell's one reading, asked once.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(seen.filter((request) => request === WAITING)).toEqual([WAITING]);
+  first.unmount();
+  queryClient.clear();
+
+  // A zero is not drawn, and the link is described by nothing.
+  stubWithCounts(() =>
+    json(200, {
+      work: 27,
+      invoice_emails: 2,
+      questionnaires: 1,
+      owner_emails: 0,
+    }),
+  );
+  const second = renderAt("/owner-emails", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("27");
+  const bare = within(side()).getByRole("link", { name: "Owner emails" });
+  expect(bare.querySelector("span.place-count")).toBeNull();
+  expect(bare.hasAttribute("aria-describedby")).toBe(false);
+  expect(bare.textContent).toBe("Owner emails");
+  second.unmount();
+  queryClient.clear();
+
+  // Nor is one drawn for a reading that holds no fourth number.
+  stubWithCounts(() =>
+    json(200, { work: 27, invoice_emails: 2, questionnaires: 1 }),
+  );
+  renderAt("/owner-emails", <App />);
+  await screen.findByRole("main");
+  await within(side()).findByText("27");
+  const without = within(side()).getByRole("link", { name: "Owner emails" });
+  expect(without.querySelector("span.place-count")).toBeNull();
+  expect(without.hasAttribute("aria-describedby")).toBe(false);
 });

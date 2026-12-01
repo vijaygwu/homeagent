@@ -169,7 +169,7 @@ test("/audit without a session renders sign-in", async () => {
 
 // protects=N1-41: the staff have a place of their own: `/staff` is a signed-in page drawn in the shell, the side navigation leads to it from any other place, and the foot of the navigation shows the signed-in person by the label the server sent, a name where one is set;
 // fails_when=the route `/staff` is missing or is drawn outside the shell, the link **Staff** leads elsewhere, the page asks anything but its one reading, the foot shows the email of a person who has a name, or a visitor with no session is shown the page;
-// no_claim=the answers are stubbed, with one staff member; what the page shows and sends is held by `Staff.test.tsx`, and the nine links at every route by the shell's own test.
+// no_claim=the answers are stubbed, with one staff member; what the page shows and sends is held by `Staff.test.tsx`, and the ten links at every route by the shell's own test.
 test("the side navigation leads to the staff at /staff, a signed-in page, and its foot shows the person's label", async () => {
   // A person with a name: the label is the name, and is not the email.
   const named = { ...ADMIN, name: "Morgan Ellery", label: "Morgan Ellery" };

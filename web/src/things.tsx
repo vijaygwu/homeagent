@@ -16,6 +16,7 @@ import {
   rulesAddress,
   violationAddress,
 } from "./pages/inspections/reading";
+import { ownerEmailAddress } from "./pages/owner-emails/reading";
 import { RULE_KIND } from "./states";
 
 export type Thing = components["schemas"]["ThingOut"];
@@ -57,8 +58,11 @@ function partsOf(thing: Thing): Part[] {
   }
   if (thing.name !== null) {
     add("name", thing.name);
-  } else if (thing.kind === "email") {
-    // The words the pages have for an email with no subject.
+  } else if (thing.kind === "email" || thing.kind === "owner_email") {
+    // The words the pages have for an email with no subject, an invoice
+    // email and an owner's alike (docs/specs/m4-2-1-owner-emails.md). An
+    // owner's email holds the day it was received as well, which stands
+    // after its subject as every thing's day does.
     add("name", "(no subject)");
   }
   // The name a call gave a staff member, after the address that names the
@@ -136,8 +140,9 @@ export function ThingWords({ thing }: { thing: Thing }) {
 /**
  * The address at which a thing is shown by itself, or as the one subject
  * of its page, which holds what that page reads and nothing more. For the
- * six pages a work item's target has too, it is the address `addressOf` of
- * `pages/Work.tsx` gives the same values; a test holds the two together.
+ * pages a work item's target has too, an owner's email's among them, it
+ * is the address `addressOf` of `pages/Work.tsx` gives the same values; a
+ * test holds the two together.
  */
 export function thingAddress(target: ThingTarget): string {
   const association = `/associations/${target.association_id}`;
@@ -178,5 +183,9 @@ export function thingAddress(target: ThingTarget): string {
       }
       return rulesAddress(associationId);
     }
+    case "owner_email":
+      // An owner's email's own address, which the page's own file writes
+      // (docs/specs/m4-2-1-owner-emails.md).
+      return ownerEmailAddress(target.email_id);
   }
 }

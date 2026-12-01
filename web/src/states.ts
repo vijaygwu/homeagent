@@ -50,7 +50,9 @@ export const UNPAID = "Unpaid";
  * photographs of a round that are not finished, those that need a person,
  * have a finding proposed or were not read, are the first choice of that
  * list's filter under the same words
- * (docs/specs/m4-7-2-photograph-reading.md).
+ * (docs/specs/m4-7-2-photograph-reading.md). And the owners' emails that
+ * are not finished, those to answer, are the first choice of their list
+ * (docs/specs/m4-2-1-owner-emails.md).
  */
 export const NOT_FINISHED = "Not finished";
 
@@ -107,6 +109,32 @@ export const EMAIL: Record<Schemas["InvoiceEmailOut"]["status"], State> = {
   rejected: { text: "Rejected", colour: "grey" },
   recorded_by_hand: { text: "Recorded by hand", colour: "green" },
   set_aside: { text: "Set aside", colour: "grey" },
+};
+
+/**
+ * An owner's email, on its page (docs/specs/m4-2-1-owner-emails.md). One
+ * that is new waits for a person, who answers it or sets it aside; one a
+ * person replied to is done; one a person set aside is decided, and
+ * nothing went wrong.
+ */
+export const OWNER_EMAIL: Record<Schemas["OwnerEmailOut"]["status"], State> = {
+  new: { text: "To answer", colour: "amber" },
+  replied: { text: "Replied", colour: "green" },
+  set_aside: { text: "Set aside", colour: "grey" },
+};
+
+/** Why an owner's email was set aside, as the form offers the five and as
+ * a finished email reads: plain words with no pill, by the reason as
+ * stored. */
+export const OWNER_EMAIL_REASON: Record<
+  Schemas["SetOwnerEmailAsidePayload"]["reason"],
+  string
+> = {
+  no_reply_needed: "No reply needed",
+  not_for_us: "Not for us",
+  answered_another_way: "Answered another way",
+  duplicate: "A duplicate",
+  other: "Other",
 };
 
 /** A lender questionnaire, on its page and on the Agents page. */
@@ -554,6 +582,7 @@ export const STATES = {
   due: DUE,
   violation: VIOLATION,
   photograph: PHOTOGRAPH,
+  ownerEmail: OWNER_EMAIL,
 } as const;
 
 /** The class of a pill of a colour: `pill amber`. */

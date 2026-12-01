@@ -15,6 +15,7 @@ import { Documents } from "./pages/Documents";
 import { Inspections } from "./pages/Inspections";
 import { InvoiceInbox } from "./pages/InvoiceInbox";
 import { Owners } from "./pages/Owners";
+import { OwnerEmails } from "./pages/owner-emails/OwnerEmails";
 import { Questionnaires } from "./pages/Questionnaires";
 import { SignIn } from "./pages/SignIn";
 import { Staff } from "./pages/Staff";
@@ -160,6 +161,13 @@ export function App() {
       <Route
         path="/questionnaires/:questionnaireId"
         element={signedInPage(<Questionnaires />)}
+      />
+      {/* The owners' emails, and one of them open beside the list
+          (docs/specs/m4-2-1-owner-emails.md). */}
+      <Route path="/owner-emails" element={signedInPage(<OwnerEmails />)} />
+      <Route
+        path="/owner-emails/:emailId"
+        element={signedInPage(<OwnerEmails />)}
       />
       <Route path="/vendors" element={signedInPage(<Vendors />)} />
       <Route path="/vendors/:vendorId" element={signedInPage(<Vendor />)} />

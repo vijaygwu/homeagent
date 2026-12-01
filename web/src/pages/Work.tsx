@@ -28,6 +28,7 @@ import {
   violationAddress,
   violationsAddress,
 } from "./inspections/reading";
+import { ownerEmailAddress } from "./owner-emails/reading";
 import { ScopeLinks, scopeOf } from "./Today";
 
 type Queue = components["schemas"]["QueueOut"];
@@ -40,9 +41,10 @@ type Target = components["schemas"]["TargetOut"];
  * reads and nothing more: an email's own address, a questionnaire's, the
  * drafted report of a month, the close desk of an association, the bills
  * of a state, a bank account and a month, a month's trial balance, the
- * form that makes a packet, open on a month, and the violations of a
- * state. A name the target lacks is no part of the address. A proposal no
- * page decides has none: the audit log is not where it is decided.
+ * form that makes a packet, open on a month, the violations of a state,
+ * and an owner's email's own address. A name the target lacks is no part
+ * of the address. A proposal no page decides has none: the audit log is
+ * not where it is decided.
  */
 export function addressOf(target: Target): string | null {
   const association = `/associations/${target.association_id}`;
@@ -98,6 +100,11 @@ export function addressOf(target: Target): string | null {
       }
       return violationsAddress(associationId, { status: target.status });
     }
+    case "owner_email":
+      // An owner's email's own address, where it is answered or set
+      // aside (docs/specs/m4-2-1-owner-emails.md). It is written in the
+      // page's own file.
+      return ownerEmailAddress(target.email_id);
   }
 }
 
@@ -134,7 +141,9 @@ function what(kind: Kind, item: Item): string {
   if (kind === "month_to_close" || kind === "packet_to_make") {
     return monthInWords(item.period ?? "");
   }
-  if (kind === "invoice_email") {
+  if (kind === "invoice_email" || kind === "owner_email") {
+    // An email is named by its subject, an owner's as an invoice's, and
+    // by the words the pages have for an email with none.
     return item.title ?? "(no subject)";
   }
   if (kind === "proposal") {
@@ -212,6 +221,10 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
     case "photograph_to_look_at":
       // A line of photographs holds its count and its round's day, which
       // name it, and nothing else.
+      return null;
+    case "owner_email":
+      // An owner's email holds its subject, which names it, and the day
+      // it was received: nothing more is to be known of it here.
       return null;
   }
 }

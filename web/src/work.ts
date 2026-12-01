@@ -68,9 +68,16 @@ export const KIND_WORDS: Record<Kind, KindWords> = {
     one: "photograph needs a person",
     several: "photographs need a person",
   },
+  // An owner's email that is not finished: a person answers it or sets it
+  // aside (docs/specs/m4-2-1-owner-emails.md).
+  owner_email: {
+    heading: "Owner emails to answer",
+    one: "owner email to answer",
+    several: "owner emails to answer",
+  },
 };
 
-/** The nine kinds, in the order the queue gives them. */
+/** The ten kinds, in the order the queue gives them. */
 export const KINDS = Object.keys(KIND_WORDS) as Kind[];
 
 /** The kind an address names; undefined when it names none, or one there

@@ -4917,6 +4917,329 @@ h1 + .list-note {
 
 /* end of w2 */
 
+/* --- Owner emails: the list, beside it the email that is open, and above
+   both the form that adds one, while it is open
+   (docs/specs/m4-2-1-owner-emails.md) ------------------------------------- */
+
+/* Every rule of the page begins with the class of its section, so that
+   none reaches another page, and names a class of the page's own. Its
+   table stands in the card every table stands in, which scrolls: nothing
+   else of the page does. */
+
+/* The line under the title, and a quiet sentence of a form and of a
+   reply: that the product sends nothing, and what to type. */
+.owner-emails-page .owner-email-note {
+  margin: 6px 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The two cards of the page that hold no table and do not scroll: the
+   form that adds an email, and the email that is open beside the list. */
+.owner-emails-page .owner-email-form,
+.owner-emails-page .owner-email-pane {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The form that adds an email: a card of its own under the row of the
+   choice and above the list, while it is open. */
+.owner-emails-page .owner-email-form {
+  display: grid;
+  gap: 12px;
+  max-width: 44rem;
+  margin-bottom: 20px;
+  padding: 18px 22px 20px;
+}
+
+.owner-emails-page .owner-email-form .owner-email-note {
+  margin: 0;
+}
+
+/* A field of a form of the page is as wide as its form. */
+.owner-emails-page .owner-email-field {
+  width: 100%;
+}
+
+/* The list stands alone, at the full width, until an email is open at
+   its own address: the pane then stands beside it, in two columns, as the
+   lender questionnaires lay theirs out. */
+.owner-emails-page .owner-email-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.owner-emails-page .owner-email-columns:has(> .owner-email-pane) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.owner-emails-page .owner-email-list {
+  min-width: 0;
+}
+
+.owner-emails-page .owner-email-list > .table-card {
+  margin-bottom: 0;
+}
+
+.owner-emails-page .owner-email-list > .load-more {
+  margin: 14px 0 0;
+}
+
+/* The day an email was received stays on one line. */
+.owner-emails-page .owner-email-day {
+  white-space: nowrap;
+}
+
+/* The sender's line as the email wrote it and, under it, whose record the
+   address is on: each a block of its own in the cell, so that the list
+   gains no column, and a long address wraps anywhere and widens nothing. */
+.owner-emails-page .owner-email-from,
+.owner-emails-page .owner-email-table .owner-email-record {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.owner-emails-page .owner-email-table .owner-email-record {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The row of the email that is open beside the list. */
+.owner-emails-page .owner-email-table tbody tr.chosen td {
+  background: var(--primary-tint);
+}
+
+.owner-emails-page .owner-email-table tbody tr.chosen td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* The email that is open. A text a person typed wraps anywhere, so that a
+   long text with no space widens nothing. */
+.owner-emails-page .owner-email-pane {
+  min-width: 0;
+  padding: 14px 22px 20px;
+  overflow-wrap: anywhere;
+}
+
+/* "Close": the link the pane begins with, which leads back to the list. */
+.owner-emails-page .owner-email-close {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.owner-emails-page .owner-email-pane h2 {
+  margin-bottom: 8px;
+}
+
+/* Whose record the address is on today, and what follows from it for a
+   figure of an account: quiet lines under the subject. */
+.owner-emails-page .owner-email-pane .owner-email-record,
+.owner-emails-page .owner-email-record-more {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The day received and the sender's line, as names and values. */
+.owner-emails-page .owner-email-head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 12px 0 14px;
+  font-size: 14px;
+}
+
+.owner-emails-page .owner-email-head dt {
+  color: var(--muted);
+}
+
+.owner-emails-page .owner-email-head dd {
+  margin: 0;
+}
+
+/* An email's text and a letter are text, shown as they were written:
+   their line breaks are kept, and a long word wraps anywhere. */
+.owner-emails-page .owner-email-text,
+.owner-emails-page .owner-email-letter {
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The email's text stands off from what is above and under it by a line. */
+.owner-emails-page .owner-email-text {
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* A letter stands off from the page's own words by a rule at its side,
+   and a line of it is no longer than is read with ease. */
+.owner-emails-page .owner-email-letter {
+  max-width: 44rem;
+  margin: 0 0 14px;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+/* What an email that waits offers, the form one of its buttons opened,
+   and what became of a finished one: each under the email's text. */
+.owner-emails-page .owner-email-next,
+.owner-emails-page .owner-email-outcome,
+.owner-emails-page .owner-email-reply-form,
+.owner-emails-page .owner-email-review,
+.owner-emails-page .owner-email-aside-form {
+  margin-top: 16px;
+}
+
+/* Each is a column whose parts take the pane's width: a field, the letter
+   and a part of a reply. A button stands in a row of buttons, which
+   leaves it as wide as its words. */
+.owner-emails-page .owner-email-outcome,
+.owner-emails-page .owner-email-reply-form,
+.owner-emails-page .owner-email-review,
+.owner-emails-page .owner-email-aside-form {
+  display: grid;
+  gap: 12px;
+}
+
+.owner-emails-page .owner-email-outcome > p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.owner-emails-page .owner-email-outcome > .owner-email-note,
+.owner-emails-page .owner-email-outcome > .owner-email-by {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Under a letter, what each part was about and where its sections are. */
+.owner-emails-page .owner-email-parts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.owner-emails-page .owner-email-parts p {
+  margin: 0;
+}
+
+.owner-emails-page .owner-email-point {
+  color: var(--muted);
+}
+
+/* The question before the association or the home is changed: what it
+   does, above its two buttons. */
+.owner-emails-page .owner-email-question {
+  display: grid;
+  gap: 8px;
+}
+
+.owner-emails-page .owner-email-question p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* One part of a reply: its name, what it answers, the answer and what it
+   rests on. It has no frame of its own, and stands off from the part
+   above it by a line. */
+.owner-emails-page .owner-email-part {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.owner-emails-page .owner-email-part > legend {
+  padding: 0 8px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+/* What an answer rests on: the sources that were added, each with the
+   button that takes it out, and under them the buttons that add one or
+   the list one of them opened. */
+.owner-emails-page .owner-email-sources {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.owner-emails-page .owner-email-sources h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.owner-emails-page .owner-email-sources ol,
+.owner-emails-page .owner-email-hits,
+.owner-emails-page .owner-email-figure-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.owner-emails-page .owner-email-figure-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* A button beside a source, a result or a figure is smaller than a
+   form's own. */
+.owner-emails-page .owner-email-sources li button {
+  padding: 3px 9px;
+  font-size: 13px;
+}
+
+/* The search of the documents and the list of a home's figures, open
+   under an answer's sources: each stands off by a rule at its side. */
+.owner-emails-page .owner-email-search,
+.owner-emails-page .owner-email-figures {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+
+.owner-emails-page .owner-email-hit,
+.owner-emails-page .owner-email-hit-snippet {
+  margin: 0 0 4px;
+}
+
+.owner-emails-page .owner-email-hit-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.owner-emails-page .owner-email-hit-snippet {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The day a home's figures are of, above them. */
+.owner-emails-page .owner-email-as-of {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- Small windows ------------------------------------------------------- */
 
 /* Below 1100px a list and what is open beside it stand one above the
@@ -4950,10 +5273,21 @@ h1 + .list-note {
   .inspections-page .inspection-pane {
     order: -1;
   }
+
+  /* The owners' emails lay their list and its pane out the same way: one
+     column, named with the pane as well, and the pane before its list. */
+  .owner-emails-page .owner-email-columns,
+  .owner-emails-page .owner-email-columns:has(> .owner-email-pane) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .owner-emails-page .owner-email-pane {
+    order: -1;
+  }
 }
 
 /* Below 900px the side navigation is a bar across the top, with the brand,
-   the nine links, who is signed in and Sign out: nothing is lost. */
+   the ten links, who is signed in and Sign out: nothing is lost. */
 @media (max-width: 900px) {
   .shell {
     display: block;
@@ -5414,6 +5748,32 @@ h1 + .list-note {
 
   .inspections-page .inspection-pane,
   .inspections-page .inspection-rule {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Of the owners' emails (docs/specs/m4-2-1-owner-emails.md) the row of
+     the choice with the button that opens the form, a form that is open,
+     the two buttons of an email that waits and the link "Close" are not
+     printed: each is named as closely as the rule that lays it out on a
+     screen. The pane does not scroll, so it is named here: on paper it is
+     no card, as no card is, and its words stand at the edge of the
+     paper. */
+  .owner-emails-page > .filters,
+  .owner-emails-page .owner-email-form,
+  .owner-emails-page .owner-email-reply-form,
+  .owner-emails-page .owner-email-review,
+  .owner-emails-page .owner-email-aside-form,
+  .owner-emails-page .owner-email-next,
+  .owner-emails-page .owner-email-close {
+    display: none;
+  }
+
+  .owner-emails-page .owner-email-pane {
     padding-right: 0;
     padding-left: 0;
     border: 0;

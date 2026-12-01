@@ -57,7 +57,7 @@ export function noContent(): Response {
 
 type Answer = Response | Promise<Response>;
 
-// The shell's own reading, the counts beside three of its links
+// The shell's own reading, the counts beside four of its links
 // (docs/specs/u5-rows-that-name-the-thing.md), as "METHOD /path".
 const SHELL_READING = "GET /api/work/waiting";
 
@@ -67,7 +67,7 @@ const SHELL_READING = "GET /api/work/waiting";
  *
  * One request is answered where a test names no route for it: the shell's
  * reading of what waits, which every test that draws the whole app would
- * otherwise have to name. It is answered 200 with three zeros, so that no
+ * otherwise have to name. It is answered 200 with four zeros, so that no
  * count is drawn. A route a test names for it is used as any route is.
  */
 export function stubFetch(
@@ -82,7 +82,12 @@ export function stubFetch(
       return route(request);
     }
     if (key === SHELL_READING) {
-      return json(200, { work: 0, invoice_emails: 0, questionnaires: 0 });
+      return json(200, {
+        work: 0,
+        invoice_emails: 0,
+        questionnaires: 0,
+        owner_emails: 0,
+      });
     }
     throw new Error(`unexpected request: ${key}`);
   });
