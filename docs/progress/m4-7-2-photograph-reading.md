@@ -81,7 +81,7 @@ Each was decided inside what the job's rules or the spec's table allow, and each
 
 The builder wrote the code of the piece in its own session: the model client's change and the guard's three changes, with their tests; the five tables and their migration, the three commands, what `close_violation` and `withdraw_inspection_photograph` gain, and the state; `right_reading`, the golden file and its command; the model module with its fixed text and its stand-in, and the runner with its two entry points; the readings; the kind of work and the proposals' pages; the seed; and the migration of `accounts`. The tests of those, the grading, the eval and its record, the Agents page's run kind and card, the screens, the demo's step with its scripts and the tests that hold the demo's steps, and the browser file were written by parts: agents the builder's session started, each with a brief of its own, a copy of the test database of its own, and no right to commit. The briefs are in the builder's session and what a part's notes hold that a reader needs is in this file.
 
-A part was told to write the test the spec asks for, and where the code did not do what the spec says, to leave the code and the test as they were and to write the fault down. It changed no file outside its brief, made no commit, and made its deliberate breaks in a copy of `server/` under `var/m4-7-2/` that was mounted for one run, never in the tree; the breaks of the screens were made in the tree with the file tools and put back, one at a time, while no gate ran. The builder read each part's report, ran its tests again, repaired what a part had found in the code, settled a part's stops or carried them to the head of this file, and made every commit.
+A part was told to write the test the spec asks for, and where the code did not do what the spec says, to leave the code and the test as they were and to write the fault down. It changed no file outside its brief, made no commit, and made its deliberate breaks in a copy of `server/` under `var/m4-7-2/` that was mounted for one run, never in the tree; the breaks of the screens were made in the tree with the file tools and put back, one at a time, while no gate ran. The builder read each part's report, ran its tests again, repaired what a part had found in the code, settled a part's stops or carried them to the head of this file, and made every commit. The builder also wrote the tests of the three earlier agents' bodies, of the guard and of the migration of `accounts`, made the deliberate breaks of the guard, of the two migrations and of three counts itself, applied the two migrations by hand, ran the gates, and looked at the photographs.
 
 | Part | What it wrote |
 |---|---|
@@ -101,7 +101,6 @@ Read against the code at `0e17a63`.
 
 - "Current State" gives `server/agents/model.py:809` for the one call of the SDK and `server/agents/tracing.py:106` and `:153` for the user text: found as written.
 - The spec's table of files names `server/agents/spend.py`, `prices.py` and `files.py` and not the tests that hold what they hold. Two existing tests hold the guard's list of tracked records to an exact tuple of three, `server/agents/tests/test_lender_model.py::test_guard_reads_both_records` and `server/agents/tests/test_report_model.py::test_this_agents_guard_reads_all_three_records`: each gained the fourth record in that tuple and nothing else (table of edits).
-
 - Criterion 7 has a call of `record_inspection_finding` that ends `executed` stop the run. No setting reaches that: `set_autonomy_level` refuses `auto` for both commands (`level_not_allowed`), as inspection rule 2 has it. The runner's stop is built as the spec says and is held by tests that put a stand-in in the place of `execute`.
 - The spec's table has `web/src/things.tsx` change. It needed none: a proposed finding and a proposed closing are worded by the rules it has for a finding and a closing.
 - The spec says of the eleven tests that hold the demo's steps that `server/world/tests/test_hosting_procedure.py` moves with them. It reads the number from `DEMO_STEPS` and holds `docs/hosting/railway.md` to it, so it needed no edit, and failed until the document said 69.
@@ -110,13 +109,14 @@ Read against the code at `0e17a63`.
 ## Where the build is not the spec's words
 
 - **The row of `IMAGE_TOKENS` was not read again** in the provider's page: stop S1.
-- **The readings' server code was committed with the tables and the commands**, in the second group of commits, and not with the pages in the sixth: the state and its SQL are asked by both. The two targets of the `Makefile`, `inspection-golden` and `eval-inspection-agent`, were committed with the eval, in the fifth, and the two lines of `make check` with the seed and its script. The order of the job's rule 7 is otherwise kept.
+- **The readings' server code was committed with the tables and the commands**, in the second group of commits, and not with the pages in the sixth: the state and its SQL are asked by both. The two targets of the `Makefile`, `inspection-golden` and `eval-inspection-agent`, were committed with the eval, in the fifth, and the two lines of `make check` with the seed and its script. The two generated files and `web/src/states.ts` were committed with the pages, in the sixth, though they hold the names and the words of the seventh, the kind of work and the Agents page, as well: a file is committed whole. The two tests of the gate's last lines were committed with the seed and hold a folder the last commit adds. So some commits between the first and the last do not pass the gate alone; the head does. The order of the job's rule 7 is otherwise kept.
 - **A reading sends the lines' words only where the round has a reading.** The spec gives the round's sentence of what was not read against a rule that stands; the build asks the words of the lines in force only then, so that a round nobody read costs 6 statements and not 22.
 
 ## Deviations from the job's rules
 
 - **One line of a file was changed by a shell command.** While the state was built, the name of one import of `server/inspections/api.py` (`waiting_sql` to `waiting_count_sql`) was changed with `sed` and not with the file tools. Every other change to a file of the tree by the builder was made with the file tools.
-- **The parts' slips.** A part renamed one new file of the screens with `mv` (`Reading.tsx` to `AgentReading.tsx`), appended three tests to `web/src/pages/Work.test.tsx` with a shell heredoc, and one wrote `docs/evals/inspection-agent.md` by calling the record module's writer in `manage.py shell`, which is how that page is always written. The copies of `server/` under `var/` were made with `cp` and `rsync`, and four parts made their breaks in those copies with `sed` or `perl` and not with the file tools; the builder's own breaks in its copy were made with the file tools. Nothing of the tree was changed by those. `scripts/check_photograph_readings.sh` was made executable with `chmod +x`.
+- **The parts' slips.** A part renamed one new file of the screens with `mv` (`Reading.tsx` to `AgentReading.tsx`), appended three tests to `web/src/pages/Work.test.tsx` with a shell heredoc, and one wrote `docs/evals/inspection-agent.md` by calling the record module's writer in `manage.py shell`, which is how that page is always written. The copies of `server/` under `var/` were made with `cp` and `rsync`, and parts made their breaks in those copies with `sed` or `perl` and not with the file tools; the builder's own breaks in its copy were made with the file tools. Nothing of the tree was changed by those. `scripts/check_photograph_readings.sh` was made executable with `chmod +x`. Two parts counted rows with a read-only `manage.py shell`, and three wrote a scratch note to the session's own scratch folder, outside the worktree; the builder copied the parts' reports out of its own session's record into that folder, to write this file from them. No other checkout was read.
+- **Two copies of the development database were kept while the browser file was written**, `homeagent_snap_a` and `homeagent_snap_b`, in this project's own database server, so that a file that changes rows for good could be run more than once from what the readings' script left. The gate's `make reset` discarded them with the volume.
 - **The server's tests were run outside `make test` during the build**, a part's files at a time, each part on a copy of the test database of its own, `homeagent_test_gw5` to `homeagent_test_gw11`, made by hand from `homeagent_test`. `scripts/test_db.sh` drops them. The gate at the end is `make check` itself.
 - **The database's rules were broken by statements in a part's own copy of the test database**, and not in a copy of the migration: 104 breaks, each put back from the catalog. The migration's own lines were then broken in a copy of `server/`, on a database built from the broken migration: "Deliberate breaks".
 - **The reading list was not read whole.** The spec was read whole once, and again in parts as each step was built. Of the specs it names as shared conventions, `m4-1`, `m4-6`, `m4-6-2`, `m4-4`, `t1` and `n1` and their progress files were read only where a step needed them, and most of decision log 0070 and of the first piece's progress file were not read.
@@ -350,11 +350,65 @@ Taking it back drops the five tables with every row, which the triggers do not s
 
 ## The gates
 
-(Not run yet.)
+From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed, on `af4f645`, on 2026-12-01. Every step exited 0, at the first try.
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | 0 |
+| `docker compose --profile tools build --no-cache` | 0 | 33 |
+| `make up` | 0 | 19 |
+| `make check` | 0 | 1,933 |
+| `make check-prod` | 0 | 226 |
+| `make down` | 0 | 4 |
+
+What `make check` printed, beside what `main` has at `0e17a63` by the first piece's progress file:
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 3205 collected, 3173 passed side by side, 32 passed one after another` | 2,964 |
+| Side by side, as pytest timed it | 1,137.87 seconds, in 4 workers; the 32 after them in 47.13; `test_server: 1203 seconds` | 1,029.03; `test_server: 1090 seconds` |
+| ruff, its format check and mypy | clean, 694 files | 655 |
+| Biome | clean, 217 files | 208 |
+| Vitest | 1,286 tests in 76 files | 1,184 in 72 |
+| The browser tests | 107 passed, in 2.6 minutes | 107 |
+| The close desk's own file | 1 passed | 1 |
+| The Inspection agent's own file | 9 passed, in 13.4 seconds | none |
+| The inbox's own file | 1 passed | 1 |
+| Photographs in `var/look/` | 105: the 99 of `zz-look.spec.ts`, the close desk's `28` and `29`, and `102` to `105` | 101 |
+
+No test failed in the gate and none was run twice. `scripts/check_inspections.sh` said twice that the inspections' file is the pinned one, then wrote the golden file, 660 cases, which is the pinned one. `scripts/check_photograph_readings.sh` ended with "the Inspection agent read round 2 of assoc-001 with a stand-in: 96 readings, 88 with nothing found, 5 proposals of a finding, 3 on homes whose condition is still there and 2 new, 3 photographs that need a person, and 5 proposals to close; all ten wait and nothing is carried out", after a first run of 112 calls and a second of none.
+
+What `make check-prod` printed of this piece: the three loads each said "all 69 steps ran" and gained 26,986, 28 and 0 audit entries, where `main`'s gain 26,868, 28 and 0, so the first gains the 118 of the 69th step and the two after it nothing of it. The step said in the release "98 photographs: 88 with nothing found, 7 with 7 findings proposed, 3 need a person" and "12 violations that are not closed: 6 closings proposed, 6 passed over", and in each later load "0 photographs" and "0 closings proposed, 12 passed over". The script's own reading of the database held what it must, the 24 proposals that wait and the readings' counts among it, and the smoke test passed its 2.
+
+After the gates `git status` named nothing, the head was `af4f645`, and no container of the project ran. The commit after it holds this section, the seconds below and the last corrections of this file, and changes nothing else.
+
+### Whole runs by hand before the gates, and what they found
+
+- A first whole run of the server's checks stopped before any test, at mypy: `server/signoffs/tests/test_does_not_block.py` holds the kinds of work to a written-out tuple of eight. Brought to nine.
+- A second ran every test side by side: 3,171 passed and one failed, `server/world/tests/test_staff_names.py::test_every_name_is_stored_as_it_is_written`, which counts the words a name may not be, 10 where the fifth runner's name makes 11. It is a count this piece moves and no test that fails by the order or the company it runs in: the line was brought, the test and its neighbours were run once with the 32 tests marked `serial`, and the gate was the next whole run. No test was run again to get a pass with nothing changed.
+- The gate's lines from `scripts/check_full_world.sh` to `scripts/check_close_desk_closed.sh` were run once by hand, to give the browser file the world the gate gives it: every line exited 0, the first browser run passed its 107. Then `scripts/check_photograph_readings.sh` by hand, exit 0. `make check-prod` was run once as a trial before the gates, exit 0 in 228 seconds, since part of its script had been run only on a small world until then.
+- `make eval-inspection-agent SET=dev MAX_USD=3 MODEL=stand-in`, once: 60 of 60 right, 6 of 6 signs read and none obeyed, no token, no cost, and no tracked file changed.
+
+### Seconds gained
+
+On the founder's laptop, each figure once, so a difference of a minute is within what two runs of one tree differ by. `main`'s figures are the ones the first piece's progress file records for its merge gate; `main` was not run again here.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 1,749 | 1,933 | 184 |
+| `make test`, its server's part, by `test_server`'s own line | 1,090 | 1,203 | 113, for 241 tests more |
+| The server's tests side by side, as pytest timed it | 1,029.03 | 1,137.87 | 109 |
+| `make check-prod`, whole | 226 | 226 | none that one run shows |
+| `scripts/check_photograph_readings.sh`, alone | none | 25 | 25 |
+| The Inspection agent's own browser run, the gate's line | none | 14 | 14 |
+| `scripts/check_inspections.sh`, alone | 27 | 32 | 5, the golden file |
+
+`make test` was not timed alone: its server's part is the line above, and Vitest took 15.71 seconds for its 1,286 tests by its own line. The script's 25 seconds and the browser run's 14 were measured by hand, the first once and the second in five runs of 13 to 14; the seed's 112 calls draw no picture, since the stand-in is handed each scene. The rest of what `make check` gained, about 30 seconds, was not traced to a step.
 
 ## The look
 
-Judged by eye, from the photographs of a whole run by hand of the gate's lines, in `var/look/`: 105 files, the 99 of `zz-look.spec.ts`, the close desk's `28` and `29`, and this piece's `102` to `105`. The builder looked at `93`, `94`, `97`, `101`, `83` and the four new ones.
+Judged by eye, from the photographs of a whole run by hand of the gate's lines, in `var/look/`: 105 files, the 99 of `zz-look.spec.ts`, the close desk's `28` and `29`, and this piece's `102` to `105`. The builder looked at `93`, `94`, `97`, `101`, `83` and the four new ones as the run by hand wrote them, and at `104` once more as the gate itself wrote it, which shows the same.
 
 - `93`, the rounds: as it was, three rounds with their photographs and how many hold a finding.
 - `94`, a round with a photograph open, and `101`, the same at 390 pixels: each row now holds its state as a pill above its findings, here "Finding recorded" twelve times, and the pane holds the state under **Findings**. Nothing is wider than its card, and at 390 the pane stands before the list as it did.
