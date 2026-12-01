@@ -209,6 +209,14 @@ inspection-golden: build
 picture-samples: build
 	$(COMPOSE) run --rm server uv run manage.py draw_picture_samples --out /repo/var/pictures
 
+# Writes the owners' emails of the world beside world.json: seventeen
+# emails of owners and residents, four replies of the made-up company and
+# the one email it set aside (docs/specs/m4-2-1-owner-emails.md). It reads
+# documents.jsonl and document-facts.jsonl there as well. Calls no model.
+.PHONY: owner-emails
+owner-emails: build
+	$(COMPOSE) run --rm server uv run manage.py build_owner_emails --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
 # The proof of the production image and of the commands a host runs
 # (docs/specs/h1-demo-hosting.md). It is not part of `make check`: it builds
 # two images and loads the world a second time. It runs under a Compose

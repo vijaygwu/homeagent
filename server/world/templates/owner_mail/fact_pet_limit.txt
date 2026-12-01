@@ -1,0 +1,2 @@
+How many pets are allowed | Hello, | We are thinking about bringing another dog home. Is there a limit on how many pets may be kept in a home here? I would like to know before we decide.
+Question about the number of pets | Good morning, | Could you tell me how many pets a household may keep under our rules? I have heard different things from neighbors and would like to know what the rules really say.
