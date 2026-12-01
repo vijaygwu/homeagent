@@ -34,11 +34,19 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 
 ### The readings
 
-17. **The list's status is read from the handlings of the page's emails with one statement**, and the page of any size sends four of its own: the page, its handlings, the people and the homes.
+17. **The list's status is read from the handlings of the page's emails with one statement**, and the page of any size sends four of its own: the page, its handlings, the people and the homes. The page's statement leaves an email's text in the database: a row sends none, so none is read.
 18. **A section source of a reply's parts is sent with `title` and `heading` that may be null**, for a document or a section that cannot be read. A document is never deleted, so neither is null in a copy as the product makes them.
 19. **The home sheet's reading answers 404 first, for an email or a home that is not the company's, and then the two codes**, and is answered for a finished email as for one that is not: the spec gives it two codes.
 20. **The letter's body is a payload class of the readings' module, `OwnerReplyLetterIn`**, with the command's own type for the parts, so that a part and a source are read by the command's classes and an unknown name in the body is refused, as the command refuses one.
 21. **The letter's reading answers 404 before it asks what stops the reply**, for an email, an association or a home that is not the company's, as the command ends `not_found` before its handler.
+
+22a. **The four readings stand behind a staff session and ask for no role**, the letter's reading among them: the read-only role reads all four. The spec gives the read-only role the list and an email and no button, and is silent on the letter's reading; the progress file puts it to the founder.
+
+### The world's file
+
+22b. **"Each of another home" is read of the table's first row alone**, where the spec writes it, and "exactly one home" as one home in the whole world. Both are in the progress file, with the hash the file would have under the other reading of the first.
+22c. **The wordings are read by a reader of the module's own**, `load_wordings` of `server/world/owner_mail.py`, from eighteen files named in a tuple. A line is its subject and then a field for each paragraph, with ` | ` between them.
+22d. **An email that finds no sender or no fact is left out alone**, takes no draw and no key, and leaves its would-be sender free; a reply or a setting aside of an email that was left out is left out and said in the summary.
 
 ### Work and the audit log
 
