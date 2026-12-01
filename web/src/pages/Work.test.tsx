@@ -572,10 +572,10 @@ test("work that could not be loaded says so, and an item is shown as text", asyn
   expect(main.querySelector("b, script")).toBeNull();
 });
 
-// protects=U4-17: a target is turned into the one address of the nine that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
+// protects=U4-17: a target is turned into the one address of the ten that its page has, with what that page reads from its address and nothing more, and a proposal no page decides has none;
 // fails_when=an address lacks the association, the status, the month, the bank account, the questionnaire or the email its page reads, holds one it does not, or ends in `null`; an email's row leads to the list of the inbox, a drafted report's to every draft of its association or a packet's to the list of packets where the target names the thing; a step of a close leads elsewhere than to the close desk of its association; or a target `audit` is given an address;
 // no_claim=the function alone; the browser test follows an email's link and a line of bills against the real pages, and no browser test meets a proposal that waits.
-test("a target is one of nine pages, eight of them with an address", () => {
+test("a target is one of ten pages, nine of them with an address", () => {
   const all: Partial<Target> = {
     association_id: ASSOCIATION_ID,
     period: "2025-03",

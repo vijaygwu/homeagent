@@ -65,7 +65,7 @@ const TABLE: [Kind, string, string, string][] = [
 // protects=U4-12: a kind of work reads the same on Today and on Work: its card's heading, and a count of its items with its noun, in the singular for one;
 // fails_when=the table lacks a kind or holds another, a heading or a count's words differ from the spec's, the kinds stand in another order than the queue gives them, a count of one reads with the plural or any other number with the singular, or a value that is no kind is read as one;
 // no_claim=the words alone; that the two pages draw them is held by the pages' own tests. That no kind is left out is also the type check's, which refuses a table that lacks a key.
-test("the words of the seven kinds are the spec's, and a count carries its noun", () => {
+test("the words of the eight kinds are the spec's, and a count carries its noun", () => {
   expect(KINDS).toEqual(TABLE.map(([kind]) => kind));
   expect(Object.keys(KIND_WORDS)).toEqual(TABLE.map(([kind]) => kind));
   expect(KIND_WORDS).toEqual(

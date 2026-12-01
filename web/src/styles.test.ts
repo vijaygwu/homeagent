@@ -829,7 +829,7 @@ test("the header of an association prints its name alone, wraps and does not scr
       paper,
     ).get("display"),
   ).toBe("none");
-  // Those two, and no other rule for paper: the name is printed as it is.
+  // Those three, and no other rule for paper: the name is printed as it is.
   expect(rulesNaming(IN_VIEW, paper).map(([selectors]) => selectors)).toEqual([
     ".association-header > :not(h2)",
     ".shell-content:has(.board-packet) > .association-header",
