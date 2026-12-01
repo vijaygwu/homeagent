@@ -29,6 +29,18 @@ request may still be running at the provider. A `settled` line whose billed
 input tokens are more than the bytes reserved for is a halt: the bound the
 reservation rests on did not hold.
 
+A request that holds a picture is reserved another way
+(docs/specs/m4-7-2-photograph-reading.md, "The spend guard"): a picture is
+billed by its size in pixels and not by its bytes. Its `reserved` line
+holds three names more: `images`, how many pictures the body holds;
+`image_bytes`, the bytes their base64 text takes in the body; and
+`reserved_input_tokens`, the body's other bytes and one ceiling for each
+picture, which is what the amount was worked out from. Such a line's
+attempt is a halt when its billed input tokens are more than
+`reserved_input_tokens`. A line without the name is judged by its bytes,
+as it always was: a line is judged by what it holds, and no table is read
+again for it.
+
 All amounts are whole millionths of a dollar.
 """
 
@@ -43,11 +55,15 @@ from pathlib import Path
 from typing import Any, Self
 
 from agents.prices import (
+    ImageCeiling,
     Price,
+    UnknownImageCeiling,
     cost_micro,
     dollars_to_micro,
+    image_tokens_of,
     micro_to_dollars,
     price_of,
+    reserved_input_tokens,
     worst_case_micro,
 )
 
@@ -103,6 +119,12 @@ class SpendRefused(SpendError):
     """The attempt's worst case would pass a limit. Nothing was written."""
 
 
+class PictureRefused(SpendError):
+    """A request holds a picture that cannot be reserved for: its model has
+    no row in the table of pictures, or its body holds a block the guard
+    cannot count. Nothing was written and nothing is sent."""
+
+
 # --- Files ---------------------------------------------------------------------
 
 
@@ -148,6 +170,10 @@ class Attempt:
     reserved_bytes: int = 0
     failed: bool = False
     cleared: bool = False
+    # Of the `reserved` line of a request that holds a picture: the body's
+    # bytes that are no picture's, and one ceiling for each picture. None
+    # for every other line.
+    reserved_input_tokens: int | None = None
 
     @property
     def is_open(self) -> bool:
@@ -167,10 +193,19 @@ class Attempt:
         return self.input_tokens + self.cache_read_tokens + self.cache_write_tokens
 
     @property
+    def input_bound(self) -> int:
+        """The most input tokens the reservation was for: what the
+        attempt's own reserved line names as `reserved_input_tokens`, and
+        the bytes reserved for where it names none."""
+        if self.reserved_input_tokens is not None:
+            return self.reserved_input_tokens
+        return self.reserved_bytes
+
+    @property
     def is_halt(self) -> bool:
         return (
             self.cost_micro is not None
-            and self.billed_input_tokens > self.reserved_bytes
+            and self.billed_input_tokens > self.input_bound
             and not self.cleared
         )
 
@@ -247,6 +282,12 @@ def _apply(ledger: Ledger, entry: Any) -> None:
             model=_text(entry, "model"),
             body_bytes=_whole(entry, "bytes"),
             purpose=purpose,
+            # Only the line of a request with a picture holds the name.
+            reserved_input_tokens=(
+                _whole(entry, "reserved_input_tokens")
+                if "reserved_input_tokens" in entry
+                else None
+            ),
         )
         return
     attempt = ledger.attempts.get(attempt_id)
@@ -271,6 +312,14 @@ def _apply(ledger: Ledger, entry: Any) -> None:
         attempt.cleared = True
     else:
         raise ValueError("not a line of the ledger")
+
+
+def _reserved_for(reserved_bytes: int, reserved_input: int | None) -> str:
+    """What a halt says an attempt was reserved for: its bytes, or, for a
+    request with a picture, the input tokens its line names."""
+    if reserved_input is None:
+        return f"{reserved_bytes} bytes reserved"
+    return f"{reserved_input} input tokens reserved for its text and its pictures"
 
 
 def read_ledger(path: Path) -> Ledger:
@@ -340,6 +389,7 @@ class SpendGuard:
         run_max_micro: int | None = None,
         clock: Clock | None = None,
         prices: dict[str, Price] | None = None,
+        image_tokens: dict[str, ImageCeiling] | None = None,
     ) -> None:
         self.files = files
         self.limit_micro = (
@@ -349,10 +399,14 @@ class SpendGuard:
         # Looked up when the guard is made, so that a test can move the clock.
         self.clock = utc_now if clock is None else clock
         self.prices = prices
+        self.image_tokens = image_tokens
         # The attempts this command has reserved, in order.
         self.attempts: list[str] = []
         self._models: dict[str, str] = {}
         self._bytes: dict[str, int] = {}
+        # Of the attempts whose request holds a picture: the input tokens
+        # reserved for.
+        self._input_tokens: dict[str, int] = {}
         self._lock_descriptor: int | None = None
 
     # The lock
@@ -424,7 +478,7 @@ class SpendGuard:
             halt = halts[0]
             raise SpendHalted(
                 f"attempt {halt.id} was billed {halt.billed_input_tokens} input "
-                f"tokens for {halt.reserved_bytes} bytes reserved, so the bound "
+                f"tokens for {_reserved_for(halt.reserved_bytes, halt.reserved_input_tokens)}, so the bound "
                 "a reservation rests on does not hold for this model; no call "
                 "is made until the founder runs manage.py clear_model_spend_halt "
                 f"--attempt {halt.id} --reason <text>"
@@ -451,17 +505,44 @@ class SpendGuard:
         body_bytes: int,
         max_tokens: int,
         purpose: Mapping[str, str],
+        images: int = 0,
+        image_bytes: int = 0,
     ) -> str:
         """Reserve the most one attempt can cost, before its request is
         sent, and return the attempt's id. The order is fixed: the amount
         is first added to what is already spent and reserved; if that would
         pass nine tenths of the limit, or the run's own limit, the attempt
         is refused and nothing is written; only otherwise is the `reserved`
-        line appended."""
+        line appended.
+
+        `images` is how many pictures the body holds and `image_bytes` the
+        bytes their base64 text takes in it, as the hook counted them in
+        the body itself. With none, the body is reserved byte for byte, as
+        it always was. With one or more, each picture is reserved at its
+        model's ceiling in the place of its bytes; a model with no row in
+        the table of pictures is refused before anything is read or
+        written."""
         self._held()
         price = price_of(model, self.prices)
+        input_tokens: int | None = None
+        if images:
+            if not 0 <= image_bytes <= body_bytes:
+                raise PictureRefused(
+                    "the pictures of a request cannot be longer than its body"
+                )
+            try:
+                ceiling = image_tokens_of(model, self.image_tokens)
+            except UnknownImageCeiling as exc:
+                raise PictureRefused(
+                    f"{model} is sent no picture: {exc.reason}"
+                ) from None
+            input_tokens = reserved_input_tokens(
+                body_bytes, images, image_bytes, ceiling
+            )
         ledger = self._usable()
-        amount = worst_case_micro(price, body_bytes, max_tokens)
+        amount = worst_case_micro(
+            price, body_bytes if input_tokens is None else input_tokens, max_tokens
+        )
         reservable = self.limit_micro * RESERVABLE_TENTHS // 10
         if ledger.total_micro + amount > reservable:
             raise SpendRefused(
@@ -479,22 +560,27 @@ class SpendGuard:
                     f"past its limit of {micro_to_dollars(self.run_max_micro)}"
                 )
         attempt = uuid.uuid4().hex
-        append_line(
-            self.files.ledger,
-            {
-                "type": "reserved",
-                "attempt": attempt,
-                "amount_microusd": amount,
-                "at": self.clock().isoformat(),
-                "model": model,
-                "bytes": body_bytes,
-                "max_tokens": max_tokens,
-                "for": dict(purpose),
-            },
-        )
+        line: dict[str, Any] = {
+            "type": "reserved",
+            "attempt": attempt,
+            "amount_microusd": amount,
+            "at": self.clock().isoformat(),
+            "model": model,
+            "bytes": body_bytes,
+            "max_tokens": max_tokens,
+            "for": dict(purpose),
+        }
+        if input_tokens is not None:
+            # Only the line of a request with a picture holds these three.
+            line["images"] = images
+            line["image_bytes"] = image_bytes
+            line["reserved_input_tokens"] = input_tokens
+        append_line(self.files.ledger, line)
         self.attempts.append(attempt)
         self._models[attempt] = model
         self._bytes[attempt] = body_bytes
+        if input_tokens is not None:
+            self._input_tokens[attempt] = input_tokens
         return attempt
 
     def settle(
@@ -509,7 +595,10 @@ class SpendGuard:
         """A reply arrived: record what the tokens the API reported cost.
         The attempt then counts at that cost. When the input tokens billed,
         of all three kinds together, are more than the bytes reserved for,
-        the line just written is a halt, and this raises."""
+        the line just written is a halt, and this raises. For a request
+        with a picture the bound is the input tokens its reserved line
+        names, and `reserved_bytes` stays the body's bytes as they were
+        sent, the pictures' text among them."""
         self._held()
         price = price_of(self._models[attempt], self.prices)
         reserved_bytes = self._bytes[attempt]
@@ -534,10 +623,12 @@ class SpendGuard:
             },
         )
         billed = input_tokens + cache_read_tokens + cache_write_tokens
-        if billed > reserved_bytes:
+        reserved_input = self._input_tokens.get(attempt)
+        bound = reserved_bytes if reserved_input is None else reserved_input
+        if billed > bound:
             raise SpendHalted(
                 f"attempt {attempt} was billed {billed} input tokens for "
-                f"{reserved_bytes} bytes reserved, so the bound a reservation "
+                f"{_reserved_for(reserved_bytes, reserved_input)}, so the bound a reservation "
                 "rests on does not hold for this model; no further call is "
                 "made until the founder runs manage.py clear_model_spend_halt "
                 f"--attempt {attempt} --reason <text>"

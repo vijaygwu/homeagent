@@ -1,8 +1,8 @@
 """Where the agents keep what they write outside the database.
 
-Six of these files are tracked by git, under docs/evals/: for each of the
-three agents, the record of every run that spent money or a set, for the
-command and for a person. The rest are under var/, which git ignores: the
+Eight of these files are tracked by git, under docs/evals/: for each of the
+four agents that call a model, the record of every run that spent money or
+a set, for the command and for a person. The rest are under var/, which git ignores: the
 spend ledger and its lock, which are one for all the agents, and the
 results of each run of each agent's eval.
 
@@ -45,12 +45,18 @@ class AgentFiles:
     report_runs_record: Path
     report_runs_document: Path
     report_eval_runs: Path
+    # The same three for the inspection agent, which reads the photographs:
+    # docs/evals/inspection-agent-runs.jsonl, docs/evals/inspection-agent.md
+    # and var/evals/inspection-agent/.
+    inspection_runs_record: Path
+    inspection_runs_document: Path
+    inspection_eval_runs: Path
 
     @property
     def spend(self) -> SpendFiles:
         """The guard's files: one ledger, one lock, and the one list of the
         tracked records, every agent's. Whichever agent's command builds a
-        guard, it asks all three records whether money was ever spent."""
+        guard, it asks all four records whether money was ever spent."""
         return SpendFiles(
             ledger=self.spend_ledger,
             lock=self.spend_lock,
@@ -58,6 +64,7 @@ class AgentFiles:
                 self.runs_record,
                 self.lender_runs_record,
                 self.report_runs_record,
+                self.inspection_runs_record,
             ),
         )
 
@@ -76,6 +83,11 @@ def repository_files() -> AgentFiles:
         report_runs_record=REPO_ROOT / "docs" / "evals" / "report-agent-runs.jsonl",
         report_runs_document=REPO_ROOT / "docs" / "evals" / "report-agent.md",
         report_eval_runs=REPO_ROOT / "var" / "evals" / "report-agent",
+        inspection_runs_record=(
+            REPO_ROOT / "docs" / "evals" / "inspection-agent-runs.jsonl"
+        ),
+        inspection_runs_document=REPO_ROOT / "docs" / "evals" / "inspection-agent.md",
+        inspection_eval_runs=REPO_ROOT / "var" / "evals" / "inspection-agent",
     )
 
 

@@ -36,13 +36,14 @@ nor patched, and nothing the noting raises reaches the caller. With no
 tracer `_parse` is the call and nothing else.
 """
 
+import base64
 import contextlib
 import hashlib
 import json
 import os
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, Protocol
 from uuid import UUID
@@ -50,15 +51,29 @@ from uuid import UUID
 import anthropic
 import httpx2
 import pydantic
-from anthropic.types import TextBlockParam
+from anthropic.types import Base64ImageSourceParam, ImageBlockParam, TextBlockParam
 from django.conf import settings
 from pydantic import BaseModel
 
 from agents.prices import price_of
-from agents.spend import SpendError, SpendGuard
-from agents.tracing import Call, TracedAgent, Tracer
+from agents.spend import PictureRefused, SpendError, SpendGuard
+from agents.tracing import Call, TracedAgent, Tracer, kept_user
 
 STAND_IN_MODEL = "stand-in"
+
+# What a user message holds: one text, as the three agents that are sent
+# no picture have it, or blocks in order, a picture among them
+# (docs/specs/m4-7-2-photograph-reading.md). Either is passed on to the
+# SDK as it is.
+UserBlock = TextBlockParam | ImageBlockParam
+UserContent = str | list[UserBlock]
+
+# The one type of picture that is sent: what a photograph is stored as.
+PNG_TYPE: Final = "image/png"
+# The most bytes of a request's body that are not a picture's base64 text,
+# for a body that holds a picture. With one ceiling of the table of
+# pictures it bounds what such a call can cost.
+MAX_TEXT_BYTES: Final = 200_000
 
 # What the API is asked for and how long it is waited for. The SDK's own
 # retries are off: the runner retries, and only a failure that came back as
@@ -376,7 +391,13 @@ class ModelNoAnswer(ModelError):
 class ModelRejected(ModelError):
     """The API refused the request itself: a bad request, or a credential it
     does not accept. Asking again would end the same way, so the run
-    stops."""
+    stops. `status` is the status the API answered with: the one runner
+    that is sent pictures takes a 400 as a picture the provider cannot
+    read, and no other status."""
+
+    def __init__(self, reason: str, status: int | None = None) -> None:
+        super().__init__(reason)
+        self.status = status
 
 
 class ModelUnavailable(ModelError):
@@ -435,6 +456,66 @@ class RequestTooLarge(Exception):
         self.max_body_bytes = max_body_bytes
 
 
+# What the data of a picture is written in: the letters of base64, and
+# nothing else.
+_BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+
+
+def _blocks(sent: Mapping[str, Any]) -> Iterator[Any]:
+    """Every block of a request's body: those of its system prompt and of
+    each message's content, where either is a list. A text that stands in
+    a list's place holds no block."""
+    system = sent.get("system")
+    if isinstance(system, list):
+        yield from system
+    messages = sent.get("messages")
+    if isinstance(messages, list):
+        for message in messages:
+            content = message.get("content") if isinstance(message, dict) else None
+            if isinstance(content, list):
+                yield from content
+
+
+def pictures_of(sent: Mapping[str, Any]) -> tuple[int, int]:
+    """How many pictures a request's body holds, and how many bytes their
+    base64 text takes in it, read from the body itself as it is sent.
+
+    A picture is billed by its size and not by its bytes, so the guard
+    counts each picture's text out of the body's bytes and a ceiling in.
+    That holds only for a block it knows how to count: a body with an
+    image block whose source is not base64 text, or with a block that is
+    neither a text nor an image, raises PictureRefused, and nothing is
+    reserved or sent for it."""
+    images = 0
+    image_bytes = 0
+    for block in _blocks(sent):
+        kind = block.get("type") if isinstance(block, dict) else None
+        if kind == "text":
+            continue
+        if kind != "image":
+            raise PictureRefused(
+                "the request body holds a block that is neither a text nor an "
+                "image, which the guard cannot reserve for"
+            )
+        source = block.get("source")
+        data = source.get("data") if isinstance(source, dict) else None
+        if (
+            not isinstance(source, dict)
+            or source.get("type") != "base64"
+            or not isinstance(data, str)
+            or not _BASE64.fullmatch(data)
+        ):
+            raise PictureRefused(
+                "the request body holds an image block whose source is not "
+                "base64 text, which the guard cannot reserve for"
+            )
+        images += 1
+        # The letters of base64 are one byte each, and none is escaped in
+        # a body.
+        image_bytes += len(data)
+    return images, image_bytes
+
+
 class _GuardHooks:
     """The two event hooks of the HTTP client: nothing is sent that the
     spend guard has not reserved for, and every reply is settled.
@@ -442,7 +523,13 @@ class _GuardHooks:
     `max_body_bytes`, when given, is the largest request body that is
     sent: a larger one is refused here, measured as the guard measures it
     for a reservation, before anything is reserved. `sender` names the
-    agent in a refusal."""
+    agent in a refusal.
+
+    The pictures of a body are read here, from the body as it is sent, and
+    nobody's word is taken for them. A body with a picture is reserved for
+    its other bytes and one ceiling for each picture, and is sent only
+    where those other bytes are at most `MAX_TEXT_BYTES`. A body with no
+    image block is reserved to the byte, as it always was."""
 
     def __init__(
         self,
@@ -481,12 +568,28 @@ class _GuardHooks:
         if self.max_body_bytes is not None and len(body) > self.max_body_bytes:
             # Not sent, and not reserved for.
             raise RequestTooLarge(len(body), self.max_body_bytes)
-        attempt = self.guard.reserve(
-            model=model,
-            body_bytes=len(body),
-            max_tokens=max_tokens,
-            purpose=self.purpose,
-        )
+        # Raises for a block the guard cannot count: not sent, and not
+        # reserved for.
+        images, image_bytes = pictures_of(sent)
+        if images == 0:
+            attempt = self.guard.reserve(
+                model=model,
+                body_bytes=len(body),
+                max_tokens=max_tokens,
+                purpose=self.purpose,
+            )
+        else:
+            if len(body) - image_bytes > MAX_TEXT_BYTES:
+                # Not sent, and not reserved for.
+                raise RequestTooLarge(len(body) - image_bytes, MAX_TEXT_BYTES)
+            attempt = self.guard.reserve(
+                model=model,
+                body_bytes=len(body),
+                max_tokens=max_tokens,
+                purpose=self.purpose,
+                images=images,
+                image_bytes=image_bytes,
+            )
         self.exchange = _Exchange(attempt=attempt)
 
     def after_response(self, response: httpx2.Response) -> None:
@@ -560,6 +663,35 @@ def text_blocks(texts: list[str]) -> list[TextBlockParam]:
     """A system prompt as the API takes it, one block for each text, with
     no cache marker on any."""
     return [{"type": "text", "text": text} for text in texts]
+
+
+def marked_blocks(texts: list[str]) -> list[TextBlockParam]:
+    """A system prompt as the API takes it, one block for each text, each
+    ending in a cache marker of the five-minute kind: the one kind the
+    price table's cache-write price is for."""
+    return [
+        {"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}
+        for text in texts
+    ]
+
+
+def text_block(text: str) -> TextBlockParam:
+    """One text of a user message that is sent as blocks."""
+    return {"type": "text", "text": text}
+
+
+def image_block(content_type: str, picture: bytes) -> ImageBlockParam:
+    """A picture as the API takes it in a user message: its bytes in
+    base64, with its type. The one type sent is PNG, which is what a
+    photograph is stored as; any other raises ValueError."""
+    if content_type != PNG_TYPE:
+        raise ValueError(f"a picture of the type {content_type!r} is not sent")
+    source: Base64ImageSourceParam = {
+        "type": "base64",
+        "media_type": PNG_TYPE,
+        "data": base64.standard_b64encode(picture).decode("ascii"),
+    }
+    return {"type": "image", "source": source}
 
 
 def _retry_after(response: httpx2.Response) -> float | None:
@@ -669,7 +801,7 @@ class AnthropicStructuredModel:
         purpose: Mapping[str, str],
         max_tokens: int,
         system: list[TextBlockParam],
-        user: str,
+        user: UserContent,
         effort: Effort,
         output_format: type[BaseModel],
         traced: Callable[[], TracedAgent],
@@ -738,7 +870,7 @@ class AnthropicStructuredModel:
         purpose: Mapping[str, str],
         max_tokens: int,
         system: list[TextBlockParam],
-        user: str,
+        user: UserContent,
         effort: Effort,
         started: float,
         seconds: float,
@@ -770,7 +902,9 @@ class AnthropicStructuredModel:
                     effort=effort,
                     purpose=dict(purpose),
                     system=tuple(block["text"] for block in system),
-                    user=user,
+                    # A text as it is; of blocks, each text, and in the
+                    # place of a picture's data its SHA-256 and the case.
+                    user=kept_user(user, purpose),
                     output=_output_json(parsed),
                     no_output=None if parsed is None else parsed.no_output,
                     error=None if raised is None else _error_text(raised),
@@ -794,14 +928,18 @@ class AnthropicStructuredModel:
         purpose: Mapping[str, str],
         max_tokens: int,
         system: list[TextBlockParam],
-        user: str,
+        user: UserContent,
         effort: Effort,
         output_format: type[BaseModel],
     ) -> Parsed:
         """Make one call and say how it ended. Raises the spend guard's own
         refusal, ModelNoAnswer for a call that ended with no answer,
         ModelRetryable for a rate limit or a server error, and
-        ModelRejected for a request the API refused."""
+        ModelRejected for a request the API refused.
+
+        `user` is the user message's content, one text or a list of
+        blocks, and is passed on as it is: for a text the body sent is
+        byte for byte what it was before a request could hold a picture."""
         hooks = self._hooks
         hooks.purpose = purpose
         hooks.exchange = None
@@ -842,7 +980,7 @@ class AnthropicStructuredModel:
                     _retry_after(exc.response),
                 ) from None
             raise ModelRejected(
-                f"the API answered {status} ({exc.type or 'error'})"
+                f"the API answered {status} ({exc.type or 'error'})", status
             ) from None
         except pydantic.ValidationError:
             # The reply's text is not an answer of the schema.
