@@ -63,12 +63,12 @@ Effort figures are estimates, not measurements.
 | M0 | Foundations | Repo, CI, sign-in, tenancy (firm, association, unit, owner, vendor, board), action layer and audit log, synthetic world v1 | 2 weeks | 2 days |
 | M1 | Ledger core | Chart of accounts with operating and reserve funds, journal, owner ledgers, assessments and late fees, payment application, vendor bills and payments, bank statement import and reconciliation, period close, budgets, financial statements. Added 2026-11-27: a budget worksheet, year-end tax forms for vendors | 4 months | 3 weeks, and 6 days for the additions of 2026-11-27 |
 | M2 | Workflows and operations | Configurable workflow engine, violations, architectural requests, work orders, vendor records, documents, email and mailed letters, delinquency steps up to attorney handoff. Added 2026-11-25: billing of the firm's own fees, workload and overdue-work reports. Added 2026-11-27: a board of every association for the day, a staff member's own work queue, the firm's contract with each association, a ranking of associations by what they earn the firm, reports of activity, a clean-up list for vendor records | 4 months | 3 weeks, and 3 weeks for the additions of 2026-11-27 |
-| M3 | Portals | Homeowner (balance, pay, requests, documents), board (approvals, financials, packets), vendor (submit invoices). Payments through a processor; never hold funds. Added 2026-11-25: announcements and events, amenity booking, resident offers, a vendor spend dashboard, an editor for community emails and websites, a mobile app for managers. Added 2026-11-27: a vendor's choice of how to be paid and a vendor's own page, and more for the owner (charges to come, automatic payment, several homes, a directory, questions and answers, an inbox by kind) | 9 months | 7.5 weeks, and 3.5 weeks for the additions of 2026-11-27 |
-| M4 | Agents | Agents 1-9, 11 (voice) and 12 (maintenance coordinator) in the order below. Built alongside M1-M3. Added 2026-11-25: text messages to homeowners and Microsoft Teams, as channels for these agents. Added 2026-11-27: a page that shows an agent's run, a daily watch on each fund and a second look at a bank item (with agent 5), a manager's brief before a board meeting and the financial packages of all associations in one run (with agent 4) | 10.5 months | 10 weeks, and 4 weeks for the additions of 2026-11-27 |
+| M3 | Portals | Homeowner (balance, pay, requests, documents), board (approvals, financials, packets), vendor (submit invoices). Payments through a processor; never hold funds. Added 2026-11-25: announcements and events, amenity booking, resident offers, a vendor spend dashboard, an editor for community emails and websites, a mobile app for managers. Added 2026-11-27: a vendor's choice of how to be paid and a vendor's own page, and more for the owner (charges to come, automatic payment, several homes, a directory, questions and answers, an inbox by kind). Added 2026-12-01: for an owner, where the dues go and why they changed; for a vendor, a login that shows where each of its invoices stands | 9 months | 7.5 weeks, 3.5 weeks for the additions of 2026-11-27, and 4 days for those of 2026-12-01 |
+| M4 | Agents | Agents 1-9, 11 (voice) and 12 (maintenance coordinator) in the order below. Built alongside M1-M3. Added 2026-11-25: text messages to homeowners and Microsoft Teams, as channels for these agents. Added 2026-11-27: a page that shows an agent's run, a daily watch on each fund and a second look at a bank item (with agent 5), a manager's brief before a board meeting and the financial packages of all associations in one run (with agent 4). Added 2026-12-01: three more kinds for the agent that reads photographs (with agent 7), and work that starts by itself when an email or a photograph arrives | 10.5 months | 10 weeks, 4 weeks for the additions of 2026-11-27, and 6 days for those of 2026-12-01 |
 | M5 | Migration and integrations | Importers for CINC, Enumerate, AppFolio and QuickBooks exports, the association onboarding agent (agent 10), resale-ordering integration, bank feeds, public API. Added 2026-11-27: what the onboarding agent sets up beyond the books (the firm's own fields, groups of settings, service contracts, a standard chart of accounts for the firm) | 3.5 months | 4 weeks, plus real exports, and 1.5 weeks for the additions of 2026-11-27 |
 | M6 | Launch readiness | Security review, SOC 2, backups, terms, pricing, legal review of handling client funds and of call-recording and AI-voice rules in the launch states | 4 months | Calendar time does not compress |
 
-M0-M4 on synthetic data: roughly 35-37 weeks of focused solo work with coding agents, up from 23-25 before the additions of 2026-11-27 and from 14-16 before those of 2026-11-25. The human-team column was not worked out again for the additions of 2026-11-27. No more agents go into M4 after agent 12.
+M0-M4 on synthetic data: roughly 35-37 weeks of focused solo work with coding agents, up from 23-25 before the additions of 2026-11-27 and from 14-16 before those of 2026-11-25. The additions of 2026-12-01 add about two weeks more. The human-team column was not worked out again for the additions of 2026-11-27 or of 2026-12-01. No more agents go into M4 after agent 12.
 
 ### Added on 2026-11-25
 
@@ -116,6 +116,20 @@ The founder added seventeen items after passing on 31 pictures of the competitor
 | 17 | Reports of activity | M2 | 2 days | What staff, homeowners and vendors did, read from the audit log. |
 
 Build order, decided by the founder on 2026-11-27: items 1 to 3 are specified next and built once the screens have their new look (`docs/specs/d1-look-of-the-screens.md`). The other fourteen are built after the demo month, with the ten of 2026-11-25, and each is specified with its milestone. The check on 2027-03-28 keeps its date.
+
+### Added on 2026-12-01
+
+The founder added five items after passing on the competitor's industry report of 2026 (`docs/research/2026-12-01-competitor-industry-report.md`, `docs/decision-logs/0072`). The effort of each is the session's estimate, in coding-agent time. None is a new agent: the first is agent 2 itself, and the third is work of agent 7.
+
+| # | Item | Milestone | Estimate | Note |
+|---|---|---|---|---|
+| 1 | Replies to owners' emails | M4 | Nothing beyond the plan's: it is agent 2, built next. A build of about the size of the agent that reads photographs, and about 10 dollars of model calls | Drafted with the section of the documents each answer rests on, for a person to send. The product sends nothing. |
+| 2 | Where the dues go, for an owner | M3 | 1 to 2 days | A page of the owner's portal, from the adopted budgets and the books: what a year's assessments pay for, and what changed from the year before. It states figures and gives no advice. |
+| 3 | Three more kinds for the agent that reads photographs | M4 | 1 day, and a few dollars of model calls | Weeds, mildew and mailboxes, with agent 7. Needs rule texts for them in the world's documents, which come as an amendment, and a new version of the drawing. |
+| 4 | A vendor's own view of its invoices | M3 | 2 days | A login for a vendor that shows where each of its invoices stands: received, approved, paid, and on which day. The first piece of the vendor's portal. |
+| 5 | Work that starts by itself | M4 | 1 week | A run begins when an email or a photograph arrives, and not when a person starts it. Needs something that runs by itself, which the product does not have and `CLAUDE.md` says not to add inside a task: the founder chose it, and what it is is settled with its spec. |
+
+Build order: the session recommended item 1 and then item 2, and the founder did not change that. The session's proposal for the rest is item 4, then item 3 once the agent that reads photographs is merged, then item 5. The check on 2027-03-28 keeps its date.
 
 ### Agent order
 
@@ -165,6 +179,7 @@ Backlog, no dates: statutory compliance desk (deadline calendar, required postin
 - Whether handling association funds triggers licensing in the launch states.
 - Pricing: per door (incumbents charge about $0.50-1.50 a month) or tied to labor saved.
 - Added 2026-11-27: what runs work by itself at a set time. The product has no job queue (`CLAUDE.md`), and the daily watch on each fund and the second look at a bank item need one, or a command that a host runs on a schedule. Settled with the spec of the first of the two.
+- Added 2026-12-01: the founder chose work that starts by itself when an email or a photograph arrives, so the question of 2026-11-27 above is no longer whether but what: a command a host runs on a schedule, a second process, or a queue. Settled with that item's spec, with what it means for the hosted demo.
 - Added 2026-11-27: how a packet becomes a file. The financial packages of all associations in one run need one, and no library that makes a file from a page is in the product.
 
 ## Success Criteria
