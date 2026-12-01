@@ -1,6 +1,9 @@
 """Test support for the inspections: the ten tables and the seven
-commands, files written out byte by byte, and the shortest way to a rule
-line, a round, a photograph, a finding, a notice and a closing.
+commands of inspections by hand, the five tables and the three commands
+that came with the agent that reads the photographs
+(docs/specs/m4-7-2-photograph-reading.md), files written out byte by
+byte, and the shortest way to a rule line, a round, a photograph, a
+finding, a notice and a closing.
 
 Not a test module. Every name here is made up, every address is at
 example.com, and every picture is bytes written out here or one
@@ -32,7 +35,15 @@ INSPECTION_TABLES = (
     "inspection_finding",
     "violation_notice",
     "violation_notice_sighting",
+    # The five of the second migration, in the order it makes them.
+    "photograph_reading",
+    "photograph_reading_rule",
+    "photograph_reading_proposal",
+    "violation_closing_proposal",
+    "photograph_look",
 )
+# The five alone.
+READING_TABLES = INSPECTION_TABLES[10:]
 
 RULE = "record_inspection_rule"
 ROUND = "start_inspection_round"
@@ -45,6 +56,13 @@ CLOSE = "close_violation"
 COMMANDS = (RULE, ROUND, ADD, WITHDRAW, FINDING, NOTICE, CLOSE)
 # The six an agent may propose and no more.
 PROPOSED_ONLY = (RULE, ROUND, WITHDRAW, FINDING, NOTICE, CLOSE)
+# The three that came with the agent that reads the photographs: the two
+# records only the system actor writes, and a person's look. They are not
+# among `COMMANDS`, which a walk by hand takes.
+LOG_READING = "log_photograph_reading"
+LOG_CLOSING = "log_closing_proposal"
+LOOKED_AT = "record_photograph_looked_at"
+READING_COMMANDS = (LOG_READING, LOG_CLOSING, LOOKED_AT)
 
 LAWN = "lawn"
 TRASH = "trash_containers"
@@ -90,8 +108,8 @@ def run_sql(
 
 
 def inspection_rows(using: str = "default") -> dict[str, list[tuple[Any, ...]]]:
-    """Every row of each of the ten tables visible to the company that is
-    set, by id."""
+    """Every row of each of the fifteen tables visible to the company that
+    is set, by id."""
     return {
         table: run_sql(f"SELECT * FROM {table} ORDER BY id", using=using)
         for table in INSPECTION_TABLES

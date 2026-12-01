@@ -201,6 +201,16 @@ FENCED_TABLES = {
     "inspection_finding": ("company_id", 0),
     "violation_notice": ("company_id", 0),
     "violation_notice_sighting": ("company_id", 0),
+    # The agent that reads the photographs. The fixture gains nothing: no
+    # command of the three is among its 57, so a company holds no row of
+    # the five tables. inspections/tests/test_reading_tables.py holds a
+    # row of each for each of two companies and shows that neither reads
+    # the other's.
+    "photograph_reading": ("company_id", 0),
+    "photograph_reading_rule": ("company_id", 0),
+    "photograph_reading_proposal": ("company_id", 0),
+    "violation_closing_proposal": ("company_id", 0),
+    "photograph_look": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -367,6 +377,20 @@ SAME_COMPANY_REFERENCES = {
     ("violation_notice", "photograph_id", "inspection_photograph"),
     ("violation_notice_sighting", "notice_id", "violation_notice"),
     ("violation_notice_sighting", "finding_id", "inspection_finding"),
+    # The agent that reads the photographs: every reference the five
+    # tables make, each of one column.
+    ("photograph_reading", "photograph_id", "inspection_photograph"),
+    ("photograph_reading", "agent_id", "agent"),
+    ("photograph_reading_rule", "reading_id", "photograph_reading"),
+    ("photograph_reading_rule", "rule_id", "inspection_rule"),
+    ("photograph_reading_proposal", "reading_id", "photograph_reading"),
+    ("photograph_reading_proposal", "proposal_id", "proposal"),
+    ("violation_closing_proposal", "violation_id", "violation"),
+    ("violation_closing_proposal", "photograph_id", "inspection_photograph"),
+    ("violation_closing_proposal", "agent_id", "agent"),
+    ("violation_closing_proposal", "proposal_id", "proposal"),
+    ("photograph_look", "photograph_id", "inspection_photograph"),
+    ("photograph_look", "staff_user_id", "staff_user"),
 }
 
 

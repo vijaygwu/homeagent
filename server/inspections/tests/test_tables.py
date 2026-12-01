@@ -8,6 +8,14 @@ is rolled back.
 What the database holds of a photograph's bytes and of a home's one open
 violation is in test_database_rules.py, and the fence with two companies in
 test_fence.py.
+
+The five tables of the agent that reads the photographs
+(docs/specs/m4-7-2-photograph-reading.md, "Tables") stand in the lists of
+this file beside the ten, so that what holds for every table is held for
+the fifteen: append-only for both roles, the catalog, a value in every
+column that must hold one, and a reference to a row of the same company.
+What a row of the five must hold, check by check and key by key, is in
+test_reading_tables.py.
 """
 
 from typing import Any
@@ -33,13 +41,19 @@ from inspections.models import (
     InspectionPhotographWithdrawal,
     InspectionRound,
     InspectionRule,
+    PhotographLook,
+    PhotographReading,
+    PhotographReadingProposal,
+    PhotographReadingRule,
     Violation,
     ViolationClosing,
+    ViolationClosingProposal,
     ViolationNotice,
     ViolationNoticeSighting,
 )
 from inspections.tests.raw_rows import (
     Ground,
+    a_proposal,
     insert,
     insert_closing,
     insert_finding,
@@ -56,7 +70,8 @@ from tenancy.context import set_company
 from tenancy.tests.test_fence import FENCED_TABLES, SAME_COMPANY_REFERENCES
 
 # The ten tables, written out, in the order the spec lists them, each with
-# its model.
+# its model, and after them the five of the agent that reads the
+# photographs, in the order its spec lists them.
 MODELS: dict[str, Any] = {
     "inspection_rule": InspectionRule,
     "inspection_round": InspectionRound,
@@ -68,6 +83,11 @@ MODELS: dict[str, Any] = {
     "inspection_finding": InspectionFinding,
     "violation_notice": ViolationNotice,
     "violation_notice_sighting": ViolationNoticeSighting,
+    "photograph_reading": PhotographReading,
+    "photograph_reading_rule": PhotographReadingRule,
+    "photograph_reading_proposal": PhotographReadingProposal,
+    "violation_closing_proposal": ViolationClosingProposal,
+    "photograph_look": PhotographLook,
 }
 TABLES = tuple(MODELS)
 # Rows the owner-role test makes for itself: the owner alias cannot see what
@@ -105,10 +125,28 @@ CHANGES: dict[str, tuple[str, ...]] = {
         "number = number + 1",
     ),
     "violation_notice_sighting": ("finding_id = finding_id",),
+    "photograph_reading": (
+        "reason = 'Another reason.'",
+        "outcome = 'needs_person'",
+        "number_seen = '7'",
+    ),
+    "photograph_reading_rule": (
+        "text_sha256 = repeat('0', 64)",
+        "kind = 'vehicles'",
+    ),
+    "photograph_reading_proposal": (
+        "kind = 'vehicles'",
+        "proposal_id = proposal_id",
+    ),
+    "violation_closing_proposal": (
+        "photograph_id = photograph_id",
+        "proposal_id = proposal_id",
+    ),
+    "photograph_look": ("note = 'Another note.'",),
 }
 # What stops the ORM's delete of the one row `one_of_each` writes. A row
 # that another row references is refused by the ORM before the database is
-# asked; the four that nothing references there get as far as the
+# asked; the eight that nothing references there get as far as the
 # database, which refuses the app role. A closing is referenced only by a
 # violation that follows it, and `one_of_each` writes none.
 ORM_DELETE: dict[str, type[Exception]] = {
@@ -122,16 +160,22 @@ ORM_DELETE: dict[str, type[Exception]] = {
     "inspection_finding": ProtectedError,
     "violation_notice": ProtectedError,
     "violation_notice_sighting": ProgrammingError,
+    "photograph_reading": ProtectedError,
+    "photograph_reading_rule": ProgrammingError,
+    "photograph_reading_proposal": ProgrammingError,
+    "violation_closing_proposal": ProgrammingError,
+    "photograph_look": ProgrammingError,
 }
-# For each table that another of the ten references: every table that must
-# be named with it for a `TRUNCATE` with no `CASCADE` to get as far as a
-# trigger, which is every table that references it and every table that
+# For each table that another of the fifteen references: every table that
+# must be named with it for a `TRUNCATE` with no `CASCADE` to get as far as
+# a trigger, which is every table that references it and every table that
 # references one of those.
 TRUNCATED_WITH: dict[str, tuple[str, ...]] = {
     "inspection_rule": (
         "inspection_finding",
         "violation_notice",
         "violation_notice_sighting",
+        "photograph_reading_rule",
     ),
     "inspection_round": (
         "inspection_photograph",
@@ -142,6 +186,11 @@ TRUNCATED_WITH: dict[str, tuple[str, ...]] = {
         "inspection_finding",
         "violation_notice",
         "violation_notice_sighting",
+        "photograph_reading",
+        "photograph_reading_rule",
+        "photograph_reading_proposal",
+        "violation_closing_proposal",
+        "photograph_look",
     ),
     "inspection_photograph": (
         "inspection_photograph_image",
@@ -151,32 +200,47 @@ TRUNCATED_WITH: dict[str, tuple[str, ...]] = {
         "inspection_finding",
         "violation_notice",
         "violation_notice_sighting",
+        "photograph_reading",
+        "photograph_reading_rule",
+        "photograph_reading_proposal",
+        "violation_closing_proposal",
+        "photograph_look",
     ),
     "violation": (
         "violation_closing",
         "inspection_finding",
         "violation_notice",
         "violation_notice_sighting",
+        "violation_closing_proposal",
     ),
     "violation_closing": (
         "violation",
         "inspection_finding",
         "violation_notice",
         "violation_notice_sighting",
+        "violation_closing_proposal",
     ),
     "inspection_finding": ("violation_notice_sighting",),
     "violation_notice": ("violation_notice_sighting",),
+    "photograph_reading": (
+        "photograph_reading_rule",
+        "photograph_reading_proposal",
+    ),
 }
-# The three that nothing references.
+# The seven that nothing references.
 REFERENCED_BY_NONE = (
     "inspection_photograph_image",
     "inspection_photograph_withdrawal",
     "violation_notice_sighting",
+    "photograph_reading_rule",
+    "photograph_reading_proposal",
+    "violation_closing_proposal",
+    "photograph_look",
 )
 
-# The 21 references of one column, each to a row of the same company:
-# (table, column, the table it points at). Written out from the spec's
-# tables.
+# The 33 references of one column, each to a row of the same company:
+# (table, column, the table it points at). Written out from the two specs'
+# tables: the 21 of the ten tables, and the 12 of the five.
 REFERENCES = (
     ("inspection_rule", "association_id", "association"),
     ("inspection_rule", "document_id", "document"),
@@ -199,6 +263,18 @@ REFERENCES = (
     ("violation_notice", "photograph_id", "inspection_photograph"),
     ("violation_notice_sighting", "notice_id", "violation_notice"),
     ("violation_notice_sighting", "finding_id", "inspection_finding"),
+    ("photograph_reading", "photograph_id", "inspection_photograph"),
+    ("photograph_reading", "agent_id", "agent"),
+    ("photograph_reading_rule", "reading_id", "photograph_reading"),
+    ("photograph_reading_rule", "rule_id", "inspection_rule"),
+    ("photograph_reading_proposal", "reading_id", "photograph_reading"),
+    ("photograph_reading_proposal", "proposal_id", "proposal"),
+    ("violation_closing_proposal", "violation_id", "violation"),
+    ("violation_closing_proposal", "photograph_id", "inspection_photograph"),
+    ("violation_closing_proposal", "agent_id", "agent"),
+    ("violation_closing_proposal", "proposal_id", "proposal"),
+    ("photograph_look", "photograph_id", "inspection_photograph"),
+    ("photograph_look", "staff_user_id", "staff_user"),
 )
 # The four references of several columns: the columns, the table they point
 # at and its columns.
@@ -294,6 +370,35 @@ KEYS: dict[str, dict[str, tuple[str, ...]]] = {
             "finding_id",
         ),
     },
+    "photograph_reading": {
+        "photograph_reading_photograph_uniq": ("company_id", "photograph_id"),
+    },
+    "photograph_reading_rule": {
+        "photograph_reading_rule_reading_kind_uniq": (
+            "company_id",
+            "reading_id",
+            "kind",
+        ),
+    },
+    "photograph_reading_proposal": {
+        "photograph_reading_proposal_reading_kind_uniq": (
+            "company_id",
+            "reading_id",
+            "kind",
+        ),
+        "photograph_reading_proposal_proposal_uniq": ("company_id", "proposal_id"),
+    },
+    "violation_closing_proposal": {
+        "violation_closing_proposal_violation_photograph_uniq": (
+            "company_id",
+            "violation_id",
+            "photograph_id",
+        ),
+        "violation_closing_proposal_proposal_uniq": ("company_id", "proposal_id"),
+    },
+    "photograph_look": {
+        "photograph_look_photograph_uniq": ("company_id", "photograph_id"),
+    },
 }
 # The checks of each table: the columns each reads, by name.
 CHECKS: dict[str, dict[str, tuple[str, ...]]] = {
@@ -362,6 +467,33 @@ CHECKS: dict[str, dict[str, tuple[str, ...]]] = {
         "violation_notice_made_by_id_check": ("made_by_id", "made_by_type"),
     },
     "violation_notice_sighting": {},
+    "photograph_reading": {
+        "photograph_reading_outcome_check": ("outcome",),
+        "photograph_reading_disposition_check": ("disposition",),
+        "photograph_reading_rules_sent_check": ("rules_sent",),
+        "photograph_reading_tokens_check": (
+            "cache_read_tokens",
+            "cache_write_tokens",
+            "input_tokens",
+            "output_tokens",
+        ),
+        "photograph_reading_outcome_nothing_found_check": ("disposition", "outcome"),
+        "photograph_reading_outcome_proposed_check": ("disposition", "outcome"),
+        "photograph_reading_number_seen_check": ("number_seen",),
+        "photograph_reading_reason_check": ("outcome", "reason"),
+        "photograph_reading_reason_length_check": ("reason",),
+        "photograph_reading_model_check": ("model",),
+        "photograph_reading_prompt_version_check": ("prompt_version",),
+    },
+    "photograph_reading_rule": {
+        "photograph_reading_rule_kind_check": ("kind",),
+        "photograph_reading_rule_text_sha256_check": ("text_sha256",),
+    },
+    "photograph_reading_proposal": {
+        "photograph_reading_proposal_kind_check": ("kind",),
+    },
+    "violation_closing_proposal": {},
+    "photograph_look": {"photograph_look_note_check": ("note",)},
 }
 # The seven pairs that say who recorded a row: the table and the pair's
 # name.
@@ -452,14 +584,54 @@ COLUMNS: dict[str, dict[str, str]] = {
         "made_by_id": "uuid",
     },
     "violation_notice_sighting": {"notice_id": "uuid", "finding_id": "uuid"},
+    "photograph_reading": {
+        "photograph_id": "uuid",
+        "agent_id": "uuid",
+        "outcome": "text",
+        "disposition": "text",
+        "rules_sent": "smallint",
+        "number_seen": "text",
+        "reason": "text",
+        "model": "text",
+        "prompt_version": "text",
+        "input_tokens": "bigint",
+        "output_tokens": "bigint",
+        "cache_read_tokens": "bigint",
+        "cache_write_tokens": "bigint",
+    },
+    "photograph_reading_rule": {
+        "reading_id": "uuid",
+        "kind": "text",
+        "rule_id": "uuid",
+        "text_sha256": "text",
+    },
+    "photograph_reading_proposal": {
+        "reading_id": "uuid",
+        "kind": "text",
+        "proposal_id": "uuid",
+    },
+    "violation_closing_proposal": {
+        "violation_id": "uuid",
+        "photograph_id": "uuid",
+        "agent_id": "uuid",
+        "proposal_id": "uuid",
+    },
+    "photograph_look": {
+        "photograph_id": "uuid",
+        "staff_user_id": "uuid",
+        "note": "text",
+    },
 }
 # The columns that may hold no value: a pickup weekday, the id of each of
-# the seven actors, the closing a violation follows and the photograph of
-# a closing. Every other column must hold one.
+# the seven actors, the closing a violation follows, the photograph of a
+# closing, and the digits and the reason of a reading. Every other column
+# must hold one.
 MAY_BE_EMPTY = {
     ("inspection_rule", "pickup_weekday"),
     ("violation", "previous_closing_id"),
     ("violation_closing", "photograph_id"),
+    ("photograph_reading", "number_seen"),
+    ("photograph_reading", "reason"),
     *((table, f"{actor}_id") for table, actor in ACTORS.items()),
 }
 # A SHA-256 as a row holds it: 64 hexadecimal characters in lower case.
@@ -532,7 +704,7 @@ def test_the_app_role_cannot_change_a_row(world: World) -> None:
     )
     stored = inspection_rows()
     assert tuple(stored) == TABLES
-    assert [len(rows) for rows in stored.values()] == [1] * 10
+    assert [len(rows) for rows in stored.values()] == [1] * 15
     for table in TABLES:
         row_id = [made[table]]
         attempts: list[tuple[str, list[Any]]] = [
@@ -626,7 +798,7 @@ def test_rows_cannot_be_changed_by_the_owner_role() -> None:
     assert _current_user("owner") == "homeagent_owner"
     assert tuple(made) == TABLES
     stored = inspection_rows("owner")
-    assert [len(rows) for rows in stored.values()] == [1] * 10
+    assert [len(rows) for rows in stored.values()] == [1] * 15
     # The fence is forced: the owner role, too, reads a row of the ten only
     # with the row's own company set.
     set_company(uuid4(), using="owner")
@@ -734,7 +906,7 @@ def test_owner_role_cannot_truncate_the_tables() -> None:
                 run_sql(f"TRUNCATE {', '.join([table, *kept])}", using="owner")
     refused_by_the_trigger_of("inspection_rule", f"TRUNCATE {', '.join(TABLES)}")
     refused_by_the_trigger_of(
-        "violation_notice_sighting", f"TRUNCATE {', '.join(reversed(TABLES))}"
+        "photograph_look", f"TRUNCATE {', '.join(reversed(TABLES))}"
     )
 
 
@@ -752,14 +924,15 @@ def test_triggers_privileges_and_constraints_exist() -> None:
     column that must hold a value may be empty, a constraint or an index
     was added, the key of a home's one open violation takes two rows that
     name no closing for two, or the fence test's two lists do not hold the
-    ten tables and their 21 references;
+    fifteen tables and their 33 references;
     no_claim=the catalog is read; what each of them refuses is held by the
-    other tests of this file and by test_database_rules.py. A check's
-    condition is not read here.
+    other tests of this file, by test_database_rules.py and, for the five
+    tables of the agent that reads the photographs, by
+    test_reading_tables.py. A check's condition is not read here.
     """
     tables = list(TABLES)
-    assert len(tables) == len(set(tables)) == 10
-    # Each of the ten is a table.
+    assert len(tables) == len(set(tables)) == 15
+    # Each of the fifteen is a table.
     assert run_sql(
         "SELECT table_name FROM information_schema.tables "
         "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
@@ -789,7 +962,7 @@ def test_triggers_privileges_and_constraints_exist() -> None:
         for table, own in COLUMNS.items()
     }
     assert may_be_empty == MAY_BE_EMPTY
-    assert len(MAY_BE_EMPTY) == 10
+    assert len(MAY_BE_EMPTY) == 12
 
     # The triggers. A trigger's type is a set of bits: 1 for each row, 2
     # for before, 8 for a delete, 16 for an update and 32 for a truncate.
@@ -804,7 +977,7 @@ def test_triggers_privileges_and_constraints_exist() -> None:
         for table in tables
         for suffix, kind in (("immutable", 1 + 2 + 8 + 16), ("no_truncate", 2 + 32))
     )
-    assert len(triggers) == 20
+    assert len(triggers) == 30
 
     # The app role's privileges: SELECT and INSERT, and nothing else, on
     # the table or on any column of it.
@@ -914,7 +1087,7 @@ def test_triggers_privileges_and_constraints_exist() -> None:
     }
     assert checks == CHECKS
     assert same_company == set(REFERENCES)
-    assert len(REFERENCES) == len(set(REFERENCES)) == 21
+    assert len(REFERENCES) == len(set(REFERENCES)) == 33
     assert wide == {table: WIDE_REFERENCES.get(table, {}) for table in tables}
     assert made_by_django == {
         table: {
@@ -933,7 +1106,7 @@ def test_triggers_privileges_and_constraints_exist() -> None:
         "SELECT indnullsnotdistinct FROM pg_index "
         "WHERE indexrelid = 'violation_unit_kind_previous_closing_uniq'::regclass"
     ) == [(True,)]
-    # The seven pairs of an actor have their two checks, and the three
+    # The seven pairs of an actor have their two checks, and the eight
     # tables with no actor none.
     for table in tables:
         of_an_actor = {
@@ -956,8 +1129,8 @@ def test_triggers_privileges_and_constraints_exist() -> None:
             assert (pairs, of_an_actor) == (set(), set())
     assert len(ACTORS) == 7
 
-    # The fence test knows the ten tables, with no row for a company of
-    # the fixture, and their 21 references.
+    # The fence test knows the fifteen tables, with no row for a company
+    # of the fixture, and their 33 references.
     for table in tables:
         assert FENCED_TABLES[table] == ("company_id", 0)
     assert {
@@ -987,6 +1160,11 @@ def test_triggers_privileges_and_constraints_exist() -> None:
         "inspection_finding": 7,
         "violation_notice": 7,
         "violation_notice_sighting": 6,
+        "photograph_reading": 6,
+        "photograph_reading_rule": 6,
+        "photograph_reading_proposal": 7,
+        "violation_closing_proposal": 9,
+        "photograph_look": 6,
     }
 
 
@@ -1584,7 +1762,7 @@ def test_a_row_holds_every_value_it_must(world: World) -> None:
         ):
             ground.row(table, company_id=None)
     assert tried == sum(len(own) for own in COLUMNS.values()) - len(MAY_BE_EMPTY)
-    assert tried == 48
+    assert tried == 73
     # The same rows with every value are accepted.
     for table in TABLES:
         ground.row(table)
@@ -1594,14 +1772,16 @@ def test_a_row_holds_every_value_it_must(world: World) -> None:
 def test_a_row_names_rows_of_its_own_company(
     world: World, two_companies: TwoCompanies
 ) -> None:
-    """protects=design rule 1's fence at a reference: a row of the ten
-    tables names an association, a document, a home and rows of the ten of
-    its own company, through each of its 21 references of one column;
+    """protects=design rule 1's fence at a reference: a row of the fifteen
+    tables names an association, a document, a home, an agent, a proposal,
+    a staff member and rows of the fifteen of its own company, through
+    each of its 33 references of one column;
     fails_when=a row of company A that names a row of company B in one of
-    the 21 columns is accepted, or is refused by anything but that
+    the 33 columns is accepted, or is refused by anything but that
     column's reference to a row of the same company; or a row that names a
     row that does not exist is accepted;
-    no_claim=company B's rows are one of each table, written by raw SQL.
+    no_claim=company B's rows are one of each table, written by raw SQL,
+    and its agent, its proposal and its admin, which the fixture made.
     Where the row also breaks a reference of several columns, a
     violation's closing before it and a closing's violation and home, the
     reference of one column is the one PostgreSQL asks first, since the
@@ -1612,6 +1792,9 @@ def test_a_row_names_rows_of_its_own_company(
     set_company(b.id)
     theirs = one_of_each(b.id, b.association_ids[0], b.unit_ids[0], b.document_id)
     their_rows = inspection_rows()
+    # The proposal a row of the five would name: the one `one_of_each`
+    # found for company B.
+    their_proposal = a_proposal(b.id)
     set_company(a.id)
     assert inspection_rows() == {table: [] for table in TABLES}
     ground = _ground(world)
@@ -1619,6 +1802,9 @@ def test_a_row_names_rows_of_its_own_company(
         "association": b.association_ids[0],
         "document": b.document_id,
         "unit": b.unit_ids[0],
+        "agent": b.agent_id,
+        "proposal": their_proposal,
+        "staff_user": b.admin_id,
         **theirs,
     }
     for child, column, parent in REFERENCES:

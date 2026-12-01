@@ -6,6 +6,12 @@ the fence, tenancy/tests/test_fence.py, holds the ten tables with no row
 for a company and shows nothing of them. Here each of two companies is
 given a row of each of the ten, by raw SQL, and neither reads or writes
 the other's, by raw SQL and through the ORM. The test is rolled back.
+
+`one_of_each` writes a row of each of the five tables of the agent that
+reads the photographs as well, so the lists below hold the fifteen and
+the test holds each. The five's own test of the fence, with the agent,
+the proposal and the staff member a row of them names, is in
+test_reading_tables.py.
 """
 
 from typing import Any
@@ -22,8 +28,13 @@ from inspections.models import (
     InspectionPhotographWithdrawal,
     InspectionRound,
     InspectionRule,
+    PhotographLook,
+    PhotographReading,
+    PhotographReadingProposal,
+    PhotographReadingRule,
     Violation,
     ViolationClosing,
+    ViolationClosingProposal,
     ViolationNotice,
     ViolationNoticeSighting,
 )
@@ -32,7 +43,10 @@ from inspections.tests.support import inspection_rows, png, run_sql
 from tenancy.context import set_company
 from tenancy.tests.test_fence import FENCED_TABLES
 
-# The ten tables, written out, each with its model.
+# The ten tables, written out, each with its model, and after them the five
+# of the agent that reads the photographs
+# (docs/specs/m4-7-2-photograph-reading.md), which `one_of_each` writes a
+# row of as well.
 MODELS: dict[str, Any] = {
     "inspection_rule": InspectionRule,
     "inspection_round": InspectionRound,
@@ -44,11 +58,16 @@ MODELS: dict[str, Any] = {
     "inspection_finding": InspectionFinding,
     "violation_notice": ViolationNotice,
     "violation_notice_sighting": ViolationNoticeSighting,
+    "photograph_reading": PhotographReading,
+    "photograph_reading_rule": PhotographReadingRule,
+    "photograph_reading_proposal": PhotographReadingProposal,
+    "violation_closing_proposal": ViolationClosingProposal,
+    "photograph_look": PhotographLook,
 }
 TABLES = tuple(MODELS)
 # The columns of each table that name another row, each with what it
-# names: a table of the ten, or one of the three a row of the ten stands
-# on.
+# names: a table of the fifteen, or one of the three a row of the ten
+# stands on.
 NAMES = {
     "inspection_rule": {"association_id": "association", "document_id": "document"},
     "inspection_round": {"association_id": "association"},
@@ -71,6 +90,21 @@ NAMES = {
         "notice_id": "violation_notice",
         "finding_id": "inspection_finding",
     },
+    # Of the five, the rows of the fifteen each names. The agent, the
+    # proposal and the staff member three of them name beside are asked
+    # for in test_reading_tables.py, which is the five's own test of the
+    # fence.
+    "photograph_reading": {"photograph_id": "inspection_photograph"},
+    "photograph_reading_rule": {
+        "reading_id": "photograph_reading",
+        "rule_id": "inspection_rule",
+    },
+    "photograph_reading_proposal": {"reading_id": "photograph_reading"},
+    "violation_closing_proposal": {
+        "violation_id": "violation",
+        "photograph_id": "inspection_photograph",
+    },
+    "photograph_look": {"photograph_id": "inspection_photograph"},
 }
 
 
