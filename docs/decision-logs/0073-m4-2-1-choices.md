@@ -61,3 +61,16 @@ Each item is a place where the spec is silent or leaves the choice to the builde
 23. **The work item reads an email's id, its received day and its subject, and nothing else of it.**
 24. **The thing of `receive_owner_email` takes its subject and its day from the call's payload and its target from the row the result names**, as the invoice email's rule does; the things of the two other commands read the email's row. An empty subject is no name.
 25. **`owner_emails_with_status` raises for a name that is no status.** The list's parameter is held to the four names by its schema.
+
+### The page
+
+26. **For a call that got no answer the page takes the questionnaires' list's pair of sentences**, "The result is not known. The list has been refreshed." and its twin for a list that could not be refreshed, for all three of its forms, and asks the list again together with the open email, so that the sentence is true. The sentence that page says of an open thing names a questionnaire and cannot be said of an email. A test reads the questionnaires' page as text and holds the four sentences to it.
+27. **The words the spec left open are in `web/src/pages/owner-emails/words.ts`**, each once: the two questions before the association or the home is changed, asked only where a source would be removed; the name of a section's link, "{title}, section {number}, {heading}", in the letter's own order; "Status" for the list's choice; "Answer {n}" and "Sources" for a part; "No home" after the homes. The progress file lists them all.
+28. **The form to add an email has no heading and its own button repeats "Add an owner's email"**, and the button that opens it is not drawn while it is open (look rule 14).
+29. **The tenth place's mark is an envelope with its lower right corner open and an arrow that comes back out of it**: a reply. It is SVG in the code, hidden from assistive technology, with no text in it (look rule 3).
+30. **A reason of a setting aside that is none of the five is shown as it came**, and **Note** is drawn for "Other" alone. At twelve answers and at five sources the buttons that add are not drawn, and a source an answer holds is not added to it twice.
+
+### After the founder's decisions
+
+31. **A call refused `replaced_source` reads in the report as a line the load saw replaced when it looked**, by the same reason, and its email is then one whose later lines are passed over, as with the three other codes. No later line of the world's file names the email of a reply, so no branch tells the two apart and none could be tested.
+32. **The key of a reply's home to its association is named `owner_reply_unit_id_same_association`**, as the ledger names its own, and stands beside the two-column key of the same company, which stays: `same_company_fk` writes that one for every reference, and the tests of the fence hold it for each.
