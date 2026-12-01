@@ -8,6 +8,8 @@ Part one of two is built: everything of the spec that calls no model, which is a
 
 Each acceptance criterion but the 19th has its test, in the table below, and a deliberate break was made and seen caught for each that states a refusal, a database rule, a count, an order or a check; the breaks no test caught at first are listed with what was added. The gates from a clean state are under "The gates".
 
+After the hand-back of part one the founder's session accepted it in substance and asked for six amendments, which are built, each in a commit of its own with its test and its break: "After the hand-back of part one: six amendments". The gates passed again from a clean state after them, on `d38e64b`. Both stops are settled.
+
 Nothing is pushed, and nothing is merged into `main` or from it. `CLAUDE.md` and the specs are as they were.
 
 ## Stops, first
@@ -383,6 +385,39 @@ Taking it back drops the five tables with every row, which the triggers do not s
 
 ## The gates
 
+Run twice, each time from a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed: on `af4f645`, at the end of part one, and on `d38e64b`, after the six amendments. Both times every step exited 0 at the first try. The second is the one that holds the branch as it stands; the first is kept under it as it was written. Between the two the founder's session ran the gates itself on `ac38855`, with every exit 0 and the first run's counts.
+
+### The second gates, on `d38e64b`, after the six amendments
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 4 |
+| `git clean -Xdf -- server web` | 0 | 1 |
+| `docker compose --profile tools build --no-cache` | 0 | 31 |
+| `make up` | 0 | 20 |
+| `make check` | 0 | 1,933 |
+| `make check-prod` | 0 | 236 |
+| `make down` | 0 | 3 |
+
+| | The second gates | The first |
+|---|---|---|
+| The server's tests | `server tests: 3209 collected, 3177 passed side by side, 32 passed one after another` | 3,205 |
+| Side by side, as pytest timed it | 1,137.13 seconds, in 4 workers; the 32 after them in 47.09; `test_server: 1203 seconds` | 1,137.87 |
+| ruff, its format check and mypy | clean, 694 files | 694 |
+| Biome | clean, 217 files | 217 |
+| Vitest | 1,286 tests in 76 files | the same |
+| The browser tests | 107 passed, in 2.6 minutes | 107 |
+| The close desk's own file | 1 passed | 1 |
+| The Inspection agent's own file | 9 passed, in 13.7 seconds | 9 |
+| The inbox's own file | 1 passed | 1 |
+| Photographs in `var/look/` | 105 | 105 |
+
+The four server tests more are the amendments': two of the command's limit and two of a reply's text. The page tests are as many as they were: the two wordings changed what tests hold and added none. No test failed and none was run twice. The readings' script ended with the same line as in the first gates, and `make check-prod`'s three loads said "all 69 steps ran" and gained 26,986, 28 and 0 audit entries, with its smoke test's 2 passed. After the gates `git status` named nothing, the head was `d38e64b`, and no container of the project ran; the commit after it holds this section and changes nothing else.
+
+Before these gates the gate's lines were run once more by hand, from `scripts/check_full_world.sh` through the agent's own browser file, to try the two browser files the wordings changed before the whole gate was spent on them: every line exited 0, the first browser run passed its 107 and the agent's own file its 9.
+
+### The first gates, on `af4f645`, at the end of part one
+
 From a clean state, with `ANTHROPIC_API_KEY` exported empty and the tree committed, on `af4f645`, on 2026-12-01. Every step exited 0, at the first try.
 
 | Step | Exit | Seconds |
@@ -437,7 +472,7 @@ On the founder's laptop, each figure once, so a difference of a minute is within
 | The Inspection agent's own browser run, the gate's line | none | 14 | 14 |
 | `scripts/check_inspections.sh`, alone | 27 | 32 | 5, the golden file |
 
-`make test` was not timed alone: its server's part is the line above, and Vitest took 15.71 seconds for its 1,286 tests by its own line. The script's 25 seconds and the browser run's 14 were measured by hand, the first once and the second in five runs of 13 to 14; the seed's 112 calls draw no picture, since the stand-in is handed each scene. The rest of what `make check` gained, about 30 seconds, was not traced to a step.
+`make test` was not timed alone: its server's part is the line above, and Vitest took 15.71 seconds for its 1,286 tests by its own line. The script's 25 seconds and the browser run's 14 were measured by hand, the first once and the second in five runs of 13 to 14; the seed's 112 calls draw no picture, since the stand-in is handed each scene. The rest of what `make check` gained, about 30 seconds, was not traced to a step. The table is of the first gates. The second, after the amendments, took 1,933 seconds for `make check` again and 236 for `make check-prod`, which the founder's session's own run had at 220 and the builder's two earlier runs at 226 and 228: the four differ by what two runs of one tree differ by.
 
 ## After the hand-back of part one: six amendments
 
