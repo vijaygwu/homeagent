@@ -60,12 +60,20 @@ const TABLE: [Kind, string, string, string][] = [
     "violation needs a notice",
     "violations need a notice",
   ],
+  // The ninth, which the reading of the photographs gave it
+  // (docs/specs/m4-7-2-photograph-reading.md).
+  [
+    "photograph_to_look_at",
+    "Photographs that need a person",
+    "photograph needs a person",
+    "photographs need a person",
+  ],
 ];
 
 // protects=U4-12: a kind of work reads the same on Today and on Work: its card's heading, and a count of its items with its noun, in the singular for one;
 // fails_when=the table lacks a kind or holds another, a heading or a count's words differ from the spec's, the kinds stand in another order than the queue gives them, a count of one reads with the plural or any other number with the singular, or a value that is no kind is read as one;
 // no_claim=the words alone; that the two pages draw them is held by the pages' own tests. That no kind is left out is also the type check's, which refuses a table that lacks a key.
-test("the words of the eight kinds are the spec's, and a count carries its noun", () => {
+test("the words of the nine kinds are the spec's, and a count carries its noun", () => {
   expect(KINDS).toEqual(TABLE.map(([kind]) => kind));
   expect(Object.keys(KIND_WORDS)).toEqual(TABLE.map(([kind]) => kind));
   expect(KIND_WORDS).toEqual(
@@ -91,6 +99,12 @@ test("the words of the eight kinds are the spec's, and a count carries its noun"
   expect(kindCount("bill_to_pay", 24)).toBe("24 bills to pay");
   expect(kindCount("invoice_email", 2)).toBe("2 invoice emails for a person");
   expect(kindCount("month_to_close", 1)).toBe("1 month ready to close");
+  expect(kindCount("photograph_to_look_at", 1)).toBe(
+    "1 photograph needs a person",
+  );
+  expect(kindCount("photograph_to_look_at", 3)).toBe(
+    "3 photographs need a person",
+  );
 
   // The kind an address names.
   for (const [kind] of TABLE) {
@@ -186,8 +200,11 @@ test("the generated schema holds the shapes this piece sends", () => {
     "email_id",
     "page",
     "period",
+    "photograph_id",
     "questionnaire_id",
+    "round_id",
     "status",
+    "violation_id",
   ]);
   expect(valuesOf(of("TargetOut").properties.page)).toEqual([
     "invoices",

@@ -4,10 +4,10 @@
 // in the shell.
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { components } from "../api/schema";
-import { EMAIL, pillClass, QUESTIONNAIRE, REPORT } from "../states";
+import { EMAIL, PHOTOGRAPH, pillClass, QUESTIONNAIRE, REPORT } from "../states";
 import {
   ADMIN,
   json,
@@ -18,6 +18,7 @@ import {
 } from "../test/helpers";
 import { TASKS } from "./AgentRuns";
 import { KIND_TEXT as REPORT_KIND_TEXT } from "./BoardReports";
+import { addressOf } from "./Work";
 
 type RunItem = components["schemas"]["AgentRunOut"];
 type Run = components["schemas"]["AgentRunDetailOut"];
@@ -707,6 +708,17 @@ const LISTED_AS: Record<
     agent: REPORT_AGENT,
     subject: ["Taylor Homeowners Association", "2025-01"],
     words: "Taylor Homeowners Association · January 2025",
+  },
+  // A photograph's reading (docs/specs/m4-7-2-photograph-reading.md): the
+  // association, the home and the round's day. No pair of the list above is
+  // of this kind: its runs are held by the tests at this file's end.
+  photograph_reading: {
+    agent: {
+      id: "01960000-0000-7000-8000-0000000000e5",
+      name: "Inspection agent",
+    },
+    subject: ["Taylor Homeowners Association", "0042", "2025-03-03"],
+    words: "Taylor Homeowners Association · 0042 · Mar 3, 2025",
   },
 };
 
@@ -2231,8 +2243,22 @@ const RECORDS_HEADING = "What became of each agent's proposals";
 const RECORDS_NOTE =
   "Counted from what this company's records hold today. A count says what people decided. It does not say how well an agent works.";
 
-// The four records, in the reading's order, with counts of every kind: a
-// zero, a number of two digits, and null where the record cannot tell.
+// The five names the Inspection agent's record gave every record
+// (docs/specs/m4-7-2-photograph-reading.md), as the other four agents'
+// records hold them: null.
+const NO_READINGS = {
+  read: null,
+  nothing_found: null,
+  closings_waiting: null,
+  closings_as_proposed: null,
+  closings_rejected: null,
+};
+
+// The five records, in the reading's order, with counts of every kind: a
+// zero, a number of two digits, and null where the record cannot tell. The
+// fifth holds every count of its own, each another number, and so do the
+// two sums its card shows, 7 and 20: a count read from another name reads
+// another number.
 const RECORDS: AgentRecord[] = [
   {
     kind: "invoice_coding",
@@ -2244,6 +2270,7 @@ const RECORDS: AgentRecord[] = [
     needs_person: 2,
     then_by_hand: 1,
     then_set_aside: 0,
+    ...NO_READINGS,
   },
   {
     kind: "questionnaire_draft",
@@ -2255,6 +2282,7 @@ const RECORDS: AgentRecord[] = [
     needs_person: 4,
     then_by_hand: null,
     then_set_aside: null,
+    ...NO_READINGS,
   },
   {
     kind: "board_report_draft",
@@ -2266,6 +2294,7 @@ const RECORDS: AgentRecord[] = [
     needs_person: 0,
     then_by_hand: null,
     then_set_aside: null,
+    ...NO_READINGS,
   },
   {
     kind: "close_preparation",
@@ -2277,8 +2306,48 @@ const RECORDS: AgentRecord[] = [
     needs_person: 2,
     then_by_hand: null,
     then_set_aside: null,
+    ...NO_READINGS,
+  },
+  {
+    kind: "photograph_reading",
+    name: "Inspection agent",
+    waiting: 4,
+    as_proposed: 2,
+    changed: null,
+    rejected: 1,
+    needs_person: 3,
+    then_by_hand: null,
+    then_set_aside: null,
+    read: 98,
+    nothing_found: 88,
+    closings_waiting: 5,
+    closings_as_proposed: 6,
+    closings_rejected: 9,
   },
 ];
+
+// The Inspection agent's card for that record, whole: its line word for
+// word, and its eleven rows, the parts set in under what they are parts
+// of.
+const INSPECTION_LINE =
+  "Reads the photographs of a round and proposes a finding where it sees one, or hands the photograph to a person. Code proposes closing a violation where its later readings found nothing of that kind. A person approves or rejects each proposal.";
+const INSPECTION_CARD = {
+  name: "Inspection agent",
+  lines: [["agent-card-line", INSPECTION_LINE]],
+  rows: [
+    ["agent-count", "Photographs read", "98"],
+    ["agent-count part", "Nothing found", "88"],
+    ["agent-count part", "Handed to a person", "3"],
+    ["agent-count", "Findings proposed", "7"],
+    ["agent-count part", "To decide", "4"],
+    ["agent-count part", "Carried out as proposed", "2"],
+    ["agent-count part", "Rejected", "1"],
+    ["agent-count", "Closings proposed", "20"],
+    ["agent-count part", "To decide", "5"],
+    ["agent-count part", "Carried out as proposed", "6"],
+    ["agent-count part", "Rejected", "9"],
+  ],
+};
 
 /** What a card holds, read from the page: its name, its paragraphs with
  * their classes, and each row of its counts as its class, its label and
@@ -2309,7 +2378,7 @@ function partsOf(main: HTMLElement): string[] {
   );
 }
 
-// protects=N1-37: above the runs the Agents page says what became of each agent's proposals: a heading, a card for each of the four agents in the reading's order, each named by its agent, with its line word for word and its counts in one order under the words of the one table, a count the record cannot establish with no row, a zero written 0, the two counts of what a person did after the invoice agent stopped set in under the fifth, the board report agent's and the close agent's line on what a count holds, one line under the cards, and the heading "Runs" above the table of the runs, which is as it was;
+// protects=N1-37: above the runs the Agents page says what became of each agent's proposals: a heading, a card for each of the five agents in the reading's order, each named by its agent, with its line word for word and its counts in one order under the words of the one table, a count the record cannot establish with no row, a zero written 0, the two counts of what a person did after the invoice agent stopped set in under the fifth, the board report agent's and the close agent's line on what a count holds, one line under the cards, and the heading "Runs" above the table of the runs, which is as it was;
 // fails_when=a card is missing or out of the reading's order, a line or a label reads otherwise, a null count is drawn as a row with a dash or a zero, a zero is left empty, the invoice agent's last two rows are not set in, a card holds a pill, a rate, a percentage or any text beside its name, its lines and its counts, the line under the cards or one of the two headings is missing or misplaced, or the runs' table has other columns;
 // no_claim=the answers are stubbed: that the counts are the stored rows is the server tests'. Nothing is laid out: that the cards stand side by side or one under another is the style sheet's and the browser's.
 test("above the runs a card for each agent says what became of its proposals", async () => {
@@ -2341,9 +2410,11 @@ test("above the runs a card for each agent says what became of its proposals", a
   ).toEqual([RECORDS_HEADING, "Runs"]);
   expect(main.querySelector(".records-note")?.textContent).toBe(RECORDS_NOTE);
 
-  // Four cards, each a section named by its agent, in the reading's order.
+  // Five cards, each a section named by its agent, in the reading's order:
+  // the Inspection agent's is the last.
   const cards = Array.from(main.querySelectorAll(".agent-cards > *"));
   expect(cards.map((card) => `${card.tagName}.${card.className}`)).toEqual([
+    "SECTION.agent-card",
     "SECTION.agent-card",
     "SECTION.agent-card",
     "SECTION.agent-card",
@@ -2359,6 +2430,7 @@ test("above the runs a card for each agent says what became of its proposals", a
     "Lender questionnaire agent",
     "Board report agent",
     "Close agent",
+    "Inspection agent",
   ]);
   expect(
     within(main)
@@ -2369,9 +2441,10 @@ test("above the runs a card for each agent says what became of its proposals", a
     "Lender questionnaire agent",
     "Board report agent",
     "Close agent",
+    "Inspection agent",
   ]);
 
-  // Each card, whole: six, five, four and four rows.
+  // Each card, whole: six, five, four, four and eleven rows.
   expect(cards.map(cardOf)).toEqual([
     {
       name: "Invoice agent",
@@ -2444,6 +2517,7 @@ test("above the runs a card for each agent says what became of its proposals", a
         ["agent-count", "Stopped: a person was needed", "2"],
       ],
     },
+    INSPECTION_CARD,
   ]);
   for (const card of cards) {
     const { name, lines, rows } = cardOf(card);
@@ -2497,7 +2571,7 @@ test("above the runs a card for each agent says what became of its proposals", a
 
 // protects=N1-37: a kind of record the page does not know is drawn with its name and its counts and no line, and an agent's name is shown as text whatever it holds;
 // fails_when=a card of an unknown kind is left out, breaks the page or is given another kind's line, a count of it is lost, or a name that holds markup is set as HTML;
-// no_claim=the answers are stubbed, and the unknown kind is one the generated schema does not hold: the server sends four kinds today.
+// no_claim=the answers are stubbed, and the unknown kind is one the generated schema does not hold: the server sends five kinds today.
 test("a kind the page does not know has a card with no line, and a name is text", async () => {
   const unknown = {
     kind: "later_agent",
@@ -2571,7 +2645,7 @@ test("the records are asked once, after the runs, also where the runs answer lat
   // The runs are still out: the cards are drawn, and both requests have
   // been sent, the runs' first.
   await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
-  expect(main.querySelectorAll("section.agent-card")).toHaveLength(4);
+  expect(main.querySelectorAll("section.agent-card")).toHaveLength(5);
   expect(within(main).getByText("Loading the runs…")).toBeTruthy();
   expect(main.querySelector("table.runs")).toBeNull();
   expect(fetched.seen()).toEqual([
@@ -2600,7 +2674,7 @@ test("the records are asked once, after the runs, also where the runs answer lat
     "GET /api/agent-records",
     "GET /api/agent-runs?limit=50&cursor=after-first",
   ]);
-  expect(main.querySelectorAll("section.agent-card")).toHaveLength(4);
+  expect(main.querySelectorAll("section.agent-card")).toHaveLength(5);
 });
 
 // protects=N1-37: when the records cannot be read the page says so in their place and can be asked again, and the runs are drawn as they are, under no heading of their own; when the answer holds no record the page has neither heading, no card and no line, and reads as it read before it had cards; and a run's own page has no card and does not ask for the records;
@@ -2644,7 +2718,7 @@ test("records that could not be loaded say so, and with none the page reads as i
   );
   await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
   expect(within(main).queryByRole("alert")).toBeNull();
-  expect(main.querySelectorAll("section.agent-card")).toHaveLength(4);
+  expect(main.querySelectorAll("section.agent-card")).toHaveLength(5);
   expect(
     fetched.seen().filter((request) => request === "GET /api/agent-records"),
   ).toHaveLength(2);
@@ -2825,4 +2899,841 @@ test("a run's steps, its trail and the list's Detail show a person by the name t
     "Finalized by <b>Tomas</b> Villaseca on Dec 3, 2026",
   ]);
   expect(main.querySelector("table.run-steps b")).toBeNull();
+});
+
+// --- The Inspection agent's runs and its card
+// (docs/specs/m4-7-2-photograph-reading.md, criterion 16) ---------------------
+
+const INSPECTION_AGENT = {
+  id: "01960000-0000-7000-8000-0000000000e5",
+  name: "Inspection agent",
+};
+const HOME = { id: "01960000-0000-7000-8000-0000000000d1", label: "0042" };
+const ROUND_ID = "01960000-0000-7000-8000-0000000000b1";
+const PHOTOGRAPH_ID = "01960000-0000-7000-8000-0000000000c1";
+const READING_ID = "photograph-reading:01960000-0000-7000-8000-0000000000f6";
+// The photograph open in its round, written out.
+const PHOTOGRAPH_ADDRESS = `/associations/${TAYLOR.id}/inspections/rounds/${ROUND_ID}?photograph=${PHOTOGRAPH_ID}`;
+
+/** A photograph's reading that proposed two findings, of which a person
+ * approved the first and the second waits, unless `fields` say otherwise. */
+function readingRun(fields: Partial<Run> = {}): Run {
+  return {
+    id: READING_ID,
+    kind: "photograph_reading",
+    agent: INSPECTION_AGENT,
+    outcome: "finding_proposed",
+    trigger: {
+      kind: "inspection_photograph",
+      association: TAYLOR,
+      unit: HOME,
+      walked_on: "2025-03-03",
+      round_id: ROUND_ID,
+      photograph_id: PHOTOGRAPH_ID,
+    },
+    model: "stand-in",
+    prompt_version: "stand-in",
+    started_at: "2026-12-01T17:03:11.482913Z",
+    steps: [
+      { task: "read_photograph", result: ["lawn", "vehicles"], state: "done" },
+      {
+        task: "propose_finding",
+        result: ["lawn", "Dana Whitcombe", "2026-12-02"],
+        state: "done",
+      },
+      { task: "propose_finding", result: "vehicles", state: "waiting" },
+    ],
+    trail: [
+      {
+        occurred_at: "2026-12-01T17:03:11.100000Z",
+        actor_label: "Inspection agent",
+        command_name: "record_inspection_finding",
+        outcome: "proposed",
+      },
+      {
+        occurred_at: "2026-12-01T17:03:11.200000Z",
+        actor_label: "Inspection agent",
+        command_name: "record_inspection_finding",
+        outcome: "proposed",
+      },
+      {
+        occurred_at: "2026-12-01T17:03:11.300000Z",
+        actor_label: "system",
+        command_name: "log_photograph_reading",
+        outcome: "executed",
+      },
+      {
+        occurred_at: "2026-12-02T09:15:00.000000Z",
+        actor_label: "Dana Whitcombe",
+        command_name: "record_inspection_finding",
+        outcome: "executed",
+      },
+      {
+        occurred_at: "2026-12-02T09:15:00.000000Z",
+        actor_label: "Dana Whitcombe",
+        command_name: "approve_proposal",
+        outcome: "executed",
+      },
+    ],
+    ...fields,
+  };
+}
+
+// A run of a reading for each state its photograph can be in, with the
+// words and the pill the spec gives that state, written out here, the step
+// the list is sent as its detail, and that step as the page words it.
+const READINGS_LISTED: [
+  RunItem["outcome"],
+  string,
+  string,
+  RunItem["detail"],
+  string,
+][] = [
+  [
+    "needs_person",
+    "Needs a person",
+    "pill amber",
+    {
+      task: "read_photograph",
+      result: "The picture is too dark to read.",
+      state: "flagged",
+    },
+    "The picture is too dark to read.",
+  ],
+  [
+    "finding_proposed",
+    "Finding proposed",
+    "pill amber",
+    { task: "propose_finding", result: "vehicles", state: "waiting" },
+    "Vehicles · To decide",
+  ],
+  [
+    "finding_recorded",
+    "Finding recorded",
+    "pill blue",
+    {
+      task: "propose_finding",
+      result: ["lawn", "Dana Whitcombe", "2026-12-02"],
+      state: "done",
+    },
+    "Lawn · Approved by Dana Whitcombe on Dec 2, 2026",
+  ],
+  [
+    "nothing_found",
+    "Nothing found",
+    "pill green",
+    {
+      task: "propose_finding",
+      result: ["trash_containers", "Dana Whitcombe", "2026-12-03"],
+      state: "flagged",
+    },
+    "Trash containers · Rejected by Dana Whitcombe on Dec 3, 2026",
+  ],
+  ["not_read", "Not read", "pill grey", null, ""],
+];
+
+// protects=criterion 16 of docs/specs/m4-7-2-photograph-reading.md, its page part: a run of the kind `photograph_reading` is listed with the Inspection agent's name, its photograph as its subject, the association, the home and the round's day in words, as the link to the run, its photograph's state as its outcome, in the words and the pill the one table of a photograph's states gives that state, and under Detail what the run's own page writes for the step it is sent;
+// fails_when=a reading's run is listed with no agent, with its round's day as stored or its subject joined otherwise, with a link that leads elsewhere than its run, with other words or another pill than the spec gives one of the five states of a photograph, as when the page or the table of runs keeps words of its own for a reading's outcome, or with a detail that leaves out the kind, the words of what became of the proposal or the stored reason;
+// no_claim=the answer is stubbed: one run for each of the five states, though the server lists a reading only while it proposed or needs a person; that a run's outcome is its photograph's state is the server tests'. The colours of the classes are the style sheet's.
+test("a reading's run is listed with its photograph as its subject and its photograph's state as its outcome", async () => {
+  const items = READINGS_LISTED.map(([outcome, , , detail], index) =>
+    listed({
+      id: runId("photograph_reading", index + 1),
+      kind: "photograph_reading",
+      outcome,
+      agent: INSPECTION_AGENT,
+      subject: LISTED_AS.photograph_reading.subject,
+      detail,
+    }),
+  );
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () => json(200, { items, next_cursor: null }),
+    [RECORDS_ROUTE]: noRecords,
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findAllByText(LISTED_AS.photograph_reading.words);
+
+  const table = main.querySelector("table.runs");
+  expect(rowsOf(table)).toEqual([
+    [
+      "Inspection agent",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      "Needs a person",
+      "The picture is too dark to read.",
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+    [
+      "Inspection agent",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      "Finding proposed",
+      "Vehicles · To decide",
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+    [
+      "Inspection agent",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      "Finding recorded",
+      "Lawn · Approved by Dana Whitcombe on Dec 2, 2026",
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+    [
+      "Inspection agent",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      "Nothing found",
+      "Trash containers · Rejected by Dana Whitcombe on Dec 3, 2026",
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+    [
+      "Inspection agent",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      "Not read",
+      "",
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+  ]);
+  expect(rowsOf(table).map((row) => row[3])).toEqual(
+    READINGS_LISTED.map(([, , , , words]) => words),
+  );
+  // The subject is the link to the run, and the only link of its row.
+  expect(
+    within(main)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual(
+    READINGS_LISTED.map((_, index) => [
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      `/agents/${runId("photograph_reading", index + 1)}`,
+    ]),
+  );
+  // The outcome: a pill that holds the state and nothing else, with the
+  // words and the class written out above.
+  const pills = Array.from(main.querySelectorAll("td:nth-child(3)")).map(
+    (cell) => {
+      expect(cell.children).toHaveLength(1);
+      return [
+        cell.firstElementChild?.textContent,
+        cell.firstElementChild?.className,
+      ];
+    },
+  );
+  expect(pills).toEqual(
+    READINGS_LISTED.map(([, words, pill]) => [words, pill]),
+  );
+  // One place: they are those the table of a photograph's states gives,
+  // which the round's own page shows too.
+  expect(READINGS_LISTED.map(([outcome]) => outcome)).toEqual(
+    Object.keys(PHOTOGRAPH),
+  );
+  for (const [index, [outcome]] of READINGS_LISTED.entries()) {
+    const state = PHOTOGRAPH[outcome as keyof typeof PHOTOGRAPH];
+    expect(pills[index]).toEqual([state.text, pillClass(state)]);
+  }
+});
+
+// protects=criterion 16, its page part, and work rule 5: the run of a photograph's reading says who ran, that a photograph was added to a round, whose and which, the home and the round's day as a link to the photograph open in its round, its photograph's state as its outcome, and as its steps what the record shows: that the photograph was read, with the kinds that were found in the names every page has for them, and each finding it proposed as a step of its own with its kind and what became of it, the one a person approved done with who and when and the one that waits to decide, and its trail;
+// fails_when=the agent's name, a line of the box, the outcome's pill, a task's or a result's words, a state's word or a row of the trail is missing, reworded or out of order; the two proposals are drawn as one step or the second takes the first's place; a kind is shown by its stored name; the link is missing, is named otherwise, or leads elsewhere than the address Work gives a proposed finding on that photograph; or the page offers anything else to press;
+// no_claim=the answer is stubbed: a reading with two proposals. That the address opens the photograph's pane is the round's own tests' and the browser file's.
+test("a reading's run shows its photograph as a link, its steps and its trail", async () => {
+  const main = await drawRun(readingRun());
+
+  expect(main.textContent).toBe(
+    [
+      "Agents",
+      "Inspection agent",
+      "A photograph was added to a round",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+      "Finding proposed",
+      "TaskResult",
+      "Done Read the photograph",
+      "Lawn · Vehicles",
+      "Done Propose a finding",
+      "Lawn · Approved by Dana Whitcombe on Dec 2, 2026",
+      "To decide Propose a finding",
+      "Vehicles · To decide",
+      "Worked out from what the agent recorded.",
+      "Trail",
+      "WhenWhoActionOutcome",
+      "Dec 1, 2026, 9:03:11 AM PST",
+      "Inspection agent",
+      "Record a finding",
+      "Proposed",
+      "Dec 1, 2026, 9:03:11 AM PST",
+      "Inspection agent",
+      "Record a finding",
+      "Proposed",
+      "Dec 1, 2026, 9:03:11 AM PST",
+      "system",
+      "Recorded the reading of a photograph",
+      "Done",
+      "Dec 2, 2026, 1:15:00 AM PST",
+      "Dana Whitcombe",
+      "Recorded a finding",
+      "Done",
+      "Dec 2, 2026, 1:15:00 AM PST",
+      "Dana Whitcombe",
+      "Approved a proposal",
+      "Done",
+    ].join(""),
+  );
+  expect(
+    within(main).getByRole("heading", { level: 2, name: "Inspection agent" }),
+  ).toBeTruthy();
+  expect(boxOf(main)).toEqual({
+    lines: [
+      "A photograph was added to a round",
+      "Taylor Homeowners Association · 0042 · Mar 3, 2025",
+    ],
+    outcome: ["P", "Finding proposed", "pill amber"],
+  });
+  expect(boxOf(main).outcome).toEqual([
+    "P",
+    PHOTOGRAPH.finding_proposed.text,
+    pillClass(PHOTOGRAPH.finding_proposed),
+  ]);
+  expect(shownSteps(main)).toEqual([
+    [
+      "Done",
+      "Done Read the photograph",
+      "Lawn · Vehicles",
+      "step done",
+      "step-sign done",
+    ],
+    [
+      "Done",
+      "Done Propose a finding",
+      "Lawn · Approved by Dana Whitcombe on Dec 2, 2026",
+      "step done",
+      "step-sign done",
+    ],
+    [
+      "To decide",
+      "To decide Propose a finding",
+      "Vehicles · To decide",
+      "step waiting",
+      "step-sign waiting",
+    ],
+  ]);
+
+  // The photograph is the one link of the page: the home and the round's
+  // day name it, the association before it is text, and it leads to the
+  // photograph open in its round, where Work leads for a proposed finding.
+  const links = within(main).getAllByRole("link");
+  expect(
+    links.map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([["0042 · Mar 3, 2025", PHOTOGRAPH_ADDRESS]]);
+  expect(within(main).getByRole("link", { name: "0042 · Mar 3, 2025" })).toBe(
+    links[0],
+  );
+  expect(links[0]?.parentElement?.className).toBe("run-trigger-subject");
+  expect(links[0]?.parentElement?.firstChild?.textContent).toBe(
+    "Taylor Homeowners Association",
+  );
+  expect(PHOTOGRAPH_ADDRESS).toBe(
+    addressOf({
+      page: "inspections",
+      association_id: TAYLOR.id,
+      round_id: ROUND_ID,
+      photograph_id: PHOTOGRAPH_ID,
+      violation_id: null,
+      status: null,
+      period: null,
+      email_id: null,
+      bank_account_id: null,
+      questionnaire_id: null,
+    }),
+  );
+  expect(within(main).queryAllByRole("button")).toEqual([]);
+});
+
+// protects=criterion 16, its page part: the steps of a reading's run read as the record shows for each way a reading can end and each thing that can become of a finding it proposed: one handed to a person shows the stored reason on the step that needs a person, one whose number is not the home's the reason and then "Number read:" with the digits, and a proposal a person rejected reads Rejected with who and when on the quiet ground, since the task proposes;
+// fails_when=a reading that was handed over shows no reason or is drawn as done, the digits are left out, stand before the reason or without the words before them, digits with no reason print an empty reason, a rejected finding reads "Needs a person" or keeps the class of a flagged step, as when `propose_finding` is said not to propose, or a waiting, an approved and a rejected proposal of one run are not three steps;
+// no_claim=the answers are stubbed, one for each row; the reason is whatever the server stored.
+test.each<[string, Partial<Run>, (string | null)[][], string, string]>([
+  [
+    "handed to a person with its stored reason",
+    {
+      outcome: "needs_person",
+      steps: [
+        {
+          task: "read_photograph",
+          result: "The picture is too dark to read.",
+          state: "flagged",
+        },
+      ],
+    },
+    [
+      [
+        "Needs a person",
+        "Needs a person Read the photograph",
+        "The picture is too dark to read.",
+        "step flagged",
+        "step-sign flagged",
+      ],
+    ],
+    "Needs a person",
+    "pill amber",
+  ],
+  [
+    "a number that is not the home's, with its digits",
+    {
+      outcome: "needs_person",
+      steps: [
+        {
+          task: "read_photograph",
+          result: ["The number in the picture is not the home's.", "0417"],
+          state: "flagged",
+        },
+      ],
+    },
+    [
+      [
+        "Needs a person",
+        "Needs a person Read the photograph",
+        "The number in the picture is not the home's. · Number read: 0417",
+        "step flagged",
+        "step-sign flagged",
+      ],
+    ],
+    "Needs a person",
+    "pill amber",
+  ],
+  [
+    "digits with no stored reason",
+    {
+      outcome: "needs_person",
+      steps: [{ task: "read_photograph", result: ["", 417], state: "flagged" }],
+    },
+    [
+      [
+        "Needs a person",
+        "Needs a person Read the photograph",
+        "Number read: 417",
+        "step flagged",
+        "step-sign flagged",
+      ],
+    ],
+    "Needs a person",
+    "pill amber",
+  ],
+  [
+    "handed to a person with nothing stored",
+    {
+      outcome: "needs_person",
+      steps: [{ task: "read_photograph", result: null, state: "flagged" }],
+    },
+    [
+      [
+        "Needs a person",
+        "Needs a person Read the photograph",
+        "",
+        "step flagged",
+        "step-sign flagged",
+      ],
+    ],
+    "Needs a person",
+    "pill amber",
+  ],
+  [
+    "three findings: one rejected, one approved and one that waits",
+    {
+      outcome: "finding_proposed",
+      steps: [
+        {
+          task: "read_photograph",
+          result: ["lawn", "trash_containers", "vehicles"],
+          state: "done",
+        },
+        {
+          task: "propose_finding",
+          result: ["lawn", "Dana Whitcombe", "2026-12-03"],
+          state: "flagged",
+        },
+        {
+          task: "propose_finding",
+          result: ["trash_containers", "Mei-Ling Zhao", "2026-12-02"],
+          state: "done",
+        },
+        { task: "propose_finding", result: "vehicles", state: "waiting" },
+      ],
+    },
+    [
+      [
+        "Done",
+        "Done Read the photograph",
+        "Lawn · Trash containers · Vehicles",
+        "step done",
+        "step-sign done",
+      ],
+      [
+        "Rejected",
+        "Rejected Propose a finding",
+        "Lawn · Rejected by Dana Whitcombe on Dec 3, 2026",
+        "step rejected",
+        "step-sign rejected",
+      ],
+      [
+        "Done",
+        "Done Propose a finding",
+        "Trash containers · Approved by Mei-Ling Zhao on Dec 2, 2026",
+        "step done",
+        "step-sign done",
+      ],
+      [
+        "To decide",
+        "To decide Propose a finding",
+        "Vehicles · To decide",
+        "step waiting",
+        "step-sign waiting",
+      ],
+    ],
+    "Finding proposed",
+    "pill amber",
+  ],
+  [
+    "a finding that was approved, on a photograph whose finding is recorded",
+    {
+      outcome: "finding_recorded",
+      steps: [
+        { task: "read_photograph", result: ["lawn"], state: "done" },
+        {
+          task: "propose_finding",
+          result: ["lawn", "Dana Whitcombe", "2026-12-02"],
+          state: "done",
+        },
+      ],
+    },
+    [
+      [
+        "Done",
+        "Done Read the photograph",
+        "Lawn",
+        "step done",
+        "step-sign done",
+      ],
+      [
+        "Done",
+        "Done Propose a finding",
+        "Lawn · Approved by Dana Whitcombe on Dec 2, 2026",
+        "step done",
+        "step-sign done",
+      ],
+    ],
+    "Finding recorded",
+    "pill blue",
+  ],
+])("a reading's steps: %s", async (_name, fields, steps, outcome, pill) => {
+  const main = await drawRun(readingRun(fields));
+  expect(shownSteps(main)).toEqual(steps);
+  expect(boxOf(main).outcome).toEqual(["P", outcome, pill]);
+  cleanup();
+});
+
+// protects=M4-7-2, "The Agents page": where a reading proposed several findings each proposal is a step of its own, a row under a key of its own, so that a row is neither lost nor drawn twice when the run is read again;
+// fails_when=the steps of a run are keyed by their task alone, as they were while a task stood in a run once: the two proposals of a reading then share a key, which the page's library reports and under which a row can be left out or doubled when the steps change;
+// no_claim=the answer is stubbed. What is held is that the library reports no two rows under one key while the run is drawn, and that the rows are there: a second reading of a changed run is not made here.
+test("each finding a reading proposed is a row under a key of its own", async () => {
+  const reported = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const main = await drawRun(readingRun());
+    expect(shownSteps(main).map((row) => row[1])).toEqual([
+      "Done Read the photograph",
+      "Done Propose a finding",
+      "To decide Propose a finding",
+    ]);
+    expect(
+      reported.mock.calls
+        .map((call) => call.map(String).join(" "))
+        .filter((said) => /same key/.test(said)),
+    ).toEqual([]);
+  } finally {
+    reported.mockRestore();
+  }
+});
+
+// protects=inspection rule 19 and work rule 4 on the Agents page: everything the server sends of a reading's run is shown as text and never set as HTML: the association's name, the home's label, the stored reason, the digits that were read, a kind this page does not know, and the label of the person who decided, in the run's page and in the list;
+// fails_when=a reason, digits, a kind, a label, a home or an association that holds markup is set as HTML, in a step's result, in the box, in the list's subject or under Detail, so that an element of it is in the page or its script runs;
+// no_claim=the answers are stubbed; the markup is this test's, and no reply of a model is in it.
+test("what a reading's run holds is shown as text, in the run and in the list", async () => {
+  const reason =
+    '<b>no</b> number <script>window.planted = "ran"</script> on the door';
+  const marked = readingRun({
+    outcome: "needs_person",
+    trigger: {
+      kind: "inspection_photograph",
+      association: { id: TAYLOR.id, name: "<i>Taylor</i> Association" },
+      unit: { id: HOME.id, label: "<u>0042</u>" },
+      walked_on: "2025-03-03",
+      round_id: ROUND_ID,
+      photograph_id: PHOTOGRAPH_ID,
+    },
+    steps: [
+      {
+        task: "read_photograph",
+        result: [reason, "<em>12</em>"],
+        state: "flagged",
+      },
+      {
+        task: "propose_finding",
+        result: ["<b>fences</b>", "<b>Tomas</b> Villaseca", "2026-12-03"],
+        state: "done",
+      },
+      { task: "propose_finding", result: "<i>sheds</i>", state: "waiting" },
+    ],
+    trail: [],
+  });
+  const main = await drawRun(marked);
+  expect(boxOf(main).lines).toEqual([
+    "A photograph was added to a round",
+    "<i>Taylor</i> Association · <u>0042</u> · Mar 3, 2025",
+  ]);
+  expect(
+    rowsOf(main.querySelector("table.run-steps")).map((row) => row[1]),
+  ).toEqual([
+    `${reason} · Number read: <em>12</em>`,
+    "<b>fences</b> · Approved by <b>Tomas</b> Villaseca on Dec 3, 2026",
+    "<i>sheds</i> · To decide",
+  ]);
+  expect(main.querySelector("b, i, u, em, script")).toBeNull();
+  expect((window as { planted?: string }).planted).toBeUndefined();
+  cleanup();
+
+  // The list: the subject and the detail.
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () =>
+      json(200, {
+        items: [
+          listed({
+            id: READING_ID,
+            kind: "photograph_reading",
+            outcome: "needs_person",
+            agent: INSPECTION_AGENT,
+            subject: ["<i>Taylor</i> Association", "<u>0042</u>", "2025-03-03"],
+            detail: {
+              task: "read_photograph",
+              result: [reason, "<em>12</em>"],
+              state: "flagged",
+            },
+          }),
+        ],
+        next_cursor: null,
+      }),
+    [RECORDS_ROUTE]: noRecords,
+  });
+  renderAt("/agents", <App />);
+  const list = await screen.findByRole("main");
+  await within(list).findByText("Needs a person");
+  expect(rowsOf(list.querySelector("table.runs"))).toEqual([
+    [
+      "Inspection agent",
+      "<i>Taylor</i> Association · <u>0042</u> · Mar 3, 2025",
+      "Needs a person",
+      `${reason} · Number read: <em>12</em>`,
+      "Dec 1, 2026, 9:03 AM PST",
+    ],
+  ]);
+  expect(list.querySelector("b, i, u, em, script")).toBeNull();
+  expect((window as { planted?: string }).planted).toBeUndefined();
+});
+
+// protects=work rule 3 for the fifth agent: each of the two tasks of a reading is said to propose or not in the record of tasks, with the words the spec gives it: "Read the photograph" does not propose, and "Propose a finding" does;
+// fails_when=a task's words differ from the spec's by a letter, `propose_finding` is said not to propose, so that a rejected finding would read as a step an agent could not finish, or `read_photograph` is said to propose, so that a reading handed to a person would read as rejected;
+// no_claim=that the words stand in `web/src/states.ts` and nowhere else is that file's own test's.
+test("the record of tasks says of a reading's two tasks whether they propose", () => {
+  expect(TASKS.read_photograph).toEqual({
+    text: "Read the photograph",
+    proposes: false,
+  });
+  expect(TASKS.propose_finding).toEqual({
+    text: "Propose a finding",
+    proposes: true,
+  });
+});
+
+/** The cards of the page, once the records have come. */
+async function cardsFor(records: unknown[]): Promise<Element[]> {
+  stubFetch({
+    ...SESSION,
+    "GET /api/agent-runs": () => json(200, { items: [], next_cursor: null }),
+    [RECORDS_ROUTE]: () => json(200, { items: records }),
+  });
+  renderAt("/agents", <App />);
+  const main = await screen.findByRole("main");
+  await within(main).findByRole("heading", { level: 2, name: RECORDS_HEADING });
+  return Array.from(main.querySelectorAll(".agent-cards > *"));
+}
+
+/** A card's whole text: its name, its lines and its rows, and nothing
+ * between them. */
+function textOf(card: { name: string; lines: string[][]; rows: string[][] }) {
+  return [
+    card.name,
+    ...card.lines.map(([, text]) => text),
+    ...card.rows.map(([, label, number]) => `${label}${number}`),
+  ].join("");
+}
+
+// protects=criterion 16, its page part, work rule 5 and inspection rule 26: the Inspection agent's card stands last, after the close agent's, a region named by its agent, with its line word for word and eleven rows in one order: "Photographs read" and, set in under it, "Nothing found" and "Handed to a person"; "Findings proposed" and "Closings proposed", each the three counts under it added, and set in under each what waits, what was carried out as proposed and what was rejected, in the words every card has; each count is the record's own, by its own name; and the card holds no rate, no percentage, no score, no figure of an eval and nothing of photographs of real homes;
+// fails_when=the card is not the last or is not a region of that name, one of its five words or of the three every card has reads otherwise, a row is missing, out of order or not set in, a count is read from another name of the record, as the closings' from the findings' or the photographs handed over from those with nothing found, a sum is of other counts, the line reads otherwise, or the card holds any text beside its name, its line and its rows;
+// no_claim=the answer is stubbed, with every count of the record another number: that the counts are the stored rows is the server tests'. The reading sends the kinds in one order, and the page draws them as they come: that the fifth is sent last is the server tests'.
+test("the Inspection agent's card stands last and says what became of what it read and proposed", async () => {
+  const cards = await cardsFor(RECORDS);
+  expect(cards).toHaveLength(5);
+  const card = cards.at(-1) as HTMLElement;
+  const main = screen.getByRole("main");
+  expect(within(main).getByRole("region", { name: "Inspection agent" })).toBe(
+    card,
+  );
+  expect(card.previousElementSibling).toBe(
+    within(main).getByRole("region", { name: "Close agent" }),
+  );
+  expect(card.nextElementSibling).toBeNull();
+
+  expect(cardOf(card)).toEqual(INSPECTION_CARD);
+  expect(cardOf(card)).toEqual({
+    name: "Inspection agent",
+    lines: [
+      [
+        "agent-card-line",
+        "Reads the photographs of a round and proposes a finding where it sees one, or hands the photograph to a person. Code proposes closing a violation where its later readings found nothing of that kind. A person approves or rejects each proposal.",
+      ],
+    ],
+    rows: [
+      ["agent-count", "Photographs read", "98"],
+      ["agent-count part", "Nothing found", "88"],
+      ["agent-count part", "Handed to a person", "3"],
+      ["agent-count", "Findings proposed", "7"],
+      ["agent-count part", "To decide", "4"],
+      ["agent-count part", "Carried out as proposed", "2"],
+      ["agent-count part", "Rejected", "1"],
+      ["agent-count", "Closings proposed", "20"],
+      ["agent-count part", "To decide", "5"],
+      ["agent-count part", "Carried out as proposed", "6"],
+      ["agent-count part", "Rejected", "9"],
+    ],
+  });
+  // Its parts in order, and its whole text: nothing beside its name, its
+  // line and its rows.
+  expect(Array.from(card.children).map((part) => part.tagName)).toEqual([
+    "H3",
+    "P",
+    "DL",
+  ]);
+  expect(card.textContent).toBe(textOf(INSPECTION_CARD));
+  expect(card.textContent).not.toMatch(
+    /%|rate|score|accura|eval|measure|pass|golden|real|drawing|[0-9]\s*(of|in|\/)\s*[0-9]/i,
+  );
+  // No count is a pill, though three of the labels are states' words
+  // elsewhere: no element of the card carries a pill's class or a
+  // colour's, a label and a number are plain text with no class of their
+  // own, and each number is digits alone (look rule 5).
+  expect(card.querySelector(".pill")).toBeNull();
+  for (const element of [card, ...card.querySelectorAll("*")]) {
+    expect(element.getAttribute("class") ?? "", element.outerHTML).not.toMatch(
+      /\b(pill|blue|green|amber|grey|red)\b/,
+    );
+  }
+  for (const row of card.querySelectorAll("dl > div")) {
+    const label = row.querySelector("dt");
+    const number = row.querySelector("dd");
+    expect(row.children).toHaveLength(2);
+    expect(label?.getAttribute("class")).toBeNull();
+    expect(number?.getAttribute("class")).toBeNull();
+    expect(label?.children).toHaveLength(0);
+    expect(number?.children).toHaveLength(0);
+    expect(number?.textContent).toMatch(/^[0-9]+$/);
+  }
+});
+
+// protects=criterion 16, its page part, and work rule 3: with nothing counted the Inspection agent's card holds every row with a zero, written 0, and a count the record cannot establish has no row: a sum one of whose three counts is null is not shown, and nothing stands in a null count's place; an agent's name that holds markup is shown as text;
+// fails_when=a zero is left empty or its row is not drawn, a null count is drawn as a row with a zero or a dash, a sum is shown that leaves a null count out or counts it as nothing, a row that can be told is lost with one that cannot, or the name is set as HTML;
+// no_claim=the answers are stubbed. The server sends a number for each of this card's counts today: a null is what the shape allows, and what an older reading would hold.
+test("a card with nothing counted shows zeros, and a count that is null has no row", async () => {
+  const nothing: AgentRecord = {
+    kind: "photograph_reading",
+    name: "<b>Inspection</b> agent",
+    waiting: 0,
+    as_proposed: 0,
+    changed: null,
+    rejected: 0,
+    needs_person: 0,
+    then_by_hand: null,
+    then_set_aside: null,
+    read: 0,
+    nothing_found: 0,
+    closings_waiting: 0,
+    closings_as_proposed: 0,
+    closings_rejected: 0,
+  };
+  let [card] = await cardsFor([nothing]);
+  const zeros = {
+    name: "<b>Inspection</b> agent",
+    lines: [["agent-card-line", INSPECTION_LINE]],
+    rows: [
+      ["agent-count", "Photographs read", "0"],
+      ["agent-count part", "Nothing found", "0"],
+      ["agent-count part", "Handed to a person", "0"],
+      ["agent-count", "Findings proposed", "0"],
+      ["agent-count part", "To decide", "0"],
+      ["agent-count part", "Carried out as proposed", "0"],
+      ["agent-count part", "Rejected", "0"],
+      ["agent-count", "Closings proposed", "0"],
+      ["agent-count part", "To decide", "0"],
+      ["agent-count part", "Carried out as proposed", "0"],
+      ["agent-count part", "Rejected", "0"],
+    ],
+  };
+  expect(cardOf(card as Element)).toEqual(zeros);
+  expect(card?.textContent).toBe(textOf(zeros));
+  expect(card?.querySelector("b")).toBeNull();
+  cleanup();
+
+  // What the record cannot tell: how many photographs were read, how many
+  // were handed over, how many findings were rejected, and anything of the
+  // closings. `changed` is null for this agent always, and has no row on
+  // its card whatever it holds.
+  [card] = await cardsFor([
+    {
+      ...nothing,
+      name: "Inspection agent",
+      read: null,
+      nothing_found: 12,
+      needs_person: null,
+      waiting: 4,
+      as_proposed: 2,
+      changed: 31,
+      rejected: null,
+      closings_waiting: null,
+      closings_as_proposed: null,
+      closings_rejected: null,
+    },
+  ]);
+  const told = {
+    name: "Inspection agent",
+    lines: [["agent-card-line", INSPECTION_LINE]],
+    rows: [
+      ["agent-count part", "Nothing found", "12"],
+      ["agent-count part", "To decide", "4"],
+      ["agent-count part", "Carried out as proposed", "2"],
+    ],
+  };
+  expect(cardOf(card as Element)).toEqual(told);
+  expect(card?.textContent).toBe(textOf(told));
+  cleanup();
+
+  // One count of the closings alone: its row, and no sum.
+  [card] = await cardsFor([
+    {
+      ...nothing,
+      name: "Inspection agent",
+      closings_waiting: null,
+      closings_as_proposed: 6,
+      closings_rejected: null,
+    },
+  ]);
+  expect(cardOf(card as Element).rows.slice(7)).toEqual([
+    ["agent-count part", "Carried out as proposed", "6"],
+  ]);
 });

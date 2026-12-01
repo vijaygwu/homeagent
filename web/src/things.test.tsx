@@ -388,6 +388,9 @@ test("thingAddress gives the nine addresses, and those of Work for the six pages
       status: null,
       questionnaire_id: target.questionnaire_id,
       email_id: target.email_id,
+      round_id: target.round_id,
+      photograph_id: target.photograph_id,
+      violation_id: target.violation_id,
     };
     expect(addressOf(onWork), target.page).toBe(address);
     expect(addressOf(onWork), target.page).toBe(thingAddress(target));

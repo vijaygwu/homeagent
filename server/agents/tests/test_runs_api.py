@@ -180,7 +180,9 @@ def test_the_list_gives_the_runs_newest_first_and_paged(inbox: Inbox) -> None:
         },
     }
     # The kinds the list can hold are the kinds the code names.
-    assert {item["kind"] for item in body["items"]} == set(RUN_KINDS)
+    # The fourth, a photograph's reading, has no row in this world: its runs
+    # are held by `test_inspection_runs.py`.
+    assert {item["kind"] for item in body["items"]} == set(RUN_KINDS[:3])
     assert set(RUN_KINDS) == set(get_args(RunKind))
 
     # An email with no subject: null, and not an empty text.

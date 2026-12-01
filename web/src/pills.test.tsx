@@ -1346,6 +1346,11 @@ test("a role, the words for no name and a count of an agent's card are plain wor
     needs_person: 0,
     then_by_hand: null,
     then_set_aside: null,
+    read: null,
+    nothing_found: null,
+    closings_waiting: null,
+    closings_as_proposed: null,
+    closings_rejected: null,
     ...more,
   });
   const run: RunItem = {
@@ -1714,6 +1719,9 @@ test("the mark of what is overdue is an amber pill on a bill, a questionnaire an
     status: null,
     questionnaire_id: null,
     email_id: null,
+    round_id: null,
+    photograph_id: null,
+    violation_id: null,
     ...fields,
   });
   const lineOfBills = (status: "open" | "approved", due: string): WorkItem =>

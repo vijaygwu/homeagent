@@ -722,9 +722,16 @@ def test_a_withdrawn_photograph_has_no_target_and_is_still_named(world: World) -
     or the same file added again for that home, a new photograph, has no
     target of its own or the first one's;
     no_claim=one home and one round; the photograph is added by the system
-    actor and withdrawn by the admin. That the photograph's own reading,
-    its image and the round's list no longer hold it is held by the
-    inspections' tests.
+    actor and withdrawn by the admin. The first proposal is rejected
+    before the withdrawal, since a waiting proposal stops one
+    (docs/specs/m4-7-2-photograph-reading.md), and the proposal that is
+    held after the withdrawal is one the agent made on the photograph when
+    it was already withdrawn; the entry held is still the first
+    proposal's. That a withdrawal while a proposal waits is refused as
+    `in_use` is held by
+    `inspections/tests/test_withdraw.py::test_a_photograph_that_a_waiting_proposal_names_stays`.
+    That the photograph's own reading, its image and the round's list no
+    longer hold it is held by the inspections' tests.
     """
     company = world.company
     association_id = world.association_id
@@ -769,12 +776,32 @@ def test_a_withdrawn_photograph_has_no_target_and_is_still_named(world: World) -
         "target": in_its_round,
     }
 
+    # A photograph that a waiting proposal names is not withdrawn
+    # (docs/specs/m4-7-2-photograph-reading.md), so a person rejects the
+    # proposal first.
     set_company(company.id)
+    assert proposed.result is not None
+    _did(
+        "reject_proposal", {"proposal_id": proposed.result["proposal_id"]}, world.admin
+    )
     withdrawn = _did(
         WITHDRAW,
         {"photograph_id": photograph_id, "why": "Of another home."},
         world.admin,
     )
+    # The agent proposes the same finding once more, on the photograph that
+    # is withdrawn by now: a proposal is taken before any handler runs, so
+    # it waits.
+    proposed_again = run_command(
+        FINDING,
+        {
+            "photograph_id": photograph_id,
+            "kind": LAWN,
+            "observation": "The front lawn has not been mowed.",
+        },
+        world.agent,
+    )
+    assert proposed_again.outcome == "proposed", proposed_again
 
     # Withdrawn: the home and the day still, and no target anywhere.
     entries = _entries(client)

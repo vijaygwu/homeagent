@@ -371,9 +371,17 @@ def test_the_three_kinds_and_what_is_no_run(
     ids that are tried are the ones listed below.
     """
     a, b = two_companies.a, two_companies.b
-    assert RUN_KINDS == ("invoice_coding", "questionnaire_draft", "board_report_draft")
+    # The fourth kind is a photograph's reading
+    # (docs/specs/m4-7-2-photograph-reading.md): the fixture holds none, and
+    # its runs are held by `test_inspection_runs.py`.
+    assert RUN_KINDS == (
+        "invoice_coding",
+        "questionnaire_draft",
+        "board_report_draft",
+        "photograph_reading",
+    )
     assert set(get_args(RunKind)) == set(RUN_KINDS)
-    assert len(get_args(RunKind)) == 3
+    assert len(get_args(RunKind)) == 4
     coding_id = InvoiceCoding.objects.values_list("id", flat=True).get(
         email_id=a.email_id
     )
@@ -541,7 +549,8 @@ def test_the_list_holds_the_runs_of_every_kind_newest_first(
     started = [item["started_at"] for item in items]
     assert started == sorted(started, reverse=True)
     assert len(set(started)) == 7
-    assert {item["kind"] for item in items} == set(RUN_KINDS)
+    # The three kinds this world holds a run of: no photograph was read.
+    assert {item["kind"] for item in items} == set(RUN_KINDS[:3])
 
     # A month that needs a person has no proposal: its agent is the
     # company's agent of the runner's name, which the runner has made.
@@ -772,8 +781,9 @@ def test_the_list_is_paged_with_one_cursor_across_the_kinds(
 
     two_of_each, few = asked(6)
     six_of_each, many = asked(18)
-    assert two_of_each == dict.fromkeys(RUN_KINDS, 2)
-    assert six_of_each == dict.fromkeys(RUN_KINDS, 6)
+    # Of the three kinds this world holds a run of: no photograph was read.
+    assert two_of_each == dict.fromkeys(RUN_KINDS[:3], 2)
+    assert six_of_each == dict.fromkeys(RUN_KINDS[:3], 6)
     assert few == many
 
 

@@ -51,6 +51,11 @@ from conftest import (
     executed,
     run_command,
 )
+from inspections.tests.readings_support import (
+    closing_payload,
+    log_reading,
+    reading_payload,
+)
 from inspections.tests.support import (
     LAWN,
     add_photograph,
@@ -247,10 +252,10 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     office = build_office(world, name="Thing Office")
     desk = build_close_desk(world, name="Thing Close Desk")
     # Work of every other kind: an open bill and an approved one, a month
-    # that is ready to close, a violation that waits for a notice, and,
-    # with the desk's two statements that are not reconciled, the office's
-    # closed January that has no packet and the fixture's email, an item
-    # of each of the seven.
+    # that is ready to close, a violation that waits for a notice, a
+    # photograph that needs a person, and, with the desk's two statements
+    # that are not reconciled, the office's closed January that has no
+    # packet and the fixture's email, an item of each of the eight.
     billed = new_books(admin, operating=100_000)
     new_bill(admin, billed, company.vendor_id, 1_100, "2025-03-10")
     approve(
@@ -264,14 +269,22 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     # a round, a photograph of its home, which the system actor adds, and
     # a finding on it.
     record_rule(world, LAWN)
+    walked = start_round(world, "2025-02-12")
     pictured = add_photograph(
         Actor.system(company.id),
-        start_round(world, "2025-02-12"),
+        walked,
         company.unit_ids[0],
         png(),
     )
     assert pictured.outcome == "executed" and pictured.result is not None
     record_finding(world, UUID(pictured.result["photograph_id"]))
+    # The photograph that needs a person, in the same round: one of
+    # another home, which the agent's reading handed to a person.
+    handed = add_photograph(
+        Actor.system(company.id), walked, world.fresh_unit(), png(tail=b"handed over")
+    )
+    assert handed.outcome == "executed" and handed.result is not None
+    log_reading(world, handed.result["photograph_id"], "declined")
     # A second vendor with an address, made after the inbox's: the newest
     # vendor with an address is never the one the first email is from.
     executed(
@@ -488,7 +501,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
-    # An item of every other kind has no thing, and each of the seven kinds
+    # An item of every other kind has no thing, and each of the eight kinds
     # has an item here.
     for kind in body["kinds"]:
         if kind["kind"] != "proposal":
@@ -1312,6 +1325,45 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for outcome in (put_right, mistaken):
         assert outcome.outcome == "executed", outcome
     assert put_right.result is not None and mistaken.result is not None
+    # What came with the agent that reads the photographs, each call made
+    # as the runner and a person make it, for the photograph of March that
+    # shows the lawn put right. The record of a reading, as the system
+    # actor: the home, the round's day, and the photograph in its round.
+    put_right_id = put_right.result["photograph_id"]
+    in_march = thing_target(
+        "inspections", association_id=court, round_id=later, photograph_id=put_right_id
+    )
+    did("log_photograph_reading", reading_payload(world, put_right_id), system)
+    expected["log_photograph_reading"] = thing(
+        "inspection_photograph", home="T-7", day="2025-03-12", target=in_march
+    )
+    # A proposal to close the violation by that photograph, which the
+    # fixture's agent makes, and the record that it was proposed, as the
+    # system actor: the violation, as a closing names it. A person then
+    # rejects the proposal, so that it does not wait on Work below.
+    to_close = world.propose(
+        "close_violation", closing_payload(violation_id, put_right_id)
+    )
+    did(
+        "log_closing_proposal",
+        {
+            "violation_id": violation_id,
+            "photograph_id": put_right_id,
+            "agent_id": str(company.agent_id),
+            "proposal_id": str(to_close),
+        },
+        system,
+    )
+    expected["log_closing_proposal"] = thing(
+        "violation", rule_kind="lawn", home="T-7", target=of_violation
+    )
+    executed("reject_proposal", {"proposal_id": str(to_close)}, admin)
+    # A person's look at that photograph: the photograph, as the record of
+    # its reading names it.
+    did("record_photograph_looked_at", {"photograph_id": put_right_id, "note": "Mown."})
+    expected["record_photograph_looked_at"] = thing(
+        "inspection_photograph", home="T-7", day="2025-03-12", target=in_march
+    )
     did(
         "close_violation",
         {

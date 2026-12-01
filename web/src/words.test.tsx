@@ -113,10 +113,10 @@ function expectNoNameAsStored(text: string) {
 }
 
 // protects=U3-7: a person never meets a command's name as the code has it: on Work, in a run's trail and in the Audit log every command of the product reads as its phrase, and the name as stored stands in one place only, small, under the phrase in the Audit log;
-// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 67 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
+// fails_when=Work prints a proposal's title as it came, a trail or the Audit log prints a name for any one of the 70 commands, a command has no phrase and falls to its name, or the Audit log shows the name anywhere but in `span.command-name`;
 // no_claim=the answers are stubbed: a proposal and an entry of every command of the table, which no world holds. That the table holds every command of the product is `commands.test.ts`'s.
 test("no page prints a command's name as stored, but the Audit log under its phrase", async () => {
-  expect(COMMAND_NAMES).toHaveLength(67);
+  expect(COMMAND_NAMES).toHaveLength(70);
   // The four commands of who checked and what was sent
   // (docs/specs/r1-who-checked-and-what-was-sent.md, R1-32), each with
   // its two phrases written out: a proposal, a trail entry and an audit
@@ -190,6 +190,9 @@ test("no page prints a command's name as stored, but the Audit log under its phr
                 status: null,
                 questionnaire_id: null,
                 email_id: null,
+                round_id: null,
+                photograph_id: null,
+                violation_id: null,
               },
               thing: null,
               total_cents: null,
@@ -201,7 +204,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   draw("/work?scope=all", { "GET /api/work/queue": queue });
   let main = await screen.findByRole("main");
   await within(main).findByText("Make a board packet");
-  expect(main.querySelectorAll("tbody tr")).toHaveLength(67);
+  expect(main.querySelectorAll("tbody tr")).toHaveLength(70);
   // A proposal of each of the four reads as its phrase for a thing asked
   // for.
   for (const { place, name, proposed } of signoffs) {
@@ -255,7 +258,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findByText("Worked out from what the agent recorded.");
   const trail = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(trail).toHaveLength(67);
+  expect(trail).toHaveLength(70);
   // A trail entry of each of the four reads as one of its two phrases, by
   // how the call ended.
   for (const { place, name, proposed, done } of signoffs) {
@@ -314,7 +317,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   main = await screen.findByRole("main");
   await within(main).findAllByText("Made a board packet");
   const rows = Array.from(main.querySelectorAll("table.audit tbody tr"));
-  expect(rows).toHaveLength(134);
+  expect(rows).toHaveLength(140);
   // An audit entry of each of the four, carried out and failed: its two
   // phrases, each with the name as stored under it.
   for (const { place, name, proposed, done } of signoffs) {
@@ -343,7 +346,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
       [COMMAND_PHRASES[name].proposed, name],
     ]),
   );
-  expect(main.querySelectorAll("span.command-name")).toHaveLength(134);
+  expect(main.querySelectorAll("span.command-name")).toHaveLength(140);
   // An entry of the command that gives a bill its due day, carried out
   // and failed: its two phrases, each with the name as stored under it.
   expect(
@@ -359,7 +362,7 @@ test("no page prints a command's name as stored, but the Audit log under its phr
   ]);
   // Outside those elements: no name, and no underscore. The filter's
   // choices are among what is read.
-  expect(main.querySelectorAll("option").length).toBe(8 + 68 + 1);
+  expect(main.querySelectorAll("option").length).toBe(8 + 71 + 1);
   expectNoNameAsStored(textWithout(main, "span.command-name"));
   // And the scan sees a name where one stands.
   expect(main.textContent).toContain("make_board_packet");
@@ -406,6 +409,9 @@ const target = (
   status: null,
   questionnaire_id: null,
   email_id: null,
+  round_id: null,
+  photograph_id: null,
+  violation_id: null,
   ...fields,
 });
 
@@ -497,6 +503,20 @@ const WORK: Record<Schemas["WorkKindOut"]["kind"], Schemas["WorkItemOut"][]> = {
       target: target("inspections", {
         association_id: A,
         status: "to_notice",
+      }),
+    }),
+  ],
+  // The photographs of a round that need a person are one line, which has
+  // a count and the day the round was walked
+  // (docs/specs/m4-7-2-photograph-reading.md).
+  photograph_to_look_at: [
+    item({
+      date: "2025-03-10",
+      count: 3,
+      target: target("inspections", {
+        association_id: A,
+        status: "needs_person",
+        round_id: id(7),
       }),
     }),
   ],
@@ -2427,7 +2447,7 @@ test("a proposal, a trail entry and an audit entry of the command that names a p
 // The three pages of the piece that the criterion names: the Staff page,
 // with its form open; the Audit log with its five filters set, an actor
 // chosen and both days given, and an entry of a named person with the
-// address under the name; and the Agents page with its four cards above
+// address under the name; and the Agents page with its five cards above
 // the runs. They stand in a list of their own, read as the pages of the
 // list above are read, so that the list the spec of U3-19 names is as it
 // was.
@@ -2558,6 +2578,11 @@ const NAMES_PAGES: Page[] = [
             needs_person: 2,
             then_by_hand: 1,
             then_set_aside: 1,
+            read: null,
+            nothing_found: null,
+            closings_waiting: null,
+            closings_as_proposed: null,
+            closings_rejected: null,
           },
           {
             kind: "questionnaire_draft",
@@ -2569,6 +2594,11 @@ const NAMES_PAGES: Page[] = [
             needs_person: 0,
             then_by_hand: null,
             then_set_aside: null,
+            read: null,
+            nothing_found: null,
+            closings_waiting: null,
+            closings_as_proposed: null,
+            closings_rejected: null,
           },
           {
             kind: "board_report_draft",
@@ -2580,6 +2610,11 @@ const NAMES_PAGES: Page[] = [
             needs_person: 0,
             then_by_hand: null,
             then_set_aside: null,
+            read: null,
+            nothing_found: null,
+            closings_waiting: null,
+            closings_as_proposed: null,
+            closings_rejected: null,
           },
           {
             kind: "close_preparation",
@@ -2591,6 +2626,30 @@ const NAMES_PAGES: Page[] = [
             needs_person: 0,
             then_by_hand: null,
             then_set_aside: null,
+            read: null,
+            nothing_found: null,
+            closings_waiting: null,
+            closings_as_proposed: null,
+            closings_rejected: null,
+          },
+          // The Inspection agent's
+          // (docs/specs/m4-7-2-photograph-reading.md): its card writes no
+          // day and no time, and reads the same in every zone.
+          {
+            kind: "photograph_reading",
+            name: "Inspection agent",
+            waiting: 1,
+            as_proposed: 0,
+            changed: null,
+            rejected: 0,
+            needs_person: 1,
+            then_by_hand: null,
+            then_set_aside: null,
+            read: 3,
+            nothing_found: 1,
+            closings_waiting: 1,
+            closings_as_proposed: 0,
+            closings_rejected: 0,
           },
         ],
       } satisfies Schemas["AgentRecordsOut"],
@@ -2630,7 +2689,7 @@ const NAMES_TEXTS: Record<string, string[]> = {
   ],
 };
 
-// protects=N1-38 and U3-19 for the pages of this piece: the Staff page with its form open, the Audit log with its five filters set by an actor and by two days, and the Agents page with its four cards read the same to a reader in Los Angeles and to one in Kolkata, but for a time of day: no day, month or time is left as stored, none is written as how long ago it was, a day of a filter is no text of the page, and the words of a name, a role, a count and the two lines of the log do not move with the reader's zone;
+// protects=N1-38 and U3-19 for the pages of this piece: the Staff page with its form open, the Audit log with its five filters set by an actor and by two days, and the Agents page with its five cards read the same to a reader in Los Angeles and to one in Kolkata, but for a time of day: no day, month or time is left as stored, none is written as how long ago it was, a day of a filter is no text of the page, and the words of a name, a role, a count and the two lines of the log do not move with the reader's zone;
 // fails_when=one of the three pages prints a day, a month or a time as stored, as the day a filter holds or the time of an entry, writes how long ago a thing was, writes a day through a calendar object so that it moves with the zone, reads otherwise in one zone than in the other outside a `time` element, shows a time of day that is not in a `time` element with its UTC value, or draws nothing of what the piece gave it;
 // no_claim=the answers are stubbed, and the list's reading is answered the same entries whatever the filters ask: that the filters select is the server tests', and that they are sent is the page test's. A field of a day holds its day as a value and not as text, so the page's text holds none; how a browser shows that field to a reader is the browser's own. Two zones are not every zone.
 test.each(NAMES_PAGES.map((page) => [page.name, page] as const))(

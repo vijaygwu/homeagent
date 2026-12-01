@@ -26,9 +26,12 @@ rest on, the status of its proposal, whether the month has a packet by
 now, and whether the month's figures have changed since the draft.
 
 And one read endpoint for each agent's record: what became of the
-proposals of each of the four agents in the company, counted from the
+proposals of each of the five agents in the company, counted from the
 rows its own table holds and from nothing else
-(docs/specs/n1-names-and-records.md).
+(docs/specs/n1-names-and-records.md). The fifth is the Inspection agent,
+whose table and whose state's rule stand in `inspections/`
+(docs/specs/m4-7-2-photograph-reading.md): its record counts what it
+read, and its runs are the readings that proposed or need a person.
 """
 
 import base64
@@ -53,6 +56,7 @@ from actions.registry import IsoDate
 from agents import duplicates, handling, papers
 from agents.close import AGENT_NAME as CLOSE_AGENT_NAME
 from agents.datasheet import FIGURE_TEXTS, data_sheet, sheet_values
+from agents.inspection import AGENT_NAME as INSPECTION_AGENT_NAME
 from agents.invoice import AGENT_NAME as INVOICE_AGENT_NAME
 from agents.models import (
     HANDLING_KINDS,
@@ -84,6 +88,22 @@ from audit.api import (
 )
 from audit.models import AuditEntry
 from documents.models import Document
+from inspections.kinds import RULE_KINDS
+from inspections.models import (
+    NEEDS_PERSON,
+    NOTHING_FOUND,
+    PROPOSED,
+    InspectionPhotographWithdrawal,
+    PhotographReading,
+    PhotographReadingProposal,
+    ViolationClosingProposal,
+)
+from inspections.status import (
+    FINDING_COMMAND,
+    finding_stands_sql,
+    photograph_state,
+    waiting_count_sql,
+)
 from ledger import due
 from ledger.api import AssociationRef, DetailOut, VendorStandingOut, standing_out
 from ledger.models import Account, Fund, Period, VendorBill
@@ -1444,24 +1464,46 @@ def questionnaire_options(
 # kinds of run there are, one for each agent, so that the next agent's runs
 # are one entry more. An `invoice_coding` is one InvoiceCoding, a
 # `questionnaire_draft` one QuestionnaireDraft and a `board_report_draft`
-# one BoardReportDraft. A run's id is its kind, written with hyphens, a
+# one BoardReportDraft. A `photograph_reading` is one PhotographReading
+# whose outcome is `proposed` or `needs_person`, of a photograph that was
+# not withdrawn (docs/specs/m4-7-2-photograph-reading.md): a reading that
+# found nothing is no run, since a round of a hundred homes would bury
+# every other agent's runs. A run's id is its kind, written with hyphens, a
 # colon and the id of the row it is read from: `invoice-coding:`,
-# `questionnaire-draft:` or `board-report-draft:`, and the row's id.
-RUN_KINDS = ("invoice_coding", "questionnaire_draft", "board_report_draft")
+# `questionnaire-draft:`, `board-report-draft:` or `photograph-reading:`,
+# and the row's id.
+RUN_KINDS = (
+    "invoice_coding",
+    "questionnaire_draft",
+    "board_report_draft",
+    "photograph_reading",
+)
 # The kinds of record, one for each agent, in the order of the cards of the
-# Agents page (docs/specs/n1-names-and-records.md, part 10). The first
-# three are the kinds of run. The fourth is the close agent's, which has no
-# run on that page: its work is shown on the close desk. A `close_preparation`
-# is one ClosePreparation. A new agent's record is one name more here, with
+# Agents page (docs/specs/n1-names-and-records.md, part 10), written out,
+# so that the order of the cards is no order of the runs. The fourth is the
+# close agent's, which has no run on that page: its work is shown on the
+# close desk. A `close_preparation` is one ClosePreparation. The fifth is
+# the Inspection agent's. A new agent's record is one name more here, with
 # the rule of its counts in `agent_records` below.
-RECORD_KINDS = (*RUN_KINDS, "close_preparation")
+RECORD_KINDS = (
+    "invoice_coding",
+    "questionnaire_draft",
+    "board_report_draft",
+    "close_preparation",
+    "photograph_reading",
+)
 
-RunKind = Literal["invoice_coding", "questionnaire_draft", "board_report_draft"]
+RunKind = Literal[
+    "invoice_coding", "questionnaire_draft", "board_report_draft", "photograph_reading"
+]
 # What a run came to, in the words its agent's own endpoint has for that
 # state. A coding: the status of a coded email, every status but `new`,
 # what a person did with the email among them. A questionnaire's draft:
 # the status of its questionnaire, every status but `new`. A drafted
-# report: `needs_person`, or the status of its proposal.
+# report: `needs_person`, or the status of its proposal. A photograph's
+# reading: its photograph's state, one of the five of
+# `inspections/status.py`, which are the last four names here and
+# `needs_person`.
 RunOutcome = Literal[
     "proposed",
     "needs_person",
@@ -1472,6 +1514,10 @@ RunOutcome = Literal[
     "pending",
     "recorded_by_hand",
     "set_aside",
+    "finding_proposed",
+    "finding_recorded",
+    "nothing_found",
+    "not_read",
 ]
 RunTask = Literal[
     # Of an invoice coding.
@@ -1496,6 +1542,9 @@ RunTask = Literal[
     "write_report",
     "propose_packet",
     "draft_report",
+    # Of a photograph's reading.
+    "read_photograph",
+    "propose_finding",
 ]
 
 
@@ -1527,7 +1576,9 @@ class AgentRunOut(Schema):
     # What the run worked on, in the order fixed for its kind. A coding:
     # the email's subject, or null when it has none. A questionnaire's
     # draft: the lender's name and the association's. A drafted report:
-    # the association's name and the month, written YYYY-MM.
+    # the association's name and the month, written YYYY-MM. A
+    # photograph's reading: the association's name, the home's label and
+    # the day the round was walked, written YYYY-MM-DD.
     subject: str | list[str] | None
     outcome: RunOutcome
     # ISO 8601 in UTC with six microsecond digits.
@@ -1573,6 +1624,20 @@ class RunMonthTriggerOut(Schema):
     period: str
 
 
+class RunPhotographTriggerOut(Schema):
+    """What set a photograph's reading off: a photograph of one home,
+    taken in one round. It holds what the photograph's own address needs:
+    the association, the round and the photograph."""
+
+    kind: Literal["inspection_photograph"]
+    association: AssociationRef
+    unit: QuestionnaireUnitOut
+    # The day the round was walked.
+    walked_on: datetime.date
+    round_id: UUID
+    photograph_id: UUID
+
+
 class RunTrailEntryOut(Schema):
     # ISO 8601 in UTC with six microsecond digits.
     occurred_at: str
@@ -1586,9 +1651,12 @@ class AgentRunDetailOut(Schema):
     kind: RunKind
     agent: RunAgentOut | None
     outcome: RunOutcome
-    # One of three shapes, told apart by its `kind`.
+    # One of four shapes, told apart by its `kind`.
     trigger: Annotated[
-        RunEmailTriggerOut | RunQuestionnaireTriggerOut | RunMonthTriggerOut,
+        RunEmailTriggerOut
+        | RunQuestionnaireTriggerOut
+        | RunMonthTriggerOut
+        | RunPhotographTriggerOut,
         Field(discriminator="kind"),
     ]
     model: str
@@ -1634,7 +1702,87 @@ def report_run_outcome(draft_outcome: str, proposal_status: str | None) -> str:
 
 
 # The rows a run is read from, one table for each kind.
-_RunRow = InvoiceCoding | QuestionnaireDraft | BoardReportDraft
+_RunRow = InvoiceCoding | QuestionnaireDraft | BoardReportDraft | PhotographReading
+# The rows that name one proposal each, in a column of their own. A
+# photograph's reading names several, in rows of a table of their own.
+_OneProposalRow = InvoiceCoding | QuestionnaireDraft | BoardReportDraft
+
+
+def _reading_runs() -> QuerySet[PhotographReading]:
+    """The readings that are runs: those that proposed a finding or handed
+    their photograph to a person, of a photograph that was not withdrawn.
+    A reading that found nothing is no run, and a withdrawn photograph is
+    in no run. Each comes with its photograph, its round and its home."""
+    return PhotographReading.objects.filter(
+        ~Exists(
+            InspectionPhotographWithdrawal.objects.filter(
+                photograph_id=OuterRef("photograph_id")
+            )
+        ),
+        outcome__in=(PROPOSED, NEEDS_PERSON),
+    ).select_related("photograph__round", "photograph__unit")
+
+
+def _findings_proposed(reading_ids: Sequence[UUID]) -> dict[UUID, list[UUID]]:
+    """The findings some readings proposed, by reading: the ids of their
+    proposals, in the order of the kinds. One statement for any number of
+    readings, and none for none. It is where a run of this kind is wider
+    than every other: a reading names several proposals, one for a kind."""
+    place = {kind: number for number, kind in enumerate(RULE_KINDS)}
+    named = sorted(
+        PhotographReadingProposal.objects.filter(
+            reading_id__in=list(reading_ids)
+        ).values_list("reading_id", "kind", "proposal_id"),
+        key=lambda row: place[row[1]],
+    )
+    found: dict[UUID, list[UUID]] = {}
+    for reading_id, _, proposal_id in named:
+        found.setdefault(reading_id, []).append(proposal_id)
+    return found
+
+
+# What a photograph's state is worked out from beside its reading's
+# outcome, for some photographs, with one statement: how many proposals of
+# a finding on it wait, whoever made them, how many findings it holds that
+# were not taken back and how many that were, and whether a person has
+# marked it as looked at. Every condition is a fragment of the one rule's
+# own module, `inspections/status.py`, and none is of this file.
+_PHOTOGRAPH_STATE_INPUTS_SQL = f"""
+SELECT p.id,
+       {waiting_count_sql(FINDING_COMMAND, photograph_id="p.id::text")},
+       (SELECT count(*) FROM inspection_finding held
+         WHERE held.photograph_id = p.id AND {finding_stands_sql("held")}),
+       (SELECT count(*) FROM inspection_finding held
+         WHERE held.photograph_id = p.id AND NOT {finding_stands_sql("held")}),
+       EXISTS (SELECT 1 FROM photograph_look looked
+                WHERE looked.photograph_id = p.id)
+  FROM inspection_photograph p
+ WHERE p.id = ANY(%s)
+"""
+
+
+def reading_run_outcomes(readings: Sequence[PhotographReading]) -> dict[UUID, str]:
+    """What the run of each of these readings came to, by the reading's
+    id: its photograph's state, by `photograph_state` of
+    `inspections/status.py` and by no rule of its own. One statement for
+    any number of readings, and none for none. Both endpoints for runs
+    read it from here."""
+    if not readings:
+        return {}
+    of_photograph = {reading.photograph_id: reading for reading in readings}
+    with connection.cursor() as cursor:
+        cursor.execute(_PHOTOGRAPH_STATE_INPUTS_SQL, [list(of_photograph)])
+        rows = cursor.fetchall()
+    return {
+        of_photograph[photograph_id].id: photograph_state(
+            proposals_waiting=int(waiting),
+            findings_that_stand=int(stand),
+            findings_taken_back=int(taken_back),
+            reading_outcome=of_photograph[photograph_id].outcome,
+            looked_at=bool(looked_at),
+        )
+        for photograph_id, waiting, stand, taken_back, looked_at in rows
+    }
 
 
 @router.get("/agent-runs", auth=StaffSessionAuth(), response=AgentRunPage)
@@ -1665,8 +1813,11 @@ def list_agent_runs(
         params.cursor,
         params.limit,
     )
+    readings, more_readings = page_newest_first(
+        _reading_runs(), "created_at", params.cursor, params.limit
+    )
     newest: list[_RunRow] = sorted(
-        [*codings, *answers, *reports],
+        [*codings, *answers, *reports, *readings],
         key=lambda row: (row.created_at, row.id),
         reverse=True,
     )
@@ -1674,25 +1825,42 @@ def list_agent_runs(
     # The cursor is the page's last run, of whichever kind: the next page
     # asks each table for what stands after it.
     left = len(newest) > len(page) or any(
-        more is not None for more in (more_codings, more_answers, more_reports)
+        more is not None
+        for more in (more_codings, more_answers, more_reports, more_readings)
     )
     next_cursor = (
         encode_time_cursor(page[-1].created_at, page[-1].id) if left and page else None
     )
 
+    # The readings of the page: the findings each proposed, read with one
+    # statement, and what each one's run came to, with one more.
+    read = [row for row in page if isinstance(row, PhotographReading)]
+    proposed_by = _findings_proposed([row.id for row in read])
+    reading_outcomes = reading_run_outcomes(read)
+
     # What each run of the page is shown with, each read by id. A
     # proposal is read with its payload and its decision, for the run's
-    # detail.
+    # detail: the one a row names, and the several a reading names.
     proposals = {
         proposal.id: proposal
         for proposal in Proposal.objects.filter(
-            pk__in=[row.proposal_id for row in page if row.proposal_id]
+            pk__in=[
+                *(
+                    row.proposal_id
+                    for row in page
+                    if not isinstance(row, PhotographReading) and row.proposal_id
+                ),
+                *(proposal_id for ids in proposed_by.values() for proposal_id in ids),
+            ]
         )
     }
 
     def proposal_of(row: _RunRow) -> Proposal | None:
-        """A row's proposal, or None when it has none."""
-        return proposals.get(row.proposal_id) if row.proposal_id else None
+        """A row's proposal, or None when it has none. A reading names
+        its proposals elsewhere, and has none here."""
+        if isinstance(row, PhotographReading) or not row.proposal_id:
+            return None
+        return proposals.get(row.proposal_id)
 
     def status_of(row: _RunRow) -> str | None:
         """The status of a row's proposal, or None when it has none."""
@@ -1723,11 +1891,9 @@ def list_agent_runs(
     associations = dict(
         Association.objects.filter(
             pk__in={
-                row.questionnaire.association_id
-                if isinstance(row, QuestionnaireDraft)
-                else row.association_id
+                association_id
                 for row in page
-                if not isinstance(row, InvoiceCoding)
+                if (association_id := _association_of_run(row)) is not None
             }
         ).values_list("id", "name")
     )
@@ -1792,6 +1958,15 @@ def list_agent_runs(
             outcome = questionnaire_status(
                 row.questionnaire_id in finalized, row.outcome, status_of(row)
             )
+        elif isinstance(row, PhotographReading):
+            kind = "photograph_reading"
+            subject = [
+                associations[row.photograph.round.association_id],
+                row.photograph.unit.label,
+                row.photograph.round.walked_on.isoformat(),
+            ]
+            # Its photograph's state, and no rule of its own.
+            outcome = reading_outcomes[row.id]
         else:
             kind = "board_report_draft"
             subject = [associations[row.association_id], month_label(row.period)]
@@ -1812,10 +1987,26 @@ def list_agent_runs(
                     else None,
                     staff_labels,
                     handled,
+                    found=[
+                        proposals[proposal_id]
+                        for proposal_id in proposed_by.get(row.id, [])
+                    ],
                 ),
             }
         )
     return {"items": items, "next_cursor": next_cursor}
+
+
+def _association_of_run(row: _RunRow) -> UUID | None:
+    """The association a run's row is of, or None for a coding, whose
+    email has none."""
+    if isinstance(row, InvoiceCoding):
+        return None
+    if isinstance(row, QuestionnaireDraft):
+        return row.questionnaire.association_id
+    if isinstance(row, PhotographReading):
+        return row.photograph.round.association_id
+    return row.association_id
 
 
 def _staff_label(
@@ -2066,19 +2257,68 @@ def _board_report_draft_steps(
     return steps
 
 
+def _photograph_reading_steps(
+    reading: PhotographReading,
+    found: Sequence[Proposal],
+    staff_labels: dict[UUID, str] | None = None,
+) -> list[dict[str, Any]]:
+    """The steps of one photograph's reading, in their fixed order: what
+    the record shows was established. `found` holds the proposals the
+    reading names, in the order of the kinds.
+
+    The first step is the reading itself, with what was found or why it
+    stopped. For a reading that proposed it holds the kinds found, in the
+    order of the kinds. For one that handed the photograph to a person it
+    is flagged and holds the stored reason, which the system wrote or the
+    model gave and the runner checked, and for a number that is not the
+    home's the digits that were read after it, as a second value.
+
+    Then one step for each finding the reading proposed: a reading names
+    several proposals where every other run names one. Such a step holds
+    the finding's kind and waits while its proposal is pending; once a
+    person decided the proposal it holds, after the kind, who decided and
+    on which day, and is done for an approval and flagged for a rejection.
+    No step holds an observation or anything else of the model's reply but
+    the reason and the digits the reading's own row keeps."""
+    result: str | list[str | int] | None
+    if reading.outcome == NEEDS_PERSON:
+        result = reading.reason
+        if reading.disposition == "wrong_number" and reading.number_seen is not None:
+            result = [reading.reason or "", reading.number_seen]
+    elif found:
+        result = [proposal.payload["kind"] for proposal in found]
+    else:
+        result = None
+    steps: list[dict[str, Any]] = [
+        {
+            "task": "read_photograph",
+            "result": result,
+            "state": "flagged" if reading.outcome == NEEDS_PERSON else "done",
+        }
+    ]
+    for proposal in found:
+        step = _proposal_step("propose_finding", proposal, staff_labels)
+        kind: str = proposal.payload["kind"]
+        decided = step["result"]
+        steps.append({**step, "result": kind if decided is None else [kind, *decided]})
+    return steps
+
+
 def run_detail(
     row: _RunRow,
     proposal: Proposal | None,
     sheet: QuestionnaireAnswerSheet | None,
     staff_labels: dict[UUID, str],
     handled: EmailHandling | None = None,
+    found: Sequence[Proposal] = (),
 ) -> dict[str, Any] | None:
     """The detail of a run in the list: the last of its steps that holds
     a result, as the run's own reading sends that step, or None for a run
     none of whose steps holds one. It is worked out from rows the list has
     read, and reads none: the steps are those the functions above give,
-    handed the proposal, the answer sheet, the staff members' labels and,
-    for a coding, what a person did with its email.
+    handed the proposal, the answer sheet, the staff members' labels, for a
+    coding what a person did with its email and, for a photograph's
+    reading, the proposals it names, in the order of the kinds.
 
     Of a coding the three steps between the email and the invoice are left
     out: they hold names the list does not read, and each stands before
@@ -2091,19 +2331,28 @@ def run_detail(
         ]
     elif isinstance(row, QuestionnaireDraft):
         steps = _questionnaire_draft_steps(row, proposal, sheet, staff_labels)
+    elif isinstance(row, PhotographReading):
+        steps = _photograph_reading_steps(row, found, staff_labels)
     else:
         steps = _board_report_draft_steps(row, proposal, staff_labels)
     return next((step for step in reversed(steps) if step["result"] is not None), None)
 
 
-def _trail(keys: Sequence[str], proposal_id: UUID | None) -> list[dict[str, Any]]:
-    """Every audit entry of one run, oldest first, each once: the two
-    calls the runner made for it, found by the idempotency keys it gives
-    them, each matched whole and never by its beginning; and every entry
-    that names the run's proposal."""
+def _trail(
+    keys: Sequence[str],
+    proposal_id: UUID | None,
+    proposal_ids: Sequence[UUID] = (),
+) -> list[dict[str, Any]]:
+    """Every audit entry of one run, oldest first, each once: the calls
+    the runner made for it, found by the idempotency keys it gives them,
+    each matched whole and never by its beginning; and every entry that
+    names the run's proposal, or, for a run that names several, one of
+    `proposal_ids`."""
     of_run = Q(idempotency_key__in=list(keys))
     if proposal_id is not None:
         of_run |= Q(proposal_id=proposal_id)
+    if proposal_ids:
+        of_run |= Q(proposal_id__in=list(proposal_ids))
     entries = list(AuditEntry.objects.filter(of_run).order_by("occurred_at", "id"))
     labels = actor_labels(entries)
     return [
@@ -2117,7 +2366,7 @@ def _trail(keys: Sequence[str], proposal_id: UUID | None) -> list[dict[str, Any]
     ]
 
 
-def _proposal_of(row: _RunRow) -> Proposal | None:
+def _proposal_of(row: _OneProposalRow) -> Proposal | None:
     """The proposal a run's row names, or None when it names none."""
     return None if row.proposal_id is None else Proposal.objects.get(pk=row.proposal_id)
 
@@ -2240,6 +2489,48 @@ def _board_report_run(draft: BoardReportDraft) -> dict[str, Any]:
     }
 
 
+def _photograph_reading_run(reading: PhotographReading) -> dict[str, Any]:
+    """One photograph's reading as a run. Its runner's keys are those of
+    `agents/inspection.py`: the one it logs the reading under, and the one
+    it proposes a finding of each kind under, whether it proposed one of
+    that kind or not. Its trail holds every entry that names one of the
+    proposals the reading names as well: a reading names several. The
+    reading comes with its photograph, its round and its home."""
+    photograph = reading.photograph
+    ids = _findings_proposed([reading.id]).get(reading.id, [])
+    proposals = Proposal.objects.in_bulk(ids)
+    found = [proposals[proposal_id] for proposal_id in ids]
+    return {
+        "id": _run_id("photograph_reading", reading.id),
+        "kind": "photograph_reading",
+        "agent": Agent.objects.values("id", "name").get(pk=reading.agent_id),
+        # Its photograph's state, and no rule of its own.
+        "outcome": reading_run_outcomes([reading])[reading.id],
+        "trigger": {
+            "kind": "inspection_photograph",
+            "association": Association.objects.values("id", "name").get(
+                pk=photograph.round.association_id
+            ),
+            "unit": {"id": photograph.unit.id, "label": photograph.unit.label},
+            "walked_on": photograph.round.walked_on,
+            "round_id": photograph.round_id,
+            "photograph_id": photograph.id,
+        },
+        "model": reading.model,
+        "prompt_version": reading.prompt_version,
+        "started_at": iso_utc(reading.created_at),
+        "steps": _photograph_reading_steps(reading, found),
+        "trail": _trail(
+            [
+                f"inspection-agent:log:{photograph.id}",
+                *(f"inspection-agent:{photograph.id}:{kind}" for kind in RULE_KINDS),
+            ],
+            None,
+            ids,
+        ),
+    }
+
+
 @router.get(
     "/agent-runs/{run_id}",
     auth=StaffSessionAuth(),
@@ -2266,6 +2557,11 @@ def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
             .first()
         )
         run = None if answers is None else _questionnaire_run(answers)
+    elif kind == "photograph_reading":
+        # A reading that found nothing is no run, and neither is the
+        # reading of a photograph that was withdrawn: neither is found.
+        reading = _reading_runs().filter(pk=row_id).first()
+        run = None if reading is None else _photograph_reading_run(reading)
     else:
         report = (
             BoardReportDraft.objects.filter(pk=row_id).select_related("period").first()
@@ -2285,10 +2581,15 @@ def get_agent_run(request: StaffRequest, run_id: str) -> Status[dict[str, Any]]:
 # did with an email the agent stopped on. It reads no audit entry, no time
 # and no clock. It says nothing of what a model read or did, nothing of
 # whether a decision was right, and holds no figure of an eval. A proposal
-# that no row of the four tables names is in no record.
+# that no row of the agents' tables names is in no record: a proposal of a
+# finding or of a closing that another agent made is in none.
 
 RecordKind = Literal[
-    "invoice_coding", "questionnaire_draft", "board_report_draft", "close_preparation"
+    "invoice_coding",
+    "questionnaire_draft",
+    "board_report_draft",
+    "close_preparation",
+    "photograph_reading",
 ]
 
 # The name each runner gives its agent, by the kind of its record: a record
@@ -2298,6 +2599,7 @@ RECORD_AGENT_NAMES = {
     "questionnaire_draft": LENDER_AGENT_NAME,
     "board_report_draft": REPORT_AGENT_NAME,
     "close_preparation": CLOSE_AGENT_NAME,
+    "photograph_reading": INSPECTION_AGENT_NAME,
 }
 
 # The proposals that the steps of the close agent's preparations name, by
@@ -2330,20 +2632,35 @@ class AgentRecordOut(Schema):
     as_proposed: int
     # Proposals a person carried out after a change. A whole number for
     # the lender questionnaire agent, whose draft and whose answer sheet
-    # are both stored; null for the other three, whose record cannot tell
+    # are both stored; null for the other four, whose record cannot tell
     # a change from a rejection, or has no way to change one.
     changed: int | None
     # Proposals a person rejected, and not counted under the two above.
     rejected: int
     # Rows of the agent's own table whose outcome is `needs_person`: the
     # times the agent stopped and a person was needed. Such a row has no
-    # proposal.
+    # proposal, but for a reading of the Inspection agent that was blocked
+    # after it had proposed a finding.
     needs_person: int
     # For the invoice agent alone, of the codings that need a person:
     # those whose email a person then recorded the bill of by hand, and
-    # those whose email a person then set aside. Null for the other three.
+    # those whose email a person then set aside. Null for the other four.
     then_by_hand: int | None
     then_set_aside: int | None
+    # For the Inspection agent alone, and null for the other four
+    # (docs/specs/m4-7-2-photograph-reading.md). The photographs it read,
+    # one reading each, a withdrawn photograph's among them: the card
+    # counts what the agent did. And of them, those on which it found
+    # nothing. Its `needs_person` counts the readings it handed to a
+    # person, and its `waiting`, `as_proposed` and `rejected` the findings
+    # its runner proposed.
+    read: int | None
+    nothing_found: int | None
+    # The closings its runner proposed, by what became of each: those that
+    # wait, those a person approved and those a person rejected.
+    closings_waiting: int | None
+    closings_as_proposed: int | None
+    closings_rejected: int | None
 
 
 class AgentRecordsOut(Schema):
@@ -2413,6 +2730,12 @@ def _record(
         "needs_person": needs_person,
         "then_by_hand": then_by_hand,
         "then_set_aside": then_set_aside,
+        # The five of the Inspection agent's card: null for every other.
+        "read": None,
+        "nothing_found": None,
+        "closings_waiting": None,
+        "closings_as_proposed": None,
+        "closings_rejected": None,
     }
 
 
@@ -2498,18 +2821,68 @@ def _close_record() -> dict[str, int | None]:
     )
 
 
+def _by_status(rows: QuerySet[Any]) -> Counter[str]:
+    """The proposals some rows name, by status, with one statement. Each
+    row names one proposal, and a proposal is named by one row."""
+    return Counter(
+        {
+            str(status): int(count)
+            for status, count in rows.order_by()
+            .values_list("proposal__status")
+            .annotate(count=Count("id"))
+        }
+    )
+
+
+def _inspection_record() -> dict[str, int | None]:
+    """The Inspection agent's record, with three statements: its readings
+    by their outcome; the proposals of a finding its readings name, by
+    status; and the proposals of a closing its runner logged, by status. A
+    person approves a proposed finding or a proposed closing as it stands
+    or rejects it and nothing changes one, so `changed` is null.
+
+    The first three counts and `rejected` are of findings and the last
+    three of closings; `read`, `nothing_found` and `needs_person` are of
+    photographs, one reading each. A reading is counted whatever became of
+    its photograph since, a withdrawn one's too: the card counts what the
+    agent did. A proposal another agent made is named by no row of the
+    runner's two tables, and is in no count."""
+    readings = Counter(
+        {
+            str(outcome): int(count)
+            for outcome, count in PhotographReading.objects.order_by()
+            .values_list("outcome")
+            .annotate(count=Count("id"))
+        }
+    )
+    closings = _by_status(ViolationClosingProposal.objects.all())
+    return {
+        **_record(
+            _by_status(PhotographReadingProposal.objects.all()),
+            readings[NEEDS_PERSON],
+        ),
+        "read": sum(readings.values()),
+        "nothing_found": readings[NOTHING_FOUND],
+        "closings_waiting": closings["pending"],
+        "closings_as_proposed": closings["approved"],
+        "closings_rejected": closings["rejected"],
+    }
+
+
 def agent_records() -> list[dict[str, Any]]:
     """What became of each agent's proposals in the company: for each kind
     of RECORD_KINDS, in that order, the name its runner gives its agent
     and its counts. It is the one rule of an agent's record, and it is
-    counted from the stored rows and from nothing else: at most six
+    counted from the stored rows and from nothing else: at most nine
     statements name a table of an agent or `proposal`, whatever the
-    associations and the rows."""
+    associations and the rows. Six are the first four agents', and three
+    the Inspection agent's."""
     counts = {
         "invoice_coding": _coding_record,
         "questionnaire_draft": _questionnaire_record,
         "board_report_draft": _report_record,
         "close_preparation": _close_record,
+        "photograph_reading": _inspection_record,
     }
     return [
         {"kind": kind, "name": RECORD_AGENT_NAMES[kind], **counts[kind]()}

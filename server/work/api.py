@@ -43,6 +43,7 @@ from tenancy.models import Association, StaffAssignment
 from work.items import (
     KINDS,
     LINE_KINDS,
+    PHOTOGRAPH_TO_LOOK_AT,
     BookMonths,
     Item,
     Scope,
@@ -66,6 +67,7 @@ WorkKind = Literal[
     "month_to_close",
     "packet_to_make",
     "violation_to_notice",
+    "photograph_to_look_at",
 ]
 TargetPage = Literal[
     "invoices",
@@ -147,13 +149,23 @@ class TargetOut(Schema):
     # Written YYYY-MM.
     period: str | None
     bank_account_id: UUID | None
-    # The status the page opens on: of the bills, for the page `bills`, and
-    # of the violations, for the page `inspections`.
-    status: Literal["open", "approved", "to_notice"] | None
+    # The status the page opens on: of the bills, for the page `bills`; of
+    # the violations, for the page `inspections` with no round; and of a
+    # round's photographs, for the page `inspections` with a round alone.
+    status: Literal["open", "approved", "to_notice", "needs_person"] | None
     # The questionnaire whose page it is, for the page `questionnaire`.
     questionnaire_id: UUID | None
     # The email it opens, for the page `invoices`.
     email_id: UUID | None
+    # For the page `inspections`, as a thing's target has them: a round, a
+    # photograph in its round, or a violation. With a photograph the page
+    # opens the round with that photograph open; with a violation, that
+    # violation beside the list; with a round alone, the round under the
+    # filter the status names; and with none of the three, the violations
+    # under their filter.
+    round_id: UUID | None
+    photograph_id: UUID | None
+    violation_id: UUID | None
 
 
 class WorkItemOut(Schema):
@@ -203,7 +215,11 @@ class WorkKindOut(Schema):
     # bill, a line for each association that has such bills, every one of
     # them, by the day its first bill is due and then by the association's
     # name. For the violations that wait for a notice, a line for each
-    # association that has any, by the association's name.
+    # association that has any, by the association's name. For the
+    # photographs that need a person, a line for each round that has any,
+    # every one of them, by the association's name and then by the day the
+    # round was walked, which the line carries as its `date`; the kind's
+    # count is of photographs and not of lines.
     items: list[WorkItemOut]
 
 
@@ -212,7 +228,7 @@ class QueueOut(Schema):
     scope: ScopeName
     # The association that was asked for, or null.
     association: WorkAssociationOut | None
-    # The eight kinds, in order.
+    # The nine kinds, in order.
     kinds: list[WorkKindOut]
 
 
@@ -306,6 +322,9 @@ def _item_out(item: Item, names: dict[UUID, str]) -> dict[str, Any]:
             "status": item.status,
             "questionnaire_id": item.questionnaire_id,
             "email_id": item.email_id,
+            "round_id": item.round_id,
+            "photograph_id": item.photograph_id,
+            "violation_id": item.violation_id,
         },
         "thing": None if item.thing is None else item.thing.out(),
         "total_cents": item.total_cents,
@@ -322,10 +341,21 @@ def _in_shown_order(
     the board's squares stand: `places` is each association's place among
     the names as the database orders them. A company holds no two
     associations of one name, so the day and the name decide. A line with
-    no day, which the one statement does not give, would stand last. Every
-    other kind comes in its order already."""
+    no day, which the one statement does not give, would stand last. The
+    lines of photographs that need a person stand by their association's
+    name and then by the day their round was walked, the earliest first.
+    Every other kind comes in its order already."""
     if kind not in LINE_KINDS:
         return list(items)
+    if kind == PHOTOGRAPH_TO_LOOK_AT:
+        return sorted(
+            items,
+            key=lambda item: (
+                -1 if item.association_id is None else places[item.association_id],
+                item.date or datetime.date.max,
+                item.row_id,
+            ),
+        )
     return sorted(
         items,
         key=lambda item: (

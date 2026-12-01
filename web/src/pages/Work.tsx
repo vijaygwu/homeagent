@@ -23,7 +23,11 @@ import { dueState, EMAIL, pillClass, RECONCILIATION } from "../states";
 import { amountInWords, BETWEEN, ThingWords } from "../things";
 import { today } from "../today";
 import { KIND_WORDS, type Kind, kindCount, kindOf } from "../work";
-import { violationsAddress } from "./inspections/reading";
+import {
+  roundAddress,
+  violationAddress,
+  violationsAddress,
+} from "./inspections/reading";
 import { ScopeLinks, scopeOf } from "./Today";
 
 type Queue = components["schemas"]["QueueOut"];
@@ -67,30 +71,61 @@ export function addressOf(target: Target): string | null {
         : `${association}/board-packets/reports?period=${target.period}`;
     case "close":
       return `${association}/close`;
-    case "inspections":
-      // The violations of the association under the filter the target
-      // names (docs/specs/m4-7-1-inspections.md), and under the one the
-      // page opens on where it names none.
-      return violationsAddress(String(target.association_id), {
-        status: target.status,
-      });
+    case "inspections": {
+      // By what the target names
+      // (docs/specs/m4-7-2-photograph-reading.md): with a photograph, the
+      // round with that photograph open, where a proposed finding is
+      // decided; with a violation, that violation open beside the list,
+      // where a proposed closing is; with a round alone, the round under
+      // the filter the status names; and with none of the three, the
+      // violations of the association under the filter the target names
+      // (docs/specs/m4-7-1-inspections.md), or under the one the page
+      // opens on where it names none.
+      const associationId = String(target.association_id);
+      if (target.round_id !== null && target.photograph_id !== null) {
+        return roundAddress(associationId, target.round_id, {
+          photograph: target.photograph_id,
+        });
+      }
+      if (target.violation_id !== null) {
+        return violationAddress(associationId, target.violation_id);
+      }
+      if (target.round_id !== null) {
+        return roundAddress(associationId, target.round_id, {
+          // The one status a round's list is asked with from Work.
+          state: target.status === "needs_person" ? target.status : null,
+        });
+      }
+      return violationsAddress(associationId, { status: target.status });
+    }
   }
 }
 
 /** Whether a kind's items are lines: the bills of one state of one
  * association each, or its violations that wait for a notice, with how
- * many. */
+ * many, or the photographs of one of its rounds that need a person. */
 function isLine(kind: Kind): boolean {
   return (
     kind === "bill_to_approve" ||
     kind === "bill_to_pay" ||
-    kind === "violation_to_notice"
+    kind === "violation_to_notice" ||
+    kind === "photograph_to_look_at"
   );
 }
 
 /** The name of the thing that waits, but for what a proposal is about,
  * which `What` draws after it. */
 function what(kind: Kind, item: Item): string {
+  if (kind === "photograph_to_look_at") {
+    // A line of photographs is named by its count and, after a comma, by
+    // its round: "3 photographs need a person, round of Mar 10, 2025". The
+    // day stands here and in no other cell of the row, so that two rounds
+    // of one association read apart.
+    const count = kindCount(kind, item.count);
+    return item.date === null
+      ? count
+      : `${count}, round of ${dayInWords(item.date)}`;
+  }
   if (isLine(kind)) {
     // A line is named by its count: "24 bills to pay", "3 violations need
     // a notice".
@@ -174,6 +209,10 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
       // A line of violations holds its count, which names it, and nothing
       // else: no total and no day.
       return null;
+    case "photograph_to_look_at":
+      // A line of photographs holds its count and its round's day, which
+      // name it, and nothing else.
+      return null;
   }
 }
 
@@ -193,6 +232,11 @@ function Detail({ kind, item }: { kind: Kind; item: Item }) {
  * whether that day is stored or the default.
  */
 function DayCell({ kind, item, on }: { kind: Kind; item: Item; on: string }) {
+  if (kind === "photograph_to_look_at") {
+    // The day a line of photographs carries is its round's, and is
+    // written in the line's name: it stands in no other cell of the row.
+    return null;
+  }
   const day = item.date === null ? "" : dayInWords(item.date);
   if (item.due === null || item.due === undefined) {
     return <>{day}</>;

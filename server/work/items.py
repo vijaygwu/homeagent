@@ -1,7 +1,7 @@
 """The work items: the things that wait for a person, each worked out from
 rows that exist (docs/specs/m2-2-work-in-view.md).
 
-There are eight kinds:
+There are nine kinds:
 
     proposal           a proposal whose status is `pending`
     invoice_email      an invoice email whose status is `new` or
@@ -17,6 +17,7 @@ There are eight kinds:
     packet_to_make     an association's latest closed month, when no packet
                        exists for it
     violation_to_notice  a violation that is not closed and has no notice
+    photograph_to_look_at  a photograph whose state is `needs_person`
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
@@ -25,7 +26,10 @@ association are one line, which says how many they are
 is due, `due`, by the one rule of `ledger/due.py`
 (docs/specs/w1-when-it-is-due.md). The violations of one association that
 wait for a notice are one line too, which holds their count and nothing
-else (docs/specs/m4-7-1-inspections.md). The proposal of a questionnaire's draft
+else (docs/specs/m4-7-1-inspections.md). The photographs of one round that
+need a person are one line as well, which holds their count and the day
+the round was walked (docs/specs/m4-7-2-photograph-reading.md). The
+proposal of a questionnaire's draft
 holds a `due` too: the questionnaire's return-by day, while the
 questionnaire is not finished. An item's target holds what
 the address of its page needs: ids, a month and a status, and nothing else.
@@ -35,10 +39,11 @@ name, by the one rule of `audit/things.py`.
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
-The four statuses an item rests on are each worked out by the app that
+The five statuses an item rests on are each worked out by the app that
 owns them, and by nothing here: a bill's by `ledger/status.py`, whether a
 reconciliation is current by the same module, an email's by
-`agents/api.py`, a violation's by `inspections/status.py`.
+`agents/api.py`, a violation's and a photograph's state by
+`inspections/status.py`.
 `month_to_close` says a month looks ready; `close_period` still decides.
 
 Every query runs inside the company's fence and filters by nothing of its
@@ -70,10 +75,15 @@ from agents.models import (
     QuestionnaireDraft,
 )
 from audit.things import Call, Thing, things_of
+from inspections.models import NEEDS_PERSON
 from inspections.status import (
+    CLOSING_COMMAND,
+    FINDING_COMMAND,
+    PHOTOGRAPH_WAITING_SQL,
     TO_NOTICE,
     VIOLATION_STATUS_JOINS,
     VIOLATION_WAITING_SQL,
+    not_withdrawn_sql,
 )
 from ledger import bank, due
 from ledger.models import BankAccount, BankReconciliation, BankStatement, Period
@@ -86,8 +96,11 @@ from packets.models import BoardPacket
 
 # The violations that wait for a notice.
 VIOLATION_TO_NOTICE = "violation_to_notice"
+# The photographs of a round that need a person
+# (docs/specs/m4-7-2-photograph-reading.md).
+PHOTOGRAPH_TO_LOOK_AT = "photograph_to_look_at"
 
-# The eight kinds, in the order the queue gives them.
+# The nine kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -97,6 +110,7 @@ KINDS = (
     "month_to_close",
     "packet_to_make",
     VIOLATION_TO_NOTICE,
+    PHOTOGRAPH_TO_LOOK_AT,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -106,10 +120,17 @@ QUEUE_LIMIT = 20
 _BILL_KINDS = {"bill_to_approve": "open", "bill_to_pay": "approved"}
 # The kinds whose items are lines: one for each association that has a bill
 # of the kind's state, or a violation that waits for a notice, with how
-# many. The queue's endpoint puts the lines of the bills by the day their
-# first bill is due and then by their associations' names; a line of
-# violations has no day, and stands by its association's name.
-LINE_KINDS = (*_BILL_KINDS, VIOLATION_TO_NOTICE)
+# many, and one for each round that has a photograph that needs a person.
+# The queue's endpoint puts the lines of the bills by the day their first
+# bill is due and then by their associations' names; a line of violations
+# has no day, and stands by its association's name; and a line of
+# photographs stands by its association's name and then by the day its
+# round was walked.
+LINE_KINDS = (*_BILL_KINDS, VIOLATION_TO_NOTICE, PHOTOGRAPH_TO_LOOK_AT)
+# The two commands whose proposals are decided on the Inspections page,
+# whoever made them: a proposed finding on its photograph, and a proposed
+# closing on its violation.
+_INSPECTION_COMMANDS = (FINDING_COMMAND, CLOSING_COMMAND)
 # The email statuses that wait for a person. An email whose coding has a
 # pending proposal is `proposed`: it is the item of that proposal and not
 # an item of its own.
@@ -177,6 +198,12 @@ class Item:
     # item. No day of today is read for it, and nothing here says whether
     # it is past.
     due: datetime.date | None = None
+    # For the page `inspections`: the round a line of photographs leads to,
+    # the photograph in its round a proposed finding is decided on, or the
+    # violation a proposed closing is decided on. None for every other item.
+    round_id: UUID | None = None
+    photograph_id: UUID | None = None
+    violation_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -276,8 +303,12 @@ def _first_proposals(scope: Scope) -> list[Item]:
     # in the inbox, on that email; the proposal of a questionnaire's draft
     # on that questionnaire's page; the proposal of a drafted report on the
     # drafted reports of its association, at the draft's month; and a step
-    # of a prepared close at the close desk of its association. One that no
-    # such row names is decided on no page, and its target is the audit log.
+    # of a prepared close at the close desk of its association. A proposed
+    # finding and a proposed closing are decided on the Inspections page,
+    # whoever made them: they are known by their command, and their target
+    # is their thing's, the photograph in its round or the violation. One
+    # that none of these names is decided on no page, and its target is the
+    # audit log.
     ids = [proposal.id for proposal in proposals]
     emails = dict(
         InvoiceCoding.objects.filter(proposal_id__in=ids).values_list(
@@ -315,16 +346,29 @@ def _first_proposals(scope: Scope) -> list[Item]:
         [Call(proposal.command_name, proposal.payload) for proposal in proposals]
     )
 
-    def page_of(proposal_id: UUID) -> str:
-        if proposal_id in emails:
+    def page_of(proposal: Proposal) -> str:
+        if proposal.id in emails:
             return "invoices"
-        if proposal_id in questionnaires:
+        if proposal.id in questionnaires:
             return "questionnaire"
-        if proposal_id in report_months:
+        if proposal.id in report_months:
             return "board-reports"
-        if str(proposal_id) in steps_of_closes:
+        if str(proposal.id) in steps_of_closes:
             return "close"
+        # A proposed finding and a proposed closing are known by their
+        # command, whoever made them: no agent's row is asked.
+        if proposal.command_name in _INSPECTION_COMMANDS:
+            return "inspections"
         return "audit"
+
+    def of_thing(page: str, thing: Thing | None, name: str) -> UUID | None:
+        """An id of the thing's own target, for a proposal that is decided
+        on the Inspections page: the item's work target is its thing's,
+        the photograph in its round or the violation."""
+        if page != "inspections" or thing is None or thing.target is None:
+            return None
+        value: UUID | None = getattr(thing.target, name)
+        return value
 
     return [
         Item(
@@ -344,9 +388,12 @@ def _first_proposals(scope: Scope) -> list[Item]:
             email_id=emails[proposal.id] if page == "invoices" else None,
             thing=thing,
             due=proposal.due,
+            round_id=of_thing(page, thing, "round_id"),
+            photograph_id=of_thing(page, thing, "photograph_id"),
+            violation_id=of_thing(page, thing, "violation_id"),
         )
         for proposal, thing in zip(proposals, things, strict=True)
-        for page in [page_of(proposal.id)]
+        for page in [page_of(proposal)]
     ]
 
 
@@ -528,6 +575,70 @@ def _violation_lines(rows: Sequence[ViolationRow]) -> list[Item]:
             status=TO_NOTICE,
         )
         for association_id, waiting in rows
+    ]
+
+
+# --- The photographs that need a person ----------------------------------------
+
+# How many photographs of each round need a person: one statement, which
+# counts by the one rule of `inspections/status.py` and by no condition of
+# its own. A withdrawn photograph is in no count.
+_PHOTOGRAPH_COUNTS_SQL = """
+SELECT r.association_id, r.id, r.walked_on, count(*)
+FROM inspection_photograph p
+JOIN inspection_round r ON r.id = p.round_id
+WHERE {shown}{waiting}{scope}
+GROUP BY r.association_id, r.id, r.walked_on
+"""
+
+_PHOTOGRAPH_SCOPE_SQL = " AND r.association_id = ANY(%s::uuid[])"
+
+# One row of the statement above: an association, one of its rounds, the
+# day the round was walked, and how many of its photographs need a person.
+PhotographRow = tuple[UUID, UUID, datetime.date, int]
+
+
+def photograph_rows(scope: Scope) -> list[PhotographRow]:
+    """The photographs that need a person, by round: how many they are.
+    It is the one statement above, and the one place its rows are read."""
+    params: list[Any] = []
+    kept = ""
+    if scope.association_ids is not None:
+        kept = _PHOTOGRAPH_SCOPE_SQL
+        params.append(sorted(scope.association_ids))
+    statement = _PHOTOGRAPH_COUNTS_SQL.format(
+        shown=not_withdrawn_sql("p"), waiting=PHOTOGRAPH_WAITING_SQL, scope=kept
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(statement, params)
+        return [
+            (association_id, round_id, walked_on, int(waiting))
+            for association_id, round_id, walked_on, waiting in cursor.fetchall()
+        ]
+
+
+def _photograph_lines(rows: Sequence[PhotographRow]) -> list[Item]:
+    """The photographs that need a person as lines: one for each round
+    that has any, with how many, as the one statement counted them. A line
+    names no photograph. It carries the day its round was walked as its
+    date, the one kind of line that holds one, so that two rounds of one
+    association read apart, and no title, no day it is due by and no
+    total. Its target is the round, under the filter of that state. The
+    lines come in no order of their own; the endpoint puts them by their
+    associations' names and then by that day."""
+    return [
+        Item(
+            kind=PHOTOGRAPH_TO_LOOK_AT,
+            date=walked_on,
+            row_id=round_id,
+            association_id=association_id,
+            title=None,
+            page="inspections",
+            count=waiting,
+            status=NEEDS_PERSON,
+            round_id=round_id,
+        )
+        for association_id, round_id, walked_on, waiting in rows
     ]
 
 
@@ -746,13 +857,14 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The eight kinds in order, each with its exact count and its first
+    """The nine kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
     of that state, every one of them, in the order the one statement
     counted them, which is no order to show them in. The violations that
-    wait for a notice are lines the same way."""
+    wait for a notice are lines the same way, and so are the photographs
+    that need a person, a line for each round that has any."""
     books = _books(scope)
     of_books = {
         "bank_to_reconcile": _in_order(_bank_items(books)),
@@ -779,6 +891,12 @@ def queue(scope: Scope) -> list[KindItems]:
             waiting_rows = violation_rows(scope)
             count = sum(waiting for _, waiting in waiting_rows)
             items = _violation_lines(waiting_rows)
+        elif kind == PHOTOGRAPH_TO_LOOK_AT:
+            # The kind's count is the number of photographs and not of
+            # lines, and its items are the lines, every one of them.
+            round_rows = photograph_rows(scope)
+            count = sum(waiting for _, _, _, waiting in round_rows)
+            items = _photograph_lines(round_rows)
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -810,6 +928,8 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
             add(kind, association_id, waiting)
     for association_id, waiting in violation_rows(scope):
         add(VIOLATION_TO_NOTICE, association_id, waiting)
+    for association_id, _, _, waiting in photograph_rows(scope):
+        add(PHOTOGRAPH_TO_LOOK_AT, association_id, waiting)
     books = _books(scope, months)
     for item in (*_bank_items(books), *_month_items(books), *_packet_items(books)):
         if item.association_id is not None:
