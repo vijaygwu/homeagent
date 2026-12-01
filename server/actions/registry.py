@@ -26,9 +26,11 @@ ADMIN_MANAGER_ACCOUNTANT = frozenset({"admin", "manager", "accountant"})
 
 # Commands an agent can never call, at any autonomy level: they set the
 # agents' own limits or decide the agents' own proposals, the four after
-# them are how the system, and nothing else, records what an agent did, and
-# the last takes a photograph's bytes beside its call, which a proposal
-# cannot hold.
+# them are how the system, and nothing else, records what an agent did, the
+# one after those takes a photograph's bytes beside its call, which a
+# proposal cannot hold, and the last two are how the system records what
+# the agent that reads the photographs read and which closings its runner
+# proposed.
 CONTROL_COMMANDS = frozenset(
     {
         "set_autonomy_level",
@@ -41,6 +43,8 @@ CONTROL_COMMANDS = frozenset(
         "log_board_report_draft",
         "log_close_preparation",
         "add_inspection_photograph",
+        "log_photograph_reading",
+        "log_closing_proposal",
     }
 )
 

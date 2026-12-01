@@ -30,6 +30,10 @@ def files(tmp_path: Path) -> Iterator[AgentFiles]:
         report_runs_record=tmp_path / "docs" / "report-agent-runs.jsonl",
         report_runs_document=tmp_path / "docs" / "report-agent.md",
         report_eval_runs=tmp_path / "var" / "evals" / "report-agent",
+        # The inspection agent's, under the test's own folder as well.
+        inspection_runs_record=tmp_path / "docs" / "inspection-agent-runs.jsonl",
+        inspection_runs_document=tmp_path / "docs" / "inspection-agent.md",
+        inspection_eval_runs=tmp_path / "var" / "evals" / "inspection-agent",
     )
     use_files(handed_in)
     yield handed_in

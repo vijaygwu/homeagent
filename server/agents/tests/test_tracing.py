@@ -721,19 +721,25 @@ def test_a_model_gets_a_tracer_by_one_path() -> None:
     """protects=no product command and no run but an eval's is ever traced:
     a tracer reaches a model through `tracer_for_eval` alone;
     fails_when=`tracer_for_eval` is called anywhere but once in each of the
-    three eval modules, `BraintrustTracer` or `testing_tracer` is named
-    outside agents/tracing.py, or any file but the three eval modules, the
-    three models' modules and the tracing module so much as names a tracer;
+    four eval modules, `BraintrustTracer` or `testing_tracer` is named
+    outside agents/tracing.py, or any file but the four eval modules, the
+    four models' modules and the tracing module so much as names a tracer;
     no_claim=the Python files under server/ outside the tests' folders are
     read as text; a tracer built under another name in an unlisted file is
     caught by its name alone. (T1-2)
     """
     server = Path(__file__).resolve().parents[2]
-    evals = {"agents/evalrun.py", "agents/lender_eval.py", "agents/report_eval.py"}
+    evals = {
+        "agents/evalrun.py",
+        "agents/lender_eval.py",
+        "agents/report_eval.py",
+        "agents/inspection_eval.py",
+    }
     models = {
         "agents/model.py",
         "agents/questionnaire_model.py",
         "agents/report_model.py",
+        "agents/inspection_model.py",
     }
     seen = set()
     scanned = 0
@@ -767,12 +773,13 @@ def test_a_model_gets_a_tracer_by_one_path() -> None:
             assert "tracer" not in source.lower(), name
     assert seen == evals | models | {"agents/tracing.py"}
     assert scanned > 60
-    # The three product commands that call a real model are among the
+    # The four product commands that call a real model are among the
     # files read.
     for command in (
         "code_invoice_emails",
         "draft_lender_questionnaires",
         "draft_board_reports",
+        "read_inspection_photographs",
     ):
         assert (
             server / "agents" / "management" / "commands" / f"{command}.py"

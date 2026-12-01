@@ -41,19 +41,25 @@ from world.tests.test_load_demo import expected_steps
 # (docs/specs/w1-when-it-is-due.md), and the list's length today: the two
 # steps of who checked and what was sent
 # (docs/specs/r1-who-checked-and-what-was-sent.md) come after this
-# piece's two, and the two of the inspections
-# (docs/specs/m4-7-1-inspections.md) after those. Written out here, not
-# taken from the code.
+# piece's two, the two of the inspections
+# (docs/specs/m4-7-1-inspections.md) after those, and the one of the agent
+# that reads the photographs (docs/specs/m4-7-2-photograph-reading.md)
+# last. Written out here, not taken from the code.
 BEFORE = 62
-ALL = 68
+ALL = 69
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 67th and 68th steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 8 rule lines, 2 rounds,
 # 200 photographs, 16 findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the list's last step leaves on a database that does not hold it, an
+# audit entry for each: the Inspection agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, and the 6 closings are
+# recorded as proposed.
+READINGS = 1 + 98 + 7 + 6 + 6
 # The full scale's read-only member, as world/params.py writes them.
 READ_ONLY = ("staff-readonly", "readonly@example.com", "read_only")
 COMMAND = "set_staff_name"
@@ -120,9 +126,13 @@ def test_the_two_steps_follow_the_62_and_stand_before_who_checked() -> None:
     writes no report;
     no_claim=the list alone: the test below runs it. The two steps after
     these two, of who checked and what was sent, are held by
-    signoffs/tests/test_demo.py, and the two after those, of the
-    inspections, by `test_the_two_steps_are_the_demos_last` of
-    world/tests/test_inspections_demo.py.
+    signoffs/tests/test_demo.py, the two after those, of the
+    inspections, by
+    `test_the_two_steps_follow_the_66_and_stand_before_the_readings` of
+    world/tests/test_inspections_demo.py, and the one after those, of the
+    agent's reading of the photographs, by
+    `test_the_step_is_the_demos_last` of
+    agents/tests/test_photograph_readings_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -130,12 +140,12 @@ def test_the_two_steps_follow_the_62_and_stand_before_who_checked() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The two after the 62, and before the four steps that follow them.
+    # The two after the 62, and before the five steps that follow them.
     assert lines[BEFORE : BEFORE + 2] == [
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 4
+    assert len(lines[BEFORE + 2 :]) == 5
     assert REPORT_FILE == "staff-names-report.json"
     # The 62 before them are as they were, the vendors' records' two the
     # 60th and the 61st, and the step of the questionnaire with a
@@ -201,8 +211,10 @@ def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
     # command for each line of the file the first of them wrote, the two
     # steps of who checked and what was sent after them three: the packet
     # recorded as given, its review as ratified, and one reconciliation as
-    # reviewed, and the two of the inspections after those one for each
-    # line of the file the first of them wrote.
+    # reviewed, the two of the inspections after those one for each
+    # line of the file the first of them wrote, and the one of the agent
+    # that reads the photographs last, an entry for each reading and each
+    # proposal.
     ran = load_demo(folder)
     lines: list[Json] = [
         json.loads(line)
@@ -212,9 +224,9 @@ def test_the_demo_gains_the_names_and_leaves_them_to_its_visitors(
         {"key": "staff-admin", "name": "Morgan Ellery"},
         {"key": "staff-manager-1", "name": "Dana Whitcombe"},
     ]
-    assert gained(ran) == MATCHINGS + len(lines) + 3 + INSPECTIONS
+    assert gained(ran) == MATCHINGS + len(lines) + 3 + INSPECTIONS + READINGS
     said = ran.output.splitlines()
-    assert said[-7:-5] == [
+    assert said[-8:-6] == [
         f"load_demo: step 63 (build_staff_names) of {ALL}: --dir {folder}",
         f"load_demo: step 64 (load_staff_names) of {ALL}: --dir {folder}",
     ]

@@ -82,6 +82,15 @@ FEBRUARY, MARCH, APRIL = "2025-02-10", "2025-03-10", "2025-04-07"
 FILE_A = png(tail=b"A made-up file, the first.")
 FILE_B = png(tail=b"A made-up file, the second.")
 
+# What a round of the walk says of readings that were not held against a
+# rule that stands: the three kinds in force, and no photograph for any,
+# since the agent read none (docs/specs/m4-7-2-photograph-reading.md).
+NONE_NOT_READ_AGAINST = [
+    {"kind": "lawn", "photographs": 0},
+    {"kind": "trash_containers", "photographs": 0},
+    {"kind": "vehicles", "photographs": 0},
+]
+
 # What was seen, by the finding's name here.
 SEEN = {
     "101": "The front lawn has not been mowed.",
@@ -243,13 +252,19 @@ def _february(walked: Walked) -> list[dict[str, Any]]:
             "unit": _unit(walked, label),
             "state": state,
             "findings": list(findings),
+            # No photograph of the walk was read by the agent or marked by
+            # a person (docs/specs/m4-7-2-photograph-reading.md).
+            "reading": None,
+            "looked_at": False,
         }
 
     return [
         row("101", "101", "finding_recorded", _finding(walked, "101", "lawn", False)),
-        # Its finding was taken back: it stands under "no finding".
-        row("102", "102", "no_finding", _finding(walked, "102", "vehicles", True)),
-        row("103a", "103", "no_finding"),
+        # Its finding was taken back and no person has marked it since: it
+        # needs a person.
+        row("102", "102", "needs_person", _finding(walked, "102", "vehicles", True)),
+        # Neither read nor looked at.
+        row("103a", "103", "not_read"),
         row(
             "103b",
             "103",
@@ -374,15 +389,16 @@ def test_a_rounds_photographs_in_their_two_states(
     not withdrawn once, with its home and what was found on it, and its
     filter and its counts go by the photograph's one state;
     fails_when=the list of February is not, to the value, its round, the
-    counts 5, 3 and 2, and the five photographs by the home's label and
-    then the id (101, 102, the first of 103, the second of 103, 105),
-    each with its home's label and street, its state and its findings in
-    the order they were recorded; the photograph whose finding was taken
-    back does not show that finding with `taken_back` and stand under
-    `no_finding`; the withdrawn photograph is shown or counted; a `state`
-    gives other rows than those of that state, or other counts than the
-    round's; or a round with no photograph is not answered an empty list
-    and three zeros;
+    counts 5 in all, 3 with a finding recorded, 1 that needs a person and
+    1 not read, and the five photographs by the home's label and then the
+    id (101, 102, the first of 103, the second of 103, 105), each with
+    its home's label and street, its state and its findings in the order
+    they were recorded; the photograph whose finding was taken back does
+    not show that finding with `taken_back` and stand under
+    `needs_person`; the withdrawn photograph is shown or counted; a
+    `state` gives other rows than those of that state, or other counts
+    than the round's; or a round with no photograph is not answered an
+    empty list and a zero for each count;
     no_claim=one round of five photographs on one page; the paging is the
     next test's.
     """
@@ -395,7 +411,15 @@ def test_a_rounds_photographs_in_their_two_states(
             "association_id": str(walked.association_id),
             "walked_on": FEBRUARY,
         },
-        "counts": {"all": 5, "finding_recorded": 3, "no_finding": 2},
+        "counts": {
+            "all": 5,
+            "finding_proposed": 0,
+            "finding_recorded": 3,
+            "needs_person": 1,
+            "nothing_found": 0,
+            "not_read": 1,
+        },
+        "not_read_against": NONE_NOT_READ_AGAINST,
         "next_cursor": None,
     }
     url = _photographs(walked.rounds["feb"])
@@ -405,10 +429,16 @@ def test_a_rounds_photographs_in_their_two_states(
         **whole,
         "items": [february[0], february[3], february[4]],
     }
-    assert read(client, url, {"state": "no_finding"}) == {
+    assert read(client, url, {"state": "needs_person"}) == {
         **whole,
-        "items": [february[1], february[2]],
+        "items": [february[1]],
     }
+    assert read(client, url, {"state": "not_read"}) == {
+        **whole,
+        "items": [february[2]],
+    }
+    for state in ("finding_proposed", "nothing_found"):
+        assert read(client, url, {"state": state}) == {**whole, "items": []}
     assert [item["unit"]["label"] for item in read(client, url)["items"]] == [
         "101",
         "102",
@@ -424,7 +454,15 @@ def test_a_rounds_photographs_in_their_two_states(
             "association_id": str(walked.association_id),
             "walked_on": APRIL,
         },
-        "counts": {"all": 0, "finding_recorded": 0, "no_finding": 0},
+        "counts": {
+            "all": 0,
+            "finding_proposed": 0,
+            "finding_recorded": 0,
+            "needs_person": 0,
+            "nothing_found": 0,
+            "not_read": 0,
+        },
+        "not_read_against": NONE_NOT_READ_AGAINST,
         "items": [],
         "next_cursor": None,
     }
@@ -444,14 +482,14 @@ def test_a_rounds_photographs_page_by_page(
     """protects=reading 2: **Load more** shows every photograph of a
     round once, whatever the size of a page, and a request the reading
     cannot read is refused and not guessed at;
-    fails_when=for a page of 1, 2, 3 or 4, with no `state` or with either
-    one, the pages followed by their cursors do not hold exactly the rows
-    of that state in their order, with no row twice and none missing, a
-    page but the last is not full, the last gives a cursor, or a page
-    gives other counts than the round's; a page of exactly the rows there
-    are gives a cursor; or a `state` that is neither of the two, an empty
-    one, a limit of 0 or 201, or a cursor that is no cursor is answered
-    anything but 422, or writes a row;
+    fails_when=for a page of 1, 2, 3 or 4, with no `state` or with one of
+    the three that have a row, the pages followed by their cursors do not
+    hold exactly the rows of that state in their order, with no row twice
+    and none missing, a page but the last is not full, the last gives a
+    cursor, or a page gives other counts than the round's; a page of
+    exactly the rows there are gives a cursor; or a `state` that is no
+    state, an empty one, a limit of 0 or 201, or a cursor that is no
+    cursor is answered anything but 422, or writes a row;
     no_claim=five photographs, two of them of one home, so that a page
     ends between two rows of one label; a list that changes between two
     pages is not shown.
@@ -463,7 +501,8 @@ def test_a_rounds_photographs_page_by_page(
     rows = {
         None: february,
         "finding_recorded": [february[0], february[3], february[4]],
-        "no_finding": [february[1], february[2]],
+        "needs_person": [february[1]],
+        "not_read": [february[2]],
     }
 
     for state, expected in rows.items():
@@ -478,8 +517,11 @@ def test_a_rounds_photographs_page_by_page(
                 pages += 1
                 assert page["counts"] == {
                     "all": 5,
+                    "finding_proposed": 0,
                     "finding_recorded": 3,
-                    "no_finding": 2,
+                    "needs_person": 1,
+                    "nothing_found": 0,
+                    "not_read": 1,
                 }
                 seen += page["items"]
                 if page["next_cursor"] is None:
@@ -494,12 +536,20 @@ def test_a_rounds_photographs_page_by_page(
     assert read(client, url, {"limit": 200})["items"] == february
     # An empty cursor is no cursor.
     assert read(client, url, {"cursor": ""})["items"] == february
+    # "All" and "Not finished" are the filter's own two choices: every
+    # row, and the three states of a photograph that is not finished.
+    assert read(client, url, {"state": "all"})["items"] == february
+    assert read(client, url, {"state": "unfinished"})["items"] == [
+        february[1],
+        february[2],
+    ]
 
     set_company(world.company.id)
     before = table_counts()
     for bad in (
         "state=withdrawn",
-        "state=all",
+        # The first piece's state that is gone.
+        "state=no_finding",
         "state=",
         "limit=0",
         "limit=201",
@@ -599,6 +649,7 @@ def test_one_photograph(world: World, clients: dict[str, ApiClient]) -> None:
         open_violations: list[dict[str, Any]],
         may_withdraw: bool,
         added_by: str = "system",
+        state: str = "not_read",
     ) -> dict[str, Any]:
         return {
             "id": str(walked.photographs[name]),
@@ -609,6 +660,15 @@ def test_one_photograph(world: World, clients: dict[str, ApiClient]) -> None:
             "byte_count": len(content),
             "added_by": added_by,
             "added_at": _added(walked.photographs[name]),
+            # The state the round's list gives the photograph. The agent
+            # read none of the walk, no proposal was made on one and no
+            # person marked one
+            # (docs/specs/m4-7-2-photograph-reading.md).
+            "state": state,
+            "reading": None,
+            "proposals": [],
+            "rejected": [],
+            "look": None,
             "findings": findings,
             "rules": rules,
             "open_violations": open_violations,
@@ -627,6 +687,7 @@ def test_one_photograph(world: World, clients: dict[str, ApiClient]) -> None:
             ],
             of_103,
             False,
+            state="finding_recorded",
         ),
         # No finding and named by nothing: it may be withdrawn.
         "103a": shown("103a", "103", february, FILE_A, [], of_103, True),
@@ -638,6 +699,7 @@ def test_one_photograph(world: World, clients: dict[str, ApiClient]) -> None:
             [finding("101", "lawn", False, ADMIN)],
             of_101,
             False,
+            state="finding_recorded",
         ),
         "101m": shown("101m", "101", march, FILE_B, [], of_101, True),
         # A finding that was taken back still keeps its photograph, and
@@ -650,6 +712,8 @@ def test_one_photograph(world: World, clients: dict[str, ApiClient]) -> None:
             [finding("102", "vehicles", True, MANAGER)],
             [],
             False,
+            # Taken back, and no person has marked it since.
+            state="needs_person",
         ),
         "102m": shown("102m", "102", march, FILE_A, [], [], True, added_by=MANAGER),
         # Its violation was put right: the finding stands, and nothing is
@@ -662,6 +726,7 @@ def test_one_photograph(world: World, clients: dict[str, ApiClient]) -> None:
             [finding("105", "lawn", False, ADMIN)],
             [],
             False,
+            state="finding_recorded",
         ),
         # The photograph a closing names holds no finding, and stays.
         "105m": shown("105m", "105", march, FILE_B, [], [], False),

@@ -5,7 +5,8 @@ board reports, then a month of a third association that waits at the close
 desk, then what is on file for every vendor, then one lender questionnaire
 with a return-by day and a contact, then the names of its staff, then a
 packet recorded as given and ratified and a reconciliation as reviewed,
-then the inspections of one association with a rule line for each, and
+then the inspections of one association with a rule line for each, then
+what the Inspection agent made of that association's latest round, and
 how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
@@ -64,6 +65,17 @@ photographs each, sixteen findings, fourteen violations, fifteen notices
 and two closings. Every picture is a drawing made by this project's code,
 drawn as its command is carried out; the letters are made and nothing is
 sent to anyone.
+And after them the command of scripts/check_photograph_readings.sh
+(docs/specs/m4-7-2-photograph-reading.md): the Inspection agent reads the
+first association's latest round with a stand-in for the model, which
+calls nothing and reads no picture: it knows the scene of every picture
+the world's file names. A finding is proposed for each thing found, seven
+on seven photographs; three photographs go to a person, two that are
+covered and one that shows another home's number; eighty-eight are read
+with nothing found; and code, with no model, proposes closing the six
+violations whose condition is gone and that are not closed. Nothing is
+carried out for the agent: each proposal waits for a person. The step
+writes no report.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -85,9 +97,14 @@ a draft or an answer sheet is not drafted again, whatever a visitor has
 done with it; and a month that has a draft of its report is left as it is,
 as is one a visitor has made a packet of; and a month whose prepared steps
 still wait is left as it is, as is one a visitor has closed, while a month
-whose steps a visitor rejected is prepared again. No step calls a model:
-the invoice emails are coded by a stand-in, the questionnaire and the two
-reports are drafted by one, and the close is prepared by code alone.
+whose steps a visitor rejected is prepared again; and a photograph the
+agent has read is not read again, whatever a visitor has approved,
+rejected or marked since, and no photograph of a round a visitor started
+is read, while a closing that has become possible since may be proposed.
+No step calls a model: the invoice emails are coded by a stand-in, the
+questionnaire and the two reports are drafted by one, the photographs are
+read by one, and the close is prepared and the closings are proposed by
+code alone.
 
 A host's disk is new on every deploy, and the first step removes the
 loader's files in any case. The loader continues a load only from
@@ -309,6 +326,17 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     # time.
     DemoStep("build_inspections"),
     DemoStep("load_inspections", report=INSPECTIONS_REPORT_FILE),
+    # The agent that reads the photographs: the first association's latest
+    # round is read with a stand-in for the model, which knows the scene
+    # of every picture the world's file names, and closings are then
+    # proposed by code alone. Seven findings and six closings are
+    # proposed and wait for a person, and three photographs go to one;
+    # nothing is carried out for the agent. A photograph that has a
+    # reading is not read again, whatever a visitor has approved, rejected
+    # or marked since. It writes no report.
+    DemoStep(
+        "seed_photograph_readings", ("--dir", FOLDER, "--association", ASSOCIATION)
+    ),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"

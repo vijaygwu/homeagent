@@ -94,12 +94,14 @@ function drawPane(given: Partial<FrameProps> = {}) {
 }
 
 function opener(): HTMLElement {
-  return screen.getByRole("button", { name: "Close" });
+  return screen.getByRole("button", { name: "Record a closing" });
 }
 
 /** Opens the form, once the pane has its reading. */
 async function openForm(): Promise<HTMLFormElement> {
-  await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Record a closing" }),
+  );
   return document.querySelector("form") as HTMLFormElement;
 }
 
@@ -141,7 +143,7 @@ function compared(form: HTMLElement): (string | null)[][] {
   );
 }
 
-// protects=M4-7-1, "A violation", and criterion 21: Close opens a form with Reason, "Put right" or "Withdrawn", with nothing chosen. For "Put right" the form offers the home's later photographs in the list Photograph that shows it, the latest first as the server gives them, and sets the chosen picture beside the picture of the last sighting, under the words "Last seen" and "Later", so that the person compares them before pressing. Close violation then sends `close_violation` with the chosen photograph and an empty note, under the key of the person, the command and the violation; when it is carried out the form closes, the keyboard's place returns to the button, what waits is said to have changed once, and the readings are asked again, so that the closing is shown and no button is offered any more;
+// protects=M4-7-1, "A violation", and criterion 21: Record a closing opens a form with Reason, "Put right" or "Withdrawn", with nothing chosen. For "Put right" the form offers the home's later photographs in the list Photograph that shows it, the latest first as the server gives them, and sets the chosen picture beside the picture of the last sighting, under the words "Last seen" and "Later", so that the person compares them before pressing. Close violation then sends `close_violation` with the chosen photograph and an empty note, under the key of the person, the command and the violation; when it is carried out the form closes, the keyboard's place returns to the button, what waits is said to have changed once, and the readings are asked again, so that the closing is shown and no button is offered any more;
 // fails_when=a reason is chosen when the form opens, a reason has other words than the one table's, the list is missing, is in another order than the reading's or lacks the choice of none, a picture stands in the form before one is chosen, the picture under "Last seen" is not the latest sighting's or the one under "Later" not the chosen one, the command holds another photograph, a note, a name more or another reason, the key is asked for another person, command or row, the form stays open after the closing, the keyboard's place is not on the button, what waits is not said to have changed once, or a reading is not asked again;
 // no_claim=the command and the readings are stubbed, and the pane's second reading is held back by the test, so that the button is seen before the closed violation takes it away; jsdom decodes no picture and lays nothing out.
 test("a violation is closed as put right by a later photograph the person chose, with the two pictures side by side", async () => {
@@ -229,11 +231,13 @@ test("a violation is closed as put right by a later photograph the person chose,
   expect(document.activeElement).toBe(opener());
   const bodies = await sentBodies<Body>(fetched.calls);
   expect(bodies).toHaveLength(1);
+  // A closing by hand never says that it rests on the agent's readings.
   expect(bodies[0]?.payload).toEqual({
     violation_id: VIOLATION_ID,
     reason: "cured",
     photograph_id: PICTURE_APRIL.id,
     note: "",
+    from_readings: false,
   });
   expect(Object.keys(bodies[0] ?? {}).sort()).toEqual([
     "idempotency_key",
@@ -311,12 +315,14 @@ test("a withdrawn closing is sent with why and no photograph, and one as put rig
       reason: "withdrawn",
       photograph_id: null,
       note: typed,
+      from_readings: false,
     },
     {
       violation_id: VIOLATION_ID,
       reason: "cured",
       photograph_id: PICTURE_MAY.id,
       note: "",
+      from_readings: false,
     },
   ]);
   // What was typed is in the field as text, and made no element.

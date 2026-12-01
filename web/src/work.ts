@@ -60,9 +60,17 @@ export const KIND_WORDS: Record<Kind, KindWords> = {
     one: "violation needs a notice",
     several: "violations need a notice",
   },
+  // The photographs of one round that need a person, as one line with
+  // their count and the day the round was walked
+  // (docs/specs/m4-7-2-photograph-reading.md).
+  photograph_to_look_at: {
+    heading: "Photographs that need a person",
+    one: "photograph needs a person",
+    several: "photographs need a person",
+  },
 };
 
-/** The eight kinds, in the order the queue gives them. */
+/** The nine kinds, in the order the queue gives them. */
 export const KINDS = Object.keys(KIND_WORDS) as Kind[];
 
 /** The kind an address names; undefined when it names none, or one there

@@ -27,13 +27,32 @@ export type RoundPhotographs = Schemas["RoundPhotographsOut"];
 export type RoundPhotograph = Schemas["RoundPhotographOut"];
 export type RoundFinding = Schemas["RoundFindingOut"];
 export type PhotographState = RoundPhotograph["state"];
-/** What a round's filter **Show** holds in the address. */
-export type RoundFilter = PhotographState | "all";
+/** What a round's filter **Show** holds in the address, and what the list
+ * is asked with: `unfinished`, the three states of a photograph that is
+ * not finished together, one of the five states, or `all`. */
+export type RoundFilter = NonNullable<
+  Schemas["RoundPhotographsParams"]["state"]
+>;
+/** What a round's list sends of the agent's reading of a photograph. */
+export type RoundReading = Schemas["RoundReadingOut"];
+/** A kind in force and how many of a round's photographs were read
+ * before its rule was recorded or changed. */
+export type NotReadAgainst = Schemas["NotReadAgainstOut"];
 
 // 3. GET /api/inspection-photographs/{photograph_id}: one photograph.
 export type Photograph = Schemas["InspectionPhotographOut"];
 export type PhotographFinding = Schemas["PhotographFindingOut"];
 export type OpenViolation = Schemas["PhotographOpenViolationOut"];
+/** The agent's reading of a photograph, as its own reading sends it. */
+export type PhotographReading = Schemas["PhotographReadingOut"];
+/** How a reading ended, as stored. No page writes one by its name. */
+export type Disposition = PhotographReading["disposition"];
+/** A proposal of a finding on a photograph that waits. */
+export type ProposedFinding = Schemas["ProposedFindingOut"];
+/** A proposal of a finding on a photograph that a person rejected. */
+export type RejectedFinding = Schemas["RejectedFindingOut"];
+/** A person's word that they looked at a photograph. */
+export type PhotographLook = Schemas["PhotographLookOut"];
 
 // 5. GET /api/associations/{association_id}/inspection-homes.
 export type Homes = Schemas["InspectionHomesOut"];
@@ -57,6 +76,8 @@ export type Sighting = Schemas["ViolationSightingOut"];
 export type Notice = Schemas["ViolationNoticeOut"];
 export type Closing = Schemas["ViolationClosingOut"];
 export type LaterPhotograph = Schemas["LaterPhotographOut"];
+/** A proposal to close a violation that waits. */
+export type ProposedClosing = Schemas["ProposedClosingOut"];
 
 // 9. GET /api/violations/{violation_id}/notice-draft.
 export type NoticeDraft = Schemas["NoticeDraftOut"];

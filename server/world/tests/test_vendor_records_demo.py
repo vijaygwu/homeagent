@@ -40,22 +40,29 @@ from world.vendor_records import REPORT_FILE, STATED_DAY, VENDOR_RECORDS_FILE
 # return-by day (docs/specs/w1-when-it-is-due.md), after it the two of
 # the staff's names (docs/specs/n1-names-and-records.md), after them
 # the two of who checked and what was sent
-# (docs/specs/r1-who-checked-and-what-was-sent.md), and after those the
-# two of the inspections (docs/specs/m4-7-1-inspections.md). Written out
-# here, not taken from the code.
+# (docs/specs/r1-who-checked-and-what-was-sent.md), after those the
+# two of the inspections (docs/specs/m4-7-1-inspections.md), and after
+# those the one of the agent that reads the photographs
+# (docs/specs/m4-7-2-photograph-reading.md). Written out here, not taken
+# from the code.
 BEFORE = 59
-ALL = 68
+ALL = 69
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
 # What the step after this piece's two executes on a database that does
 # not hold it: one questionnaire taken in.
 RETURN_BY = 1
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 67th and 68th steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 8 rule lines, 2 rounds,
 # 200 photographs, 16 findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the list's last step leaves on a database that does not hold it, an
+# audit entry for each: the Inspection agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, and the 6 closings are
+# recorded as proposed.
+READINGS = 1 + 98 + 7 + 6 + 6
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -112,9 +119,12 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
     agents/tests/test_return_by_demo.py, the two of the staff's names
     after it by world/tests/test_staff_names_demo.py, the two of who
     checked and what was sent after those by signoffs/tests/test_demo.py,
-    and the two of the inspections, the list's last, by
-    `test_the_two_steps_are_the_demos_last` of
-    world/tests/test_inspections_demo.py.
+    the two of the inspections after those by
+    `test_the_two_steps_follow_the_66_and_stand_before_the_readings` of
+    world/tests/test_inspections_demo.py, and the one of the agent's
+    reading of the photographs, the list's last, by
+    `test_the_step_is_the_demos_last` of
+    agents/tests/test_photograph_readings_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -122,16 +132,17 @@ def test_the_two_steps_follow_the_59_and_stand_before_the_return_by_day() -> Non
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The two after the 59, and before the seven steps that follow them:
+    # The two after the 59, and before the eight steps that follow them:
     # the one of the questionnaire with a return-by day, after it the two
     # of the staff's names, after them the two of who checked and what
-    # was sent, and after those the two of the inspections, which are the
+    # was sent, after those the two of the inspections, and after those
+    # the one of the agent's reading of the photographs, which is the
     # list's last.
     assert lines[BEFORE : BEFORE + 2] == [
         ("build_vendor_records", ["--dir", str(folder)], None),
         ("load_vendor_records", ["--dir", str(folder)], "vendor-records-report.json"),
     ]
-    assert len(lines[BEFORE + 2 :]) == 7
+    assert len(lines[BEFORE + 2 :]) == 8
     assert lines[BEFORE + 3 : BEFORE + 5] == [
         ("build_staff_names", ["--dir", str(folder)], None),
         ("load_staff_names", ["--dir", str(folder)], "staff-names-report.json"),
@@ -195,8 +206,10 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
     # step after them one more, its questionnaire, the two of the staff's
     # names after it one for each line of theirs, the two of who checked
     # and what was sent after those three: the packet given, its review
-    # ratified, and one reconciliation reviewed, and the two of the
-    # inspections, the list's last, one for each line of theirs.
+    # ratified, and one reconciliation reviewed, the two of the
+    # inspections one for each line of theirs, and the one of the agent
+    # that reads the photographs, the list's last, an entry for each
+    # reading and each proposal.
     ran = load_demo(folder)
     lines: list[Json] = [
         json.loads(line)
@@ -205,10 +218,12 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
     assert len(lines) > 90
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    assert gained(ran) == MATCHINGS + len(lines) + RETURN_BY + names + 3 + INSPECTIONS
+    assert gained(ran) == (
+        MATCHINGS + len(lines) + RETURN_BY + names + 3 + INSPECTIONS + READINGS
+    )
     said = ran.output.splitlines()
     month = f"--dir {folder} --association assoc-001 --period 2025-02"
-    assert said[-10:-1] == [
+    assert said[-11:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
@@ -217,7 +232,11 @@ def test_the_demo_gains_the_vendors_records_and_leaves_them_to_its_visitors(
         f"load_demo: step 65 (seed_packet_signoffs) of {ALL}: {month}",
         f"load_demo: step 66 (seed_reconciliation_review) of {ALL}: {month}",
         f"load_demo: step 67 (build_inspections) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_inspections) of {ALL}: --dir {folder}",
+        f"load_demo: step 68 (load_inspections) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: step {ALL} (seed_photograph_readings) of {ALL}: "
+            f"--dir {folder} --association assoc-001"
+        ),
     ]
     report = read_json(folder / REPORT_FILE)
     assert (report["commands_issued"], report["commands_executed"]) == (

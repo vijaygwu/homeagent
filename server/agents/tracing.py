@@ -26,13 +26,16 @@ Everything in an event is made-up data: the prompts and the replies of the
 synthetic company's `dev` sets.
 """
 
+import base64
 import contextlib
 import datetime
+import hashlib
 import json
 import os
 import re
 import sys
 import threading
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import TracebackType
 from typing import Any, Final, Protocol, Self
@@ -101,9 +104,11 @@ class Call:
     # What the call was for, as the spend ledger records it.
     purpose: dict[str, str]
     # The system texts in order, and the user text, as they were handed to
-    # the SDK.
+    # the SDK. A user message that was sent as blocks is kept as blocks, by
+    # `kept_user`: each text as it is, and of a picture its SHA-256 and the
+    # case's id in the place of its data. No picture's bytes are kept.
     system: tuple[str, ...]
-    user: str
+    user: str | tuple[dict[str, Any], ...]
     # The parsed output as JSON, or None.
     output: Any
     # Why a reply holds no output, when it holds none.
@@ -120,6 +125,43 @@ class Call:
     # and how long it took, by the monotonic clock.
     started: float
     seconds: float
+
+
+def kept_user(
+    user: str | Sequence[Mapping[str, object]], purpose: Mapping[str, str]
+) -> str | tuple[dict[str, Any], ...]:
+    """A user message's content as a call keeps it. A text is kept as it
+    is. Of blocks, a text block is kept as its text, and an image block
+    holds, in the place of its data, the SHA-256 of the picture's bytes and
+    the id of the case the call was made for, as the call's purpose names
+    it: no picture's bytes are kept, so none is sent to the tracing
+    service (docs/specs/m4-7-2-photograph-reading.md, "Tracing").
+
+    Raises for a block that is neither: the call is then counted as one
+    that could not be noted, and nothing of it is kept."""
+    if isinstance(user, str):
+        return user
+    kept: list[dict[str, Any]] = []
+    for block in user:
+        if block["type"] == "text":
+            kept.append({"type": "text", "text": block["text"]})
+        elif block["type"] == "image":
+            source: Any = block["source"]
+            picture = base64.b64decode(source["data"], validate=True)
+            kept.append(
+                {
+                    "type": "image",
+                    "source": {
+                        "type": source["type"],
+                        "media_type": source["media_type"],
+                        "sha256": hashlib.sha256(picture).hexdigest(),
+                        "case": purpose.get("case"),
+                    },
+                }
+            )
+        else:
+            raise ValueError("a block that is neither a text nor an image")
+    return tuple(kept)
 
 
 class Tracer(Protocol):
@@ -150,7 +192,11 @@ def event_of(call: Call) -> dict[str, Any]:
         "span_attributes": {"name": call.agent, "type": "llm"},
         "input": [
             *({"role": "system", "content": text} for text in call.system),
-            {"role": "user", "content": call.user},
+            {
+                "role": "user",
+                # A text, or the kept blocks: a picture is its SHA-256.
+                "content": call.user if isinstance(call.user, str) else list(call.user),
+            },
         ],
         "output": call.output,
         "metadata": {

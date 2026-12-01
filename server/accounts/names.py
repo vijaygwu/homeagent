@@ -3,7 +3,7 @@
 A name is stored in one form, which `shape_name` gives it, and beside it
 the same name folded for comparing, which `fold_name` gives. What a name
 may not be is written here once: the words a page or the log says of an
-actor that is no named person, the four runners' names for their agents,
+actor that is no named person, the five runners' names for their agents,
 and the characters that are not drawn. The command that sets a name asks
 this module, and a test holds the database's check to it, character by
 character.
@@ -29,14 +29,16 @@ ACTOR_WORDS = (
     "a staff member",
 )
 
-# The four runners' own names for their agents: `AGENT_NAME` of
-# agents/invoice.py, questionnaire.py, report.py and close.py. This app
-# does not import the runners; a test holds the tuple to the four.
+# The five runners' own names for their agents: `AGENT_NAME` of
+# agents/invoice.py, questionnaire.py, report.py, close.py and
+# inspection.py. This app does not import the runners; a test holds the
+# tuple to the five.
 RUNNER_AGENT_NAMES = (
     "Invoice agent",
     "Lender questionnaire agent",
     "Board report agent",
     "Close agent",
+    "Inspection agent",
 )
 
 # The characters that are drawn as nothing though their category is none

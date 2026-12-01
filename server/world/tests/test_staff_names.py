@@ -247,7 +247,7 @@ def test_every_name_is_stored_as_it_is_written() -> None:
     folded = [fold_name(name) for name in names]
     assert len(set(folded)) == len(names)
     kept = {*ACTOR_WORDS, *(fold_name(name) for name in RUNNER_AGENT_NAMES)}
-    assert len(kept) == 10
+    assert len(kept) == 11
     assert not kept & set(folded)
     # The table holds every staff member of every scale, and no other key:
     # a scale that adds one names them, or says that they have none.

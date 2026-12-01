@@ -46,7 +46,11 @@ export const UNPAID = "Unpaid";
  * The emails and the questionnaires that are not finished: those that are
  * new, to decide or in need of a person. It is the first choice of Status
  * in the invoice inbox and on the lender questionnaires, which open on it.
- * Like "Unpaid" it is no state of one thing and has no pill.
+ * Like "Unpaid" it is no state of one thing and has no pill. The
+ * photographs of a round that are not finished, those that need a person,
+ * have a finding proposed or were not read, are the first choice of that
+ * list's filter under the same words
+ * (docs/specs/m4-7-2-photograph-reading.md).
  */
 export const NOT_FINISHED = "Not finished";
 
@@ -391,14 +395,93 @@ export const VIOLATION: Record<Schemas["ViolationItemOut"]["status"], State> = {
 };
 
 /**
- * A photograph of a round. "No finding recorded" says only that nobody
- * recorded one: it is neutral, and no verdict on the home.
+ * A photograph of a round, in one of five states
+ * (docs/specs/m4-7-2-photograph-reading.md). Two wait for a person: one
+ * the agent or a taken-back finding handed over, and one on which a
+ * proposed finding waits to be decided. "Nothing found" says that the
+ * agent read it or a person looked and nothing stands on it; "Not read"
+ * says only that nobody has looked yet: it is neutral, and no verdict on
+ * the home.
  */
 export const PHOTOGRAPH: Record<Schemas["RoundPhotographOut"]["state"], State> =
   {
+    needs_person: NEEDS_A_PERSON,
+    finding_proposed: { text: "Finding proposed", colour: "amber" },
     finding_recorded: { text: "Finding recorded", colour: "blue" },
-    no_finding: { text: "No finding recorded", colour: "grey" },
+    nothing_found: { text: "Nothing found", colour: "green" },
+    not_read: { text: "Not read", colour: "grey" },
   };
+
+/**
+ * The Inspection agent's card of the Agents page
+ * (docs/specs/m4-7-2-photograph-reading.md): the words of the five counts
+ * that are its own. Under "Findings proposed" and under "Closings
+ * proposed" stand what waits, what was approved and what was rejected, in
+ * the words every card has for them, `AGENT_RECORD`'s. "Nothing found" is
+ * the photograph's state's own, written once. They are the words of a
+ * count and no state of one thing: none has a pill.
+ */
+export const INSPECTION_RECORD: Record<
+  "read" | "nothing_found" | "needs_person" | "findings" | "closings",
+  string
+> = {
+  read: "Photographs read",
+  nothing_found: PHOTOGRAPH.nothing_found.text,
+  needs_person: "Handed to a person",
+  findings: "Findings proposed",
+  closings: "Closings proposed",
+};
+
+/** What the two tasks of a photograph's reading are called in a run of
+ * the Agents page, by the task's name. Plain words with no pill. */
+export const READING_TASK: Record<
+  Extract<Schemas["RunStepOut"]["task"], "read_photograph" | "propose_finding">,
+  string
+> = {
+  read_photograph: "Read the photograph",
+  propose_finding: "Propose a finding",
+};
+
+const HANDED_TO_A_PERSON = "handed to a person.";
+
+/**
+ * What a page shows for the agent's reading of a photograph, after "Read
+ * by the Inspection agent:", by how the reading ended. A reading that
+ * found something has its proposals under it; one that handed the
+ * photograph to a person has its stored reason under it, as text, and for
+ * a number that is not the home's the digits it read. They are plain
+ * words with no pill, and no page writes how a reading ended by its name.
+ */
+export const READING: Record<
+  Schemas["PhotographReadingOut"]["disposition"],
+  string
+> = {
+  read_nothing: "nothing found.",
+  read_findings: "something found.",
+  declined: HANDED_TO_A_PERSON,
+  no_number: HANDED_TO_A_PERSON,
+  wrong_number: HANDED_TO_A_PERSON,
+  invalid_answer: HANDED_TO_A_PERSON,
+  refused: HANDED_TO_A_PERSON,
+  truncated: HANDED_TO_A_PERSON,
+  unparsed: HANDED_TO_A_PERSON,
+  too_large: HANDED_TO_A_PERSON,
+  rejected_picture: HANDED_TO_A_PERSON,
+  blocked: HANDED_TO_A_PERSON,
+};
+
+/** What a page writes before the digits a reading read. */
+export const NUMBER_READ = "Number read:";
+
+/** Whether a reading's page shows the digits it read: only where the
+ * number, which is not the home's, is why the reading handed the
+ * photograph to a person. A page asks here, and names no way a reading
+ * ended. */
+export function showsNumberRead(
+  disposition: Schemas["PhotographReadingOut"]["disposition"],
+): boolean {
+  return disposition === "wrong_number";
+}
 
 /** Why a violation is closed, as the form that closes one offers the two:
  * plain words with no pill. Each is the word of the state the closing
@@ -486,11 +569,13 @@ export function pillClass(state: State): string {
 type RunKind = Schemas["AgentRunOut"]["kind"];
 
 // What a run has come to is the state of the thing it worked on: an email,
-// a questionnaire or a drafted report.
+// a questionnaire, a drafted report or a photograph. Each is the thing's
+// own table: a run has no words of its own.
 const RUN: Record<RunKind, Record<string, State>> = {
   invoice_coding: EMAIL,
   questionnaire_draft: QUESTIONNAIRE,
   board_report_draft: REPORT,
+  photograph_reading: PHOTOGRAPH,
 };
 
 /**

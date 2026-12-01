@@ -34,8 +34,10 @@ const SESSION = {
   "GET /api/me": () => json(200, ADMIN),
 };
 
-// The eight kinds, in the order the server gives them: the seven, and the
-// one inspections by hand gave the work (docs/specs/m4-7-1-inspections.md).
+// The nine kinds, in the order the server gives them: the seven, the one
+// inspections by hand gave the work (docs/specs/m4-7-1-inspections.md),
+// and the one the reading of the photographs gave it
+// (docs/specs/m4-7-2-photograph-reading.md).
 const KINDS: Kind[] = [
   "proposal",
   "invoice_email",
@@ -45,6 +47,7 @@ const KINDS: Kind[] = [
   "month_to_close",
   "packet_to_make",
   "violation_to_notice",
+  "photograph_to_look_at",
 ];
 
 // Two emails, by the ids their addresses hold.
@@ -60,6 +63,9 @@ function target(page: Target["page"], fields: Partial<Target> = {}): Target {
     status: null,
     questionnaire_id: null,
     email_id: null,
+    round_id: null,
+    photograph_id: null,
+    violation_id: null,
     ...fields,
   };
 }
@@ -2287,4 +2293,305 @@ test("the violations that need a notice are one line for each association, with 
     "GET /api/me",
     "GET /api/work/queue?scope=all",
   ]);
+});
+
+// --- The reading of the photographs (docs/specs/m4-7-2-photograph-reading.md)
+
+const ROUND_FEBRUARY = "01960000-0000-7000-8000-0000000000f1";
+const ROUND_MARCH = "01960000-0000-7000-8000-0000000000f2";
+const PHOTOGRAPH_ID = "01960000-0000-7000-8000-000000000243";
+const VIOLATION_ID = "01960000-0000-7000-8000-000000000c01";
+
+// protects=M4-7-2, "Reading and the pages": `addressOf` gives, for the page `inspections`: with a photograph, the round with that photograph open, where a proposed finding is decided; with a violation, that violation open beside the list, where a proposed closing is; with a round alone, the round under the filter the status names; and with none of the three, the violations under their filter, as before;
+// fails_when=a target that names a photograph leads to the round without it, to the violations or to the round under a filter that could hide the photograph, one that names a violation leads to the list, one that names a round alone leads to the rounds, to the round with no filter though the status names one, or writes a status that is no choice of a round's filter into the round's address, or one that names none of the three leads anywhere but the violations under the status it names;
+// no_claim=the function alone, on targets written by the test; that the server sends a proposed finding's photograph in its round, a proposed closing's violation and a line's round with the status `needs_person` is `server/work/tests/`'s, and that each address opens what it names is the views' own tests'.
+test("a target of the inspections leads to its photograph in its round, to its violation, to its round under the filter, or to the violations", () => {
+  const under = `/associations/${ASSOCIATION_ID}/inspections`;
+  const named = { association_id: ASSOCIATION_ID };
+
+  // A photograph: open in its round, under no choice of the filter, so
+  // that the round opens on what is not finished, which holds it.
+  expect(
+    addressOf(
+      target("inspections", {
+        ...named,
+        round_id: ROUND_MARCH,
+        photograph_id: PHOTOGRAPH_ID,
+      }),
+    ),
+  ).toBe(`${under}/rounds/${ROUND_MARCH}?photograph=${PHOTOGRAPH_ID}`);
+  expect(
+    addressOf(
+      target("inspections", {
+        ...named,
+        round_id: ROUND_MARCH,
+        photograph_id: PHOTOGRAPH_ID,
+        status: "needs_person",
+      }),
+    ),
+  ).toBe(`${under}/rounds/${ROUND_MARCH}?photograph=${PHOTOGRAPH_ID}`);
+
+  // A violation: open beside the list.
+  expect(
+    addressOf(target("inspections", { ...named, violation_id: VIOLATION_ID })),
+  ).toBe(`${under}/violations/${VIOLATION_ID}`);
+
+  // A round alone: under the filter the status names, and under none
+  // where it names none or one that is no choice of a round's filter.
+  expect(
+    addressOf(
+      target("inspections", {
+        ...named,
+        round_id: ROUND_MARCH,
+        status: "needs_person",
+      }),
+    ),
+  ).toBe(`${under}/rounds/${ROUND_MARCH}?state=needs_person`);
+  expect(
+    addressOf(target("inspections", { ...named, round_id: ROUND_FEBRUARY })),
+  ).toBe(`${under}/rounds/${ROUND_FEBRUARY}`);
+  expect(
+    addressOf(
+      target("inspections", {
+        ...named,
+        round_id: ROUND_FEBRUARY,
+        status: "to_notice",
+      }),
+    ),
+  ).toBe(`${under}/rounds/${ROUND_FEBRUARY}`);
+
+  // None of the three: the violations, under their filter.
+  expect(
+    addressOf(target("inspections", { ...named, status: "to_notice" })),
+  ).toBe(`${under}/violations?status=to_notice`);
+  expect(addressOf(target("inspections", named))).toBe(`${under}/violations`);
+});
+
+// protects=M4-7-2 criterion 22, its second half, and "Reading and the pages": the photographs of one round that need a person are one line on Work, the ninth kind and the last card, headed "Photographs that need a person" with the kind's count, which is of photographs and not of lines; a line is named by its count with its noun, in the singular for one, and after a comma by "round of" and the day its round was walked, in words, so that two rounds of one association read apart; the day stands in no other cell of the row; and the line's name is the link to its round under the filter of the photographs that need a person;
+// fails_when=the kind has no card, another heading or stands before the violations' card, the heading's count is the number of lines, a line is named without its round's day, with the day as stored, without the comma or with other words than "round of", one photograph reads with the plural, the day is written in the day's cell as well, a line shows a total, "First due" or a mark, the association is a link, or the link leads to the round with no filter, under another filter, to another round or to the violations;
+// no_claim=the answer is stubbed with three lines, two of one association; that the server sends every line, by its association and then by its round's day, the earliest first, and counts photographs, is `server/work/tests/`'s.
+test("the photographs that need a person are one line for each round, named by its count and its round's day, which leads to the round under that filter", async () => {
+  const under = `/associations/${ASSOCIATION_ID}/inspections`;
+  const line = (
+    association: typeof ABBOTT,
+    round: string,
+    walkedOn: string,
+    count: number,
+  ) =>
+    item({
+      association,
+      date: walkedOn,
+      count,
+      target: target("inspections", {
+        association_id: association.id,
+        round_id: round,
+        status: "needs_person",
+      }),
+    });
+  const fetched = stubQueue(
+    queue({
+      violation_to_notice: {
+        count: 2,
+        items: [
+          item({
+            association: ABBOTT,
+            date: null,
+            count: 2,
+            target: target("inspections", {
+              association_id: ASSOCIATION_ID,
+              status: "to_notice",
+            }),
+          }),
+        ],
+      },
+      photograph_to_look_at: {
+        // The kind's count is the number of photographs: the sum of its
+        // lines.
+        count: 5,
+        items: [
+          line(ABBOTT, ROUND_FEBRUARY, "2025-02-12", 1),
+          line(ABBOTT, ROUND_MARCH, "2025-03-10", 3),
+          line(BAKER, ROUND_MARCH, "2025-03-10", 1),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  expect(
+    await within(main).findByText(
+      "3 photographs need a person, round of Mar 10, 2025",
+    ),
+  ).toBeTruthy();
+
+  // The kind is the last card, after the violations'.
+  expect(cards(main)).toEqual([
+    {
+      heading: "Violations that need a notice 2",
+      rows: [
+        {
+          cells: ["2 violations need a notice", "", "", "Abbott Townhomes"],
+          link: `${under}/violations?status=to_notice`,
+        },
+      ],
+    },
+    {
+      // The kind's count, and one row for each line: no "and N more".
+      heading: "Photographs that need a person 5",
+      rows: [
+        {
+          cells: [
+            "1 photograph needs a person, round of Feb 12, 2025",
+            "",
+            "",
+            "Abbott Townhomes",
+          ],
+          link: `${under}/rounds/${ROUND_FEBRUARY}?state=needs_person`,
+        },
+        {
+          cells: [
+            "3 photographs need a person, round of Mar 10, 2025",
+            "",
+            "",
+            "Abbott Townhomes",
+          ],
+          link: `${under}/rounds/${ROUND_MARCH}?state=needs_person`,
+        },
+        {
+          cells: [
+            "1 photograph needs a person, round of Mar 10, 2025",
+            "",
+            "",
+            "Baker Condominiums",
+          ],
+          link: `/associations/${OTHER_ID}/inspections/rounds/${ROUND_MARCH}?state=needs_person`,
+        },
+      ],
+    },
+  ]);
+  // The name is the link, and the association is text.
+  const card = main.querySelectorAll(".table-card")[1] as HTMLElement;
+  expect(
+    within(card)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([
+    "1 photograph needs a person, round of Feb 12, 2025",
+    "3 photographs need a person, round of Mar 10, 2025",
+    "1 photograph needs a person, round of Mar 10, 2025",
+  ]);
+  // The day stands in the name and in no other cell; nothing of a total,
+  // of what is due or of a mark stands in a line, and no day as stored.
+  for (const row of Array.from(card.querySelectorAll("tbody tr"))) {
+    expect(row.children[2]?.textContent).toBe("");
+    expect(row.children[1]?.textContent).toBe("");
+  }
+  expect(card.querySelector(".day-line, .pill, .nowrap")).toBeNull();
+  expect(card.textContent).not.toMatch(/First due|Return by|Overdue/);
+  expect(card.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+
+  expect(fetched.seen()).toEqual([
+    "GET /api/auth/csrf",
+    "GET /api/me",
+    "GET /api/work/queue?scope=all",
+  ]);
+});
+
+// protects=M4-7-2 criterion 22, its first half: on Work a proposed finding leads to its photograph open in its round and a proposed closing to its violation, each by the item's own link, which holds the command's phrase and the words of its thing; and the item's address is the one its thing's own target has, so that Work and the Audit log lead to one place;
+// fails_when=a proposal of `record_inspection_finding` is no link, leads to the round without its photograph, to the violations or to the Audit log, a proposal of `close_violation` leads to the list and not to its violation, a link lacks the phrase or the thing's words, or the item's address differs from the address of its thing;
+// no_claim=the answer is stubbed with one proposal of each command; that the server gives such an item the page `inspections` and its thing's ids, whoever proposed it, is `server/work/tests/`'s, by `page_of`.
+test("a proposed finding leads to its photograph open in its round, and a proposed closing to its violation", async () => {
+  const { thingAddress } = await import("../things");
+  const under = `/associations/${ASSOCIATION_ID}/inspections`;
+  const ofThePhotograph = {
+    association_id: ASSOCIATION_ID,
+    round_id: ROUND_MARCH,
+    photograph_id: PHOTOGRAPH_ID,
+  };
+  const ofTheViolation = {
+    association_id: ASSOCIATION_ID,
+    violation_id: VIOLATION_ID,
+  };
+  const proposedFinding = thing("inspection_photograph", {
+    home: "0043",
+    day: "2025-03-10",
+    rule_kind: "vehicles",
+    target: shownAt("inspections", ofThePhotograph),
+  });
+  const proposedClosing = thing("violation", {
+    home: "0042",
+    rule_kind: "lawn",
+    target: shownAt("inspections", ofTheViolation),
+  });
+  stubQueue(
+    queue({
+      proposal: {
+        items: [
+          item({
+            association: ABBOTT,
+            date: "2026-12-02",
+            title: "record_inspection_finding",
+            agent: "Inspection agent",
+            target: target("inspections", ofThePhotograph),
+            thing: proposedFinding,
+          }),
+          item({
+            association: ABBOTT,
+            date: "2026-12-03",
+            title: "close_violation",
+            agent: "Inspection agent",
+            target: target("inspections", ofTheViolation),
+            thing: proposedClosing,
+          }),
+        ],
+      },
+    }),
+  );
+  renderAt("/work?scope=all", <App />);
+  const main = await screen.findByRole("main");
+  const finding = await within(main).findByRole("link", {
+    name: "Record a finding · Vehicles · Home 0043 · Mar 10, 2025",
+  });
+  expect(finding.getAttribute("href")).toBe(
+    `${under}/rounds/${ROUND_MARCH}?photograph=${PHOTOGRAPH_ID}`,
+  );
+  const closing = within(main).getByRole("link", {
+    name: "Close a violation · Lawn · Home 0042",
+  });
+  expect(closing.getAttribute("href")).toBe(
+    `${under}/violations/${VIOLATION_ID}`,
+  );
+  expect(cards(main)).toEqual([
+    {
+      heading: "Proposals to decide 2",
+      rows: [
+        {
+          cells: [
+            "Record a finding · Vehicles · Home 0043 · Mar 10, 2025",
+            "Proposed by Inspection agent",
+            "Dec 2, 2026",
+            "Abbott Townhomes",
+          ],
+          link: `${under}/rounds/${ROUND_MARCH}?photograph=${PHOTOGRAPH_ID}`,
+        },
+        {
+          cells: [
+            "Close a violation · Lawn · Home 0042",
+            "Proposed by Inspection agent",
+            "Dec 3, 2026",
+            "Abbott Townhomes",
+          ],
+          link: `${under}/violations/${VIOLATION_ID}`,
+        },
+      ],
+    },
+  ]);
+
+  // The item's address is its thing's own.
+  expect(addressOf(target("inspections", ofThePhotograph))).toBe(
+    thingAddress(shownAt("inspections", ofThePhotograph)),
+  );
+  expect(addressOf(target("inspections", ofTheViolation))).toBe(
+    thingAddress(shownAt("inspections", ofTheViolation)),
+  );
 });

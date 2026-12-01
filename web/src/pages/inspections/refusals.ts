@@ -83,7 +83,7 @@ export const REFUSALS: Record<string, string> = {
   wrong_association: "That does not belong to this association.",
   no_such_section: "That document has no such section.",
   in_use:
-    "This photograph holds a finding or is named by a notice or a closing, and stays.",
+    "This photograph holds a finding, is named by a notice or a closing, or has a proposal waiting, and stays.",
   already_withdrawn: "This photograph was withdrawn.",
   withdrawn: "This photograph was withdrawn.",
   no_rule: "No rule of this kind is in force for this association.",
@@ -105,7 +105,42 @@ export const REFUSALS: Record<string, string> = {
   still_seen: "That photograph holds a finding of this kind.",
   pickup_day:
     "That photograph was taken on the pickup day or the day before it, when containers may stand out.",
+  // The codes that came with the agent that reads the photographs
+  // (docs/specs/m4-7-2-photograph-reading.md).
+  finding_waits:
+    "A proposed finding of this kind waits on a later photograph. Decide it first.",
+  premise_changed: "What this proposal rested on has changed. Reject it.",
+  already_looked_at: "This photograph was marked as looked at already.",
+  proposal_not_pending: "This proposal was decided already.",
 };
+
+/** What stands under the words of a refused approval, with **Reject**
+ * beside it: a proposal whose command its handler refuses stays pending,
+ * and can only be rejected. */
+export const NO_LONGER =
+  "This proposal can no longer be carried out. Reject it.";
+
+// The codes of a refused approval that are not the word of the proposal's
+// own command: somebody decided the proposal meanwhile, or the call's key
+// was used for another call.
+const NOT_THE_COMMANDS = ["proposal_not_pending", "key_reuse_mismatch"];
+
+/** Whether a refused approval is one the proposal's own command refused,
+ * so that the proposal still waits and can only be rejected: a refusal
+ * with a code, but for a role that may not act, a proposal that somebody
+ * decided meanwhile, a key used for another call, and a call that failed
+ * on the server, which says nothing of the proposal. */
+export function canOnlyBeRejected(refused: {
+  status: number;
+  code: string | undefined;
+}): boolean {
+  return (
+    refused.status !== 403 &&
+    refused.status < 500 &&
+    refused.code !== undefined &&
+    !NOT_THE_COMMANDS.includes(refused.code)
+  );
+}
 
 /** The one form whose words for a code are not the table's: the form that
  * starts a round, where two calls at once for one day end `duplicate`. */

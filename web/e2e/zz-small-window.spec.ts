@@ -301,7 +301,9 @@ test("at 390 by 844 the inspections fit the window: a round with a photograph op
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form).toHaveCount(0);
   // Its close form, as put right, with the two pictures. It is cancelled.
-  await pane.getByRole("button", { name: "Close", exact: true }).click();
+  await pane
+    .getByRole("button", { name: "Record a closing", exact: true })
+    .click();
   await form.getByRole("radio", { name: "Put right", exact: true }).check();
   await form
     .getByRole("combobox", { name: "Photograph that shows it", exact: true })

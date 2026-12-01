@@ -1,26 +1,40 @@
 // One round, and one photograph open beside its list
-// (docs/specs/m4-7-1-inspections.md, "A round" and "A photograph"). The
+// (docs/specs/m4-7-1-inspections.md, "A round" and "A photograph", and
+// docs/specs/m4-7-2-photograph-reading.md, "Reading and the pages"). The
 // frame draws this view at `/associations/:id/inspections/rounds/:roundId`
 // and hands it what `RoundProps` holds; the filter and the open photograph
 // are the view's own to read from the address.
 //
-// The list opens on the photographs nobody has recorded a finding on, and
-// keeps the choice of its filter in the address as `?state=`. A home's
-// label is the link that opens its photograph beside the list, at
-// `?photograph=`: the row is marked, and the browser's Back returns to
-// the list as it stood. A person who may act adds a photograph through
-// the form the button opens in place, where this copy takes one in.
+// The list opens on the photographs that are not finished, those that
+// need a person, have a finding proposed or were not read, and keeps the
+// choice of its filter in the address as `?state=`. A row shows its
+// photograph's state, one of five, and under its home the agent's reading
+// in words where the photograph has one. Above the list the round says,
+// for each kind in force, how many of its photographs were read before
+// that kind's rule was recorded or changed. A home's label is the link
+// that opens its photograph beside the list, at `?photograph=`: the row
+// is marked, and the browser's Back returns to the list as it stood. A
+// person who may act adds a photograph through the form the button opens
+// in place, where this copy takes one in.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { dayInWords } from "../../dates";
-import { PHOTOGRAPH, pillClass, RULE_KIND, VIOLATION } from "../../states";
+import {
+  NOT_FINISHED,
+  PHOTOGRAPH,
+  pillClass,
+  RULE_KIND,
+  VIOLATION,
+} from "../../states";
 import { AddPhotograph } from "./AddPhotograph";
+import { ReadingWords } from "./AgentReading";
 import { useKeyboardPlace } from "./forms";
 import { PhotographPane } from "./PhotographPane";
 import {
   type FrameProps,
+  type NotReadAgainst,
   type RoundFilter,
   type RoundPhotograph,
   type RoundPhotographs,
@@ -33,9 +47,17 @@ import { refusalWords } from "./refusals";
 export type RoundProps = FrameProps & { roundId: string };
 
 // The choices of the filter **Show**, in their order. The first is what
-// the list opens on: what nobody has decided yet.
-const FILTERS: RoundFilter[] = ["no_finding", "finding_recorded", "all"];
-const OPENS_ON: RoundFilter = "no_finding";
+// the list opens on: the photographs that are not finished.
+const FILTERS: RoundFilter[] = [
+  "unfinished",
+  "needs_person",
+  "finding_proposed",
+  "not_read",
+  "nothing_found",
+  "finding_recorded",
+  "all",
+];
+const OPENS_ON: RoundFilter = "unfinished";
 
 // How many photographs the list is asked for at a time.
 const PAGE_SIZE = 50;
@@ -43,34 +65,55 @@ const PAGE_SIZE = 50;
 // The heading of the round, which names the table of its photographs.
 const HEADING_ID = "inspection-round-heading";
 
+/** The round's last line: what the two states that hold no finding say,
+ * and no more. The states' words are the table's. */
+export const NO_FINDING_NOTE = `“${PHOTOGRAPH.nothing_found.text}” and “${PHOTOGRAPH.not_read.text}” each say only that no finding is recorded here.`;
+
 /** The choice an address holds in `?state=`; none where it holds no
  * choice of the filter. */
 function choiceOf(text: string | null): RoundFilter | null {
   return FILTERS.find((one) => one === text) ?? null;
 }
 
-/** The words of a choice: a state's own, or that every photograph is
- * shown. */
+/** The words of a choice: the table's words for the photographs that are
+ * not finished, a state's own, or that every photograph is shown. */
 function choiceWords(filter: RoundFilter): string {
+  if (filter === "unfinished") {
+    return NOT_FINISHED;
+  }
   return filter === "all" ? "All" : PHOTOGRAPH[filter].text;
 }
 
 /**
- * What a row says of its photograph's findings: each finding's kind and
- * what was seen, with the word of a violation that was withdrawn beside
- * the kind of a finding that was taken back; or, for a photograph that
- * holds none, the words of its state.
+ * What the round says above its list of a kind in force whose rule was
+ * recorded or changed after some of its photographs were read: how many
+ * they are, and that they were not read against it. A reading is not made
+ * again: the round says which rule it was not held to, and a person
+ * looks.
+ */
+export function notReadAgainstWords({
+  kind,
+  photographs,
+}: NotReadAgainst): string {
+  const rule = `the rule for ${RULE_KIND[kind].name} was recorded or changed.`;
+  return photographs === 1
+    ? `1 photograph of this round was read before ${rule} It was not read against it.`
+    : `${photographs} photographs of this round were read before ${rule} They were not read against it.`;
+}
+
+/**
+ * What a row says of its photograph: the words of its state, one of the
+ * five, and under them each finding's kind and what was seen, with the
+ * word of a violation that was withdrawn beside the kind of a finding
+ * that was taken back.
  */
 function FindingsOf({ photograph }: { photograph: RoundPhotograph }) {
-  if (photograph.findings.length === 0) {
-    return (
-      <span className={pillClass(PHOTOGRAPH[photograph.state])}>
-        {PHOTOGRAPH[photograph.state].text}
-      </span>
-    );
-  }
+  const state = PHOTOGRAPH[photograph.state];
   return (
     <>
+      <p className="inspection-row-state">
+        <span className={pillClass(state)}>{state.text}</span>
+      </p>
       {photograph.findings.map((finding) => (
         <div key={finding.id} className="inspection-finding">
           <p className="inspection-finding-kind">
@@ -177,6 +220,12 @@ export function Round(props: RoundProps) {
   const walkedOn =
     first?.round.walked_on ??
     reading.rounds.find((round) => round.id === roundId)?.walked_on;
+  // The kinds in force that some photographs of the round were not read
+  // against, as the list's reading counts them: the round's own figure,
+  // whatever the filter shows.
+  const notHeld = (first?.not_read_against ?? []).filter(
+    (one) => one.photographs > 0,
+  );
 
   return (
     <>
@@ -185,6 +234,14 @@ export function Round(props: RoundProps) {
           Round of {dayInWords(walkedOn)}
         </h2>
       )}
+      {/* For each kind in force whose rule was recorded or changed after
+          photographs of the round were read: how many, and that they were
+          not read against it. Nothing where every reading stands. */}
+      {notHeld.map((one) => (
+        <p key={one.kind} className="inspection-round-caution">
+          {notReadAgainstWords(one)}
+        </p>
+      ))}
       <div className="inspection-tools">
         <label>
           Show
@@ -304,8 +361,9 @@ export function Round(props: RoundProps) {
                     key={photograph.id}
                     className={photograph.id === openId ? "chosen" : undefined}
                   >
-                    {/* The label, which opens the photograph, and under
-                        it the street. */}
+                    {/* The label, which opens the photograph, under it
+                        the street, and under that the agent's reading in
+                        words, where the photograph has one. */}
                     <td className="inspection-top">
                       <Link
                         className="row-link nowrap"
@@ -319,6 +377,11 @@ export function Round(props: RoundProps) {
                       <span className="inspection-street">
                         {photograph.unit.street}
                       </span>
+                      {photograph.reading !== null && (
+                        <span className="inspection-row-reading">
+                          <ReadingWords reading={photograph.reading} />
+                        </span>
+                      )}
                     </td>
                     <td className="inspection-top">
                       <FindingsOf photograph={photograph} />
@@ -328,10 +391,7 @@ export function Round(props: RoundProps) {
               </tbody>
             </table>
           )}
-          <p className="inspection-note">
-            A photograph with no finding says only that nobody recorded one
-            here.
-          </p>
+          <p className="inspection-note">{NO_FINDING_NOTE}</p>
         </div>
         {photographs.hasNextPage && (
           <button

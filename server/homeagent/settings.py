@@ -264,6 +264,12 @@ LENDER_AGENT_MODEL = os.environ.get("HA_LENDER_AGENT_MODEL") or "claude-opus-5-5
 # The model the board report agent calls, with the same default, read and
 # passed to the containers as the lender questionnaire agent's is.
 REPORT_AGENT_MODEL = os.environ.get("HA_REPORT_AGENT_MODEL") or "claude-opus-5-5"
+# The model the Inspection agent calls to read a photograph, with the same
+# default, read and passed to the containers as the other agents' are. A
+# model with no row in the table of pictures is sent none.
+INSPECTION_AGENT_MODEL = (
+    os.environ.get("HA_INSPECTION_AGENT_MODEL") or "claude-opus-5-5"
+)
 # The Braintrust project an eval's run on `dev` is traced to, when a
 # Braintrust key is set as well (agents/tracing.py). It has no default: with
 # no name here nothing is traced.

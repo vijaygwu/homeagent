@@ -17,12 +17,20 @@
 // (docs/specs/u3-one-set-of-words.md).
 //
 // Above the runs, on the list and not on a run's page, a card for each of
-// the four agents says what became of its proposals in this company
+// the five agents says what became of its proposals in this company
 // (docs/specs/n1-names-and-records.md): counts of what people decided, as
 // `GET /api/agent-records` sends them, under the words `web/src/states.ts`
 // has for them. A card holds no rate, no percentage and no score, and says
 // nothing of what a model did. A count the record cannot establish is
 // null, and has no row.
+//
+// The fifth agent reads the photographs of a round
+// (docs/specs/m4-7-2-photograph-reading.md). A run of it is one
+// photograph's reading: what it has come to is its photograph's state, its
+// trigger is the photograph, as a link to the photograph open in its round,
+// and it has a step for the reading and one for each finding it proposed.
+// Its card stands last and counts photographs, findings and closings, each
+// under words of its own.
 import {
   type InfiniteData,
   type UseInfiniteQueryResult,
@@ -40,8 +48,12 @@ import {
   AGENT_RECORD,
   ANSWER_LABEL,
   EMAIL,
+  INSPECTION_RECORD,
+  NUMBER_READ,
   OUTCOME,
   pillClass,
+  READING_TASK,
+  RULE_KIND,
   RUN_STEP,
   type RunStepState,
   runState,
@@ -49,6 +61,7 @@ import {
 import { Time } from "../times";
 import { KIND_TEXT } from "./BoardReports";
 import { accountLine } from "./InvoiceInbox";
+import { roundAddress } from "./inspections/reading";
 
 type RunPage = components["schemas"]["AgentRunPage"];
 type RunItem = components["schemas"]["AgentRunOut"];
@@ -92,6 +105,11 @@ export const TASKS: Record<Task, { text: string; proposes: boolean }> = {
   write_report: { text: "Write the report", proposes: false },
   propose_packet: { text: "Propose the packet", proposes: true },
   draft_report: { text: "Draft the report", proposes: false },
+  // A photograph's reading (docs/specs/m4-7-2-photograph-reading.md): the
+  // reading itself, and each finding it proposed. Their words are the one
+  // table's.
+  read_photograph: { text: READING_TASK.read_photograph, proposes: false },
+  propose_finding: { text: READING_TASK.propose_finding, proposes: true },
 };
 
 /** The state a step reads and looks as: the one the server sent, but for a
@@ -104,8 +122,9 @@ function stateOf(step: Step): RunStepState {
 
 /** What a run worked on, as the list shows it: an email's subject, or a
  * questionnaire's lender and association, or a report's association and
- * month. The month is written in words, for a report's run and no other:
- * a lender may be named as a month is written. */
+ * month, or a photograph's association, home and round's day. The month
+ * is written in words, for a report's run, and the day for a photograph's
+ * reading, and for no other: a lender may be named as a month is written. */
 function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   if (subject === null) {
     return NO_SUBJECT;
@@ -113,12 +132,18 @@ function subjectText(kind: Kind, subject: RunItem["subject"]): string {
   if (!Array.isArray(subject)) {
     return subject;
   }
-  const values =
+  const inWords =
     kind === "board_report_draft"
-      ? subject.map((value, place) =>
-          place === subject.length - 1 ? monthInWords(value) : value,
-        )
-      : subject;
+      ? monthInWords
+      : kind === "photograph_reading"
+        ? dayInWords
+        : null;
+  const values =
+    inWords === null
+      ? subject
+      : subject.map((value, place) =>
+          place === subject.length - 1 ? inWords(value) : value,
+        );
   return values.join(" · ");
 }
 
@@ -158,6 +183,29 @@ function StateSign({ state }: { state: RunStepState }) {
   );
 }
 
+/** What became of a step's proposal: that it waits, or how it was decided,
+ * with the label of the staff member who decided, the name where one is
+ * set, written as it came, and the day: the UTC day the server sends,
+ * written as it is sent. */
+function decisionText(step: Step, label: unknown, day: unknown): string {
+  if (step.state === "waiting") {
+    return RUN_STEP.waiting.text;
+  }
+  const decided = step.state === "done" ? "Approved" : "Rejected";
+  return label === undefined
+    ? decided
+    : `${decided} by ${label} on ${dayInWords(String(day))}`;
+}
+
+/** A kind of rule by the name every page has for it, and a kind this page
+ * does not know as it came. */
+function kindName(kind: unknown): string {
+  const name = String(kind);
+  return Object.hasOwn(RULE_KIND, name)
+    ? RULE_KIND[name as keyof typeof RULE_KIND].name
+    : name;
+}
+
 /** What a step established, in words. A result is null, one value, or
  * values in the order fixed for the step's task. */
 function resultText(step: Step): string {
@@ -179,17 +227,33 @@ function resultText(step: Step): string {
     case "propose_bill":
     case "propose_answers":
     case "propose_packet": {
-      if (step.state === "waiting") {
-        return RUN_STEP.waiting.text;
-      }
-      const decided = step.state === "done" ? "Approved" : "Rejected";
-      // The label of the staff member who decided, the name where one is
-      // set, written as it came, and the day: the UTC day the server sends,
-      // written as it is sent.
+      // Who decided, and the day.
       const [label, day] = values;
-      return label === undefined
-        ? decided
-        : `${decided} by ${label} on ${dayInWords(String(day))}`;
+      return decisionText(step, label, day);
+    }
+    case "read_photograph": {
+      // A reading that handed its photograph to a person holds the stored
+      // reason, as text, and for a number that is not the home's the
+      // digits it read, after the reason. One that proposed holds the
+      // kinds it found, in the order of the kinds.
+      if (step.state !== "flagged") {
+        return values.map(kindName).join(" · ");
+      }
+      if (!Array.isArray(result)) {
+        return typeof result === "string" ? result : "";
+      }
+      const [reason, digits] = values;
+      const number = `${NUMBER_READ} ${digits}`;
+      return reason === "" ? number : `${reason} · ${number}`;
+    }
+    case "propose_finding": {
+      // The finding's kind, alone while its proposal waits, and after it
+      // who decided and the day once a person has.
+      const [kind, label, day] = Array.isArray(result) ? result : [result];
+      const became = decisionText(step, label, day);
+      return kind === null || kind === undefined
+        ? became
+        : `${kindName(kind)} · ${became}`;
     }
     case "record_by_hand":
     case "set_email_aside": {
@@ -287,7 +351,43 @@ function TriggerBox({ trigger }: { trigger: Trigger }) {
           </p>
         </div>
       );
+    case "inspection_photograph":
+      // The photograph is the link, named by its home and its round's day,
+      // and opens in its round, at the address Work gives a proposed
+      // finding. The association is text.
+      return (
+        <div className="run-trigger">
+          <p className="run-trigger-title">A photograph was added to a round</p>
+          <p className="run-trigger-subject">
+            {trigger.association.name}
+            {" · "}
+            <Link
+              to={roundAddress(trigger.association.id, trigger.round_id, {
+                photograph: trigger.photograph_id,
+              })}
+            >
+              {trigger.unit.label}
+              {" · "}
+              {dayInWords(trigger.walked_on)}
+            </Link>
+          </p>
+        </div>
+      );
   }
+}
+
+/**
+ * Each step of a run with a key of its own: its task, followed by how many
+ * steps before it had that task. A task is in a run once, but for a
+ * reading that proposed several findings, each a step of the one task.
+ */
+function keyedSteps(steps: Step[]): { key: string; step: Step }[] {
+  const seen = new Map<string, number>();
+  return steps.map((step) => {
+    const before = seen.get(step.task) ?? 0;
+    seen.set(step.task, before + 1);
+    return { key: `${step.task}|${before}`, step };
+  });
 }
 
 /**
@@ -350,13 +450,12 @@ function RunView({ runId }: { runId: string }) {
             </tr>
           </thead>
           <tbody>
-            {steps.map((step) => {
+            {keyedSteps(steps).map(({ key, step }) => {
               // The step's state names its row, its sign and its word, and
               // the style sheet gives the row's result the state's tint.
               const state = stateOf(step);
               return (
-                // A task is in a run once.
-                <tr key={step.task} className={`step ${state}`}>
+                <tr key={key} className={`step ${state}`}>
                   <th scope="row" className="row-heading step-task">
                     <StateSign state={state} />
                     <span className="visually-hidden">
@@ -449,7 +548,139 @@ export const RECORD_WORDS: Record<RecordKind, { line: string; note?: string }> =
       line: "Works out the steps that close a month and proposes each one. It is code and calls no model. An accountant or an admin approves the steps.",
       note: "The first three rows count steps, and the close of one month is several steps. The last row counts months.",
     },
+    photograph_reading: {
+      line: "Reads the photographs of a round and proposes a finding where it sees one, or hands the photograph to a person. Code proposes closing a violation where its later readings found nothing of that kind. A person approves or rejects each proposal.",
+    },
   };
+
+/** One row of a card: its label, its count, and whether it counts a part
+ * of what a row above it counts, and so stands set in. */
+type CountRow = {
+  key: string;
+  label: string;
+  count: number | null | undefined;
+  part: boolean;
+};
+
+/** The sum of counts, or null where the record cannot establish one of
+ * them: a total is then not shown, as a count is not. */
+function totalOf(counts: (number | null | undefined)[]): number | null {
+  let total = 0;
+  for (const count of counts) {
+    if (count === null || count === undefined) {
+      return null;
+    }
+    total += count;
+  }
+  return total;
+}
+
+/** What became of the proposals of one sort, set in under their total:
+ * what waits, what was approved and what was rejected, in the words every
+ * card has for them. */
+function decidedRows(
+  sort: string,
+  waiting: number | null | undefined,
+  asProposed: number | null | undefined,
+  rejected: number | null | undefined,
+): CountRow[] {
+  return [
+    {
+      key: `${sort}_waiting`,
+      label: AGENT_RECORD.waiting,
+      count: waiting,
+      part: true,
+    },
+    {
+      key: `${sort}_as_proposed`,
+      label: AGENT_RECORD.as_proposed,
+      count: asProposed,
+      part: true,
+    },
+    {
+      key: `${sort}_rejected`,
+      label: AGENT_RECORD.rejected,
+      count: rejected,
+      part: true,
+    },
+  ];
+}
+
+/**
+ * The rows of the Inspection agent's card
+ * (docs/specs/m4-7-2-photograph-reading.md): the photographs it read, and
+ * of them those on which it found nothing and those it handed to a person;
+ * the findings it proposed, and the closings, each with what became of
+ * them. The record has a name for each count but the two totals of what
+ * was proposed, which are the three counts under them added: whole
+ * numbers, and nothing is divided.
+ */
+function inspectionRows(record: AgentRecord): CountRow[] {
+  const findings = [record.waiting, record.as_proposed, record.rejected];
+  const closings = [
+    record.closings_waiting,
+    record.closings_as_proposed,
+    record.closings_rejected,
+  ];
+  return [
+    {
+      key: "read",
+      label: INSPECTION_RECORD.read,
+      count: record.read,
+      part: false,
+    },
+    {
+      key: "nothing_found",
+      label: INSPECTION_RECORD.nothing_found,
+      count: record.nothing_found,
+      part: true,
+    },
+    {
+      key: "needs_person",
+      label: INSPECTION_RECORD.needs_person,
+      count: record.needs_person,
+      part: true,
+    },
+    {
+      key: "findings",
+      label: INSPECTION_RECORD.findings,
+      count: totalOf(findings),
+      part: false,
+    },
+    ...decidedRows(
+      "findings",
+      record.waiting,
+      record.as_proposed,
+      record.rejected,
+    ),
+    {
+      key: "closings",
+      label: INSPECTION_RECORD.closings,
+      count: totalOf(closings),
+      part: false,
+    },
+    ...decidedRows(
+      "closings",
+      record.closings_waiting,
+      record.closings_as_proposed,
+      record.closings_rejected,
+    ),
+  ];
+}
+
+/** The rows of a card, in the order the card shows them: the Inspection
+ * agent's own, and for every other agent the seven counts of a card. */
+function rowsOf(record: AgentRecord): CountRow[] {
+  if (record.kind === "photograph_reading") {
+    return inspectionRows(record);
+  }
+  return COUNTS.map((name) => ({
+    key: name,
+    label: AGENT_RECORD[name],
+    count: record[name],
+    part: PART_OF_STOPPED.includes(name),
+  }));
+}
 
 /**
  * One agent's card: its name, its line, and its counts, each a label and a
@@ -470,21 +701,16 @@ function AgentCard({ record }: { record: AgentRecord }) {
       </h3>
       {words !== undefined && <p className="agent-card-line">{words.line}</p>}
       <dl className="agent-counts">
-        {COUNTS.map((name) => {
-          const count = record[name];
+        {rowsOf(record).map(({ key, label, count, part }) => {
           if (count === null || count === undefined) {
             return null;
           }
           return (
             <div
-              key={name}
-              className={
-                PART_OF_STOPPED.includes(name)
-                  ? "agent-count part"
-                  : "agent-count"
-              }
+              key={key}
+              className={part ? "agent-count part" : "agent-count"}
             >
-              <dt>{AGENT_RECORD[name]}</dt>
+              <dt>{label}</dt>
               <dd>{count}</dd>
             </div>
           );

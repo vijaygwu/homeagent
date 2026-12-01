@@ -7,6 +7,14 @@ gives, or None. The three handlers ask them, under the home's lock, and
 the reading that drafts a letter asks `why_no_notice` too, so that a page
 is told what the command would say.
 
+Since the agent reads the photographs
+(docs/specs/m4-7-2-photograph-reading.md) a closing has two refusals
+more. A cure is refused while a proposed finding of its kind waits on a
+later photograph of the home. And a closing the runner proposed from the
+readings of a later round is held, when a person approves it, to what
+that proposal rested on, by `why_no_closing_from_readings`, which the
+runner asks too before it proposes.
+
 Nothing here writes a row or reads a clock. A day is a round's or one a
 person stated.
 """
@@ -25,15 +33,28 @@ from inspections.letter import Home, Quoted, Seen, notice_letter, notice_sha256
 from inspections.models import (
     CURED,
     MAX_LETTER_LENGTH,
+    READ_FINDINGS,
+    READ_NOTHING,
     InspectionFinding,
     InspectionPhotograph,
     InspectionPhotographWithdrawal,
     InspectionRule,
+    PhotographReading,
+    PhotographReadingRule,
     Violation,
     ViolationClosing,
     ViolationNotice,
 )
-from inspections.status import taken_back
+from inspections.status import (
+    CLOSING_COMMAND,
+    FINDING_COMMAND,
+    HeldAgainst,
+    proposals_ever,
+    reading_stands,
+    taken_back,
+    waiting_on,
+    waiting_proposals,
+)
 from tenancy.models import Association, Unit
 
 # --- What the three rules read ---------------------------------------------------
@@ -269,12 +290,29 @@ def standing_rule(violation: Violation) -> InspectionRule | None:
     return standing.standing_rules(violation.association_id).get(violation.kind)
 
 
+def finding_waits_later(violation: Violation, last_seen: datetime.date) -> UUID | None:
+    """The photograph of a violation's home, in a round walked after the
+    day `last_seen`, on which a proposed finding of the violation's kind
+    waits: the latest such photograph, or None where there is none. The
+    command asks it to refuse a cure while such a finding waits, and the
+    violation's reading to say which photograph to decide first."""
+    later = [photograph.id for photograph in later_photographs(violation, last_seen)]
+    waits = waiting_on(later, violation.kind)
+    return waits[0] if waits else None
+
+
 def why_not_to_close(
-    violation: Violation, reason: str, photograph: InspectionPhotograph | None
+    violation: Violation,
+    reason: str,
+    photograph: InspectionPhotograph | None,
+    from_readings: bool = False,
 ) -> str | None:
     """What stops a closing of a violation, or None. `photograph` is the
     one that shows it put right, with its round, and is there exactly when
-    the reason is `cured`."""
+    the reason is `cured`. `from_readings` is the payload's: with it, the
+    closing is one the runner proposed from the readings of the home's
+    later photographs, and it is held, last, to everything that proposal
+    rested on."""
     if closing_of(violation.id) is not None:
         return "already_closed"
     if reason != CURED or photograph is None:
@@ -287,7 +325,12 @@ def why_not_to_close(
     if holds_a_finding(photograph.id, violation.kind):
         return "still_seen"
     last = sightings_of(violation.id)[-1]
-    if photograph.round.walked_on <= last.photograph.round.walked_on:
+    last_seen = last.photograph.round.walked_on
+    # A proposed finding of the kind on a later photograph of the home is
+    # decided first: approved, it is a sighting of this very violation.
+    if finding_waits_later(violation, last_seen) is not None:
+        return "finding_waits"
+    if photograph.round.walked_on <= last_seen:
         return "not_later"
     if violation.kind == TRASH_CONTAINERS:
         rule = standing_rule(violation)
@@ -297,4 +340,107 @@ def why_not_to_close(
             and collected_then(photograph.round.walked_on, rule.pickup_weekday)
         ):
             return "pickup_day"
+    if from_readings and why_no_closing_from_readings(violation, photograph):
+        return "premise_changed"
     return None
+
+
+# --- A closing from the readings -------------------------------------------------
+
+# Why a closing cannot rest on the readings of a round, in the order they
+# are asked. They are names for the runner's totals and for a test, and no
+# page shows one: an approval that meets any of them is refused as
+# `premise_changed`.
+NOT_LATEST_ROUND = "not_latest_round"
+NOT_READ = "not_read"
+RULE_CHANGED = "rule_changed"
+PROPOSED_BEFORE = "proposed_before"
+PICKUP_DAY = "pickup_day"
+
+
+def latest_later_round(
+    violation: Violation, last_seen: datetime.date
+) -> list[InspectionPhotograph]:
+    """The photographs of a violation's home that are not withdrawn, of
+    the latest round walked after the day `last_seen` that holds one, the
+    greatest id first, each with its round; none where no later round
+    holds one."""
+    later = later_photographs(violation, last_seen)
+    return [
+        photograph for photograph in later if photograph.round_id == later[0].round_id
+    ]
+
+
+def why_no_closing_from_readings(
+    violation: Violation, photograph: InspectionPhotograph
+) -> str | None:
+    """What a proposal to close a violation from the readings of a later
+    round rests on, asked again: the first thing that does not hold, or
+    None (docs/specs/m4-7-2-photograph-reading.md, "Commands").
+
+    It rests on four things. The photograph's round is still the latest
+    round, walked after the round of the violation's last sighting, that
+    holds a photograph of the home that is not withdrawn. Every such
+    photograph of the home in that round has a reading that read it,
+    `read_nothing` or `read_findings`, and that was held against the rule
+    line of the violation's kind that stands and is in force, and against
+    its words as they stand. None of them has ever had a proposal of a
+    finding of that kind, whatever became of it. And for trash containers
+    the round was walked neither on the pickup weekday of that line nor on
+    the day before it.
+
+    It does not ask whether a closing of the violation waits or was
+    proposed from the photograph before: at an approval the proposal
+    itself waits and its row is there. `propose_closings` asks this and,
+    beside it, that. The photograph comes with its round."""
+    last = sightings_of(violation.id)[-1]
+    of_round = latest_later_round(violation, last.photograph.round.walked_on)
+    if not of_round or photograph.round_id != of_round[0].round_id:
+        return NOT_LATEST_ROUND
+    in_force = standing.lines_in_force(violation.association_id)
+    readings = {
+        reading.photograph_id: reading
+        for reading in PhotographReading.objects.filter(
+            photograph_id__in=[one.id for one in of_round]
+        )
+    }
+    held: dict[UUID, dict[str, HeldAgainst]] = {}
+    for row in PhotographReadingRule.objects.filter(
+        reading_id__in=[reading.id for reading in readings.values()]
+    ):
+        held.setdefault(row.reading_id, {})[row.kind] = HeldAgainst(
+            kind=row.kind, rule_id=row.rule_id, text_sha256=row.text_sha256
+        )
+    for one in of_round:
+        reading = readings.get(one.id)
+        if reading is None or reading.disposition not in (READ_NOTHING, READ_FINDINGS):
+            return NOT_READ
+        if not reading_stands(held.get(reading.id, {}), in_force, violation.kind):
+            return RULE_CHANGED
+    for one in of_round:
+        if proposals_ever(one.id, violation.kind):
+            return PROPOSED_BEFORE
+    if violation.kind == TRASH_CONTAINERS:
+        # Every reading stands against the line in force, so there is one.
+        pickup = in_force[TRASH_CONTAINERS].rule.pickup_weekday
+        if pickup is not None and collected_then(of_round[0].round.walked_on, pickup):
+            return PICKUP_DAY
+    return None
+
+
+# --- A photograph in use ---------------------------------------------------------
+
+
+def photograph_in_use(photograph_id: UUID) -> bool:
+    """Whether something keeps a photograph from being withdrawn: it holds
+    a finding, taken back or not; a notice or a closing names it; or a
+    proposal that names it waits, of a finding on it or of a closing from
+    it, which would otherwise wait for good on a photograph nobody can
+    open. The command and the photograph's reading both ask here."""
+    return (
+        InspectionFinding.objects.filter(photograph_id=photograph_id).exists()
+        or ViolationNotice.objects.filter(photograph_id=photograph_id).exists()
+        or ViolationClosing.objects.filter(photograph_id=photograph_id).exists()
+        or bool(waiting_proposals(FINDING_COMMAND, photograph_id=photograph_id))
+        or bool(waiting_proposals(CLOSING_COMMAND, photograph_id=photograph_id))
+    )

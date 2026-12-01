@@ -4,6 +4,8 @@
 // ended is read from its answer.
 import { expect, test } from "vitest";
 import {
+  canOnlyBeRejected,
+  NO_LONGER,
   NOT_ALLOWED,
   NOT_KNOWN,
   NOT_SAVED,
@@ -29,9 +31,12 @@ const TABLE: [string, string][] = [
   ["uploads_off", "Photographs cannot be added or withdrawn on this copy."],
   ["wrong_association", "That does not belong to this association."],
   ["no_such_section", "That document has no such section."],
+  // The words the reading of the photographs gave the code
+  // (docs/specs/m4-7-2-photograph-reading.md, "Commands"): a proposal
+  // that waits keeps its photograph too.
   [
     "in_use",
-    "This photograph holds a finding or is named by a notice or a closing, and stays.",
+    "This photograph holds a finding, is named by a notice or a closing, or has a proposal waiting, and stays.",
   ],
   ["already_withdrawn", "This photograph was withdrawn."],
   ["withdrawn", "This photograph was withdrawn."],
@@ -67,6 +72,17 @@ const TABLE: [string, string][] = [
     "pickup_day",
     "That photograph was taken on the pickup day or the day before it, when containers may stand out.",
   ],
+  // The four codes that came with the reading of the photographs
+  // (docs/specs/m4-7-2-photograph-reading.md). The first two have the
+  // spec's words; the words of a photograph that was marked already and of
+  // a proposal that somebody decided meanwhile are this part's.
+  [
+    "finding_waits",
+    "A proposed finding of this kind waits on a later photograph. Decide it first.",
+  ],
+  ["premise_changed", "What this proposal rested on has changed. Reject it."],
+  ["already_looked_at", "This photograph was marked as looked at already."],
+  ["proposal_not_pending", "This proposal was decided already."],
 ];
 
 // protects=M4-7-1 criterion 21: every code of the spec's table of refusals shows its words, in whichever form the command was sent from: a person is told why nothing was done, in the spec's own sentence, and never by a code;
@@ -74,9 +90,9 @@ const TABLE: [string, string][] = [
 // no_claim=the words are held to the spec's as written out here; that each form shows what this gives is the forms' own tests'. The server decides which code a call ends with.
 test("the table of refusals is the spec's, code by code", () => {
   expect(Object.entries(REFUSALS)).toEqual(TABLE);
-  expect(TABLE).toHaveLength(25);
-  // Twenty-five codes say twenty-three things: two pairs share a line.
-  expect(new Set(TABLE.map(([, words]) => words)).size).toBe(23);
+  expect(TABLE).toHaveLength(29);
+  // Twenty-nine codes say twenty-seven things: two pairs share a line.
+  expect(new Set(TABLE.map(([, words]) => words)).size).toBe(27);
 
   for (const [code, words] of TABLE) {
     // A refused call is a 409, and the words are the table's.
@@ -133,6 +149,43 @@ test("the table of refusals is the spec's, code by code", () => {
   expect(NOT_KNOWN).toBe(
     "The result is not known. The page has been read again.",
   );
+});
+
+// protects=M4-7-2 criterion 15, "a refused approval shows its words and Reject", and the spec's "A refused approval": a proposal whose own command refuses at the approval stays pending and can only be rejected, and the page says so in the spec's sentence; an approval that was refused for another reason says nothing of the kind: a role that may not act, a proposal somebody decided meanwhile, a key that was used for another call, an answer with no code, and a call that failed on the server, after which the proposal may well be carried out;
+// fails_when=the sentence is worded otherwise by a letter, a refusal of the proposal's own command, of whatever code, is not read as one, or a 403, `proposal_not_pending`, `key_reuse_mismatch`, a refusal with no code or a 500 is;
+// no_claim=the rule alone; that the two buttons of a proposal ask it, and what they then draw, is held where they are drawn, in `PhotographReading.test.tsx` and `ProposedClosing.test.tsx`. Which code a refused approval ends with is the server's.
+test("a refused approval is the proposal's own command's refusal by its status and its code, and its sentence is the spec's", () => {
+  expect(NO_LONGER).toBe(
+    "This proposal can no longer be carried out. Reject it.",
+  );
+  // The command the proposal holds refused: a conflict with what is
+  // stored now, a stored payload that is no longer valid, or a row it
+  // names that is gone.
+  for (const refused of [
+    { status: 409, code: "still_seen" },
+    { status: 409, code: "finding_waits" },
+    { status: 409, code: "premise_changed" },
+    { status: 409, code: "already_recorded" },
+    { status: 409, code: "no_rule" },
+    { status: 409, code: "withdrawn" },
+    { status: 409, code: "something_new" },
+    { status: 422, code: "validation_error" },
+    { status: 404, code: "not_found" },
+  ]) {
+    expect(canOnlyBeRejected(refused), JSON.stringify(refused)).toBe(true);
+  }
+  for (const refused of [
+    { status: 403, code: "forbidden" },
+    { status: 403, code: "still_seen" },
+    { status: 409, code: "proposal_not_pending" },
+    { status: 409, code: "key_reuse_mismatch" },
+    { status: 409, code: undefined },
+    { status: 422, code: undefined },
+    { status: 500, code: "internal_error" },
+    { status: 502, code: "still_seen" },
+  ]) {
+    expect(canOnlyBeRejected(refused), JSON.stringify(refused)).toBe(false);
+  }
 });
 
 /** A request as `api.POST` answers one. */

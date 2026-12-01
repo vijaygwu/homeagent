@@ -313,6 +313,16 @@ REPORTS_SEED_OFFSET = 6_000_003
 # that offset to the last line of this file.
 INSPECTIONS_SEED_OFFSET = 8_000_003
 
+# The golden file of the agent that reads the photographs
+# (world/inspection_cases.py). Every draw there comes from a tenth stream,
+# random.Random(seed + INSPECTION_CASES_SEED_OFFSET), so that no draw of
+# the first nine streams moves, and world.json, events.jsonl, the three
+# older golden sets, the governing documents, the vendors' records and the
+# world's inspections stay what they were. It stands above the eighth
+# stream's offset too, as the ninth does: a test of the vendors' records
+# holds that offset to the last line of this file.
+INSPECTION_CASES_SEED_OFFSET = 9_000_003
+
 # What is on file for every vendor: a tax form, insurance certificates and
 # licenses (world/vendor_records.py). Every draw there comes from an eighth
 # stream, random.Random(seed + VENDOR_RECORDS_SEED_OFFSET), so that no draw

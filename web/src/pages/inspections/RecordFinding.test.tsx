@@ -65,7 +65,7 @@ beforeEach(() => {
 
 type Body = components["schemas"]["Command_record_inspection_finding_Body"];
 
-const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs?state=no_finding&limit=50`;
+const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs?state=unfinished&limit=50`;
 const PHOTOGRAPH = `GET /api/inspection-photographs/${PHOTOGRAPH_0043}`;
 const RECORD = "POST /api/commands/record_inspection_finding";
 const UNDER = `/associations/${ASSOCIATION_ID}`;

@@ -428,12 +428,46 @@
             ],
             "title": "Changed"
           },
+          "closings_as_proposed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closings As Proposed"
+          },
+          "closings_rejected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closings Rejected"
+          },
+          "closings_waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closings Waiting"
+          },
           "kind": {
             "enum": [
               "invoice_coding",
               "questionnaire_draft",
               "board_report_draft",
-              "close_preparation"
+              "close_preparation",
+              "photograph_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -445,6 +479,28 @@
           "needs_person": {
             "title": "Needs Person",
             "type": "integer"
+          },
+          "nothing_found": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nothing Found"
+          },
+          "read": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read"
           },
           "rejected": {
             "title": "Rejected",
@@ -486,7 +542,12 @@
           "rejected",
           "needs_person",
           "then_by_hand",
-          "then_set_aside"
+          "then_set_aside",
+          "read",
+          "nothing_found",
+          "closings_waiting",
+          "closings_as_proposed",
+          "closings_rejected"
         ],
         "title": "AgentRecordOut",
         "type": "object"
@@ -527,7 +588,8 @@
             "enum": [
               "invoice_coding",
               "questionnaire_draft",
-              "board_report_draft"
+              "board_report_draft",
+              "photograph_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -546,7 +608,11 @@
               "finalized",
               "pending",
               "recorded_by_hand",
-              "set_aside"
+              "set_aside",
+              "finding_proposed",
+              "finding_recorded",
+              "nothing_found",
+              "not_read"
             ],
             "title": "Outcome",
             "type": "string"
@@ -577,6 +643,7 @@
             "discriminator": {
               "mapping": {
                 "closed_month": "#/components/schemas/RunMonthTriggerOut",
+                "inspection_photograph": "#/components/schemas/RunPhotographTriggerOut",
                 "invoice_email": "#/components/schemas/RunEmailTriggerOut",
                 "lender_questionnaire": "#/components/schemas/RunQuestionnaireTriggerOut"
               },
@@ -591,6 +658,9 @@
               },
               {
                 "$ref": "#/components/schemas/RunMonthTriggerOut"
+              },
+              {
+                "$ref": "#/components/schemas/RunPhotographTriggerOut"
               }
             ],
             "title": "Trigger"
@@ -665,7 +735,8 @@
             "enum": [
               "invoice_coding",
               "questionnaire_draft",
-              "board_report_draft"
+              "board_report_draft",
+              "photograph_reading"
             ],
             "title": "Kind",
             "type": "string"
@@ -680,7 +751,11 @@
               "finalized",
               "pending",
               "recorded_by_hand",
-              "set_aside"
+              "set_aside",
+              "finding_proposed",
+              "finding_recorded",
+              "nothing_found",
+              "not_read"
             ],
             "title": "Outcome",
             "type": "string"
@@ -2496,7 +2571,8 @@
                 "bank_to_reconcile",
                 "month_to_close",
                 "packet_to_make",
-                "violation_to_notice"
+                "violation_to_notice",
+                "photograph_to_look_at"
               ]
             },
             "title": "Kinds",
@@ -2566,7 +2642,8 @@
                 "bank_to_reconcile",
                 "month_to_close",
                 "packet_to_make",
-                "violation_to_notice"
+                "violation_to_notice",
+                "photograph_to_look_at"
               ]
             },
             "title": "Totals",
@@ -3796,6 +3873,11 @@
       "CloseViolationPayload": {
         "additionalProperties": false,
         "properties": {
+          "from_readings": {
+            "default": false,
+            "title": "From Readings",
+            "type": "boolean"
+          },
           "note": {
             "default": "",
             "maxLength": 300,
@@ -4719,6 +4801,49 @@
         "title": "Command_log_close_preparation_Response",
         "type": "object"
       },
+      "Command_log_closing_proposal_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogClosingProposalPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_closing_proposal_Body",
+        "type": "object"
+      },
+      "Command_log_closing_proposal_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogClosingProposalResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_closing_proposal_Response",
+        "type": "object"
+      },
       "Command_log_invoice_coding_Body": {
         "properties": {
           "idempotency_key": {
@@ -4760,6 +4885,49 @@
           "result"
         ],
         "title": "Command_log_invoice_coding_Response",
+        "type": "object"
+      },
+      "Command_log_photograph_reading_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/LogPhotographReadingPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_log_photograph_reading_Body",
+        "type": "object"
+      },
+      "Command_log_photograph_reading_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LogPhotographReadingResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_log_photograph_reading_Response",
         "type": "object"
       },
       "Command_log_questionnaire_draft_Body": {
@@ -5749,6 +5917,49 @@
           "result"
         ],
         "title": "Command_record_packet_ratified_Response",
+        "type": "object"
+      },
+      "Command_record_photograph_looked_at_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RecordPhotographLookedAtPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_record_photograph_looked_at_Body",
+        "type": "object"
+      },
+      "Command_record_photograph_looked_at_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RecordPhotographLookedAtResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_record_photograph_looked_at_Response",
         "type": "object"
       },
       "Command_record_vendor_bill_due_day_Body": {
@@ -8160,6 +8371,16 @@
             "title": "Id",
             "type": "string"
           },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotographLookOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "may_withdraw": {
             "title": "May Withdraw",
             "type": "boolean"
@@ -8171,6 +8392,30 @@
             "title": "Open Violations",
             "type": "array"
           },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedFindingOut"
+            },
+            "title": "Proposals",
+            "type": "array"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotographReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedFindingOut"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
           "round": {
             "$ref": "#/components/schemas/InspectionRoundRefOut"
           },
@@ -8180,6 +8425,17 @@
             },
             "title": "Rules",
             "type": "array"
+          },
+          "state": {
+            "enum": [
+              "finding_proposed",
+              "finding_recorded",
+              "needs_person",
+              "nothing_found",
+              "not_read"
+            ],
+            "title": "State",
+            "type": "string"
           },
           "unit": {
             "$ref": "#/components/schemas/InspectionHomeOut"
@@ -8198,6 +8454,11 @@
           "byte_count",
           "added_by",
           "added_at",
+          "state",
+          "reading",
+          "proposals",
+          "rejected",
+          "look",
           "findings",
           "rules",
           "open_violations",
@@ -9437,6 +9698,53 @@
         "title": "LogClosePreparationResult",
         "type": "object"
       },
+      "LogClosingProposalPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "violation_id": {
+            "format": "uuid",
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "violation_id",
+          "photograph_id",
+          "agent_id",
+          "proposal_id"
+        ],
+        "title": "LogClosingProposalPayload",
+        "type": "object"
+      },
+      "LogClosingProposalResult": {
+        "properties": {
+          "closing_proposal_id": {
+            "format": "uuid",
+            "title": "Closing Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closing_proposal_id"
+        ],
+        "title": "LogClosingProposalResult",
+        "type": "object"
+      },
       "LogInvoiceCodingPayload": {
         "additionalProperties": false,
         "properties": {
@@ -9560,6 +9868,162 @@
           "coding_id"
         ],
         "title": "LogInvoiceCodingResult",
+        "type": "object"
+      },
+      "LogPhotographReadingPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "cache_read_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "disposition": {
+            "enum": [
+              "read_nothing",
+              "read_findings",
+              "declined",
+              "no_number",
+              "wrong_number",
+              "invalid_answer",
+              "refused",
+              "truncated",
+              "unparsed",
+              "too_large",
+              "rejected_picture",
+              "blocked"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "input_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "number_seen": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Seen"
+          },
+          "outcome": {
+            "enum": [
+              "nothing_found",
+              "proposed",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          },
+          "prompt_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingProposalPayload"
+            },
+            "maxItems": 3,
+            "title": "Proposals",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingRulePayload"
+            },
+            "maxItems": 3,
+            "title": "Rules",
+            "type": "array"
+          },
+          "rules_sent": {
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Rules Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photograph_id",
+          "agent_id",
+          "outcome",
+          "disposition",
+          "rules_sent",
+          "model",
+          "prompt_version",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "rules",
+          "proposals"
+        ],
+        "title": "LogPhotographReadingPayload",
+        "type": "object"
+      },
+      "LogPhotographReadingResult": {
+        "properties": {
+          "reading_id": {
+            "format": "uuid",
+            "title": "Reading Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reading_id"
+        ],
+        "title": "LogPhotographReadingResult",
         "type": "object"
       },
       "LogQuestionnaireDraftPayload": {
@@ -10031,6 +10495,30 @@
           "unmatched"
         ],
         "title": "MatchBankStatementResult",
+        "type": "object"
+      },
+      "NotReadAgainstOut": {
+        "description": "A kind in force and how many of a round's photographs have a\nreading that read them, nothing found or proposed, and was not held\nagainst that kind's rule line and words as they stand.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "photographs": {
+            "title": "Photographs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "photographs"
+        ],
+        "title": "NotReadAgainstOut",
         "type": "object"
       },
       "NoticeDraftOut": {
@@ -11155,19 +11643,34 @@
             "title": "All",
             "type": "integer"
           },
+          "finding_proposed": {
+            "title": "Finding Proposed",
+            "type": "integer"
+          },
           "finding_recorded": {
             "title": "Finding Recorded",
             "type": "integer"
           },
-          "no_finding": {
-            "title": "No Finding",
+          "needs_person": {
+            "title": "Needs Person",
+            "type": "integer"
+          },
+          "not_read": {
+            "title": "Not Read",
+            "type": "integer"
+          },
+          "nothing_found": {
+            "title": "Nothing Found",
             "type": "integer"
           }
         },
         "required": [
           "all",
+          "finding_proposed",
           "finding_recorded",
-          "no_finding"
+          "needs_person",
+          "nothing_found",
+          "not_read"
         ],
         "title": "PhotographCountsOut",
         "type": "object"
@@ -11222,6 +11725,30 @@
         "title": "PhotographFindingOut",
         "type": "object"
       },
+      "PhotographLookOut": {
+        "description": "A person's word that they looked at the photograph.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "note"
+        ],
+        "title": "PhotographLookOut",
+        "type": "object"
+      },
       "PhotographOpenViolationOut": {
         "properties": {
           "first_seen": {
@@ -11261,6 +11788,99 @@
           "first_seen"
         ],
         "title": "PhotographOpenViolationOut",
+        "type": "object"
+      },
+      "PhotographReadingOut": {
+        "description": "What the agent made of a photograph: the agent's record that it\nlooked, kept apart from any person's word.",
+        "properties": {
+          "disposition": {
+            "enum": [
+              "read_nothing",
+              "read_findings",
+              "declined",
+              "no_number",
+              "wrong_number",
+              "invalid_answer",
+              "refused",
+              "truncated",
+              "unparsed",
+              "too_large",
+              "rejected_picture",
+              "blocked"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "number_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Seen"
+          },
+          "outcome": {
+            "enum": [
+              "nothing_found",
+              "proposed",
+              "needs_person"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "read_at": {
+            "title": "Read At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recorded_after": {
+            "items": {
+              "enum": [
+                "lawn",
+                "trash_containers",
+                "vehicles"
+              ],
+              "type": "string"
+            },
+            "title": "Recorded After",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "disposition",
+          "outcome",
+          "reason",
+          "number_seen",
+          "model",
+          "read_at",
+          "rules",
+          "recorded_after"
+        ],
+        "title": "PhotographReadingOut",
         "type": "object"
       },
       "PortalAssociationRef": {
@@ -11712,6 +12332,101 @@
           "name"
         ],
         "title": "ProposedByOut",
+        "type": "object"
+      },
+      "ProposedClosingOut": {
+        "description": "A proposal to close the violation that waits. One that holds\n`from_readings` is the runner's: it rests on the readings of the\nhome's later photographs, and an approval is held to what it rested\non.",
+        "properties": {
+          "from_readings": {
+            "title": "From Readings",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "photograph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionPictureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "proposed_at": {
+            "title": "Proposed At",
+            "type": "string"
+          },
+          "proposed_by": {
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "cured",
+              "withdrawn"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "from_readings",
+          "reason",
+          "note",
+          "photograph",
+          "proposed_by",
+          "proposed_at"
+        ],
+        "title": "ProposedClosingOut",
+        "type": "object"
+      },
+      "ProposedFindingOut": {
+        "description": "A proposal of a finding on the photograph that waits, whoever made\nit: what a person approves or rejects beside the picture.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "proposed_at": {
+            "title": "Proposed At",
+            "type": "string"
+          },
+          "proposed_by": {
+            "title": "Proposed By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "kind",
+          "observation",
+          "proposed_by",
+          "proposed_at"
+        ],
+        "title": "ProposedFindingOut",
         "type": "object"
       },
       "QuestionnaireContactOut": {
@@ -12269,6 +12984,93 @@
           }
         },
         "title": "QueueParams",
+        "type": "object"
+      },
+      "ReadingProposalPayload": {
+        "additionalProperties": false,
+        "description": "One finding the reading led to.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "proposal_id"
+        ],
+        "title": "ReadingProposalPayload",
+        "type": "object"
+      },
+      "ReadingRuleOut": {
+        "description": "One kind a reading was held against: the number of the section the\nline it was held against cites, and whether that line and its words\nare the ones that stand and are in force when the reading is read.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "section_number": {
+            "title": "Section Number",
+            "type": "string"
+          },
+          "stands": {
+            "title": "Stands",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "section_number",
+          "stands"
+        ],
+        "title": "ReadingRuleOut",
+        "type": "object"
+      },
+      "ReadingRulePayload": {
+        "additionalProperties": false,
+        "description": "One rule line the reading was held against.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rule_id": {
+            "format": "uuid",
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "rule_id",
+          "text_sha256"
+        ],
+        "title": "ReadingRulePayload",
         "type": "object"
       },
       "ReceivablesAgingOut": {
@@ -13275,6 +14077,41 @@
         "title": "RecordPacketRatifiedResult",
         "type": "object"
       },
+      "RecordPhotographLookedAtPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photograph_id"
+        ],
+        "title": "RecordPhotographLookedAtPayload",
+        "type": "object"
+      },
+      "RecordPhotographLookedAtResult": {
+        "properties": {
+          "look_id": {
+            "format": "uuid",
+            "title": "Look Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "look_id"
+        ],
+        "title": "RecordPhotographLookedAtResult",
+        "type": "object"
+      },
       "RecordVendorBillDueDayPayload": {
         "additionalProperties": false,
         "properties": {
@@ -13587,6 +14424,35 @@
           "status"
         ],
         "title": "RejectProposalResult",
+        "type": "object"
+      },
+      "RejectedFindingOut": {
+        "description": "A proposal of a finding on the photograph that a person rejected.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "lawn",
+              "trash_containers",
+              "vehicles"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "rejected_at": {
+            "title": "Rejected At",
+            "type": "string"
+          },
+          "rejected_by": {
+            "title": "Rejected By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "rejected_by",
+          "rejected_at"
+        ],
+        "title": "RejectedFindingOut",
         "type": "object"
       },
       "ReplacedByOut": {
@@ -13962,10 +14828,27 @@
             "title": "Id",
             "type": "string"
           },
+          "looked_at": {
+            "title": "Looked At",
+            "type": "boolean"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoundReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "enum": [
+              "finding_proposed",
               "finding_recorded",
-              "no_finding"
+              "needs_person",
+              "nothing_found",
+              "not_read"
             ],
             "title": "State",
             "type": "string"
@@ -13978,7 +14861,9 @@
           "id",
           "unit",
           "state",
-          "findings"
+          "findings",
+          "reading",
+          "looked_at"
         ],
         "title": "RoundPhotographOut",
         "type": "object"
@@ -14006,6 +14891,13 @@
             ],
             "title": "Next Cursor"
           },
+          "not_read_against": {
+            "items": {
+              "$ref": "#/components/schemas/NotReadAgainstOut"
+            },
+            "title": "Not Read Against",
+            "type": "array"
+          },
           "round": {
             "$ref": "#/components/schemas/InspectionRoundRefOut"
           }
@@ -14013,6 +14905,7 @@
         "required": [
           "round",
           "counts",
+          "not_read_against",
           "items",
           "next_cursor"
         ],
@@ -14043,8 +14936,13 @@
             "anyOf": [
               {
                 "enum": [
+                  "unfinished",
+                  "needs_person",
+                  "finding_proposed",
+                  "not_read",
+                  "nothing_found",
                   "finding_recorded",
-                  "no_finding"
+                  "all"
                 ],
                 "type": "string"
               },
@@ -14056,6 +14954,58 @@
           }
         },
         "title": "RoundPhotographsParams",
+        "type": "object"
+      },
+      "RoundReadingOut": {
+        "description": "What the agent made of a photograph, as a list shows it: how the\nreading ended and, where it handed the photograph to a person, the\nstored reason and the digits it read.",
+        "properties": {
+          "disposition": {
+            "enum": [
+              "read_nothing",
+              "read_findings",
+              "declined",
+              "no_number",
+              "wrong_number",
+              "invalid_answer",
+              "refused",
+              "truncated",
+              "unparsed",
+              "too_large",
+              "rejected_picture",
+              "blocked"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "number_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Seen"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "disposition",
+          "reason",
+          "number_seen"
+        ],
+        "title": "RoundReadingOut",
         "type": "object"
       },
       "RunAgentOut": {
@@ -14137,6 +15087,47 @@
           "period"
         ],
         "title": "RunMonthTriggerOut",
+        "type": "object"
+      },
+      "RunPhotographTriggerOut": {
+        "description": "What set a photograph's reading off: a photograph of one home,\ntaken in one round. It holds what the photograph's own address needs:\nthe association, the round and the photograph.",
+        "properties": {
+          "association": {
+            "$ref": "#/components/schemas/AssociationRef"
+          },
+          "kind": {
+            "const": "inspection_photograph",
+            "title": "Kind",
+            "type": "string"
+          },
+          "photograph_id": {
+            "format": "uuid",
+            "title": "Photograph Id",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/QuestionnaireUnitOut"
+          },
+          "walked_on": {
+            "format": "date",
+            "title": "Walked On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "association",
+          "unit",
+          "walked_on",
+          "round_id",
+          "photograph_id"
+        ],
+        "title": "RunPhotographTriggerOut",
         "type": "object"
       },
       "RunQuestionnaireTriggerOut": {
@@ -14230,7 +15221,9 @@
               "finalize_answers",
               "write_report",
               "propose_packet",
-              "draft_report"
+              "draft_report",
+              "read_photograph",
+              "propose_finding"
             ],
             "title": "Task",
             "type": "string"
@@ -15132,6 +16125,18 @@
             ],
             "title": "Period"
           },
+          "photograph_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photograph Id"
+          },
           "questionnaire_id": {
             "anyOf": [
               {
@@ -15144,13 +16149,26 @@
             ],
             "title": "Questionnaire Id"
           },
+          "round_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
           "status": {
             "anyOf": [
               {
                 "enum": [
                   "open",
                   "approved",
-                  "to_notice"
+                  "to_notice",
+                  "needs_person"
                 ],
                 "type": "string"
               },
@@ -15159,6 +16177,18 @@
               }
             ],
             "title": "Status"
+          },
+          "violation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violation Id"
           }
         },
         "required": [
@@ -15168,7 +16198,10 @@
           "bank_account_id",
           "status",
           "questionnaire_id",
-          "email_id"
+          "email_id",
+          "round_id",
+          "photograph_id",
+          "violation_id"
         ],
         "title": "TargetOut",
         "type": "object"
@@ -17063,6 +18096,23 @@
               }
             ]
           },
+          "closing_proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedClosingOut"
+            },
+            "title": "Closing Proposals",
+            "type": "array"
+          },
+          "finding_waits_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InspectionPictureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -17132,7 +18182,9 @@
           "sightings",
           "notices",
           "closing",
-          "later_photographs"
+          "later_photographs",
+          "closing_proposals",
+          "finding_waits_on"
         ],
         "title": "ViolationOut",
         "type": "object"
@@ -17499,7 +18551,8 @@
               "bank_to_reconcile",
               "month_to_close",
               "packet_to_make",
-              "violation_to_notice"
+              "violation_to_notice",
+              "photograph_to_look_at"
             ],
             "title": "Kind",
             "type": "string"
@@ -21317,6 +22370,91 @@
         "summary": "Command Log Close Preparation"
       }
     },
+    "/api/commands/log_closing_proposal": {
+      "post": {
+        "description": "Run the log_closing_proposal command as the signed-in staff user.",
+        "operationId": "command_log_closing_proposal",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_closing_proposal_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_closing_proposal_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Closing Proposal"
+      }
+    },
     "/api/commands/log_invoice_coding": {
       "post": {
         "description": "Run the log_invoice_coding command as the signed-in staff user.",
@@ -21400,6 +22538,91 @@
           }
         ],
         "summary": "Command Log Invoice Coding"
+      }
+    },
+    "/api/commands/log_photograph_reading": {
+      "post": {
+        "description": "Run the log_photograph_reading command as the signed-in staff user.",
+        "operationId": "command_log_photograph_reading",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_log_photograph_reading_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_log_photograph_reading_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Log Photograph Reading"
       }
     },
     "/api/commands/log_questionnaire_draft": {
@@ -23357,6 +24580,91 @@
         "summary": "Command Record Packet Ratified"
       }
     },
+    "/api/commands/record_photograph_looked_at": {
+      "post": {
+        "description": "Run the record_photograph_looked_at command as the signed-in staff user.",
+        "operationId": "command_record_photograph_looked_at",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_record_photograph_looked_at_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_record_photograph_looked_at_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Record Photograph Looked At"
+      }
+    },
     "/api/commands/record_vendor_bill_due_day": {
       "post": {
         "description": "Run the record_vendor_bill_due_day command as the signed-in staff user.",
@@ -25190,7 +26498,7 @@
     },
     "/api/inspection-photographs/{photograph_id}": {
       "get": {
-        "description": "One photograph: its round, its home, its findings, the rules in\nforce it can be held to, the home's open violations, and whether it\nmay be withdrawn. Its bytes are the image endpoint's.",
+        "description": "One photograph: its round, its home, its state, the agent's reading\nwith the rule lines it was held against, the proposals of a finding on\nit that wait and those that were rejected, a person's look, its\nfindings, the rules in force it can be held to, the home's open\nviolations, and whether it may be withdrawn. Its bytes are the image\nendpoint's.",
         "operationId": "inspections_api_read_photograph",
         "parameters": [
           {
@@ -25293,8 +26601,13 @@
               "anyOf": [
                 {
                   "enum": [
+                    "unfinished",
+                    "needs_person",
+                    "finding_proposed",
+                    "not_read",
+                    "nothing_found",
                     "finding_recorded",
-                    "no_finding"
+                    "all"
                   ],
                   "type": "string"
                 },

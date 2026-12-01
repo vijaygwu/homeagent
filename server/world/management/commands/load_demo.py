@@ -11,11 +11,13 @@ the two of docs/specs/n1-names-and-records.md, which write and set the
 names of the staff, the two of
 docs/specs/r1-who-checked-and-what-was-sent.md, which record that the
 demo's board packet was given to the board and its review ratified, and
-that one reconciliation was reviewed, and the two of
+that one reconciliation was reviewed, the two of
 docs/specs/m4-7-1-inspections.md, which write and record the world's
 inspections: a rule line of each kind for every association, and two
 rounds of drawn photographs of assoc-001 with their findings, notices and
-closings).
+closings, and the one of docs/specs/m4-7-2-photograph-reading.md, which
+has the Inspection agent read the latest of those rounds with a stand-in
+for the model and then propose closings, each for a person to decide).
 
 It runs the commands of `world.demo.DEMO_STEPS` in order, in its own
 process, and stops at the first that fails. Before the loader's step it
@@ -27,8 +29,10 @@ steps there are is the length of that list and is written nowhere else.
 load what an earlier list loaded. `--steps 61` loads what the demo held
 before it gained its questionnaire with a return-by day, `--steps 62`
 what it held before it gained its staff's names, `--steps 64` what it
-held before it gained its records of who checked and what was sent, and
-`--steps 66` what it held before it gained its inspections.
+held before it gained its records of who checked and what was sent,
+`--steps 66` what it held before it gained its inspections, and
+`--steps 68` what it held before the Inspection agent read a round of
+them.
 """
 
 from argparse import ArgumentParser
@@ -89,9 +93,14 @@ class Command(BaseCommand):
         "world and recorded as the system actor: a rule line of each kind "
         "for every association, and two rounds of a hundred drawn "
         "photographs of assoc-001 with sixteen findings, fifteen notices "
-        "and two closings. On a database that "
+        "and two closings. Then what the Inspection agent makes of the "
+        "later of those rounds, read with a stand-in for the model: seven "
+        "findings proposed, three photographs handed to a person, and six "
+        "closings proposed by code alone, each waiting for a person, with "
+        "nothing carried out for the agent. On a database that "
         "holds the demo it loads nothing, and leaves a name a visitor has "
-        "changed and a record a visitor has made as they are. Exits 1 at "
+        "changed and a record a visitor has made as they are, and reads no "
+        "photograph a second time. Exits 1 at "
         "the first step that fails, with one "
         "line that names the step and the error. Prints how many audit "
         "entries its company gained. --steps N runs the first N steps and "
@@ -99,7 +108,9 @@ class Command(BaseCommand):
         "questionnaire with a return-by day, --steps 62 what it held "
         "before it gained its staff's names, --steps 64 what it held "
         "before it gained its records of who checked and what was sent, "
-        "and --steps 66 what it held before it gained its inspections. "
+        "--steps 66 what it held before it gained its inspections, and "
+        "--steps 68 what it held before the Inspection agent read a round "
+        "of them. "
         "--expect-replay also exits 1 "
         "unless the loader, the replays, the adoptions of the budgets, the "
         "documents, the vendors' records, the staff's names and the "

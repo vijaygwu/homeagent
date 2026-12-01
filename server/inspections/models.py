@@ -13,13 +13,22 @@ one violation, and no two violations name one closing or none.
 
 Which rule line stands is `inspections/standing.py`'s, and a violation's
 status and a photograph's state are `inspections/status.py`'s.
+
+Five tables more came with the agent that reads the photographs
+(docs/specs/m4-7-2-photograph-reading.md): what the agent made of a
+photograph, the rule lines a reading was held against, the findings and
+the closings the runner proposed, and a person's word that they looked.
+They stand here, beside the state's rule that reads them, are fenced and
+never changed or deleted as the ten are, and are made by the second
+migration.
 """
 
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import UUID7, Now
 
-from accounts.models import Company
+from accounts.models import Company, StaffUser
+from actions.models import Agent, Proposal
 from audit.models import ACTOR_TYPES
 from documents.models import Document
 from inspections.image_header import PNG
@@ -49,6 +58,42 @@ MAX_LETTER_LENGTH = 40_000
 CURED = "cured"
 WITHDRAWN = "withdrawn"
 CLOSE_REASONS = (CURED, WITHDRAWN)
+
+# What the agent made of a photograph
+# (docs/specs/m4-7-2-photograph-reading.md): it found nothing, it proposed
+# a finding, or a person must look.
+NOTHING_FOUND = "nothing_found"
+PROPOSED = "proposed"
+NEEDS_PERSON = "needs_person"
+READING_OUTCOMES = (NOTHING_FOUND, PROPOSED, NEEDS_PERSON)
+# How it got there, in the order the runner's check gives them. The outcome
+# is `nothing_found` exactly for `read_nothing` and `proposed` exactly for
+# `read_findings`; every other one hands the photograph to a person.
+READ_NOTHING = "read_nothing"
+READ_FINDINGS = "read_findings"
+READING_DISPOSITIONS = (
+    READ_NOTHING,
+    READ_FINDINGS,
+    "declined",
+    "no_number",
+    "wrong_number",
+    "invalid_answer",
+    "refused",
+    "truncated",
+    "unparsed",
+    "too_large",
+    "rejected_picture",
+    "blocked",
+)
+# A reading holds at most this many rule lines, one for each kind.
+MAX_RULES_SENT = len(RULE_KINDS)
+# The digits a reading kept of the number in the picture are 1 to this
+# many, a reading's reason 1 to this many characters, a model's id and a
+# fixed text's name 1 to this many, and a look's note at most this many.
+MAX_NUMBER_SEEN_LENGTH = 20
+MAX_READING_REASON_LENGTH = 500
+MAX_MODEL_LENGTH = 200
+MAX_LOOK_NOTE_LENGTH = 300
 
 
 class InspectionRule(models.Model):
@@ -374,5 +419,177 @@ class ViolationNoticeSighting(models.Model):
             models.UniqueConstraint(
                 fields=["company", "notice", "finding"],
                 name="violation_notice_sighting_notice_finding_uniq",
+            ),
+        )
+
+
+# --- What the agent read, and a person's look ----------------------------------
+# (docs/specs/m4-7-2-photograph-reading.md)
+
+
+class PhotographReading(models.Model):
+    """What the agent made of one photograph: the agent's record that it
+    looked, kept apart from any person's word. A photograph is read once.
+    `rules_sent` is how many rule lines in force the runner read for the
+    request, whether the request was sent or not; the lines themselves are
+    the rows of `PhotographReadingRule`. `number_seen` is the digits the
+    model read on the home, where it read any. `reason` is set exactly
+    when the outcome is `needs_person`. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    photograph = models.ForeignKey(InspectionPhotograph, on_delete=models.PROTECT)
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    outcome = models.TextField()
+    disposition = models.TextField()
+    rules_sent = models.SmallIntegerField()
+    number_seen = models.TextField(null=True)
+    reason = models.TextField(null=True)
+    # The model id, and the name of the fixed text it was given.
+    model = models.TextField()
+    prompt_version = models.TextField()
+    # What the API reported for the call. All zero for a model that calls
+    # nothing and for a request that was not sent.
+    input_tokens = models.BigIntegerField()
+    output_tokens = models.BigIntegerField()
+    cache_read_tokens = models.BigIntegerField()
+    cache_write_tokens = models.BigIntegerField()
+
+    class Meta:
+        db_table = "photograph_reading"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "photograph"],
+                name="photograph_reading_photograph_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(outcome__in=READING_OUTCOMES),
+                name="photograph_reading_outcome_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(disposition__in=READING_DISPOSITIONS),
+                name="photograph_reading_disposition_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(rules_sent__gte=0, rules_sent__lte=MAX_RULES_SENT),
+                name="photograph_reading_rules_sent_check",
+            ),
+            models.CheckConstraint(
+                condition=Q(input_tokens__gte=0)
+                & Q(output_tokens__gte=0)
+                & Q(cache_read_tokens__gte=0)
+                & Q(cache_write_tokens__gte=0),
+                name="photograph_reading_tokens_check",
+            ),
+        )
+
+
+class PhotographReadingRule(models.Model):
+    """One rule line a reading was held against, with the digest of the
+    words that were sent. A rule line's id does not say which words stood:
+    an amendment can replace the cited section and leave the line as it
+    is. `text_sha256` is what `rule_words_sha256` of
+    `inspections/standing.py` gave for the line when the request was
+    built. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    reading = models.ForeignKey(PhotographReading, on_delete=models.PROTECT)
+    kind = models.TextField()
+    rule = models.ForeignKey(InspectionRule, on_delete=models.PROTECT)
+    text_sha256 = models.TextField()
+
+    class Meta:
+        db_table = "photograph_reading_rule"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "reading", "kind"],
+                name="photograph_reading_rule_reading_kind_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=RULE_KINDS),
+                name="photograph_reading_rule_kind_check",
+            ),
+        )
+
+
+class PhotographReadingProposal(models.Model):
+    """One finding a reading led to: the proposal of
+    `record_inspection_finding` the runner made for one kind. A proposal
+    is named once. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    reading = models.ForeignKey(PhotographReading, on_delete=models.PROTECT)
+    kind = models.TextField()
+    proposal = models.ForeignKey(Proposal, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "photograph_reading_proposal"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "reading", "kind"],
+                name="photograph_reading_proposal_reading_kind_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "proposal"],
+                name="photograph_reading_proposal_proposal_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=RULE_KINDS),
+                name="photograph_reading_proposal_kind_check",
+            ),
+        )
+
+
+class ViolationClosingProposal(models.Model):
+    """One closing the runner proposed: the proposal of `close_violation`
+    it made for a violation from one photograph. A closing is proposed
+    from a photograph once, and a proposal is named once. Never edited or
+    deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    violation = models.ForeignKey(Violation, on_delete=models.PROTECT)
+    photograph = models.ForeignKey(InspectionPhotograph, on_delete=models.PROTECT)
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    proposal = models.ForeignKey(Proposal, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "violation_closing_proposal"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "violation", "photograph"],
+                name="violation_closing_proposal_violation_photograph_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "proposal"],
+                name="violation_closing_proposal_proposal_uniq",
+            ),
+        )
+
+
+class PhotographLook(models.Model):
+    """A person's word that they looked at a photograph and recorded what
+    there was to record. A photograph is marked once, by a staff member
+    and nothing else. Never edited or deleted."""
+
+    id = models.UUIDField(primary_key=True, db_default=UUID7())
+    created_at = models.DateTimeField(db_default=Now())
+    company = models.ForeignKey(Company, on_delete=models.PROTECT)
+    photograph = models.ForeignKey(InspectionPhotograph, on_delete=models.PROTECT)
+    staff_user = models.ForeignKey(StaffUser, on_delete=models.PROTECT)
+    note = models.TextField()
+
+    class Meta:
+        db_table = "photograph_look"
+        constraints = (
+            models.UniqueConstraint(
+                fields=["company", "photograph"],
+                name="photograph_look_photograph_uniq",
             ),
         )

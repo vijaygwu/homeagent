@@ -670,7 +670,7 @@ test("a home's label opens the violation beside the list and marks its row, and 
     within(container.querySelector(".inspection-pane") as HTMLElement)
       .getAllByRole("button")
       .map((button) => button.textContent),
-  ).toEqual(["Make a notice", "Close"]);
+  ).toEqual(["Make a notice", "Record a closing"]);
   await userEvent.click(screen.getByTestId("back"));
   expect(address()).toBe(`${VIOLATIONS_PAGE}?status=all`);
   expect(container.querySelector(".inspection-pane")).toBeNull();
@@ -805,7 +805,7 @@ test("a list with no violation says so in its card, and a list that could not be
 });
 
 // protects=M4-7-1 criterion 22: a read-only member and an accountant see the list and a violation open beside it and are offered no button; neither is a page drawn with nobody signed in; an admin and a manager are offered the two buttons of a violation that is not closed, and no other;
-// fails_when=an accountant, a read-only member or nobody is shown "Make a notice", "Close" or any other button or a form, is not shown the table or the violation, or an admin or a manager is not offered the two buttons;
+// fails_when=an accountant, a read-only member or nobody is shown "Make a notice", "Record a closing" or any other button or a form, is not shown the table or the violation, or an admin or a manager is not offered the two buttons;
 // no_claim=who is signed in is put in the session the app holds, as the app does; the list here names no next page, so Load more, which reads and is offered to every role, is not drawn; the server decides who may carry a command out.
 test.each([
   ["an admin", ADMIN, true],
@@ -833,7 +833,7 @@ test.each([
       within(container.querySelector("section") as HTMLElement)
         .queryAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(offered ? ["Make a notice", "Close"] : []);
+    ).toEqual(offered ? ["Make a notice", "Record a closing"] : []);
     expect(container.querySelector("form")).toBeNull();
   },
 );

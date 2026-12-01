@@ -54,8 +54,8 @@ FEBRUARY, MARCH, APRIL = "2025-02-12", "2025-03-12", "2025-04-09"
 # to put it right.
 SOON = ("2025-02-14", "2025-02-28")
 LATER = ("2025-04-11", "2025-04-25")
-# The eight kinds of work, written out here.
-EIGHT_KINDS = (
+# The nine kinds of work, written out here.
+NINE_KINDS = (
     "proposal",
     "invoice_email",
     "bill_to_approve",
@@ -64,6 +64,7 @@ EIGHT_KINDS = (
     "month_to_close",
     "packet_to_make",
     "violation_to_notice",
+    "photograph_to_look_at",
 )
 # The twelve names of an item, written out here.
 ITEM_NAMES = {
@@ -190,6 +191,9 @@ def _line(community: Community, count: int) -> dict[str, Any]:
             "status": "to_notice",
             "questionnaire_id": None,
             "email_id": None,
+            "round_id": None,
+            "photograph_id": None,
+            "violation_id": None,
         },
         "thing": None,
         "total_cents": None,
@@ -228,12 +232,13 @@ def _assign(world: World, role: str, association_id: UUID) -> None:
 
 def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     """protects=work rule 3 and the spec's paragraph Work: the violations
-    that wait for a notice are the eighth kind of work, the last, and a
-    kind whose items are lines, and a target can name the page
-    `inspections` and the status `to_notice`;
+    that wait for a notice are the eighth kind of work, the last but for
+    the photographs that need a person, which came after it, and a kind
+    whose items are lines, and a target can name the page `inspections`
+    and the status `to_notice`;
     fails_when=`KINDS` of server/work/items.py is another list than the
-    eight written out here, `violation_to_notice` is not its last or is
-    not among `LINE_KINDS`, `LINE_KINDS` is another list than the three
+    nine written out here, `violation_to_notice` is not its eighth or is
+    not among `LINE_KINDS`, `LINE_KINDS` is another list than the four
     written out here, or `WorkKind`, `TargetPage` or the values of a
     target's `status` in server/work/api.py are others than those written
     out here;
@@ -241,14 +246,15 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     counts is in the tests below, and that the screens word it is held by
     the screens' tests.
     """
-    assert work_items.KINDS == EIGHT_KINDS
-    assert work_items.KINDS[-1] == "violation_to_notice"
+    assert work_items.KINDS == NINE_KINDS
+    assert work_items.KINDS[7] == "violation_to_notice"
     assert work_items.LINE_KINDS == (
         "bill_to_approve",
         "bill_to_pay",
         "violation_to_notice",
+        "photograph_to_look_at",
     )
-    assert get_args(work_api.WorkKind) == EIGHT_KINDS
+    assert get_args(work_api.WorkKind) == NINE_KINDS
     assert get_args(work_api.TargetPage) == (
         "invoices",
         "audit",
@@ -262,10 +268,10 @@ def test_the_new_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
         "inspections",
     )
     # A target's status is one of the two of the bills, the one of the
-    # violations, or none.
+    # violations, the one of a round's photographs, or none.
     status = work_api.TargetOut.model_fields["status"].annotation
     (values, none) = get_args(status)
-    assert get_args(values) == ("open", "approved", "to_notice")
+    assert get_args(values) == ("open", "approved", "to_notice", "needs_person")
     assert none is type(None)
 
 
@@ -363,6 +369,9 @@ def test_the_violations_that_wait_for_a_notice_are_one_line_with_their_count(
                 "status": "to_notice",
                 "questionnaire_id": None,
                 "email_id": None,
+                "round_id": None,
+                "photograph_id": None,
+                "violation_id": None,
             },
             "thing": None,
             "total_cents": None,
@@ -373,13 +382,25 @@ def test_the_violations_that_wait_for_a_notice_are_one_line_with_their_count(
     assert set(line) == ITEM_NAMES
     # The kind's count is the number of violations, and the board's total
     # and the association's square hold the same number. The fixture's own
-    # two items are of no association.
-    assert counts_of(body) == {"proposal": 1, "invoice_email": 1, KIND: 4}
+    # two items are of no association. The photograph whose finding was
+    # taken back, when its violation was withdrawn, needs a person since
+    # the agent reads the photographs: it is one item of the ninth kind.
+    assert counts_of(body) == {
+        "proposal": 1,
+        "invoice_email": 1,
+        KIND: 4,
+        "photograph_to_look_at": 1,
+    }
     on_board = board(client, scope="all")
-    assert on_board["totals"] == {"proposal": 1, "invoice_email": 1, KIND: 4}
+    assert on_board["totals"] == {
+        "proposal": 1,
+        "invoice_email": 1,
+        KIND: 4,
+        "photograph_to_look_at": 1,
+    }
     of_association = square(on_board, association_id)
-    assert (of_association["state"], of_association["waiting"]) == ("waiting", 4)
-    assert of_association["kinds"] == {KIND: 4}
+    assert (of_association["state"], of_association["waiting"]) == ("waiting", 5)
+    assert of_association["kinds"] == {KIND: 4, "photograph_to_look_at": 1}
 
     # The count is what the violations' list gives under `to_notice`: the
     # four, each with no notice and no closing. The one with a notice and
@@ -436,10 +457,21 @@ def test_the_violations_that_wait_for_a_notice_are_one_line_with_their_count(
     make_notice(world, fourth, *LATER)
     after = queue(client, scope="all")
     assert items_of(after, KIND) == []
-    assert counts_of(after) == {"proposal": 1, "invoice_email": 1}
+    # The two photographs whose findings were taken back, by the two
+    # withdrawals, still need a person: that is the ninth kind's, and no
+    # violation waits.
+    assert counts_of(after) == {
+        "proposal": 1,
+        "invoice_email": 1,
+        "photograph_to_look_at": 2,
+    }
     on_board = board(client, scope="all")
-    assert on_board["totals"] == {"proposal": 1, "invoice_email": 1}
-    assert square(on_board, association_id)["kinds"] == {}
+    assert on_board["totals"] == {
+        "proposal": 1,
+        "invoice_email": 1,
+        "photograph_to_look_at": 2,
+    }
+    assert square(on_board, association_id)["kinds"] == {"photograph_to_look_at": 2}
     assert _listed(client, association_id) == []
     # The other company's line is as it was.
     assert _lines(as_b) == [("Birch Association 1", 1)]
@@ -720,9 +752,15 @@ def test_the_line_adds_no_statement_that_grows_with_the_associations(
         assert "GROUP BY v.association_id" in counting, name
         assert "LEFT JOIN violation_closing closing" in counting, name
         assert "closing.id IS NULL AND latest.id IS NULL" in counting, name
+        # The photographs that need a person, the kind that came after
+        # this one, are counted with one statement of their own, by round.
+        (of_photographs,) = [
+            sql for sql in statements if "FROM inspection_photograph p" in sql
+        ]
+        assert "GROUP BY r.association_id, r.id, r.walked_on" in of_photographs, name
         # No other statement reads a table of the inspections.
         for sql in statements:
-            if sql is counting:
+            if sql is counting or sql is of_photographs:
                 continue
             for table in (
                 "violation",

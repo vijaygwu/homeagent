@@ -269,6 +269,9 @@ const PAIRS: [string, string][] = [
   ["muted", "primary-tint"],
   // The link in the line of a drafted report that waits.
   ["primary", "amber-tint"],
+  // The link to a photograph in the box of what set its reading off
+  // (docs/specs/m4-7-2-photograph-reading.md).
+  ["primary", "primary-tint"],
 ];
 
 // protects=every text of the screens can be read on its ground: a contrast of at least 4.5 to 1;
@@ -283,7 +286,7 @@ test.each(PAIRS)(
   },
 );
 
-// protects=the figure the nineteen pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
+// protects=the figure the twenty pairs are held to is the contrast WCAG 2 defines, so that 4.5 means what it says;
 // fails_when=the sum of the three channels, the curve of a channel or the ratio itself is worked out otherwise;
 // no_claim=three pairs whose contrast is known, none of them the style sheet's.
 test("the contrast is worked out as WCAG does", () => {
@@ -3417,8 +3420,8 @@ function markedPlace([opening, closing]: [string, string]): {
   };
 }
 
-// protects=M4-7-1, "The page", and look rules 1, 6, 7 and 13: every rule of the Inspections page begins with the class of its section, so that none reaches another page, and none writes a colour or makes an element scroll, since its tables stand in the card every table stands in; a list stands alone until a thing of it is open, the pane then stands beside it and, below 1100px, before it, as the lender questionnaires lay theirs out; a photograph is drawn no wider than what holds it and keeps its shape; on paper the links of the views, the row of a view's tools and an open form are not printed, and a pane and a kind's card, which do not scroll, are no cards; and the views two later parts build have their marked places, outside every block for a small window, with one inside the block for paper;
-// fails_when=a selector that names a class of the page does not begin with `.inspections-page`, a rule of the page writes a colour, names a value the first block lacks or declares an overflow that scrolls, a class of the list has no rule, the columns are not one alone and two with a pane, the rule for a narrow window is missing or is outranked by the one that gives two columns, the pane is moved in a wide window or in another block, the picture can be wider than its pane or is given a fixed height, the links of the views or an open form are displayed on paper, a pane or a kind's card keeps its border, its corners, its ground or its shadow on paper, a rule of the page stands in a block for windows under 900px or 480px, a marked place is missing, written twice, out of order or in the wrong block, a rule between two marks does not name the page's class, or a rule of the page names a class a digest holds or of the money pages;
+// protects=M4-7-1, "The page", and look rules 1, 6, 7 and 13: every rule of the Inspections page begins with the class of its section, so that none reaches another page, and none writes a colour or makes an element scroll, since its tables stand in the card every table stands in; a list stands alone until a thing of it is open, the pane then stands beside it and, below 1100px, before it, as the lender questionnaires lay theirs out; a photograph is drawn no wider than what holds it and keeps its shape; on paper the links of the views, the row of a view's tools and an open form are not printed, and a pane and a kind's card, which do not scroll, are no cards; and the views two later parts build have their marked places, outside every block for a small window, with one inside the block for paper; and, by M4-7-2 criterion 15 as far as the style sheet's text reaches, the two pictures of a proposed closing stand one under the other below 480px, by the one rule of the page in that block;
+// fails_when=a selector that names a class of the page does not begin with `.inspections-page`, a rule of the page writes a colour, names a value the first block lacks or declares an overflow that scrolls, a class of the list has no rule, the columns are not one alone and two with a pane, the rule for a narrow window is missing or is outranked by the one that gives two columns, the pane is moved in a wide window or in another block, the picture can be wider than its pane or is given a fixed height, the links of the views or an open form are displayed on paper, a pane or a kind's card keeps its border, its corners, its ground or its shadow on paper, a rule of the page stands in a block for windows under 900px, or another than that of a proposed closing's two pictures in the block under 480px, that rule is missing, gives two columns, stands before the rule it must outrank or sets columns in a wide window, a marked place is missing, written twice, out of order or in the wrong block, a rule between two marks does not name the page's class, or a rule of the page names a class a digest holds or of the money pages;
 // no_claim=the style sheet is read as text: that a browser lays the pane out before the list and draws no page wider than a window of 390px is held in a browser, by a later step, and how the page looks is judged from the photographs. The rules the marked places come to hold are their own parts' to hold; this test holds only that each names the page's class.
 test("the rules of the inspections begin with the page's class, write no colour, and leave marked places for the views to come", () => {
   const everywhere = everyBlock().flatMap((block) =>
@@ -3539,6 +3542,11 @@ test("the rules of the inspections begin with the page's class, write no colour,
     ).toBe(one);
   }
   expect(ruleOf(pane, narrow).get("order")).toBe("-1");
+  // Below 480px the two pictures of a proposed closing stand one under
+  // the other (docs/specs/m4-7-2-photograph-reading.md, criterion 15):
+  // the one rule of the page in that block, which follows the rule that
+  // sets them side by side and weighs as much, so that it wins.
+  const proposed = ".inspections-page .inspection-compare-proposed";
   expect(
     ofThePage
       .filter(({ query }) => query !== "" && query !== "print")
@@ -3547,7 +3555,17 @@ test("the rules of the inspections begin with the page's class, write no colour,
     `(max-width: 1100px) ${columns}`,
     `(max-width: 1100px) ${withPane}`,
     `(max-width: 1100px) ${pane}`,
+    `(max-width: 480px) ${proposed}`,
   ]);
+  const small =
+    blocks.find((block) => block.query === "(max-width: 480px)")?.rules ?? "";
+  expect(ruleOf(proposed, small).get("grid-template-columns")).toBe(one);
+  // In a wide window the same element keeps the two columns of every
+  // comparison: its own rule there sets no columns.
+  expect(ruleOf(proposed).has("grid-template-columns")).toBe(false);
+  expect(styleSheet.indexOf("@media (max-width: 480px)")).toBeGreaterThan(
+    styleSheet.indexOf("/* end of w2 */"),
+  );
 
   // A photograph: no wider than what holds it, and its shape kept.
   const picture = ruleOf(".inspections-page .inspection-picture");
@@ -3669,6 +3687,14 @@ const VIOLATION_CLASSES = [
   "inspection-letter-print",
   "inspection-letter",
   "inspection-letter-picture",
+  // What the reading of the photographs gave a violation's pane
+  // (docs/specs/m4-7-2-photograph-reading.md): the sentence that a
+  // proposed finding waits on a later photograph, and a proposal to close
+  // the violation with its two pictures.
+  "inspection-violation-waits",
+  "inspection-proposed-closing",
+  "inspection-proposed-words",
+  "inspection-compare-proposed",
 ];
 
 // The page of one letter, as the frame names its section.
@@ -3819,7 +3845,7 @@ test("a letter's page is named in the block for paper, where the letter and its 
     }
   }
   expect([...mine].sort()).toEqual([...VIOLATION_CLASSES].sort());
-  expect(VIOLATION_CLASSES).toHaveLength(31);
+  expect(VIOLATION_CLASSES).toHaveLength(35);
 
   // A letter as text, in a draft as in a letter: a paragraph keeps the
   // line breaks inside it, and a long word wraps. The rule names no view,

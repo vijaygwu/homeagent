@@ -209,6 +209,15 @@ def expected_counts(world: Json) -> dict[str, int]:
         "inspection_finding": 0,
         "violation_notice": 0,
         "violation_notice_sighting": 0,
+        # The loader reads no photograph, proposes no finding and no
+        # closing, and marks no photograph as looked at: the agent that
+        # reads the photographs is a step of its own, and a look is a
+        # person's word.
+        "photograph_reading": 0,
+        "photograph_reading_rule": 0,
+        "photograph_reading_proposal": 0,
+        "violation_closing_proposal": 0,
+        "photograph_look": 0,
     }
 
 

@@ -9,5 +9,5 @@ class InspectionsConfig(AppConfig):
     name = "inspections"
 
     def ready(self) -> None:
-        # Importing the commands package registers the app's seven commands.
+        # Importing the commands package registers the app's ten commands.
         import_module("inspections.commands")

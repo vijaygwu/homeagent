@@ -72,6 +72,12 @@ def test_a_walk_from_a_rule_line_to_a_closing(world: World) -> None:
         "inspection_finding": 1,
         "violation_notice": 1,
         "violation_notice_sighting": 1,
+        # A walk by hand reads nothing, proposes nothing and marks nothing.
+        "photograph_reading": 0,
+        "photograph_reading_rule": 0,
+        "photograph_reading_proposal": 0,
+        "violation_closing_proposal": 0,
+        "photograph_look": 0,
     }
     photograph = InspectionPhotograph.objects.get(pk=first_photograph)
     assert (

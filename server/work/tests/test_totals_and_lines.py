@@ -26,6 +26,7 @@ from agents.models import InboundEmail
 from agents.tests.support import Inbox
 from audit.models import AuditEntry
 from conftest import ApiClient, TwoCompanies, executed, staff_actor
+from inspections.tests.readings_support import log_reading
 from inspections.tests.support import (
     LAWN,
     added,
@@ -170,7 +171,8 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
     `closed`: January is closed and has no packet.
 
     And in the fixture's first association, which is the admin's: one
-    violation that waits for a notice.
+    violation that waits for a notice, and one photograph that needs a
+    person.
     """
     world = inbox.world
     admin = world.admin
@@ -199,6 +201,13 @@ def _work_of_every_kind(inbox: Inbox) -> dict[str, UUID]:
     walked = start_round(world, "2025-02-12")
     record_finding(
         world, added(system(world), walked, world.company.unit_ids[0], png())
+    )
+    # A photograph that needs a person, in the same round: one of another
+    # home, which the agent's reading handed to a person.
+    log_reading(
+        world,
+        added(system(world), walked, world.fresh_unit(), png(tail=b"needs a person")),
+        "declined",
     )
     return {
         "admins": admins.association_id,
@@ -251,6 +260,8 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "packet_to_make": 1,
         # The one violation of the fixture's first association.
         "violation_to_notice": 1,
+        # The one photograph of that association that needs a person.
+        "photograph_to_look_at": 1,
     }
     assert list(body["totals"]) == KINDS
     # Each kind: the sum over the squares, and the items of no association.
@@ -281,6 +292,7 @@ def test_the_board_says_what_waits_by_kind(inbox: Inbox) -> None:
         "bill_to_pay": 2,
         # The fixture's first association is the admin's.
         "violation_to_notice": 1,
+        "photograph_to_look_at": 1,
     }
     assert mine["unplaced"] == 4
     assert sum(mine["totals"].values()) == (

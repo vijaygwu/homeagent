@@ -55,10 +55,10 @@ beforeEach(() => {
 type Body =
   components["schemas"]["Command_withdraw_inspection_photograph_Body"];
 
-const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs?state=no_finding&limit=50`;
+const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs?state=unfinished&limit=50`;
 const PHOTOGRAPH = `GET /api/inspection-photographs/${PHOTOGRAPH_0043}`;
 const WITHDRAW = "POST /api/commands/withdraw_inspection_photograph";
-const LIST_ADDRESS = `${ROUND_PAGE}?state=no_finding`;
+const LIST_ADDRESS = `${ROUND_PAGE}?state=unfinished`;
 const OPEN_ADDRESS = `${LIST_ADDRESS}&photograph=${PHOTOGRAPH_0043}`;
 const SENTENCE =
   "A withdrawn photograph is shown to nobody and cannot be used. It is not deleted.";
@@ -333,7 +333,7 @@ test.each([
   [
     409,
     "in_use",
-    "This photograph holds a finding or is named by a notice or a closing, and stays.",
+    "This photograph holds a finding, is named by a notice or a closing, or has a proposal waiting, and stays.",
   ],
   [409, "already_withdrawn", "This photograph was withdrawn."],
   [409, "withdrawn", "This photograph was withdrawn."],

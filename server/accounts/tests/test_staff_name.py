@@ -163,7 +163,7 @@ def row_of(staff_id: UUID) -> dict[str, Any]:
 def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     """protects=N1-1 and name rule 6: the database itself holds what a
     constraint can of a name, for every role and for a row written around
-    the command: its form, the characters that are never stored, the ten
+    the command: its form, the characters that are never stored, the eleven
     words on the folded column and one holder of a folded name in a
     company;
     fails_when=a staff member made by `create_staff` has a name or a folded
@@ -171,8 +171,8 @@ def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     a space at an end or two together, one that holds `@`, one that is not
     in NFKC, one that holds a character the class lists alone, an end of
     one of its ranges or one of the ten characters the criterion names, a
-    name that folds to one of the ten words, a name with no folded name or
-    a folded name with no name, a folded name that is one of the ten words
+    name that folds to one of the eleven words, a name with no folded name
+    or a folded name with no name, a folded name that is one of those words
     under a name that is not, or a second staff member of one company under
     a folded name another holds, in another case too; refuses one of them
     by another constraint than its own; reads a character of the class
@@ -243,7 +243,7 @@ def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
     )
     assert otherwise == []
 
-    # --- The ten words, on the folded column ----------------------------------
+    # --- The eleven words, on the folded column -------------------------------
     for name in (
         "System",
         "the system",
@@ -255,10 +255,10 @@ def test_what_the_database_holds_of_a_name(two_companies: TwoCompanies) -> None:
         *RUNNER_AGENT_NAMES,
     ):
         raw_name_refused(FOLDED_CHECK, first, name)
-    ten_words = [*ACTOR_WORDS, *(fold_name(name) for name in RUNNER_AGENT_NAMES)]
-    assert len(ten_words) == 10
-    for word in ten_words:
-        # One of the ten words under a name that is not.
+    kept_words = [*ACTOR_WORDS, *(fold_name(name) for name in RUNNER_AGENT_NAMES)]
+    assert len(kept_words) == 11
+    for word in kept_words:
+        # One of the eleven words under a name that is not.
         raw_refused(FOLDED_CHECK, first, NAME, word)
     # The folded name stands exactly where a name does, and is not empty.
     raw_refused(FOLDED_CHECK, first, NAME, None)
@@ -689,7 +689,7 @@ def test_payload_rules_and_the_handlers_codes(
     assert name_someone(admin, manager, NAME).outcome == "executed"
     agent_name = Agent.objects.get(pk=company.agent_id).name
     assert agent_name == "Alder Agent"
-    # The company holds none of the four runners' agents.
+    # The company holds none of the five runners' agents.
     assert not Agent.objects.filter(name__in=RUNNER_AGENT_NAMES).exists()
     refused_names: list[tuple[str, str]] = [
         (NAME, "name_taken"),

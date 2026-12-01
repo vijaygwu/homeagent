@@ -157,7 +157,7 @@ def test_no_command_of_the_ledger_and_no_module_of_the_close_reads_a_record() ->
 
 def test_a_review_is_no_kind_of_work() -> None:
     """protects=R1-5: "Not reviewed" is plain words and no kind of work:
-    the kinds of work are the seven they were and the inspections' one;
+    the kinds of work are the seven they were and the inspections' two;
     fails_when=`KINDS` of server/work/items.py gains, loses or reorders a
     kind, or that module imports `signoffs` or names one of the four
     tables or models, as it would to count what is not reviewed, not given
@@ -174,6 +174,7 @@ def test_a_review_is_no_kind_of_work() -> None:
         "month_to_close",
         "packet_to_make",
         "violation_to_notice",
+        "photograph_to_look_at",
     )
     source = Path(work.items.__file__).read_text(encoding="utf-8")
     for module in _imports(source):

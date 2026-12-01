@@ -1,8 +1,11 @@
 // One round of an association (docs/specs/m4-7-1-inspections.md, "A
-// round", criteria 8, 21 and 22): the heading, the filter and its place in
-// the address, the table of the photographs with what each row says, Load
-// more, the photograph open beside the list and the browser's Back, who
-// is offered a button, and a copy that takes no photograph in.
+// round", criteria 8, 21 and 22, and
+// docs/specs/m4-7-2-photograph-reading.md, "Reading and the pages"): the
+// heading, the filter and its place in the address, the table of the
+// photographs with what each row says, Load more, the photograph open
+// beside the list and the browser's Back, who is offered a button, and a
+// copy that takes no photograph in. What the agent's reading adds to a
+// row and to the round is held in `RoundReadings.test.tsx`.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
@@ -42,7 +45,7 @@ const ROWS = [ROW_0042, ROW_0043, ROW_0044];
 // The list's reading, as the list of what was asked writes it.
 const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs`;
 const NOTE =
-  "A photograph with no finding says only that nobody recorded one here.";
+  "“Nothing found” and “Not read” each say only that no finding is recorded here.";
 const UPLOADS_OFF = "Photographs cannot be added or withdrawn on this copy.";
 
 /** The table of the round's photographs, named by the round's heading. */
@@ -50,8 +53,8 @@ function table(): HTMLElement {
   return screen.getByRole("table", { name: "Round of Feb 12, 2025" });
 }
 
-/** The rows of the table's body: for each, the label, the street, and
- * the lines of its findings or the words of its state. */
+/** The rows of the table's body: for each, the label, the street, the
+ * words of its state and the lines of its findings. */
 function rows(): (string | null)[][] {
   return Array.from(table().querySelectorAll("tbody tr")).map((row) => {
     const [home, findings] = Array.from(row.children);
@@ -74,28 +77,34 @@ function buttons(): (string | null)[] {
   return screen.queryAllByRole("button").map((button) => button.textContent);
 }
 
-// protects=a person reads a round as the spec has it: the heading "Round of" and the day in words, the filter Show, which opens on the photographs nobody has recorded a finding on, and a table of two columns in a card that scrolls: the home, with its label and its street under it, and its findings, each with its kind and what was seen, or the words of the photograph's state; a finding that was taken back says "Withdrawn" beside its kind and its photograph stands under no finding recorded; and under the table, in the card, the sentence that a photograph with no finding says only that nobody recorded one;
-// fails_when=the heading is missing, is no heading of the second level or prints the day as stored, the filter has another name, another choice, another order or opens on another choice, the list is asked with another state or without a limit, a column is missing or headed otherwise, a row lacks its label, its street, a finding's kind or what was seen, a photograph with no finding shows nothing or other words, "Withdrawn" is missing beside a finding that was taken back or stands beside one that was not, the table is not in `div.table-card`, or the sentence is missing, worded otherwise or stands outside the card;
-// no_claim=the list is stubbed with three rows; that the server puts a photograph whose finding was taken back under no finding recorded, and orders the rows by label, is the server's tests'. jsdom lays nothing out: that the card scrolls and the page does not is the browser file's.
-test("a round is a heading, a filter that opens on no finding recorded, and a table of homes and findings in a card", async () => {
+// protects=a person reads a round as the spec has it: the heading "Round of" and the day in words, the filter Show with its seven choices, which opens on the photographs that are not finished, and a table of two columns in a card that scrolls: the home, with its label and its street under it, and what the photograph has come to, the words of its state, one of five, and under them each finding with its kind and what was seen; a finding that was taken back says "Withdrawn" beside its kind and its photograph needs a person; and under the table, in the card, the sentence that a photograph with no finding says only that nobody recorded one;
+// fails_when=the heading is missing, is no heading of the second level or prints the day as stored, the filter has another name, another choice, another order or opens on another choice, the list is asked with another state or without a limit, a column is missing or headed otherwise, a row lacks its label, its street, the words of its state, a finding's kind or what was seen, a state's words are no pill of the state's colour, "Withdrawn" is missing beside a finding that was taken back or stands beside one that was not, the table is not in `div.table-card`, or the sentence is missing, worded otherwise or stands outside the card;
+// no_claim=the list is stubbed with three rows; that the server puts a photograph whose finding was taken back among those that need a person, and orders the rows by label, is the server's tests'. jsdom lays nothing out: that the card scrolls and the page does not is the browser file's.
+test("a round is a heading, a filter that opens on not finished, and a table of homes and findings in a card", async () => {
   const fetched = stubFetch({
     [LIST_ROUTE]: (request) => listed(request, ROWS),
   });
   drawRound();
   await screen.findByRole("table", { name: "Round of Feb 12, 2025" });
 
-  // The heading, and the filter with its three choices.
+  // The heading, and the filter with its seven choices.
   const heading = screen.getByRole("heading", { level: 2 });
   expect(heading.textContent).toBe("Round of Feb 12, 2025");
-  expect(Array.from(filter().options).map((option) => option.text)).toEqual([
-    "No finding recorded",
-    "Finding recorded",
-    "All",
+  expect(
+    Array.from(filter().options).map((option) => [option.text, option.value]),
+  ).toEqual([
+    ["Not finished", "unfinished"],
+    ["Needs a person", "needs_person"],
+    ["Finding proposed", "finding_proposed"],
+    ["Not read", "not_read"],
+    ["Nothing found", "nothing_found"],
+    ["Finding recorded", "finding_recorded"],
+    ["All", "all"],
   ]);
-  expect(filter().selectedOptions[0]?.text).toBe("No finding recorded");
+  expect(filter().selectedOptions[0]?.text).toBe("Not finished");
   expect(filter().closest(".inspection-tools")).not.toBeNull();
   // The list was asked once, under that choice, fifty at a time.
-  expect(fetched.seen()).toEqual([`${LIST}?state=no_finding&limit=50`]);
+  expect(fetched.seen()).toEqual([`${LIST}?state=unfinished&limit=50`]);
   // The address holds no choice until a person makes one.
   expect(address()).toBe(ROUND_PAGE);
 
@@ -109,14 +118,16 @@ test("a round is a heading, a filter that opens on no finding recorded, and a ta
     ["Home", "col"],
     ["Findings", "col"],
   ]);
-  // The two photographs with no finding that stands: one with none at
-  // all, which shows the state's words, and one whose finding was taken
-  // back, which shows the finding and says so beside its kind.
+  // The two photographs that are not finished: one nobody has read or
+  // looked at, which shows the state's words alone, and one whose finding
+  // was taken back, which needs a person, shows the finding and says so
+  // beside its kind.
   expect(rows()).toEqual([
-    ["0043", "14 Birch Hollow", "No finding recorded"],
+    ["0043", "14 Birch Hollow", "Not read"],
     [
       "0044",
       "7 Cedar Row",
+      "Needs a person",
       "Vehicles Withdrawn",
       "A trailer stands on the driveway.",
     ],
@@ -124,11 +135,18 @@ test("a round is a heading, a filter that opens on no finding recorded, and a ta
   const [none, takenBack] = Array.from(table().querySelectorAll("tbody tr"));
   // The state's words are a pill of the state's colour, and so is the
   // word of a finding that was taken back: each is asked of the one table.
-  expect(none?.querySelector(".pill")?.className).toBe("pill grey");
-  const mark = takenBack?.querySelector(".pill");
-  expect([mark?.className, mark?.textContent]).toEqual([
-    "pill grey",
-    "Withdrawn",
+  const pills = (row: Element | undefined) =>
+    Array.from(row?.querySelectorAll(".pill") ?? []).map((pill) => [
+      pill.className,
+      pill.textContent,
+      pill.parentElement?.className,
+    ]);
+  expect(pills(none)).toEqual([
+    ["pill grey", "Not read", "inspection-row-state"],
+  ]);
+  expect(pills(takenBack)).toEqual([
+    ["pill amber", "Needs a person", "inspection-row-state"],
+    ["pill grey", "Withdrawn", "inspection-finding-kind"],
   ]);
 
   // The table stands in a card that scrolls, and the sentence under it,
@@ -146,23 +164,26 @@ test("a round is a heading, a filter that opens on no finding recorded, and a ta
   expect(document.querySelector(".inspection-pane")).toBeNull();
   expect(table().querySelectorAll("tr.chosen")).toHaveLength(0);
 
-  // Under "Finding recorded": the finding with its kind and what was
-  // seen, and no "Withdrawn".
+  // Under "Finding recorded": the state's words, the finding with its
+  // kind and what was seen, and no "Withdrawn".
   await userEvent.selectOptions(filter(), "Finding recorded");
   await waitFor(() =>
     expect(rows()).toEqual([
       [
         "0042",
         "961 Ashlee Grove",
+        "Finding recorded",
         "Lawn",
         "The front lawn has not been mowed and weeds stand above the door's sill.",
       ],
     ]),
   );
-  expect(table().querySelector(".pill")).toBeNull();
+  expect(pills(table().querySelector("tbody tr") ?? undefined)).toEqual([
+    ["pill blue", "Finding recorded", "inspection-row-state"],
+  ]);
 });
 
-// protects=look rule 13 and the spec's "keeps the choice in the address": the choice of the filter stands in the address as `?state=`, so that a link to a round and the browser's Back show the list a person was reading; `no_finding` and `finding_recorded` are asked of the server as that state, and All, `?state=all`, is asked with no state at all, which is how the server lists every photograph; an address with no choice, or with one that is none of the three, opens on no finding recorded;
+// protects=look rule 13 and the spec's "keeps the choice in the address": the choice of the filter stands in the address as `?state=`, so that a link to a round and the browser's Back show the list a person was reading; `unfinished` and a state are asked of the server as that value, and All, `?state=all`, is asked with no state at all, which is how the server lists every photograph; an address with no choice, or with one that is none of the seven, opens on not finished;
 // fails_when=a choice is not written to the address or is written under another name or value, All is asked with a state, a state is asked for under All's address, an address that holds a choice opens on another, a value that is no choice is sent to the server, which answers 422 for one, or changing the filter closes the photograph that is open;
 // no_claim=the list is stubbed and answers by the state it is asked with; the address is read from the router of the test.
 test("the filter's choice stands in the address, and All is asked with no state", async () => {
@@ -184,28 +205,40 @@ test("the filter's choice stands in the address, and All is asked with no state"
   expect(address()).toBe(`${ROUND_PAGE}?state=finding_recorded&${open}`);
   await waitFor(() => expect(rows()).toHaveLength(1));
 
-  await userEvent.selectOptions(filter(), "No finding recorded");
-  expect(address()).toBe(`${ROUND_PAGE}?state=no_finding&${open}`);
+  await userEvent.selectOptions(filter(), "Not finished");
+  expect(address()).toBe(`${ROUND_PAGE}?state=unfinished&${open}`);
   await waitFor(() => expect(rows()).toHaveLength(2));
 
-  // What the list was asked with, choice by choice: the last was held
+  // A state of its own is a choice too, and is asked as itself.
+  await userEvent.selectOptions(filter(), "Needs a person");
+  expect(address()).toBe(`${ROUND_PAGE}?state=needs_person&${open}`);
+  await waitFor(() => expect(rows().map((row) => row[0])).toEqual(["0044"]));
+  await userEvent.selectOptions(filter(), "Not read");
+  expect(address()).toBe(`${ROUND_PAGE}?state=not_read&${open}`);
+  await waitFor(() => expect(rows().map((row) => row[0])).toEqual(["0043"]));
+
+  // What the list was asked with, choice by choice: the fourth was held
   // already, and is asked again since the address names it anew.
   const asked = fetched.seen().filter((request) => request.startsWith(LIST));
   expect(asked.slice(0, 3)).toEqual([
-    `${LIST}?state=no_finding&limit=50`,
+    `${LIST}?state=unfinished&limit=50`,
     `${LIST}?limit=50`,
     `${LIST}?state=finding_recorded&limit=50`,
   ]);
-  for (const request of asked.slice(3)) {
-    expect(request).toBe(`${LIST}?state=no_finding&limit=50`);
+  expect(asked.slice(-2)).toEqual([
+    `${LIST}?state=needs_person&limit=50`,
+    `${LIST}?state=not_read&limit=50`,
+  ]);
+  for (const request of asked.slice(3, -2)) {
+    expect(request).toBe(`${LIST}?state=unfinished&limit=50`);
   }
   // The photograph stayed open throughout.
   expect(document.querySelector(".inspection-pane")).not.toBeNull();
 });
 
-// protects=an address that holds a choice opens the list under it, so that a link a person was sent, or kept, shows what it showed; and a value that is no choice of the filter is not sent to the server, which would refuse it, but is read as no choice;
-// fails_when=`?state=all` opens on another choice or asks with a state, `?state=finding_recorded` opens on no finding recorded, or `?state=` with a value that is none of the three is sent on or shows no list;
-// no_claim=three addresses, each drawn alone; the list is stubbed.
+// protects=an address that holds a choice opens the list under it, so that a link a person was sent, or kept, shows what it showed; and a value that is no choice of the filter, the first piece's `no_finding` among them, is not sent to the server, which would refuse it, but is read as no choice;
+// fails_when=`?state=all` opens on another choice or asks with a state, `?state=finding_recorded`, `?state=needs_person` or `?state=not_read` opens on not finished, or `?state=` with a value that is none of the seven is sent on or shows no list;
+// no_claim=eight addresses, each drawn alone; the list is stubbed.
 test.each([
   ["?state=all", "All", "?limit=50", 3],
   [
@@ -214,9 +247,12 @@ test.each([
     "?state=finding_recorded&limit=50",
     1,
   ],
-  ["?state=no_finding", "No finding recorded", "?state=no_finding&limit=50", 2],
-  ["?state=cured", "No finding recorded", "?state=no_finding&limit=50", 2],
-  ["?state=", "No finding recorded", "?state=no_finding&limit=50", 2],
+  ["?state=unfinished", "Not finished", "?state=unfinished&limit=50", 2],
+  ["?state=needs_person", "Needs a person", "?state=needs_person&limit=50", 1],
+  ["?state=not_read", "Not read", "?state=not_read&limit=50", 1],
+  ["?state=no_finding", "Not finished", "?state=unfinished&limit=50", 2],
+  ["?state=cured", "Not finished", "?state=unfinished&limit=50", 2],
+  ["?state=", "Not finished", "?state=unfinished&limit=50", 2],
 ])(
   "the address %s opens the list under %s",
   async (search, choice, asked, count) => {
@@ -256,8 +292,8 @@ test("Load more stands under the card while there is more, and adds the next row
   );
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   expect(fetched.seen()).toEqual([
-    `${LIST}?state=no_finding&limit=50`,
-    `${LIST}?state=no_finding&cursor=after-0043&limit=50`,
+    `${LIST}?state=unfinished&limit=50`,
+    `${LIST}?state=unfinished&cursor=after-0043&limit=50`,
   ]);
 });
 
@@ -390,12 +426,12 @@ test("the round's address opens the round in the page's frame, with Rounds marke
   ]);
   expect(fetched.seen()).toEqual([
     `GET /api/associations/${ASSOCIATION_ID}/inspections`,
-    `${LIST}?state=no_finding&limit=50`,
+    `${LIST}?state=unfinished&limit=50`,
   ]);
 });
 
-// protects=M4-7-1 criterion 22: a read-only member and an accountant see the round, the photograph that is open and its findings, and no button of this view, and neither does a page drawn with nobody signed in; an admin and a manager are offered the button that adds a photograph and the two of the pane;
-// fails_when=an accountant, a read-only member or nobody is shown "Add a photograph", "Record a finding", "Withdraw" or any form, is not shown the table, the picture or the findings, or an admin or a manager is not shown the three buttons;
+// protects=M4-7-1 criterion 22: a read-only member and an accountant see the round, the photograph that is open and its findings, and no button of this view, and neither does a page drawn with nobody signed in; an admin and a manager are offered the button that adds a photograph and the three of the pane of a photograph that was not read;
+// fails_when=an accountant, a read-only member or nobody is shown "Add a photograph", "Mark as looked at", "Record a finding", "Withdraw" or any form, is not shown the table, the picture or the findings, or an admin or a manager is not shown the four buttons;
 // no_claim=who is signed in is put in the session the app holds, as the app does, and the frame says who may act; the server decides who may carry a command out, and its tests hold that.
 test.each([
   ["an admin", ADMIN, true],
@@ -424,14 +460,21 @@ test.each([
       within(pane).getByRole("heading", { name: "Findings" }),
     ).toBeTruthy();
     expect(buttons()).toEqual(
-      offered ? ["Add a photograph", "Record a finding", "Withdraw"] : [],
+      offered
+        ? [
+            "Add a photograph",
+            "Mark as looked at",
+            "Record a finding",
+            "Withdraw",
+          ]
+        : [],
     );
     expect(document.querySelector("form")).toBeNull();
   },
 );
 
-// protects=M4-7-1 criterion 8, its last sentence: on a copy that takes no photograph from a person, where the page's reading says `uploads` is false, the page says so in the place of the button that adds one and offers neither that button nor the one that withdraws a photograph; recording a finding is still offered, since it needs no file;
-// fails_when=with `uploads` false "Add a photograph" or "Withdraw" is drawn, for any role, the sentence is missing, worded otherwise or stands outside the row of the tools, "Record a finding" is taken away with them, or with `uploads` true the sentence is drawn;
+// protects=M4-7-1 criterion 8, its last sentence: on a copy that takes no photograph from a person, where the page's reading says `uploads` is false, the page says so in the place of the button that adds one and offers neither that button nor the one that withdraws a photograph; marking a photograph as looked at and recording a finding are still offered, since they need no file;
+// fails_when=with `uploads` false "Add a photograph" or "Withdraw" is drawn, for any role, the sentence is missing, worded otherwise or stands outside the row of the tools, "Mark as looked at" or "Record a finding" is taken away with them, or with `uploads` true the sentence is drawn;
 // no_claim=the reading is handed to the view by the test; that the server refuses both commands with `uploads_off` on such a copy, and that a hosted copy is one, are the server's tests' and `scripts/check_prod.sh`'s.
 test.each([
   ["a manager", MANAGER, true],
@@ -458,7 +501,9 @@ test.each([
     // In the row of the tools, where the button would stand.
     expect(sentence.parentElement?.className).toBe("inspection-tools");
     expect(sentence.previousElementSibling).toBe(filter().parentElement);
-    expect(buttons()).toEqual(mayAct ? ["Record a finding"] : []);
+    expect(buttons()).toEqual(
+      mayAct ? ["Mark as looked at", "Record a finding"] : [],
+    );
   },
 );
 
@@ -530,7 +575,14 @@ test("a list that fails says so and can be asked again, and an empty list says w
     json(
       200,
       photographs([], {
-        counts: { all: 0, finding_recorded: 0, no_finding: 0 },
+        counts: {
+          all: 0,
+          finding_proposed: 0,
+          finding_recorded: 0,
+          needs_person: 0,
+          nothing_found: 0,
+          not_read: 0,
+        },
       }),
     );
   await userEvent.click(within(alert).getByRole("button"));
@@ -544,17 +596,23 @@ test("a list that fails says so and can be asked again, and an empty list says w
     "Round of Feb 12, 2025",
   );
 
-  // A round whose photographs all hold a finding, under no finding
-  // recorded.
+  // A round whose photographs all hold a finding, under not finished.
   answer = () =>
     json(
       200,
       photographs([], {
-        counts: { all: 3, finding_recorded: 3, no_finding: 0 },
+        counts: {
+          all: 3,
+          finding_proposed: 0,
+          finding_recorded: 3,
+          needs_person: 0,
+          nothing_found: 0,
+          not_read: 0,
+        },
       }),
     );
   await userEvent.selectOptions(filter(), "Finding recorded");
-  await userEvent.selectOptions(filter(), "No finding recorded");
+  await userEvent.selectOptions(filter(), "Not finished");
   const none = await screen.findByText("No photograph to show.");
   expect(none.parentElement?.className).toBe("table-card");
   expect(screen.queryByText("No photograph yet.")).toBeNull();
@@ -578,6 +636,12 @@ const SOURCES = [
   "WithdrawPhotograph.tsx",
   "weekday.ts",
   "fileBytes.ts",
+  // What the reading of the photographs gave the view
+  // (docs/specs/m4-7-2-photograph-reading.md): the agent's reading in
+  // words, the two buttons of a proposal and the form of a look.
+  "AgentReading.tsx",
+  "Decide.tsx",
+  "MarkLookedAt.tsx",
 ];
 
 // protects=what must hold whatever else: nothing a person typed, nothing the server sends and nothing of a file is set as HTML by this view: a home's street, what was seen, a reason and a label are text; and the page works out no digest of a file and states no type of one, since what a file is comes from its own bytes;

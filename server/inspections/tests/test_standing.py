@@ -8,8 +8,13 @@ stands in the section's place.
 Every document here is made up, written for this test or by the shared
 fixture: a declaration of two sections, "1" and "2", and an amendment
 that replaces "2".
+
+The last two tests hold the digest of a rule's words
+(docs/specs/m4-7-2-photograph-reading.md): what it is of, and that a
+line's digest follows its words as they stand.
 """
 
+import hashlib
 from typing import Any
 from uuid import UUID
 
@@ -20,10 +25,13 @@ from conftest import executed
 from inspections.models import InspectionRule
 from inspections.standing import (
     RuleText,
+    lines_in_force,
     rule_text,
+    rule_words_sha256,
     rules_in_force,
     standing_rules,
     stands_sql,
+    words_sha256,
 )
 from inspections.tests.support import (
     LAWN,
@@ -356,3 +364,124 @@ def test_an_amendments_words_stand_in_a_replaced_sections_place(world: World) ->
         replaced_by_title="Second Amendment to the Rules of Alder Association 1",
     )
     assert rule_text(_line(vehicles)) == untouched
+
+
+# --- The digest of a rule's words -------------------------------------------------
+# (docs/specs/m4-7-2-photograph-reading.md, "Tables")
+
+# The SHA-256 of three sections' words, each worked out apart from the
+# code: of the number, the heading and the body with one line feed between
+# them, in UTF-8.
+LAWNS_DIGEST = "81b33ede7b3175c1c9fae381fe38e97933637c498349c7af219604a300c03ada"
+TRASH_DIGEST = "9a03602f2965a0f25ea7c0eaa34ddf681f697ad1f293b2c0a85296489d951bb3"
+CONTAINERS_DIGEST = "9294c7838806250096061279d1c63ad5f610debe066ab2031cdc49752c3884b3"
+
+
+def test_the_digest_is_of_a_sections_number_heading_and_body() -> None:
+    """protects=a reading holds, beside the rule line it was held
+    against, which words stood: one digest, of the section's number, its
+    heading and its body, each on a line of its own, and of nothing else;
+    fails_when=`words_sha256` gives another digest than the SHA-256 of
+    the three texts with one line feed between them, as with a line feed
+    at the end, another divider or another order; the digest does not
+    change with each of the three; two sections whose texts are divided
+    at other places give one digest; or it is not 64 hexadecimal
+    characters in lower case;
+    no_claim=the texts written out here; no database is asked.
+    """
+    number, heading, body = "3", "Lawns", "The owner of a home keeps its lawn mown."
+    digest = words_sha256(number, heading, body)
+    assert digest == LAWNS_DIGEST
+    assert digest == hashlib.sha256(f"{number}\n{heading}\n{body}".encode()).hexdigest()
+    assert len(digest) == 64 and digest == digest.lower()
+    # Each of the three is in it, in its place.
+    assert words_sha256("4", heading, body) != digest
+    assert words_sha256(number, "Lawn", body) != digest
+    assert words_sha256(number, heading, body + " ") != digest
+    assert words_sha256(heading, number, body) != digest
+    assert words_sha256(number, body, heading) != digest
+    # With a line feed at the end it is another.
+    assert digest != "e56f4cc101d1e340e5f806add8efa3a561caba37cefe3d0cb07760de8ba2c320"
+    # Not the texts run together: where one ends is part of it.
+    assert words_sha256("3", "Lawns The", "owner") != words_sha256(
+        "3", "Lawns", "The owner"
+    )
+    assert words_sha256("3", "é", "中") == (
+        hashlib.sha256("3\né\n中".encode()).hexdigest()
+    )
+
+
+@pytest.mark.django_db
+def test_a_rule_lines_digest_is_of_its_words_as_they_stand(world: World) -> None:
+    """protects=inspection rule 22 and the closing rule: a rule line's id
+    does not say which words stood, so a reading holds the digest of the
+    words beside the line, by one maker: `rule_words_sha256`, of what
+    `rule_text` gives for the line now;
+    fails_when=a line's digest is not the digest of its section's
+    number, heading and body as `rule_text` gives them; the title of the
+    document is in it, so that two documents with the same section under
+    two titles give two digests; it does not change, for the same row,
+    once an amendment has replaced the cited section; it changes for an
+    amendment to another section; or `lines_in_force` gives a kind that is
+    not in force, another line than the one that stands, another digest
+    than the line's, or the kinds in another order than lawn, trash
+    containers, vehicles;
+    no_claim=two documents written here, and the fixture's declaration;
+    which amendment stands in a section's place is the documents
+    piece's rule.
+    """
+    association = world.association_id
+    sections = [
+        ("3", "Lawns", "The owner of a home keeps its lawn mown."),
+        ("7", "Trash", "Bins are kept out of sight from the street."),
+    ]
+    rules = _document(world, "Rules of Alder Association 1", sections)
+    other_title = _document(world, "Community Standards, as restated", sections)
+    lawn = record_rule(world, LAWN, document_id=rules, section_number="3")
+    assert rule_words_sha256(_line(lawn)) == LAWNS_DIGEST
+    words = rule_text(_line(lawn))
+    assert rule_words_sha256(_line(lawn)) == words_sha256(
+        words.number, words.heading, words.body
+    )
+    # The same section under another title: the same digest.
+    restated = record_rule(world, LAWN, document_id=other_title, section_number="3")
+    assert rule_text(_line(restated)).title != words.title
+    assert rule_words_sha256(_line(restated)) == LAWNS_DIGEST
+
+    trash = record_rule(world, TRASH, document_id=rules, section_number="7")
+    assert rule_words_sha256(_line(trash)) == TRASH_DIGEST
+    # The lines in force with their digests, in the order of the kinds,
+    # each the line that stands.
+    declared = record_rule(world, VEHICLES, section_number="1")
+    held = lines_in_force(association)
+    assert list(held) == [LAWN, TRASH, VEHICLES]
+    assert {kind: (line.rule.id, line.text_sha256) for kind, line in held.items()} == {
+        LAWN: (restated, LAWNS_DIGEST),
+        TRASH: (trash, TRASH_DIGEST),
+        VEHICLES: (
+            declared,
+            "bddae63570549685d4249affcccb72b43c1ff1293932bedd6553e400c930202c",
+        ),
+    }
+
+    # An amendment replaces the trash section: the row is the same, and
+    # its digest is of the amendment's words. The lawn's is as it was.
+    _document(
+        world,
+        "First Amendment to the Rules of Alder Association 1",
+        [("7", "Containers", "Bins and bags are kept behind the home.")],
+        amends=rules,
+        effective_date="2023-01-01",
+    )
+    assert rule_words_sha256(_line(trash)) == CONTAINERS_DIGEST
+    after = lines_in_force(association)
+    assert (after[TRASH].rule.id, after[TRASH].text_sha256) == (
+        trash,
+        CONTAINERS_DIGEST,
+    )
+    assert after[LAWN].text_sha256 == LAWNS_DIGEST
+
+    # A kind whose line is not in force is not among them.
+    record_rule(world, TRASH, document_id=rules, section_number="7", in_force=False)
+    assert list(lines_in_force(association)) == [LAWN, VEHICLES]
+    assert lines_in_force(world.company.association_ids[1]) == {}

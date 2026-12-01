@@ -59,11 +59,13 @@ from world.tests.loading import Ran, read_id_map, read_world, run
 # (docs/specs/w1-when-it-is-due.md) after those, the two of the staff's
 # names (docs/specs/n1-names-and-records.md) after it, the two of who
 # checked and what was sent
-# (docs/specs/r1-who-checked-and-what-was-sent.md) after those, and the
-# two of the inspections (docs/specs/m4-7-1-inspections.md) last. Written
-# out here, not taken from the code.
+# (docs/specs/r1-who-checked-and-what-was-sent.md) after those, the two of
+# the inspections (docs/specs/m4-7-1-inspections.md) after those, and the
+# one of the agent that reads the photographs
+# (docs/specs/m4-7-2-photograph-reading.md) last. Written out here, not
+# taken from the code.
 BEFORE = 55
-ALL = 68
+ALL = 69
 # The four steps, in order: their commands, and what follows `--dir`.
 STEPS = [
     ("replay_events", ["--association", ASSOCIATION, "--through", "2025-01-31"]),
@@ -77,11 +79,16 @@ MATCHINGS = 28
 # What the list's 62nd step executes on a database that does not hold it:
 # one questionnaire taken in, with its return-by day and its contact.
 RETURN_BY = 1
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 67th and 68th steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 8 rule lines, 2 rounds,
 # 200 photographs, 16 findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the list's last step leaves on a database that does not hold it, an
+# audit entry for each: the Inspection agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, and the 6 closings are
+# recorded as proposed.
+READINGS = 1 + 98 + 7 + 6 + 6
 # The proposals that wait before the four steps: the invoice's, the lender
 # questionnaire's draft, and the packets of the two drafted board reports.
 WAITING_BEFORE = [
@@ -90,6 +97,9 @@ WAITING_BEFORE = [
     "make_board_packet",
     "record_vendor_invoice",
 ]
+# The proposals the list's last step leaves waiting: six closings and
+# seven findings, each for a person to decide.
+READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
 STEPS_WAIT = "it has a preparation whose steps wait for a person"
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
@@ -188,26 +198,27 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     # staff's names after it, one command for each line of the file the
     # first of them wrote, the two of who checked and what was sent after
     # those, three commands: the packet recorded as given, its review as
-    # ratified, and one reconciliation as reviewed, and the two of the
-    # inspections last, one command for each line of the file the first
-    # of them wrote.
+    # ratified, and one reconciliation as reviewed, the two of the
+    # inspections after those, one command for each line of the file the
+    # first of them wrote, and the one of the agent that reads the
+    # photographs last, an entry for each reading and each proposal.
     ran = load_demo(folder)
     executed = close_desk_commands(folder)
     records = vendor_record_commands(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    assert (
-        gained(ran)
-        == MATCHINGS + executed + records + RETURN_BY + names + 3 + INSPECTIONS
+    whole = (
+        MATCHINGS + executed + records + RETURN_BY + names + 3 + INSPECTIONS + READINGS
     )
+    assert gained(ran) == whole
     lines = ran.output.splitlines()
-    assert lines[-14:-10] == [
+    assert lines[-15:-11] == [
         f"load_demo: step {number} ({name}) of {ALL}: --dir {folder} "
         f"{' '.join(arguments)}"
         for number, (name, arguments) in enumerate(STEPS, start=BEFORE + 1)
     ]
     month = f"--dir {folder} --association assoc-001 --period 2025-02"
-    assert lines[-10:-1] == [
+    assert lines[-11:-1] == [
         f"load_demo: step 60 (build_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 61 (load_vendor_records) of {ALL}: --dir {folder}",
         f"load_demo: step 62 (seed_lender_return_by) of {ALL}: --dir {folder}",
@@ -216,12 +227,14 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
         f"load_demo: step 65 (seed_packet_signoffs) of {ALL}: {month}",
         f"load_demo: step 66 (seed_reconciliation_review) of {ALL}: {month}",
         f"load_demo: step 67 (build_inspections) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_inspections) of {ALL}: --dir {folder}",
+        f"load_demo: step 68 (load_inspections) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: step {ALL} (seed_photograph_readings) of {ALL}: "
+            f"--dir {folder} --association assoc-001"
+        ),
     ]
     assert lines[-1] == (
-        f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + executed + records + RETURN_BY + names + 3 + INSPECTIONS} "
-        "audit entries"
+        f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
     )
     # The month waits: one preparation, its seven steps proposed in order
     # by the close agent, and nothing of the close carried out.
@@ -240,7 +253,11 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     assert {proposal.proposed_by_agent_id for proposal in proposals} == {agent.id}
     nothing = {"matches": 0, "bank_items": 0, "reconciliations": 0, "closed": []}
     assert carried_out(association_id) == nothing
-    assert pending(company_id) == sorted([*WAITING_BEFORE, *CLOSE_STEPS_SORTED])
+    # With them wait what the list's last step proposed: seven findings
+    # and six closings.
+    assert pending(company_id) == sorted(
+        [*WAITING_BEFORE, *CLOSE_STEPS_SORTED, *READINGS_WAIT]
+    )
 
     # 3. The release after that executes nothing at all, and the month is
     # as it was; and so does the last step by itself.
@@ -282,7 +299,7 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
             f"{ASSOCIATION} {MONTH}: not prepared: {MONTH} is not its earliest "
             "open month"
         )
-        assert pending(company_id) == WAITING_BEFORE
+        assert pending(company_id) == sorted([*WAITING_BEFORE, *READINGS_WAIT])
 
     # A visitor approved three steps and left four: they still wait, and
     # the load executes nothing.
@@ -314,7 +331,7 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
     # proposals, as number 2.
     with rolled_back(company_id):
         assert reject_pending(admin, first, "not now") == 7
-        assert pending(company_id) == WAITING_BEFORE
+        assert pending(company_id) == sorted([*WAITING_BEFORE, *READINGS_WAIT])
         assert whole_load() == 7 + 1
         _, second = preparations(association_id)
         assert (second.number, second.outcome) == (2, "prepared")
@@ -326,7 +343,9 @@ def test_the_demo_gains_the_month_at_the_close_desk_and_leaves_it_to_its_visitor
         }
         assert {proposal.status for proposal in proposals_of(first)} == {"rejected"}
         assert carried_out(association_id) == nothing
-        assert pending(company_id) == sorted([*WAITING_BEFORE, *CLOSE_STEPS_SORTED])
+        assert pending(company_id) == sorted(
+            [*WAITING_BEFORE, *CLOSE_STEPS_SORTED, *READINGS_WAIT]
+        )
         assert whole_load() == 0
 
     # The visits are undone, and the demo is as it was loaded.

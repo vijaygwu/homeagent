@@ -2,7 +2,7 @@
 docs/specs/m4-7-1-inspections.md, the readings' half).
 
 After a withdrawal the photograph is in no list and no count: the list of
-its round under either state and under none, the round's `counts`, the
+its round under its own state and under none, the round's `counts`, the
 rounds' `photographs` and `with_finding`, and a violation's
 `later_photographs`. Its own reading and its image answer 404. And the
 entry of the Audit log that added it still names its home and its day,
@@ -68,9 +68,9 @@ def test_a_withdrawn_photograph_is_in_no_list_no_count_and_no_link(
     mistake is shown to nobody and usable for nothing from the moment it
     is withdrawn, and the log that says it was added leads nowhere;
     fails_when=after the withdrawal the photograph is still in the list
-    of its round, under no state or under either, or in the round's
-    `counts`, which must go from 2, 0, 2 to 1, 0, 1; the rounds'
-    `photographs` does not go from 2 to 1 for its round, or another
+    of its round, under no state or under its own, or in the round's
+    `counts`, which must go from 2 in all and 2 not read to 1 and 1; the
+    rounds' `photographs` does not go from 2 to 1 for its round, or another
     round's numbers move; it is still among the later photographs of the
     home's open violation; its own reading or its image is answered
     anything but 404 `not found`, for one of the four roles, its tag
@@ -124,12 +124,15 @@ def test_a_withdrawn_photograph_is_in_no_list_no_count_and_no_link(
 
     # Before: it is in every one of them.
     assert rounds() == [(MARCH, 2, 0), (FEBRUARY, 2, 1)]
-    assert listed() == listed("no_finding") == [gone, stays]
+    assert listed() == listed("not_read") == [gone, stays]
     assert listed("finding_recorded") == []
     assert read(client, photographs)["counts"] == {
         "all": 2,
+        "finding_proposed": 0,
         "finding_recorded": 0,
-        "no_finding": 2,
+        "needs_person": 0,
+        "nothing_found": 0,
+        "not_read": 2,
     }
     assert later() == sorted([gone, stays])
     assert read(client, reading)["may_withdraw"] is True
@@ -154,12 +157,15 @@ def test_a_withdrawn_photograph_is_in_no_list_no_count_and_no_link(
 
     # After: in no list and no count.
     assert rounds() == [(MARCH, 1, 0), (FEBRUARY, 2, 1)]
-    assert listed() == listed("no_finding") == [stays]
+    assert listed() == listed("not_read") == [stays]
     assert listed("finding_recorded") == []
     assert read(client, photographs)["counts"] == {
         "all": 1,
+        "finding_proposed": 0,
         "finding_recorded": 0,
-        "no_finding": 1,
+        "needs_person": 0,
+        "nothing_found": 0,
+        "not_read": 1,
     }
     assert later() == [stays]
     for url in (inspections, photographs, violation):

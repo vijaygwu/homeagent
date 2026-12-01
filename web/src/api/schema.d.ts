@@ -1217,6 +1217,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/log_closing_proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Closing Proposal
+         * @description Run the log_closing_proposal command as the signed-in staff user.
+         */
+        post: operations["command_log_closing_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/log_invoice_coding": {
         parameters: {
             query?: never;
@@ -1231,6 +1251,26 @@ export interface paths {
          * @description Run the log_invoice_coding command as the signed-in staff user.
          */
         post: operations["command_log_invoice_coding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commands/log_photograph_reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Log Photograph Reading
+         * @description Run the log_photograph_reading command as the signed-in staff user.
+         */
+        post: operations["command_log_photograph_reading"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1697,6 +1737,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commands/record_photograph_looked_at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Command Record Photograph Looked At
+         * @description Run the record_photograph_looked_at command as the signed-in staff user.
+         */
+        post: operations["command_record_photograph_looked_at"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/record_vendor_bill_due_day": {
         parameters: {
             query?: never;
@@ -2150,9 +2210,12 @@ export interface paths {
         };
         /**
          * Read Photograph
-         * @description One photograph: its round, its home, its findings, the rules in
-         *     force it can be held to, the home's open violations, and whether it
-         *     may be withdrawn. Its bytes are the image endpoint's.
+         * @description One photograph: its round, its home, its state, the agent's reading
+         *     with the rule lines it was held against, the proposals of a finding on
+         *     it that wait and those that were rejected, a person's look, its
+         *     findings, the rules in force it can be held to, the home's open
+         *     violations, and whether it may be withdrawn. Its bytes are the image
+         *     endpoint's.
          */
         get: operations["inspections_api_read_photograph"];
         put?: never;
@@ -2954,15 +3017,25 @@ export interface components {
             as_proposed: number;
             /** Changed */
             changed: number | null;
+            /** Closings As Proposed */
+            closings_as_proposed: number | null;
+            /** Closings Rejected */
+            closings_rejected: number | null;
+            /** Closings Waiting */
+            closings_waiting: number | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "close_preparation" | "photograph_reading";
             /** Name */
             name: string;
             /** Needs Person */
             needs_person: number;
+            /** Nothing Found */
+            nothing_found: number | null;
+            /** Read */
+            read: number | null;
             /** Rejected */
             rejected: number;
             /** Then By Hand */
@@ -2986,14 +3059,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading";
             /** Model */
             model: string;
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read";
             /** Prompt Version */
             prompt_version: string;
             /** Started At */
@@ -3003,7 +3076,7 @@ export interface components {
             /** Trail */
             trail: components["schemas"]["RunTrailEntryOut"][];
             /** Trigger */
-            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"];
+            trigger: components["schemas"]["RunEmailTriggerOut"] | components["schemas"]["RunQuestionnaireTriggerOut"] | components["schemas"]["RunMonthTriggerOut"] | components["schemas"]["RunPhotographTriggerOut"];
         };
         /** AgentRunListParams */
         AgentRunListParams: {
@@ -3025,12 +3098,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft";
+            kind: "invoice_coding" | "questionnaire_draft" | "board_report_draft" | "photograph_reading";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside";
+            outcome: "proposed" | "needs_person" | "approved" | "rejected" | "drafted" | "finalized" | "pending" | "recorded_by_hand" | "set_aside" | "finding_proposed" | "finding_recorded" | "nothing_found" | "not_read";
             /** Started At */
             started_at: string;
             /** Subject */
@@ -4146,6 +4219,11 @@ export interface components {
         /** CloseViolationPayload */
         CloseViolationPayload: {
             /**
+             * From Readings
+             * @default false
+             */
+            from_readings: boolean;
+            /**
              * Note
              * @default
              */
@@ -4578,6 +4656,26 @@ export interface components {
             outcome: "executed";
             result: components["schemas"]["LogClosePreparationResult"];
         };
+        /** Command_log_closing_proposal_Body */
+        Command_log_closing_proposal_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogClosingProposalPayload"];
+        };
+        /** Command_log_closing_proposal_Response */
+        Command_log_closing_proposal_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogClosingProposalResult"];
+        };
         /** Command_log_invoice_coding_Body */
         Command_log_invoice_coding_Body: {
             /** Idempotency Key */
@@ -4597,6 +4695,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["LogInvoiceCodingResult"];
+        };
+        /** Command_log_photograph_reading_Body */
+        Command_log_photograph_reading_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["LogPhotographReadingPayload"];
+        };
+        /** Command_log_photograph_reading_Response */
+        Command_log_photograph_reading_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["LogPhotographReadingResult"];
         };
         /** Command_log_questionnaire_draft_Body */
         Command_log_questionnaire_draft_Body: {
@@ -5057,6 +5175,26 @@ export interface components {
              */
             outcome: "executed";
             result: components["schemas"]["RecordPacketRatifiedResult"];
+        };
+        /** Command_record_photograph_looked_at_Body */
+        Command_record_photograph_looked_at_Body: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["RecordPhotographLookedAtPayload"];
+        };
+        /** Command_record_photograph_looked_at_Response */
+        Command_record_photograph_looked_at_Response: {
+            /**
+             * Audit Id
+             * Format: uuid
+             */
+            audit_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "executed";
+            result: components["schemas"]["RecordPhotographLookedAtResult"];
         };
         /** Command_record_vendor_bill_due_day_Body */
         Command_record_vendor_bill_due_day_Body: {
@@ -6063,13 +6201,24 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            look: components["schemas"]["PhotographLookOut"] | null;
             /** May Withdraw */
             may_withdraw: boolean;
             /** Open Violations */
             open_violations: components["schemas"]["PhotographOpenViolationOut"][];
+            /** Proposals */
+            proposals: components["schemas"]["ProposedFindingOut"][];
+            reading: components["schemas"]["PhotographReadingOut"] | null;
+            /** Rejected */
+            rejected: components["schemas"]["RejectedFindingOut"][];
             round: components["schemas"]["InspectionRoundRefOut"];
             /** Rules */
             rules: components["schemas"]["InspectionRuleOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "finding_proposed" | "finding_recorded" | "needs_person" | "nothing_found" | "not_read";
             unit: components["schemas"]["InspectionHomeOut"];
             /** Width */
             width: number;
@@ -6569,6 +6718,37 @@ export interface components {
              */
             preparation_id: string;
         };
+        /** LogClosingProposalPayload */
+        LogClosingProposalPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Violation Id
+             * Format: uuid
+             */
+            violation_id: string;
+        };
+        /** LogClosingProposalResult */
+        LogClosingProposalResult: {
+            /**
+             * Closing Proposal Id
+             * Format: uuid
+             */
+            closing_proposal_id: string;
+        };
         /** LogInvoiceCodingPayload */
         LogInvoiceCodingPayload: {
             /**
@@ -6615,6 +6795,59 @@ export interface components {
              * Format: uuid
              */
             coding_id: string;
+        };
+        /** LogPhotographReadingPayload */
+        LogPhotographReadingPayload: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "read_nothing" | "read_findings" | "declined" | "no_number" | "wrong_number" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "too_large" | "rejected_picture" | "blocked";
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Number Seen */
+            number_seen?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "nothing_found" | "proposed" | "needs_person";
+            /** Output Tokens */
+            output_tokens: number;
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Proposals */
+            proposals: components["schemas"]["ReadingProposalPayload"][];
+            /** Reason */
+            reason?: string | null;
+            /** Rules */
+            rules: components["schemas"]["ReadingRulePayload"][];
+            /** Rules Sent */
+            rules_sent: number;
+        };
+        /** LogPhotographReadingResult */
+        LogPhotographReadingResult: {
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
         };
         /** LogQuestionnaireDraftPayload */
         LogQuestionnaireDraftPayload: {
@@ -6828,6 +7061,21 @@ export interface components {
             matched: number;
             /** Unmatched */
             unmatched: number;
+        };
+        /**
+         * NotReadAgainstOut
+         * @description A kind in force and how many of a round's photographs have a
+         *     reading that read them, nothing found or proposed, and was not held
+         *     against that kind's rule line and words as they stand.
+         */
+        NotReadAgainstOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Photographs */
+            photographs: number;
         };
         /** NoticeDraftOut */
         NoticeDraftOut: {
@@ -7290,10 +7538,16 @@ export interface components {
         PhotographCountsOut: {
             /** All */
             all: number;
+            /** Finding Proposed */
+            finding_proposed: number;
             /** Finding Recorded */
             finding_recorded: number;
-            /** No Finding */
-            no_finding: number;
+            /** Needs Person */
+            needs_person: number;
+            /** Not Read */
+            not_read: number;
+            /** Nothing Found */
+            nothing_found: number;
         };
         /** PhotographFindingOut */
         PhotographFindingOut: {
@@ -7321,6 +7575,18 @@ export interface components {
              */
             violation_id: string;
         };
+        /**
+         * PhotographLookOut
+         * @description A person's word that they looked at the photograph.
+         */
+        PhotographLookOut: {
+            /** At */
+            at: string;
+            /** By */
+            by: string;
+            /** Note */
+            note: string;
+        };
         /** PhotographOpenViolationOut */
         PhotographOpenViolationOut: {
             /**
@@ -7343,6 +7609,35 @@ export interface components {
              * @enum {string}
              */
             status: "to_notice" | "noticed" | "cured" | "withdrawn";
+        };
+        /**
+         * PhotographReadingOut
+         * @description What the agent made of a photograph: the agent's record that it
+         *     looked, kept apart from any person's word.
+         */
+        PhotographReadingOut: {
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "read_nothing" | "read_findings" | "declined" | "no_number" | "wrong_number" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "too_large" | "rejected_picture" | "blocked";
+            /** Model */
+            model: string;
+            /** Number Seen */
+            number_seen: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "nothing_found" | "proposed" | "needs_person";
+            /** Read At */
+            read_at: string;
+            /** Reason */
+            reason: string | null;
+            /** Recorded After */
+            recorded_after: ("lawn" | "trash_containers" | "vehicles")[];
+            /** Rules */
+            rules: components["schemas"]["ReadingRuleOut"][];
         };
         /** PortalAssociationRef */
         PortalAssociationRef: {
@@ -7552,6 +7847,57 @@ export interface components {
             name: string;
         };
         /**
+         * ProposedClosingOut
+         * @description A proposal to close the violation that waits. One that holds
+         *     `from_readings` is the runner's: it rests on the readings of the
+         *     home's later photographs, and an approval is held to what it rested
+         *     on.
+         */
+        ProposedClosingOut: {
+            /** From Readings */
+            from_readings: boolean;
+            /** Note */
+            note: string;
+            photograph: components["schemas"]["InspectionPictureOut"] | null;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Proposed At */
+            proposed_at: string;
+            /** Proposed By */
+            proposed_by: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "cured" | "withdrawn";
+        };
+        /**
+         * ProposedFindingOut
+         * @description A proposal of a finding on the photograph that waits, whoever made
+         *     it: what a person approves or rejects beside the picture.
+         */
+        ProposedFindingOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Observation */
+            observation: string;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Proposed At */
+            proposed_at: string;
+            /** Proposed By */
+            proposed_by: string;
+        };
+        /**
          * QuestionnaireContactOut
          * @description The lender's contact, as it was stored. Each of the three is null
          *     where it did not come with the questionnaire. A page shows each as
@@ -7745,6 +8091,57 @@ export interface components {
             association_id?: string | null;
             /** Scope */
             scope?: ("mine" | "all") | null;
+        };
+        /**
+         * ReadingProposalPayload
+         * @description One finding the reading led to.
+         */
+        ReadingProposalPayload: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+        };
+        /**
+         * ReadingRuleOut
+         * @description One kind a reading was held against: the number of the section the
+         *     line it was held against cites, and whether that line and its words
+         *     are the ones that stand and are in force when the reading is read.
+         */
+        ReadingRuleOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Section Number */
+            section_number: string;
+            /** Stands */
+            stands: boolean;
+        };
+        /**
+         * ReadingRulePayload
+         * @description One rule line the reading was held against.
+         */
+        ReadingRulePayload: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /** Text Sha256 */
+            text_sha256: string;
         };
         /** ReceivablesAgingOut */
         ReceivablesAgingOut: {
@@ -8165,6 +8562,27 @@ export interface components {
              */
             ratification_id: string;
         };
+        /** RecordPhotographLookedAtPayload */
+        RecordPhotographLookedAtPayload: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+        };
+        /** RecordPhotographLookedAtResult */
+        RecordPhotographLookedAtResult: {
+            /**
+             * Look Id
+             * Format: uuid
+             */
+            look_id: string;
+        };
         /** RecordVendorBillDueDayPayload */
         RecordVendorBillDueDayPayload: {
             /**
@@ -8331,6 +8749,21 @@ export interface components {
              * @constant
              */
             status: "rejected";
+        };
+        /**
+         * RejectedFindingOut
+         * @description A proposal of a finding on the photograph that a person rejected.
+         */
+        RejectedFindingOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "trash_containers" | "vehicles";
+            /** Rejected At */
+            rejected_at: string;
+            /** Rejected By */
+            rejected_by: string;
         };
         /** ReplacedByOut */
         ReplacedByOut: {
@@ -8512,11 +8945,14 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Looked At */
+            looked_at: boolean;
+            reading: components["schemas"]["RoundReadingOut"] | null;
             /**
              * State
              * @enum {string}
              */
-            state: "finding_recorded" | "no_finding";
+            state: "finding_proposed" | "finding_recorded" | "needs_person" | "nothing_found" | "not_read";
             unit: components["schemas"]["InspectionHomeOut"];
         };
         /** RoundPhotographsOut */
@@ -8526,6 +8962,8 @@ export interface components {
             items: components["schemas"]["RoundPhotographOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Not Read Against */
+            not_read_against: components["schemas"]["NotReadAgainstOut"][];
             round: components["schemas"]["InspectionRoundRefOut"];
         };
         /** RoundPhotographsParams */
@@ -8538,7 +8976,24 @@ export interface components {
              */
             limit: number;
             /** State */
-            state?: ("finding_recorded" | "no_finding") | null;
+            state?: ("unfinished" | "needs_person" | "finding_proposed" | "not_read" | "nothing_found" | "finding_recorded" | "all") | null;
+        };
+        /**
+         * RoundReadingOut
+         * @description What the agent made of a photograph, as a list shows it: how the
+         *     reading ended and, where it handed the photograph to a person, the
+         *     stored reason and the digits it read.
+         */
+        RoundReadingOut: {
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "read_nothing" | "read_findings" | "declined" | "no_number" | "wrong_number" | "invalid_answer" | "refused" | "truncated" | "unparsed" | "too_large" | "rejected_picture" | "blocked";
+            /** Number Seen */
+            number_seen: string | null;
+            /** Reason */
+            reason: string | null;
         };
         /** RunAgentOut */
         RunAgentOut: {
@@ -8585,6 +9040,36 @@ export interface components {
             period: string;
         };
         /**
+         * RunPhotographTriggerOut
+         * @description What set a photograph's reading off: a photograph of one home,
+         *     taken in one round. It holds what the photograph's own address needs:
+         *     the association, the round and the photograph.
+         */
+        RunPhotographTriggerOut: {
+            association: components["schemas"]["AssociationRef"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "inspection_photograph";
+            /**
+             * Photograph Id
+             * Format: uuid
+             */
+            photograph_id: string;
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            unit: components["schemas"]["QuestionnaireUnitOut"];
+            /**
+             * Walked On
+             * Format: date
+             */
+            walked_on: string;
+        };
+        /**
          * RunQuestionnaireTriggerOut
          * @description What set a questionnaire's draft off: a lender's questionnaire
          *     about one home.
@@ -8618,7 +9103,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report";
+            task: "read_email" | "find_association" | "find_vendor" | "choose_account" | "read_invoice" | "propose_bill" | "code_invoice" | "record_by_hand" | "set_email_aside" | "read_questions" | "read_figures" | "draft_answers" | "propose_answers" | "draft_questionnaire" | "finalize_answers" | "write_report" | "propose_packet" | "draft_report" | "read_photograph" | "propose_finding";
         };
         /** RunTrailEntryOut */
         RunTrailEntryOut: {
@@ -8998,10 +9483,16 @@ export interface components {
             page: "invoices" | "audit" | "bills" | "bank" | "trial-balance" | "board-packets" | "questionnaire" | "board-reports" | "close" | "inspections";
             /** Period */
             period: string | null;
+            /** Photograph Id */
+            photograph_id: string | null;
             /** Questionnaire Id */
             questionnaire_id: string | null;
+            /** Round Id */
+            round_id: string | null;
             /** Status */
-            status: ("open" | "approved" | "to_notice") | null;
+            status: ("open" | "approved" | "to_notice" | "needs_person") | null;
+            /** Violation Id */
+            violation_id: string | null;
         };
         /**
          * ThingOut
@@ -9650,6 +10141,9 @@ export interface components {
              */
             association_id: string;
             closing: components["schemas"]["ViolationClosingOut"] | null;
+            /** Closing Proposals */
+            closing_proposals: components["schemas"]["ProposedClosingOut"][];
+            finding_waits_on: components["schemas"]["InspectionPictureOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -9801,7 +10295,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice";
+            kind: "proposal" | "invoice_email" | "bill_to_approve" | "bill_to_pay" | "bank_to_reconcile" | "month_to_close" | "packet_to_make" | "violation_to_notice" | "photograph_to_look_at";
         };
     };
     responses: never;
@@ -12352,6 +12846,75 @@ export interface operations {
             };
         };
     };
+    command_log_closing_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_closing_proposal_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_closing_proposal_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_log_invoice_coding: {
         parameters: {
             query?: never;
@@ -12372,6 +12935,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command_log_invoice_coding_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
+    command_log_photograph_reading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_log_photograph_reading_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_log_photograph_reading_Response"];
                 };
             };
             /** @description Forbidden */
@@ -14008,6 +14640,75 @@ export interface operations {
             };
         };
     };
+    command_record_photograph_looked_at: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_record_photograph_looked_at_Body"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command_record_photograph_looked_at_Response"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandErrorOut"];
+                };
+            };
+        };
+    };
     command_record_vendor_bill_due_day: {
         parameters: {
             query?: never;
@@ -15544,7 +16245,7 @@ export interface operations {
     inspections_api_list_round_photographs: {
         parameters: {
             query?: {
-                state?: ("finding_recorded" | "no_finding") | null;
+                state?: ("unfinished" | "needs_person" | "finding_proposed" | "not_read" | "nothing_found" | "finding_recorded" | "all") | null;
                 cursor?: string | null;
                 limit?: number;
             };

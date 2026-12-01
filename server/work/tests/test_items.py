@@ -669,6 +669,9 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         "status": None,
         "questionnaire_id": str(first),
         "email_id": None,
+        "round_id": None,
+        "photograph_id": None,
+        "violation_id": None,
     }
     assert items_of(body, "proposal")[3]["target"] == {
         "page": "board-reports",
@@ -678,6 +681,9 @@ def test_a_waiting_drafts_proposal_leads_to_where_it_is_decided(inbox: Inbox) ->
         "status": None,
         "questionnaire_id": None,
         "email_id": None,
+        "round_id": None,
+        "photograph_id": None,
+        "violation_id": None,
     }
     # Every other item's target has no questionnaire's id.
     for kind in body["kinds"]:
@@ -931,6 +937,9 @@ def test_a_step_of_a_prepared_close_leads_to_the_close_desk(world: World) -> Non
         "status": None,
         "questionnaire_id": None,
         "email_id": None,
+        "round_id": None,
+        "photograph_id": None,
+        "violation_id": None,
     }
 
     # A second association's month, prepared as well: seven steps more,

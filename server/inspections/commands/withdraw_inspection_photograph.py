@@ -4,7 +4,11 @@ by mistake.
 A withdrawn photograph is shown to nobody and usable for nothing. Its row
 and its bytes stay: nothing here is deleted. A photograph that holds a
 finding, taken back or not, or that a notice or a closing names, is not
-withdrawn: it is put right through its violation."""
+withdrawn: it is put right through its violation. Neither is one that a
+waiting proposal names, of a finding on it or of a closing from it: that
+proposal would wait for good on a photograph nobody can open. What keeps
+a photograph is one function, `photograph_in_use` of
+`inspections/rules.py`, which the photograph's reading asks too."""
 
 from typing import Annotated
 from uuid import UUID
@@ -22,13 +26,10 @@ from actions.registry import (
 )
 from inspections.models import (
     MAX_WHY_LENGTH,
-    InspectionFinding,
     InspectionPhotograph,
     InspectionPhotographWithdrawal,
-    ViolationClosing,
-    ViolationNotice,
 )
-from inspections.rules import is_withdrawn, uploads_off
+from inspections.rules import is_withdrawn, photograph_in_use, uploads_off
 from ledger.owner import lock_unit
 
 
@@ -74,11 +75,7 @@ class WithdrawInspectionPhotograph(Command):
             raise CommandError("uploads_off")
         if is_withdrawn(photograph.id):
             raise CommandError("already_withdrawn")
-        if (
-            InspectionFinding.objects.filter(photograph_id=photograph.id).exists()
-            or ViolationNotice.objects.filter(photograph_id=photograph.id).exists()
-            or ViolationClosing.objects.filter(photograph_id=photograph.id).exists()
-        ):
+        if photograph_in_use(photograph.id):
             raise CommandError("in_use")
         withdrawal = InspectionPhotographWithdrawal.objects.create(
             company_id=ctx.company_id,

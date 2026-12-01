@@ -22,6 +22,7 @@ from actions.execute import execute
 from actions.models import Proposal
 from actions.tests.world import ROLES, World, build_world, table_counts, table_rows
 from agents import close as close_runner
+from agents import inspection as inspection_runner
 from agents import invoice as invoice_runner
 from agents import questionnaire as questionnaire_runner
 from agents import report as report_runner
@@ -55,6 +56,11 @@ from agents.tests.report_support import ScriptedReportModel, build_office
 from agents.tests.support import Inbox, build_inbox
 from audit.models import AuditEntry
 from conftest import PASSWORD, ApiClient, TwoCompanies, executed
+from inspections.models import (
+    PhotographReading,
+    PhotographReadingProposal,
+    ViolationClosingProposal,
+)
 from ledger.tests.books import new_books
 from ledger.tests.closing import close
 from tenancy.context import set_company
@@ -62,21 +68,35 @@ from tenancy.models import Association
 
 RECORDS = "/api/agent-records"
 
-# The four kinds in the order of the cards, written out here and not
-# imported, and the name each runner gives its agent.
+# The five kinds in the order of the cards, written out here and not
+# imported, and the name each runner gives its agent. The fifth is the
+# Inspection agent's (docs/specs/m4-7-2-photograph-reading.md): the rows of
+# these tests hold no reading, and its counts with rows are held by
+# `test_inspection_card.py`.
 KINDS = (
     "invoice_coding",
     "questionnaire_draft",
     "board_report_draft",
     "close_preparation",
+    "photograph_reading",
 )
 NAMES = (
     "Invoice agent",
     "Lender questionnaire agent",
     "Board report agent",
     "Close agent",
+    "Inspection agent",
 )
-# The seven counts of an item, in the order of the card's rows.
+# The five counts of the Inspection agent's card alone, which are null for
+# the four other agents.
+INSPECTION_COUNTS = (
+    "read",
+    "nothing_found",
+    "closings_waiting",
+    "closings_as_proposed",
+    "closings_rejected",
+)
+# The twelve counts of an item, in the order of the card's rows.
 COUNTS = (
     "waiting",
     "as_proposed",
@@ -85,6 +105,7 @@ COUNTS = (
     "needs_person",
     "then_by_hand",
     "then_set_aside",
+    *INSPECTION_COUNTS,
 )
 ITEM_KEYS = {"kind", "name", *COUNTS}
 
@@ -98,6 +119,9 @@ AGENT_TABLES = (
     "lender_questionnaire",
     "board_report_draft",
     "close_preparation",
+    "photograph_reading",
+    "photograph_reading_proposal",
+    "violation_closing_proposal",
     "proposal",
 )
 
@@ -106,6 +130,10 @@ SENTENCE = "Okapi sentence."
 VALUE = "V-NUMBAT"
 
 Counted = dict[str, dict[str, int | None]]
+
+# The five counts of the Inspection agent's card, as each of the four other
+# agents' items holds them: null.
+NOT_READ_BY_IT: dict[str, int | None] = dict.fromkeys(INSPECTION_COUNTS)
 
 # What one call of `rows_in_every_state` adds to each record, written out
 # beside the rows it makes.
@@ -123,6 +151,7 @@ MADE: Counted = {
         "needs_person": 4,
         "then_by_hand": 1,
         "then_set_aside": 2,
+        **NOT_READ_BY_IT,
     },
     # Two proposals wait, one of them beside a sheet; one was approved, and
     # one rejected draft was finalized with its own answers; one rejected
@@ -136,6 +165,7 @@ MADE: Counted = {
         "needs_person": 1,
         "then_by_hand": None,
         "then_set_aside": None,
+        **NOT_READ_BY_IT,
     },
     # One draft waits; one was approved; two were rejected, one of them
     # after a packet was made with a changed note; one month stopped.
@@ -147,6 +177,7 @@ MADE: Counted = {
         "needs_person": 1,
         "then_by_hand": None,
         "then_set_aside": None,
+        **NOT_READ_BY_IT,
     },
     # Seven steps wait, and four more of the month that stopped part of
     # the way; seven steps and two were approved; one was rejected; one
@@ -159,6 +190,24 @@ MADE: Counted = {
         "needs_person": 1,
         "then_by_hand": None,
         "then_set_aside": None,
+        **NOT_READ_BY_IT,
+    },
+    # No photograph is read by these rows: nothing is added to the
+    # Inspection agent's record, whose twelve counts are whole numbers but
+    # for the three it cannot tell apart or has no place for.
+    "photograph_reading": {
+        "waiting": 0,
+        "as_proposed": 0,
+        "changed": None,
+        "rejected": 0,
+        "needs_person": 0,
+        "then_by_hand": None,
+        "then_set_aside": None,
+        "read": 0,
+        "nothing_found": 0,
+        "closings_waiting": 0,
+        "closings_as_proposed": 0,
+        "closings_rejected": 0,
     },
 }
 
@@ -171,7 +220,7 @@ def desk(world: World) -> Desk:
 
 def records(client: ApiClient) -> list[dict[str, Any]]:
     """The reading, which must answer 200 with one item for each kind, in
-    the order of the cards, each with its nine names."""
+    the order of the cards, each with its fourteen names."""
     response = client.get(RECORDS)
     assert response.status_code == 200, response.content
     body: dict[str, Any] = response.json()
@@ -192,8 +241,21 @@ def by_kind(items: list[dict[str, Any]]) -> Counted:
 
 
 def _nothing(**null: None) -> dict[str, int | None]:
+    """The counts of one of the four agents that read no photograph, with
+    no row: noughts, the nulls named, and the five counts of the
+    Inspection agent's card, which are null for it."""
     counts: dict[str, int | None] = dict.fromkeys(COUNTS, 0)
+    counts.update(NOT_READ_BY_IT)
     counts.update(null)
+    return counts
+
+
+def _nothing_read() -> dict[str, int | None]:
+    """The counts of the Inspection agent with no row: noughts, and null
+    for the three counts its record cannot tell apart or has no place
+    for."""
+    counts: dict[str, int | None] = dict.fromkeys(COUNTS, 0)
+    counts.update(changed=None, then_by_hand=None, then_set_aside=None)
     return counts
 
 
@@ -235,6 +297,11 @@ def proposals_named() -> dict[str, list[UUID]]:
             UUID(step["proposal_id"])
             for preparation in ClosePreparation.objects.all()
             for step in preparation.steps
+        ],
+        # The findings the readings proposed. The closings the runner
+        # proposed are counted beside them, under names of their own.
+        "photograph_reading": [
+            named.proposal_id for named in PhotographReadingProposal.objects.all()
         ],
     }
 
@@ -295,11 +362,22 @@ def counted_from_the_tables() -> Counted:
         for step in preparation.steps:
             _add(closes, place[statuses[UUID(step["proposal_id"])]])
 
+    readings = _nothing_read()
+    for reading in PhotographReading.objects.all():
+        _add(readings, "read")
+        if reading.outcome in ("nothing_found", "needs_person"):
+            _add(readings, reading.outcome)
+    for finding in PhotographReadingProposal.objects.all():
+        _add(readings, place[statuses[finding.proposal_id]])
+    for closing in ViolationClosingProposal.objects.all():
+        _add(readings, f"closings_{place[statuses[closing.proposal_id]]}")
+
     return {
         "invoice_coding": invoice,
         "questionnaire_draft": lender,
         "board_report_draft": report,
         "close_preparation": closes,
+        "photograph_reading": readings,
     }
 
 
@@ -550,7 +628,7 @@ def a_company_with_no_row() -> ApiClient:
 @pytest.mark.django_db
 def test_the_counts_are_the_rows(inbox: Inbox, desk: Desk) -> None:
     """protects=N1-34 and rule 6: GET /api/agent-records gives, for each of
-    the four agents, exactly what became of its proposals as the stored
+    the five agents, exactly what became of its proposals as the stored
     rows hold it;
     fails_when=a count of any kind is not the one this test works out from
     the rows, one row at a time: a questionnaire's draft that was changed
@@ -620,9 +698,12 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
     is null and not a nought, and a change is a label, a sentence or a
     value that differs;
     fails_when=`changed` is a number for the invoice agent, the board
-    report agent or the close agent, with rows or with none, or null for
-    the lender questionnaire agent; `then_by_hand` or `then_set_aside` is
-    null for the invoice agent or a number for another; a drafted report
+    report agent, the close agent or the Inspection agent, with rows or
+    with none, or null for the lender questionnaire agent; `then_by_hand`
+    or `then_set_aside` is null for the invoice agent or a number for
+    another; one of the five counts of the Inspection agent's card is a
+    number for another agent or null for the Inspection agent; a drafted
+    report
     that a manager changed is counted apart from one that was turned down;
     or `answers_changed` misses a label, a sentence or a value that
     differs, a question more or a question fewer, or calls two lists
@@ -641,12 +722,23 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
     set_company(world.company.id)
 
     for counts in (before, with_rows, bare):
-        for kind in ("invoice_coding", "board_report_draft", "close_preparation"):
+        for kind in (
+            "invoice_coding",
+            "board_report_draft",
+            "close_preparation",
+            "photograph_reading",
+        ):
             assert counts[kind]["changed"] is None, kind
         assert isinstance(counts["questionnaire_draft"]["changed"], int)
         for name in ("then_by_hand", "then_set_aside"):
             assert isinstance(counts["invoice_coding"][name], int), name
             for kind in KINDS[1:]:
+                assert counts[kind][name] is None, (kind, name)
+        # The five counts of the Inspection agent's card: whole numbers for
+        # it, and null for each of the four other agents.
+        for name in INSPECTION_COUNTS:
+            assert isinstance(counts["photograph_reading"][name], int), name
+            for kind in KINDS[:4]:
                 assert counts[kind][name] is None, (kind, name)
         # Every other count is a whole number, for every kind.
         for kind in KINDS:
@@ -662,6 +754,7 @@ def test_a_count_the_record_cannot_establish_is_null(inbox: Inbox) -> None:
         "close_preparation": _nothing(
             changed=None, then_by_hand=None, then_set_aside=None
         ),
+        "photograph_reading": _nothing_read(),
     }
     # The report that was turned down and the one that was changed before
     # the packet was made are both rejected, and neither is carried out.
@@ -754,15 +847,16 @@ def test_the_records_sums_names_fence_and_statements(
     name, a company reads its own rows alone, and the reading asks the
     database a fixed number of times;
     fails_when=for a kind, `waiting`, `as_proposed`, `changed` and
-    `rejected` do not add up to the proposals its rows name, or the four
+    `rejected` do not add up to the proposals its rows name, or the five
     `waiting` to the pending proposals those rows name; a proposal no row
-    of the four tables names is counted; `then_by_hand` and
+    of the agents' tables names is counted; `then_by_hand` and
     `then_set_aside` come to more than `needs_person`; a name is not the
     runner's own or not that of `RUNNER_AGENT_NAMES`, in a company with
     rows or in one with none; a row of one company is in a count of the
-    other; or the reading sends more than six statements that name a table
-    of an agent or `proposal`, or another number for the rows of N1-34 and
-    for three times as many in thirty associations more;
+    other; or the reading sends more than nine statements that name a
+    table of an agent or `proposal`, six for the first four agents and
+    three for the Inspection agent, or another number for the rows of
+    N1-34 and for three times as many in thirty associations more;
     no_claim=how long a statement takes on more rows than these; the
     second of the questionnaires' statements reads the answers of every
     questionnaire finalized past a rejected draft.
@@ -799,7 +893,7 @@ def test_the_records_sums_names_fence_and_statements(
     ]
     assert sum(counts[kind]["waiting"] or 0 for kind in KINDS) == len(pending)
     # The fixture's own proposal, of the fixture's agent, waits and is
-    # named by no row of the four tables: it is in no record.
+    # named by no row of the agents' tables: it is in no record.
     assert statuses[company.proposal_id] == "pending"
     assert company.proposal_id not in pending
     invoice = counts["invoice_coding"]
@@ -813,10 +907,15 @@ def test_the_records_sums_names_fence_and_statements(
         questionnaire_runner.AGENT_NAME,
         report_runner.AGENT_NAME,
         close_runner.AGENT_NAME,
+        inspection_runner.AGENT_NAME,
     )
     assert [item["name"] for item in listed] == list(NAMES) == list(runners)
     assert runners == RUNNER_AGENT_NAMES
-    assert RECORD_KINDS == (*RUN_KINDS, "close_preparation") == KINDS
+    # The close agent has a record and no run, and the Inspection agent's
+    # kind is the last of both.
+    assert (
+        RECORD_KINDS == (*RUN_KINDS[:3], "close_preparation", *RUN_KINDS[3:]) == KINDS
+    )
     bare = records(a_company_with_no_row())
     assert [item["name"] for item in bare] == list(NAMES)
     assert all(item[count] in (0, None) for item in bare for count in COUNTS)
@@ -846,10 +945,13 @@ def test_the_records_sums_names_fence_and_statements(
     # The statements, for these rows.
     every, of_agents = _asked(read)
     of_function = _asked(agent_records)[0]
-    assert len(of_agents) <= 6
-    # Only the six of the reading name such a table: the rest of a request
+    assert len(of_agents) <= 9
+    # Only the nine of the reading name such a table: the rest of a request
     # are the session's and the fence's.
     assert of_function == of_agents
+    # The Inspection agent's three: its readings, the proposals of a
+    # finding its readings name, whose table's name holds the readings'
+    # own, and the proposals of a closing its runner logged.
     assert [
         sum(table in sql for sql in of_agents)
         for table in (
@@ -857,8 +959,11 @@ def test_the_records_sums_names_fence_and_statements(
             "questionnaire_draft",
             "board_report_draft",
             "close_preparation",
+            "photograph_reading",
+            "photograph_reading_proposal",
+            "violation_closing_proposal",
         )
-    ] == [1, 2, 1, 2]
+    ] == [1, 2, 1, 2, 2, 1, 1]
 
     # Three times as many rows, and thirty associations more with a coding.
     rows_in_every_state(inbox, desk, "S2")

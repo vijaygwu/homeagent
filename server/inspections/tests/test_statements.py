@@ -72,14 +72,25 @@ OTHER_TABLES = (
 # that a change in one is seen; the two lists' are the ones the spec holds.
 SENT = {
     "what the page opens on": 21,
-    "a round's photographs": 4,
-    "one photograph": 24,
+    # Two more since the agent reads the photographs
+    # (docs/specs/m4-7-2-photograph-reading.md): the rule lines in force,
+    # and the rows the round's readings were held against. No photograph
+    # of this ground was read, so no line's words are asked for; what a
+    # round that was read sends is `test_agent_readings.py`'s.
+    "a round's photographs": 6,
+    # Four more: the reading, the look, the proposals of a finding the
+    # photograph has had, and whether it is in use, which the command's
+    # own function now answers with a statement where the page worked it
+    # out from the findings it held.
+    "one photograph": 28,
     "the image": 3,
     "the image, its tag named": 2,
     "the homes": 2,
     "the documents": 4,
     "the violations": 2,
-    "one violation": 13,
+    # Two more: the proposals to close it that wait, and the proposed
+    # findings of its kind that wait on its later photographs.
+    "one violation": 15,
     "the draft of a notice": 23,
 }
 
@@ -280,9 +291,10 @@ def test_the_two_lists_ask_as_often_for_a_page_of_two_as_for_a_page_of_fifty(
     with either one, or for the list of violations, under each of its
     five values of `status`, a page of fifty sends another number of
     statements than a page of two, or a statement of another text once
-    its values are taken out; the photographs' list sends other than four
+    its values are taken out; the photographs' list sends other than six
     statements, which read the round, the page with its homes, the page's
-    findings with their violations' closings, and the counts, or the
+    findings with their violations' closings, the counts, the rule lines
+    in force and the rows the round's readings were held against, or the
     violations' list other than two, which read that the association is
     there and the page; a page asks for more than one row past its size;
     one of them names `inspection_photograph_image`; a page of two or of
@@ -307,29 +319,46 @@ def test_the_two_lists_ask_as_often_for_a_page_of_two_as_for_a_page_of_fifty(
         return sent
 
     # Every photograph of the round holds a finding: three were taken
-    # back, so three stand under `no_finding`, and a page of two of those
-    # is full while one of fifty is not asked.
+    # back, so three stand under `needs_person`, and a page of two of
+    # those is full while one of fifty is not asked.
     for query in ({}, {"state": "finding_recorded"}):
         of_two = asked(photographs, query, 2)
         of_fifty = asked(photographs, query, 50) if not query else of_two
-        assert len(of_two) == len(of_fifty) == 4, query
+        assert len(of_two) == len(of_fifty) == 6, query
         assert [_shape(sql) for sql in of_two] == [_shape(sql) for sql in of_fifty]
         if not query:
             assert [_tables(sql) for sql in of_two] == [
                 ("inspection_round",),
-                ("inspection_photograph", "inspection_photograph_withdrawal", "unit"),
+                (
+                    "inspection_photograph",
+                    "inspection_photograph_withdrawal",
+                    "photograph_look",
+                    "photograph_reading",
+                    "proposal",
+                    "unit",
+                ),
                 ("inspection_finding", "violation_closing"),
                 (
                     "inspection_finding",
                     "inspection_photograph",
                     "inspection_photograph_withdrawal",
+                    "photograph_look",
+                    "photograph_reading",
+                    "proposal",
                     "violation_closing",
+                ),
+                ("inspection_rule",),
+                (
+                    "inspection_photograph",
+                    "inspection_photograph_withdrawal",
+                    "photograph_reading",
+                    "photograph_reading_rule",
                 ),
             ]
             # One row past the page, to know whether there is a next.
             assert of_two[1].rstrip().endswith("LIMIT 3")
             assert of_fifty[1].rstrip().endswith("LIMIT 51")
-    assert len(asked(photographs, {"state": "no_finding"}, 2)) == 4
+    assert len(asked(photographs, {"state": "needs_person"}, 2)) == 6
 
     for status in ("all", "open", "to_notice"):
         of_two = asked(violations, {"status": status}, 2)
