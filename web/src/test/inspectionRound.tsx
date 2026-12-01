@@ -82,22 +82,27 @@ export const ROW_0042: RoundPhotograph = {
       taken_back: false,
     },
   ],
+  reading: null,
+  looked_at: false,
 };
 
-/** The row of a home whose photograph holds no finding. */
+/** The row of a home whose photograph holds no finding, and that neither
+ * the agent nor a person has looked at. */
 export const ROW_0043: RoundPhotograph = {
   id: PHOTOGRAPH_0043,
   unit: HOME_0043,
-  state: "no_finding",
+  state: "not_read",
   findings: [],
+  reading: null,
+  looked_at: false,
 };
 
-/** The row of a home whose one finding was taken back: it stands under
- * no finding recorded, and still shows the finding. */
+/** The row of a home whose one finding was taken back and that nobody
+ * has looked at since: it needs a person, and still shows the finding. */
 export const ROW_0044: RoundPhotograph = {
   id: PHOTOGRAPH_0044,
   unit: HOME_0044,
-  state: "no_finding",
+  state: "needs_person",
   findings: [
     {
       id: "01960000-0000-7000-8000-000000000344",
@@ -107,7 +112,17 @@ export const ROW_0044: RoundPhotograph = {
       taken_back: true,
     },
   ],
+  reading: null,
+  looked_at: false,
 };
+
+/** The three states of a photograph that is not finished: what the list
+ * is asked for under `unfinished`, the choice it opens on. */
+export const UNFINISHED: RoundPhotograph["state"][] = [
+  "needs_person",
+  "finding_proposed",
+  "not_read",
+];
 
 /** A round's list as the server sends one: the round of February with
  * the rows given, and no more to load, but for what a test gives it. */
@@ -121,21 +136,36 @@ export function photographs(
       association_id: ASSOCIATION_ID,
       walked_on: ROUND_FEBRUARY.walked_on,
     },
-    counts: { all: 3, finding_recorded: 1, no_finding: 2 },
+    counts: {
+      all: 3,
+      finding_proposed: 0,
+      finding_recorded: 1,
+      needs_person: 1,
+      nothing_found: 0,
+      not_read: 1,
+    },
+    not_read_against: [],
     items,
     next_cursor: null,
     ...given,
   };
 }
 
-/** The list as the server answers it under a state: the rows of that
- * state, or every row where the request names none. */
+/** The list as the server answers it under a choice of the filter: the
+ * rows that are not finished under `unfinished`, the rows of a state
+ * under that state, and every row where the request names none. */
 export function listed(request: Request, rows: RoundPhotograph[]): Response {
   const state = new URL(request.url).searchParams.get("state");
   return json(
     200,
     photographs(
-      state === null ? rows : rows.filter((row) => row.state === state),
+      state === null
+        ? rows
+        : rows.filter((row) =>
+            state === "unfinished"
+              ? UNFINISHED.includes(row.state)
+              : row.state === state,
+          ),
     ),
   );
 }
@@ -157,8 +187,9 @@ export function finding(
 }
 
 /** A photograph as its own reading sends it: the one of home 0043 in the
- * round of February, 800 by 600, with no finding, the three rule lines
- * in force, no open violation, and free to be withdrawn, but for what a
+ * round of February, 800 by 600, not read by the agent and not looked at
+ * by a person, with no proposal and no finding, the three rule lines in
+ * force, no open violation, and free to be withdrawn, but for what a
  * test gives it. */
 export function photograph(given: Partial<Photograph> = {}): Photograph {
   return {
@@ -174,6 +205,11 @@ export function photograph(given: Partial<Photograph> = {}): Photograph {
     byte_count: 31234,
     added_by: "Dana Whitcombe",
     added_at: "2026-12-01T17:05:09.000000Z",
+    state: "not_read",
+    reading: null,
+    proposals: [],
+    rejected: [],
+    look: null,
     findings: [],
     rules: [LAWN_RULE, TRASH_RULE, VEHICLES_RULE],
     open_violations: [],

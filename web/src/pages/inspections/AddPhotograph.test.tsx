@@ -56,7 +56,7 @@ beforeEach(() => {
 
 type Body = components["schemas"]["InspectionPhotographUploadIn"];
 
-const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs?state=no_finding&limit=50`;
+const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs?state=unfinished&limit=50`;
 const HOMES_ASKED = `GET /api/associations/${ASSOCIATION_ID}/inspection-homes`;
 const ADD = "POST /api/inspection-photographs";
 const NEW_PHOTOGRAPH = "01960000-0000-7000-8000-000000000250";
@@ -236,8 +236,10 @@ test("Add sends the round, the home, a key and the file's bytes as base64, and n
         {
           id: NEW_PHOTOGRAPH,
           unit: HOME_0044,
-          state: "no_finding",
+          state: "not_read",
           findings: [],
+          reading: null,
+          looked_at: false,
         },
       ];
       return added();

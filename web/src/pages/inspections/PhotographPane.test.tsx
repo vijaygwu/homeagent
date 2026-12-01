@@ -3,7 +3,10 @@
 // the picture, the home, the day walked and who added it, its findings,
 // what the pane says of a photograph that was withdrawn or is another
 // round's, of an association with no rule in force, and when it offers
-// the button that records a finding.
+// the button that records a finding. What the agent's reading, a proposed
+// finding and a person's look add to the pane
+// (docs/specs/m4-7-2-photograph-reading.md) is held in
+// `PhotographReading.test.tsx`.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
@@ -48,6 +51,7 @@ function withFindings() {
   return photograph({
     id: PHOTOGRAPH_0042,
     unit: HOME_0042,
+    state: "finding_recorded",
     may_withdraw: false,
     findings: [
       finding(),
@@ -107,19 +111,27 @@ test.each([
     ]).toEqual(["800", "600"]);
 
     // After "Close": the picture, the home, the day walked, who added it
-    // and when, and then the findings.
+    // and when, that a finding of it was taken back, and then the
+    // findings, under the words of the photograph's state.
     const shown = picture.parentElement as HTMLElement;
     expect(shown.parentElement).toBe(pane());
     expect(
       Array.from(shown.children)
-        .slice(0, 5)
+        .slice(0, 7)
         .map((part) => [part.tagName, part.textContent]),
     ).toEqual([
       ["IMG", ""],
       ["H3", "0042, 961 Ashlee Grove"],
       ["P", "Walked on Feb 12, 2025"],
       ["P", "Added by Dana Whitcombe on Dec 1, 2026, 9:05 AM PST"],
+      ["P", "A finding was recorded here and taken back."],
       ["H3", "Findings"],
+      ["P", "Finding recorded"],
+    ]);
+    const state = shown.querySelector(".inspection-photograph-state > .pill");
+    expect([state?.className, state?.textContent]).toEqual([
+      "pill blue",
+      "Finding recorded",
     ]);
     const added = shown.querySelector("time");
     expect([
@@ -175,9 +187,9 @@ test.each([
   },
 );
 
-// protects=a photograph with no finding at all says so under Findings, in the words of its state, so that the part is never an empty heading; and it says nothing of a rule or a violation that is not there;
-// fails_when=the pane of a photograph with no finding shows an empty list, no word, another word than the state's, or a link to a violation;
-// no_claim=the photograph is stubbed with no finding. That a photograph with no finding at all is in the state "No finding recorded" is the server's one rule; the pane asks the one table for the words and works no state out for a photograph that holds a finding.
+// protects=a photograph with no finding at all says what it has come to under Findings, in the words of its state, so that the part is never an empty heading; and it says nothing of a rule or a violation that is not there;
+// fails_when=the pane of a photograph with no finding shows an empty list, no word, another word than the state's, a word that is no pill of the state's colour, or a link to a violation;
+// no_claim=the photograph is stubbed with no finding, no reading and no look. That such a photograph is in the state "Not read" is the server's one rule; the pane asks the one table for the words and works no state out.
 test("a photograph with no finding says so under Findings", async () => {
   stubFetch({
     [LIST_ROUTE]: (request) => listed(request, ROWS),
@@ -189,9 +201,16 @@ test("a photograph with no finding says so under Findings", async () => {
   const none = heading.nextElementSibling;
   expect([none?.tagName, none?.className, none?.textContent]).toEqual([
     "P",
-    "pill grey",
-    "No finding recorded",
+    "inspection-photograph-state",
+    "Not read",
   ]);
+  expect(
+    Array.from(none?.children ?? []).map((part) => [
+      part.tagName,
+      part.className,
+      part.textContent,
+    ]),
+  ).toEqual([["SPAN", "pill grey", "Not read"]]);
   expect(pane().querySelector("ul")).toBeNull();
   expect(within(pane()).queryByRole("link", { name: "Violation" })).toBeNull();
 });
@@ -309,8 +328,11 @@ test.each([
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([["Rules", `${PAGE}/rules`]]);
-    // A photograph with no finding may still be withdrawn.
-    expect(buttons()).toEqual(mayAct ? ["Add a photograph", "Withdraw"] : []);
+    // A photograph with no finding may still be marked as looked at and
+    // be withdrawn.
+    expect(buttons()).toEqual(
+      mayAct ? ["Add a photograph", "Mark as looked at", "Withdraw"] : [],
+    );
   },
 );
 
@@ -350,13 +372,25 @@ test.each([
     stubFetch({
       [LIST_ROUTE]: (request) => listed(request, ROWS),
       [photographRoute(PHOTOGRAPH_0043)]: () =>
-        json(200, photograph({ findings, may_withdraw: false })),
+        json(
+          200,
+          photograph({
+            // A photograph that holds a finding that stands is in that
+            // state, by the server's one rule; one that holds none here
+            // was not read, and can be marked as looked at.
+            state: findings.length > 0 ? "finding_recorded" : "not_read",
+            findings,
+            may_withdraw: false,
+          }),
+        ),
     });
     drawRound(`${ROUND_PAGE}?photograph=${PHOTOGRAPH_0043}`);
     await screen.findByRole("img");
-    expect(buttons()).toEqual(
-      offered ? ["Add a photograph", "Record a finding"] : ["Add a photograph"],
-    );
+    expect(buttons()).toEqual([
+      "Add a photograph",
+      ...(findings.length > 0 ? [] : ["Mark as looked at"]),
+      ...(offered ? ["Record a finding"] : []),
+    ]);
     expect(screen.queryByText(new RegExp(NO_RULE))).toBeNull();
   },
 );

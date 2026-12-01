@@ -188,10 +188,14 @@ const TABLE: Record<string, Record<string, [string, Colour]>> = {
     cured: ["Put right", "green"],
     withdrawn: ["Withdrawn", "grey"],
   },
-  // A photograph of a round.
+  // A photograph of a round, in one of the five states the reading of the
+  // photographs gave it (docs/specs/m4-7-2-photograph-reading.md).
   photograph: {
+    needs_person: ["Needs a person", "amber"],
+    finding_proposed: ["Finding proposed", "amber"],
     finding_recorded: ["Finding recorded", "blue"],
-    no_finding: ["No finding recorded", "grey"],
+    nothing_found: ["Nothing found", "green"],
+    not_read: ["Not read", "grey"],
   },
 };
 
@@ -226,7 +230,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     expect(Object.keys(state).sort(), place).toEqual(["colour", "text"]);
   }
   const all = everyState();
-  expect(all).toHaveLength(68);
+  expect(all).toHaveLength(71);
 
   for (const { place, state } of all) {
     // A colour is one of five.
@@ -269,6 +273,7 @@ test("the table of states is the spec's, and its colours say who must act", () =
     "report.needs_person",
     "preparation.needs_person",
     "runStep.flagged",
+    "photograph.needs_person",
   ]);
   expect(placesOf("Rejected")).toEqual([
     "email.rejected",
@@ -786,7 +791,7 @@ test("the words of who checked and what was sent are this file's, plain words an
   expect(Object.values(STATES)).not.toContain(GIVEN_HOW);
   expect(Object.values(STATES)).not.toContain(SENT_HOW);
   const ofTheTable = everyState().map(({ state }) => state.text);
-  expect(ofTheTable).toHaveLength(68);
+  expect(ofTheTable).toHaveLength(71);
   for (const text of [
     ...Object.values(SIGNOFF_WORDS),
     ...Object.values(GIVEN_HOW),
@@ -832,8 +837,8 @@ function inspectionSources(): string[] {
   ];
 }
 
-// protects=the words of inspections by hand stand in this file and nowhere else: the three kinds of rule with the name a page shows for each and the product's words, which say what a kind is about and state no rule; a violation's four states and a photograph's two, each with the colour that says who must act; the two reasons a violation is closed for and the word of a rule line that was withdrawn, which are the words of the states a closing leaves; and the seven days of a week by the number a rule line stores, Monday for 0 to Sunday for 6;
-// fails_when=a kind's name or the product's words differ from the spec's table by a letter, a kind is missing or one more is there, a violation that waits for a notice is anything but amber or one with a notice anything but blue, "Put right" is not green or "Withdrawn" not grey, a photograph with no finding is drawn as if a person must act, a reason's word is written a second time and can drift from its state's, a weekday stands under another number or Sunday under 0, a number that is no day is given a day's name, one of the plain words is put into `STATES` and so gets a pill, or a file of the page writes a state's words, a kind's name or the class of a pill of a colour itself;
+// protects=the words of inspections by hand stand in this file and nowhere else: the three kinds of rule with the name a page shows for each and the product's words, which say what a kind is about and state no rule; a violation's four states and a photograph's five, each with the colour that says who must act; the two reasons a violation is closed for and the word of a rule line that was withdrawn, which are the words of the states a closing leaves; and the seven days of a week by the number a rule line stores, Monday for 0 to Sunday for 6;
+// fails_when=a kind's name or the product's words differ from the spec's table by a letter, a kind is missing or one more is there, a violation that waits for a notice is anything but amber or one with a notice anything but blue, "Put right" is not green or "Withdrawn" not grey, a photograph that needs a person or holds a proposed finding is anything but amber, one nobody has read is drawn as if a person must act or as a verdict on the home, a reason's word is written a second time and can drift from its state's, a weekday stands under another number or Sunday under 0, a number that is no day is given a day's name, one of the plain words is put into `STATES` and so gets a pill, or a file of the page writes a state's words, a kind's name or the class of a pill of a colour itself;
 // no_claim=the words are held to the spec's as written out here, and the page's sources are read as text, without their comments: a word put together another way would not be seen. Whether amber is the right colour for a violation that needs a notice is the spec's to say. That each view shows what the table holds is the views' own tests'.
 test("the kinds of rule, a violation's and a photograph's states, the reasons of a closing and the weekdays are this file's", async () => {
   // Taken here, so that no line this file held before is changed.
@@ -901,11 +906,17 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
     ["withdrawn", { text: "Withdrawn", colour: "grey" }],
   ]);
   expect(Object.entries(PHOTOGRAPH)).toEqual([
+    ["needs_person", { text: "Needs a person", colour: "amber" }],
+    ["finding_proposed", { text: "Finding proposed", colour: "amber" }],
     ["finding_recorded", { text: "Finding recorded", colour: "blue" }],
-    ["no_finding", { text: "No finding recorded", colour: "grey" }],
+    ["nothing_found", { text: "Nothing found", colour: "green" }],
+    ["not_read", { text: "Not read", colour: "grey" }],
   ]);
   expect(pillClass(VIOLATION.to_notice)).toBe("pill amber");
-  expect(pillClass(PHOTOGRAPH.no_finding)).toBe("pill grey");
+  expect(pillClass(PHOTOGRAPH.needs_person)).toBe("pill amber");
+  expect(pillClass(PHOTOGRAPH.finding_proposed)).toBe("pill amber");
+  expect(pillClass(PHOTOGRAPH.nothing_found)).toBe("pill green");
+  expect(pillClass(PHOTOGRAPH.not_read)).toBe("pill grey");
 
   // The reasons of a closing, and a rule line that was withdrawn: plain
   // words, each the word of the state it leaves, written once.
@@ -958,7 +969,7 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
     expect(sources).toContain(`src/pages/${name}`);
   }
   const written =
-    /["'`>]\s*(Needs a notice|Notice made|Put right|Withdrawn|Finding recorded|No finding recorded|Lawn|Trash containers|Vehicles|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*["'`<]/;
+    /["'`>]\s*(Needs a notice|Notice made|Put right|Withdrawn|Needs a person|Finding proposed|Finding recorded|Nothing found|Not read|Not finished|Lawn|Trash containers|Vehicles|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*["'`<]/;
   expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
   const pillOfAColour = /pill (blue|green|amber|grey|red)\b/;
   expect(sources.filter((path) => pillOfAColour.test(read(path)))).toEqual([]);
@@ -977,4 +988,177 @@ test("the kinds of rule, a violation's and a photograph's states, the reasons of
   expect(rules).toMatch(/\bRULE_KIND\b/);
   expect(rules).toMatch(/\bRULE_WITHDRAWN\b/);
   expect(rules).toMatch(/\bweekdayInWords\b/);
+});
+
+// protects=M4-7-2, "Reading and the pages": what a page shows for the agent's reading of a photograph, after "Read by the Inspection agent:", stands in this file and nowhere else: "nothing found." for a reading that found nothing, "something found." for one that proposed, and "handed to a person." for each of the ten ways a reading stops; the digits a reading read are shown, after "Number read:", only where the number is why it stopped; the words are plain words with no pill; and no page writes how a reading ended by its name;
+// fails_when=a way a reading ends has other words than the spec's by a letter, one is missing or one more is there, a reading that stopped is worded as one that found nothing, the digits are shown for another way of stopping or not for a wrong number, the words are put into `STATES` and so get a pill, or a file that draws a reading writes one of the twelve names, one of the three sentences or the words before the digits itself;
+// no_claim=the words are held to the spec's as written out here, and the sources are read as text, without their comments. That the twelve names are the server's is the type check's, which refuses a table that lacks a key. That a row and a pane show what the table holds is `RoundReadings.test.tsx`'s and `PhotographReading.test.tsx`'s.
+test("the words of a reading are this file's: three sentences for twelve ways it ends, and the digits only for a wrong number", async () => {
+  const { NUMBER_READ, READING, showsNumberRead } = await import("./states");
+  const HANDED = "handed to a person.";
+  expect(Object.entries(READING)).toEqual([
+    ["read_nothing", "nothing found."],
+    ["read_findings", "something found."],
+    ["declined", HANDED],
+    ["no_number", HANDED],
+    ["wrong_number", HANDED],
+    ["invalid_answer", HANDED],
+    ["refused", HANDED],
+    ["truncated", HANDED],
+    ["unparsed", HANDED],
+    ["too_large", HANDED],
+    ["rejected_picture", HANDED],
+    ["blocked", HANDED],
+  ]);
+  // Each ends a sentence that begins "Read by the Inspection agent:": a
+  // small letter first, a full stop last.
+  for (const [name, words] of Object.entries(READING)) {
+    expect(words, name).toMatch(/^[a-z].*\.$/);
+    expect(words, name).not.toContain("_");
+  }
+  // Plain words: no table of `STATES`, and so no pill.
+  expect(Object.values(STATES) as unknown[]).not.toContain(READING);
+
+  // The digits, for a number that is not the home's and for nothing else.
+  expect(NUMBER_READ).toBe("Number read:");
+  const names = Object.keys(READING) as (keyof typeof READING)[];
+  expect(names.filter(showsNumberRead)).toEqual(["wrong_number"]);
+
+  // The files that draw a reading ask this file: none writes a name, a
+  // sentence or the words before the digits.
+  const drawn = [
+    "src/pages/inspections/AgentReading.tsx",
+    "src/pages/inspections/Round.tsx",
+    "src/pages/inspections/PhotographPane.tsx",
+  ];
+  const named = new RegExp(`["'\`](${names.join("|")})["'\`]`);
+  const worded =
+    /nothing found\.|something found\.|handed to a person\.|Number read/;
+  for (const path of drawn) {
+    expect(inspectionSources()).toContain(path);
+    expect(named.test(code(path)), `${path} names a way`).toBe(false);
+  }
+  expect(inspectionSources().filter((path) => worded.test(code(path)))).toEqual(
+    [],
+  );
+  const reading = code("src/pages/inspections/AgentReading.tsx");
+  expect(reading).toMatch(/\bREADING\[/);
+  expect(reading).toMatch(/\bshowsNumberRead\(/);
+  expect(reading).toMatch(/\bNUMBER_READ\b/);
+  // The scans see what they look for.
+  expect(named.test('reading.disposition === "wrong_number"')).toBe(true);
+  expect(named.test("answer.kind === 'refused'")).toBe(true);
+  expect(named.test('"read"')).toBe(false);
+  expect(worded.test("<span>Number read: 0042</span>")).toBe(true);
+  expect(worded.test('": nothing found."')).toBe(true);
+  expect(
+    worded.test(
+      '"The Inspection agent read the later photograph and found nothing of this kind."',
+    ),
+  ).toBe(false);
+});
+
+// protects=M4-7-2, "The Agents page", and look rule 5: what a run of a photograph's reading has come to is its photograph's state, by the one table of a photograph's states and no table of a run's own: for each of the five states the very state the round's page shows, its words and its colour;
+// fails_when=the table of runs holds a copy of a photograph's five states, or other words or another colour for one of them, a run of a reading reads another kind's words, or a state the table does not hold is printed in a colour or fails the page;
+// no_claim=that the Agents page draws a run with this state is that page's own test's.
+test("a reading's run has come to its photograph's state, by the photograph's own table", async () => {
+  // Taken here, so that no line this file held before is changed.
+  const { PHOTOGRAPH } = await import("./states");
+  const states: [keyof typeof PHOTOGRAPH, string, Colour][] = [
+    ["needs_person", "Needs a person", "amber"],
+    ["finding_proposed", "Finding proposed", "amber"],
+    ["finding_recorded", "Finding recorded", "blue"],
+    ["nothing_found", "Nothing found", "green"],
+    ["not_read", "Not read", "grey"],
+  ];
+  expect(states.map(([state]) => state)).toEqual(Object.keys(PHOTOGRAPH));
+  for (const [state, text, colour] of states) {
+    const shown = runState("photograph_reading", state);
+    expect(shown, state).toEqual({ text, colour });
+    // The very state of the photograph's table, and no copy of it.
+    expect(shown, state).toBe(PHOTOGRAPH[state]);
+  }
+  // A state the table does not hold is shown as it came, quietly, and
+  // another kind's word for a run that waits is none of a reading's.
+  expect(runState("photograph_reading", "proposed")).toEqual({
+    text: "proposed",
+    colour: "grey",
+  });
+  expect(runState("photograph_reading", "toString")).toEqual({
+    text: "toString",
+    colour: "grey",
+  });
+  // The words of the five states are written once in the file.
+  for (const [, text] of states.slice(1)) {
+    expect(
+      code("src/states.ts").match(new RegExp(`"${text}"`, "g")),
+      text,
+    ).toHaveLength(1);
+  }
+});
+
+// protects=M4-7-2, "The Agents page": the words of the Inspection agent's card and of the two tasks of a reading stand in this file and nowhere else: "Photographs read", "Nothing found", "Handed to a person", "Findings proposed" and "Closings proposed" by the name of what each counts, the second the photograph's state's own words, and "Read the photograph" and "Propose a finding" by the task's name; none is a state of one thing, so the table of states holds what it held and the seven labels every card has are as they were;
+// fails_when=one of the five words or of the two tasks' differs from the spec's by a letter, one is missing or one more is there, "Nothing found" is written a second time and not taken from the photograph's table, the card's words are put among the seven of every card or into `STATES` and so get a pill, or a page or the shell writes one of them as a text of its own, in quotation marks or between two tags;
+// no_claim=the sources are read as text, without their comments: a word put together from parts would not be seen. That the Agents page shows these words is its own test's.
+test("the words of the Inspection agent's card and of a reading's two tasks are this file's", async () => {
+  const { AGENT_RECORD, INSPECTION_RECORD, PHOTOGRAPH, READING_TASK } =
+    await import("./states");
+
+  // The five words of the card, in the card's order.
+  expect(Object.entries(INSPECTION_RECORD)).toEqual([
+    ["read", "Photographs read"],
+    ["nothing_found", "Nothing found"],
+    ["needs_person", "Handed to a person"],
+    ["findings", "Findings proposed"],
+    ["closings", "Closings proposed"],
+  ]);
+  // The second is the photograph's state's own.
+  expect(INSPECTION_RECORD.nothing_found).toBe(PHOTOGRAPH.nothing_found.text);
+  expect(code("src/states.ts").match(/"Nothing found"/g)).toHaveLength(1);
+  // The two tasks, by their names.
+  expect(Object.entries(READING_TASK)).toEqual([
+    ["read_photograph", "Read the photograph"],
+    ["propose_finding", "Propose a finding"],
+  ]);
+
+  // What waits, what was approved and what was rejected keep the words
+  // every card has: the card's table holds none of its own for them, and
+  // the seven are as they were.
+  expect(Object.keys(AGENT_RECORD)).toHaveLength(7);
+  const every: string[] = Object.values(AGENT_RECORD);
+  for (const words of Object.values(INSPECTION_RECORD)) {
+    expect(every).not.toContain(words);
+  }
+  // Plain words, and no table of `STATES`.
+  const tables: unknown[] = Object.values(STATES);
+  for (const words of [INSPECTION_RECORD, READING_TASK]) {
+    expect(tables).not.toContain(words);
+    for (const text of Object.values(words)) {
+      expect(typeof text).toBe("string");
+    }
+  }
+
+  // No page and nothing of the shell writes one of the words itself: the
+  // Agents page asks this file.
+  const sources = [
+    ...pagesAndShell(),
+    ...files
+      .readdirSync(`${WEB}/src/pages/inspections`)
+      .filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
+      .map((name) => `src/pages/inspections/${name}`),
+  ];
+  expect(sources).toContain("src/pages/AgentRuns.tsx");
+  // "Nothing found." with its full stop is a sentence of the Documents
+  // page's search, and no count's label.
+  const written =
+    /Photographs read|Nothing found(?!\.)|Handed to a person|Findings proposed|Closings proposed|Read the photograph|Propose a finding/;
+  expect(sources.filter((path) => written.test(code(path)))).toEqual([]);
+  expect(written.test('<p className="status">Nothing found.</p>')).toBe(false);
+  const agents = code("src/pages/AgentRuns.tsx");
+  expect(agents).toMatch(/\bINSPECTION_RECORD\.read\b/);
+  expect(agents).toMatch(/\bREADING_TASK\.read_photograph\b/);
+  expect(agents).toMatch(/\bREADING_TASK\.propose_finding\b/);
+  // The scan sees what it looks for.
+  expect(written.test("<dt>Photographs read</dt>")).toBe(true);
+  expect(written.test('text: "Propose a finding"')).toBe(true);
 });

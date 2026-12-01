@@ -1,14 +1,24 @@
 // One violation, open beside the list of the violations
-// (docs/specs/m4-7-1-inspections.md, "A violation"): the kind and the home
-// as its heading, its state, the rule as a letter would read it now, its
-// sightings with the picture of the latest under them, its notices, each
-// with the way to its letter, and its closing where it has one. A person
-// who may act makes a notice or closes the violation while it is not
-// closed, each through a form its button opens in place.
+// (docs/specs/m4-7-1-inspections.md, "A violation", and
+// docs/specs/m4-7-2-photograph-reading.md, "Reading and the pages"): the
+// kind and the home as its heading, its state, the rule as a letter would
+// read it now, its sightings with the picture of the latest under them,
+// its notices, each with the way to its letter, and its closing where it
+// has one. A person who may act makes a notice or records a closing while
+// the violation is not closed, each through a form its button opens in
+// place.
+//
+// While a proposal to close it waits, the pane shows it for a person to
+// approve or reject: for one that rests on the agent's readings, the
+// sentence that says so and the picture of the last sighting beside the
+// later one. Where a proposed finding of the violation's kind waits on a
+// later photograph of the home, the pane says which, with the way to it,
+// and a cure is offered for rejection alone: that finding is decided
+// first.
 //
 // The pane asks one reading, the violation's own, which the view of a
-// letter asks too. Everything a person typed, an observation and a
-// closing's note, is shown as text.
+// letter asks too. Everything a person typed or a proposal holds, an
+// observation and a note, is shown as text.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -17,6 +27,7 @@ import { dayInWords } from "../../dates";
 import { CLOSE_REASON, pillClass, RULE_KIND, VIOLATION } from "../../states";
 import { Time } from "../../times";
 import { CloseForm } from "./CloseViolation";
+import { Decide } from "./Decide";
 import { useKeyboardPlace } from "./forms";
 import { NoticeForm } from "./MakeNotice";
 import { Picture } from "./Picture";
@@ -24,9 +35,15 @@ import { RuleText } from "./Rules";
 import {
   type FrameProps,
   letterAddress,
+  type ProposedClosing,
   roundAddress,
   type Violation,
 } from "./reading";
+
+/** What the pane says of a proposal to close the violation that rests on
+ * the agent's readings of the home's later photographs. */
+export const PROPOSED_FROM_READINGS =
+  "The Inspection agent read the later photograph and found nothing of this kind. It proposes closing this as put right.";
 
 /** What stands in the place of a violation the reading does not hold. */
 export const VIOLATION_NOT_FOUND = "This violation was not found.";
@@ -67,9 +84,12 @@ export type ViolationPaneProps = FrameProps & {
 
 /**
  * The two buttons of a violation that is not closed, **Make a notice**
- * and **Close**, and in their place the form of the one that was pressed.
- * One form is open at a time. The keyboard's place goes to a form's first
- * field when it opens and to its own button when it closes.
+ * and **Record a closing**, and in their place the form of the one that
+ * was pressed. One form is open at a time. The keyboard's place goes to a
+ * form's first field when it opens and to its own button when it closes.
+ * The second button has words of its own, so that the pane's link
+ * **Close**, which leads back to the list, is the one thing of that name
+ * (inspection rule 17).
  */
 function Acts({
   violation,
@@ -128,9 +148,93 @@ function Acts({
         ref={closing.opener}
         onClick={() => setOpen("close")}
       >
-        Close
+        Record a closing
       </button>
     </div>
+  );
+}
+
+/**
+ * One proposal to close the violation that waits, under its heading: for
+ * one that rests on the agent's readings, the sentence that says so; for
+ * any other, its reason, its note and who proposed it; the picture of the
+ * last sighting and the photograph the proposal names side by side under
+ * "Last seen" and "Later", where it names one; and **Approve** and
+ * **Reject** for a person who may act. A cure is not offered for approval
+ * while a proposed finding of the violation's kind waits on a later
+ * photograph.
+ */
+function ProposedClosingOf({
+  violation,
+  proposal,
+  userId,
+  mayAct,
+  readAgain,
+  onDecided,
+}: {
+  violation: Violation;
+  proposal: ProposedClosing;
+  userId: string;
+  mayAct: boolean;
+  readAgain: () => Promise<boolean>;
+  onDecided: () => Promise<void>;
+}) {
+  // The sighting the later picture is compared with: the latest, which is
+  // the last as the reading orders them.
+  const lastSeen = violation.sightings.at(-1);
+  return (
+    <>
+      <h3 className="inspection-violation-part">Proposed closing</h3>
+      <div className="inspection-proposed-closing">
+        {proposal.from_readings ? (
+          <p className="inspection-proposed-words">{PROPOSED_FROM_READINGS}</p>
+        ) : (
+          <>
+            <p className="inspection-closing-reason">
+              {CLOSE_REASON[proposal.reason]}
+            </p>
+            {proposal.note !== "" && (
+              <p className="inspection-closing-note">{proposal.note}</p>
+            )}
+            <p className="inspection-closing-by">
+              Proposed by {proposal.proposed_by}
+            </p>
+          </>
+        )}
+        {proposal.photograph !== null && lastSeen !== undefined && (
+          <div className="inspection-compare inspection-compare-proposed">
+            <figure className="inspection-compared">
+              <figcaption className="inspection-compared-words">
+                Last seen
+              </figcaption>
+              <Picture picture={lastSeen.photograph} home={violation.unit} />
+            </figure>
+            <figure className="inspection-compared">
+              <figcaption className="inspection-compared-words">
+                Later
+              </figcaption>
+              <Picture picture={proposal.photograph} home={violation.unit} />
+            </figure>
+          </div>
+        )}
+        {mayAct && (
+          <Decide
+            userId={userId}
+            proposalId={proposal.proposal_id}
+            // A cure waits for the finding proposed on a later photograph
+            // to be decided: until then it can only be rejected.
+            mayApprove={
+              !(
+                proposal.reason === "cured" &&
+                violation.finding_waits_on !== null
+              )
+            }
+            readAgain={readAgain}
+            onDecided={onDecided}
+          />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -173,6 +277,27 @@ export function ViolationPane({
   async function readBoth() {
     await Promise.all([violation.refetch(), listAgain()]);
   }
+
+  /** The page's reading and then the pane and the list: after a call of
+   * a proposal's two buttons that had no answer. It gives whether the
+   * page's reading was answered. */
+  async function readAllAgain(): Promise<boolean> {
+    const answered = await readAgain();
+    if (answered) {
+      await readBoth();
+    }
+    return answered;
+  }
+
+  /** Once a proposal was approved or rejected: what waits has changed,
+   * and the readings are asked again. */
+  async function decided(): Promise<void> {
+    waitingChanged();
+    await readAllAgain();
+  }
+  // The later photograph of the home on which a proposed finding of this
+  // kind waits, to be decided first; none once the violation is closed.
+  const waitsOn = held.closing === null ? held.finding_waits_on : null;
 
   return (
     <div className="inspection-violation">
@@ -267,6 +392,36 @@ export function ViolationPane({
           </div>
         </>
       )}
+
+      {/* A proposed finding of this kind on a later photograph of the
+          home is decided first: the pane says which, with the way to it. */}
+      {waitsOn !== null && (
+        <p className="inspection-violation-waits">
+          A proposed finding of this kind waits on the photograph of{" "}
+          <Link
+            to={roundAddress(associationId, waitsOn.round_id, {
+              photograph: waitsOn.id,
+            })}
+          >
+            {dayInWords(waitsOn.walked_on)}
+          </Link>
+          . Decide it first.
+        </p>
+      )}
+      {/* The proposals to close the violation that wait, whoever made
+          them, in the reading's order. */}
+      {held.closing === null &&
+        held.closing_proposals.map((proposal) => (
+          <ProposedClosingOf
+            key={proposal.proposal_id}
+            violation={held}
+            proposal={proposal}
+            userId={user?.id ?? ""}
+            mayAct={mayAct}
+            readAgain={readAllAgain}
+            onDecided={decided}
+          />
+        ))}
 
       {/* The server decides who may carry a command out; this only chooses
           who is offered a button, and a closed violation offers none. */}

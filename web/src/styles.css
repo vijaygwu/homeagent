@@ -4536,6 +4536,142 @@ h1 + .list-note {
   resize: vertical;
 }
 
+/* What the reading of the photographs gave a round
+   (docs/specs/m4-7-2-photograph-reading.md). */
+
+/* What the round says above its list of a kind whose rule was recorded or
+   changed after photographs of it were read: a sentence for each such
+   kind, above the row of the tools. */
+.inspections-page .inspection-round-caution {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+/* What a row says its photograph has come to: the words of its state, on
+   a line of their own, and its findings under them. */
+.inspections-page .inspection-row-state {
+  margin: 0;
+}
+
+.inspections-page .inspection-row-state + .inspection-finding {
+  margin-top: 8px;
+}
+
+/* The agent's reading under a home's street: quiet lines that break
+   between their words, in a block no wider than a short sentence, so that
+   a long reason makes a row taller and the home's cell no wider than
+   that. */
+.inspections-page .inspection-row-reading {
+  display: block;
+  max-width: 18rem;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A reading in words: how it ended, the reason it holds and the number it
+   read, each on a line of its own. The reason is text the server stored,
+   and wraps anywhere. */
+.inspections-page .inspection-reading-words,
+.inspections-page .inspection-reading-reason,
+.inspections-page .inspection-reading-number {
+  display: block;
+}
+
+.inspections-page .inspection-reading-reason {
+  overflow-wrap: anywhere;
+}
+
+/* The reading in a photograph's pane, above its findings: the reading in
+   words, the model's name under it, small, and the rule lines it was
+   held against as a list with no marks. */
+.inspections-page .inspection-reading {
+  margin-top: 14px;
+}
+
+.inspections-page .inspection-reading-line {
+  margin: 0;
+}
+
+.inspections-page .inspection-reading-model {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.inspections-page .inspection-reading-against {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.inspections-page .inspection-reading-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.inspections-page .inspection-reading-rule + .inspection-reading-rule {
+  margin-top: 2px;
+}
+
+/* That a rule has changed since, under its line, and that a rule was
+   recorded after the reading, under the list: each a line of its own. */
+.inspections-page .inspection-reading-changed {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+/* What the pane says in words of who found nothing: that a finding was
+   taken back, who looked, and who rejected a proposed finding. */
+.inspections-page .inspection-photograph-said {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+/* The note of a person's look, as it was typed, with its line breaks. */
+.inspections-page .inspection-look-note {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* The words of the photograph's state, under the heading of its
+   findings; the findings stand off from them. */
+.inspections-page .inspection-photograph-state {
+  margin: 0;
+}
+
+.inspections-page .inspection-photograph-state ~ .inspection-findings {
+  margin-top: 10px;
+}
+
+/* A finding proposed on the photograph that waits: its kind, the rule's
+   own text, what was seen and who proposed it, with its two buttons
+   under them. It stands off from the reading by a line. */
+.inspections-page .inspection-proposal {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The two buttons of a proposal, of a finding and of a closing alike, and
+   under the words of a refused approval the sentence that the proposal
+   can only be rejected. */
+.inspections-page .inspection-decide {
+  margin-top: 10px;
+}
+
+.inspections-page .inspection-decide-stuck {
+  margin: 4px 0 8px;
+  font-size: 14px;
+}
+
 /* end of w1 */
 
 /* inspections: violations and a letter (w2) */
@@ -4751,6 +4887,34 @@ h1 + .list-note {
   margin-top: 20px;
 }
 
+/* What the reading of the photographs gave a violation
+   (docs/specs/m4-7-2-photograph-reading.md). */
+
+/* That a proposed finding of the kind waits on a later photograph, with
+   the way to it: a sentence above the proposals and the buttons. */
+.inspections-page .inspection-violation-waits {
+  margin: 18px 0 0;
+  font-size: 14px;
+}
+
+/* A proposal to close the violation that waits: what it says, the two
+   pictures under it, and its buttons. */
+.inspections-page .inspection-proposed-closing {
+  display: grid;
+  gap: 10px;
+}
+
+.inspections-page .inspection-proposed-words {
+  margin: 0;
+}
+
+/* The two pictures of a proposed closing stand side by side, as the two a
+   person compares in the closing form do, and in a small window one under
+   the other, which the block for a small window says. */
+.inspections-page .inspection-compare-proposed {
+  align-items: start;
+}
+
 /* end of w2 */
 
 /* --- Small windows ------------------------------------------------------- */
@@ -4908,6 +5072,13 @@ h1 + .list-note {
     gap: 6px;
     padding: 6px 8px;
     font-size: 13px;
+  }
+
+  /* The two pictures of a proposed closing stand one under the other:
+     side by side each would be too small to compare
+     (docs/specs/m4-7-2-photograph-reading.md, criterion 15). */
+  .inspections-page .inspection-compare-proposed {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

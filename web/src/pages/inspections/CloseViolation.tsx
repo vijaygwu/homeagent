@@ -77,6 +77,12 @@ export function CloseForm({
   const [message, setMessage] = useState<string | null>(null);
 
   const later = photographsThatCanShowIt(violation);
+  // While a proposal to close the violation that rests on the agent's
+  // readings waits, "Put right" is not offered here: that closing is
+  // decided by the proposal's own two buttons.
+  const proposed = violation.closing_proposals.some(
+    (proposal) => proposal.from_readings,
+  );
   const chosen = later.find((photograph) => photograph.id === photographId);
   // The sighting the later picture is compared with: the latest, which is
   // the last as the reading orders them.
@@ -85,14 +91,17 @@ export function CloseForm({
   /** The payload the form holds; null while what its reason needs is
    * missing. */
   function payload(): ClosePayload | null {
+    // A closing by hand rests on no reading of the agent's: it is the
+    // person's own judgement of the photograph they chose.
     if (reason === "cured") {
-      return chosen === undefined
+      return chosen === undefined || proposed
         ? null
         : {
             violation_id: violation.id,
             reason,
             photograph_id: chosen.id,
             note: "",
+            from_readings: false,
           };
     }
     if (reason === "withdrawn") {
@@ -103,6 +112,7 @@ export function CloseForm({
             reason,
             photograph_id: null,
             note: why,
+            from_readings: false,
           };
     }
     return null;
@@ -171,8 +181,9 @@ export function CloseForm({
         <fieldset className="inspection-close-reason">
           <legend className="inspection-close-reason-name">Reason</legend>
           {/* Put right is offered only where a later photograph can show
-              it. */}
-          {later.length > 0 && reasonChoice("cured")}
+              it, and not while a closing the agent proposed from its
+              readings waits. */}
+          {later.length > 0 && !proposed && reasonChoice("cured")}
           {reasonChoice("withdrawn")}
         </fieldset>
         {reason === "cured" && (

@@ -432,7 +432,7 @@ function paragraphsOf(within: Locator): Promise<string[]> {
 }
 
 // protects=criterion 23, its first part: a manager reads the two rounds of the association as the world's file has them, opens the round of March and the home that shows a new lawn condition, sees the drawn picture whole, holds it to the association's own section on the landscaping of a lot, and records a finding; the finding opens a violation, which stands under "Needs a notice" and as one line on Work, whose link leads to the violations under that filter; and before that finding nothing of this piece waits on Work;
-// fails_when=the ninth tab does not lead to the page; the rounds' table does not hold the file's two days with 100 and 2, and 100 and 12; the round does not open on "No finding recorded" with the file's 98 photographs, 50 at a time; the home's label does not open its photograph beside the list, in the address, with its row marked; the picture is not decoded to 800 by 600, lacks its stored size or its alternative text, or is drawn wider than its pane or squeezed; the browser's Back does not return to the list as it stood, with its rows and its filter; the form does not open with the keyboard's place in Kind, does not show the section's title, number, heading and text from the world's documents once Lawn is chosen, does not close on Cancel or once the finding was recorded, or does not return the keyboard's place to its button; the page sends anything but one command, or the command is not carried out; the photograph still stands under "No finding recorded"; no violation of that home stands alone under "Needs a notice", first and last seen on the round's day with no notice; Work holds a card of this piece before the finding, or after it not one line "1 violation needs a notice" for the association whose link leads to the violations under `status=to_notice`; or the page is wider than the window;
+// fails_when=the ninth tab does not lead to the page; the rounds' table does not hold the file's two days with 100 and 2, and 100 and 12; the round does not open on "Not finished" with the file's 98 photographs, 50 at a time; the home's label does not open its photograph beside the list, in the address, with its row marked; the picture is not decoded to 800 by 600, lacks its stored size or its alternative text, or is drawn wider than its pane or squeezed; the browser's Back does not return to the list as it stood, with its rows and its filter; the form does not open with the keyboard's place in Kind, does not show the section's title, number, heading and text from the world's documents once Lawn is chosen, does not close on Cancel or once the finding was recorded, or does not return the keyboard's place to its button; the page sends anything but one command, or the command is not carried out; the photograph still stands under "Not finished"; no violation of that home stands alone under "Needs a notice", first and last seen on the round's day with no notice; Work holds a card of this piece before the finding, or after it not one line "1 violation needs a notice" for the association whose link leads to the violations under `status=to_notice`; or the page is wider than the window;
 // no_claim=Chromium only, at 1440 by 960; one home and one kind; the refusals of a finding, a finding that was taken back and a role that may not act are the page tests' and the server's; the count beside the side link Work is not read.
 test("a manager reads the two rounds against the world's file and records a finding on a new lawn condition, which opens a violation that waits on Work", async ({
   page,
@@ -508,13 +508,15 @@ test("a manager reads the two rounds against the world's file and records a find
   await expect(marked(page)).toHaveText(["Rounds"]);
   const show = main.getByRole("combobox", { name: "Show", exact: true });
   await expect(show.locator("option")).toHaveText([
-    "No finding recorded",
+    "Not finished",
+    "Needs a person",
+    "Finding proposed",
+    "Not read",
+    "Nothing found",
     "Finding recorded",
     "All",
   ]);
-  await expect(show.locator("option:checked")).toHaveText(
-    "No finding recorded",
-  );
+  await expect(show.locator("option:checked")).toHaveText("Not finished");
   const rows = photographRows(page);
   const undecided = march.photographs - march.withFinding;
   await expect(rows).toHaveCount(PAGE_OF_A_ROUND);
@@ -534,7 +536,7 @@ test("a manager reads the two rounds against the world's file and records a find
   // photograph beside the list, and its row is marked.
   const row = await rowOfHome(page, home.label);
   await expect(row.locator(".inspection-street")).toHaveText(home.street);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("No finding recorded");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("Not read");
   await row.getByRole("link", { name: home.label, exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(
@@ -572,9 +574,7 @@ test("a manager reads the two rounds against the world's file and records a find
   await expect(main.locator("tr.chosen")).toHaveCount(0);
   await expect(rows).toHaveCount(undecided);
   expect(await texts(rows.locator("a.row-link"))).toEqual(stood);
-  await expect(show.locator("option:checked")).toHaveText(
-    "No finding recorded",
-  );
+  await expect(show.locator("option:checked")).toHaveText("Not finished");
   await page.goForward();
   await expect(page).toHaveURL(open);
   await expectDecoded(picture, "the photograph, opened again");
@@ -904,7 +904,7 @@ test("a manager records a finding on a condition that is still there, and it is 
   // The home's photograph of March, which holds no finding yet.
   await openRound(page, under, march.walkedOn);
   const row = await rowOfHome(page, home.label);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("No finding recorded");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("Not read");
   await row.getByRole("link", { name: home.label, exact: true }).click();
   const pane = paneOf(page);
   const picture = pane.locator("img.inspection-picture");
@@ -1066,9 +1066,12 @@ test("a manager closes a violation as put right, with the picture last seen and 
   await expect(page).toHaveURL(open);
   await expect(state).toHaveText("Notice made");
 
-  // The form behind Close: the keyboard's place is on its first choice,
-  // and Cancel closes it and returns the place to the button.
-  const closer = pane.getByRole("button", { name: "Close", exact: true });
+  // The form behind Record a closing: the keyboard's place is on its
+  // first choice, and Cancel closes it and returns the place to the button.
+  const closer = pane.getByRole("button", {
+    name: "Record a closing",
+    exact: true,
+  });
   const form = pane.locator("form.inspection-form");
   await closer.click();
   const putRight = form.getByRole("radio", { name: "Put right", exact: true });
@@ -1266,9 +1269,7 @@ test("a manager starts a round, adds a picture of the world to it, withdraws it 
   await expect(rows).toHaveCount(1);
   const added = await rowOfHome(page, home.label);
   await expect(added.locator(".inspection-street")).toHaveText(home.street);
-  await expect(added.getByRole("cell").nth(1)).toHaveText(
-    "No finding recorded",
-  );
+  await expect(added.getByRole("cell").nth(1)).toHaveText("Not read");
   await added.getByRole("link", { name: home.label, exact: true }).click();
   await expect(page).toHaveURL(/\?photograph=[0-9a-f-]{36}$/);
   const firstId = new URL(page.url()).searchParams.get("photograph") ?? "";

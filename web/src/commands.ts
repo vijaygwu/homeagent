@@ -99,9 +99,17 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
     proposed: "Record a prepared close",
     done: "Recorded a prepared close",
   },
+  log_closing_proposal: {
+    proposed: "Record a proposed closing",
+    done: "Recorded a proposed closing",
+  },
   log_invoice_coding: {
     proposed: "Record the coding of an invoice email",
     done: "Recorded the coding of an invoice email",
+  },
+  log_photograph_reading: {
+    proposed: "Record the reading of a photograph",
+    done: "Recorded the reading of a photograph",
   },
   log_questionnaire_draft: {
     proposed: "Record a drafted questionnaire",
@@ -191,6 +199,10 @@ export const COMMAND_PHRASES: Record<CommandName, Phrases> = {
   record_packet_ratified: {
     proposed: "Record a board's ratification",
     done: "Recorded a board's ratification",
+  },
+  record_photograph_looked_at: {
+    proposed: "Mark a photograph as looked at",
+    done: "Marked a photograph as looked at",
   },
   record_vendor_bill_due_day: {
     proposed: "Record a bill's due day",

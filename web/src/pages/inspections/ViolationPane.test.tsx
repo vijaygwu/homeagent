@@ -417,8 +417,8 @@ test("a violation the reading does not hold says that it was not found, and a fa
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-// protects=M4-7-1 criterion 22: a read-only member and an accountant see a violation whole, its rule, its sightings, its picture and its notices, and are offered no button; neither is a page drawn with nobody signed in; an admin and a manager are offered "Make a notice" and "Close" while the violation is not closed;
-// fails_when=an accountant, a read-only member or nobody is shown "Make a notice", "Close" or any other button or a form, is not shown a part of the violation, or an admin or a manager is not offered the two buttons, in that order;
+// protects=M4-7-1 criterion 22: a read-only member and an accountant see a violation whole, its rule, its sightings, its picture and its notices, and are offered no button; neither is a page drawn with nobody signed in; an admin and a manager are offered "Make a notice" and "Record a closing" while the violation is not closed;
+// fails_when=an accountant, a read-only member or nobody is shown "Make a notice", "Record a closing" or any other button or a form, is not shown a part of the violation, or an admin or a manager is not offered the two buttons, in that order;
 // no_claim=the pane is handed who may act, as the frame hands it; the server decides who may carry a command out, and its tests hold that.
 test.each([
   ["an admin", ADMIN, true],
@@ -445,7 +445,7 @@ test.each([
     ).toHaveLength(2);
     expect(
       screen.queryAllByRole("button").map((button) => button.textContent),
-    ).toEqual(offered ? ["Make a notice", "Close"] : []);
+    ).toEqual(offered ? ["Make a notice", "Record a closing"] : []);
     expect(container.querySelector("form")).toBeNull();
     expect(container.querySelector(".inspection-violation-acts") !== null).toBe(
       offered,
@@ -467,7 +467,9 @@ test("the two forms open in place, one at a time, and Cancel returns the keyboar
   ) as HTMLElement;
   // At the pane's end, after the notices; a row of two buttons.
   expect(acts.parentElement?.lastElementChild).toBe(acts);
-  expect(partsOf(acts)).toEqual([["inspection-tools", "Make a noticeClose"]]);
+  expect(partsOf(acts)).toEqual([
+    ["inspection-tools", "Make a noticeRecord a closing"],
+  ]);
   expect(container.querySelector("form")).toBeNull();
 
   // Make a notice: its form, in the row's place.
@@ -476,7 +478,7 @@ test("the two forms open in place, one at a time, and Cancel returns the keyboar
   expect(form.className).toBe("inspection-form");
   expect(Array.from(acts.children)).toEqual([form]);
   expect(screen.queryByRole("button", { name: "Make a notice" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Record a closing" })).toBeNull();
   expect(document.activeElement).toBe(screen.getByLabelText("Notice date"));
   await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
   expect(container.querySelector("form")).toBeNull();
@@ -484,8 +486,10 @@ test("the two forms open in place, one at a time, and Cancel returns the keyboar
     screen.getByRole("button", { name: "Make a notice" }),
   );
 
-  // Close: its form, in the row's place.
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  // Record a closing: its form, in the row's place.
+  await userEvent.click(
+    screen.getByRole("button", { name: "Record a closing" }),
+  );
   form = container.querySelector("form") as HTMLFormElement;
   expect(Array.from(acts.children)).toEqual([form]);
   expect(container.querySelectorAll("form")).toHaveLength(1);
@@ -496,7 +500,7 @@ test("the two forms open in place, one at a time, and Cancel returns the keyboar
   await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
   expect(container.querySelector("form")).toBeNull();
   expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Close" }),
+    screen.getByRole("button", { name: "Record a closing" }),
   );
 
   // Nothing was sent, and nothing asked but the violation.

@@ -70,13 +70,18 @@ function ruleOf(selector: string): Map<string, string> {
   return found[0]?.[1] ?? new Map();
 }
 
-// The files this view is drawn by.
+// The files this view is drawn by: the five of the first piece, and the
+// three the reading of the photographs gave it
+// (docs/specs/m4-7-2-photograph-reading.md).
 const SOURCES = [
   "Round.tsx",
   "PhotographPane.tsx",
   "AddPhotograph.tsx",
   "RecordFinding.tsx",
   "WithdrawPhotograph.tsx",
+  "AgentReading.tsx",
+  "Decide.tsx",
+  "MarkLookedAt.tsx",
 ];
 
 // The one class of this view that no rule names: the table of a round's
@@ -85,7 +90,7 @@ const SOURCES = [
 const NO_RULE = ["inspection-photographs"];
 
 // protects=every class a round and its photograph are drawn by is one the style sheet has a rule for, so that a class written with a slip of a letter, or one whose rule was taken out, does not leave a street beside its label, a list with its marks or a field of a sentence at a quarter of its form's width without a test saying so;
-// fails_when=a file of this view writes a class that begins `inspection-` and that no rule of the style sheet names, but for the table's own, or a file of the five is gone, or the scan finds no class at all;
+// fails_when=a file of this view writes a class that begins `inspection-` and that no rule of the style sheet names, but for the table's own, or a file of the eight is gone, or the scan finds no class at all;
 // no_claim=the sources are read as text: a class put together at run time would not be seen. That a rule does what it should is the next test's for the rules that matter and the photographs' for the look.
 test("every class a round is drawn by has a rule in the style sheet", () => {
   const written = new Set<string>();

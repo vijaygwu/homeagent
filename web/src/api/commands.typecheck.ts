@@ -1513,7 +1513,10 @@ export async function commandBodiesTypeCheck() {
 
   // close_violation: the violation, one of two reasons, the photograph
   // that shows it put right, or null, and a note. The note has a default
-  // of an empty text, and the screens always send it.
+  // of an empty text, and the screens always send it. `from_readings` has
+  // a default of false: it is true only in a proposal the agent's runner
+  // makes, and the form that closes a violation by hand always sends
+  // false, which the server leaves out of what it stores.
   const closing = await api.POST("/api/commands/close_violation", {
     body: {
       idempotency_key: key,
@@ -1522,6 +1525,7 @@ export async function commandBodiesTypeCheck() {
         reason: "cured",
         photograph_id: id,
         note: "",
+        from_readings: false,
       },
     },
   });
@@ -1535,7 +1539,25 @@ export async function commandBodiesTypeCheck() {
         reason: "paid",
         photograph_id: null,
         note: "Recorded by mistake",
+        from_readings: false,
       },
+    },
+  });
+
+  // record_photograph_looked_at: the photograph and a note, which may be
+  // empty and which the screens always send.
+  const look = await api.POST("/api/commands/record_photograph_looked_at", {
+    body: {
+      idempotency_key: key,
+      payload: { photograph_id: id, note: "" },
+    },
+  });
+  const lookId: string | undefined = look.data?.result.look_id;
+  await api.POST("/api/commands/record_photograph_looked_at", {
+    body: {
+      idempotency_key: key,
+      // @ts-expect-error photograph_id is required
+      payload: { note: "Nothing more to record." },
     },
   });
 
@@ -1595,5 +1617,6 @@ export async function commandBodiesTypeCheck() {
     findingOpened,
     noticeNumber,
     closingId,
+    lookId,
   };
 }
