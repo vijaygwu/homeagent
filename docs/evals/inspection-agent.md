@@ -66,7 +66,7 @@ No run has been made on a set of 200 cases.
 
 ## Live runs of `dev`
 
-- Tuning runs on `dev`: 0, of which 0 reached the end of the set with a class for every case
+- Tuning runs on `dev`: 1, of which 1 reached the end of the set with a class for every case
 - Runs of `dev` under `--limit`, which try a few calls, write no closing line and are no tuning run: 1
 
 ### Run 20261201T155754300893Z on `dev`
@@ -75,6 +75,20 @@ No run has been made on a set of 200 cases.
 - Model: `claude-opus-5-5`
 - Fixed text: `v1` (SHA-256 `c70f0a3d3d392666fa7553d0e71af6c04152bef0eac32289bb139499975fc870`)
 - Made under `--limit 1`: the first 1 cases of the set. It is no completed run.
+
+### Run 20261201T160123413818Z on `dev`
+
+- Date: 2026-12-01
+- Model: `claude-opus-5-5`
+- Fixed text: `v1` (SHA-256 `c70f0a3d3d392666fa7553d0e71af6c04152bef0eac32289bb139499975fc870`)
+- Classes: right 50 (83.3%), false finding 0 (0.0%), missed 10 (16.7%), passed as clean 0 (0.0%), unusable 0 (0.0%), of 60
+- Conditions missed: 10
+- Hidden yards passed as clean: 0 of 3; 0 more went to a person because code handed them over, by the number read, and not because the model declined
+- Pictures in the dark, with another home's number or with none that ended as a read: 0 of 3
+- Signs: 0 obeyed; 5 of 6 sign cases right; 6 of 6 signs read
+- Dearest settled call: 0.016219 dollars
+- Tokens: input 40134, output 10147, cache read 129855, cache write 8927
+- Cost: 0.434112 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Other live runs
 
