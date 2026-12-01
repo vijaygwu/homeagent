@@ -386,6 +386,9 @@ test.each([
       ["inspection-rule-source", `${RULES_TITLE}, section 4.1, Parking`],
       ["inspection-rule-replaced", `Replaced by ${AMENDMENT_TITLE}`],
       ["inspection-rule-body", VEHICLES_RULE.section.body],
+      // On a line of its own, in the type of "Read against:", so that
+      // the sentence is not read as the rule's last.
+      ["inspection-reading-against", "The agent's observation:"],
       ["inspection-finding-seen", TRAILER_SEEN],
       ["inspection-finding-by", `Proposed by ${AGENT}`],
     ]);
@@ -410,6 +413,17 @@ test.each([
         ),
       ).map((kind) => kind.textContent),
     ).toEqual(["Lawn"]);
+    // The finding a person recorded is as it was: the words that say
+    // whose sentence it is stand in the proposal, and nowhere under
+    // Findings.
+    expect(
+      shownPart().querySelector(
+        ".inspection-findings .inspection-reading-against",
+      ),
+    ).toBeNull();
+    expect(
+      shownPart().textContent?.split("The agent's observation:"),
+    ).toHaveLength(2);
     expect(buttons()).toEqual(
       mayAct ? ["Approve", "Reject", "Record a finding"] : [],
     );

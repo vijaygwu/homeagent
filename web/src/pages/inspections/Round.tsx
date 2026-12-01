@@ -65,6 +65,10 @@ const PAGE_SIZE = 50;
 // The heading of the round, which names the table of its photographs.
 const HEADING_ID = "inspection-round-heading";
 
+/** The round's last line: what the two states that hold no finding say,
+ * and no more. The states' words are the table's. */
+export const NO_FINDING_NOTE = `“${PHOTOGRAPH.nothing_found.text}” and “${PHOTOGRAPH.not_read.text}” each say only that no finding is recorded here.`;
+
 /** The choice an address holds in `?state=`; none where it holds no
  * choice of the filter. */
 function choiceOf(text: string | null): RoundFilter | null {
@@ -387,10 +391,7 @@ export function Round(props: RoundProps) {
               </tbody>
             </table>
           )}
-          <p className="inspection-note">
-            A photograph with no finding says only that nobody recorded one
-            here.
-          </p>
+          <p className="inspection-note">{NO_FINDING_NOTE}</p>
         </div>
         {photographs.hasNextPage && (
           <button

@@ -45,6 +45,12 @@ import { WithdrawPhotograph } from "./WithdrawPhotograph";
  * clean. */
 export const TAKEN_BACK = "A finding was recorded here and taken back.";
 
+/** What stands before the sentence of a proposed finding, on a line of
+ * its own: the sentence follows the rule's own text, and without these
+ * words it reads as the rule's last sentence. A finding a person
+ * recorded has no such line. */
+export const AGENTS_OBSERVATION = "The agent's observation:";
+
 /** What the view of a round hands the pane. */
 export type PhotographPaneProps = Pick<
   FrameProps,
@@ -185,8 +191,9 @@ export function PhotographPane({
           against. */}
       {shown.reading !== null && <ReadingOf reading={shown.reading} />}
       {/* Each finding proposed on it that waits: its kind, the text of
-          that kind's rule, what the proposer saw, and the two buttons for
-          a person who may record. */}
+          that kind's rule, what the proposer saw, under words that say
+          whose sentence it is, in the type of "Read against:", and the two
+          buttons for a person who may record. */}
       {shown.proposals.map((proposal) => {
         const rule = shown.rules.find((one) => one.kind === proposal.kind);
         return (
@@ -197,6 +204,7 @@ export function PhotographPane({
             {rule !== undefined && (
               <RuleText associationId={associationId} rule={rule} />
             )}
+            <p className="inspection-reading-against">{AGENTS_OBSERVATION}</p>
             <p className="inspection-finding-seen">{proposal.observation}</p>
             <p className="inspection-finding-by">
               Proposed by {proposal.proposed_by}

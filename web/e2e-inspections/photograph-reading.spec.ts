@@ -93,6 +93,8 @@ const NOTHING_FOUND = `${READ_BY} nothing found.`;
 const HANDED_OVER = `${READ_BY} handed to a person.`;
 const COVERED = "The yard and the driveway cannot be seen.";
 const OTHER_NUMBER = "The number read in the picture is not this home's.";
+// What stands before a proposed finding's sentence, on a line of its own.
+const AGENTS_OBSERVATION = "The agent's observation:";
 
 // The sentences of a proposed closing, of a refused approval and of the
 // refusal `still_seen`, word for word.
@@ -861,6 +863,16 @@ test("a manager approves a proposed finding beside its picture, and it is record
     KIND_NAME[kind],
   );
   await expectRuleText(proposal, rule);
+  // The words that say whose sentence follows the rule's own text, on a
+  // line of their own, directly before the sentence.
+  await expect(proposal.locator(".inspection-reading-against")).toHaveText(
+    AGENTS_OBSERVATION,
+  );
+  expect(
+    await proposal
+      .locator(".inspection-finding-seen")
+      .evaluate((sentence) => sentence.previousElementSibling?.textContent),
+  ).toBe(AGENTS_OBSERVATION);
   const seen = (
     (await proposal.locator(".inspection-finding-seen").textContent()) ?? ""
   ).trim();
@@ -912,6 +924,11 @@ test("a manager approves a proposed finding beside its picture, and it is record
   await expect(findings.locator(".inspection-finding-seen")).toHaveText(seen);
   await expect(findings.locator(".inspection-finding-by")).toHaveText(
     `Recorded by ${manager}`,
+  );
+  // A finding a person recorded has no line that calls its sentence the
+  // agent's.
+  await expect(pane.getByText(AGENTS_OBSERVATION, { exact: true })).toHaveCount(
+    0,
   );
   // What the agent read stays the agent's record.
   await expect(readingOfPane(pane)).toHaveText([SOMETHING_FOUND]);

@@ -94,7 +94,7 @@ const PAGE_OF_A_ROUND = 50;
 
 // The sentences the page says, word for word.
 const NO_FINDING_SAYS_ONLY =
-  "A photograph with no finding says only that nobody recorded one here.";
+  "“Nothing found” and “Not read” each say only that no finding is recorded here.";
 const WITHDRAWN_IS_NOT_DELETED =
   "A withdrawn photograph is shown to nobody and cannot be used. It is not deleted.";
 

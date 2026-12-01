@@ -45,7 +45,7 @@ const ROWS = [ROW_0042, ROW_0043, ROW_0044];
 // The list's reading, as the list of what was asked writes it.
 const LIST = `GET /api/inspection-rounds/${ROUND_ID}/photographs`;
 const NOTE =
-  "A photograph with no finding says only that nobody recorded one here.";
+  "“Nothing found” and “Not read” each say only that no finding is recorded here.";
 const UPLOADS_OFF = "Photographs cannot be added or withdrawn on this copy.";
 
 /** The table of the round's photographs, named by the round's heading. */
