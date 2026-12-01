@@ -871,9 +871,11 @@ test("a press on Download CSV saves the manager's entries of the log, made in th
   expect(made).toEqual(["POST /api/auth/login"]);
 });
 
-// The four cards, as the files before this one leave the world: a card's
+// The five cards, as the files before this one leave the world: a card's
 // name, its rows in order, each a label and a whole number, and the line
-// under its counts where it has one.
+// under its counts where it has one. The fifth is the Inspection agent's
+// (docs/specs/m4-7-2-photograph-reading.md), which reads nothing before
+// every file of this folder has run: its eleven rows hold nothing.
 const CARDS: { name: string; rows: [string, string][]; note: string | null }[] =
   [
     {
@@ -919,6 +921,23 @@ const CARDS: { name: string; rows: [string, string][]; note: string | null }[] =
       ],
       note: "The first three rows count steps, and the close of one month is several steps. The last row counts months.",
     },
+    {
+      name: "Inspection agent",
+      rows: [
+        ["Photographs read", "0"],
+        ["Nothing found", "0"],
+        ["Handed to a person", "0"],
+        ["Findings proposed", "0"],
+        ["To decide", "0"],
+        ["Carried out as proposed", "0"],
+        ["Rejected", "0"],
+        ["Closings proposed", "0"],
+        ["To decide", "0"],
+        ["Carried out as proposed", "0"],
+        ["Rejected", "0"],
+      ],
+      note: null,
+    },
   ];
 
 /** A card of the Agents page, by its agent's name. */
@@ -926,9 +945,9 @@ function card(page: Page, name: string): Locator {
   return page.getByRole("main").getByRole("region", { name, exact: true });
 }
 
-// protects=N1-43: above the runs the Agents page shows, for each of the four agents, what became of its proposals in the world as the earlier browser files leave it: the invoice agent's one coding carried out as proposed and two emails it stopped on, with nothing a person did after; the lender questionnaire agent's one draft carried out after a change; the board report agent's one draft rejected, with the line that says a changed report is counted so; and the fourth agent's card with four zeros, since no month is prepared yet;
+// protects=N1-43: above the runs the Agents page shows, for each of the five agents, what became of its proposals in the world as the earlier browser files leave it: the invoice agent's one coding carried out as proposed and two emails it stopped on, with nothing a person did after; the lender questionnaire agent's one draft carried out after a change; the board report agent's one draft rejected, with the line that says a changed report is counted so; the fourth agent's card with four zeros, since no month is prepared yet; and the fifth agent's card, the Inspection agent's, with eleven zeros, since no photograph is read yet;
 // fails_when=the heading, a card, its name, a row, its label or its number is missing, out of order or another than written here, a count the record cannot establish has a row, a card holds a rate, a percentage or a pill, the line under the cards or the heading "Runs" is missing, the runs' table is not under it, a card is drawn on a run's own page, or the page sends anything but the sign-in;
-// no_claim=Chromium only; the numbers are what the scripts and the browser files before this one leave, written out here, so a change of what those files do moves them; the card of the fourth agent after its month is carried out, and the invoice agent's last two rows after a person finished its emails, are not read here: those presses come after this file.
+// no_claim=Chromium only; the numbers are what the scripts and the browser files before this one leave, written out here, so a change of what those files do moves them; the card of the fourth agent after its month is carried out, the invoice agent's last two rows after a person finished its emails, and the fifth agent's card once it has read a round, are not read here: those presses and that reading come after this file, and the fifth card's counts are then read by that agent's own browser file, which runs alone.
 test("the Agents page shows what became of each agent's proposals, above the runs", async ({
   page,
 }) => {
@@ -941,7 +960,7 @@ test("the Agents page shows what became of each agent's proposals, above the run
     heading(page, "What became of each agent's proposals", 2),
   ).toBeVisible();
 
-  // Four cards, in the reading's order.
+  // Five cards, in the reading's order.
   const cards = main.locator("section.agent-card");
   await expect(cards).toHaveCount(CARDS.length);
   expect(await texts(cards.locator("h3"))).toEqual(
@@ -1176,11 +1195,11 @@ test("the Staff page, the Audit log and the cards fit a telephone, and print wit
   await page.goto("/agents");
   await expect(heading(page, "Agents")).toBeVisible();
   const cards = main.locator("section.agent-card");
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5);
   await expect(main.locator("table.runs tbody tr").first()).toBeVisible();
   await expectNoSidewaysScroll(page, "the agents");
   let above = await cards.nth(0).boundingBox();
-  for (let place = 1; place < 4; place += 1) {
+  for (let place = 1; place < 5; place += 1) {
     const below = await cards.nth(place).boundingBox();
     expect(below?.x, `card ${place}`).toBe(above?.x);
     expect(below?.y ?? 0, `card ${place}`).toBeGreaterThanOrEqual(
@@ -1199,7 +1218,7 @@ test("the Staff page, the Audit log and the cards fit a telephone, and print wit
   expect(drawn.radius).not.toBe("0px");
   // On paper it is none, and its words are still there.
   await page.emulateMedia({ media: "print" });
-  for (let place = 0; place < 4; place += 1) {
+  for (let place = 0; place < 5; place += 1) {
     expect(await styleOf(cards.nth(place)), `card ${place}`).toEqual(NO_CARD);
     await expect(cards.nth(place).locator("h3")).toBeVisible();
     await expect(cards.nth(place).locator("dl > div").first()).toBeVisible();
