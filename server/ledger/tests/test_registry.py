@@ -15,6 +15,7 @@ from actions.registry import CONTROL_COMMANDS, registered_commands
 from actions.tests.world import World, post_command, table_counts, table_rows
 from audit.models import AuditEntry
 from conftest import CompanyData, TwoCompanies, executed, staff_actor
+from inspections.tests.raw_rows import one_of_each
 from ledger.commands import ADMIN_ACCOUNTANT
 from ledger.models import Fund, JournalEntry
 from ledger.tests.books import (
@@ -500,6 +501,9 @@ def test_cross_company_ledger_commands(
     # enough to find that out; an opening entry is tried as well below.
     b_general = str(JournalEntry.objects.get(kind="general").id)
     b_opening = str(JournalEntry.objects.get(kind="opening").id)
+    # The fixture holds no row of the inspections' ten tables
+    # (docs/specs/m4-7-1-inspections.md, "Fixture"): B is given one of each.
+    one_of_each(b.id, b.association_ids[0], b.unit_ids[0], b.document_id)
     b_before = table_rows()
     assert all(b_before.values())
 
