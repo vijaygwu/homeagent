@@ -187,6 +187,20 @@ FENCED_TABLES = {
     "packet_delivery": ("company_id", 1),
     "packet_ratification": ("company_id", 1),
     "answer_sheet_delivery": ("company_id", 1),
+    # Inspections by hand. The fixture gains nothing: no command of the
+    # seven is among its 57, so a company holds no row of the ten tables.
+    # inspections/tests/test_fence.py holds a row of each for each of two
+    # companies and shows that neither reads the other's.
+    "inspection_rule": ("company_id", 0),
+    "inspection_round": ("company_id", 0),
+    "inspection_photograph": ("company_id", 0),
+    "inspection_photograph_image": ("company_id", 0),
+    "inspection_photograph_withdrawal": ("company_id", 0),
+    "violation": ("company_id", 0),
+    "violation_closing": ("company_id", 0),
+    "inspection_finding": ("company_id", 0),
+    "violation_notice": ("company_id", 0),
+    "violation_notice_sighting": ("company_id", 0),
 }
 
 # The references between fenced tables that child 1 and the ledger create.
@@ -327,6 +341,32 @@ SAME_COMPANY_REFERENCES = {
     ("packet_ratification", "recorded_by_id", "staff_user"),
     ("answer_sheet_delivery", "answer_sheet_id", "questionnaire_answer_sheet"),
     ("answer_sheet_delivery", "recorded_by_id", "staff_user"),
+    # Inspections by hand: every reference of one column the ten tables
+    # make. The four references of several columns, a photograph's bytes to
+    # the photograph and its SHA-256, a violation to the closing before it,
+    # a closing to its violation and a finding to its violation, are held
+    # by inspections/tests/test_database_rules.py and test_tables.py.
+    ("inspection_rule", "association_id", "association"),
+    ("inspection_rule", "document_id", "document"),
+    ("inspection_round", "association_id", "association"),
+    ("inspection_photograph", "round_id", "inspection_round"),
+    ("inspection_photograph", "unit_id", "unit"),
+    ("inspection_photograph_image", "photograph_id", "inspection_photograph"),
+    ("inspection_photograph_withdrawal", "photograph_id", "inspection_photograph"),
+    ("violation", "association_id", "association"),
+    ("violation", "unit_id", "unit"),
+    ("violation", "previous_closing_id", "violation_closing"),
+    ("violation_closing", "violation_id", "violation"),
+    ("violation_closing", "unit_id", "unit"),
+    ("violation_closing", "photograph_id", "inspection_photograph"),
+    ("inspection_finding", "photograph_id", "inspection_photograph"),
+    ("inspection_finding", "rule_id", "inspection_rule"),
+    ("inspection_finding", "violation_id", "violation"),
+    ("violation_notice", "violation_id", "violation"),
+    ("violation_notice", "rule_id", "inspection_rule"),
+    ("violation_notice", "photograph_id", "inspection_photograph"),
+    ("violation_notice_sighting", "notice_id", "violation_notice"),
+    ("violation_notice_sighting", "finding_id", "inspection_finding"),
 }
 
 
