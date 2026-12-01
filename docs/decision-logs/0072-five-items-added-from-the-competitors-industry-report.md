@@ -44,6 +44,18 @@ In model calls: item 1 about 10 dollars and item 3 a few. The spend ledger stood
 - Item 4 is a third kind of login beside staff and owners. A vendor is shown its own invoices of one management company and nothing else, and how a vendor is invited is settled with its spec.
 - The report is a competitor's marketing. Its comparison of companies with and without its agents is of 61 against 40 companies that were not chosen at random. The five were chosen for what the product lacks and not on the strength of that comparison.
 
+## The first two specs, and how they were checked
+
+Written by the founder's session on 2026-12-01, the night of the decision, against `main` at `fb84655`, while the agent that reads photographs was being built. Each was read cold against the code by fresh reviewers of the session's own model, one after another, and scored by the sheet: five rows of 0 to 2, true to the code, buildable as written, right in every state, safe, and honestly checked, a pass at 8 with no 0.
+
+- **Item 1 became two builds**, as inspections did: `docs/specs/m4-2-1-owner-emails.md`, owners' emails answered by hand, which calls no model, and the agent that drafts the replies, `m4-2-2`, which is not specified yet and is the only one of the two with model calls. The founder was told.
+- **`m4-2-1`: 4, 5, 7 and 9 of 10.** No review found a fault of the design. The first held one rule open in three places, what a figure of a reply is held to, and the answer changed the design: a figure's day is the database's own date when the reply is finalized, in no payload, as the portal shows the same owner, so that no stated day can be an earlier owner's. The third review's one blocker was a sentence the session had taken from the second review without checking it: no payload can refuse a NUL character as not valid, since the audit entry keeps a refused payload and its column cannot hold that character (`0025`, item 12). The fourth passed it with one fix, for a hosted copy where a visitor acts in the minutes a release is still loading. That fix and ten points of wording are in the fifth draft, which no reviewer has read.
+- **`docs/specs/m3-4-where-the-assessments-go.md`: 6 and 8 of 10.** Its two last fixes and the wording are in the third draft, which no reviewer has read.
+
+What the session settled in them, for the founder to confirm, is in each spec's table of decisions. The two that matter most: a home's figures go only into a reply to an address that is on the record of a person who owns that home today; and the owner's page states a change between two budgets and gives no reason for it, since no row of the product holds one.
+
+A lesson kept: a reviewer's reading of the code is checked before it goes into a draft, also where the reviewer calls it polish.
+
 ## Revisit
 
 When each of the five gets its spec. One that turns out much larger than estimated comes back to the founder before it is built.
