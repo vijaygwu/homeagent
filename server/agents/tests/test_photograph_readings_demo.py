@@ -76,10 +76,11 @@ from world.tests.test_load_demo import expected_steps
 
 # The steps a hosted copy had run before this piece, the last of them the
 # second of the inspections (docs/specs/m4-7-1-inspections.md), and the
-# list's length with this piece's one. Written out here, not taken from
-# the code.
+# list's length with this piece's one and, after it, the two of the
+# owners' emails (docs/specs/m4-2-1-owner-emails.md). Written out here,
+# not taken from the code.
 BEFORE = 68
-ALL = 69
+ALL = 71
 SEED = "seed_photograph_readings"
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
@@ -98,6 +99,16 @@ BY_COMMAND = {
     "log_closing_proposal": 6,
 }
 READINGS = 1 + 98 + 7 + 6 + 6
+# What the two steps after it execute on a copy that does not hold them:
+# one command for each line of the file the first of them writes beside
+# the world, which at the small scale holds 16 owners' emails, 4 replies
+# and 1 setting aside.
+OWNER_EMAILS_BY_COMMAND = {
+    "receive_owner_email": 16,
+    "finalize_owner_reply": 4,
+    "set_owner_email_aside": 1,
+}
+OWNER_EMAILS = 16 + 4 + 1
 # What the same step leaves on a copy as the first piece's browser file
 # left it, where a manager has recorded two of the findings and one of the
 # closings by hand: 112 calls, 10 of them ending `proposed`.
@@ -536,14 +547,18 @@ def test_the_step_is_the_demos_last() -> None:
     """protects=a copy that holds what the first 68 steps loaded gains the
     agent's readings at its next load, after its inspections are loaded,
     since the step comes after them;
-    fails_when=the list holds another number of steps than 69, the step is
-    missing, stands twice or anywhere but last, is given anything but the
+    fails_when=the list holds another number of steps than 71, the step is
+    missing, stands twice or anywhere but 69th, with anything after it
+    but the two steps of the owners' emails, is given anything but the
     folder and `--association assoc-001`, writes a report or takes
     `--expect-replay`, one of the 68 before it is changed, moved or
     renumbered, `manage.py` has no such command in the app `agents`, or
     the help of `load_demo` does not name `--steps 68`;
     no_claim=the list alone: the tests below run it. The 68 are held to
-    the list world/tests/test_load_demo.py writes out.
+    the list world/tests/test_load_demo.py writes out, and the two steps
+    after this one, of the owners' emails, by
+    `test_the_two_steps_are_the_demos_last` of
+    world/tests/test_owner_emails_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -551,9 +566,12 @@ def test_the_step_is_the_demos_last() -> None:
         (one.command, one.command_line(folder, expect_replay=False), one.report)
         for one in demo.DEMO_STEPS
     ]
-    # The one after the 68, with nothing after it.
+    # The one after the 68, with the two of the owners' emails after it
+    # and nothing else.
     assert lines[BEFORE:] == [
-        (SEED, ["--dir", str(folder), "--association", "assoc-001"], None)
+        (SEED, ["--dir", str(folder), "--association", "assoc-001"], None),
+        ("build_owner_emails", ["--dir", str(folder)], None),
+        ("load_owner_emails", ["--dir", str(folder)], "owner-emails-report.json"),
     ]
     assert WALKED == "assoc-001"
     # The 68 before it are as they were, the two of the inspections the
@@ -568,10 +586,16 @@ def test_the_step_is_the_demos_last() -> None:
     assert [name for name, _, _ in lines].count(SEED) == 1
     # It is given the folder and the association, writes no report, and
     # is not handed `--expect-replay`: a load holds it by its entries.
-    last = demo.DEMO_STEPS[-1]
-    assert last.arguments == ("--dir", demo.FOLDER, "--association", "assoc-001")
-    assert last.report is None and not last.takes_expect_replay
-    assert last.command_line(folder, expect_replay=True) == [
+    the_step = demo.DEMO_STEPS[BEFORE]
+    assert the_step.command == SEED
+    assert the_step.arguments == (
+        "--dir",
+        demo.FOLDER,
+        "--association",
+        "assoc-001",
+    )
+    assert the_step.report is None and not the_step.takes_expect_replay
+    assert the_step.command_line(folder, expect_replay=True) == [
         "--dir",
         str(folder),
         "--association",
@@ -595,10 +619,11 @@ def test_the_next_release_gains_the_readings_and_a_later_one_gains_nothing(
     the step, reads a photograph again or proposes anything, because of
     what a visitor approved, rejected, marked or started;
     fails_when=the whole list on the 68's database gains other audit
-    entries than 146, the 28 matchings and the 118 of the step: 1
+    entries than 167, the 28 matchings, the 118 of the step: 1
     `create_agent`, 98 `log_photograph_reading`, 7
     `record_inspection_finding` and 6 `close_violation` that end
-    `proposed`, and 6 `log_closing_proposal`; the step reads another
+    `proposed`, and 6 `log_closing_proposal`, and the 21 of the two steps
+    of the owners' emails after it; the step reads another
     photograph than the 98 of round 2 that hold no finding; proposes a
     finding anywhere but on the 4 homes whose condition is still there and
     not recorded and the 3 with a new condition, each of its kind; hands
@@ -635,22 +660,27 @@ def test_the_next_release_gains_the_readings_and_a_later_one_gains_nothing(
 
     # 2. The next release: the whole list on that database. The 68 are
     # found there, but for the matchings; the step makes its 118 calls,
-    # each with its audit entry.
+    # each with its audit entry, and the two steps of the owners' emails
+    # after it execute one command for each line of their file, 21.
     ran = load_demo(folder)
-    assert READINGS == 118 and MATCHINGS + READINGS == 146
-    assert gained(ran) == 146
-    assert ran.output.splitlines()[-2:] == [
+    assert READINGS == 118 and OWNER_EMAILS == 21
+    assert MATCHINGS + READINGS + OWNER_EMAILS == 167
+    assert gained(ran) == 167
+    assert ran.output.splitlines()[-4:] == [
         (
-            f"load_demo: step {ALL} ({SEED}) of {ALL}: --dir {folder} "
+            f"load_demo: step 69 ({SEED}) of {ALL}: --dir {folder} "
             f"--association {WALKED}"
         ),
-        f"load_demo: all {ALL} steps ran; the company gained 146 audit entries",
+        f"load_demo: step 70 (build_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: step {ALL} (load_owner_emails) of {ALL}: --dir {folder}",
+        f"load_demo: all {ALL} steps ran; the company gained 167 audit entries",
     ]
     set_company(company_id)
     assert entries_by_command(company_id) - before == Counter(
-        {MATCHING: MATCHINGS, **BY_COMMAND}
+        {MATCHING: MATCHINGS, **BY_COMMAND, **OWNER_EMAILS_BY_COMMAND}
     )
     assert sum(BY_COMMAND.values()) == READINGS
+    assert sum(OWNER_EMAILS_BY_COMMAND.values()) == OWNER_EMAILS
 
     # 98 readings of round 2: every home but the two whose photograph
     # holds a finding.
@@ -737,7 +767,7 @@ def test_the_next_release_gains_the_readings_and_a_later_one_gains_nothing(
     assert seed(copy) == totals(0, 0, 0, 0, open_violations=12, closings=0)
     assert reading_rows() == as_read and table_rows() == as_loaded
     assert entries_by_command(company_id) - before == Counter(
-        {MATCHING: MATCHINGS, **BY_COMMAND}
+        {MATCHING: MATCHINGS, **BY_COMMAND, **OWNER_EMAILS_BY_COMMAND}
     )
 
     # 4. What a visitor may have done before a release, as the manager of

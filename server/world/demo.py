@@ -6,8 +6,9 @@ desk, then what is on file for every vendor, then one lender questionnaire
 with a return-by day and a contact, then the names of its staff, then a
 packet recorded as given and ratified and a reconciliation as reviewed,
 then the inspections of one association with a rule line for each, then
-what the Inspection agent made of that association's latest round, and
-how a load on a new disk finds its company again.
+what the Inspection agent made of that association's latest round, then
+the emails of its owners with four of them replied to and one set aside,
+and how a load on a new disk finds its company again.
 
 `DEMO_STEPS` begin with the commands that leave data in
 scripts/check_full_world.sh, scripts/check_month_close.sh,
@@ -76,6 +77,17 @@ with nothing found; and code, with no model, proposes closing the six
 violations whose condition is gone and that are not closed. Nothing is
 carried out for the agent: each proposal waits for a person. The step
 writes no report.
+And after it the two commands of scripts/check_owner_emails.sh
+(docs/specs/m4-2-1-owner-emails.md): the world's owners' emails are
+written beside the world, which fails unless the file is the pinned one,
+and each line is recorded: seventeen emails that owners and residents of
+the made-up company are said to have written, each taken in as the system
+actor, and, each as the staff member the world assigns the association
+and never as the system actor, four replies, each a letter that cites one
+section of the association's documents and no figure of an account, and
+one email set aside as needing no reply. Twelve emails are left for a
+person. Nothing is sent to anyone, no model is called, and neither step
+posts into any books.
 A step is added after those that exist, and none is changed, moved or
 renumbered, so that a database an earlier list loaded gains the rest at
 its next load. The year is not the first association's: the invoice that
@@ -100,7 +112,11 @@ still wait is left as it is, as is one a visitor has closed, while a month
 whose steps a visitor rejected is prepared again; and a photograph the
 agent has read is not read again, whatever a visitor has approved,
 rejected or marked since, and no photograph of a round a visitor started
-is read, while a closing that has become possible since may be proposed.
+is read, while a closing that has become possible since may be proposed;
+and an owner's email is taken in again as a replay, a reply and a setting
+aside the demo made are sent nothing more, and an email a visitor has
+replied to or set aside, or whose reply cites a section a visitor's
+amendment has replaced, is passed over and named in the step's report.
 No step calls a model: the invoice emails are coded by a stand-in, the
 questionnaire and the two reports are drafted by one, the photographs are
 read by one, and the close is prepared and the closings are proposed by
@@ -144,6 +160,7 @@ from world.loader import (
     read_world,
     write_json,
 )
+from world.owner_mail import REPORT_FILE as OWNER_EMAILS_REPORT_FILE
 from world.replay import REPLAY_REPORT_FILE
 from world.staff_names import REPORT_FILE as STAFF_NAMES_REPORT_FILE
 from world.vendor_records import REPORT_FILE as VENDOR_RECORDS_REPORT_FILE
@@ -337,6 +354,20 @@ DEMO_STEPS: tuple[DemoStep, ...] = (
     DemoStep(
         "seed_photograph_readings", ("--dir", FOLDER, "--association", ASSOCIATION)
     ),
+    # The owners' emails: seventeen emails that owners and residents of
+    # the made-up company are said to have written, four replies of the
+    # company, each a letter that cites one section of the association's
+    # documents, and the one email it set aside, written beside the world,
+    # which fails unless the file is the pinned one, and recorded line by
+    # line: an email as the system actor, and a reply and the setting
+    # aside as the staff member the world assigns the association. Twelve
+    # emails are left for a person. At a later load an email is a replay
+    # and a reply and the setting aside are sent nothing more; an email a
+    # visitor has replied to or set aside since is left as it is, and so
+    # is one whose reply cites a section a visitor's amendment has
+    # replaced: the report names each such line as passed over.
+    DemoStep("build_owner_emails"),
+    DemoStep("load_owner_emails", report=OWNER_EMAILS_REPORT_FILE),
 )
 # The step the company is found before: the loader's.
 LOADER_COMMAND = "load_world"
