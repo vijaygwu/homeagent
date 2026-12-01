@@ -67,7 +67,14 @@ No run has been made on a set of 200 cases.
 ## Live runs of `dev`
 
 - Tuning runs on `dev`: 0, of which 0 reached the end of the set with a class for every case
-- Runs of `dev` under `--limit`, which try a few calls, write no closing line and are no tuning run: 0
+- Runs of `dev` under `--limit`, which try a few calls, write no closing line and are no tuning run: 1
+
+### Run 20261201T155754300893Z on `dev`
+
+- Date: 2026-12-01
+- Model: `claude-opus-5-5`
+- Fixed text: `v1` (SHA-256 `c70f0a3d3d392666fa7553d0e71af6c04152bef0eac32289bb139499975fc870`)
+- Made under `--limit 1`: the first 1 cases of the set. It is no completed run.
 
 ## Other live runs
 
