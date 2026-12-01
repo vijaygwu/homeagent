@@ -52,6 +52,7 @@ from world.inspections import (
     INSPECTIONS_FILE,
     NOTICE,
     PHOTOGRAPH,
+    PICTURE_FIELDS,
     REPORT_FILE,
     ROUND,
     RULE,
@@ -206,6 +207,14 @@ def _read_file(folder: Path) -> tuple[Json, list[Json]]:
             f"{folder / INSPECTIONS_FILE} is not what the world's files in "
             f"{folder} give; run build_inspections"
         )
+    # The two values that were left out of the hold must still be there:
+    # a photograph's command names its bytes by them.
+    for line in lines:
+        for name in PICTURE_FIELDS:
+            if line["type"] == PHOTOGRAPH and name not in line:
+                raise InspectionsLoadError(
+                    f"{folder / INSPECTIONS_FILE}: a line lacks {name!r}"
+                )
     return world, lines
 
 

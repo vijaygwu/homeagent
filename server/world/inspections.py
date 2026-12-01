@@ -20,8 +20,9 @@ whatever its result is used for:
 3. one draw for each place of a shuffle of those hundred homes, from the
    last place down to the second: `randrange(place + 1)`.
 
-Who shows what follows from the shuffled order by `ROLES`, a fixed table,
-so that the numbers the spec states hold for every seed. A condition is
+Who shows what follows from the shuffled order by fixed tables,
+`FIRST_CONDITIONS` to `PUT_RIGHT`, so that the numbers the spec states
+hold for every seed. A condition is
 drawn only where `world.sightings.breaches` names its kind for the
 association's own wordings on the round's day, and the build fails where
 `breaches` gives no answer or another one.
