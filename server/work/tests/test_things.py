@@ -253,9 +253,10 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     desk = build_close_desk(world, name="Thing Close Desk")
     # Work of every other kind: an open bill and an approved one, a month
     # that is ready to close, a violation that waits for a notice, a
-    # photograph that needs a person, and, with the desk's two statements
-    # that are not reconciled, the office's closed January that has no
-    # packet and the fixture's email, an item of each of the eight.
+    # photograph that needs a person, an owner's email that is not
+    # finished, and, with the desk's two statements that are not
+    # reconciled, the office's closed January that has no packet and the
+    # fixture's email, an item of each of the nine.
     billed = new_books(admin, operating=100_000)
     new_bill(admin, billed, company.vendor_id, 1_100, "2025-03-10")
     approve(
@@ -285,6 +286,19 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
     )
     assert handed.outcome == "executed" and handed.result is not None
     log_reading(world, handed.result["photograph_id"], "declined")
+    # The owner's email that is not finished, of no association: one taken
+    # in from an address on no record, with the command itself.
+    executed(
+        "receive_owner_email",
+        {
+            "source_key": "things:owner:waits",
+            "received_date": "2025-03-09",
+            "from_address": "A Made-up Owner <made.up.owner@example.com>",
+            "subject": "A question about the gate",
+            "body": "Hello,\n\nWhen is the gate mended?\n\nA made-up owner",
+        },
+        admin,
+    )
     # A second vendor with an address, made after the inbox's: the newest
     # vendor with an address is never the one the first email is from.
     executed(
@@ -501,7 +515,7 @@ def test_a_proposal_says_what_it_is_about(inbox: Inbox) -> None:
         },
     }
     assert [entry["period"] for entry in shown] == [None] * 11
-    # An item of every other kind has no thing, and each of the eight kinds
+    # An item of every other kind has no thing, and each of the nine kinds
     # has an item here.
     for kind in body["kinds"]:
         if kind["kind"] != "proposal":
@@ -1808,6 +1822,70 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         target=thing_target("invoices", email_id=by_hand),
     )
 
+    # --- The owners' emails -----------------------------------------------------------
+    # An owner's email taken in: the subject and the received day the call
+    # was sent, and the email the call made.
+    owner_mail = did(
+        "receive_owner_email",
+        {
+            "source_key": "things:owner:1",
+            "received_date": "2025-03-03",
+            "from_address": "Tess Thing <tess.thing@example.com>",
+            "subject": "A question of things",
+            "body": "Hello,\n\nMay I plant a tree by my door?\n\nTess Thing",
+        },
+    )["email_id"]
+    expected["receive_owner_email"] = thing(
+        "owner_email",
+        name="A question of things",
+        day="2025-03-03",
+        target=thing_target("owner_email", email_id=owner_mail),
+    )
+    # A reply to it, of one part that cites nothing, for Things Court and
+    # no home, finalized as a person does it: the letter is read first, and
+    # its digest is handed back with the command. Its entry names the
+    # email, as the entry that took it in does.
+    reply = {
+        "association_id": court,
+        "unit_id": None,
+        "parts": [{"point": None, "answer": "Thank you for writing.", "sources": []}],
+    }
+    letter = world.client("admin").post(f"/api/owner-emails/{owner_mail}/letter", reply)
+    assert letter.status_code == 200, letter.content
+    set_company(company.id)
+    did(
+        "finalize_owner_reply",
+        {
+            "email_id": owner_mail,
+            **reply,
+            "letter_sha256": letter.json()["letter_sha256"],
+        },
+    )
+    expected["finalize_owner_reply"] = expected["receive_owner_email"]
+    # A second email, set aside. It is taken in through `_call`, since
+    # `did` takes a command's name once, and the entry of the setting aside
+    # names it by its subject and its received day.
+    taken_in = _call(
+        "receive_owner_email",
+        {
+            "source_key": "things:owner:2",
+            "received_date": "2025-03-04",
+            "from_address": "nobody-on-record@example.com",
+            "subject": "A second question of things",
+            "body": "Hello,\n\nIs the pool open in May?\n\nA made-up owner",
+        },
+        admin,
+    )
+    assert taken_in.result is not None
+    aside = taken_in.result["email_id"]
+    did("set_owner_email_aside", {"email_id": aside, "reason": "no_reply_needed"})
+    expected["set_owner_email_aside"] = thing(
+        "owner_email",
+        name="A second question of things",
+        day="2025-03-04",
+        target=thing_target("owner_email", email_id=aside),
+    )
+
     # --- What the log says of each ---------------------------------------------------
     # Every command of the table has an entry here, and no other name.
     assert set(ids) == set(expected)
@@ -1818,7 +1896,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
     for name, entry_id in ids.items():
         assert entries[entry_id]["command_name"] == name
         assert entries[entry_id]["thing"] == expected[name], name
-    # The nineteen kinds, each held by an entry here.
+    # The twenty kinds, each held by an entry here.
     assert {named["kind"] for named in expected.values()} == {
         "bill",
         "bank_month",
@@ -1839,6 +1917,7 @@ def test_an_entry_of_every_command_names_what_the_table_states(world: World) -> 
         "inspection_round",
         "inspection_photograph",
         "violation",
+        "owner_email",
     }
 
     # The entry the approval wrote for the stored command has no key: it

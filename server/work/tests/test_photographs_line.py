@@ -88,7 +88,7 @@ KIND = "photograph_to_look_at"
 WAITING = "/api/work/waiting"
 # The three days the rounds of these tests were walked on.
 FEBRUARY, MARCH, APRIL = "2025-02-12", "2025-03-12", "2025-04-09"
-# The nine kinds of work, written out here.
+# The ten kinds of work, written out here.
 NINE_KINDS = (
     "proposal",
     "invoice_email",
@@ -99,6 +99,7 @@ NINE_KINDS = (
     "packet_to_make",
     "violation_to_notice",
     "photograph_to_look_at",
+    "owner_email",
 )
 # The twelve names of an item and the ten of a work target, written out
 # here.
@@ -300,11 +301,12 @@ def _label(unit_id: UUID) -> str:
 
 def test_the_ninth_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     """protects=work rule 3 and the spec's bullet On Work: the photographs
-    that need a person are the ninth kind of work, the last, and a kind
-    whose items are lines, and a work target can name a round, a
-    photograph in its round or a violation and the status `needs_person`;
+    that need a person are the ninth kind of work, the last but for the
+    owners' emails, which came after it, and a kind whose items are
+    lines, and a work target can name a round, a photograph in its round
+    or a violation and the status `needs_person`;
     fails_when=`KINDS` of server/work/items.py is another list than the
-    nine written out here, `photograph_to_look_at` is not its last or is
+    ten written out here, `photograph_to_look_at` is not its ninth or is
     not the last of `LINE_KINDS`, `WorkKind` is another list, a target
     holds another name than the ten written out here or lacks one of the
     three ids, or its `status` cannot say `needs_person`;
@@ -313,7 +315,7 @@ def test_the_ninth_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     the screens' tests.
     """
     assert work_items.KINDS == NINE_KINDS
-    assert work_items.KINDS[-1] == KIND == work_items.PHOTOGRAPH_TO_LOOK_AT
+    assert work_items.KINDS[8] == KIND == work_items.PHOTOGRAPH_TO_LOOK_AT
     assert work_items.LINE_KINDS[-1] == KIND
     assert len(work_items.LINE_KINDS) == 4
     assert get_args(work_api.WorkKind) == NINE_KINDS
@@ -326,7 +328,7 @@ def test_the_ninth_kind_is_the_last_of_the_kinds_and_a_kind_of_lines() -> None:
     assert none is type(None)
     # The page is the one the violations' line leads to: no page is added.
     assert "inspections" in get_args(work_api.TargetPage)
-    assert len(get_args(work_api.TargetPage)) == 10
+    assert len(get_args(work_api.TargetPage)) == 11
 
 
 @pytest.mark.django_db

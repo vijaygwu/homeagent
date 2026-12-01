@@ -2572,7 +2572,8 @@
                 "month_to_close",
                 "packet_to_make",
                 "violation_to_notice",
-                "photograph_to_look_at"
+                "photograph_to_look_at",
+                "owner_email"
               ]
             },
             "title": "Kinds",
@@ -2643,7 +2644,8 @@
                 "month_to_close",
                 "packet_to_make",
                 "violation_to_notice",
-                "photograph_to_look_at"
+                "photograph_to_look_at",
+                "owner_email"
               ]
             },
             "title": "Totals",
@@ -4629,6 +4631,49 @@
         "title": "Command_finalize_lender_questionnaire_Response",
         "type": "object"
       },
+      "Command_finalize_owner_reply_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/FinalizeOwnerReplyPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_finalize_owner_reply_Body",
+        "type": "object"
+      },
+      "Command_finalize_owner_reply_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/FinalizeOwnerReplyResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_finalize_owner_reply_Response",
+        "type": "object"
+      },
       "Command_import_bank_statement_Body": {
         "properties": {
           "idempotency_key": {
@@ -5532,6 +5577,49 @@
         "title": "Command_receive_lender_questionnaire_Response",
         "type": "object"
       },
+      "Command_receive_owner_email_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReceiveOwnerEmailPayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_receive_owner_email_Body",
+        "type": "object"
+      },
+      "Command_receive_owner_email_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ReceiveOwnerEmailResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_receive_owner_email_Response",
+        "type": "object"
+      },
       "Command_reconcile_bank_account_Body": {
         "properties": {
           "idempotency_key": {
@@ -6390,6 +6478,49 @@
           "result"
         ],
         "title": "Command_set_board_seat_Response",
+        "type": "object"
+      },
+      "Command_set_owner_email_aside_Body": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetOwnerEmailAsidePayload"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "payload"
+        ],
+        "title": "Command_set_owner_email_aside_Body",
+        "type": "object"
+      },
+      "Command_set_owner_email_aside_Response": {
+        "properties": {
+          "audit_id": {
+            "format": "uuid",
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "executed",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SetOwnerEmailAsideResult"
+          }
+        },
+        "required": [
+          "outcome",
+          "audit_id",
+          "result"
+        ],
+        "title": "Command_set_owner_email_aside_Response",
         "type": "object"
       },
       "Command_set_ownership_Body": {
@@ -7769,6 +7900,74 @@
         "title": "FinalizeLenderQuestionnaireResult",
         "type": "object"
       },
+      "FinalizeOwnerReplyPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "letter_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Letter Sha256",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyPartPayload"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          }
+        },
+        "required": [
+          "email_id",
+          "association_id",
+          "parts",
+          "letter_sha256"
+        ],
+        "title": "FinalizeOwnerReplyPayload",
+        "type": "object"
+      },
+      "FinalizeOwnerReplyResult": {
+        "properties": {
+          "letter_sha256": {
+            "title": "Letter Sha256",
+            "type": "string"
+          },
+          "reply_id": {
+            "format": "uuid",
+            "title": "Reply Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply_id",
+          "letter_sha256"
+        ],
+        "title": "FinalizeOwnerReplyResult",
+        "type": "object"
+      },
       "FiscalYearOut": {
         "properties": {
           "first_month": {
@@ -7954,6 +8153,93 @@
           "funds"
         ],
         "title": "GeneralLedgerOut",
+        "type": "object"
+      },
+      "HomeFigureOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "value"
+        ],
+        "title": "HomeFigureOut",
+        "type": "object"
+      },
+      "HomeSheetOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/HomeFigureOut"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_label": {
+            "title": "Unit Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "unit_label",
+          "as_of",
+          "figures"
+        ],
+        "title": "HomeSheetOut",
+        "type": "object"
+      },
+      "HomeSheetParams": {
+        "properties": {
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id"
+        ],
+        "title": "HomeSheetParams",
+        "type": "object"
+      },
+      "HomeSheetRefusedOut": {
+        "properties": {
+          "error_code": {
+            "enum": [
+              "not_the_senders_home",
+              "no_books"
+            ],
+            "title": "Error Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error_code"
+        ],
+        "title": "HomeSheetRefusedOut",
         "type": "object"
       },
       "ImportBankStatementLinePayload": {
@@ -10681,6 +10967,241 @@
         "title": "OpenNextYearResult",
         "type": "object"
       },
+      "OwnerEmailDetailOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "handling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerEmailHandlingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerReplyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sender": {
+            "$ref": "#/components/schemas/SenderOut"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "replied",
+              "set_aside"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "received_date",
+          "from_address",
+          "subject",
+          "status",
+          "sender",
+          "body",
+          "reply",
+          "handling"
+        ],
+        "title": "OwnerEmailDetailOut",
+        "type": "object"
+      },
+      "OwnerEmailHandlingOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "replied",
+              "set_aside"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "note",
+          "by",
+          "at"
+        ],
+        "title": "OwnerEmailHandlingOut",
+        "type": "object"
+      },
+      "OwnerEmailListParams": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "replied",
+                  "set_aside",
+                  "waiting"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "OwnerEmailListParams",
+        "type": "object"
+      },
+      "OwnerEmailOut": {
+        "properties": {
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/SenderOut"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "replied",
+              "set_aside"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "received_date",
+          "from_address",
+          "subject",
+          "status",
+          "sender"
+        ],
+        "title": "OwnerEmailOut",
+        "type": "object"
+      },
+      "OwnerEmailPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerEmailOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "OwnerEmailPage",
+        "type": "object"
+      },
       "OwnerInviteOut": {
         "properties": {
           "expires_at": {
@@ -10829,6 +11350,170 @@
           "email"
         ],
         "title": "OwnerPersonOut",
+        "type": "object"
+      },
+      "OwnerReplyLetterIn": {
+        "additionalProperties": false,
+        "description": "The payload of `finalize_owner_reply` without the email and the\ndigest, read by that payload's own classes for a part and a source, so\nthat a text is trimmed here as the command trims it.",
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyPartPayload"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          }
+        },
+        "required": [
+          "association_id",
+          "parts"
+        ],
+        "title": "OwnerReplyLetterIn",
+        "type": "object"
+      },
+      "OwnerReplyLetterOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "letter": {
+            "title": "Letter",
+            "type": "string"
+          },
+          "letter_sha256": {
+            "title": "Letter Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter",
+          "letter_sha256",
+          "as_of"
+        ],
+        "title": "OwnerReplyLetterOut",
+        "type": "object"
+      },
+      "OwnerReplyOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "association_name": {
+            "title": "Association Name",
+            "type": "string"
+          },
+          "finalized_at": {
+            "title": "Finalized At",
+            "type": "string"
+          },
+          "finalized_by": {
+            "title": "Finalized By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "letter": {
+            "title": "Letter",
+            "type": "string"
+          },
+          "letter_sha256": {
+            "title": "Letter Sha256",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyPartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          },
+          "unit_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Label"
+          }
+        },
+        "required": [
+          "id",
+          "association_id",
+          "association_name",
+          "unit_id",
+          "unit_label",
+          "as_of",
+          "parts",
+          "letter",
+          "letter_sha256",
+          "finalized_by",
+          "finalized_at"
+        ],
+        "title": "OwnerReplyOut",
+        "type": "object"
+      },
+      "OwnerReplyRefusedOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error_code",
+          "detail"
+        ],
+        "title": "OwnerReplyRefusedOut",
         "type": "object"
       },
       "OwnerUnitRef": {
@@ -13368,6 +14053,62 @@
         "title": "ReceiveLenderQuestionnaireResult",
         "type": "object"
       },
+      "ReceiveOwnerEmailPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "from_address": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "From Address",
+            "type": "string"
+          },
+          "received_date": {
+            "format": "date",
+            "title": "Received Date",
+            "type": "string"
+          },
+          "source_key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source Key",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 500,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_key",
+          "received_date",
+          "from_address",
+          "subject",
+          "body"
+        ],
+        "title": "ReceiveOwnerEmailPayload",
+        "type": "object"
+      },
+      "ReceiveOwnerEmailResult": {
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id"
+        ],
+        "title": "ReceiveOwnerEmailResult",
+        "type": "object"
+      },
       "ReconcileBankAccountPayload": {
         "additionalProperties": false,
         "properties": {
@@ -14474,6 +15215,236 @@
         "title": "ReplacedByOut",
         "type": "object"
       },
+      "ReplyFigureSourceOut": {
+        "properties": {
+          "figure": {
+            "title": "Figure",
+            "type": "string"
+          },
+          "kind": {
+            "const": "figure",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "figure",
+          "text",
+          "value"
+        ],
+        "title": "ReplyFigureSourceOut",
+        "type": "object"
+      },
+      "ReplyFigureSourcePayload": {
+        "additionalProperties": false,
+        "description": "A figure of the home's sheet, by its name, with the value the\nperson read when they added it. Its text is not in a payload: the\nhandler stores it from the sheet.",
+        "properties": {
+          "figure": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Figure",
+            "type": "string"
+          },
+          "kind": {
+            "const": "figure",
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "figure",
+          "value"
+        ],
+        "title": "ReplyFigureSourcePayload",
+        "type": "object"
+      },
+      "ReplyPartOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "point": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point"
+          },
+          "sources": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReplySectionSourceOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ReplyFigureSourceOut"
+                }
+              ]
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "point",
+          "answer",
+          "sources"
+        ],
+        "title": "ReplyPartOut",
+        "type": "object"
+      },
+      "ReplyPartPayload": {
+        "additionalProperties": false,
+        "description": "One part of a reply: an answer with what it rests on.",
+        "properties": {
+          "answer": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "point": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point"
+          },
+          "sources": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "figure": "#/components/schemas/ReplyFigureSourcePayload",
+                  "section": "#/components/schemas/ReplySectionSourcePayload"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ReplySectionSourcePayload"
+                },
+                {
+                  "$ref": "#/components/schemas/ReplyFigureSourcePayload"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer",
+          "sources"
+        ],
+        "title": "ReplyPartPayload",
+        "type": "object"
+      },
+      "ReplySectionSourceOut": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "kind": {
+            "const": "section",
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "kind",
+          "document_id",
+          "section",
+          "title",
+          "heading"
+        ],
+        "title": "ReplySectionSourceOut",
+        "type": "object"
+      },
+      "ReplySectionSourcePayload": {
+        "additionalProperties": false,
+        "description": "A section of a document of the reply's association, by the\ndocument's id and the section's number.",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "section",
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "document_id",
+          "section"
+        ],
+        "title": "ReplySectionSourcePayload",
+        "type": "object"
+      },
       "ReportBillOut": {
         "description": "One bill a statement rests on.",
         "properties": {
@@ -15303,6 +16274,81 @@
         "title": "SectionSourcePayload",
         "type": "object"
       },
+      "SenderHomeOut": {
+        "properties": {
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "association_name": {
+            "title": "Association Name",
+            "type": "string"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_label": {
+            "title": "Unit Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "unit_label",
+          "association_id",
+          "association_name"
+        ],
+        "title": "SenderHomeOut",
+        "type": "object"
+      },
+      "SenderOut": {
+        "description": "Whose record the sender's address is on today, by the one rule of\n`correspondence/sender.py`. It does not say who wrote the email.",
+        "properties": {
+          "homes": {
+            "items": {
+              "$ref": "#/components/schemas/SenderHomeOut"
+            },
+            "title": "Homes",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "standing": {
+            "enum": [
+              "owner_of_one",
+              "owner_of_several",
+              "owns_no_home",
+              "unknown"
+            ],
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "standing",
+          "name",
+          "people",
+          "homes"
+        ],
+        "title": "SenderOut",
+        "type": "object"
+      },
       "SetAutonomyLevelPayload": {
         "additionalProperties": false,
         "properties": {
@@ -15422,6 +16468,60 @@
           "board_seat_id"
         ],
         "title": "SetBoardSeatResult",
+        "type": "object"
+      },
+      "SetOwnerEmailAsidePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "enum": [
+              "no_reply_needed",
+              "not_for_us",
+              "answered_another_way",
+              "duplicate",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_id",
+          "reason"
+        ],
+        "title": "SetOwnerEmailAsidePayload",
+        "type": "object"
+      },
+      "SetOwnerEmailAsideResult": {
+        "properties": {
+          "handling_id": {
+            "format": "uuid",
+            "title": "Handling Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handling_id"
+        ],
+        "title": "SetOwnerEmailAsideResult",
         "type": "object"
       },
       "SetOwnershipPayload": {
@@ -16109,7 +17209,8 @@
               "questionnaire",
               "board-reports",
               "close",
-              "inspections"
+              "inspections",
+              "owner_email"
             ],
             "title": "Page",
             "type": "string"
@@ -16285,7 +17386,8 @@
               "inspection_rule",
               "inspection_round",
               "inspection_photograph",
-              "violation"
+              "violation",
+              "owner_email"
             ],
             "title": "Kind",
             "type": "string"
@@ -16450,7 +17552,8 @@
               "invoices",
               "vendor",
               "document",
-              "inspections"
+              "inspections",
+              "owner_email"
             ],
             "title": "Page",
             "type": "string"
@@ -18287,10 +19390,14 @@
         "type": "object"
       },
       "WaitingOut": {
-        "description": "How many things wait beside three links of the side navigation.\nEach is the number its own page counts, and has no rule of its own.",
+        "description": "How many things wait beside four links of the side navigation.\nEach is the number its own page counts, and has no rule of its own.",
         "properties": {
           "invoice_emails": {
             "title": "Invoice Emails",
+            "type": "integer"
+          },
+          "owner_emails": {
+            "title": "Owner Emails",
             "type": "integer"
           },
           "questionnaires": {
@@ -18305,7 +19412,8 @@
         "required": [
           "work",
           "invoice_emails",
-          "questionnaires"
+          "questionnaires",
+          "owner_emails"
         ],
         "title": "WaitingOut",
         "type": "object"
@@ -18552,7 +19660,8 @@
               "month_to_close",
               "packet_to_make",
               "violation_to_notice",
-              "photograph_to_look_at"
+              "photograph_to_look_at",
+              "owner_email"
             ],
             "title": "Kind",
             "type": "string"
@@ -22030,6 +23139,91 @@
         "summary": "Command Finalize Lender Questionnaire"
       }
     },
+    "/api/commands/finalize_owner_reply": {
+      "post": {
+        "description": "Run the finalize_owner_reply command as the signed-in staff user.",
+        "operationId": "command_finalize_owner_reply",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_finalize_owner_reply_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_finalize_owner_reply_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Finalize Owner Reply"
+      }
+    },
     "/api/commands/import_bank_statement": {
       "post": {
         "description": "Run the import_bank_statement command as the signed-in staff user.",
@@ -23815,6 +25009,91 @@
         "summary": "Command Receive Lender Questionnaire"
       }
     },
+    "/api/commands/receive_owner_email": {
+      "post": {
+        "description": "Run the receive_owner_email command as the signed-in staff user.",
+        "operationId": "command_receive_owner_email",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_receive_owner_email_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_receive_owner_email_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Receive Owner Email"
+      }
+    },
     "/api/commands/reconcile_bank_account": {
       "post": {
         "description": "Run the reconcile_bank_account command as the signed-in staff user.",
@@ -25515,6 +26794,91 @@
         "summary": "Command Set Board Seat"
       }
     },
+    "/api/commands/set_owner_email_aside": {
+      "post": {
+        "description": "Run the set_owner_email_aside command as the signed-in staff user.",
+        "operationId": "command_set_owner_email_aside",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_set_owner_email_aside_Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Command_set_owner_email_aside_Response"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandErrorOut"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Command Set Owner Email Aside"
+      }
+    },
     "/api/commands/set_ownership": {
       "post": {
         "description": "Run the set_ownership command as the signed-in staff user.",
@@ -26951,6 +28315,260 @@
         "summary": "Me"
       }
     },
+    "/api/owner-emails": {
+      "get": {
+        "description": "The company's owners' emails, newest first, one page at a time: all\nof them, those of one status, or with `waiting` those that are not\nfinished. Four statements for a page of any size: the page, its\nhandlings, and the two of the sender's rule.",
+        "operationId": "correspondence_api_list_owner_emails",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "replied",
+                    "set_aside",
+                    "waiting"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEmailPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "List Owner Emails"
+      }
+    },
+    "/api/owner-emails/{email_id}": {
+      "get": {
+        "description": "One email with its text, whose record its address is on today, its\nreply and what finished it. An email of another company and an id that\nis no email's both answer 404.",
+        "operationId": "correspondence_api_get_owner_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Email Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEmailDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Get Owner Email"
+      }
+    },
+    "/api/owner-emails/{email_id}/home-sheet": {
+      "get": {
+        "description": "The six figures of a home the email's sender owns today, as of the\ndatabase's date. It takes no day. A home the sender does not own today\nand a home whose association has no books answer 409 with the code\n`finalize_owner_reply` would refuse a figure with.",
+        "operationId": "correspondence_api_read_home_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Email Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Unit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeSheetOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeSheetRefusedOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Home Sheet"
+      }
+    },
+    "/api/owner-emails/{email_id}/letter": {
+      "post": {
+        "description": "The letter `finalize_owner_reply` would make of these parts, by the\nsame function, or the code and the detail the command would refuse\nwith. It is a reading that is sent as a POST because its parts do not\nfit an address: it writes nothing and stores no key.",
+        "operationId": "correspondence_api_read_reply_letter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Email Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerReplyLetterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerReplyLetterOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerReplyRefusedOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "StaffSessionAuth": []
+          }
+        ],
+        "summary": "Read Reply Letter"
+      }
+    },
     "/api/portal-invites/{invite_id}/link": {
       "post": {
         "description": "Take the link of a usable invite, to hand to the owner. A POST,\nbecause each taking is recorded in the audit log under the staff\nmember's name.",
@@ -28020,7 +29638,7 @@
     },
     "/api/work/waiting": {
       "get": {
-        "description": "The three counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's eight counts under no scope,\nand the sum of the board's `totals`. The two lists are counted by the\ncondition each gives `status=waiting`. The three rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
+        "description": "The four counts of the shell. `work` is a whole count of the\nboard, by `tally`: the sum of the queue's counts under no scope, and\nthe sum of the board's `totals`. The three lists are counted by the\ncondition each gives `status=waiting`. The four rules are read by\ntheir names when this is asked. It reads, and it reads no name.",
         "operationId": "work_api_waiting",
         "parameters": [],
         "responses": {

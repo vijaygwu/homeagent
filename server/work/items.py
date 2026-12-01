@@ -1,7 +1,7 @@
 """The work items: the things that wait for a person, each worked out from
 rows that exist (docs/specs/m2-2-work-in-view.md).
 
-There are nine kinds:
+There are ten kinds:
 
     proposal           a proposal whose status is `pending`
     invoice_email      an invoice email whose status is `new` or
@@ -18,6 +18,8 @@ There are nine kinds:
                        exists for it
     violation_to_notice  a violation that is not closed and has no notice
     photograph_to_look_at  a photograph whose state is `needs_person`
+    owner_email        an owner's email that is not finished
+                       (docs/specs/m4-2-1-owner-emails.md)
 
 An item is one thing, but for the bills: the bills of one state of one
 association are one line, which says how many they are
@@ -39,11 +41,12 @@ name, by the one rule of `audit/things.py`.
 An item is not stored and has no state of its own: it is there while its
 rows say so. Nothing here writes a row.
 
-The five statuses an item rests on are each worked out by the app that
+The six statuses an item rests on are each worked out by the app that
 owns them, and by nothing here: a bill's by `ledger/status.py`, whether a
 reconciliation is current by the same module, an email's by
 `agents/api.py`, a violation's and a photograph's state by
-`inspections/status.py`.
+`inspections/status.py`, and an owner's email's by
+`correspondence/status.py`.
 `month_to_close` says a month looks ready; `close_period` still decides.
 
 Every query runs inside the company's fence and filters by nothing of its
@@ -75,6 +78,8 @@ from agents.models import (
     QuestionnaireDraft,
 )
 from audit.things import Call, Thing, things_of
+from correspondence.models import OwnerEmail
+from correspondence.status import owner_emails_not_finished
 from inspections.models import NEEDS_PERSON
 from inspections.status import (
     CLOSING_COMMAND,
@@ -99,8 +104,11 @@ VIOLATION_TO_NOTICE = "violation_to_notice"
 # The photographs of a round that need a person
 # (docs/specs/m4-7-2-photograph-reading.md).
 PHOTOGRAPH_TO_LOOK_AT = "photograph_to_look_at"
+# The owners' emails that are not finished
+# (docs/specs/m4-2-1-owner-emails.md).
+OWNER_EMAIL = "owner_email"
 
-# The nine kinds, in the order the queue gives them.
+# The ten kinds, in the order the queue gives them.
 KINDS = (
     "proposal",
     "invoice_email",
@@ -111,6 +119,7 @@ KINDS = (
     "packet_to_make",
     VIOLATION_TO_NOTICE,
     PHOTOGRAPH_TO_LOOK_AT,
+    OWNER_EMAIL,
 )
 
 # How many items of a kind the queue holds. The count beside them is exact.
@@ -183,7 +192,8 @@ class Item:
     # The questionnaire a proposal's draft is of, for the page `questionnaire`.
     questionnaire_id: UUID | None = None
     # The email an item is, or the email a proposal's coding is of, for the
-    # page `invoices`.
+    # page `invoices`; and the owner's email an item is, for the page
+    # `owner_email`.
     email_id: UUID | None = None
     # What a proposal's stored command and payload name; None for every
     # other kind of work, and for a proposal that names nothing.
@@ -223,8 +233,9 @@ class Tally:
     by_association: dict[UUID, Counter[str]]
     # How many items belong to no association.
     unplaced: int
-    # The same items, by kind: the proposals of no association and the
-    # emails that wait. Its figures add up to `unplaced`.
+    # The same items, by kind: the proposals of no association, the invoice
+    # emails that wait and the owners' emails that are not finished. Its
+    # figures add up to `unplaced`.
     unplaced_by_kind: Counter[str]
     # For each association that has a month: its latest closed month,
     # written YYYY-MM, or None when none is closed. An association that is
@@ -428,6 +439,35 @@ def _first_emails() -> list[Item]:
             email_id=email.id,
         )
         for email in emails
+    ]
+
+
+# --- Owners' emails --------------------------------------------------------------
+
+
+def _waiting_owner_emails() -> QuerySet[OwnerEmail]:
+    """The owners' emails that are not finished, by the one rule of
+    `correspondence/status.py`. An owner's email has no association."""
+    return OwnerEmail.objects.filter(owner_emails_not_finished())
+
+
+def _first_owner_emails() -> list[Item]:
+    """The first of them, oldest received day first and then by id: one
+    statement. An item's title is the email's subject, and none where it
+    is empty; nothing of its text or of its sender's line is read."""
+    return [
+        Item(
+            kind=OWNER_EMAIL,
+            date=received_date,
+            row_id=email_id,
+            association_id=None,
+            title=subject or None,
+            page="owner_email",
+            email_id=email_id,
+        )
+        for email_id, received_date, subject in _waiting_owner_emails()
+        .order_by("received_date", "id")
+        .values_list("id", "received_date", "subject")[:QUEUE_LIMIT]
     ]
 
 
@@ -857,7 +897,7 @@ def _in_order(items: Iterable[Item]) -> list[Item]:
 
 
 def queue(scope: Scope) -> list[KindItems]:
-    """The nine kinds in order, each with its exact count and its first
+    """The ten kinds in order, each with its exact count and its first
     QUEUE_LIMIT items, oldest date first and then by id; of the proposals
     those with a `due` come first, the earliest first. The two kinds of
     bill hold lines and not bills: one for each association that has a bill
@@ -897,6 +937,11 @@ def queue(scope: Scope) -> list[KindItems]:
             round_rows = photograph_rows(scope)
             count = sum(waiting for _, _, _, waiting in round_rows)
             items = _photograph_lines(round_rows)
+        elif kind == OWNER_EMAIL:
+            # An owner's email has no association, as an invoice email has
+            # none: two statements, a count and the first few.
+            count = _waiting_owner_emails().count() if scope.unplaced else 0
+            items = _first_owner_emails() if scope.unplaced else []
         else:
             count = len(of_books[kind])
             items = of_books[kind][:QUEUE_LIMIT]
@@ -914,7 +959,7 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
         by_association.setdefault(association_id, Counter())[kind] += waiting
 
     # The items of no association, by kind: a proposal that names none, and
-    # an email, which has none.
+    # an invoice email and an owner's email, which have none.
     unplaced: Counter[str] = Counter()
     for association_id, waiting in _proposal_counts(scope).items():
         if association_id is None:
@@ -923,6 +968,7 @@ def tally(scope: Scope, months: BookMonths | None = None) -> Tally:
             add("proposal", association_id, waiting)
     if scope.unplaced:
         unplaced["invoice_email"] += _waiting_emails().count()
+        unplaced[OWNER_EMAIL] += _waiting_owner_emails().count()
     for kind in _BILL_KINDS:
         for association_id, waiting in _bill_counts(kind, scope).items():
             add(kind, association_id, waiting)
