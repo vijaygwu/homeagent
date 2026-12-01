@@ -188,8 +188,9 @@ def list_owner_emails(
     """The company's owners' emails, newest first, one page at a time: all
     of them, those of one status, or with `waiting` those that are not
     finished. Four statements for a page of any size: the page, its
-    handlings, and the two of the sender's rule."""
-    emails = OwnerEmail.objects.all()
+    handlings, and the two of the sender's rule. A row holds no text of an
+    email, and the page's statement reads none."""
+    emails = OwnerEmail.objects.defer("body")
     if params.status == "waiting":
         emails = emails.filter(owner_emails_not_finished())
     elif params.status is not None:
