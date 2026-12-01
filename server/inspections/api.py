@@ -32,7 +32,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db import connection
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseNotModified
 from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import ValidationError
 from pydantic import ConfigDict, create_model
@@ -691,7 +691,8 @@ def read_photograph_image(
 ) -> HttpResponse | Status[dict[str, Any]]:
     """A photograph's bytes, as the type its own bytes gave: the one answer
     of this piece that is not JSON. A request that names the bytes' tag is
-    answered 304, with no byte read."""
+    answered 304, with no byte read and no type stated: a browser keeps the
+    type the bytes were first answered with."""
     photograph = _photograph(photograph_id)
     if photograph is None:
         return Status(404, _NOT_FOUND)
@@ -699,8 +700,11 @@ def read_photograph_image(
     asked = [
         value.strip() for value in request.headers.get("If-None-Match", "").split(",")
     ]
+    answer: HttpResponse
     if tag in asked:
-        answer = HttpResponse(status=304)
+        # Django's own answer of this kind takes the type off, where a
+        # plain answer with the status 304 would say `text/html`.
+        answer = HttpResponseNotModified()
     else:
         content = InspectionPhotographImage.objects.values_list(
             "content", flat=True
