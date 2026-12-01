@@ -121,6 +121,18 @@ prepare-lender-eval:
 eval-report-agent: build
 	$(COMPOSE) run --rm server uv run manage.py eval_report_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL))
 
+# Calls the model and spends money, as the three targets above do, from the
+# same key, the same spend ledger and under the same limit. It runs the
+# Inspection agent on one set of its golden file, which `make
+# inspection-golden` writes beside the world: it draws each case's picture,
+# sends it with the rules and the day, and grades the reply. It needs no
+# database. LIMIT=1, for SET=dev alone, takes the first case of the set and
+# no more: it is how the first live call is tried. Nothing in `make check`
+# runs it.
+.PHONY: eval-inspection-agent
+eval-inspection-agent: build
+	$(COMPOSE) run --rm server uv run manage.py eval_inspection_agent --dir /repo/var/world/seed-1-full --set $(SET) --max-usd $(MAX_USD) $(if $(MODEL),--model $(MODEL)) $(if $(LIMIT),--limit $(LIMIT))
+
 # Prepares the books for the board report agent's eval
 # (docs/specs/m4-4-board-report-agent.md). It is not part of `make check`.
 # It runs what `make prepare-lender-eval` runs, which wipes the development
@@ -177,6 +189,15 @@ inspections: build
 .PHONY: load-inspections
 load-inspections: build
 	$(COMPOSE) run --rm server uv run manage.py load_inspections --dir /repo/var/world/seed-$(SEED)-$(SCALE)
+
+# Writes the golden file of the agent that reads the photographs beside
+# world.json: 660 cases, each a scene, a home and a day with what is right
+# for them (docs/specs/m4-7-2-photograph-reading.md). It reads
+# documents.jsonl and the rule lines of inspections.jsonl there as well,
+# draws no picture, and calls no model.
+.PHONY: inspection-golden
+inspection-golden: build
+	$(COMPOSE) run --rm server uv run manage.py build_inspection_golden_set --dir /repo/var/world/seed-$(SEED)-$(SCALE)
 
 # Writes a picture for each named scene of the world's drawing, one sheet
 # that sets them side by side and what each scene holds, to var/pictures/,
