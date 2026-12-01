@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { dayInWords, rounds, untouched } from "./inspections-rows";
 import { overdueOn, waitingBills } from "./zz-due-file";
 import { labelOf } from "./zz-names-file";
 import { answerPortal, BALANCE_SENTENCE, HOME_HEADING } from "./zz-portal-mock";
@@ -14,10 +15,10 @@ import { needingAttention } from "./zz-vendor-records-file";
 
 // Photographs of the look (docs/specs/d1-look-of-the-screens.md, D1-13,
 // and docs/specs/m2-2-work-in-view.md, W-13):
-// ninety screens, seventeen of them in a window of 390 by 844 (`26`,
+// ninety-nine screens, eighteen of them in a window of 390 by 844 (`26`,
 // `27`, `32`, `36`, `37`, `41`, `46`, `47`, `55`, `61`, `66`, `67`, `71`,
-// `78`, `84`, `85` and `92`), three
-// under print media (`45`, `64` and `91`) and the others at 1440 by 960, written
+// `78`, `84`, `85`, `92` and `101`), four
+// under print media (`45`, `64`, `91` and `100`) and the others at 1440 by 960, written
 // to var/look/ at the top
 // of the repository, over what is there. The numbers `28` and `29` are
 // the close desk's, which its own file writes; `30` to `33` are those of
@@ -56,7 +57,19 @@ import { needingAttention } from "./zz-vendor-records-file";
 // and an earlier record, the same with the form of a record open, the
 // finalized questionnaire with the preparer's block and the record that it
 // was sent, the same under print media, and the first of them on a
-// telephone. Every
+// telephone. And `93` to `101` are those of the inspections
+// (docs/specs/m4-7-1-inspections.md, criterion 26): the rounds, a round
+// with a photograph open, the finding form with the section's text, the
+// violations, a violation open with the close form and its two pictures,
+// the notice form with its draft, a letter, the same letter under print
+// media, and a round on a telephone. `inspections.spec.ts` changes the
+// rows of four homes, which `inspections-rows.ts` names from the world's
+// files: the first by label that shows a new lawn condition in March,
+// the first whose condition is still there, the first whose one
+// condition is gone, and the first that is clean in both rounds. The
+// homes photographed here are two it does not change, the second of
+// the second kind and the second of the third, whose photographs,
+// violations and letters are as the world's load made them. Every
 // photograph is
 // taken in the
 // zone of Los Angeles, so that it shows a time of day as a reader there
@@ -166,6 +179,15 @@ const NAMES = [
   "90-answer-sheet-preparer",
   "91-answer-sheet-paper",
   "92-bank-reviewed-small",
+  "93-inspection-rounds",
+  "94-round-photograph",
+  "95-finding-form",
+  "96-violations",
+  "97-violation-close-form",
+  "98-notice-form-draft",
+  "99-violation-letter",
+  "100-violation-letter-paper",
+  "101-round-photograph-small",
 ];
 
 // The photographs this run has taken, by name.
@@ -199,6 +221,24 @@ async function headerShows(page: Page, name: string) {
       .getByRole("region", { name: "Association in view", exact: true })
       .getByRole("heading", { name, exact: true, level: 2 }),
   ).toBeVisible();
+}
+
+/** Wait until a page holds this many pictures and each has arrived and is
+ * decoded, so that no photograph shows a picture still loading. */
+async function picturesShow(pictures: Locator, count: number) {
+  await expect(pictures).toHaveCount(count);
+  await expect
+    .poll(() =>
+      pictures.evaluateAll((images) =>
+        images.every(
+          (image) =>
+            image instanceof HTMLImageElement &&
+            image.complete &&
+            image.naturalWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
 }
 
 // protects=the founder can look at the staff's sign-in as it is drawn;
@@ -2650,6 +2690,266 @@ test("photographs who checked and what was sent: a review and its confirmation, 
   expect(bankWidths.document).toBeLessThanOrEqual(bankWidths.window);
   await sumCard.evaluate((card) => card.scrollIntoView({ block: "start" }));
   await photograph(page, "92-bank-reviewed-small");
+
+  // Nothing was sent that could change anything: the one request that is
+  // not a GET is the sign-in.
+  expect(made).toEqual(["POST /api/auth/login"]);
+});
+
+// The two days of the notice whose draft is photographed: after the day
+// the world's company dated its first notice, so that the draft is not
+// refused. Nothing is made with them.
+const DRAFT_NOTICE_DATE = "2025-03-12";
+const DRAFT_CURE_BY = "2025-03-26";
+
+// protects=criterion 26 of docs/specs/m4-7-1-inspections.md: the founder can look at the inspections as they are drawn, with the world's data in them: the rounds; the round of February under "Finding recorded" with a photograph open beside its list; the finding form on a photograph of March, with the section's own text under the chosen kind; the open violations; a violation open with the close form and its two pictures under "Last seen" and "Later"; the notice form with its draft; a letter; the same letter under print media; and the round with its photograph on a telephone;
+// fails_when=a page does not show its heading or what it is photographed for: the rounds' table; the round's twelve photographs with a finding, the home's row marked and its picture decoded with its finding under it; the form with the rule's text and the sentence of the open violation; the violations' table; the two captions and the three pictures of the pane, decoded; the draft's paragraphs and Make notice enabled; the letter's paragraphs, its picture and Print; under print media Print still shown or the letter not; at 390 by 844 the document wider than the window or the pane not before its list; the three counts beside the side links are not there when a photograph is taken; a photograph cannot be written; or the page sends anything but the sign-in;
+// no_claim=how a screen looks is judged by eye, not here; Chromium only. Nothing is sent: each form is cancelled. The two homes are ones `inspections.spec.ts` does not change, which `untouched` of `inspections-rows.ts` names from the world's files; the rounds' table and the list of the violations are photographed as that file left them, and nothing of them is held here. `93` is photographed as the window shows it and the others whole; for `95` the round's list is put under "Finding recorded" once the photograph is open, so that the list is short and the pane with its form is in the photograph whole.
+test("photographs the inspections: the rounds, a photograph, the finding form, the violations, the close form, the notice form, a letter on a screen and on paper, and a round on a telephone", async ({
+  page,
+}) => {
+  const made = watchRequests(page);
+  const name = associationName();
+  const heading = (text: string, level = 1) =>
+    page.getByRole("heading", { name: text, exact: true, level });
+  const main = page.getByRole("main");
+  const side = page.getByRole("navigation", { name: "Main", exact: true });
+  // The three counts beside the side links arrive after the page: each
+  // photograph waits for them, so that a run's pictures are a run's.
+  const counts = side.locator(".place-count");
+  const views = main.getByRole("navigation", {
+    name: "Inspections",
+    exact: true,
+  });
+  const pane = main.locator(".inspection-pane");
+  const rows = main.locator(".inspection-list tbody tr");
+  const [february, march] = rounds();
+  const { stillThere, putRight } = untouched();
+  // The names of the three kinds on a page.
+  const kindName = {
+    lawn: "Lawn",
+    trash_containers: "Trash containers",
+    vehicles: "Vehicles",
+  };
+  /** The row of a list whose link is a home's label. */
+  const rowOf = (label: string) =>
+    rows.filter({ has: page.getByRole("link", { name: label, exact: true }) });
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+
+  // The rounds of the association.
+  await page.goto(`${under}/inspections`);
+  await expect(heading("Inspections")).toBeVisible();
+  const table = main.getByRole("table", { name: "Rounds", exact: true });
+  await table.locator("tbody tr").first().waitFor();
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await photograph(page, "93-inspection-rounds");
+
+  // The round of February under "Finding recorded", its twelve
+  // photographs as the world's load made them, with the photograph of a
+  // home whose lawn the world's company wrote up open beside the list.
+  await table
+    .getByRole("link", { name: dayInWords(february.walkedOn), exact: true })
+    .click();
+  await expect(
+    heading(`Round of ${dayInWords(february.walkedOn)}`, 2),
+  ).toBeVisible();
+  await main
+    .getByRole("combobox", { name: "Show", exact: true })
+    .selectOption({ label: "Finding recorded" });
+  await expect(rows).toHaveCount(february.withFinding);
+  const inFebruary = rowOf(stillThere.home.label);
+  await inFebruary
+    .getByRole("link", { name: stillThere.home.label, exact: true })
+    .click();
+  await expect(inFebruary).toHaveClass("chosen");
+  await picturesShow(pane.locator("img.inspection-picture"), 1);
+  await expect(pane.locator("ul.inspection-findings > li")).toHaveCount(1);
+  const roundOfFebruary = page.url();
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "94-round-photograph");
+
+  // The same home's photograph of March, which shows the lawn as it
+  // still is and holds no finding: the form behind Record a finding, with
+  // the section's own text under the chosen kind and the sentence of the
+  // home's open violation. It is cancelled.
+  await views.getByRole("link", { name: "Rounds", exact: true }).click();
+  await table
+    .getByRole("link", { name: dayInWords(march.walkedOn), exact: true })
+    .click();
+  await expect(
+    heading(`Round of ${dayInWords(march.walkedOn)}`, 2),
+  ).toBeVisible();
+  await rows.first().waitFor();
+  const inMarch = rowOf(stillThere.home.label);
+  const more = main.getByRole("button", { name: "Load more", exact: true });
+  while ((await inMarch.count()) === 0 && (await more.count()) > 0) {
+    const held = await rows.count();
+    await more.click();
+    await expect(rows).not.toHaveCount(held);
+  }
+  await inMarch
+    .getByRole("link", { name: stillThere.home.label, exact: true })
+    .click();
+  await picturesShow(pane.locator("img.inspection-picture"), 1);
+  // The photograph stays open while the list is shown under "Finding
+  // recorded", which is short: the pane is then photographed whole.
+  await main
+    .getByRole("combobox", { name: "Show", exact: true })
+    .selectOption({ label: "Finding recorded" });
+  await expect(page).toHaveURL(/\?state=finding_recorded&photograph=/);
+  await rows.first().waitFor();
+  await picturesShow(pane.locator("img.inspection-picture"), 1);
+  await pane
+    .getByRole("button", { name: "Record a finding", exact: true })
+    .click();
+  const findingForm = pane.locator("form.inspection-form");
+  await findingForm
+    .getByRole("combobox", { name: "Kind", exact: true })
+    .selectOption({ label: kindName[stillThere.kind] });
+  await expect(findingForm.locator(".inspection-rule-body")).toBeVisible();
+  await expect(findingForm.locator(".inspection-finding-open")).toBeVisible();
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  // The keyboard's place in the form has scrolled the page: it is brought
+  // to its top again, so that the side navigation stands where it does in
+  // every photograph of a whole page.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, "95-finding-form");
+  await findingForm
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await expect(findingForm).toHaveCount(0);
+
+  // The violations that are not closed.
+  await views.getByRole("link", { name: "Violations", exact: true }).click();
+  await expect(
+    main.getByRole("table", { name: "Violations", exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "96-violations");
+
+  // A violation whose condition is gone in March, open beside the list,
+  // with the form behind Close: as put right, the picture last seen and
+  // the later one side by side. It is cancelled.
+  await rowOf(putRight.home.label)
+    .filter({
+      has: page.getByRole("cell", {
+        name: kindName[putRight.kind],
+        exact: true,
+      }),
+    })
+    .getByRole("link", { name: putRight.home.label, exact: true })
+    .click();
+  await expect(pane.getByRole("heading", { level: 2 })).toHaveText(
+    `${kindName[putRight.kind]}, ${putRight.home.label}, ${putRight.home.street}`,
+  );
+  await pane.getByRole("button", { name: "Close", exact: true }).click();
+  const closeForm = pane.locator("form.inspection-form");
+  await closeForm
+    .getByRole("radio", { name: "Put right", exact: true })
+    .check();
+  await closeForm
+    .getByRole("combobox", { name: "Photograph that shows it", exact: true })
+    .selectOption({ label: dayInWords(march.walkedOn) });
+  await expect(closeForm.locator(".inspection-compare figcaption")).toHaveText([
+    "Last seen",
+    "Later",
+  ]);
+  // The picture of the latest sighting, and the two of the form.
+  await picturesShow(pane.locator("img.inspection-picture"), 3);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "97-violation-close-form");
+  await closeForm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(closeForm).toHaveCount(0);
+
+  // The same violation with the form behind Make a notice: the two days,
+  // and under them the draft of the letter. It is cancelled.
+  await pane
+    .getByRole("button", { name: "Make a notice", exact: true })
+    .click();
+  const noticeForm = pane.locator("form.inspection-form");
+  await noticeForm
+    .getByLabel("Notice date", { exact: true })
+    .fill(DRAFT_NOTICE_DATE);
+  await noticeForm
+    .getByLabel("Put right by", { exact: true })
+    .fill(DRAFT_CURE_BY);
+  await expect(
+    noticeForm.locator(".inspection-letter-text p").first(),
+  ).toBeVisible();
+  await expect(
+    noticeForm.getByRole("button", { name: "Make notice", exact: true }),
+  ).toBeEnabled();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "98-notice-form-draft");
+  await noticeForm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(noticeForm).toHaveCount(0);
+
+  // The letter of that violation's first notice, as the world's company
+  // made it, with its photograph under it.
+  await pane
+    .getByRole("link", { name: "Open letter", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(
+    /\/inspections\/violations\/[0-9a-f-]{36}\/notices\/1$/,
+  );
+  const letter = main.locator(".inspection-letter");
+  await expect(
+    letter.locator(".inspection-letter-text p").first(),
+  ).toBeVisible();
+  await picturesShow(letter.locator("img.inspection-picture"), 1);
+  const print = main.getByRole("button", { name: "Print", exact: true });
+  await expect(print).toBeVisible();
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, "99-violation-letter");
+
+  // The same under print media: the letter and its photograph.
+  await page.emulateMedia({ media: "print" });
+  await expect(print).toBeHidden();
+  await expect(
+    letter.locator(".inspection-letter-text p").first(),
+  ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await photographWhole(page, "100-violation-letter-paper");
+  await page.emulateMedia({ media: "screen" });
+  await expect(print).toBeVisible();
+
+  // The round of February with its photograph on a telephone: the
+  // photograph stands before the list, and the document is no wider than
+  // the window.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(roundOfFebruary);
+  await expect(
+    heading(`Round of ${dayInWords(february.walkedOn)}`, 2),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(february.withFinding);
+  await picturesShow(pane.locator("img.inspection-picture"), 1);
+  const [open, list] = [
+    await pane.boundingBox(),
+    await main.locator(".inspection-list").boundingBox(),
+  ];
+  expect((open?.y ?? 0) + (open?.height ?? 0)).toBeLessThanOrEqual(
+    list?.y ?? 0,
+  );
+  const roundWidths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  expect(roundWidths.window).toBe(390);
+  expect(roundWidths.document).toBeLessThanOrEqual(roundWidths.window);
+  await headerShows(page, name);
+  await expect(counts).toHaveCount(3);
+  await photographWhole(page, "101-round-photograph-small");
 
   // Nothing was sent that could change anything: the one request that is
   // not a GET is the sign-in.

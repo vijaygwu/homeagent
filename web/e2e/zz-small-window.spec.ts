@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { dayInWords, rounds, ruleOf, untouched } from "./inspections-rows";
 import { labelOf } from "./zz-names-file";
 import { answerPortal, HOME_HEADING, OWNER_NAME } from "./zz-portal-mock";
 import { associationPath, signInAsAdmin, watchRequests } from "./zz-staff";
@@ -91,14 +92,14 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
     ),
   ).toBe(true);
 
-  // A page of an association: the eight tabs scroll sideways in their own
+  // A page of an association: the nine tabs scroll sideways in their own
   // row, and the page still does not.
   await page.goto(`${under}/trial-balance`);
   const tabs = page.getByRole("navigation", {
     name: "Association",
     exact: true,
   });
-  await expect(tabs.getByRole("link")).toHaveCount(8);
+  await expect(tabs.getByRole("link")).toHaveCount(9);
   await expect(page.getByRole("table").first()).toBeVisible();
   await expectNoSidewaysScroll(page, "a trial balance");
   expect(
@@ -108,7 +109,7 @@ test("at 390 by 844 the staff's sign-in and the associations fit the window", as
     })),
   ).toEqual({ scrolls: true, overflow: "auto" });
   // The last tab can be reached.
-  const last = tabs.getByRole("link", { name: "Documents", exact: true });
+  const last = tabs.getByRole("link", { name: "Inspections", exact: true });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
   await expectNoSidewaysScroll(page, "a trial balance, its tabs scrolled");
@@ -165,6 +166,172 @@ test("at 1440 by 960 the staff's sign-in is a card of 380px in the middle", asyn
   expect((mark?.y ?? 0) + (mark?.height ?? 0)).toBeLessThanOrEqual(
     heading?.y ?? 0,
   );
+});
+
+// The names of the three kinds of an inspection's rule on a page.
+const KIND_NAME = {
+  lawn: "Lawn",
+  trash_containers: "Trash containers",
+  vehicles: "Vehicles",
+};
+
+// The two days of a notice whose draft is read and not made.
+const DRAFT_NOTICE_DATE = "2025-03-12";
+const DRAFT_CURE_BY = "2025-03-26";
+
+// protects=criterion 25 of docs/specs/m4-7-1-inspections.md: a person can use the inspections on a telephone: with a photograph open beside a round's list, with a violation open and its notice form or its close form open, and on the rules with the form open, nothing moves the page sideways; the photograph and the violation stand before their lists, and every picture is drawn inside the window;
+// fails_when=at 390 by 844 the document is wider than the window on a round with a photograph open, with the finding form open on it, on the violations with one open, with its notice form and a draft, with its close form and the two pictures, on the rules, or on the rules with the form open and the long title of a document chosen; the pane stands after its list; or a picture is not decoded or reaches past an edge of the window;
+// no_claim=Chromium only; one size of window; a table wider than its card scrolls inside the card, which is not tried by hand here. Nothing is sent: each form is cancelled. The home and the violation are two that `inspections.spec.ts` does not change, which `inspections-rows.ts` names from the world's files.
+test("at 390 by 844 the inspections fit the window: a round with a photograph open, a violation with its forms open, and the rules", async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALL);
+  const made = watchRequests(page);
+  await signInAsAdmin(page);
+  const under = await associationPath(page);
+  const main = page.getByRole("main");
+  const [february, march] = rounds();
+  const { stillThere, putRight } = untouched();
+  const pane = main.locator(".inspection-pane");
+  const list = main.locator(".inspection-list");
+  const pictures = pane.locator("img.inspection-picture");
+  /** This many pictures stand in the pane, each decoded and wholly
+   * between the window's two edges. */
+  const expectPicturesInTheWindow = async (count: number, where: string) => {
+    await expect(pictures, where).toHaveCount(count);
+    await expect
+      .poll(
+        () =>
+          pictures.evaluateAll((images) =>
+            images.every(
+              (image) =>
+                image instanceof HTMLImageElement &&
+                image.complete &&
+                image.naturalWidth === 800 &&
+                image.naturalHeight === 600,
+            ),
+          ),
+        { message: where },
+      )
+      .toBe(true);
+    for (let place = 0; place < count; place += 1) {
+      const box = await pictures.nth(place).boundingBox();
+      expect(box?.width ?? 0, where).toBeGreaterThan(0);
+      expect(box?.x ?? -1, where).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0), where).toBeLessThanOrEqual(
+        SMALL.width,
+      );
+    }
+  };
+  /** The pane stands before its list, the two one under the other. */
+  const expectPaneBeforeItsList = async (where: string) => {
+    const [open, below] = [await pane.boundingBox(), await list.boundingBox()];
+    expect(open, where).not.toBeNull();
+    expect((open?.y ?? 0) + (open?.height ?? 0), where).toBeLessThanOrEqual(
+      below?.y ?? 0,
+    );
+  };
+
+  // The round of February under "Finding recorded", with the photograph
+  // of a home whose lawn the world's company wrote up.
+  await page.goto(`${under}/inspections`);
+  await main
+    .getByRole("table", { name: "Rounds", exact: true })
+    .getByRole("link", { name: dayInWords(february.walkedOn), exact: true })
+    .click();
+  await main
+    .getByRole("combobox", { name: "Show", exact: true })
+    .selectOption({ label: "Finding recorded" });
+  await expect(list.locator("tbody tr")).toHaveCount(february.withFinding);
+  await expectNoSidewaysScroll(page, "a round");
+  await list
+    .getByRole("link", { name: stillThere.home.label, exact: true })
+    .click();
+  await expect(page).toHaveURL(/[?&]photograph=[0-9a-f-]{36}$/);
+  await expectPicturesInTheWindow(1, "a round with a photograph open");
+  await expectPaneBeforeItsList("a round with a photograph open");
+  await expectNoSidewaysScroll(page, "a round with a photograph open");
+  // The form behind Record a finding, with a rule's text. It is cancelled.
+  await pane
+    .getByRole("button", { name: "Record a finding", exact: true })
+    .click();
+  const form = pane.locator("form.inspection-form");
+  const offered = form
+    .getByRole("combobox", { name: "Kind", exact: true })
+    .locator("option");
+  // The first kind the form offers, after the choice that is none.
+  await form
+    .getByRole("combobox", { name: "Kind", exact: true })
+    .selectOption({ label: (await offered.nth(1).textContent()) ?? "" });
+  await expect(form.locator(".inspection-rule-body")).toBeVisible();
+  await expectNoSidewaysScroll(page, "a photograph with its finding form");
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  // The violations with one open, and its notice form with a draft.
+  await page.goto(`${under}/inspections/violations`);
+  await expect(list.locator("tbody tr").first()).toBeVisible();
+  await expectNoSidewaysScroll(page, "the violations");
+  await list
+    .locator("tbody tr")
+    .filter({
+      has: page.getByRole("link", { name: putRight.home.label, exact: true }),
+    })
+    .filter({
+      has: page.getByRole("cell", {
+        name: KIND_NAME[putRight.kind],
+        exact: true,
+      }),
+    })
+    .getByRole("link", { name: putRight.home.label, exact: true })
+    .click();
+  await expect(pane.getByRole("heading", { level: 2 })).toHaveText(
+    `${KIND_NAME[putRight.kind]}, ${putRight.home.label}, ${putRight.home.street}`,
+  );
+  await expectPicturesInTheWindow(1, "the violations with one open");
+  await expectPaneBeforeItsList("the violations with one open");
+  await expectNoSidewaysScroll(page, "the violations with one open");
+  await pane
+    .getByRole("button", { name: "Make a notice", exact: true })
+    .click();
+  await form.getByLabel("Notice date", { exact: true }).fill(DRAFT_NOTICE_DATE);
+  await form.getByLabel("Put right by", { exact: true }).fill(DRAFT_CURE_BY);
+  await expect(form.locator(".inspection-letter-text p")).toHaveCount(9);
+  await expectNoSidewaysScroll(page, "a violation with its notice form");
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  // Its close form, as put right, with the two pictures. It is cancelled.
+  await pane.getByRole("button", { name: "Close", exact: true }).click();
+  await form.getByRole("radio", { name: "Put right", exact: true }).check();
+  await form
+    .getByRole("combobox", { name: "Photograph that shows it", exact: true })
+    .selectOption({ label: dayInWords(march.walkedOn) });
+  await expectPicturesInTheWindow(3, "a violation with its close form");
+  await expectNoSidewaysScroll(page, "a violation with its close form");
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  // The rules, and the form behind Record a rule with the long title of
+  // the association's declaration chosen. It is cancelled.
+  await page.goto(`${under}/inspections/rules`);
+  await expect(main.getByRole("region")).toHaveCount(3);
+  await expect(main.locator(".inspection-rule-body")).toHaveCount(3);
+  await expectNoSidewaysScroll(page, "the rules");
+  await main
+    .getByRole("button", { name: "Record a rule", exact: true })
+    .click();
+  const ruleForm = main.locator("form.inspection-form");
+  await ruleForm
+    .getByRole("combobox", { name: "Kind", exact: true })
+    .selectOption({ label: KIND_NAME.lawn });
+  await ruleForm
+    .getByRole("combobox", { name: "Document", exact: true })
+    .selectOption({ label: ruleOf("lawn").documentTitle });
+  await expectNoSidewaysScroll(page, "the rules with the form open");
+  await ruleForm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(ruleForm).toHaveCount(0);
+
+  expect(made).toEqual(["POST /api/auth/login"]);
 });
 
 /** How the row of links stands: how far it is scrolled, how much of it
