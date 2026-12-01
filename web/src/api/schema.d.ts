@@ -2174,7 +2174,8 @@ export interface paths {
          * Read Photograph Image
          * @description A photograph's bytes, as the type its own bytes gave: the one answer
          *     of this piece that is not JSON. A request that names the bytes' tag is
-         *     answered 304, with no byte read.
+         *     answered 304, with no byte read and no type stated: a browser keeps the
+         *     type the bytes were first answered with.
          */
         get: operations["inspections_api_read_photograph_image"];
         put?: never;

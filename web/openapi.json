@@ -25236,7 +25236,7 @@
     },
     "/api/inspection-photographs/{photograph_id}/image": {
       "get": {
-        "description": "A photograph's bytes, as the type its own bytes gave: the one answer\nof this piece that is not JSON. A request that names the bytes' tag is\nanswered 304, with no byte read.",
+        "description": "A photograph's bytes, as the type its own bytes gave: the one answer\nof this piece that is not JSON. A request that names the bytes' tag is\nanswered 304, with no byte read and no type stated: a browser keeps the\ntype the bytes were first answered with.",
         "operationId": "inspections_api_read_photograph_image",
         "parameters": [
           {
