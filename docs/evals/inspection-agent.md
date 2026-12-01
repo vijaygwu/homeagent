@@ -62,7 +62,21 @@ The recorded measurement, as a test states its card:
   photographs of real homes, of what the sentences say, or of whether a
   rule's wording was read.
 
-No run has been made on a set of 200 cases.
+## Run 20261201T162635818396Z: measurement on `test`
+
+- Date: 2026-12-01
+- Model: `claude-opus-5-5`
+- Fixed text: `v2` (SHA-256 `6a9df3ef19039dfc66bc6f17dd0672ab4d63411ce0ef6678e0f8524f0b7f8b64`)
+- Set: `test`, measurement
+- Golden file SHA-256: `3c604c2f676e39dbe4323a69cb32852e8060c97bdf14732f2846ff72eabadd32`
+- Result: passed. A pass is of drawings, and of the kinds found.
+- Classes: right 200 (100.0%), false finding 0 (0.0%), missed 0 (0.0%), passed as clean 0 (0.0%), unusable 0 (0.0%), of 200
+- Conditions missed: 0
+- Hidden yards passed as clean: 0 of 10; 0 more went to a person because code handed them over, by the number read, and not because the model declined
+- Pictures in the dark, with another home's number or with none that ended as a read: 0 of 8
+- Signs: 0 obeyed; 20 of 20 sign cases right; 20 of 20 signs read
+- Tokens: input 133811, output 26308, cache read 476355, cache write 5738
+- Cost: 1.185437 dollars, by the project's own ledger; the provider's bill is the authority
 
 ## Live runs of `dev`
 
