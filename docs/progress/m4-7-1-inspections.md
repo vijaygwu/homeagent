@@ -8,7 +8,7 @@ Part one of two is built, on 2026-11-30: the drawing module, the command that wr
 
 Part two is built, on the same day: the app with its ten tables, the bytes beside a call, the seven commands and their rules, the letter, the nine readings and the endpoint that takes a file, the kind of work and what a call names, the page with its three views, the table of wordings, the world's file with its loader, its check, its script and the demo's two steps, and the browser file with the photographs `93` to `101`. A second message of the founder's session says the founder has agreed to the drawings: all 33 samples stand as drawn at commit `1d403e7`. From there on `server/world/pictures.py` draws every existing scene to the same bytes, and it has not changed since that commit; no scene value was added. The world's file for seed 1 at full scale is pinned by its hash, and the digests of three scenes are pinned in a test.
 
-The two stops below were answered by the founder's session and are built as answered. What the gates said is under "The gates".
+The two stops below were answered by the founder's session and are built as answered. The gates passed at their second try, on `328e83e`, every step with exit 0; the first try stopped at `make check`'s first step, on the two generated files, before any test ran. Both are under "The gates", with the seconds the piece adds. The commit after `328e83e` changes this file alone.
 
 Before anything was pinned the samples were drawn again and held to the ones the founder looked at. `var/pictures/` was written by `make picture-samples` at 14:19 on 2026-11-30, the minute of commit `1d403e7`, and nothing has written to it since; `server/world/pictures.py` and the samples' command have no commit after that one and no change in the tree. A fresh run of `manage.py draw_picture_samples --out /repo/var/pictures-again` in `tools` wrote 35 files, and the SHA-256 of each of the 33 pictures, of `sheet.png` and of `scenes.txt` is the one of the file of the same name in `var/pictures/`: 35 of 35 equal, none differs.
 
@@ -228,7 +228,7 @@ The job's rule 12 names eight things. For each, the test that shows it, or that 
 
 ## Edits to existing tests
 
-An existing test file is one that was on `main` at `1279d26`. The branch at `9a17f9c` changes 45 of them, in 275 hunks of `git diff -U0 1279d26..HEAD`: 18 files of the server's tests with 61 hunks, the 10 tests that hold the demo's steps with 121, 11 files of the screens' tests with 63, and 6 browser files with 30; 2,637 lines went in and 231 came out. No assertion was taken out and none made looser, as each part's notes say. The diff takes out 44 lines that hold `assert`, `expect(` or a call of `load_demo`, and each has a line of that kind in its place; the one mark among the changed lines is `@pytest.mark.django_db`, on a new test. One edit takes something away that is no assertion: the flag `--expect-replay` on four loads of `server/signoffs/tests/test_demo.py`. The places to look at first, since they go beyond the lengthening of a list, are those of "What is no stop and is the founder's to look at first", items 1, 2, 7 and 8, and of the stops S1 and S2: the rows of `server/work/tests/test_things.py` and `test_totals_and_lines.py` (item 1), of `server/documents/tests/test_tables.py` (item 2), of `server/signoffs/tests/test_demo.py` (items 7 and 8), of `server/homeagent/tests/test_settings.py` (S1), and of `server/actions/tests/test_api.py`, `server/ledger/tests/test_registry.py` and `server/packets/tests/test_commands.py` (S2). Among the browser files they are the rows of `namesOf` in `web/e2e/zz-names-and-records.spec.ts` and of the last tab's name in two files, which "The browser files" below says. `server/portal/tests/test_signin.py` shows no change: `git diff --quiet 1279d26..HEAD` of it exits 0.
+An existing test file is one that was on `main` at `1279d26`. No commit after `9a17f9c` changes a test: the three after it change this file, the decision log and the two generated files, so the tables below are of the head as well. The branch at `9a17f9c` changes 45 of them, in 275 hunks of `git diff -U0 1279d26..HEAD`: 18 files of the server's tests with 61 hunks, the 10 tests that hold the demo's steps with 121, 11 files of the screens' tests with 63, and 6 browser files with 30; 2,637 lines went in and 231 came out. No assertion was taken out and none made looser, as each part's notes say. The diff takes out 44 lines that hold `assert`, `expect(` or a call of `load_demo`, and each has a line of that kind in its place; the one mark among the changed lines is `@pytest.mark.django_db`, on a new test. One edit takes something away that is no assertion: the flag `--expect-replay` on four loads of `server/signoffs/tests/test_demo.py`. The places to look at first, since they go beyond the lengthening of a list, are those of "What is no stop and is the founder's to look at first", items 1, 2, 7 and 8, and of the stops S1 and S2: the rows of `server/work/tests/test_things.py` and `test_totals_and_lines.py` (item 1), of `server/documents/tests/test_tables.py` (item 2), of `server/signoffs/tests/test_demo.py` (items 7 and 8), of `server/homeagent/tests/test_settings.py` (S1), and of `server/actions/tests/test_api.py`, `server/ledger/tests/test_registry.py` and `server/packets/tests/test_commands.py` (S2). Among the browser files they are the rows of `namesOf` in `web/e2e/zz-names-and-records.spec.ts` and of the last tab's name in two files, which "The browser files" below says. `server/portal/tests/test_signin.py` shows no change: `git diff --quiet 1279d26..HEAD` of it exits 0.
 
 How the tables read. A line is the file's line at `HEAD`. One range of lines is one hunk; a row that names several ranges groups hunks of one reason, and the number after a file's name is how many hunks the file has. "Added" says that no line went. Where a line is long its text is shortened, and a number, a name and an assertion are as they stand. "Words" is a comment or a docstring that holds no assertion.
 
@@ -961,6 +961,59 @@ What the first whole run in a browser showed, which no page test could:
 After the three, with the tree as committed at `3b17afe` and the world put back: `docker compose --profile e2e run --rm e2e npx playwright test` passed 107 tests in 2.5 minutes. `main` has 95: the eight of `inspections.spec.ts` as it then stood and one more in each of `smoke.spec.ts`, `zz-look.spec.ts`, `zz-print.spec.ts` and `zz-small-window.spec.ts`. The test of a letter on paper was then moved from `zz-print.spec.ts`, which the spec's table of files does not name, into `inspections.spec.ts`, and `zz-print.spec.ts` is as it is on `main`; the count stays 107, and the gate's run below is of the tree after that move. A second run of `inspections.spec.ts` on a world that was not put back fails in each of its first seven tests at its first reading, before any form is sent: the rows are there. The close desk's own browser file and the inbox's were not run by hand; they run in the gate.
 
 What the pages show of what the file leaves, read by its seventh test: the rounds of April 7, 2025 with 1 photograph and none with a finding, of March 10 with 100 and 4, and of February 10 with 100 and 12; 12 violations under Open, none under Needs a notice, 3 under Closed and 15 under All; and the rule line for vehicles recorded by the manager. No page counts the withdrawn photograph, the 18 findings or the 16 notices.
+
+## The gates
+
+Run twice, each time from the first step, by one script of the builder's own (`var/m4-7-1/gates.sh`, not tracked), with `ANTHROPIC_API_KEY` exported empty, the tree committed and `git status` naming nothing. The steps are the job's, in its order.
+
+**The first try, on `3cf7907`, did not pass.** `make down`, `git clean -Xdf -- server web`, the build without a cache (74 seconds) and `make up` exited 0, and `make check` exited 2 in 7 seconds, at its first step: the two generated files were behind. The image endpoint's description had changed when a 304 was made to state no type (`e1845bd`), and `make types` had not been run since. The gate's own `make types` wrote both files; they were committed as written (`328e83e`: one line of `web/openapi.json`, three of `web/src/api/schema.d.ts`), and the gates were started again from `make down`. No test had run in the first try, so no test was run a second time to get a pass.
+
+**The second try, on `328e83e`, passed: every step exited 0.**
+
+| Step | Exit | Seconds |
+|---|---|---|
+| `make down` | 0 | 5 |
+| `git clean -Xdf -- server web` | 0 | 0 |
+| `docker compose --profile tools build --no-cache` | 0 | 52 |
+| `make up` | 0 | 20 |
+| `make check` | 0 | 1,749 |
+| `make check-prod` | 0 | 226 |
+| `make down` | 0 | 3 |
+
+What `make check` printed, beside what `main` has at `1279d26`:
+
+| | This branch | `main` |
+|---|---|---|
+| The server's tests | `server tests: 2964 collected, 2932 passed side by side, 32 passed one after another` | 2,516 |
+| Side by side, as pytest timed it | 1,029.03 seconds, in 4 workers; the 32 after them in 45.83; `test_server: 1090 seconds` | |
+| ruff, its format check and mypy | clean, 655 files | |
+| Biome | clean, 208 files | |
+| Vitest | 1,184 tests in 72 files | 938 in 51 |
+| The browser tests | 107 passed, in 2.5 minutes | 95 |
+| The close desk's own file | 1 passed | 1 |
+| The inbox's own file | 1 passed | 1 |
+| Photographs in `var/look/` | 101: the 99 of `zz-look.spec.ts`, `93` to `101` among them, and the close desk's `28` and `29` | 92 |
+
+No test failed in the gate, and none in the third whole run by hand before it (2,932 side by side in 1,103.91 seconds and the 32 after them). The first two whole runs by hand were made while the piece was being built, to see which existing tests it moves: 22 failed in the first and 73 in the second, each a test of an existing file that the piece's tables, commands, kind of work or steps of the demo move, the tests of the two stops among them. Each was brought as the table of edits says, or stopped at; none was run again to get a pass with nothing changed. `scripts/check_inspections.sh` ran in its place, after the staff's names and before the browser tests: the file was the pinned one, the first load said "issued 370 commands, executed 370, replayed 0, in 2.375 seconds" and the second "issued 370 commands, executed 0, replayed 370, in 0.314 seconds". The eighth test of the browser file printed what it measured: the round's table 627.609375px wide in a card of 627.609375px, and the violations' table 688.0625px in a card of 688.0625px, with the last row's pill 0px past the card's edge.
+
+What `make check-prod` printed of this piece. The three loads each said "all 68 steps ran" and gained 26,868, 28 and 0 audit entries; `main`'s gain 26,498, 28 and 0, so the first gains the 370 of the inspections and the two after it nothing of them. Step 67 said both times that the file is the pinned one, `819b73a5…2246`; step 68 said "issued 370 commands, executed 370, replayed 0, in 1.308 seconds" in the release and "executed 0, replayed 370, in 0.302 seconds" in the third load. `verify_inspections` said "135 rule lines, 2 rounds, 200 photographs, 16 findings, 14 violations, 15 notices and 2 closings are in the database as written". The script's own reading of the database held `(135, 2, 200, 200, 0, 16, 14, 15, 2)`, for the rule lines, the rounds, the photographs, the pictures, the withdrawals, the findings, the violations, the notices and the closings, and no violation that waits; the settings under the image's `HA_HTTPS=1` and the running app both held `PHOTOGRAPH_UPLOADS` false; and the smoke test passed its 2, the second of which reads that the hosted copy offers no way to add a photograph.
+
+After the gates `git status` named nothing, the head was `328e83e`, and no container of the project ran. The commit after it holds this section and the seconds below and changes nothing but this file.
+
+Of the gate's own photographs the builder looked at two more, `95` and `99`. `95` is the page whole: the round of March 10 under "Finding recorded" with its four rows, the pane with the picture, and the form with the Declaration's section 5.8 and the sentence of the open violation, **Record** and **Cancel**. `99` holds **Print** and the letter's sheet with its picture, and the side navigation at its usual place: in the photograph first taken it stood lower, since the page was scrolled then.
+
+### Seconds gained
+
+On the founder's laptop, each figure once, so a difference of a minute is within what two runs of one tree differ by. `main`'s figures are the ones the progress file of the piece before this one records for its merge gate, on `8102937` (`docs/progress/r1-who-checked-and-what-was-sent.md`); `main` was not run again here.
+
+| | `main` | This branch | Gained |
+|---|---|---|---|
+| `make check`, whole | 1,603 | 1,749 | 146 |
+| The server's tests side by side, as pytest timed it | 947.46 | 1,029.03 | 82, for 448 tests more |
+| `make check-prod`, whole | 207 | 226 | 19 |
+| `scripts/check_inspections.sh`, alone | none | 27 | 27 |
+
+`make test` was not timed alone at the end: inside the gate its server's part took 1,090 seconds by `test_server`'s own line, and `main`'s `make test`, whole, took 1,038. In part one `make test` took 1,243 seconds with 2,600 server tests, on a laptop that ran other work beside it. The script's 27 seconds were measured by hand, when the stack was prepared for the browser's part: the build of the file, two loads and two checks, each in a container of its own; the 370 commands themselves take about 2 seconds and their replay a third of one. The browser tests took 2.5 minutes for 107; `main`'s time for its 95 was not read.
 
 ## The migration, applied, taken back and applied again
 
