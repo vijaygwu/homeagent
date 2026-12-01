@@ -50,11 +50,13 @@ from world.tests.test_load_demo import expected_steps
 # today: the two steps of the staff's names
 # (docs/specs/n1-names-and-records.md) come after this piece's one, the
 # two of who checked and what was sent
-# (docs/specs/r1-who-checked-and-what-was-sent.md) after those, and the
-# two of the inspections (docs/specs/m4-7-1-inspections.md) after them.
-# Written out here, not taken from the code.
+# (docs/specs/r1-who-checked-and-what-was-sent.md) after those, the two of
+# the inspections (docs/specs/m4-7-1-inspections.md) after them, and the
+# one of the agent that reads the photographs
+# (docs/specs/m4-7-2-photograph-reading.md) last. Written out here, not
+# taken from the code.
 BEFORE = 61
-ALL = 68
+ALL = 69
 STEP = "seed_lender_return_by"
 # The key the step takes its questionnaire in under.
 KEY = "demo:lender:3"
@@ -73,11 +75,17 @@ EARLIER_LENDER = "Larkmoor Home Loans"
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 67th and 68th steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 8 rule lines, 2 rounds,
 # 200 photographs, 16 findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the list's last step leaves on a database that does not hold it, an
+# audit entry for each: the Inspection agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, and the 6 closings are
+# recorded as proposed. And the proposals it leaves waiting.
+READINGS = 1 + 98 + 7 + 6 + 6
+READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -141,7 +149,7 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     """protects=W1-24: a copy that holds what the first 61 steps loaded
     gains the questionnaire with a return-by day at its next load, since
     the step comes after them;
-    fails_when=the list holds another number of steps than 68, the step is
+    fails_when=the list holds another number of steps than 69, the step is
     missing or stands anywhere but directly after the 61, as the 62nd, as
     before the two of the vendors' records, one of the 61 before it is
     changed, moved or renumbered, the step is given anything but the
@@ -149,10 +157,13 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
     no_claim=the list alone: the test below runs it. The two steps after
     this one, of the staff's names, are held by
     world/tests/test_staff_names_demo.py, the two after those, of who
-    checked and what was sent, by signoffs/tests/test_demo.py, and the two
+    checked and what was sent, by signoffs/tests/test_demo.py, the two
     after those, of the inspections, by
-    `test_the_two_steps_are_the_demos_last` of
-    world/tests/test_inspections_demo.py.
+    `test_the_two_steps_follow_the_66_and_stand_before_the_readings` of
+    world/tests/test_inspections_demo.py, and the one after those, of the
+    agent's reading of the photographs, by
+    `test_the_step_is_the_demos_last` of
+    agents/tests/test_photograph_readings_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -160,9 +171,9 @@ def test_the_step_follows_the_61_and_stands_before_the_staffs_names() -> None:
         (step.command, step.command_line(folder, expect_replay=False), step.report)
         for step in demo.DEMO_STEPS
     ]
-    # The one after the 61, and before the six steps that follow it.
+    # The one after the 61, and before the seven steps that follow it.
     assert lines[BEFORE : BEFORE + 1] == [(STEP, ["--dir", str(folder)], None)]
-    assert len(lines[BEFORE + 1 :]) == 6
+    assert len(lines[BEFORE + 1 :]) == 7
     # The 61 before it are as they were, the two of the vendors' records
     # the 60th and the 61st.
     assert [(name, arguments) for name, arguments, _ in lines[:BEFORE]] == (
@@ -235,18 +246,19 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
     # the two steps of the staff's names after it one for each line of
     # the file the first of them wrote, the two of who checked and what
     # was sent after those three: the packet recorded as given, its
-    # review as ratified, and one reconciliation as reviewed, and the two
+    # review as ratified, and one reconciliation as reviewed, the two
     # of the inspections after them one for each line of the file the
-    # first of them wrote.
+    # first of them wrote, and the one of the agent that reads the
+    # photographs last, an entry for each reading and each proposal.
     ran = load_demo(folder)
     names = len((folder / "staff-names.jsonl").read_bytes().splitlines())
     assert names > 0
-    assert gained(ran) == MATCHINGS + 1 + names + 3 + INSPECTIONS
+    assert gained(ran) == MATCHINGS + 1 + names + 3 + INSPECTIONS + READINGS
     said = ran.output.splitlines()
-    assert said[-8] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
+    assert said[-9] == f"load_demo: step 62 ({STEP}) of {ALL}: --dir {folder}"
     assert said[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained "
-        f"{MATCHINGS + 1 + names + 3 + INSPECTIONS} audit entries"
+        f"{MATCHINGS + 1 + names + 3 + INSPECTIONS + READINGS} audit entries"
     )
     # The two earlier questionnaires are as they were, and after them the
     # one the step left, held to its fields.
@@ -269,14 +281,15 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
     assert (left["received_by_type"], left["received_by_id"]) == ("system", None)
     questionnaire_id: UUID = left["id"]
     # It is new: nothing drafted it, and the eleven proposals that waited
-    # are the eleven that wait.
+    # still wait, with the thirteen the list's last step proposed, six
+    # closings and seven findings, and no other.
     assert not QuestionnaireDraft.objects.filter(
         questionnaire_id=questionnaire_id
     ).exists()
     assert not QuestionnaireAnswerSheet.objects.filter(
         questionnaire_id=questionnaire_id
     ).exists()
-    assert waiting(company_id) == waiting_before
+    assert waiting(company_id) == sorted([*waiting_before, *READINGS_WAIT])
     # One call under the step's own key, by the system, with the four
     # fields beside the five.
     (entry,) = AuditEntry.objects.filter(idempotency_key=KEY)
@@ -357,9 +370,10 @@ def test_the_demo_gains_the_questionnaire_and_leaves_it_to_its_visitors(
         set_company(company_id)
         draft = QuestionnaireDraft.objects.get(questionnaire_id=questionnaire_id)
         assert draft.proposal_id is not None
-        assert len(waiting(company_id)) == 12
+        # The eleven, the thirteen of the list's last step, and the draft's.
+        assert len(waiting(company_id)) == 12 + len(READINGS_WAIT)
         as_admin("reject_proposal", {"proposal_id": str(draft.proposal_id)})
-        assert waiting(company_id) == waiting_before
+        assert waiting(company_id) == sorted([*waiting_before, *READINGS_WAIT])
 
     for visit in (finalize_by_hand, draft_and_reject):
         savepoint = transaction.savepoint_create()

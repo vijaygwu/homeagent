@@ -30,6 +30,7 @@ from uuid import UUID
 import pytest
 from django.core.management import get_commands
 
+from actions.models import Agent
 from actions.tests.world import table_counts
 from audit.models import AuditEntry
 from conftest import PASSWORD, ApiClient, executed, staff_actor
@@ -66,9 +67,11 @@ from world.tests.test_load_demo import expected_steps
 # The steps a hosted copy had run before this piece, the last of them the
 # second of who checked and what was sent
 # (docs/specs/r1-who-checked-and-what-was-sent.md), and the list's length
-# with this piece's two. Written out here, not taken from the code.
+# with this piece's two and, after them, the one step of the agent that
+# reads the photographs (docs/specs/m4-7-2-photograph-reading.md). Written
+# out here, not taken from the code.
 BEFORE = 66
-ALL = 68
+ALL = 69
 # What a whole load executes after the first, apart from the steps: the two
 # matchings of each of the fourteen reconciled months, once more.
 MATCHINGS = 28
@@ -89,11 +92,26 @@ BY_COMMAND = {
     "close_violation": 2,
 }
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the step after the two executes on a database that does not hold
+# it, the 69th, which has the Inspection agent read round 2 with a
+# stand-in and then proposes closings: the agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, which are no commands
+# carried out and each leave an audit entry all the same, and the 6
+# closings are recorded as proposed. An entry of a call that was not
+# carried out stands under its command and its outcome.
+READINGS_BY_COMMAND = {
+    "create_agent": 1,
+    "log_photograph_reading": 98,
+    "record_inspection_finding proposed": 7,
+    "close_violation proposed": 6,
+    "log_closing_proposal": 6,
+}
+READINGS = 1 + 98 + 7 + 6 + 6
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 # A step as `load_demo` announces it: its number, its command and what it
 # hands the command.
-STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 68: (.*)$")
+STEP = re.compile(r"^load_demo: step (\d+) \((\w+)\) of 69: (.*)$")
 # The file each step that says how many commands it executed says it in.
 # The loader's and the replays' hold one run for each time the step ran
 # since the generator's step last removed them; the four others hold the
@@ -228,18 +246,22 @@ def entries_by_command(company_id: UUID) -> Counter[str]:
     )
 
 
-def test_the_two_steps_are_the_demos_last() -> None:
+def test_the_two_steps_follow_the_66_and_stand_before_the_readings() -> None:
     """protects=a copy that holds what the first 66 steps loaded gains the
     inspections at its next load, after its documents are recorded, since
     the two steps come after;
-    fails_when=the list holds another number of steps than 68, the two
-    steps are missing, stand anywhere but last, are given anything but
-    the folder, the second writes another report than the one `load_demo`
-    reads under `--expect-replay`, one of the 66 before them is changed,
-    moved or renumbered, or `manage.py` has no such command in the app
-    `world`;
+    fails_when=the list holds another number of steps than 69, the two
+    steps are missing, stand anywhere but directly after the 66, as the
+    67th and the 68th, with another number of steps than one after them,
+    are given anything but the folder, the second writes another report
+    than the one `load_demo` reads under `--expect-replay`, one of the 66
+    before them is changed, moved or renumbered, or `manage.py` has no
+    such command in the app `world`;
     no_claim=the list alone: the test below runs it. The 66 are held to
-    the list world/tests/test_load_demo.py writes out.
+    the list world/tests/test_load_demo.py writes out, and the step after
+    the two, the agent's reading of the photographs, by
+    `test_the_step_is_the_demos_last` of
+    agents/tests/test_photograph_readings_demo.py.
     """
     folder = Path("/repo/var/world/seed-1-full")
     assert len(demo.DEMO_STEPS) == ALL
@@ -247,10 +269,12 @@ def test_the_two_steps_are_the_demos_last() -> None:
         (one.command, one.command_line(folder, expect_replay=False), one.report)
         for one in demo.DEMO_STEPS
     ]
-    assert lines[BEFORE:] == [
+    # The two by their places, the 67th and the 68th.
+    assert lines[BEFORE : BEFORE + 2] == [
         ("build_inspections", ["--dir", str(folder)], None),
         ("load_inspections", ["--dir", str(folder)], "inspections-report.json"),
     ]
+    assert len(lines[BEFORE + 2 :]) == 1
     assert REPORT_FILE == "inspections-report.json"
     # The 66 before them are as they were, the two of who checked and what
     # was sent the 65th and the 66th.
@@ -271,7 +295,7 @@ def test_the_two_steps_are_the_demos_last() -> None:
     assert names.index("load_world") < names.index("load_documents") < BEFORE
     # Neither step is given an association, a month or a day, and neither
     # is handed `--expect-replay`: `load_demo` reads the second's report.
-    for the_step in demo.DEMO_STEPS[BEFORE:]:
+    for the_step in demo.DEMO_STEPS[BEFORE : BEFORE + 2]:
         assert the_step.arguments == ("--dir", demo.FOLDER)
         assert not the_step.takes_expect_replay
         assert the_step.command_line(folder, expect_replay=True) == [
@@ -294,9 +318,10 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     that fails at the two steps, records anything or draws a picture,
     because of what a visitor found, wrote or closed at a home;
     fails_when=the two steps fail on the 66's database, or the whole load
-    gains other audit entries than the 28 matchings and the 243 of the
+    gains other audit entries than the 28 matchings, the 243 of the
     two steps, 8 rule lines, 2 rounds, 200 photographs, 16 findings, 15
-    notices and 2 closings; `--expect-replay` does not say of that load,
+    notices and 2 closings, and the 118 of the step after them, the
+    agent's reading of round 2; `--expect-replay` does not say of that load,
     with exit 1, that `load_inspections` executed 243 commands, or says it
     of another step; a later load executes a command of the two
     steps, has the loader draw a picture or draws one anew; or a whole
@@ -337,35 +362,45 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
     # 2. The next release: the whole list on that database. The 66 are
     # found there, but for the matchings; the two steps execute one
     # command for each line of the file the first of them wrote: 243, and
-    # with the 28 matchings 271. The load is run under `--expect-replay`,
-    # which runs every step all the same and then says, with exit 1, which
-    # of the steps that write a report executed a command: the second of
-    # the two, and no other.
+    # with the 28 matchings 271; and the step after them, the agent's
+    # reading of round 2, leaves 118 entries more, 389 in all. The load is
+    # run under `--expect-replay`, which runs every step all the same and
+    # then says, with exit 1, which of the steps that write a report
+    # executed a command: the second of the two, and no other.
     ran = load_demo(folder, "--expect-replay")
     assert INSPECTIONS == 243 and MATCHINGS + INSPECTIONS == 271
+    assert READINGS == 118 and MATCHINGS + INSPECTIONS + READINGS == 389
     assert ran.exit_code == 1, ran.output
     said = ran.output.splitlines()
-    assert said[-4:] == [
+    assert said[-5:] == [
         f"load_demo: step 67 (build_inspections) of {ALL}: --dir {folder}",
-        f"load_demo: step {ALL} (load_inspections) of {ALL}: --dir {folder}",
-        f"load_demo: all {ALL} steps ran; the company gained 271 audit entries",
+        f"load_demo: step 68 (load_inspections) of {ALL}: --dir {folder}",
+        (
+            f"load_demo: step {ALL} (seed_photograph_readings) of {ALL}: "
+            f"--dir {folder} --association {WALKED}"
+        ),
+        f"load_demo: all {ALL} steps ran; the company gained 389 audit entries",
         "load_demo: --expect-replay: load_inspections executed 243 commands",
     ]
     assert executed_by_step(folder, said) == {
         **EXECUTED_NOTHING,
         "step 68 (load_inspections)": 243,
     }
-    # Exactly the commands of the two steps, each carried out, and the
-    # matchings.
+    # Exactly the commands of the two steps, each carried out, the
+    # matchings, and what the step after the two leaves.
     assert entries_by_command(company_id) - before == Counter(
-        {MATCHING: MATCHINGS, **BY_COMMAND}
+        {MATCHING: MATCHINGS, **BY_COMMAND, **READINGS_BY_COMMAND}
     )
     assert sorted(BY_COMMAND) == sorted(COMMANDS.values())
+    # The two steps' commands were each carried out as the system actor.
+    # The step after them has the Inspection agent call two of them, a
+    # finding and a closing, which are proposed and not carried out.
+    agent_id = Agent.objects.get(name="Inspection agent").id
     assert set(
         AuditEntry.objects.filter(command_name__in=BY_COMMAND).values_list(
             "actor_type", "actor_id", "outcome"
         )
-    ) == {("system", None, "executed")}
+    ) == {("system", None, "executed"), ("agent", agent_id, "proposed")}
     lines = written(folder)
     assert len(lines) == INSPECTIONS
     report = read_json(folder / REPORT_FILE)
@@ -526,13 +561,13 @@ def test_the_demo_gains_the_inspections_and_leaves_them_to_its_visitors(
 
 
 @pytest.mark.django_db
-def test_all_68_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
+def test_all_69_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     tmp_path: Path, small_demo: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """protects=a release on a hosted copy that holds the whole demo, all
-    68 steps, changes nothing there: every step finds its work done, and
+    69 steps, changes nothing there: every step finds its work done, and
     the pictures the copy holds are not drawn again;
-    fails_when=on a database that holds all 68 steps the whole list, run
+    fails_when=on a database that holds all 69 steps the whole list, run
     under `--expect-replay`, exits other than 0; one of the twenty steps
     that write a report, the loader, the fifteen replays, the documents,
     the vendors' records, the staff's names and the inspections, each
@@ -550,7 +585,9 @@ def test_all_68_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     which every load after a first executes once more and no report
     counts: it is held to them and to nothing else. The steps that write
     no report are held by the audit entries and the rows, which do not
-    grow, and not one by one.
+    grow, and not one by one: the flag holds the steps that write a
+    report, and `--expect-entries 0` the others, the 69th among them,
+    which has the Inspection agent read a round and writes none.
     """
     folder = tmp_path / "world"
     draws = Draws(monkeypatch)
@@ -570,7 +607,7 @@ def test_all_68_steps_under_expect_replay_execute_nothing_and_draw_no_picture(
     by_step = executed_by_step(folder, first.output.splitlines())
     assert by_step["step 68 (load_inspections)"] == INSPECTIONS
 
-    # 2. The load after it finds all 68 steps there. Under the flag it
+    # 2. The load after it finds all 69 steps there. Under the flag it
     # exits 0, and every report says that nothing was executed. It gains
     # the 28 matchings, which no report counts, and nothing else.
     before = entries_by_command(company_id)

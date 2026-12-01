@@ -32,7 +32,7 @@
 # staff's names by `verify_staff_names`, which must find the same; the
 # demo's packet is made once more, which
 # must be a replay; the database is read for the one packet of assoc-001,
-# its open March, the eleven proposals that wait, the three lender
+# its open March, the 24 proposals that wait, the three lender
 # questionnaires, one of them with a return-by day and a lender's contact,
 # the two drafted board reports, the open January 2025
 # of assoc-003 with its one preparation at the close desk, and as many rows
@@ -59,7 +59,17 @@
 # replay, and the company holds as many rule lines as the file has, 2
 # rounds, 200 photographs with their bytes, none withdrawn, 16 findings,
 # 14 violations, 15 notices and 2 closings, and no violation that waits
-# for a notice; the settings a host's services load take in no photograph
+# for a notice; and what the Inspection agent made of the later of those
+# rounds, which the demo's 69th step leaves
+# (docs/specs/m4-7-2-photograph-reading.md): the photographs of the round
+# of 2025-03-10 of assoc-001 are read with a stand-in for the model, which
+# calls nothing, and code then proposes closings, so that the company
+# holds one Inspection agent and 98 readings, every photograph of that
+# round but the two that hold a finding: 88 with nothing found, 7 with a
+# finding proposed and 3 that need a person; 7 proposals of a finding and
+# 6 to close, each waiting; and nothing carried out for the agent: the 16
+# findings, the 14 violations and the 2 closings are as the 68th step left
+# them; the settings a host's services load take in no photograph
 # from a person; the probe asks the
 # running app as a host's edge would; and a person signs in through a real
 # browser and opens one photograph. `KEEP=1` leaves the stack up at
@@ -80,6 +90,8 @@
 # board and ratified and one reconciliation as reviewed, each once, by
 # the manager the world assigns, and the world's inspections, once, each
 # picture held to its SHA-256, with no photograph taken in from a person,
+# and the Inspection agent's reading of one round, once, with seven
+# findings and six closings proposed, each waiting, and none carried out,
 # serves the
 # screens, lets
 # a person sign in through a browser, lets a sign-in sent from a listed
@@ -100,7 +112,15 @@
 # what its 67th and 68th leave, once: a row missing, altered or one too
 # many, a letter that is not the one the file gives, a violation that
 # waits for a notice, or settings of a host that take in a photograph
-# from a person;
+# from a person, or the agent's readings are not what its 69th leaves,
+# once: another number of agents of that name than one, a reading of
+# another round or by anything but the stand-in, another number of
+# readings, of photographs with nothing found, with a finding proposed or
+# that need a person, of proposals of a finding or to close, a proposal of
+# the agent's that does not wait, a call of the agent's that ended other
+# than `proposed`, a photograph a person marked, or a finding or a closing
+# recorded as an agent's, or another number of proposals that wait than
+# 24;
 # no_claim=the laptop's Docker, plain HTTP, one browser; nothing about
 # Railway itself; every run starts from an empty volume, so a migration or
 # a load on data an earlier commit wrote is not tried: the load of a
@@ -128,8 +148,14 @@
 # server/signoffs/tests/test_demo.py's; that of one that holds the first
 # 66, and of one where a visitor recorded a finding, made a notice, closed
 # a violation or recorded a rule line again, is
-# server/world/tests/test_inspections_demo.py's;
-# the eleven proposals that wait are not decided here, since that would use up
+# server/world/tests/test_inspections_demo.py's; that of one that holds
+# the first 68, and of one where a visitor approved, rejected or marked
+# what the agent left, started a round since or recorded a rule line
+# again, is server/agents/tests/test_photograph_readings_demo.py's, which
+# also holds which homes the readings and the proposals are of; the
+# stand-in is no model, and what a model makes of a picture is `make
+# eval-inspection-agent`'s;
+# the 24 proposals that wait are not decided here, since that would use up
 # what a visitor is to find, and those tests decide them; each run needs
 # the npm registry, for the browser test's packages; the image is built and run
 # for the laptop's processor; gunicorn takes the body off a `HEAD` answer
@@ -229,7 +255,13 @@ $C up -d --wait prod-app
 # three commands at the first load and at a later one find a delivery and
 # a ratification of the packet and a review of the reconciliation there,
 # and send nothing: not a replay either, so they add no entry
-# (docs/progress/r1-who-checked-and-what-was-sent.md).
+# (docs/progress/r1-who-checked-and-what-was-sent.md). And so does the
+# step of the agent that reads the photographs, which makes 118 calls at
+# the first load, each with its audit entry, 13 of them ending `proposed`,
+# and none at a later one: it takes up the photographs that have neither
+# a reading nor a finding, of which there are none then, and proposes no
+# closing where one waits (docs/specs/m4-7-2-photograph-reading.md). So
+# the 28 and the 0 are what they were.
 #
 # Then, in the same container: the books and the statements of the two
 # closed months of assoc-001, the documents, the books and the statements
@@ -238,9 +270,10 @@ $C up -d --wait prod-app
 # with the company set, which must hold exactly one packet, that of
 # assoc-001 for 2025-02, version 1, with no note, made by the staff member
 # the world assigns that association, an open March 2025 of assoc-001, and
-# exactly eleven proposals that wait: the invoice's, the draft of a lender
-# questionnaire, the packets of the two drafted board reports, and the
-# seven steps of the close of January 2025 of assoc-003. None is
+# exactly 24 proposals that wait: the invoice's, the draft of a lender
+# questionnaire, the packets of the two drafted board reports, the
+# seven steps of the close of January 2025 of assoc-003, and the seven
+# findings and the six closings the Inspection agent proposed. None is
 # decided here: they are what a visitor is to find. And the two lender
 # questionnaires of the demo's fifty-third step, each
 # from the same lender, received on 2025-03-10, with five questions, taken
@@ -253,8 +286,8 @@ $C up -d --wait prod-app
 # received on 2025-03-12, to be returned by 2025-03-26, with its made-up
 # contact, a name, an address at example.com and a phone number, with
 # five questions, taken in by the system, for the second home of
-# assoc-002 in key order, with no draft: it is new, so the proposals that
-# wait stay eleven. And the two drafts of
+# assoc-002 in key order, with no draft: it is new, so it adds none to the
+# proposals that wait. And the two drafts of
 # the demo's fifty-fourth and fifty-fifth steps and no other: January 2025
 # of assoc-001 and December 2025 of assoc-002, each drafted by the
 # stand-in, each with a pending proposal of make_board_packet. And what
@@ -287,7 +320,17 @@ $C up -d --wait prod-app
 # 16 findings, 14 violations, 15 notices and 2 closings; and no violation
 # waits for a notice, by the one rule of a violation's status. Those two
 # steps execute 370 commands at the first load and none after it, and a
-# replay writes no entry, so the 28 and the 0 are what they were. And the
+# replay writes no entry, so the 28 and the 0 are what they were. And what
+# the demo's 69th step leaves (docs/specs/m4-7-2-photograph-reading.md):
+# one agent named "Inspection agent"; 98 readings, each of the round of
+# assoc-001 walked on 2025-03-10 and by the stand-in: 88 with nothing
+# found, 7 with a finding proposed and 3 that need a person; 7 proposals
+# of `record_inspection_finding` and 6 of `close_violation`, each pending;
+# the agent's own calls, 7 and 6, each ended `proposed` and no other; no
+# photograph a person marked as looked at; and nothing carried out for the
+# agent: no finding and no closing is recorded as an agent's, and the 16
+# findings, the 14 violations and the 2 closings above are the world's.
+# And the
 # inbox, as the demo's steps
 # leave it (docs/specs/i2-a-next-step-in-the-inbox.md, part 10): its three
 # emails read by the one rule of a status, `demo:1` proposed and the two
@@ -322,14 +365,16 @@ $C run --rm -e HA_DEMO_DATA=0 prod-release sh -c "python manage.py release \
   && [ \"\$made\" = 'assoc-001 2025-02: make_board_packet ended executed (replayed)' ] \
   && python manage.py shell -c \"
 import datetime, json, sys
+from collections import Counter
 from uuid import UUID
 from django.db import connection, transaction
 from accounts.models import StaffUser
-from actions.models import Proposal
+from actions.models import Agent, Proposal
 from agents import duplicates
 from agents.api import email_status
 from agents.models import BoardReportDraft, ClosePreparation, DifferentInvoices, EmailHandling, InboundEmail, InvoiceCoding, LenderQuestionnaire, QuestionnaireAnswerSheet, QuestionnaireDraft
-from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, Violation, ViolationClosing, ViolationNotice
+from audit.models import AuditEntry
+from inspections.models import InspectionFinding, InspectionPhotograph, InspectionPhotographImage, InspectionPhotographWithdrawal, InspectionRound, InspectionRule, PhotographLook, PhotographReading, PhotographReadingProposal, Violation, ViolationClosing, ViolationClosingProposal, ViolationNotice
 from inspections.status import VIOLATION_STATUS_JOINS, VIOLATION_WAITING_SQL
 from ledger.models import BankMatch, BankReconciliation, JournalEntry, Period
 from packets.models import BoardPacket
@@ -406,9 +451,18 @@ with transaction.atomic():
     with connection.cursor() as cursor:
         cursor.execute('SELECT count(*) FROM violation v ' + VIOLATION_STATUS_JOINS + ' WHERE TRUE' + VIOLATION_WAITING_SQL)
         to_notice = cursor.fetchone()[0]
+    inspection_agents = list(Agent.objects.filter(name='Inspection agent').values_list('id', flat=True))
+    read_of = sorted({(str(of), str(day), model) for of, day, model in PhotographReading.objects.values_list('photograph__round__association_id', 'photograph__round__walked_on', 'model')})
+    readings = sorted(Counter(PhotographReading.objects.values_list('outcome', flat=True)).items())
+    proposed_findings = sorted(Counter(PhotographReadingProposal.objects.values_list('proposal__command_name', 'proposal__status')).items())
+    proposed_closings = sorted(Counter(ViolationClosingProposal.objects.values_list('proposal__command_name', 'proposal__status')).items())
+    of_the_agent = Proposal.objects.filter(proposed_by_agent_id__in=inspection_agents).count()
+    agent_calls = sorted(Counter(AuditEntry.objects.filter(actor_type='agent', actor_id__in=inspection_agents).values_list('command_name', 'outcome')).items())
+    looked_at = PhotographLook.objects.count()
+    by_an_agent = (InspectionFinding.objects.filter(recorded_by_type='agent').count(), ViolationClosing.objects.filter(closed_by_type='agent').count())
 made = made_on[0] if len(made_on) == 1 else None
 manager = ids['staff'][assigned[0]] if assigned else None
-found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice}
+found = {'emails of the inbox': inbox, 'possible duplicates': marked, 'emails a person finished': finished, 'pairs a person called different': different, 'tax forms, certificates and licenses of the vendors': vendor_records, 'staff members, and those of them with a name': staff_named, 'the read-only member': read_only, 'packets': packets, 'march of assoc-001': march, 'pending proposals': pending, 'lender questionnaires': questionnaires, 'their drafts': drafts, 'answer sheets': sheets, 'drafted board reports': reports, 'january of assoc-003': january, 'preparations of a close': preparations, 'matches, reconciliations and bank items of assoc-003': carried_out, 'deliveries of a packet': deliveries, 'ratifications of a packet': ratifications, 'reviews of a reconciliation': reviews, 'answer sheets sent': sheets_sent, 'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': inspections, 'violations that wait for a notice': to_notice, 'agents named Inspection agent': len(inspection_agents), 'the rounds its readings are of, and the model': read_of, 'its readings by outcome': readings, 'the findings it proposed': proposed_findings, 'the closings it proposed': proposed_closings, 'its proposals': of_the_agent, 'its own calls': agent_calls, 'photographs a person marked as looked at': looked_at, 'findings and closings recorded as of an agent': by_an_agent}
 wanted = {
     'emails of the inbox': [('demo:1', 'proposed'), ('demo:2', 'needs_person'), ('demo:3', 'needs_person')],
     'possible duplicates': [('demo:1', 'demo:2')],
@@ -419,7 +473,7 @@ wanted = {
     'the read-only member': [('readonly@example.com', None)],
     'packets': [(association, '2025-02-01', 1, None, 'staff', ids['staff'][assigned[0]])],
     'march of assoc-001': ['open'],
-    'pending proposals': 11,
+    'pending proposals': 24,
     'lender questionnaires': [
         (association, homes[0], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
         (second, homes[1], 'Larkmoor Home Loans', '2025-03-10', 5, 'system', None, None, None, None),
@@ -440,6 +494,15 @@ wanted = {
     'answer sheets sent': 0,
     'rule lines, rounds, photographs, pictures, withdrawals, findings, violations, notices and closings': (inspection_lines.count('rule'), 2, 200, 200, 0, 16, 14, 15, 2),
     'violations that wait for a notice': 0,
+    'agents named Inspection agent': 1,
+    'the rounds its readings are of, and the model': [(association, '2025-03-10', 'stand-in')],
+    'its readings by outcome': [('needs_person', 3), ('nothing_found', 88), ('proposed', 7)],
+    'the findings it proposed': [(('record_inspection_finding', 'pending'), 7)],
+    'the closings it proposed': [(('close_violation', 'pending'), 6)],
+    'its proposals': 13,
+    'its own calls': [(('close_violation', 'proposed'), 6), (('record_inspection_finding', 'proposed'), 7)],
+    'photographs a person marked as looked at': 0,
+    'findings and closings recorded as of an agent': (0, 0),
 }
 print('check_prod: the database holds', found)
 print('check_prod: it must hold     ', wanted)

@@ -59,11 +59,13 @@ FINALIZE = "finalize_lender_questionnaire"
 # questionnaire with a return-by day (docs/specs/w1-when-it-is-due.md),
 # after it the two of the staff's names
 # (docs/specs/n1-names-and-records.md), after those the two of who checked
-# and what was sent (docs/specs/r1-who-checked-and-what-was-sent.md), and
-# last the two of the inspections (docs/specs/m4-7-1-inspections.md).
+# and what was sent (docs/specs/r1-who-checked-and-what-was-sent.md),
+# after those the two of the inspections
+# (docs/specs/m4-7-1-inspections.md), and last the one of the agent that
+# reads the photographs (docs/specs/m4-7-2-photograph-reading.md).
 BEFORE = 52
 PLACE = 53
-ALL = 68
+ALL = 69
 STEP = "seed_lender_questionnaires"
 # What the step executes on a database that does not hold it: the two
 # questionnaires taken in, the agent created, the draft proposed as the
@@ -86,11 +88,16 @@ THIRD_LENDER = "Tessway Mortgage"
 THIRD_RECEIVED = datetime.date(2025, 3, 12)
 THIRD_RETURN_BY = datetime.date(2025, 3, 26)
 THIRD_CONTACT = ("Marlow Quince", "marlow.quince@example.com", "555-0147")
-# What the list's last two steps execute on a database that does not hold
-# them: one command for each line of the file the first of them writes
+# What the list's 67th and 68th steps execute on a database that does not
+# hold them: one command for each line of the file the first of them writes
 # beside the world, which at the small scale holds 8 rule lines, 2 rounds,
 # 200 photographs, 16 findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the list's last step leaves on a database that does not hold it, an
+# audit entry for each: the Inspection agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, and the 6 closings are
+# recorded as proposed.
+READINGS = 1 + 98 + 7 + 6 + 6
 
 GAINED = re.compile(r"; the company gained (\d+) audit entries$")
 
@@ -344,9 +351,10 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # two of the staff's names after it, one command for each line of the
     # file the first of them wrote, the two of who checked and what was
     # sent after those, three commands: the packet recorded as given, its
-    # review as ratified, and one reconciliation as reviewed, and the two
-    # of the inspections last, one command for each line of the file the
-    # first of them wrote.
+    # review as ratified, and one reconciliation as reviewed, the two
+    # of the inspections after those, one command for each line of the
+    # file the first of them wrote, and the one of the agent that reads
+    # the photographs last, an entry for each reading and each proposal.
     ran = load_demo(folder)
     close_desk = close_desk_commands(folder)
     records = vendor_record_commands(folder)
@@ -362,6 +370,7 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         + names
         + 3
         + INSPECTIONS
+        + READINGS
     )
     assert gained(ran) == whole
     # The step is the 53rd, the two after it are the board reports', the
@@ -369,11 +378,12 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
     # records', the one after those the questionnaire's with a return-by
     # day, the two after that the staff's names', the two after those the
     # ones of who checked and what was sent, the two after those the
-    # inspections', and the load says so.
-    assert ran.output.splitlines()[-17] == (
+    # inspections', the one after those the agent's reading of the
+    # photographs, and the load says so.
+    assert ran.output.splitlines()[-18] == (
         f"load_demo: step {PLACE} ({STEP}) of {ALL}: --dir {folder}"
     )
-    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-16:-1]] == [
+    assert [line.split(" of ")[0] for line in ran.output.splitlines()[-17:-1]] == [
         f"load_demo: step {PLACE + 1} (seed_board_report)",
         f"load_demo: step {PLACE + 2} (seed_board_report)",
         f"load_demo: step {PLACE + 3} (replay_events)",
@@ -388,7 +398,8 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
         f"load_demo: step {PLACE + 12} (seed_packet_signoffs)",
         f"load_demo: step {PLACE + 13} (seed_reconciliation_review)",
         f"load_demo: step {PLACE + 14} (build_inspections)",
-        f"load_demo: step {ALL} (load_inspections)",
+        f"load_demo: step {PLACE + 15} (load_inspections)",
+        f"load_demo: step {ALL} (seed_photograph_readings)",
     ]
     assert ran.output.splitlines()[-1] == (
         f"load_demo: all {ALL} steps ran; the company gained {whole} audit entries"
@@ -403,6 +414,10 @@ def test_the_demo_gains_the_questionnaires_and_leaves_them_to_its_visitors(
             "make_board_packet",
             "record_vendor_invoice",
             *CLOSE_STEPS_SORTED,
+            # What the list's last step proposed: six closings and seven
+            # findings.
+            *["close_violation"] * 6,
+            *["record_inspection_finding"] * 7,
         ]
     )
 

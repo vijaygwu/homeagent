@@ -70,9 +70,11 @@ MONTHS_2026 = [f"2026-{month:02d}" for month in range(1, 13)]
 # names (docs/specs/n1-names-and-records.md), and after them the two of
 # who checked and what was sent
 # (docs/specs/r1-who-checked-and-what-was-sent.md), and after those the
-# two of the inspections (docs/specs/m4-7-1-inspections.md).
+# two of the inspections (docs/specs/m4-7-1-inspections.md), and after
+# those the one of the agent that reads the photographs
+# (docs/specs/m4-7-2-photograph-reading.md).
 BEFORE = 12
-ALL = 68
+ALL = 69
 # What the lender questionnaires' step executes on a database that does
 # not hold it: two questionnaires taken in, the agent created, a draft
 # proposed and logged.
@@ -88,6 +90,12 @@ RETURN_BY = 1
 # at the small scale holds 8 rule lines, 2 rounds, 200 photographs, 16
 # findings, 15 notices and 2 closings.
 INSPECTIONS = 8 + 2 + 200 + 16 + 15 + 2
+# What the step of the agent that reads the photographs leaves there, an
+# audit entry for each: the Inspection agent is made, 98 readings are
+# recorded, 7 findings and 6 closings are proposed, and the 6 closings are
+# recorded as proposed. And the proposals it leaves waiting.
+READINGS = 1 + 98 + 7 + 6 + 6
+READINGS_WAIT = ["close_violation"] * 6 + ["record_inspection_finding"] * 7
 # The seven steps of the month that waits at the close desk, as the
 # proposals that wait name their commands, sorted.
 CLOSE_STEPS = [
@@ -277,9 +285,11 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # with a return-by day after those, the two of the staff's names
     # after it, the two of who checked and what was sent after those,
     # which execute three commands: the packet recorded as given, its
-    # review as ratified, and one reconciliation as reviewed, and the two
-    # of the inspections last, which execute one command for each line of
-    # the file the first of them wrote.
+    # review as ratified, and one reconciliation as reviewed, the two
+    # of the inspections after those, which execute one command for each
+    # line of the file the first of them wrote, and the one of the agent
+    # that reads the photographs last, which leaves an entry for each
+    # reading and each proposal.
     upgrade = gained(load_demo(folder))
     assert upgrade == (
         4
@@ -293,6 +303,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
         + staff_name_commands(folder)
         + 3
         + INSPECTIONS
+        + READINGS
     )
     set_company(UUID(ids["company"]))
     the_packet = [(first, "2025-02", 1, None, "staff", manager_id)]
@@ -357,7 +368,9 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     # agents/tests/test_report_demo.py looks at. And seven more since the
     # steps of the close desk: the steps that close the third
     # association's January, which agents/tests/test_close_demo.py looks
-    # at.
+    # at. And thirteen more since the step of the agent that reads the
+    # photographs: seven findings and six closings, which
+    # agents/tests/test_photograph_readings_demo.py looks at.
     set_company(UUID(ids["company"]))
     assert sorted(InboundEmail.objects.values_list("source_key", flat=True)) == [
         "demo:1",
@@ -373,6 +386,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
             "make_board_packet",
             "record_vendor_invoice",
             *CLOSE_STEPS,
+            *READINGS_WAIT,
         ]
     )
     (pending,) = Proposal.objects.filter(
@@ -400,7 +414,8 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
     assert bill.invoice_date == datetime.date(2025, 3, 10)
     assert bill.entry.entry_date == datetime.date(2025, 3, 10)
     # No invoice waits any more; the questionnaire's draft still does, and
-    # so do the two drafted board reports and the seven steps of the close.
+    # so do the two drafted board reports, the seven steps of the close
+    # and the thirteen proposals of the agent that reads the photographs.
     assert sorted(
         Proposal.objects.filter(status="pending").values_list("command_name", flat=True)
     ) == sorted(
@@ -409,6 +424,7 @@ def test_a_database_that_holds_the_twelve_gains_the_year_and_the_packet(
             "make_board_packet",
             "make_board_packet",
             *CLOSE_STEPS,
+            *READINGS_WAIT,
         ]
     )
     assert months(first, "closed") == ["2025-01", "2025-02"]
