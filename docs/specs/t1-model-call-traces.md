@@ -188,6 +188,7 @@ Not changed: `server/pyproject.toml`, `server/uv.lock`, both Dockerfiles, `docke
 - The event's shape is first seen in Braintrust at the live run.
 - The address is fixed: an organization in the EU or in its own environment is not provided for, nor a key that reaches several organizations. A project name Braintrust does not know makes a new project.
 - An event holds the texts as handed to the SDK and the parsed output, not the bytes on the wire or the reply's text. The calls of a case or a run are joined by their metadata alone.
+- A user message that was sent as blocks is kept as blocks, by `kept_user` of `server/agents/tracing.py`: a text as it is, and of a picture the SHA-256 of its bytes and the id of the case the call was made for, in the place of its data. No picture's bytes are kept, so none is sent (amended 2026-12-01 by `docs/specs/m4-7-2-photograph-reading.md`).
 - Braintrust adds which key wrote a row and may show a cost of its own. The client's own headers name `httpx2` and its version. What Braintrust keeps, and how long, is the plan's.
 - Compose hands the key to the running `server` too, which never traces.
 

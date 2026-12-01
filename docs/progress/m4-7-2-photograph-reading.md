@@ -635,3 +635,11 @@ It was written with no model and had not been tried on one. It says, in this ord
 - **The first piece's small worlds against `right_reading`.** The file of seed 1 at full scale is held to it, and no other.
 - **The eval's target through `make` with a model.** `make eval-inspection-agent` was run once with the stand-in, which calls nothing; with a model it is part two's.
 - **A second closing that waits for one violation, approved after the first.** Read in the code, and not run: "What the spec did not say".
+
+## Merged
+
+Merged into `main` on 2026-12-01, as `7f6f78d`, by the founder's session, on the founder's own word given that day for this piece, after the founder's session's checks: its own gate from a clean state on `ac38855`, on `9e26a7e` and on the head `ab48c64`, each exit 0; seventeen deliberate breaks of its own, each caught; a fresh reading of every edit to an existing test and one of the code for what must hold whatever else; and the photographs `102` to `105`. The founder allowed the spending of part two that day, about 10 dollars, of which 2.047231 were spent.
+
+What the founder's session settled is in the section "Settled at the merge" of the spec: the two stops, the six amendments, the fixed text's second version, the measurement, the known limits this build found, and the text taken into `CLAUDE.md`.
+
+Left in the checkout that holds the key, none of it tracked: the world's `inspections.jsonl` and `inspection-golden.jsonl`, the four runs' folders under `var/evals/inspection-agent/`, and a test database.

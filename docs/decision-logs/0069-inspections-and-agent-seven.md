@@ -64,6 +64,8 @@ What changed in substance, beside what the reviews list: a proposal waits where 
 
 Two builds. The second makes model calls, about 10 dollars by the session's estimate: up to four runs of 60 pictures and one of 200, at two to three cents a call. The spend ledger stands at 38.61 dollars of a limit of 60, and the guard refuses past 54. The limit is not raised, and no call is made without the founder's own word.
 
+What it came to: the second piece was built on 2026-12-01, and the founder allowed its spending that day, in the session ("both ok", to this and to one choice of another spec). It made 321 calls for 2.047231 dollars: one call alone, two runs of `dev`, of which the first found 50 of 60 and the second, with the fixed text's second version, 60 of 60, and the one run of `test`, which passed, 200 of 200 (`docs/evals/inspection-agent.md`). The ledger then stood at about 40.66 dollars of 60. The piece was merged that day on the founder's word; what the session settled at the merge is in the second spec's last section.
+
 ## What stays open
 
 - Photographs of real homes. Without them nothing shows how the agent reads the real thing. That is the founder's decision, and design rule 4 stands until it is taken.
