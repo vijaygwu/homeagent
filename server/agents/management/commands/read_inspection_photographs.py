@@ -20,11 +20,13 @@ from agents.inspection import (
 from agents.inspection_model import (
     CURRENT_INSPECTION_PROMPT,
     build_inspection_model,
+    largest_call_micro,
+    money_problem,
 )
 from agents.inspection_record import append_rounds, write_inspection_document
 from agents.invoice import RunStopped
 from agents.model import ModelError, is_live
-from agents.prices import UnknownPrice
+from agents.prices import UnknownPrice, dollars_to_micro
 from agents.record import RecordError
 from agents.spend import SpendError, SpendGuard
 from inspections.models import NEEDS_PERSON, NOTHING_FOUND, PROPOSED
@@ -125,10 +127,16 @@ class Command(BaseCommand):
         "here, so with it every photograph goes to a person as one the "
         "stand-in does not know: the stand-in knows only the world's own "
         "pictures, which `seed_photograph_readings` hands it. With a real "
-        "model the command takes the spend guard's lock, and before its "
-        "first request appends a `rounds` line to "
-        "docs/evals/inspection-agent-runs.jsonl. Exits 1 when the run stops "
-        "before its end."
+        "model the command needs --max-usd, the most this one run may "
+        "reserve: a call that failed keeps its reservation as spent, so "
+        "without it a provider's outage could use up what is left under "
+        "the guard. It takes the spend guard's lock, refuses to start "
+        "unless one call of the largest size fits under --max-usd and "
+        "under what is left of nine tenths of the limit for everything, "
+        "and before its first request appends a `rounds` line to "
+        "docs/evals/inspection-agent-runs.jsonl. The stand-in needs no "
+        "--max-usd. Exits 1 when the run stops before its end, as it does "
+        "at the run's limit."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:
@@ -136,6 +144,7 @@ class Command(BaseCommand):
         parser.add_argument("--round", type=UUID)
         parser.add_argument("--limit", type=int)
         parser.add_argument("--model", default=settings.INSPECTION_AGENT_MODEL)
+        parser.add_argument("--max-usd")
 
     def handle(self, *args: Any, **options: Any) -> None:
         company_id: UUID = options["company"]
@@ -143,6 +152,20 @@ class Command(BaseCommand):
         limit = options["limit"]
         if limit is not None and limit < 1:
             raise CommandError("--limit must be at least 1")
+        # The run's own limit, before anything is looked for: a model that
+        # is called is given one, and an amount that is none is refused
+        # whichever model was asked for.
+        max_micro: int | None = None
+        if options["max_usd"] is not None:
+            try:
+                max_micro = dollars_to_micro(options["max_usd"])
+            except ValueError as exc:
+                raise CommandError(f"--max-usd: {exc}") from None
+        if is_live(model_id) and max_micro is None:
+            raise CommandError(
+                f"--max-usd is needed with the model {model_id}: it is the most "
+                "this one run may reserve, and no call is made without it"
+            )
         guard = None
         try:
             photograph_ids = photographs_to_read(company_id, options["round"], limit)
@@ -150,14 +173,24 @@ class Command(BaseCommand):
             if not photograph_ids:
                 self.stdout.write("no photograph to read")
             else:
-                if is_live(model_id):
+                if max_micro is not None and is_live(model_id):
                     files = agent_files()
-                    guard = SpendGuard(files.spend)
-                    # The lock, then the ledger, then the model; and only
-                    # then the line that says money is about to be spent.
+                    guard = SpendGuard(files.spend, run_max_micro=max_micro)
+                    # The lock, then the ledger, then the model, then the
+                    # money; and only then the line that says money is
+                    # about to be spent.
                     guard.lock()
-                    guard.ready()
+                    ledger = guard.ready()
                     model = build_inspection_model(model_id, guard)
+                    problem = money_problem(
+                        guard=guard,
+                        ledger=ledger,
+                        max_micro=max_micro,
+                        needed_micro=largest_call_micro(model_id),
+                        what="one call of the largest size",
+                    )
+                    if problem is not None:
+                        raise CommandError(problem)
                     append_rounds(
                         files.inspection_runs_record,
                         at=guard.clock().isoformat(),

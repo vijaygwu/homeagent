@@ -18,8 +18,10 @@ from actions.tests.world import World
 from agents import inspection as runner
 from agents import model as model_module
 from agents.files import AgentFiles
-from agents.inspection_model import CURRENT_INSPECTION_PROMPT
+from agents.inspection_model import CURRENT_INSPECTION_PROMPT, largest_call_micro
 from agents.inspection_record import render_inspection_document
+from agents.prices import micro_to_dollars
+from agents.spend import append_line
 from agents.tests.support import CannedTransport, api_error, jsonl, manage, message
 from inspections.models import PhotographReading, ViolationClosingProposal
 from inspections.tests.reading import home
@@ -153,7 +155,7 @@ def test_a_run_with_a_real_model_writes_its_line_first_and_says_what_it_did(
         answering(read("0617", LAWN)),
         answering(read("999")),
     ]
-    ran = run(world)
+    ran = run(world, "--max-usd", "3")
     assert ran.exit_code == 0, ran.output
     (proposal_id,) = Proposal.objects.filter(
         command_name="record_inspection_finding"
@@ -194,7 +196,7 @@ def test_a_run_with_a_real_model_writes_its_line_first_and_says_what_it_did(
 
     # Run again: nothing is left to read, no line is added, and the
     # closing that waits is not proposed twice.
-    again = run(world)
+    again = run(world, "--max-usd", "3")
     assert again.exit_code == 0, again.output
     assert again.output == (
         "no photograph to read\n"
@@ -225,7 +227,7 @@ def test_a_run_that_stops_exits_1(
     assert unknown.exit_code == 1
     assert unknown.output == f"{missing} is not a round of this company"
     api.replies = [api_error(401, "authentication_error")]
-    stopped = run(world, "--round", str(walked))
+    stopped = run(world, "--round", str(walked), "--max-usd", "3")
     assert stopped.exit_code == 1
     assert stopped.output == "the API answered 401 (authentication_error)"
     assert PhotographReading.objects.count() == 0
@@ -233,9 +235,179 @@ def test_a_run_that_stops_exits_1(
     assert [line["kind"] for line in jsonl(files.inspection_runs_record)] == ["rounds"]
     # A model with no price cannot be called, and nothing is written for
     # it.
-    priced = run(world, "--model", "no-such-model")
+    priced = run(world, "--model", "no-such-model", "--max-usd", "3")
     assert priced.exit_code == 1
     assert priced.output == (
         "no-such-model cannot be called: the price table has no row for this model"
     )
     assert len(jsonl(files.inspection_runs_record)) == 1
+
+
+LARGEST = 1_103_920
+# What is left of nine tenths of the limit of 60 dollars with nothing
+# spent, in millionths of a dollar.
+RESERVABLE = 54_000_000
+NO_LIMIT = (
+    f"--max-usd is needed with the model {MODEL}: it is the most this one run "
+    "may reserve, and no call is made without it"
+)
+OVER_THE_RUNS_LIMIT = (
+    "one call of the largest size can cost 1.103920 dollars, which is over "
+    "--max-usd, 1.103919"
+)
+OVER_WHAT_IS_LEFT = (
+    "one call of the largest size can cost 1.103920 dollars, and 1.103919 "
+    "are left of nine tenths of the limit of 60.000000"
+)
+
+
+def spent_already(files: AgentFiles, micro: int) -> None:
+    """A ledger that opens with so much spent already, and nothing else."""
+    if files.spend_ledger.exists():
+        files.spend_ledger.unlink()
+    append_line(
+        files.spend_ledger,
+        {
+            "type": "opening",
+            "already_spent_microusd": micro,
+            "at": "2026-12-01T08:00:00+00:00",
+        },
+    )
+
+
+@pytest.mark.django_db
+def test_a_live_model_does_not_start_without_a_limit_for_its_run(
+    world: World, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=a run that calls a model has a limit of its own: the
+    command asks for `--max-usd` whenever the model is not the stand-in,
+    and starts only where one call of the largest size fits under it and
+    under what is left of nine tenths of the limit for everything, by the
+    eval's own check;
+    fails_when=a live model starts with no `--max-usd`, with an amount
+    that is none, or with a millionth of a dollar too little under either;
+    a run with exactly enough is refused; a refused run sends a request,
+    writes a line of the record or of the ledger, stores a reading, or
+    keeps the guard's lock; or the stand-in is asked for a limit;
+    no_claim=the prices and the ceiling are the tables'; the three other
+    agents' commands have no such limit and are not this piece's.
+    """
+    record_rule(world, LAWN)
+    walked = start_round(world, "2025-03-12")
+    added(system(world), walked, home(world, "0001", "616 Ashlee Grove"), png())
+    api.replies = [message(read("616"), usage=USAGE)]
+
+    def nothing_started(ledger_lines: int) -> bool:
+        return (
+            api.requests == []
+            and not files.inspection_runs_record.exists()
+            and len(jsonl(files.spend_ledger)) == ledger_lines
+            and PhotographReading.objects.count() == 0
+        )
+
+    # No limit: nothing is looked for and nothing is locked.
+    for arguments in ((), ("--round", str(walked)), ("--limit", "1")):
+        refused = run(world, *arguments)
+        assert (refused.exit_code, refused.output) == (1, NO_LIMIT), arguments
+    assert not files.spend_ledger.exists()
+    assert nothing_started(0)
+    # An amount that is none is refused whichever model was asked for.
+    for model in (MODEL, "stand-in"):
+        refused = run(world, "--model", model, "--max-usd", "a lot")
+        assert refused.exit_code == 1, model
+        assert refused.output.startswith("--max-usd: "), refused.output
+    assert nothing_started(0)
+
+    # One call of the largest size must fit under the run's own limit.
+    assert largest_call_micro(MODEL) == LARGEST
+    refused = run(world, "--max-usd", "1.103919")
+    assert (refused.exit_code, refused.output) == (1, OVER_THE_RUNS_LIMIT)
+    assert nothing_started(0)
+    # And under what is left of nine tenths of the limit for everything.
+    spent_already(files, RESERVABLE - LARGEST + 1)
+    refused = run(world, "--max-usd", "3")
+    assert (refused.exit_code, refused.output) == (1, OVER_WHAT_IS_LEFT)
+    assert nothing_started(1)
+
+    # With exactly enough under both the run starts: the lock a refused
+    # run took was given back.
+    spent_already(files, RESERVABLE - LARGEST)
+    ran = run(world, "--max-usd", "1.103920")
+    assert ran.exit_code == 0, ran.output
+    assert len(api.requests) == 1
+    assert PhotographReading.objects.count() == 1
+    assert [line["kind"] for line in jsonl(files.inspection_runs_record)] == ["rounds"]
+    assert [line["type"] for line in jsonl(files.spend_ledger)] == [
+        "opening",
+        "reserved",
+        "settled",
+    ]
+
+
+@pytest.mark.django_db
+def test_a_run_whose_every_call_fails_stops_at_its_own_limit(
+    world: World, files: AgentFiles, api: CannedTransport
+) -> None:
+    """protects=a provider's outage cannot use up what is left under the
+    guard from one command: a call that failed keeps its reservation as
+    spent, a photograph whose calls all failed is left while the run goes
+    on, and the guard refuses the attempt that would take the run past
+    `--max-usd`, at which the command stops and exits 1;
+    fails_when=the run goes on reserving past its limit, by one attempt
+    or to the last photograph; it stops before its limit is reached; a
+    request is sent that was not reserved for; the command exits 0; or a
+    reading is stored for a photograph whose calls failed;
+    no_claim=every call is answered 500 by the transport; what an attempt
+    reserves is read from the ledger and not worked out here.
+    """
+    record_rule(world, LAWN)
+    walked = start_round(world, "2025-03-12")
+    photographs = [
+        added(
+            system(world),
+            walked,
+            home(world, f"000{place}", f"61{place} Ashlee Grove"),
+            png(tail=str(place).encode()),
+        )
+        for place in range(1, 9)
+    ]
+    api.replies = [lambda request: api_error(500, "api_error")]
+    limit = 1_300_000
+    stopped = run(world, "--max-usd", "1.3")
+    assert stopped.exit_code == 1, stopped.output
+    lines = jsonl(files.spend_ledger)
+    reserved = [line for line in lines if line["type"] == "reserved"]
+    # Every attempt reserves the same, since every request is the same but
+    # for its picture, whose bytes are not what is reserved for.
+    (amount,) = {line["amount_microusd"] for line in reserved}
+    assert 0 < amount < LARGEST
+    # As many attempts as fit under the run's limit, and not one more.
+    fit = limit // amount
+    assert len(reserved) == fit == len(api.requests)
+    assert fit * amount <= limit < (fit + 1) * amount
+    # Each kept its reservation as spent, and nothing was settled.
+    assert [line["type"] for line in lines] == ["reserved", "failed"] * fit
+    # Three attempts for a photograph, so the run went on past the first
+    # photographs and stopped well before the last.
+    left, begun = divmod(fit, 3)
+    assert 2 <= left < len(photographs) - 1
+    said = stopped.output.splitlines()
+    assert said[:left] == [
+        f"{photograph_id}: left with no reading (the API answered 500 (server error))"
+        for photograph_id in photographs[:left]
+    ]
+    at_the_limit = (
+        f"an attempt that can cost {micro_to_dollars(amount)} dollars would take "
+        f"this run, at {micro_to_dollars(fit * amount)}, past its limit of "
+        "1.300000"
+    )
+    assert said[left:] == [at_the_limit], (begun, stopped.output)
+    assert PhotographReading.objects.count() == 0
+    # The line that says money was about to be spent was written once.
+    assert [line["kind"] for line in jsonl(files.inspection_runs_record)] == ["rounds"]
+
+    # The stand-in is asked for no limit, and reserves nothing.
+    with_stand_in = run(world, "--model", "stand-in")
+    assert with_stand_in.exit_code == 0, with_stand_in.output
+    assert len(jsonl(files.spend_ledger)) == 2 * fit
+    assert PhotographReading.objects.count() == len(photographs)

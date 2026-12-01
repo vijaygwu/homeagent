@@ -23,9 +23,12 @@ from agents.inspection_eval import (
     PICTURE_TOKENS_800_BY_600,
     PICTURES_FOLDER,
     first_call_lines,
+)
+from agents.inspection_model import (
+    CURRENT_INSPECTION_PROMPT,
+    fixed_text_sha256,
     largest_call_micro,
 )
-from agents.inspection_model import CURRENT_INSPECTION_PROMPT, fixed_text_sha256
 from agents.inspection_record import render_inspection_document, set_of_200_micro
 from agents.record import read_record
 from agents.spend import Ledger, append_line, read_ledger

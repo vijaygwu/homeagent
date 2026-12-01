@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from agents import model as model_module
 from agents.model import (
+    MAX_TEXT_BYTES,
     STAND_IN_MODEL,
     AnthropicStructuredModel,
     Effort,
@@ -53,8 +54,14 @@ from agents.model import (
     marked_blocks,
     text_block,
 )
-from agents.prices import UnknownImageCeiling, image_tokens_of
-from agents.spend import SpendGuard
+from agents.prices import (
+    UnknownImageCeiling,
+    image_tokens_of,
+    micro_to_dollars,
+    price_of,
+    worst_case_micro,
+)
+from agents.spend import RESERVABLE_TENTHS, Ledger, SpendGuard
 from agents.tracing import TracedAgent, Tracer
 from inspections.kinds import LAWN, TRASH_CONTAINERS, VEHICLES
 from world import pictures
@@ -583,3 +590,44 @@ def build_inspection_model(
         raise ModelUnavailable("a model that is paid for is called only behind a guard")
     transport = model_module.testing_transport if settings.TESTING else None
     return AnthropicInspectionModel(model_id, guard, transport, tracer=tracer)
+
+
+# --- Money, before a run starts ------------------------------------------------------
+
+# The eval and the command that reads a company's photographs both ask
+# these two before their first request, so that the rule is one.
+
+
+def largest_call_micro(model_id: str) -> int:
+    """What one call of the largest size can cost: the most bytes of text
+    a request with a picture is sent with and one picture's ceiling, at
+    the cache-write rate, and the most tokens a reply may hold."""
+    return worst_case_micro(
+        price_of(model_id), MAX_TEXT_BYTES + image_tokens_of(model_id), MAX_TOKENS
+    )
+
+
+def money_problem(
+    *,
+    guard: SpendGuard,
+    ledger: Ledger,
+    max_micro: int,
+    needed_micro: int,
+    what: str,
+) -> str | None:
+    """Why `needed_micro` does not fit, or None when it fits under both the
+    run's own limit and what is left of nine tenths of the limit for
+    everything."""
+    if needed_micro > max_micro:
+        return (
+            f"{what} can cost {micro_to_dollars(needed_micro)} dollars, which "
+            f"is over --max-usd, {micro_to_dollars(max_micro)}"
+        )
+    left = guard.limit_micro * RESERVABLE_TENTHS // 10 - ledger.total_micro
+    if needed_micro > left:
+        return (
+            f"{what} can cost {micro_to_dollars(needed_micro)} dollars, and "
+            f"{micro_to_dollars(max(left, 0))} are left of nine tenths of the "
+            f"limit of {micro_to_dollars(guard.limit_micro)}"
+        )
+    return None

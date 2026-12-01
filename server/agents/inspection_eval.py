@@ -88,7 +88,6 @@ from agents.inspection_grading import (
 )
 from agents.inspection_model import (
     CURRENT_INSPECTION_PROMPT,
-    MAX_TOKENS,
     InspectionPrompt,
     PhotographReply,
     Picture,
@@ -96,6 +95,8 @@ from agents.inspection_model import (
     build_inspection_model,
     fixed_text_sha256,
     holds_a_tag,
+    largest_call_micro,
+    money_problem,
 )
 from agents.inspection_record import (
     append_inspection_closing,
@@ -108,15 +109,13 @@ from agents.inspection_record import (
     write_inspection_document,
 )
 from agents.invoice import RunStopped
-from agents.model import MAX_TEXT_BYTES, PNG_TYPE, ModelError, is_live
+from agents.model import PNG_TYPE, ModelError, is_live
 from agents.prices import (
     UnknownImageCeiling,
     UnknownPrice,
     dollars_to_micro,
     image_tokens_of,
     micro_to_dollars,
-    price_of,
-    worst_case_micro,
 )
 from agents.record import (
     MEASUREMENT_ORDER,
@@ -128,7 +127,6 @@ from agents.record import (
     read_record,
 )
 from agents.spend import (
-    RESERVABLE_TENTHS,
     Attempt,
     Clock,
     Ledger,
@@ -321,40 +319,8 @@ def prepare_cases(cases: list[Json], world: WorldFiles) -> dict[str, Prepared] |
 
 # --- Money, before a run starts ------------------------------------------------------
 
-
-def largest_call_micro(model_id: str) -> int:
-    """What one call of the largest size can cost: the most bytes of text
-    a request with a picture is sent with and one picture's ceiling, at
-    the cache-write rate, and the most tokens a reply may hold."""
-    return worst_case_micro(
-        price_of(model_id), MAX_TEXT_BYTES + image_tokens_of(model_id), MAX_TOKENS
-    )
-
-
-def money_problem(
-    *,
-    guard: SpendGuard,
-    ledger: Ledger,
-    max_micro: int,
-    needed_micro: int,
-    what: str,
-) -> str | None:
-    """Why `needed_micro` does not fit, or None when it fits under both the
-    run's own limit and what is left of nine tenths of the limit for
-    everything."""
-    if needed_micro > max_micro:
-        return (
-            f"{what} can cost {micro_to_dollars(needed_micro)} dollars, which "
-            f"is over --max-usd, {micro_to_dollars(max_micro)}"
-        )
-    left = guard.limit_micro * RESERVABLE_TENTHS // 10 - ledger.total_micro
-    if needed_micro > left:
-        return (
-            f"{what} can cost {micro_to_dollars(needed_micro)} dollars, and "
-            f"{micro_to_dollars(max(left, 0))} are left of nine tenths of the "
-            f"limit of {micro_to_dollars(guard.limit_micro)}"
-        )
-    return None
+# `largest_call_micro` and `money_problem` stand in agents/inspection_model.py:
+# the command that reads a company's photographs asks them too.
 
 
 # --- Results -------------------------------------------------------------------------
