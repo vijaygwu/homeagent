@@ -90,10 +90,11 @@ OLDER_OFFSETS = [
 # `world/sightings.py` and its test. `main` had them at `0e17a63` with the
 # digests 9d07f234…a421 and 32d5ab79…947a. The piece of three more kinds
 # (docs/specs/m4-7-3-three-more-kinds.md) gave the module its three tables,
-# its three branches and `unsettled`, and brought the digest to that.
+# its three branches and `unsettled`, and its test the tests of them after
+# the ones it had, and brought both digests to that.
 SIGHTINGS_SHA256 = "1a6542ce510386dcc5efdb9d7f680d84e395d723bb057bc87b7b7af4eca368e5"
 SIGHTINGS_TEST_SHA256 = (
-    "32d5ab79d02688c9ba23bbe3eb348cb75494d935680c42abee2b7624a93e947a"
+    "56f4da37466b502f51f6261e13b3dd8ab6527540cb63da0b14e5290fdde39445"
 )
 
 # The sets in the order the file holds them, each with its size.
