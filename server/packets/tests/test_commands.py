@@ -65,6 +65,7 @@ from packets.tests.support import (
 )
 from tenancy.context import set_company
 from tenancy.models import Vendor
+from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
 
 MISSING = "01960000-0000-7000-8000-00000000dead"
 FEBRUARY = datetime.date(2025, 2, 1)
@@ -1436,6 +1437,10 @@ def test_making_a_packet_changes_no_books(
         world.company.association_ids[0],
         world.company.unit_ids[0],
     )
+    # Nor of the two tables of the vendor's portal
+    # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): it is given one
+    # of each, for its own vendor.
+    one_of_each_of_vendor_portal(world.company.id)
     before = _checksums()
     assert set(before) == set(fenced_tables()) and "journal_line" in before
     assert all(count > 0 for count, _ in before.values())

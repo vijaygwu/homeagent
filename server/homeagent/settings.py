@@ -163,6 +163,7 @@ INSTALLED_APPS = [
     "ledger",
     "agents",
     "portal",
+    "vendorportal",
     "packets",
     "documents",
     "vendors",

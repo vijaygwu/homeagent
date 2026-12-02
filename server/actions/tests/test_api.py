@@ -20,6 +20,7 @@ from correspondence.tests.raw_rows import one_of_each as one_of_each_of_owner_ma
 from inspections.tests.raw_rows import one_of_each
 from tenancy.context import set_company
 from tenancy.models import Vendor
+from vendorportal.tests.raw_rows import one_of_each as one_of_each_of_vendor_portal
 
 
 def _unit_payload(world: World, label: str) -> dict[str, Any]:
@@ -174,6 +175,10 @@ def test_cross_company_commands(world: World, two_companies: TwoCompanies) -> No
     # Nor of the three tables of owners' emails
     # (docs/specs/m4-2-1-owner-emails.md, "Fixture"): B is given one of each.
     one_of_each_of_owner_mail(b.id, b.association_ids[0], b.unit_ids[0])
+    # Nor of the two tables of the vendor's portal
+    # (docs/specs/m3-5-a-vendors-own-view.md, "Fixture"): B is given one of
+    # each, for its own vendor.
+    one_of_each_of_vendor_portal(b.id)
     b_before = table_rows()
     assert all(b_before.values())
 
